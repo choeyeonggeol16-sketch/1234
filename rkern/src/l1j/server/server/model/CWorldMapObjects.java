@@ -176,4 +176,12 @@ final class CWorldMapObjects {
         return valid(mapId) && LocalWorldMap.isSanePosition(mapId, x, y)
                 && (previousMap == mapId || publish(object, mapId, false));
     }
+
+    boolean canMove(L1Object object, int mapId) {
+        if (!valid(mapId)) return false;
+        if (object.getClusterMapId() == mapId) return true;
+        final var members = slot(mapId, false);
+        final L1Object occupant = members == null ? null : members.objects.get(object.getId());
+        return occupant == null || occupant == object;
+    }
 }

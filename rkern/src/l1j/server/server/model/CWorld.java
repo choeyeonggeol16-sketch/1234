@@ -549,19 +549,25 @@ public final class CWorld {
 
     /** Claim the landing tile before publishing the new position. Keep the old tile on refusal. */
     public boolean teleportVisibleObject(L1Character actor, int x, int y, L1Map destination) {
+        return tryTeleportVisibleObject(actor, x, y, destination) == TeleportResult.MOVED;
+    }
+
+    public enum TeleportResult { MOVED, OCCUPIED, REFUSED }
+
+    public TeleportResult tryTeleportVisibleObject(L1Character actor, int x, int y, L1Map destination) {
         synchronized (actor) {
             if (actor instanceof L1PcInstance pc && pc.isLogoutStarted()
-                    || actor instanceof L1NpcInstance npc && npc.isDestroyed()) return false;
+                    || actor instanceof L1NpcInstance npc && npc.isDestroyed()) return TeleportResult.REFUSED;
             synchronized (objectFactory.slotLock(actor.getId())) {
-                if (!canRelocate(actor, x, y, destination, 0L)) return false;
+                if (!canRelocate(actor, x, y, destination, 0L)) return TeleportResult.REFUSED;
                 final long source = LocalWorldMap.publishedPosition(actor);
                 final L1Map sourceMap = LocalWorldMap.publishedTerrain(actor);
                 final int oldX = LocalWorldMap.positionX(source), oldY = LocalWorldMap.positionY(source);
                 final boolean sameTile = sourceMap == destination && oldX == x && oldY == y;
-                if (!collision.claimTeleportTile(actor, destination, x, y)) return false;
+                if (!collision.claimTeleportTile(actor, destination, x, y)) return TeleportResult.OCCUPIED;
                 if (!mapObjects.move(actor, destination.getId(), x, y)) {
                     if (!sameTile) collision.leaveCreature(actor, destination, x, y);
-                    return false;
+                    return TeleportResult.REFUSED;
                 }
                 actor.getLocation().set(x, y, destination);
                 clusterGrid.relocateSilently(actor);
@@ -569,12 +575,13 @@ public final class CWorld {
             }
         }
         if (actor instanceof L1PcInstance pc) pc.InvalidateWarehouseAccess();
-        return true;
+        return TeleportResult.MOVED;
     }
 
-    public boolean isTeleportTileOccupied(L1Character actor, int x, int y, L1Map destination) {
+    public boolean canClaimTeleportTile(L1PcInstance actor, int x, int y, L1Map destination) {
         return canRelocate(actor, x, y, destination, 0L)
-                && !collision.canEnter((short) destination.getId(), x, y, actor.getId());
+                && mapObjects.canMove(actor, destination.getId())
+                && collision.canEnter((short) destination.getId(), x, y, actor.getId());
     }
 
     private boolean relocateVisibleObject(L1Object object, int x, int y, L1Map destination, long expected) {

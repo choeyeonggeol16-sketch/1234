@@ -165,14 +165,7 @@ public final class TelBook {
         final int[] dest = destinations[bookTel];
         if (dest[0] == 0 && dest[1] == 0) return;
         if (consumable) {
-            ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
-                try {
-                    pc.TeleportToLocation(dest[0], dest[1], dest[2],
-                            pc.getHeading(), 169, true, true);
-                } finally {
-                    ItemActionCompletion.finishCommittedConsumable(pc, item);
-                }
-            });
+            TeleportItemPayment.use(pc, item, dest[0], dest[1], dest[2], true, null, true);
         } else if (pc.getInventory().GetByServerID(item.getId()) == item) {
             pc.TeleportToLocation(dest[0], dest[1], dest[2],
                     pc.getHeading(), 169, true, true);

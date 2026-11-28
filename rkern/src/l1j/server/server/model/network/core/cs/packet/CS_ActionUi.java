@@ -1,5 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.item.function.TeleportItemPayment;
+
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -316,15 +318,11 @@ public final class CS_ActionUi {
                     return;
                 }
 
-                if (!pc.getInventory()
-                        .DeleteItemInInventory(
-                                needItem,
-                                1)) {
-
+                if (!TeleportItemPayment.chargePortal(pc, needItem, 1, data.getX(), data.getY(),
+                        data.getMapId(), pc.getAutoHunt(), () -> SC_PacketBox.send(pc, SC_PacketBox.TOWN_TELEPORT, pc))) {
                     SC_SystemMessage.send(pc, "아이템 소모에 실패했습니다.");
-
-                    return;
                 }
+                return;
             }
 
             pc.TeleportToLocation(

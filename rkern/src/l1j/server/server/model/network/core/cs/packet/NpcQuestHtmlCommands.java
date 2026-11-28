@@ -1,5 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.item.function.TeleportItemPayment;
+
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -198,8 +200,7 @@ final class NpcQuestHtmlCommands {
             // 그.대.와.나.더.이.상.적.일.수.만.은.없.으.리.
             // 어.서.나.를.그.곳.으.로
             if (s.equalsIgnoreCase("a")) {
-                if (pc.getInventory().DeleteItemInInventory(41028, 1))
-                    pc.TeleportToLocation(32648, 32921, 535, 5, 169, true, false);
+                TeleportItemPayment.chargePortal(pc, 41028, 1, 32648, 32921, 535);
             } else {
                 htmlid = "";
             }
@@ -211,9 +212,7 @@ final class NpcQuestHtmlCommands {
             htmlid = "";
         } else if (templateId == 80063) {
             if (s.equalsIgnoreCase("a")) {
-                if (pc.getInventory().DeleteItemInInventory(40921, 1)) {
-                    pc.TeleportToLocation(32674, 32832, 603, 2, 169, true, false);
-                } else {
+                if (!TeleportItemPayment.chargePortal(pc, 40921, 1, 32674, 32832, 603)) {
                     htmlid = "gpass02";
                 }
             }

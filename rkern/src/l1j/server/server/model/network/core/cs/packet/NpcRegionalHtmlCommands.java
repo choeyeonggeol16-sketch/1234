@@ -1,5 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.item.function.TeleportItemPayment;
+
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Object;
@@ -400,10 +402,7 @@ final class NpcRegionalHtmlCommands {
             }
         } else if (templateId == 200016) {
             if (s.equalsIgnoreCase("B")) {
-                if (pc.getInventory().DeleteItemInInventory(210081, 1)) {
-                    // true);
-                    pc.TeleportToLocation(32618, 32736, 4, 5, 169, true, false);
-                } else {
+                if (!TeleportItemPayment.chargePortal(pc, 210081, 1, 32618, 32736, 4)) {
                     htmlid = "joegolem20";
                 }
             }

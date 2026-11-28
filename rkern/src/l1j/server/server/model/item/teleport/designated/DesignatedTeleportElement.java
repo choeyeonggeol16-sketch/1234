@@ -1,5 +1,7 @@
 package l1j.server.server.model.item.teleport.designated;
 
+import l1j.server.server.model.item.function.TeleportItemPayment;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -135,18 +137,16 @@ public class DesignatedTeleportElement{
 			return;
 		}
 		
-		if(_use_count >0){
-			int amount = 1;
-			if(item.isStackable() && _use_count > 1)
-				amount = _use_count;
-			
-			if(!pc.getInventory().DeleteItemInInventory(item, amount)){
-				pc.sendPackets(String.format("%s 아이템은 %d개가 있어야 사용할 수 있습니다.", item.getName(), amount));
-				return;
-			}
-		}
-		
-		GamePoint pt = GamePoint.newInstance(_x, _y, _area, (short)_map_id, 50);
-		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
+        final GamePoint point = GamePoint.newInstance(_x, _y, _area, (short) _map_id, 50);
+        if (_use_count > 0) {
+            final int amount = item.isStackable() ? _use_count : 1;
+            if (pc.getInventory().GetByServerID(item.getId()) != item || item.getCount() < amount) {
+                pc.sendPackets(String.format("%s 아이템은 %d개가 있어야 사용할 수 있습니다.", item.getName(), amount));
+                return;
+            }
+            TeleportItemPayment.useExact(pc, item, amount, point.x, point.y, point.mapId, pc.getAutoHunt());
+        } else {
+            pc.TeleportToLocation(point.x, point.y, point.mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
+        }
 	}
 }

@@ -32,10 +32,8 @@ case 3000106:// 수련던전1층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32809 + rx;
 				int uy = 32727 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 25, pc.getHeading(), 169, true,  pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 25, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -48,10 +46,8 @@ case 3000354:// 에바의왕국 수중던전
 				int ry = GameRandom.nextInt(2);
 				int ux = 32734 + rx;
 				int uy = 32841 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 63, pc.getHeading(), 169, true, false);
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 63, false,
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -64,10 +60,8 @@ case 3000394:// 화룡의 둥지
 				int ry = GameRandom.nextInt(2);
 				int ux = 33713 + rx;
 				int uy = 32301 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 4, pc.getHeading(), 169, true,  pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 4, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -80,10 +74,8 @@ case 3000396:// 풍룡의 둥지
 				int ry = GameRandom.nextInt(2);
 				int ux = 34180 + rx;
 				int uy = 32857 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 4, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -96,10 +88,8 @@ case 3000395:// 발라카스 둥지
 				int ry = GameRandom.nextInt(2);
 				int ux = 32779 + rx;
 				int uy = 32751 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 2210, pc.getHeading(), 169, true, pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 2210, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -112,10 +102,8 @@ case 40824:// 수련던전2층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32807 + rx;
 				int uy = 32747 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 26, pc.getHeading(), 169, true, pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 26, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -128,10 +116,8 @@ case 40825:// 수련던전3층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32810 + rx;
 				int uy = 32765 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 27, pc.getHeading(), 169, true, pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 27, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -153,10 +139,8 @@ case 40826:// 수련던전4층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32799 + rx;
 				int uy = 32798 + ry;
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 28, pc.getHeading(), 169, true, pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 28, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
@@ -204,10 +188,8 @@ case 3000193:// 요던1층
 				int ux = 32805 + rx;
 				int uy = 32724 + rx;
 
-				ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-					pc.TeleportToLocation(ux, uy, 19, pc.getHeading(), 169, true, pc.getAutoHunt());
-					CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
-				});
+				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 19, pc.getAutoHunt(),
+						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			}
 			break;
 		

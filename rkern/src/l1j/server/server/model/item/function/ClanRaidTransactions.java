@@ -53,6 +53,8 @@ final class ClanRaidTransactions {
         final int portalX = pc.getX();
         final int portalY = pc.getY();
         final short portalMapId = (short) pc.getMapId();
+        final var teleport = TeleportItemPayment.prepare(pc, teleportX, teleportY, teleportMapId, false);
+        if (teleport == null) return Result.RETURN;
 
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) return Result.RETURN;
@@ -62,10 +64,13 @@ final class ClanRaidTransactions {
                 final Timestamp used = nowTimestamp();
                 tx.change(item, image -> image.setLastUsed(used));
             }
-            tx.onFailure(() -> SC_SystemMessage.send(pc, "레이드 아이템 사용이 확정되지 않았습니다."));
+            TeleportItemPayment.checkBeforeCharge(tx, pc, teleport);
+            tx.onFailure(() -> {
+                pc.RejectTeleportRequest();
+                SC_SystemMessage.send(pc, "레이드 아이템 사용이 확정되지 않았습니다.");
+            });
             tx.commitAfterInventoryRelease(() -> {
-                pc.TeleportToLocation(teleportX, teleportY, teleportMapId,
-                        pc.getHeading(), 169, true, false);
+                if (!TeleportItemPayment.start(pc, teleport)) return;
                 L1SpawnUtil.spawn2(portalX, portalY, portalMapId,
                         portalNpcId, 0, RAID_PORTAL_LIFETIME_MS, 0);
                 ClanRaidNpcSpawn.spawn(bossX, bossY, bossMapId, 0, bossId, 0, 1);

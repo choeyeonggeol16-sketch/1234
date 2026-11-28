@@ -1,5 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.item.function.TeleportItemPayment;
+
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import java.util.Random;
@@ -33,10 +35,7 @@ final class NpcTravelCommands {
         }
         final int itemId = npcId == 9000 ? 140100 : 40308;
         final int count = npcId == 9000 ? 1 : 1000;
-        // Keep existing admission check; do not teleport on a failed debit.
-        if (pc.getInventory().HaveItemByClassId(itemId, count) && pc.getInventory().DeleteItemInInventory(itemId, count)) {
-            pc.TeleportToLocation(32769, 32837, 622, pc.getHeading(), 169, true, false);
-        } else {
+        if (!TeleportItemPayment.chargePortal(pc, itemId, count, 32769, 32837, 622)) {
             SC_SystemMessage.send(pc, npcId == 9000 ? "축복받은 순간이동 주문서가 필요합니다." : "1,000 아데나가 필요합니다.");
         }
         return htmlid;
@@ -74,13 +73,8 @@ final class NpcTravelCommands {
 	static String jeep(L1PcInstance pc, String s, String htmlid, Random _random) {
 																						// 리뉴얼
 				if (s.equals("teleportURL")) {// 액션코드
-					if (pc.getInventory().HaveItemByClassId(40308, 7777)
-                            && pc.getInventory().DeleteItemInInventory(40308, 7777)) {
-						int rx = _random.nextInt(7);
-						int ux = 33435 + rx;
-						int uy = 32812 + rx;
-						pc.TeleportToLocation(ux, uy, 4, pc.getHeading(), 169, true, false);
-					}
+                    int rx = _random.nextInt(7);
+                    TeleportItemPayment.chargePortal(pc, 40308, 7777, 33435 + rx, 32812 + rx, 4);
 				} else {
 					SC_SystemMessage.send(pc, "시스템: 아데나(7,000원)이 부족합니다.");
 				}
@@ -132,10 +126,7 @@ final class NpcTravelCommands {
 					map = 50;
 				}
 				if (locx == 0 || locy == 0) return htmlid;
-				if (pc.getInventory().HaveItemByClassId(40308, 500)
-                        && pc.getInventory().DeleteItemInInventory(40308, 500)) {
-					pc.TeleportToLocation(locx, locy, map, pc.getHeading(), 169, true, false);
-				} else {
+				if (!TeleportItemPayment.chargePortal(pc, 40308, 500, locx, locy, map)) {
 					htmlid = "cave2";
 				}
 		return htmlid;
@@ -246,9 +237,7 @@ final class NpcTravelCommands {
 					mapid = 4;
 				}
 				if (locx == 0 || locy == 0) return htmlid;
-				if (pc.getInventory().HaveItemByClassId(40308, 100)
-                        && pc.getInventory().DeleteItemInInventory(40308, 100)) {
-					pc.TeleportToLocation(locx, locy, mapid, pc.getHeading(), 169, true, false);
+				if (TeleportItemPayment.chargePortal(pc, 40308, 100, locx, locy, mapid)) {
 					htmlid = "";
 				} else {
 					htmlid = "pctel2";
@@ -358,10 +347,7 @@ final class NpcTravelCommands {
 
 	static String unicornTemple(L1PcInstance pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) { // 입장
-					if (pc.getInventory().HaveItemByClassId(810000, 1)
-                            && pc.getInventory().DeleteItemInInventory(810000, 1)) {
-						pc.TeleportToLocation(32800, 32798, 1935, pc.getHeading(), 169, true, false);
-					} else {
+					if (!TeleportItemPayment.chargePortal(pc, 810000, 1, 32800, 32798, 1935)) {
 						SC_SystemMessage.send(pc, "입장을 위해 유니콘의 사원 열쇠가 필요합니다.");
 					}
 				} else if (s.equalsIgnoreCase("b")) {// 기란마을
@@ -447,10 +433,7 @@ final class NpcTravelCommands {
 				SC_SystemMessage.send(pc, "PC방 이용권을 사용중에만 사용 가능한 행동입니다.");
 				return htmlid;
 			}
-			if (pc.getInventory().HaveItemByClassId(40308, 1000)
-                            && pc.getInventory().DeleteItemInInventory(40308, 1000)) {
-				pc.TeleportToLocation(32769, 32837, 622, pc.getHeading(), 169, true, false);
-			} else {
+			if (!TeleportItemPayment.chargePortal(pc, 40308, 1000, 32769, 32837, 622)) {
 				SC_SystemMessage.send(pc, "1,000 아데나가 필요합니다.");
 			}
 		}

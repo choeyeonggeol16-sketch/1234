@@ -111,6 +111,7 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
     private Runnable failureAction;
     private Runnable durableCommitAction;
     private Runnable terminalFailureAction;
+    private CTransaction.Mutation beforeItemWrites;
     private Runnable confirmedRollbackAction;
     private Runnable beforeInventoryReplay;
     private volatile boolean durableCommitted;
@@ -621,6 +622,13 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
     }
     public void onFailure(Runnable callback) { open();failureAction=callback; }
 
+    /** Recheck mutable gameplay admission after the receipt locks its item preimages. */
+    public void checkBeforeItemWrites(CTransaction.Mutation check) {
+        open();
+        if (beforeItemWrites != null) throw new IllegalStateException("Duplicate item write check");
+        beforeItemWrites = Objects.requireNonNull(check);
+    }
+
     /** DB-worker callback after confirmed receipt COMMIT, before session-bound replay.
      * Only thread-safe, nonblocking cache publication is allowed here.
      */
@@ -723,6 +731,7 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
                     }
                 });
         }
+        if (beforeItemWrites != null) move.stageWarehouseSql(beforeItemWrites);
         for (int i = 0; i < orderedCount; i++) {
             final Entry e = singleton != null ? singleton : commitOrder[i];
             if (e.image.getCount() == 0) {

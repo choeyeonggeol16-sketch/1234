@@ -18,7 +18,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.TransformationItems.polyAction;
 
 /** Item-specific action effects dispatched by item ID. */
@@ -45,14 +44,8 @@ final class SpecialMapEscapeItems {
             final int rx = GameRandom.nextInt(7);
             final int ux = 32768 + rx;
             final int uy = 32834 + rx;
-            UseDurableConsume(pc, item, () -> {
-                try {
-                    pc.TeleportToLocation(ux, uy, 622, pc.getHeading(), 169, true, pc.getAutoHunt());
-                    cancelAbsoluteBarrier(pc);
-                } finally {
-                    ItemActionCompletion.finishCommittedConsumable(pc, item);
-                }
-            });
+            TeleportItemPayment.use(pc, item, ux, uy, 622, pc.getAutoHunt(),
+                () -> cancelAbsoluteBarrier(pc), true);
             return ItemActionResult.STOP;
         } else {
             SC_ServerMessage.send(pc, 647);

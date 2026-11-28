@@ -1,17 +1,24 @@
 import java.io.DataInputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -21,13 +28,21 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.ClanBuffTable;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
+import l1j.server.server.model.character.companion.basic.category.CompanionCategoryInfo;
+import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
+import l1j.server.server.model.character.companion.basic.friendship.CompanionFriendShipBonus;
+import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.item.function.TeleportItemPayment;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1V1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -35,25 +50,29 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CIOServer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CS_ItemUse;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
 import l1j.server.server.templates.L1Npc;
 
 /** Fresh Net.sql, real CIO owners and three encrypted loopback clients. */
 public final class TeleportTransitionRegression {
     private static final int X = 33000, Y = 33000, HOME = 4, DESTINATION = 7, CLAN = 880777;
+    private static final int SCROLL_MAP = 63, SCROLL = 3000354, SCROLL_OBJECT = 91_220_101;
+    private static final int ADENA = 40308, ADENA_FIRST = 91_220_102, ADENA_SECOND = 91_220_103;
     private final CWorld world = CWorld.getInstance();
     private final CIOThreadCallback cio = CIOThreadCallback.getInstance();
     private final CNPCServer npcs = CNPCServer.getInstance();
     private final CioSyntheticPopulation population = new CioSyntheticPopulation(3);
     private final TileOccupancy occupancy = TileOccupancy.getInstance();
-    private final HikariDataSource db;
+    private final ReceiptPool db;
 
-    private TeleportTransitionRegression(HikariDataSource db) { this.db = db; }
+    private TeleportTransitionRegression(ReceiptPool db) { this.db = db; }
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL");
@@ -65,7 +84,7 @@ public final class TeleportTransitionRegression {
         config.setJdbcUrl(args[0]);
         config.setUsername("root");
         config.setMaximumPoolSize(5);
-        try (var db = new HikariDataSource(config)) {
+        try (var db = new ReceiptPool(config)) {
             var field = DatabaseFactory.class.getDeclaredField("DATABASE_POOL");
             field.setAccessible(true);
             field.set(null, db);
@@ -83,6 +102,11 @@ public final class TeleportTransitionRegression {
                     + CLAN + "," + CLAN + ",'test',' 7, invalid, 0 ')");
         }
         ClanBuffTable.reload();
+        CompanionCategoryInfo.do_load();
+        CompanionClassInfo.do_load();
+        CompanionFriendShipBonus.do_load();
+        CompanionBuffInfo.do_load();
+        CompanionPotionInfo.do_load();
         check(ClanBuffTable.isClanBuffMap(CLAN, 0) && ClanBuffTable.isClanBuffMap(CLAN, DESTINATION)
                 && !ClanBuffTable.isClanBuffMap(CLAN, HOME), "parsed clan map index");
         NpcSpeedData.do_load();
@@ -114,6 +138,8 @@ public final class TeleportTransitionRegression {
             });
             await(() -> pc.getCreatureController().actor() == pc, "CIO character registration");
             actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
+            itemPaymentCases(pc, player, home);
+            reconnectCase(server, pc, player, home);
             player.close();
             oldViewer.close();
             newViewer.close();
@@ -130,6 +156,178 @@ public final class TeleportTransitionRegression {
             check(cio.awaitTermination(5, TimeUnit.SECONDS) && drained && cache.shutdown(5_000), "runtime shutdown");
         }
         System.out.println("PASS teleport wire order, old/new viewers, same/cross-map occupancy, buff, followers and refusal");
+    }
+
+    private void reconnectCase(CIOServer server, L1PcInstance previous, Peer player, L1Map home) throws Exception {
+        final long previousIdentity = world.smartIdOf(previous);
+        final L1Map source = previous.getMap();
+        on(previous, () -> previous.TeleportToLocation(X, Y, DESTINATION, 0, 169, false, false));
+        player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "old session armed a delayed move");
+        player.close();
+        await(() -> previous.isLogoutComplete() && world.smartIdOf(previous) == 0L, "old session retires");
+        try (var rejoined = new Peer(server.localAddress())) {
+            final var current = bind(server, rejoined, 0, home, X, Y);
+            check(world.smartIdOf(current) != previousIdentity && current.getId() == previous.getId(),
+                    "reconnected player receives a new world identity");
+            rejoined.absent(map(DESTINATION), "old timer cannot publish map to the reconnected player");
+            check(previous.getMap() == source && current.getMap() == home && !current.get_teleport(),
+                    "disconnect cancels pending movement across object id reuse");
+        }
+    }
+
+    private void itemPaymentCases(L1PcInstance pc, Peer player, L1Map home) throws Exception {
+        execute("DELETE FROM character_items WHERE id BETWEEN " + SCROLL_OBJECT + " AND " + ADENA_SECOND);
+        final var item = storeItem(pc, SCROLL, SCROLL_OBJECT, 4);
+        final var firstAdena = storeItem(pc, ADENA, ADENA_FIRST, 600);
+        final var secondAdena = storeItem(pc, ADENA, ADENA_SECOND, 634);
+        on(pc, () -> {
+            final var items = List.of(item, firstAdena, secondAdena);
+            pc.getInventory().loadItems(items);
+            for (var stored : items)
+                CacheD.getInstance().registerLoadedItemOwner(pc.getId(), stored.getId());
+        });
+        installMap(SCROLL_MAP, 32734, 32841);
+        L1WorldMap.getInstance().removeMap(SCROLL_MAP);
+        useTravelScroll(pc);
+        drainReceipts(pc);
+        player.absent(map(SCROLL_MAP), "missing item destination never publishes map");
+        check(storedScrolls() == 4 && item.getCount() == 4 && pc.getMap() == home,
+                "missing terrain never debits");
+
+        final var firstTerrain = installMap(SCROLL_MAP, 32734, 32841);
+        execute("CREATE TRIGGER fixture_teleport_debit BEFORE UPDATE ON character_items FOR EACH ROW "
+                + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture rejects travel scroll debit'");
+        try {
+            useTravelScroll(pc);
+            drainReceipts(pc);
+            check(storedScrolls() == 4 && item.getCount() == 4 && pc.getMap() == home && !pc.get_teleport(),
+                    "SQL rollback does not move the player or consume the scroll");
+        } finally {
+            execute("DROP TRIGGER fixture_teleport_debit");
+        }
+
+        try (var blocker = db.getConnection()) {
+            blocker.setAutoCommit(false);
+            try (var query = blocker.createStatement(); var rows = query.executeQuery(
+                    "SELECT id FROM character_items WHERE id=" + SCROLL_OBJECT + " FOR UPDATE")) {
+                check(rows.next(), "fixture holds the item row");
+            }
+            try {
+                useTravelScroll(pc);
+                await(pc::isItemTransferBusy, "receipt waiting for item row");
+                L1WorldMap.getInstance().removeMap(SCROLL_MAP);
+                check(installMap(SCROLL_MAP, 32734, 32841) != firstTerrain, "public map generation replaced");
+            } finally {
+                blocker.rollback();
+            }
+        }
+        drainReceipts(pc);
+        player.absent(map(SCROLL_MAP), "recycled map with same number never enters");
+        check(storedScrolls() == 4 && item.getCount() == 4 && pc.getMap() == home,
+                "preimage lock waits for map change before actual debit");
+
+        try (var blocker = db.getConnection()) {
+            blocker.setAutoCommit(false);
+            try (var query = blocker.createStatement(); var rows = query.executeQuery(
+                    "SELECT id FROM character_items WHERE id=" + SCROLL_OBJECT + " FOR UPDATE")) {
+                check(rows.next(), "fixture holds the scroll before death");
+            }
+            try {
+                useTravelScroll(pc);
+                await(pc::isItemTransferBusy, "dying player's receipt waits for the item row");
+                on(pc, () -> pc.setDead(true));
+            } finally {
+                blocker.rollback();
+            }
+        }
+        drainReceipts(pc);
+        player.absent(map(SCROLL_MAP), "the pending paid move cannot carry a corpse");
+        check(storedScrolls() == 4 && item.getCount() == 4 && pc.getMap() == home,
+                "death before the write aborts the receipt");
+        on(pc, () -> pc.setDead(false));
+
+        db.dropNextReceiptAck.set(true);
+        on(pc, () -> {
+            CS_ItemUse.handle(pc.getNetConnection(), SCROLL_OBJECT, 0, 0, 0, null, 0);
+            CS_ItemUse.handle(pc.getNetConnection(), SCROLL_OBJECT, 0, 0, 0, null, 0);
+        });
+        drainReceipts(pc);
+        player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "paid item starts only after the receipt");
+        player.expect(map(SCROLL_MAP), "paid item publishes destination");
+        player.expect(TeleportTransitionRegression::unlock, "paid teleport unlock");
+        check(db.droppedReceiptAcks.get() == 1 && storedScrolls() == 3 && item.getCount() == 3
+                && pc.getMapId() == SCROLL_MAP, "lost commit acknowledgement recovers one debit and move");
+        player.absent(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "recovered receipt does not schedule a second move");
+
+        on(pc, () -> check(pc.TeleportImmediately(X, Y, HOME, false), "return home before late map change"));
+        player.expect(map(HOME), "returned after paid move");
+        player.expect(TeleportTransitionRegression::unlock, "return unlock");
+        useTravelScroll(pc);
+        player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "confirmed debit starts delayed teleport");
+        on(pc, () -> {
+            L1WorldMap.getInstance().removeMap(SCROLL_MAP);
+            try { installMap(SCROLL_MAP, 32734, 32841); }
+            catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        });
+        player.expect(TeleportTransitionRegression::unlock, "post-commit refusal unlock");
+        player.absent(map(SCROLL_MAP), "world change after debit still cannot send player to replacement map");
+        check(storedScrolls() == 2 && item.getCount() == 2 && pc.getMap() == home && !pc.get_teleport(),
+                "post-commit refusal leaves one settled debit and original location");
+        on(pc, () -> {
+            check(!TeleportItemPayment.chargePortal(pc, ADENA, 1500, 32734, 32841, SCROLL_MAP),
+                    "cannot enter the paid portal without enough fare");
+            check(TeleportItemPayment.chargePortal(pc, ADENA, 1000, 32734, 32841, SCROLL_MAP),
+                    "valid paid portal uses the same durable guard");
+        });
+        drainReceipts(pc);
+        player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "paid portal start");
+        player.expect(map(SCROLL_MAP), "paid portal arrives");
+        player.expect(TeleportTransitionRegression::unlock, "paid portal unlock");
+        check(storedScrolls() == 2 && item.getCount() == 2
+                && queryCount("SELECT SUM(count) FROM character_items WHERE id IN (" + ADENA_FIRST + "," + ADENA_SECOND + ")") == 234,
+                "paid portal debits 1,000 adena across both stacks");
+        on(pc, () -> TeleportItemPayment.useExact(pc, item, 2, X, Y, HOME, false));
+        drainReceipts(pc);
+        player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "fixed stack payment starts");
+        player.expect(map(HOME), "fixed stack payment arrives");
+        player.expect(TeleportTransitionRegression::unlock, "fixed stack payment unlock");
+        check(queryCount("SELECT COUNT(*) FROM character_items WHERE id=" + SCROLL_OBJECT) == 0
+                && pc.getInventory().GetByServerID(SCROLL_OBJECT) == null,
+                "exact-stack payment removes the depleted item in DB and memory");
+        System.out.println("PASS paid teleport: missing terrain, rollback, blocked row, map recycle, lost commit ACK, duplicate and post-commit refusal");
+    }
+
+    private static L1ItemInstance storeItem(L1PcInstance pc, int itemId, int objectId, int count) throws SQLException {
+        final var item = new L1ItemInstance(CObjectDB.GetItem(itemId), count);
+        item.setId(objectId);
+        item.getLastStatus().updateAll();
+        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(item, pc.getId()));
+        return item;
+    }
+
+    private void useTravelScroll(L1PcInstance pc) throws Exception {
+        on(pc, () -> CS_ItemUse.handle(pc.getNetConnection(), SCROLL_OBJECT, 0, 0, 0, null, 0));
+    }
+
+    private void drainReceipts(L1PcInstance pc) throws Exception {
+        check(CacheD.getInstance().flushAll(5_000), "item receipt and replay drain");
+        on(pc, () -> {});
+    }
+
+    private void execute(String sql) throws SQLException {
+        try (var con = db.getConnection(); var query = con.createStatement()) { query.execute(sql); }
+    }
+
+    private int storedScrolls() throws SQLException {
+        return queryCount("SELECT count FROM character_items WHERE id=" + SCROLL_OBJECT);
+    }
+
+    private int queryCount(String sql) throws SQLException {
+        try (var con = db.getConnection(); var query = con.createStatement();
+             var rows = query.executeQuery(sql)) {
+            check(rows.next(), "paid item count returned by database");
+            return rows.getInt(1);
+        }
     }
 
     private void crowdedLanding(L1Map home, L1Map destination) {
@@ -311,14 +509,18 @@ public final class TeleportTransitionRegression {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private static L1Map installMap(int id) throws ReflectiveOperationException {
+        return installMap(id, X, Y);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static L1Map installMap(int id, int x, int y) throws ReflectiveOperationException {
         var field = L1WorldMap.class.getDeclaredField("_maps");
         field.setAccessible(true);
         var maps = (Map<Integer, L1Map>) field.get(L1WorldMap.getInstance());
         var tiles = new byte[80][80];
         for (byte[] row : tiles) Arrays.fill(row, (byte) 3);
-        var map = new L1V1Map(id, tiles, X - 20, Y - 20,
+        var map = new L1V1Map(id, tiles, x - 20, y - 20,
                 false, true, true, true, true, true, true, true, true, true, true, false);
         maps.put(id, map);
         return map;
@@ -379,6 +581,40 @@ public final class TeleportTransitionRegression {
 
     private static void check(boolean condition, String description) {
         if (!condition) throw new AssertionError(description);
+    }
+
+    private static final class ReceiptPool extends HikariDataSource {
+        private final AtomicBoolean dropNextReceiptAck = new AtomicBoolean();
+        private final AtomicInteger droppedReceiptAcks = new AtomicInteger();
+
+        ReceiptPool(HikariConfig config) { super(config); }
+
+        @Override public Connection getConnection() throws SQLException {
+            final var delegate = super.getConnection();
+            return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Connection.class},
+                    new java.lang.reflect.InvocationHandler() {
+                        private boolean receipt;
+
+                        @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args)
+                                throws Throwable {
+                            final String name = method.getName();
+                            if (name.equals("prepareStatement") && args[0] instanceof String sql
+                                    && sql.stripLeading().startsWith("INSERT INTO cached_transaction_receipts")) receipt = true;
+                            final boolean completing = name.equals("commit") || name.equals("setAutoCommit")
+                                    && Boolean.TRUE.equals(args[0]);
+                            try {
+                                final Object result = method.invoke(delegate, args);
+                                if (completing && receipt && dropNextReceiptAck.compareAndSet(true, false)) {
+                                    droppedReceiptAcks.incrementAndGet();
+                                    throw new SQLException("Fixture lost durable travel receipt acknowledgement", "08S01");
+                                }
+                                return result;
+                            } catch (InvocationTargetException failure) {
+                                throw failure.getCause();
+                            }
+                        }
+                    });
+        }
     }
 
     private static final class Peer implements AutoCloseable {

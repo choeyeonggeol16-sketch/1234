@@ -45,15 +45,18 @@ public final class OmanTowerTeleportHandler {
             y = Y[floor];
             map = (short) destinationMap;
         }
-        final int heading = pc.getHeading();
-        final boolean autoHunt = pc.getAutoHunt();
+        final var request = TeleportItemPayment.prepare(pc, x, y, map, pc.getAutoHunt());
+        if (request == null) return;
 
         // No teleport until this exact scroll has been durably consumed.
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) return;
-            tx.onFailure(() -> SC_SystemMessage.send(pc, "오만의 탑 이동 주문서 소모에 실패했습니다."));
-            tx.commitAfterInventoryRelease(() ->
-                    pc.TeleportToLocation(x, y, map, heading, 169, true, autoHunt));
+            TeleportItemPayment.checkBeforeCharge(tx, pc, request);
+            tx.onFailure(() -> {
+                pc.RejectTeleportRequest();
+                SC_SystemMessage.send(pc, "오만의 탑 이동 주문서 소모에 실패했습니다.");
+            });
+            tx.commitAfterInventoryRelease(() -> TeleportItemPayment.start(pc, request));
         } catch (RuntimeException failure) {
             SC_SystemMessage.send(pc, "아이템 처리가 진행 중이거나 이동할 수 없습니다.");
         }

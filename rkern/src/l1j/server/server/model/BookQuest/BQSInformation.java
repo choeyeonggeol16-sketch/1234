@@ -1,5 +1,7 @@
 package l1j.server.server.model.BookQuest;
 
+import l1j.server.server.model.item.function.TeleportItemPayment;
+
 import java.sql.ResultSet;
 
 import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
@@ -90,10 +92,12 @@ public class BQSInformation {
 		if(teleport_need_item_id <= 0 || teleport_need_item_amount <= 0 || !pc.getMap().isEscapable())
 			return eResultCode.TELEPORT_FAIL_WRONG_LOCATION;
 		
-		if(!pc.getInventory().DeleteItemInInventory(teleport_need_item_id, teleport_need_item_amount))
+		if (!TeleportItemPayment.hasPortalCost(pc, teleport_need_item_id, teleport_need_item_amount))
 			return eResultCode.TELEPORT_FAIL_NOT_ENOUGH_ADENA;
 		
-		pc.TeleportToLocation(teleport_x, teleport_y, teleport_mapId, pc.getHeading(), 169, true, true);
+		if (!TeleportItemPayment.chargePortal(pc, teleport_need_item_id, teleport_need_item_amount,
+				teleport_x, teleport_y, teleport_mapId, true, null))
+			return eResultCode.TELEPORT_FAIL_WRONG_LOCATION;
 		return eResultCode.TELEPORT_SUCCESS;
 	}
 }

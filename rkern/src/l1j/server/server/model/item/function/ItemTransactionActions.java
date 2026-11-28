@@ -19,13 +19,18 @@ public final class ItemTransactionActions {
 
     public static void consume(L1PcInstance pc, L1ItemInstance input, Runnable effect) {
         if (!owned(pc, input)) return;
-        consumeInputs(pc, input, null, effect);
+        consumeInputs(pc, input, 1, null, effect, null);
     }
 
     public static void consumeTwo(L1PcInstance pc, L1ItemInstance first,
                                   L1ItemInstance second, Runnable effect) {
         if (first == second || !owned(pc, first) || !owned(pc, second)) return;
-        consumeInputs(pc, first, second, effect);
+        consumeInputs(pc, first, 1, second, effect, null);
+    }
+
+    static void consumeTeleport(L1PcInstance pc, L1ItemInstance input, int count, L1PcInstance.PaidTeleport request,
+            Runnable effect) {
+        if (owned(pc, input)) consumeInputs(pc, input, count, null, effect, request);
     }
 
     // A rolled-back receipt has already released its owner gate. A disconnected
@@ -44,8 +49,8 @@ public final class ItemTransactionActions {
         return pc != null && input != null && pc.getInventory().GetByServerID(input.getId()) == input;
     }
 
-    private static void consumeInputs(L1PcInstance pc, L1ItemInstance first,
-                                      L1ItemInstance second, Runnable effect) {
+    private static void consumeInputs(L1PcInstance pc, L1ItemInstance first, int count,
+                                      L1ItemInstance second, Runnable effect, L1PcInstance.PaidTeleport teleport) {
         try {
             // Older legacy item actions can leave a changed live stack waiting
             // for the periodic inventory save. Submit only the input rows that
@@ -64,8 +69,12 @@ public final class ItemTransactionActions {
         }
         try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
-            if (!tx.debit(first, 1) || (second != null && !tx.debit(second, 1))) return;
-            tx.onFailure(() -> failureNotice(pc, "재료 소모 저장에 실패했습니다."));
+            if (!tx.debit(first, count) || (second != null && !tx.debit(second, 1))) return;
+            if (teleport != null) TeleportItemPayment.checkBeforeCharge(tx, pc, teleport);
+            tx.onFailure(() -> {
+                failureNotice(pc, "재료 소모 저장에 실패했습니다.");
+                if (teleport != null) pc.RejectTeleportRequest();
+            });
             CDB.RequestUseItem(pc, tx, effect);
         } catch (RuntimeException failure) {
             CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING,

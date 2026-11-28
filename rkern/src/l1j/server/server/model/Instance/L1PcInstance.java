@@ -7244,6 +7244,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     private CInstantZone<?> teleportDestinationZone;
     private L1Map teleportDestinationMap;
     private int teleportX, teleportY;
+    private boolean paidTeleport;
 
     public int teleportTimerEpoch() { return teleportTimerEpoch; }
 
@@ -7270,6 +7271,45 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
             SC_Paralysis.send(this, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
             return;
         }
+        startTeleport(x, y, map, zone, effectId, effectCheck, skillCheck);
+    }
+
+    public record PaidTeleport(int x, int y, L1Map destination, CInstantZone<?> zone,
+            L1Map source, int session, int epoch, int life, boolean skillCheck) {}
+
+    /** Pin the choice of terrain and player lifetime before submitting the item receipt. */
+    public synchronized PaidTeleport PreparePaidTeleport(int x, int y, int mapId, boolean skillCheck) {
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+        if (!CCharacterTeleport.isDestination(this, x, y, map)) return null;
+        final var request = new PaidTeleport(x, y, map, zone, getMap(), getSessionStamp(),
+                teleportTimerEpoch, _deathTaskGeneration, skillCheck);
+        return CanPayForTeleport(request) ? request : null;
+    }
+
+    /** Also checked on the DB worker after locking the scroll row, with no actor lock held. */
+    public boolean CanPayForTeleport(PaidTeleport request) {
+        final var client = getNetConnection();
+        if (teleport || isLogoutStarted() || isDead() || isGhost() || getSessionStamp() != request.session()
+                || teleportTimerEpoch != request.epoch() || _deathTaskGeneration != request.life()
+                || getMap() != request.source() || client == null || !client.isCurrentCharacter(this)
+                || GameUtils.isNonAction(this)) return false;
+        final L1Map map = request.destination();
+        final CInstantZone<?> zone = request.zone();
+        return L1WorldMap.getInstance().findMap(map.getId()) == map
+                && (zone == null ? CInstantZoneManager.destination(map.getId()) == null : zone.acceptsTeleport(map))
+                && CCharacterTeleport.hasLandingTile(this, request.x(), request.y(), map);
+    }
+
+    public synchronized boolean StartPaidTeleport(PaidTeleport request) {
+        if (!CanPayForTeleport(request)) return false;
+        paidTeleport = startTeleport(request.x(), request.y(), request.destination(), request.zone(),
+                169, true, request.skillCheck());
+        return paidTeleport;
+    }
+
+    private boolean startTeleport(int x, int y, L1Map map, CInstantZone<?> zone, int effectId,
+            boolean effectCheck, boolean skillCheck) {
         pendingFollowerTeleports = 0;
         final int epoch = ++teleportTimerEpoch;
         teleportX = x;
@@ -7279,7 +7319,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
         teleport = true;
         boolean armed = false;
         try {
-            if (!SC_Teleport.send(getNetConnection())) return;
+            if (!SC_Teleport.send(getNetConnection())) return false;
             if (effectCheck && effectId > 0) {
                 long sound = SC_SkillSound.pack(getId(), effectId);
                 SC_SkillSound.sendPacked(this, sound);
@@ -7287,6 +7327,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
             }
             armed = CIOThreadCallback.getInstance().schedulePcTeleport(this,
                     skillCheck && !getAutoHunt() ? 30L : 280L, epoch);
+            return armed;
         } finally {
             if (!armed) finishTeleport(epoch);
         }
@@ -7306,7 +7347,9 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
             final var client = getNetConnection();
             if (!isLogoutStarted() && client != null && client.isCurrentCharacter(this)
                     && (!isDead() || RaidSpace.getInstance().isInInstance(this))) {
-                completeTeleport(teleportX, teleportY, teleportDestinationMap, teleportDestinationZone, false);
+                if (!completeTeleport(teleportX, teleportY, teleportDestinationMap, teleportDestinationZone, false)
+                        && paidTeleport)
+                    SC_SystemMessage.send(this, "이동 비용은 처리됐지만 목적지에 도착할 수 없습니다.");
             }
         } finally {
             finishTeleport(epoch);
@@ -7332,6 +7375,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
         teleportTimerEpoch++;
         teleportDestinationMap = null;
         teleportDestinationZone = null;
+        paidTeleport = false;
         try {
             final var client = getNetConnection();
             if (client != null && client.isConnected() && client.isCurrentCharacter(this)
@@ -7408,6 +7452,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
         teleportTimerEpoch++;
         teleportDestinationZone = null;
         teleportDestinationMap = null;
+        paidTeleport = false;
         teleport = false;
     }
 	public int getSessionStamp() { return _sessionStamp; }

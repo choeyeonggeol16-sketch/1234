@@ -17,6 +17,7 @@ import l1j.server.server.model.L1HauntedHouse;
 import l1j.server.server.model.L1Location;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorld.TeleportResult;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.character.companion.instance.CompanionTeleportHandler;
@@ -118,23 +119,40 @@ public final class CCharacterTeleport {
     private static boolean moveToLandingTile(L1Character actor, int x, int y, L1Map destination) {
         if (!isDestination(actor, x, y, destination)) return false;
         final var world = CWorld.getInstance();
-        if (world.teleportVisibleObject(actor, x, y, destination)) return true;
+        final TeleportResult result = world.tryTeleportVisibleObject(actor, x, y, destination);
+        if (result == TeleportResult.MOVED) return true;
         // Group/raid portals may aim several creatures at the same tile.
         // Keep the established passability and occupancy checks for nearby landings.
-        if (!world.isTeleportTileOccupied(actor, x, y, destination)) return false;
+        return result == TeleportResult.OCCUPIED
+                && searchLandingRing(destination, x, y, (nx, ny) -> world.teleportVisibleObject(actor, nx, ny, destination));
+    }
+
+    /** Check that a receipt has a viable destination before its item write. The move still claims the tile. */
+    public static boolean hasLandingTile(L1PcInstance pc, int x, int y, L1Map destination) {
+        final var world = CWorld.getInstance();
+        return world.canClaimTeleportTile(pc, x, y, destination)
+                || searchLandingRing(destination, x, y, (nx, ny) -> world.canClaimTeleportTile(pc, nx, ny, destination));
+    }
+
+    @FunctionalInterface
+    private interface LandingTile {
+        boolean available(int x, int y);
+    }
+
+    private static boolean searchLandingRing(L1Map map, int x, int y, LandingTile landing) {
         for (int ring = 1; ring <= LANDING_RADIUS; ring++) {
             for (int offset = -ring; offset < ring; offset++) {
-                if (tryLanding(world, actor, destination, x + offset, y - ring)
-                        || tryLanding(world, actor, destination, x + ring, y + offset)
-                        || tryLanding(world, actor, destination, x - offset, y + ring)
-                        || tryLanding(world, actor, destination, x - ring, y - offset)) return true;
+                if (tryLanding(map, landing, x + offset, y - ring)
+                        || tryLanding(map, landing, x + ring, y + offset)
+                        || tryLanding(map, landing, x - offset, y + ring)
+                        || tryLanding(map, landing, x - ring, y - offset)) return true;
             }
         }
         return false;
     }
 
-    private static boolean tryLanding(CWorld world, L1Character actor, L1Map map, int x, int y) {
-        return map.isInMap(x, y) && map.isPassable(x, y) && world.teleportVisibleObject(actor, x, y, map);
+    private static boolean tryLanding(L1Map map, LandingTile landing, int x, int y) {
+        return map.isInMap(x, y) && map.isPassable(x, y) && landing.available(x, y);
     }
 
     private static void updateEssentialState(L1PcInstance pc) {

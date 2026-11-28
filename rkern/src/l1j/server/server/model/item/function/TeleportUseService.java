@@ -65,18 +65,13 @@ public final class TeleportUseService {
                     return;
                 }
                 if (consumeItem != null) {
-                    ItemReceiptOperations.UseDurableConsume(pc, consumeItem, () -> {
+                    TeleportItemPayment.use(pc, consumeItem, bookmarkX, bookmarkY, bookmarkMapId, false, () -> {
                         try {
-                            pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
+                            pc.cancelAbsoluteBarrier();
                         } finally {
-                            try {
-                                pc.cancelAbsoluteBarrier();
-                                pc.cancelMoebius();
-                            } finally {
-                                ItemActionCompletion.finishCommittedConsumable(pc, consumeItem);
-                            }
+                            pc.cancelMoebius();
                         }
-                    });
+                    }, true);
                 } else {
                     pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
                 }

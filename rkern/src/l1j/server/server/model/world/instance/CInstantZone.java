@@ -42,6 +42,10 @@ public final class CInstantZone<T> {
     public L1Map map() { return map; }
     public boolean ownsMap() { return map != null && CInstantZoneManager.destination(id) == this; }
 
+    public synchronized boolean acceptsTeleport(L1Map expected) {
+        return !closing && encounter != null && map == expected && ownsMap();
+    }
+
     public synchronized void setExit(int x, int y, int mapId) {
         exitX = x;
         exitY = y;

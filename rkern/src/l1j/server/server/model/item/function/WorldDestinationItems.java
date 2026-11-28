@@ -11,7 +11,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.templates.L1EtcItem;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.WarriorSkillBookItems.전사스킬;
 import static l1j.server.server.model.item.function.SpellBookItems.SpellBook1;
 import static l1j.server.server.model.item.function.SpellBookItems.SpellBook3;
@@ -48,14 +47,8 @@ final class WorldDestinationItems {
                 }
 
                 if (pc.getMap().isEscapable() || pc.isGm()) {
-                    UseDurableConsume(pc, item, () -> {
-                        try {
-                            pc.TeleportToLocation(locX, locY, mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
-                            cancelAbsoluteBarrier(pc);
-                        } finally {
-                            ItemActionCompletion.finishCommittedConsumable(pc, item);
-                        }
-                    });
+                    TeleportItemPayment.use(pc, item, locX, locY, mapId, pc.getAutoHunt(),
+                            () -> cancelAbsoluteBarrier(pc), true);
                     return ItemActionResult.STOP;
                 } else {
                     SC_ServerMessage.send(pc, 647);

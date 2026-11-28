@@ -28,18 +28,13 @@ final class TeleportRandomTravel {
         final short mapId = (short) loc.getMapId();
 
         if (consumeItem != null) {
-            ItemReceiptOperations.UseDurableConsume(pc, consumeItem, () -> {
+            TeleportItemPayment.use(pc, consumeItem, x, y, mapId, false, () -> {
                 try {
-                    executeRandomTeleport(pc, skillId, x, y, mapId);
+                    pc.cancelAbsoluteBarrier();
                 } finally {
-                    try {
-                        pc.cancelAbsoluteBarrier();
-                        pc.cancelMoebius();
-                    } finally {
-                        ItemActionCompletion.finishCommittedConsumable(pc, consumeItem);
-                    }
+                    pc.cancelMoebius();
                 }
-            });
+            }, true);
         } else {
             executeRandomTeleport(pc, skillId, x, y, mapId);
         }
