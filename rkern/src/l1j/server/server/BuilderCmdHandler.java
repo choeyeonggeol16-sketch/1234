@@ -6399,8 +6399,9 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			NpcCashShopSpawnTable.reload();
 			gm.sendPackets("리로드: spawnlist_npc_cash_shop 테이블이 리로드 되었습니다.");	
 		} else if (arg.equalsIgnoreCase("엔피씨채팅")){
-			NpcChatTable.reload();
-			gm.sendPackets("리로드: npcchat 테이블이 리로드 되었습니다.");
+			gm.sendPackets(NpcChatTable.reload()
+                    ? "리로드: npcchat 테이블이 리로드 되었습니다."
+                    : "리로드: npcchat 로드에 실패했습니다. 기존 대사를 유지합니다.");
 		} else if (arg.equalsIgnoreCase("던전")){
 			Dungeon.reload();
 			gm.sendPackets("리로드: dungeon 테이블이 리로드 되었습니다.");

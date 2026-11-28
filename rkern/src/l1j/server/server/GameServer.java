@@ -28,7 +28,6 @@ import l1j.server.server.task.COwnedWork;
 import l1j.server.server.model.CClanBlessing;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.Controller.BugRaceController;
-import l1j.server.server.model.npc.chat.NpcChatTimeController;
 import l1j.server.server.Controller.OneTimeController;
 import l1j.server.server.model.world.transport.ShipTimeController;
 import l1j.server.server.appcenter.AppCenterService;
@@ -217,6 +216,7 @@ public class GameServer {
 
 		CObjectDB.LoadNPC();
 		NpcSpeedData.do_load();
+		NpcChatTable.getInstance();
 
 		if (!CObjectDB.LoadNPC().isInitialized()) {
 			throw new Exception("Could not initialize the npc table");
@@ -260,7 +260,6 @@ public class GameServer {
 		RaceTable.getInstance();
 		ResolventTable.getInstance();
 		FurnitureSpawnTable.getInstance();
-		NpcChatTable.getInstance();
 		LightSpawnTable.getInstance();
 		Announcements.getInstance();
 		WeaponAddDamage.getInstance();
@@ -331,7 +330,6 @@ public class GameServer {
 		System.out.println("엔피시 서버 연결이 완료되었습니다.");
 
 		OneTimeController.start();
-		NpcChatTimeController.getInstance().start();
 		BugRaceController.getInstance().start();
 		ShipTimeController.getInstance().start();
 		L1ClanRanking.getInstance().start();
@@ -586,7 +584,6 @@ public class GameServer {
 	        NpcShopManager.getInstance().cancelRefill();
 	        AppCenterService.stop();
 	        OneTimeController.stop();
-	        NpcChatTimeController.getInstance().stop();
             CResidenceSettlement.getInstance().stop();
 	        L1CompanionInstance.do_store_companions();
 

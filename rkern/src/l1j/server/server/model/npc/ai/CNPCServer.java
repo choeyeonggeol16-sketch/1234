@@ -29,6 +29,7 @@ public final class CNPCServer {
 
     private static final int WHEEL_SIZE = 1 << 12;
     private static final int WHEEL_MASK = WHEEL_SIZE - 1;
+    private static final long WHEEL_WALL_CHECK_TICKS = 1_000L / TIMER_RESOLUTION_MS;
 
     private static final int COMMAND_CHUNK = 1024;
     // Bound each pass on the existing NPC owner. Backlogged commands remain
@@ -618,6 +619,9 @@ public final class CNPCServer {
         private final MpscArrayQueue<CorpseEvent> _corpse = new MpscArrayQueue<>(EVENT_QUEUE_CAPACITY);
 
         private final L1NpcInstance[] _wheelHeads = new L1NpcInstance[WHEEL_SIZE];
+        // Conservative lower bound per existing bucket. Far-future daily work
+        // can share the wheel without being visited on every revolution.
+        private final long[] _wheelEarliestTick = new long[WHEEL_SIZE];
 
         private volatile Thread _thread;
         // 0: running, 1: work posted, 2: parked or about to park.
@@ -673,10 +677,13 @@ public final class CNPCServer {
             // check. Keep the owner alive until all admitted posts finish.
             while (_running || _activePosts.get() != 0) {
                 try {
-                    if (_scheduledCount == 0 && _pendingBucketIndex < 0) {
+                    if (_pendingBucketIndex < 0) {
                         final long currentTick = System.currentTimeMillis() / TIMER_RESOLUTION_MS;
-                        if (_cursorTick < currentTick) {
+                        if (_scheduledCount == 0 || _cursorTick > currentTick + 1) {
                             _cursorTick = currentTick;
+                        } else if (currentTick - _cursorTick >= WHEEL_SIZE) {
+                            // Each bucket is still examined once after a long wall-clock jump.
+                            _cursorTick = currentTick - WHEEL_SIZE + 1;
                         }
                     }
 
@@ -707,7 +714,8 @@ public final class CNPCServer {
                     final long targetTick = nowMs / TIMER_RESOLUTION_MS;
 
                     int processedBuckets = 0;
-                    while (_cursorTick <= targetTick && processedBuckets < WHEEL_CATCHUP_BUDGET) {
+                    while ((_pendingBucketIndex >= 0 || _cursorTick <= targetTick)
+                            && processedBuckets < WHEEL_CATCHUP_BUDGET) {
                         if (!processBucket((int) (_cursorTick & WHEEL_MASK), nowMs)) {
                             // An expiry bucket still contains NPCs. Process
                             // commands before resuming the SAME tick.
@@ -720,13 +728,14 @@ public final class CNPCServer {
                     // command가 처리 중 들어왔을 수 있으므로 owner-local state를 다시 확인한다.
                     drainCommands();
 
-                    if (_scheduledCount == 0 || hasQueuedCommands() || _cursorTick <= targetTick) {
+                    if (_scheduledCount == 0 || hasQueuedCommands() || _cursorTick <= targetTick
+                            || _cursorTick > targetTick + 1) {
                         // Do not park while catching up. Drain commands first
                         // on the next pass even under a very large timer backlog.
                         continue;
                     }
 
-                    final long nextBoundaryMs = _cursorTick * TIMER_RESOLUTION_MS;
+                    final long nextBoundaryMs = nextWheelWakeTick() * TIMER_RESOLUTION_MS;
                     final long sleepMs = nextBoundaryMs - System.currentTimeMillis();
                     if (sleepMs > 0L && preparePark()) {
                         try {
@@ -747,6 +756,17 @@ public final class CNPCServer {
         private boolean hasQueuedCommands() {
             return _unregister.peek() != null || _register.peek() != null
                     || _wake.peek() != null || _corpse.peek() != null;
+        }
+
+        private long nextWheelWakeTick() {
+            // Posts wake parked owners immediately. The cap also observes clock
+            // adjustments when the next absolute deadline is hours away.
+            final long wallCheck = _cursorTick + WHEEL_WALL_CHECK_TICKS;
+            for (long tick = _cursorTick; tick < wallCheck; tick++) {
+                final int bucket = (int) (tick & WHEEL_MASK);
+                if (_wheelHeads[bucket] != null && _wheelEarliestTick[bucket] <= tick) return tick;
+            }
+            return wallCheck;
         }
 
         private void drainCommands() {
@@ -781,6 +801,7 @@ public final class CNPCServer {
             while (count++ < COMMAND_DRAIN_BUDGET
                     && (npc = _register.poll()) != null) {
                 npc.aiEngineClearQueuedRegister();
+                npc.refreshTimedChatFromOwner(System.currentTimeMillis());
                 if (npc.aiEngineIsRunning() && npc.aiEngineDeadlineMs() <= 0L) {
                     npc.aiEngineDeadlineMs(System.currentTimeMillis() + 1L);
                 }
@@ -939,6 +960,7 @@ public final class CNPCServer {
 
         private boolean processBucket(int bucket, long nowMs) {
             if (_pendingBucketIndex < 0) {
+                if (_wheelHeads[bucket] == null || _wheelEarliestTick[bucket] > _cursorTick) return true;
                 _pendingBucketHead = _wheelHeads[bucket];
                 _wheelHeads[bucket] = null;
                 _pendingBucketIndex = bucket;
@@ -1080,6 +1102,8 @@ public final class CNPCServer {
 
             final int bucket = (int) (deadlineTick & WHEEL_MASK);
             final L1NpcInstance oldHead = _wheelHeads[bucket];
+            _wheelEarliestTick[bucket] = oldHead == null ? deadlineTick
+                    : Math.min(_wheelEarliestTick[bucket], deadlineTick);
 
             npc.aiEngineWheelBucket(bucket);
             npc.aiEngineWheelPrev(null);

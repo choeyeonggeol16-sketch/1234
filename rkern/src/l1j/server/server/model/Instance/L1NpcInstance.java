@@ -18,6 +18,7 @@ import l1j.server.server.model.CParty;
 import l1j.server.server.model.L1Location;
 import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.npc.chat.NpcChatTable;
+import l1j.server.server.model.npc.chat.NpcChatSchedule;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1HateList;
 import l1j.server.server.model.inventory.CInventory;
@@ -160,9 +161,8 @@ public class L1NpcInstance extends L1Character {
     // Only reward-bearing deaths publish their existing worker task here.
     // The existing coalesced NPC wake delivers it after the final hate batch.
     private volatile Runnable _deathSettlement;
-    // Null without active dialogue; the volatile head publishes the earliest
-    // deadline. The existing NPC monitor protects list updates.
-    private volatile TimerData _npcChatTimers;
+    // Allocated lazily for dialogue. The NPC monitor protects schedule changes.
+    private volatile NpcChatSchedule _npcChats;
     private static final int TIMER_CORPSE_DELETE = 0x434F5250;
     private static final int TIMER_EXPLOSION_NOTICE = 0x4558504C;
     public static final int TIMER_TIMED_DELETE = 0x54444C54;
@@ -393,6 +393,7 @@ public class L1NpcInstance extends L1Character {
     // Also used for morphs and the deferred pet/summon/companion construction.
     protected final void CopyFrom(L1Npc template) {
         if (template == null) throw new IllegalArgumentException("Missing NPC template");
+        final L1Npc previous = _npcTemplate;
         _npcTemplate = template;
 
         setName(template.get_name());
@@ -430,6 +431,7 @@ public class L1NpcInstance extends L1Character {
         setMaxMp(mp);
         setCurrentMp(mp);
         SetDefaultParameters(template, configuredRandomLevel == 0 ? 0 : level, rate);
+        if (previous != null && previous.get_npcId() != template.get_npcId()) requestTimedChatRefresh();
     }
 
     // Initialize the NPC-specific defaults after the common creature parameters.
@@ -1357,7 +1359,7 @@ public class L1NpcInstance extends L1Character {
                 return;
             }
             _destroyed = true;
-            _npcChatTimers = null;
+            clearNpcChats();
             _corpseDeleteStarted = true;
             _corpseQueuedGeneration = 0;
             if ((_corpseTimerGeneration & 1) != 0) {
@@ -1797,7 +1799,8 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void setHiddenStatus(int i) {
-        _hiddenStatus = i;
+        final int previous = HIDDEN_STATUS.getAndSet(this, i);
+        if (previous != i) requestTimedChatRefresh();
     }
 
     /** A live NPC changes runtime hide state only on its existing AI owner. */
@@ -1810,6 +1813,7 @@ public class L1NpcInstance extends L1Character {
         }
         // Retire commands admitted for the preceding visible/hidden state.
         NPC_ACTION_ADMISSION_EPOCH.incrementAndGet(this);
+        requestTimedChatRefresh();
         return true;
     }
 
@@ -2172,7 +2176,8 @@ public class L1NpcInstance extends L1Character {
         if (dead) {
             StopRegeneration();
             if (!wasDead) {
-                pruneNpcChats();
+                if (_npcChats != null) _npcChats.prune(this);
+                requestTimedChatRefresh();
                 // A dead NPC is excluded from ordinary wheel ticks. Stop its
                 // action explicitly at the death transition, not on a later tick.
                 setAiRunning(false);
@@ -2190,8 +2195,9 @@ public class L1NpcInstance extends L1Character {
             CMoveAction.resetMoveBlockedState(this);
             firstFound = true;
             ReopenNpcEvents();
-            _npcChatTimers = null;
+            clearNpcChats();
             StartRegeneration();
+            requestTimedChatRefresh();
         }
     }
 
@@ -2257,7 +2263,7 @@ public class L1NpcInstance extends L1Character {
             // A delayed owner cancellation must not clear a resurrected NPC.
             allTargetClear();
             _deathProcessing = false;
-            _npcChatTimers = null;
+            clearNpcChats();
         }
         super.resurrect(hp);        
         L1SkillUse.cast(
@@ -2366,89 +2372,105 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void startChat(int chatTiming) {
-        int npcId = this.getNpcTemplate().get_npcId();
-        final NpcChatTable table = NpcChatTable.getInstance();
-
-        L1NpcChat npcChat;
-        switch (chatTiming) {
-        case CHAT_TIMING_APPEARANCE: npcChat = table.getTemplateAppearance(npcId); break;
-        case CHAT_TIMING_DEAD:       npcChat = table.getTemplateDead(npcId); break;
-        case CHAT_TIMING_HIDE:       npcChat = table.getTemplateHide(npcId); break;
-        case CHAT_TIMING_GAME_TIME:  npcChat = table.getTemplateGameTime(npcId); break;
-        default: return; 
+        if (chatTiming == CHAT_TIMING_GAME_TIME) {
+            requestTimedChatRefresh();
+            return;
         }
-        if (npcChat == null) return;
+        final L1NpcChat definition = NpcChatTable.getInstance().find(getNpcTemplate().get_npcId(), chatTiming);
+        if (definition == null) return;
 
         synchronized (this) {
-            if (_destroyed || getHiddenStatus() != HIDDEN_STATUS_NONE
-                    || CWorld.getInstance().smartIdOf(this) == 0L) return;
-            if ((chatTiming == CHAT_TIMING_APPEARANCE || chatTiming == CHAT_TIMING_HIDE)
-                    && isDead()) return;
+            final long smartId = CWorld.getInstance().smartIdOf(this);
+            if (_destroyed || getHiddenStatus() != HIDDEN_STATUS_NONE || smartId == 0L) return;
+            if ((chatTiming == CHAT_TIMING_APPEARANCE || chatTiming == CHAT_TIMING_HIDE) && isDead()) return;
             if (chatTiming == CHAT_TIMING_DEAD && !isDead()) return;
-            addNpcChat(new TimerData(npcChat, npcEventEpoch(), System.currentTimeMillis()));
+            if (_npcChats == null) _npcChats = new NpcChatSchedule();
+            _npcChats.AddTimerEx(new TimerData(definition, npcEventEpoch(), System.currentTimeMillis(), smartId));
         }
         CNPCServer.getInstance().register(this);
     }
 
-    /** Caller holds the NPC monitor; no new work queue or timer node. */
-    private void addNpcChat(final TimerData timer) {
-        TimerData prev = null;
-        TimerData cur = _npcChatTimers;
-        while (cur != null && cur.deadlineMs <= timer.deadlineMs) {
-            prev = cur;
-            cur = cur.next;
+    /** Publish through the existing coalesced NPC register command. No work for ordinary NPCs. */
+    public final void requestTimedChatRefresh() {
+        final var table = NpcChatTable.current();
+        final L1Npc template = getNpcTemplate();
+        final boolean configured = getId() > 0 && table != null && template != null
+                && table.getTemplateGameTime(template.get_npcId()) != null;
+        requestTimedChatRefresh(configured);
+    }
+
+    /** Invalidate the prior SmartID without allocating state when an NPC is removed. */
+    public final void retireTimedChatRegistration() {
+        requestTimedChatRefresh(false);
+    }
+
+    private void requestTimedChatRefresh(boolean configured) {
+        if (!configured && _npcChats == null) return;
+        synchronized (this) {
+            if (_destroyed) return;
+            if (_npcChats == null) {
+                if (!configured) return;
+                _npcChats = new NpcChatSchedule();
+            } else if (!configured && !_npcChats.hasTimedState()) {
+                return;
+            }
+            _npcChats.requestRefresh();
         }
-        timer.next = cur;
-        if (prev == null) _npcChatTimers = timer;
-        else prev.next = timer;
+        CNPCServer.getInstance().register(this);
+    }
+
+    /** Called by the owner when draining its existing register queue. */
+    public final void refreshTimedChatFromOwner(long nowMs) {
+        final NpcChatSchedule pending = _npcChats;
+        if (pending == null || !pending.needsRefresh()) return;
+        synchronized (this) {
+            final NpcChatSchedule current = _npcChats;
+            if (current == null || !current.needsRefresh()) return;
+            current.refresh(this, nowMs);
+            if (current.isEmpty()) _npcChats = null;
+        }
     }
 
     private synchronized void clearNpcChats() {
-        _npcChatTimers = null;
-    }
-
-    private void pruneNpcChats() {
-        TimerData prev = null;
-        TimerData cur = _npcChatTimers;
-        while (cur != null) {
-            final TimerData next = cur.next;
-            if (!cur.isValid(this)) {
-                if (prev == null) _npcChatTimers = next;
-                else prev.next = next;
-                cur.next = null;
-            } else {
-                prev = cur;
-            }
-            cur = next;
-        }
+        final NpcChatSchedule previous = _npcChats;
+        _npcChats = null;
+        if (previous != null && previous.hasTimedState()) CNPCServer.getInstance().register(this);
     }
 
     public final long npcChatDeadlineMs() {
-        final TimerData head = _npcChatTimers;
-        return head == null || _destroyed ? 0L : head.deadlineMs;
+        final NpcChatSchedule schedule = _npcChats;
+        return schedule == null || _destroyed ? 0L : schedule.deadline();
     }
 
-    /** One line per owner wheel visit; broadcast outside the NPC monitor. */
+    /** The daily trigger and one due line share the NPC's existing wheel visit. */
     public final void tickNpcChat(long nowMs) {
         if (!CNPCServer.getInstance().isOwnerThread(this)) return;
+        final NpcChatSchedule schedule;
         final TimerData timer;
+        final long smartId;
         synchronized (this) {
-            timer = _npcChatTimers;
-            if (timer == null || timer.deadlineMs > nowMs || _destroyed) return;
-            _npcChatTimers = timer.next;
-            timer.next = null;
+            schedule = _npcChats;
+            if (schedule == null || _destroyed) return;
+            smartId = CWorld.getInstance().smartIdOf(this);
+            if (smartId == 0L) {
+                _npcChats = null;
+                return;
+            }
+            timer = schedule.takeDue(this, nowMs);
+            if (timer == null) {
+                if (schedule.isEmpty()) _npcChats = null;
+                return;
+            }
         }
-        final long smartId = CWorld.getInstance().smartIdOf(this);
-        if (smartId == 0L) return;
         final long delay = timer.TimerExpired(this);
-        if (delay <= 0L) return;
         synchronized (this) {
-            if (!timer.isValid(this)
-                    || CWorld.getInstance().smartIdOf(this) != smartId) return;
-            timer.deadlineMs = System.currentTimeMillis() + delay;
-            addNpcChat(timer);
+            if (_npcChats != schedule) return;
+            if (delay > 0L && timer.isValid(this) && CWorld.getInstance().smartIdOf(this) == smartId) {
+                timer.deadlineMs = System.currentTimeMillis() + delay;
+                schedule.AddTimerEx(timer);
+            }
+            if (schedule.isEmpty()) _npcChats = null;
         }
-        // processBucket() recomputes the existing wheel deadline.
     }
 
     public void set_num(int num) {
@@ -2575,7 +2597,7 @@ public class L1NpcInstance extends L1Character {
                 return;
             }
             _destroyed = true;
-            _npcChatTimers = null;
+            clearNpcChats();
             _corpseDeleteStarted = true;
             _corpseQueuedGeneration = 0;
             if ((_corpseTimerGeneration & 1) != 0) {

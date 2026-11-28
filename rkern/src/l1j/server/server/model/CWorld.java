@@ -28,6 +28,7 @@ import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.model.world.instance.inn.InnRoom;
@@ -274,7 +275,10 @@ public final class CWorld {
         }
         clusterGrid.reconcileLeave(object, oldPos);
         if (removed) {
-            if (object instanceof L1NpcInstance npc) npc.StopRegenerationIfUnregistered();
+            if (object instanceof L1NpcInstance npc) {
+                npc.StopRegenerationIfUnregistered();
+                npc.retireTimedChatRegistration();
+            }
             if (object instanceof L1ItemInstance item && item.getItemId() == InnHelper.INN_KEYID)
                 InnRoom.remove(item);
         }
@@ -311,6 +315,7 @@ public final class CWorld {
         if (object instanceof L1NpcInstance npc) {
             NpcSpeedData.install_npc(npc);
             npc.StartRegeneration();
+            npc.requestTimedChatRefresh();
         }
         if (previous != null && previous != object) {
             retireReplacedVisible(previous);
@@ -332,7 +337,10 @@ public final class CWorld {
             }
         }
         clusterGrid.reconcileLeave(previous, oldPos);
-        if (previous instanceof L1NpcInstance npc) npc.StopRegenerationIfUnregistered();
+        if (previous instanceof L1NpcInstance npc) {
+            npc.StopRegenerationIfUnregistered();
+            npc.retireTimedChatRegistration();
+        }
     }
 
     public void removeObject(L1Object object) {
@@ -972,7 +980,15 @@ public final class CWorld {
 
     public static void npcTemplateIdChanged(L1Npc prototype, int previousId) {
         final CWorld world = _instance;
-        if (world != null) world.npcLookup.templateChanged(prototype, previousId);
+        if (world == null) return;
+        world.npcLookup.templateChanged(prototype, previousId);
+        final var table = NpcChatTable.current();
+        final int currentId = prototype.get_npcId();
+        if (table != null && (table.getTemplateGameTime(previousId) != null
+                || table.getTemplateGameTime(currentId) != null)) {
+            for (L1NpcInstance npc : world.getNpcsByTemplateId(currentId))
+                if (npc.getNpcTemplate() == prototype) npc.requestTimedChatRefresh();
+        }
     }
 
     public Stream<L1Object> createVisibleObjectsStream(int mapId) {

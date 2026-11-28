@@ -9,6 +9,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.trap.L1WorldTraps;
@@ -35,6 +36,8 @@ public final class CGameTime {
     private long previousGame;
     private long previousReal;
     private long previousMaintenance;
+    private long previousWallMillis;
+    private long previousWallNanos;
 
     CGameTime(long wallMillis, long monotonicNanos) {
         anchorNanos = monotonicNanos;
@@ -92,7 +95,9 @@ public final class CGameTime {
         long now = System.nanoTime();
         clock.previousGame = clock.timeAt(now);
         clock.previousMaintenance = now;
-        clock.previousReal = Math.floorDiv(System.currentTimeMillis(), 1000);
+        clock.previousWallNanos = now;
+        clock.previousWallMillis = System.currentTimeMillis();
+        clock.previousReal = Math.floorDiv(clock.previousWallMillis, 1000);
         clock.timer = CWorldWork.scheduleWithFixedDelay(clock::timerExpired, STEP_MS, STEP_MS);
         if (clock.timer == null) throw new IllegalStateException("World clock timer rejected");
     }
@@ -139,7 +144,12 @@ public final class CGameTime {
         try {
             long now = System.nanoTime();
             long game = timeAt(now);
-            long real = Math.floorDiv(System.currentTimeMillis(), 1000);
+            long wall = System.currentTimeMillis();
+            long correction = wall - previousWallMillis - TimeUnit.NANOSECONDS.toMillis(now - previousWallNanos);
+            previousWallMillis = wall;
+            previousWallNanos = now;
+            if (Math.abs(correction) >= 1_000L) NpcChatTable.onWallClockAdjusted();
+            long real = Math.floorDiv(wall, 1000);
             long beforeGame = previousGame;
             long beforeReal = previousReal;
             previousGame = game;
