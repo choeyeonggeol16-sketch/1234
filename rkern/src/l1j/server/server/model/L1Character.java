@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import l1j.server.Config;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.ai.core.PathNodeWorld;
@@ -982,6 +983,26 @@ public class L1Character extends L1Object {
 	public void applySkillModifierFromOwner(int skillId, long captured) {
 		skillEffects(true).applySkillModifier(skillId, captured);
 	}
+
+    public final CSkillEffect_p_aura getActiveAura() {
+        var effects = skillEffects(false);
+        return effects == null ? null : effects.getActiveAura();
+    }
+
+    public final CSkillEffect_p_aura getReceivedAura() {
+        var effects = skillEffects(false);
+        return effects == null ? null : effects.getReceivedAura();
+    }
+
+    public final void setActiveAuraFromOwner(CSkillEffect_p_aura source) {
+        var effects = skillEffects(source != null);
+        if (effects != null) effects.setActiveAura(source);
+    }
+
+    public final void setReceivedAuraFromOwner(CSkillEffect_p_aura source) {
+        var effects = skillEffects(source != null);
+        if (effects != null) effects.setReceivedAura(source);
+    }
 
 	public void applyPotentialModifierFromOwner(int hp, int mp, int mr, int sp, int er, int dg) {
 		skillEffects(true).applyPotentialModifier(hp, mp, mr, sp, er, dg);

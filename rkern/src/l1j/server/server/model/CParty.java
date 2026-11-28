@@ -10,12 +10,12 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import l1j.server.Config;
-import l1j.server.server.Controller.AuraController;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
@@ -194,7 +194,6 @@ public class CParty {
                 added = party.append(current, replier);
             }
         }
-        if (created) party.trackCrown(inviter, added);
         party.joined(replier, added);
         return party;
     }
@@ -208,9 +207,14 @@ public class CParty {
         return added;
     }
 
-    private void trackCrown(L1PcInstance pc, Roster added) {
-        if (pc.isCrown() && pc.HaveSkill(121)
-                && stillMember(added, pc)) AuraController.getInstance().addMember(pc);
+    /** The immutable slot distinguishes leaving and rejoining the same party. */
+    public Object GetAuraMembership(L1PcInstance pc) {
+        final Roster current = roster;
+        if (current.slots.length < 2 || pc.getParty() != this || pc.isLogoutStarted()) return null;
+        final int index = current.indexOf(pc);
+        if (index < 0) return null;
+        final Slot slot = current.slots[index];
+        return slot.session == pc.getSessionStamp() ? slot : null;
     }
 
     private void joined(L1PcInstance pc, Roster added) {
@@ -218,7 +222,6 @@ public class CParty {
             leaveMember(pc);
             return;
         }
-        trackCrown(pc, added);
         if (added.players.length <= 1 || !stillMember(added, pc)) return;
         SC_PARTY_MEMBER_LIST.sendMembers(pc, added.leader.getName(), added.players, added);
         if (added.players.length == 2) {
@@ -239,9 +242,7 @@ public class CParty {
     private static void cleanupEffects(Slot member) {
         if (!detached(member)) return;
         var pc = member.player;
-        var aura = AuraController.getInstance();
-        if (pc.isCrown() || aura.getMember(pc)) aura.removeMember(pc);
-        else if (pc.getPbavatar()) aura.brave_end(pc);
+        CSkillEffect_p_aura.OnPartyLeft(pc);
         if (pc._CubeEffect && detached(member)) {
             if (pc.hasSkillEffect(L1SkillId.CUBE_AVATAR)) pc.removeSkillEffect(L1SkillId.CUBE_AVATAR);
             if (pc.hasSkillEffect(L1SkillId.CUBE_RICH)) pc.removeSkillEffect(L1SkillId.CUBE_RICH);

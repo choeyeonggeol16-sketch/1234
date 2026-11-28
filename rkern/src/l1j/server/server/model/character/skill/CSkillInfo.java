@@ -7,6 +7,9 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Magic;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
+import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
+import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.utils.eKind;
 
@@ -319,6 +322,8 @@ public final class CSkillInfo {
         // The master polymorph ring grants fixed bonuses independent of other sources.
         registerManaged(POLY_RING_MASTER, null, fixed(MAX_HP, 200),
                 fixed(PRIMARY_STATS, 0x010101010101L));
+        registerManaged(BRAVE_AVATAR_1ST, null, fixed(MR, 10L << 32),
+                fixed(PRIMARY_STATS, 0x010101L), specialResistance(eKind.ALL, 2));
         registerManaged(버서크, null, specialResistance(eKind.ALL, 20));
         registerManaged(버닝샷, null, specialResistance(eKind.ALL, 3));
         registerManaged(STATUS_CASHSCROLL, null, fixed(MAX_HP, 50));
@@ -462,6 +467,21 @@ public final class CSkillInfo {
 
     private static CSkillEffect fixed(CSkillEffect.Bonus effect, long captured) {
         return new CSkillEffect.Fixed(effect, captured);
+    }
+
+    /** Resolve the chosen source on the recipient owner without stacking the modifier. */
+    public static void ActivateAuraSkill(L1PcInstance pc, CSkillEffect_p_aura source) {
+        if (source == null) {
+            if (pc.hasSkillEffect(BRAVE_AVATAR_1ST)) pc.skillEffectRemoveFromOwner(BRAVE_AVATAR_1ST, true);
+            else pc.setReceivedAuraFromOwner(null);
+            return;
+        }
+        pc.setReceivedAuraFromOwner(source);
+        if (pc.hasSkillEffect(BRAVE_AVATAR_1ST)) return;
+        pc.skillEffectSetFromOwner(BRAVE_AVATAR_1ST, -1);
+        pc.applySkillModifierFromOwner(BRAVE_AVATAR_1ST, 0L);
+        SC_InventoryIcon.iconNewUnLimit(pc, 아우라, 3432, true);
+        SC_OwnCharStatus2.send(pc);
     }
 
     CSkillEffectActivation.HandlerResult activateSkillEffects(L1SkillUse su, L1Character target, L1Magic magic,

@@ -34,6 +34,7 @@ import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.character.skill.CSkillEffectActivation;
 import l1j.server.server.model.character.skill.TomahawkBleedService;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -524,6 +525,13 @@ public final class CIOThreadCallback {
             return true;
         }
         return owner.admitTimer(TimerOp.RAW_TIMER, 0, boundedDelay, task, null, null);
+    }
+
+    /** A user timer may still hold its own shard's session lock. Do not acquire it on the recipient shard. */
+    public boolean schedulePartyAura(L1PcInstance target, WheelTask task, long delayMs) {
+        if (target == null || task == null || task.isCancelled() || delayMs <= 0L) return false;
+        final CIOThread owner = shardOf(target);
+        return owner != null && owner.threadLocalTimer.schedulePartyAura(delayMs, task);
     }
 
     /** Server-owned timer callbacks share the existing CIO wheel on shard zero.
@@ -1317,7 +1325,11 @@ public final class CIOThreadCallback {
 		@Override public void runOnController(L1PcInstance pc) {
 			if (h.isCancelled() || pc != actor || pc.getSessionStamp() != sessionStamp) return;
 			try {
-				TimerExpired(pc);
+                try {
+                    TimerExpired(pc);
+                } finally {
+                    CSkillEffect_p_aura.AuraSkillBySkill(pc);
+                }
 			} finally {
 				finishPcWheelTask(owner, this, 1, USER_TIMER_TICK_MS);
 			}

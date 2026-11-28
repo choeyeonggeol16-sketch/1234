@@ -124,6 +124,7 @@ public final class CSkillEffectPumpEnd {
 		register(L1SkillId.MEDITATION, CSkillEffectPumpEnd::offMiso1);
 
 		register(L1SkillId.POLY_RING_MASTER, CSkillEffectPumpEnd::offPolyRingMaster);
+        register(L1SkillId.BRAVE_AVATAR_1ST, CSkillEffectPumpEnd::offPartyAura);
 
 		register(L1SkillId.THUNDER_GRAB, CSkillEffectPumpEnd::offThunderGrab);
 
@@ -788,6 +789,17 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
+
+    private static StopResult offPartyAura(L1Character cha, int skillId) {
+        if (cha instanceof L1PcInstance pc) {
+            pc.setReceivedAuraFromOwner(null);
+            if (pc.removeSkillModifierFromOwner(skillId)) {
+                SC_InventoryIcon.icoEnd(pc, L1SkillId.아우라);
+                SC_OwnCharStatus2.send(pc);
+            }
+        }
+        return StopResult.HANDLED;
+    }
 
     private static StopResult offPolyRingMaster(L1Character cha, int skillId) {
         CTransform.PumpEndTransformSkill(cha, skillId);

@@ -208,6 +208,13 @@ public final class CThreadLocalTimer {
         publish(node);
     }
 
+    /** Aura deliveries carry their own session identity and use only the wheel lock. */
+    synchronized boolean schedulePartyAura(long delayMs, WheelTask task) {
+        if (closed || !owner.running) return false;
+        schedule(delayMs, task, null);
+        return true;
+    }
+
 	synchronized void scheduleAction(
 			long delayMs,
 			CCreatureController controller,

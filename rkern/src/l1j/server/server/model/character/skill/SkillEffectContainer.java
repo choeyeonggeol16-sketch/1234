@@ -2,6 +2,7 @@ package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -29,6 +30,8 @@ public final class SkillEffectContainer {
 	private long[] nextTickAtMillis = new long[INITIAL_CAPACITY];
 	private int[] expiredScratch;
 	private CCreatureSkillMod m_SkillMod;
+    private volatile CSkillEffect_p_aura activeAura;
+    private volatile CSkillEffect_p_aura receivedAura;
 
 	private int size;
 	private int timedCount;
@@ -50,6 +53,11 @@ public final class SkillEffectContainer {
 		this.owner = owner;
 		this.heartbeatGeneration = previousHeartbeatGeneration;
 	}
+
+    public CSkillEffect_p_aura getActiveAura() { return activeAura; }
+    public CSkillEffect_p_aura getReceivedAura() { return receivedAura; }
+    public void setActiveAura(CSkillEffect_p_aura source) { activeAura = source; }
+    public void setReceivedAura(CSkillEffect_p_aura source) { receivedAura = source; }
 
 	/** Only allocated for characters with an applied, migrated effect. */
 	static final class CCreatureSkillMod {
@@ -460,6 +468,8 @@ public final class SkillEffectContainer {
 	 * invoking every stop handler.
 	 */
 	public int clear() {
+        activeAura = null;
+        receivedAura = null;
 		beginWrite();
 		try {
 			size = 0;

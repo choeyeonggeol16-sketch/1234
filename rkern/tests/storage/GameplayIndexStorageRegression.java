@@ -9,7 +9,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.Controller.AuraController;
 import l1j.server.server.datatables.CharacterTable;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.SpamTable;
@@ -59,7 +58,8 @@ public final class GameplayIndexStorageRegression {
                 + "exclude_name VARCHAR(45), PRIMARY KEY(char_id,type,exclude_id)) ENGINE=InnoDB");
         sql(db, "CREATE TABLE clan_data (clan_id INT PRIMARY KEY, bless INT, attack INT, defence INT, "
                 + "pvpattack INT, pvpdefence INT) ENGINE=InnoDB");
-        sql(db, "INSERT INTO clan_data VALUES (77,2,12,1,27,34),(78,1,1,12,27,34)");
+        sql(db, "INSERT INTO clan_data VALUES (77,2,12,1,27,34),(78,1,1,12,27,34),"
+                + "(79,1,1,12,27,34),(80,1,1,12,27,34)");
     }
 
     private static void verifyNames(Connection db) throws Exception {
@@ -120,11 +120,11 @@ public final class GameplayIndexStorageRegression {
         var world = CWorld.getInstance();
         var clan = clan(77, 2);
         world.storeClan(clan);
-        var tick = AuraController.class.getDeclaredMethod("tickClanBuff");
+        var tick = CClanBlessing.class.getDeclaredMethod("tickClanBuff");
         tick.setAccessible(true);
         sql(db, "CREATE TRIGGER reject_expiry BEFORE UPDATE ON clan_data "
                 + "FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture blocked expiry'");
-        tick.invoke(AuraController.getInstance());
+        tick.invoke(CClanBlessing.getInstance());
         awaitDbFailure("fixture blocked expiry");
         check(clan.hasPendingBlessingExpiry() && number(db, "SELECT bless FROM clan_data WHERE clan_id=77") == 2,
                 "expiry waits for durable write");
@@ -147,7 +147,7 @@ public final class GameplayIndexStorageRegression {
         var replacement = clan(78, 1);
         try {
             check(started.await(4, TimeUnit.SECONDS), "queued expiry race fixture active");
-            tick.invoke(AuraController.getInstance());
+            tick.invoke(CClanBlessing.getInstance());
             check(old.hasPendingBlessingExpiry(), "old expiry queued");
             world.storeClan(replacement);
         } finally { release.countDown(); }
@@ -161,6 +161,42 @@ public final class GameplayIndexStorageRegression {
         check(number(db, "SELECT attack FROM clan_data WHERE clan_id=78") == 1
                 && number(db, "SELECT defence FROM clan_data WHERE clan_id=78") == 12,
                 "shutdown saves the current duration without touching other slots");
+        world.clearClan();
+        verifyBlessingReplay(db, tick, 79, true);
+        verifyBlessingReplay(db, tick, 80, false);
+    }
+
+    private static void verifyBlessingReplay(Connection db, java.lang.reflect.Method tick, int clanId, boolean repurchased)
+            throws Exception {
+        var world = CWorld.getInstance();
+        var clan = clan(clanId, 1);
+        world.storeClan(clan);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        CacheD.getInstance().submitDbJobOrdered(clanId, () -> {
+            started.countDown();
+            try { release.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        });
+        try {
+            check(started.await(4, TimeUnit.SECONDS), "ordered blessing receipt blocked");
+            tick.invoke(CClanBlessing.getInstance());
+            check(clan.hasPendingBlessingExpiry(), "original expiry awaits its owner lane");
+            if (repurchased) {
+                sql(db, "UPDATE clan_data SET attack=9 WHERE clan_id=" + clanId);
+                clan.setBuffTime(0, 9);
+                clan.setBless(1);
+            } else {
+                // Simulate SQL having committed before the original acknowledgement was lost.
+                sql(db, "UPDATE clan_data SET attack=0,bless=0 WHERE clan_id=" + clanId);
+            }
+        } finally {
+            release.countDown();
+        }
+        awaitOwner(clanId);
+        check(number(db, "SELECT attack+bless FROM clan_data WHERE clan_id=" + clanId) == (repurchased ? 10 : 0)
+                && clan.getBless() == (repurchased ? 1 : 0) && !clan.hasPendingBlessingExpiry(),
+                repurchased ? "old expiry preserves a renewed blessing" : "zero-row retry completes a committed expiry");
         world.clearClan();
     }
 

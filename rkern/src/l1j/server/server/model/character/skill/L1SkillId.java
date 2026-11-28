@@ -207,8 +207,6 @@ public class L1SkillId {
 	public static final int DELAY = 9999; // 광역스턴딜레이
 
 	public static final int BRAVE_AVATAR_1ST = 7100;
-	public static final int BRAVE_AVATAR_2ND = 7101;
-	public static final int BRAVE_AVATAR_3RD = 7102;
 	public static final int 주군의버프 = 10534;
 
 	public static final int 피씨방_버프 = 777888;
@@ -400,12 +398,11 @@ public class L1SkillId {
 	public static final int BRAVE_AURA = 117;
 	public static final int MAJESTY = 118;
 
-	public static final int BRAVE_AVATAR = 120;
+	public static final int BRAVE_AVATAR = 121;
 	public static final int GRACE_AVATAR = 122;
 	public static final int EMPIRE = 123;
 
-	// unknown = 119 - 120
-	// none = 121 - 128
+	// unknown = 119 - 120, 124 - 128
 	/*
 	 * Spirit Magic
 	 */

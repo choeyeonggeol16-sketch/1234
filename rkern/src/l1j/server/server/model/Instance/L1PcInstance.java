@@ -673,39 +673,6 @@ public class L1PcInstance extends L1Character {
 	public void setUbScore(int i) {
 		_ubscore = i;
 	}
-	/** 브레이브 아바타 **/
-	private boolean _Pbavatar = false;
-
-	public boolean getPbavatar() {
-		return _Pbavatar;
-	}
-
-	public void setPbavatar(boolean Pbavatar) {
-		_Pbavatar = Pbavatar;
-	}
-
-	private boolean _Pbavataron = false;
-
-	public boolean getPbavataron() {
-		return _Pbavataron;
-	}
-
-	public void setPbavataron(boolean Pbavataron) {
-		_Pbavataron = Pbavataron;
-	}
-
-	private int _Pbacount = 0;
-
-	public int getPbacount() {
-		return _Pbacount;
-	}
-
-	public void setPbacount(int i) {
-		_Pbacount = i;
-	}
-
-	/** 브레이브아바타 **/
-
 	public L1ItemInstance _fishingRod = null;
 	private L1ClassFeature _classFeature = null;
 	private final CUserEquipment _equipment;

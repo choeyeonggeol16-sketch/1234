@@ -25,7 +25,7 @@ import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.Domin
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
 import l1j.server.server.model.world.residence.CWorldAgitTimer;
 import l1j.server.server.task.COwnedWork;
-import l1j.server.server.Controller.AuraController;
+import l1j.server.server.model.CClanBlessing;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.Controller.BugRaceController;
 import l1j.server.server.model.npc.chat.NpcChatTimeController;
@@ -340,7 +340,7 @@ public class GameServer {
 		CBossNpcMaker.start();
 		CWorldAgitTimer.start();
 		DogFightLoader.getInstance().startAutomaticReservation();
-		AuraController.getInstance().start();
+		CClanBlessing.getInstance().start();
 		CInventoryExpiry.getInstance().start();
 		if (Config.Use_Show_Announcecycle) {
 			CAnnounceTimer.getInstance().reload();
@@ -579,7 +579,7 @@ public class GameServer {
 	        UBTable.getInstance().getAllUb().forEach(battle -> battle.stop());
 	        CBossNpcMaker.stop();
 	        DominanceTimeController.stop();
-	        AuraController.getInstance().stop();
+	        CClanBlessing.getInstance().stop();
 	        ShipTimeController.getInstance().stop();
 	        L1ClanRanking.getInstance().stop();
 	        ServerMacroLoader.release();
