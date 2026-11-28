@@ -37,7 +37,6 @@ public final class Queen1 {
 	private int Time = 3600;
 	private final int clanId;
 	private L1NpcInstance finalBoss;
-	private boolean started;
 
 	
 
@@ -61,7 +60,6 @@ public final class Queen1 {
         if (CInstanceEvents.isStopping() || Thread.currentThread().isInterrupted()) return;
         FirstRoom = true;
         SpawnMonster();
-        started = true;
         while (!End && !CInstanceEvents.isStopping() && !Thread.currentThread().isInterrupted()) {
             Check();
             if (End) break;
@@ -211,21 +209,12 @@ public final class Queen1 {
         End();
     }
 
-    private void finishClanRun() {
-        final L1Clan clan = CWorld.getInstance().getClan(clanId);
-        if (clan == null || (clan.getUnderMapid() != 0 && clan.getUnderMapid() != _map)) return;
-        clan.setUnderDungeon(2);
-        ClanTable.getInstance().updateUnderDungeon(clanId, 2);
-        clan.setUnderMapid(0);
-    }
-
     void finish() {
         try {
             CIceCaveSpawn.finish(zone.map(), 33442, 32797);
         } finally {
             for (int room = 0; room <= 5; room++) roomList(room).clear();
             finalBoss = null;
-            if (started) finishClanRun();
         }
     }
 

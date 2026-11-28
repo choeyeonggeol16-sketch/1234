@@ -79,44 +79,6 @@ final class NpcServiceHtmlCommands {
             // 호슈
         } else if (templateId == 1000004) {
             htmlid = NpcTravelCommands.hyosue(pc, s, htmlid);
-        } else if (obj instanceof L1HousekeeperInstance && s.equalsIgnoreCase("g")) {
-            if (s.equalsIgnoreCase("g")) {
-                L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
-                if (clan == null) return;
-                int houseId = clan.getHouseId();
-                if (houseId != 0) {
-                    L1House house = HouseTable.getInstance().getHouseTable(houseId);
-                    if (house == null) return;
-                    int keeperId = house.getKeeperId();
-                    int rank = pc.getClanRank();
-                    if (((L1NpcInstance) obj).getNpcTemplate().get_npcId() == keeperId && house.isPurchaseBasement()) {
-                        if (clan.getUnderDungeon() == 0) {
-                            if (clan.getBlessCount() >= 99000000
-                                    && (rank == 3 || rank == 4 || rank == 6 || rank == 9 || rank == 10)) {
-                                pc.setTempID(pc.getId());
-                                // SC_MessageYN.send(pc, 4703, "");//
-                                // 통로를 열기 위해 "축복의 기운" 9,900이 필요합니다. 사용
-                                // 하시겠습니까?//주석
-                                SC_SystemMessage.send(pc, "리뉴얼 공사로인해 이용 불가능합니다.");// 추가
-                                return;// 추가
-                            } else {
-                                htmlid = "agit2";
-                            }
-                        } else if (clan.getUnderDungeon() == 1) {
-                            if (clan.getUnderMapid() != 0) {
-                                // pc.TeleportToLocation(32922, 32860,
-                                // clan.getUnderMapid(), 5, 169, true, false);
-                                SC_SystemMessage.send(pc, "리뉴얼 공사로인해 이용 불가능합니다.");// 추가
-                                return;// 추가
-                            }
-                        } else {
-                            SC_SystemMessage.send(pc, "지하통로 를 클리어 하였습니다. 내일 이용하세요");
-                        }
-                    } else {
-                        htmlid = "agit2";
-                    }
-                }
-            }
         } else if (s.equalsIgnoreCase("get")) {
             L1NpcInstance npc = (L1NpcInstance) obj;
             if (((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70099

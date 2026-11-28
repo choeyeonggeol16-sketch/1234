@@ -128,6 +128,10 @@ public class TextMapReader extends MapReader {
         );
     }
 
+    static boolean hasMapInfo(int id) {
+        return MAP_INFO_BY_ID.containsKey(id);
+    }
+
     @Override
     public Map<Integer, L1Map> read() throws IOException {
         final MapsTable mt = MapsTable.getInstance();
@@ -248,7 +252,6 @@ public class TextMapReader extends MapReader {
 			{12011, 32704, 32831, 32832, 32959},
 			{12012, 32704, 32831, 32896, 33087},
 			{12013, 32640, 32767, 32832, 33023},
-			{12014, 32768, 32959, 32832, 33215},
 			{121, 32704, 32895, 32704, 32895},
 			{12146, 32704, 32831, 32768, 32895},
 			{12147, 32640, 32831, 32896, 33151},

@@ -763,7 +763,6 @@ public final class UserPacketCallbackMap {
             case 6008:
             case 221:
             case 222:
-            case 4703:
             case 252:
             case 321:
             case 945:

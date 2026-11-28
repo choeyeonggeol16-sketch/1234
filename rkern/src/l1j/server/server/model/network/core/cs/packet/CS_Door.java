@@ -81,8 +81,7 @@ public final class CS_Door {
         final int npcId =
                 door.getNpcId();
 
-        if ((npcId >= 5147 && npcId <= 5151)
-                || (npcId >= 14911 && npcId <= 14912)) {
+        if (npcId >= 5147 && npcId <= 5151) {
 
             return;
         }

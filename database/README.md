@@ -12,6 +12,14 @@ mysql --default-character-set=utf8mb4 net < database/Net.sql
 
 공개 설치본에는 게임 스키마와 설정 데이터가 들어 있습니다. 계정, 캐릭터, IP, 거래, 플레이 기록은 제외했습니다. 별도 MariaDB 11.4 빈 DB에서 전체 설치를 검증했습니다. 기존 운영 DB에는 백업 후 통합 업그레이드 SQL 또는 아래 개별 마이그레이션 절차를 사용하세요.
 
+## 아즈모단 혈맹 지하통로 제거
+
+신규 DB에는 전용 혈맹 상태 컬럼, 맵, 문, 이동 주문서가 빠진 `Net.sql`을 사용합니다. 새 서버는 기존 스키마에서도 먼저 실행할 수 있습니다.
+
+기존 DB 정리는 서버와 외부 DB 쓰기 프로그램을 중지하고 전체 백업을 만든 뒤 진행하세요. 운영 서버에 추가한 스폰, 텔레포트, 뷰, 트리거 또는 외부 도구가 `clan_data.under_dungeon`, 맵 `12014`, 전용 문 NPC `14911`·`14912`, 이동 주문서 `3000109`를 참조하는지 확인하고 테스트 복제본에 [제거 SQL](Remove_Legacy_Azmodan_20261129.sql)을 적용합니다. 기존 주문서의 이동 기능을 해제하고 소지·보관 중인 수량은 유지합니다. 몽환의 섬에서 쓰는 몬스터와 보상 데이터도 유지합니다.
+
+이전 서버로 되돌릴 경우 서버가 중지된 상태에서 [복구 SQL](Restore_Legacy_Azmodan_20261129.sql)을 먼저 실행합니다. 복구 SQL은 제거 시 저장한 `rkern_azmodan_backup_*` 테이블을 사용합니다. MySQL의 DDL은 암묵적으로 커밋되므로 작업 전 전체 백업과 복구 SQL을 함께 보관하세요.
+
 ## 2026-11-27 마을 정산
 
 마을 정산은 `town`, `characters`, `cached_transaction_receipts`의 InnoDB 트랜잭션을 사용합니다. 기존 Net DB에는 [거래 테이블 엔진 변환](Net_transaction_engines.sql)을 적용하고 [마을 공헌도 조회 인덱스](Net_town_lookup_index.sql)를 추가합니다.

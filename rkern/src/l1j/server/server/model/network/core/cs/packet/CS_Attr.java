@@ -333,12 +333,6 @@ public final class CS_Attr {
 				}
 			}
 			break;
-		case 4703:
-            // The housekeeper has already disabled opening/entering this dungeon
-            // during renewal. A forged confirmation must not bypass that policy
-            // or debit clan funds (including a cancellation packet).
-            SC_SystemMessage.send(pc, "리뉴얼 공사로인해 이용 불가능합니다.");
-            break;
         case 252: {
             CTrade trade = pc.GetTrade();
             if (trade != null) {

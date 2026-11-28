@@ -88,7 +88,7 @@ public class CachedMapReader extends MapReader {
             try {
                 final String idStr = FileUtil.getNameWithoutExtension(mapFile);
                 final int id = Integer.parseInt(idStr);
-                ids.add(id);
+                if (TextMapReader.hasMapInfo(id)) ids.add(id);
             } catch (NumberFormatException ignore) {
                 // skip
             }
@@ -186,6 +186,9 @@ public class CachedMapReader extends MapReader {
 
     @Override
     public L1Map read(final int mapId) throws IOException {
+        if (!TextMapReader.hasMapInfo(mapId)) {
+            throw new FileNotFoundException("MapId not in MAP_INFO: " + mapId);
+        }
         final File file = cacheFile(mapId);
         if (!file.exists()) return cacheMap(mapId);
 

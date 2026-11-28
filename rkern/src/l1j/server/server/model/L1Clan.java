@@ -621,18 +621,8 @@ public class L1Clan {
         return result.toString();
     }
 
-	private int _underDungeon = 0;
 	private int _rankTime;
 	private Timestamp _rankDate;
-	private int _underMapid = 0;
-
-	public int getUnderDungeon() {
-		return _underDungeon;
-	}
-
-	public void setUnderDungeon(int i) {
-		_underDungeon = i;
-	}
 
 	public int getRankTime() {
 		return _rankTime;
@@ -648,14 +638,6 @@ public class L1Clan {
 
 	public void setRankDate(Timestamp t) {
 		_rankDate = t;
-	}
-
-	public int getUnderMapid() {
-		return _underMapid;
-	}
-
-	public void setUnderMapid(int i) {
-		_underMapid = i;
 	}
 
 	/** 혈맹자동가입 */

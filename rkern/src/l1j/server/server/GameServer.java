@@ -28,7 +28,6 @@ import l1j.server.server.task.COwnedWork;
 import l1j.server.server.model.CClanBlessing;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.Controller.BugRaceController;
-import l1j.server.server.Controller.OneTimeController;
 import l1j.server.server.model.world.transport.ShipTimeController;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
@@ -329,7 +328,6 @@ public class GameServer {
 		CNPCServer.getInstance().start();
 		System.out.println("엔피시 서버 연결이 완료되었습니다.");
 
-		OneTimeController.start();
 		BugRaceController.getInstance().start();
 		ShipTimeController.getInstance().start();
 		L1ClanRanking.getInstance().start();
@@ -583,7 +581,6 @@ public class GameServer {
 	        ServerMacroLoader.release();
 	        NpcShopManager.getInstance().cancelRefill();
 	        AppCenterService.stop();
-	        OneTimeController.stop();
             CResidenceSettlement.getInstance().stop();
 	        L1CompanionInstance.do_store_companions();
 

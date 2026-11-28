@@ -111,7 +111,6 @@ public class ClanTable {
 					clan.setBless(rs.getInt("bless"));
 					clan.setBlessCount(rs.getInt("bless_count"));
 					clan.setBuffTime(rs.getInt("attack"), rs.getInt("defence"), rs.getInt("pvpattack"), rs.getInt("pvpdefence"));
-					clan.setUnderDungeon(rs.getInt("under_dungeon"));
 					clan.setRankTime(rs.getInt("ranktime"));
 					clan.setRankDate(rs.getTimestamp("rankdate"));
 					
@@ -359,7 +358,7 @@ public class ClanTable {
             ps.setInt(19, 0);
             ps.setInt(20, clan.getJoinSetting());
             ps.setInt(21, clan.getJoinType());
-            ps.setBoolean(22, clan.isBot());
+            ps.setString(22, Boolean.toString(clan.isBot()));
             ps.setInt(23, clan.getEinhasadBlessBuff());
             ps.setInt(24, clan.getBuffFirst());
             ps.setInt(25, clan.getBuffSecond());
@@ -420,7 +419,7 @@ public class ClanTable {
 			pstm.setInt(19, 0);
 			pstm.setInt(20, clan.getJoinSetting());
 			pstm.setInt(21, clan.getJoinType());
-			pstm.setBoolean(22, clan.isBot());
+			pstm.setString(22, Boolean.toString(clan.isBot()));
 			pstm.setInt(23, clan.getEinhasadBlessBuff());
 			pstm.setInt(24, clan.getBuffFirst());
 			pstm.setInt(25, clan.getBuffSecond());
@@ -836,25 +835,6 @@ public class ClanTable {
 		}
 		return null;
 	}
-
-	public void updateUnderDungeon(int clanid, int type) {
-        try {
-            updateUnderDungeonOrThrow(clanid, type);
-        } catch (SQLException e) {
-            _log.log(Level.SEVERE, "ClanTable updateUnderDungeon Error", e);
-        }
-    }
-
-    /** Daily reset must not publish a memory-only success if SQL failed. */
-    public void updateUnderDungeonOrThrow(int clanid, int type) throws SQLException {
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement(
-                     "UPDATE clan_data SET under_dungeon = ? WHERE clan_id = ?")) {
-            pstm.setInt(1, type);
-            pstm.setInt(2, clanid);
-            pstm.executeUpdate();
-        }
-    }
 
 	public void updateRankDate(int clanid, Timestamp time) {
 		try (Connection con = DatabaseFactory.getInstance().getConnection(); 
