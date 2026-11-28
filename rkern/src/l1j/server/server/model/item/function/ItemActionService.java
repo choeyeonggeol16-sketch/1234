@@ -17,8 +17,9 @@ final class ItemActionService {
     static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         final int itemId=item.getItem().getItemId();
-        // Legacy inventory can still contain retired vouchers and megaphone items.
-        if (itemId == 474747 || itemId == 474748 || itemId == 700085 || itemId == 700086) return;
+        // Existing inventories may still contain these retired items.
+        if (itemId == 474747 || itemId == 474748 || itemId == 700085 || itemId == 700086
+                || itemId == 3000109) return; // Retired clan passage scroll.
         if(SupplementalItemIds.contains(itemId)) {
             SupplementalItemActions.use(client,pc,item,targetId);
             return;
