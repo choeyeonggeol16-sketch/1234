@@ -124,7 +124,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
         }
 
         L1Clan c = pc.getClan();
-        boolean bless = pc.getClanBuffMap() != 0 && c != null && c.getEinhasadBlessBuff() != 0;
+        boolean bless = pc.getClanBuffMap() >= 0 && c != null && c.getEinhasadBlessBuff() != 0;
 
         SC_REST_EXP_INFO_NOTI.sendConstructed(pc, hasad, ration * 100, extra, calcEinhasadEffect(pc), bless);
     }

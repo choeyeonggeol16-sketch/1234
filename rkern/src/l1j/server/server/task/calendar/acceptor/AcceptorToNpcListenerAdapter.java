@@ -179,10 +179,10 @@ for(int i=0; i<2; ++i){
 							if(is_in){
 								//getback 베이스 마을로 귀환
 								if(i == 0){
-									pc.start_teleport(33432, 32806, 4, pc.getHeading(), 169, true, false);
+									pc.TeleportToLocation(33432, 32806, 4, pc.getHeading(), 169, true, false);
 									SC_SkillSound.send(pc, pc.getId(), 491);//
 								}else{
-									pc.do_simple_teleport(33436, 32812, 4);
+									pc.TeleportImmediately(33436, 32812, 4);
 									SC_SkillSound.send(pc, pc.getId(), 491);//
 								}
 							}

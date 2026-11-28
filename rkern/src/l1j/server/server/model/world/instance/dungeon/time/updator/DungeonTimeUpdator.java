@@ -167,8 +167,8 @@ public final class DungeonTimeUpdator implements CTimeListener {
                 for (L1PcInstance pc : world.getVisiblePlayers(terrain)) {
                     int stamp = pc.getSessionStamp();
                     if (!eligible(world, pc, terrain, stamp)) continue;
-                    if (pass == 0) pc.start_teleport(33430, 32823, 4, pc.getHeading(), 169, true, false);
-                    else pc.do_simple_teleport(33436, 32812, 4);
+                    if (pass == 0) pc.TeleportToLocation(33430, 32823, 4, pc.getHeading(), 169, true, false);
+                    else pc.TeleportImmediately(33436, 32812, 4);
                     SC_SkillSound.send(pc, pc.getId(), 491);
                 }
             }

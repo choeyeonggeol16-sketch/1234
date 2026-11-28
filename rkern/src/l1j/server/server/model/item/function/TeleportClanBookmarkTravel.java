@@ -37,9 +37,9 @@ final class TeleportClanBookmarkTravel {
             int ny = by + GameRandom.nextInt(3) + 1;
 
             if (map.isInMap(nx, ny) && map.isPassable(nx, ny)) {
-                m.start_teleport(nx, ny, mapId, m.getHeading(), 169, true, true);
+                m.TeleportToLocation(nx, ny, mapId, m.getHeading(), 169, true, true);
             } else {
-                m.start_teleport(bx, by, mapId, m.getHeading(), 169, true, true);
+                m.TeleportToLocation(bx, by, mapId, m.getHeading(), 169, true, true);
             }
         }
     }

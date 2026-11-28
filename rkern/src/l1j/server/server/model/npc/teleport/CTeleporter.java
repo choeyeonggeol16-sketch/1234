@@ -1,4 +1,7 @@
-package l1j.server.server.model.Instance;
+package l1j.server.server.model.npc.teleport;
+
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
 
 import l1j.server.server.model.quest.CQuestSystem;
 
@@ -15,13 +18,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Npc;
 
-public class L1TeleporterInstance extends L1NpcInstance {
+public class CTeleporter extends L1NpcInstance {
 
 	private static final long serialVersionUID = 1L;
 	private static final long TELEPORT_DELAY_NANOS = 900_000_000_000L;
 	private volatile long teleportDelayedUntil;
 	
-	public L1TeleporterInstance(L1Npc template) {
+	public CTeleporter(L1Npc template) {
 		super(template);
 	}
 
@@ -432,16 +435,15 @@ public class L1TeleporterInstance extends L1NpcInstance {
 							.getVisiblePlayer(player, 3)) {
 						if (otherPc.getClanid() == player.getClanid()
 								&& otherPc.getId() != player.getId()) {
-//							L1Teleport.teleport(otherPc, 32740, 32800, (short) 217, 5,
 //									true);
-							otherPc.start_teleport(32740, 32800, 217, 5, 169, true, false);
+							otherPc.TeleportToLocation(32740, 32800, 217, 5, 169, true, false);
 						}
 					}
-					player.start_teleport(32740, 32800, 217, 5, 169, true, false);
+					player.TeleportToLocation(32740, 32800, 217, 5, 169, true, false);
 				}
 				// 시련의 지하 감옥(위저드 Lv30 퀘스트)
 				else if (action.equalsIgnoreCase("teleport mage-quest-dungen_la")) {
-					player.start_teleport(32791, 32788, 201, 5, 169, true, false);
+					player.TeleportToLocation(32791, 32788, 201, 5, 169, true, false);
 				} else if (action.equalsIgnoreCase("teleport 29_la")) { // Lambda
 					L1PcInstance kni = null;
 					L1PcInstance elf = null;
@@ -469,16 +471,16 @@ public class L1TeleporterInstance extends L1NpcInstance {
 						}
 					}
 					if (kni != null && elf != null && wiz != null) { // 전클래스 갖추어져 있다
-						player.start_teleport(32723, 32850, 2000, 2, 169, true, false);
-						kni.start_teleport(32750, 32851, 2000, 6, 169, true, false);
-						elf.start_teleport(32878, 32980, 2000, 6, 169, true, false);
-						wiz.start_teleport(32876, 33003, 2000, 0, 169, true, false);
+						player.TeleportToLocation(32723, 32850, 2000, 2, 169, true, false);
+						kni.TeleportToLocation(32750, 32851, 2000, 6, 169, true, false);
+						elf.TeleportToLocation(32878, 32980, 2000, 6, 169, true, false);
+						wiz.TeleportToLocation(32876, 33003, 2000, 0, 169, true, false);
 						
 						final long deadline = System.nanoTime() + TELEPORT_DELAY_NANOS;
 						teleportDelayedUntil = deadline == 0L ? 1L : deadline;
 					}
 				} else if (action.equalsIgnoreCase("teleport barlog_la")) { // 고대인(Lv50 퀘스트 고대의 공간 2 F)
-					player.start_teleport(32755, 32844, 2002, 5, 169, true, false);
+					player.TeleportToLocation(32755, 32844, 2002, 5, 169, true, false);
 					teleportDelayedUntil = 0L;
 				}			
 
@@ -495,6 +497,6 @@ public class L1TeleporterInstance extends L1NpcInstance {
 		return deadline != 0L && System.nanoTime() - deadline < 0L;
 	}
 
-	private static Logger _log = Logger.getLogger(l1j.server.server.model.Instance.L1TeleporterInstance.class.getName());
+	private static Logger _log = Logger.getLogger(CTeleporter.class.getName());
 
 }

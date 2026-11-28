@@ -147,6 +147,6 @@ public class DesignatedTeleportElement{
 		}
 		
 		GamePoint pt = GamePoint.newInstance(_x, _y, _area, (short)_map_id, 50);
-		pc.start_teleport(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
+		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
 	}
 }

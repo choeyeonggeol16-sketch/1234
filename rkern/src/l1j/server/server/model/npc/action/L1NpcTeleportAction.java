@@ -77,7 +77,7 @@ public class L1NpcTeleportAction extends L1NpcXmlAction {
             SC_ServerMessage.send(pc, 337, "$4");
             return L1NpcHtml.HTML_CLOSE;
         }
-        pc.start_teleport(location.getX(), location.getY(), location.getMapId(), _heading, 169, _effect, false);
+        pc.TeleportToLocation(location.getX(), location.getY(), location.getMapId(), _heading, 169, _effect, false);
         return null;
     }
 }

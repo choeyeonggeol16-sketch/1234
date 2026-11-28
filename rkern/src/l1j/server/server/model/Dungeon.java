@@ -160,7 +160,7 @@ public class Dungeon {
 			}
 
 			if (teleportable) {
-				pc.start_teleport(newX, newY, newMap, heading, 169, false, false);
+				pc.TeleportToLocation(newX, newY, newMap, heading, 169, false, false);
 				return true;
 			}
 		}

@@ -201,14 +201,14 @@ public class ActionControlHandler {
     }
 
     private boolean directTele(L1PcInstance pc, int x, int y, int map) {
-        pc.start_teleport(x, y, map, pc.getHeading(), 169, true, pc.getAutoHunt());
+        pc.TeleportToLocation(x, y, map, pc.getHeading(), 169, true, pc.getAutoHunt());
         return false;
     }
 
     private boolean rndTele(L1PcInstance pc, int x, int y, int map, int range) {
         int tx = x + GameRandom.nextInt(range);
         int ty = y + GameRandom.nextInt(range);
-        pc.start_teleport(tx, ty, map, pc.getHeading(), 169, true, pc.getAutoHunt());
+        pc.TeleportToLocation(tx, ty, map, pc.getHeading(), 169, true, pc.getAutoHunt());
         return false;
     }
 

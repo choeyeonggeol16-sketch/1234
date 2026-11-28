@@ -50,6 +50,7 @@ import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.model.npc.ai.CItemRefine;
 import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.npc.teleport.CTeleporter;
 import l1j.server.server.model.npc.ai.CNpcSpecialAction;
 import l1j.server.server.model.npc.ai.action.CNpcAI;
 import l1j.server.server.model.npc.ai.action.CCreatureController;
@@ -987,7 +988,7 @@ public class L1NpcInstance extends L1Character {
         }
 
         if (master instanceof L1PcInstance) {
-            return ((L1PcInstance) master).get_teleport();
+            return ((L1PcInstance) master).isFollowerTeleporting();
         }
 
         return false;
@@ -1627,32 +1628,11 @@ public class L1NpcInstance extends L1Character {
                     != WorldCollisionHash.MOVE_CLEAR) return false;
 
             final CWorld world = CWorld.getInstance();
-            final long smartId = world.smartIdOf(this);
-            if (smartId == 0L) return false;
             previousViewers = world.getVisiblePlayerFast(this);
-
-            // Atomic PC/NPC reservation and occupancy check, before changing XY.
-            final boolean tracksOccupancy = shouldUseNpcOccupancy();
-            if (tracksOccupancy && !teleportNpcOcc(mapId, oldX, oldY, mapId, nx, ny)) {
-                return false;
-            }
-            boolean moved = false;
-            try {
-                world.relocateVisibleObject(this, nx, ny, mapId);
-                moved = getX() == nx && getY() == ny && getMapId() == mapId;
-                if (!moved) return false;
-                ResetPassingPos(nx, ny, mapId);
-                setHeading(dir);
-                if (mpCost != 0) setCurrentMp(getCurrentMp() - mpCost);
-            } finally {
-                // A removed/replaced world identity cannot retain a destination.
-                if (!moved && tracksOccupancy) {
-                    if (world.findObjectBySmartId(smartId) != this
-                            || !teleportNpcOcc(mapId, nx, ny, mapId, oldX, oldY)) {
-                        TileOccupancyNpc.getInstance().releaseNow(getMap(), nx, ny, getId());
-                    }
-                }
-            }
+            if (!world.teleportVisibleObject(this, nx, ny, getMap())) return false;
+            ResetPassingPos(nx, ny, mapId);
+            setHeading(dir);
+            if (mpCost != 0) setCurrentMp(getCurrentMp() - mpCost);
         }
         // Notify the old audience only after a successful move. A packet
         // failure must not repeat the teleport or charge MP a second time.
@@ -1689,13 +1669,20 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void teleport(int nx, int ny, int dir) {
-        broadcastTeleportDeparture(CWorld.getInstance().getVisiblePlayerFast(this));
-        final int oldX = getX(), oldY = getY(), oldMapId = getMapId();
-        CWorld.getInstance().relocateVisibleObject(this, nx, ny, oldMapId);
-        ResetPassingPos(nx, ny, oldMapId);
-        setHeading(dir);
-        NpcEventFactory.onNpcWorldEvent(this);
-        teleportNpcOcc(oldMapId, oldX, oldY, oldMapId, nx, ny);
+        final CWorld world = CWorld.getInstance();
+        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(this);
+        try {
+            synchronized (this) {
+                if (_destroyed || !getMap().isInMap(nx, ny)
+                        || !world.teleportVisibleObject(this, nx, ny, getMap())) return;
+                ResetPassingPos(nx, ny, getMapId());
+                setHeading(dir);
+            }
+            broadcastTeleportDeparture(oldViewers);
+            NpcEventFactory.onNpcWorldEvent(this);
+        } finally {
+            world.releaseVisiblePlayerFast(oldViewers);
+        }
     }
 
     // ----------From L1Character-------------
@@ -2053,10 +2040,17 @@ public class L1NpcInstance extends L1Character {
             return -1L;
         }
 
+        if (waitingForOwnerTeleport()) return nowMs + 40L;
+
         if (_aiThinkRequested != 0) {
             _aiThinkRequested = 0;
         }
         return CNpcAI.tick(this, nowMs);
+    }
+
+    public final boolean waitingForOwnerTeleport() {
+        final L1Character master = this instanceof L1CompanionInstance follower ? follower.get_master() : _master;
+        return master instanceof L1PcInstance owner && owner.isFollowerTeleporting();
     }
 
     public final long aiEngineDeadlineMs() {
@@ -2860,7 +2854,7 @@ public class L1NpcInstance extends L1Character {
 
     public static final Class<?>[] OCCUPANCY_CLASSES = {
             L1MonsterInstance.class, L1SummonInstance.class,  L1CastleGuardInstance.class, L1GuardianInstance.class, L1GuardInstance.class,
-            L1MerchantInstance.class, L1TeleporterInstance.class, L1DwarfInstance.class, L1CompanionInstance.class, L1PeopleInstance.class
+            L1MerchantInstance.class, CTeleporter.class, L1DwarfInstance.class, L1CompanionInstance.class, L1PeopleInstance.class
     };
     
     public boolean shouldUseNpcOccupancy() {

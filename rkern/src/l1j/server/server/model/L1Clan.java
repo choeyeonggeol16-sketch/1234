@@ -925,7 +925,7 @@ public class L1Clan {
         for (ClanMember member : clanMemberList.snapshot()) {
             L1PcInstance pc = FindOnlineMember(member);
             if (pc != null && L1CastleLocation.checkInWarArea(castleId, pc)) {
-                pc.start_teleport(loc[0], loc[1], (short) loc[2], 5, 169, true, false);
+                pc.TeleportToLocation(loc[0], loc[1], (short) loc[2], 5, 169, true, false);
             }
         }
 	}

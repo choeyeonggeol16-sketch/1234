@@ -99,10 +99,10 @@ public final class StatReset {
                 }, () -> {
                     try {
                         if (viaNpc) {
-                            pc.start_teleport(32723 + CommonUtil.random(-10, 10), 32815 + CommonUtil.random(-10, 10),
+                            pc.TeleportToLocation(32723 + CommonUtil.random(-10, 10), 32815 + CommonUtil.random(-10, 10),
                                     RESET_MAP_ID, 5, 169, true, false);
                         } else {
-                            pc.start_teleport(32723 + CommonUtil.random(10), 32851 + CommonUtil.random(10),
+                            pc.TeleportToLocation(32723 + CommonUtil.random(10), 32851 + CommonUtil.random(10),
                                     RESET_MAP_ID, pc.getHeading(), 169, false, false);
                         }
                     } finally {

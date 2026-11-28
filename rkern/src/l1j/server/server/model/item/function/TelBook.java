@@ -167,14 +167,14 @@ public final class TelBook {
         if (consumable) {
             ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
                 try {
-                    pc.start_teleport(dest[0], dest[1], dest[2],
+                    pc.TeleportToLocation(dest[0], dest[1], dest[2],
                             pc.getHeading(), 169, true, true);
                 } finally {
                     ItemActionCompletion.finishCommittedConsumable(pc, item);
                 }
             });
         } else if (pc.getInventory().GetByServerID(item.getId()) == item) {
-            pc.start_teleport(dest[0], dest[1], dest[2],
+            pc.TeleportToLocation(dest[0], dest[1], dest[2],
                     pc.getHeading(), 169, true, true);
         }
     }

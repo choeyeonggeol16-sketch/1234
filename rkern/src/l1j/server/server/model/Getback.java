@@ -106,12 +106,12 @@ public class Getback {
 	 * @return locx, locy, mapid의 순서에 격납되고 있는 배열
 	 */
 	public static int[] GetBack_Location(L1PcInstance pc, boolean bScroll_Escape) {
-		final int[] loc = new int[3];
+		return pc == null ? new int[] {33442, 32798, 4}
+				: getBackLocation(pc, pc.getMapId(), pc.getX(), pc.getY());
+	}
 
-		if (pc == null) {
-			loc[0] = 33442; loc[1] = 32798; loc[2] = 4;
-			return loc;
-		}
+	private static int[] getBackLocation(L1PcInstance pc, int mapId, int x, int y) {
+		final int[] loc = new int[3];
 
 		if (pc.isInParty()) {
 			if (pc.isDead()) {
@@ -119,13 +119,13 @@ public class Getback {
 			}
 		}
 
-		final Bucket bucket = _getback.get(pc.getMapId());
+		final Bucket bucket = _getback.get(mapId);
 		if (bucket == null) {
 			loc[0] = 33442; loc[1] = 32798; loc[2] = 4;
 			return loc;
 		}
 
-		final Getback gb = bucket.find(pc.getX(), pc.getY());
+		final Getback gb = bucket.find(x, y);
 		if (gb == null) {
 			loc[0] = 33442; loc[1] = 32798; loc[2] = 4;
 			return loc;
@@ -152,9 +152,13 @@ public class Getback {
 	}
 
 	public static int[] GetBack_Restart(L1PcInstance pc) {
+		if (pc == null) return new int[] {33437, 32812, 4};
+		return GetBack_Restart(pc, pc.getMapId(), pc.getX(), pc.getY());
+	}
+
+	public static int[] GetBack_Restart(L1PcInstance pc, int currentMapId, int x, int y) {
 		int[] loc = new int[3];
 		try {
-			int currentMapId = pc.getMapId();
 
 			L1GetBackRestart gbr = GetBackRestartTable.getInstance().getRestartInfo(currentMapId);
 
@@ -165,7 +169,7 @@ public class Getback {
 				return loc;
 			}
 			// 테이블에 없으면 기본 귀환 위치 계산
-			loc = GetBack_Location(pc, true);
+			loc = getBackLocation(pc, currentMapId, x, y);
 
 			// 혈맹 소속(성/아지트) 체크
 			if (pc != null && pc.getClanid() != 0) {

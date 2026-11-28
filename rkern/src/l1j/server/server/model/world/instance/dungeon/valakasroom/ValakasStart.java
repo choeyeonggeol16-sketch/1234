@@ -160,8 +160,7 @@ public class ValakasStart {
 					} 
 					Thread.sleep(1000);
 					if(pc.getMapId() == _map){ 
-//						L1Teleport.teleport(pc, 33705, 32504, (short)4, 5, true);
-						pc.start_teleport(33705, 32504, 4, 5, 169, true, false);
+						pc.TeleportToLocation(33705, 32504, 4, 5, 169, true, false);
 						pc.getInventory().DeleteItemInInventory(203003);
 					}
 					Running = false;
@@ -190,7 +189,7 @@ public class ValakasStart {
             try {
                 zone.start(this::runRaid, this::cleanup, 2000L);
                 entrant.isInValakas = true;
-                entrant.start_teleport(32624, 33059, mapId(), 5, 169, true, false);
+                entrant.TeleportToLocation(32624, 33059, mapId(), 5, 169, true, false);
             } catch (RuntimeException failure) {
                 entrant.isInValakas = wasInValakas;
                 endRaid();

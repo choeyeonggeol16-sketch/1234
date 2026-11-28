@@ -253,7 +253,7 @@ public class UserCommands {
 				return;
 			}
 			SC_PacketBox.send(pc, SC_PacketBox.공격가능거리, pc, pc.getWeapon());
-			pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, false);
+			pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, false);
 			pc.update_lastLocalTellTime();
 			pc.setQuizTime2(curtime);
 		} catch (Exception exception35) {

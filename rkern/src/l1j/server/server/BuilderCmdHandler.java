@@ -67,7 +67,7 @@ import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.item.enchant.ItemEnchantSystemLoadManager;
-import l1j.server.server.model.item.teleport.L1Teleport;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.cs.packet.CS_CommonClick;
@@ -1016,7 +1016,7 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
 				SC_PacketBox.send(pc, pc, SC_PacketBox.PLEDGE_REFRESH_PLUS);
 				SC_ServerMessage.send(pc, 95, clanname); // \f1%0 혈맹에
 																	// 가입했습니다.
-				pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, true);
+				pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, true);
 			} catch (Exception e) {
 				gm.sendPackets(".혈가입 [캐릭명] [혈맹이름] 입력");
 			}
@@ -1039,7 +1039,7 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
                         SC_ServerMessage.nativeWriter(ServerMessage.LEAVE_CLAN, param, clan.getClanName(), null));
 				pc.ClearPlayerClanData(clan);
 				clan.removeClanMember(pc.getName());
-				pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, true);
+				pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, true);
 			} catch (Exception e) {
 				gm.sendPackets(".혈탈퇴 [캐릭명] 입력");
 			}
@@ -2044,10 +2044,8 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 
 	private void holdnow(L1PcInstance gm, L1PcInstance target) {
 		try {
-			// L1Teleport.teleport(target, 32736, 32799, (short) 34, 5, true);
-			// L1Teleport.teleport(target, 32835, 32782, (short) 701, 5, true);
-			target.start_teleport(32736, 32799, 34, target.getHeading(), 169, false, true);
-			//target.start_teleport(32835, 32782, 701, target.getHeading(), 169, false, true);
+			target.TeleportToLocation(32736, 32799, 34, target.getHeading(), 169, false, true);
+			//target.TeleportToLocation(32835, 32782, 701, target.getHeading(), 169, false, true);
 			gm.sendPackets((new StringBuilder()).append(target.getName()).append(" 님 감옥으로 이동됨.").toString());
 			target.sendPackets("감옥에 감금 되었습니다.");
 		} catch (Exception e) {
@@ -2062,9 +2060,8 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 			L1PcInstance target = null; // q
 			target = CWorld.getInstance().getPlayer(pcName);
 			if (target != null) { // 타겟
-				// L1Teleport.teleport(target, 33437, 32812, (short) 4, 5,
 				// true);
-				target.start_teleport(33437, 32812, 4, target.getHeading(), 169, true, true);
+				target.TeleportToLocation(33437, 32812, 4, target.getHeading(), 169, true, true);
 			} else {
 				gm.sendPackets("접속중이지 않는 유저 ID 입니다.");
 			}
@@ -2132,8 +2129,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 			int i = 33437;
 			int j = 32803;
 			short k = 4;
-			// L1Teleport.teleport(target, i, j, k, 5, false);
-			target.start_teleport(i, j, k, 5, 169, false, true);
+			target.TeleportToLocation(i, j, k, 5, 169, false, true);
 			gm.sendPackets((new StringBuilder()).append(target.getName()).append(" 님을 마을로 이동.").toString());
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, "", e);
@@ -2184,7 +2180,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 
 	private void tell(L1PcInstance gm) {
 		try {
-			gm.start_teleport(gm.getX(), gm.getY(), gm.getMapId(), gm.getHeading(), 169, false, false);
+			gm.TeleportToLocation(gm.getX(), gm.getY(), gm.getMapId(), gm.getHeading(), 169, false, false);
 		} catch (Exception e) {
 		}
 	}
@@ -2316,8 +2312,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 
 	private void recallnow(L1PcInstance gm, L1PcInstance target) {
 		try {
-			// L1Teleport.teleportToTargetFront(target, gm, 2 , 0);
-			L1Teleport.getInstance().teleportToTargetFront(target, gm, 2, true);
+			CCharacterTeleport.teleportToTargetFront(target, gm, 2, true);
 			 target.sendPackets("게임 마스터에게 소환되었습니다.");
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, "", e);
@@ -4121,190 +4116,145 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 			}
 
 			 if (i == 1) {
-				pc.start_teleport(32737, 32796, 99, 5, 169, false, false);
+				pc.TeleportToLocation(32737, 32796, 99, 5, 169, false, false);
 			} else if (i == 2) {
-				pc.start_teleport(33440, 32805, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33440, 32805, 4, 5, 169, false, false);
 			} else if (i == 3) {
-				pc.start_teleport(33082, 33390, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33082, 33390, 4, 5, 169, false, false);
 			} else if (i == 4) {
-				pc.start_teleport(34055, 32290, 4, 5, 169, false, false);
+				pc.TeleportToLocation(34055, 32290, 4, 5, 169, false, false);
 			} else if (i == 5) {
-				pc.start_teleport(33723, 32495, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33723, 32495, 4, 5, 169, false, false);
 			} else if (i == 6) {
-				pc.start_teleport(32614, 32788, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32614, 32788, 4, 5, 169, false, false);
 			} else if (i == 7) {
-				pc.start_teleport(32678, 32857, 2005, 5, 169, false, false);
+				pc.TeleportToLocation(32678, 32857, 2005, 5, 169, false, false);
 			} else if (i == 8) {
-				pc.start_teleport(33515, 32858, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33515, 32858, 4, 5, 169, false, false);
 			} else if (i == 9) {
-				pc.start_teleport(32763, 32817, 622, 5, 169, false, false);
+				pc.TeleportToLocation(32763, 32817, 622, 5, 169, false, false);
 			} else if (i == 10) {
-				pc.start_teleport(32572, 32944, 0, 5, 169, false, false);
+				pc.TeleportToLocation(32572, 32944, 0, 5, 169, false, false);
 			} else if (i == 11) {
-				pc.start_teleport(32736, 32796, 16896, 5, 169, false, false);
+				pc.TeleportToLocation(32736, 32796, 16896, 5, 169, false, false);
 			} else if (i == 12) {
-				pc.start_teleport(32783, 32865, 621, pc.getHeading(), 169, false, false);
+				pc.TeleportToLocation(32783, 32865, 621, pc.getHeading(), 169, false, false);
 			} else if (i == 13) {
-				pc.start_teleport(32805, 32814, 5490, 5, 169, false, false);
+				pc.TeleportToLocation(32805, 32814, 5490, 5, 169, false, false);
 			} else if (i == 14) {
-				pc.start_teleport(32736, 32787, 15, 5, 169, false, false);
+				pc.TeleportToLocation(32736, 32787, 15, 5, 169, false, false);
 			} else if (i == 15) {
-				pc.start_teleport(32735, 32788, 29, 5, 169, false, false);
+				pc.TeleportToLocation(32735, 32788, 29, 5, 169, false, false);
 			} else if (i == 16) {
-				pc.start_teleport(32730, 32802, 52, 5, 169, false, false);
+				pc.TeleportToLocation(32730, 32802, 52, 5, 169, false, false);
 			} else if (i == 17) {
-				pc.start_teleport(32572, 32826, 64, 5, 169, false, false);
+				pc.TeleportToLocation(32572, 32826, 64, 5, 169, false, false);
 			} else if (i == 18) {
-				pc.start_teleport(32895, 32533, 300, 5, 169, false, false);
+				pc.TeleportToLocation(32895, 32533, 300, 5, 169, false, false);
 			} else if (i == 19) {
-				pc.start_teleport(33168, 32779, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33168, 32779, 4, 5, 169, false, false);
 			} else if (i == 20) {
-				pc.start_teleport(32623, 33379, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32623, 33379, 4, 5, 169, false, false);
 			} else if (i == 21) {
-//				L1Teleport.teleport(pc , 33630, 32677, (short) 4, 5, true); // 기란 수호탑
-				pc.start_teleport(33630, 32677, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33630, 32677, 4, 5, 169, false, false);
 			} else if (i == 22) {
-//				L1Teleport.teleport(pc , 33524, 33394, (short) 4, 5, true); // 하이네 수호탑
-				pc.start_teleport(33524, 33394, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33524, 33394, 4, 5, 169, false, false);
 			} else if (i == 23) {
-//				L1Teleport.teleport(pc , 34090, 33260, (short) 4, 5, true); // 아덴 수호탑
-				pc.start_teleport(34090, 33260, 4, 5, 169, false, false);
+				pc.TeleportToLocation(34090, 33260, 4, 5, 169, false, false);
 			} else if (i == 24) {
-//				L1Teleport.teleport(pc , 32424, 33068, (short) 440, 5, true); // 해적섬
-				pc.start_teleport(32424, 33068, 440, 5, 169, false, false);
+				pc.TeleportToLocation(32424, 33068, 440, 5, 169, false, false);
 			} else if (i == 25) {
-//				L1Teleport.teleport(pc , 32800, 32868, (short) 1001, 5, true); // 베헤모스
-				pc.start_teleport(32800, 32868, 1001, 5, 169, false, false);
+				pc.TeleportToLocation(32800, 32868, 1001, 5, 169, false, false);
 			} else if (i == 26) {
-//				L1Teleport.teleport(pc , 32800, 32856, (short) 1000, 5, true); // 실베리아
-				pc.start_teleport(32800, 32856, 1000, 5, 169, false, false);
+				pc.TeleportToLocation(32800, 32856, 1000, 5, 169, false, false);
 			} else if (i == 27) {
-//				L1Teleport.teleport(pc , 32630, 32903, (short) 780, 5, true); // 테베사막
-				pc.start_teleport(32630, 32903, 780, 5, 169, false, false);
+				pc.TeleportToLocation(32630, 32903, 780, 5, 169, false, false);
 			} else if (i == 28) {
-//				L1Teleport.teleport(pc , 32743, 32799, (short) 781, 5, true); // 테베 피라미드 내부
-				pc.start_teleport(32743, 32799, 781, 5, 169, false, false);
+				pc.TeleportToLocation(32743, 32799, 781, 5, 169, false, false);
 			} else if (i == 29) {
-//				L1Teleport.teleport(pc , 32735, 32830, (short) 782, 5, true); // 테베 오리시스 제단
-				pc.start_teleport(32735, 32830, 782, 5, 169, false, false);
+				pc.TeleportToLocation(32735, 32830, 782, 5, 169, false, false);
 			} else if (i == 30) {
-//				L1Teleport.teleport(pc , 32734, 32270, (short) 4, 5, true); // 피닉
-				pc.start_teleport(32734, 32270, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32734, 32270, 4, 5, 169, false, false);
 			} else if (i == 31) {
-//				L1Teleport.teleport(pc , 32699, 32819, (short) 82, 5, true); // 데몬
-				pc.start_teleport(32699, 32819, 82, 5, 169, false, false);
+				pc.TeleportToLocation(32699, 32819, 82, 5, 169, false, false);
 			} else if (i == 32) {
-//				L1Teleport.teleport(pc , 32769, 32770, (short) 56, 5, true); // 기감4층
-				pc.start_teleport(32769, 32770, 56, 5, 169, false, false);
+				pc.TeleportToLocation(32769, 32770, 56, 5, 169, false, false);
 			} else if (i == 33) {
-//				L1Teleport.teleport(pc , 32929, 32995, (short) 410, 5, true); // 마족신전	
-				pc.start_teleport(32929, 32995, 410, 5, 169, false, false);
+				pc.TeleportToLocation(32929, 32995, 410, 5, 169, false, false);
 			} else if (i == 34) {
-//				L1Teleport.teleport(pc , 32791, 32691, (short) 1005, 5, true); // 레이드 안타라스
-				pc.start_teleport(32791, 32691, 1005, 5, 169, false, false);
+				pc.TeleportToLocation(32791, 32691, 1005, 5, 169, false, false);
 			} else if (i == 35) {
-//				L1Teleport.teleport(pc , 32960, 32840, (short) 1011, 5, true); // 레이드 파푸리온
-				pc.start_teleport(32960, 32840, 1011, 5, 169, false, false);
+				pc.TeleportToLocation(32960, 32840, 1011, 5, 169, false, false);
 			} else if (i == 36) {
-//				L1Teleport.teleport(pc , 32849, 32876, (short) 1017, 5, true); // 린드레이드
-				pc.start_teleport(32849, 32876, 1017, 5, 169, false, false);
+				pc.TeleportToLocation(32849, 32876, 1017, 5, 169, false, false);
 			} else if (i == 37) {
-//				L1Teleport.teleport(pc , 32725, 32800, (short) 67, 5, true); // 발라방
-				pc.start_teleport(32725, 32800, 67, 5, 169, false, false);
+				pc.TeleportToLocation(32725, 32800, 67, 5, 169, false, false);
 			} else if (i == 38) {
-//				L1Teleport.teleport(pc , 32771, 32831, (short) 65, 5, true); // 파푸방
-				pc.start_teleport(32771, 32831, 65, 5, 169, false, false);
+				pc.TeleportToLocation(32771, 32831, 65, 5, 169, false, false);
 			} else if (i == 39) {
-//				L1Teleport.teleport(pc , 32696, 32824, (short) 37, 5, true); // 버모스 (용던7층)
-				pc.start_teleport(32696, 32824, 37, 5, 169, false, false);
+				pc.TeleportToLocation(32696, 32824, 37, 5, 169, false, false);
 			} else if (i == 40) {
-//				L1Teleport.teleport(pc , 32922, 32812, (short) 430, 5, true); // 정령무덤
-				pc.start_teleport(32922, 32812, 430, 5, 169, false, false);
+				pc.TeleportToLocation(32922, 32812, 430, 5, 169, false, false);
 			} else if (i == 41) {
-//				L1Teleport.teleport(pc , 32737, 32834, (short) 2004, 5, true); // 고라스
-				pc.start_teleport(32737, 32834, 2004, 5, 169, false, false);
+				pc.TeleportToLocation(32737, 32834, 2004, 5, 169, false, false);
 			} else if (i == 42) {
-//				L1Teleport.teleport(pc , 32707, 32846, (short) 2, 5, true); // 섬던2층
-				pc.start_teleport(32707, 32846, 2, 5, 169, false, false);
+				pc.TeleportToLocation(32707, 32846, 2, 5, 169, false, false);
 			} else if (i == 43) {
-//				L1Teleport.teleport(pc , 32772, 32861, (short) 400, 5, true); // 고대무덤
-				pc.start_teleport(32772, 32861, 400, 5, 169, false, false);
+				pc.TeleportToLocation(32772, 32861, 400, 5, 169, false, false);
 			} else if (i == 44) {
-//				L1Teleport.teleport(pc , 32982, 32808, (short) 244, 5, true); // 오땅
-				pc.start_teleport(32982, 32808, 244, 5, 169, false, false);
+				pc.TeleportToLocation(32982, 32808, 244, 5, 169, false, false);
 			} else if (i == 45) {
-//				L1Teleport.teleport(pc , 32811, 32819, (short) 460, 5, true); // 라바2층
-				pc.start_teleport(32811, 32819, 460, 5, 169, false, false);
+				pc.TeleportToLocation(32811, 32819, 460, 5, 169, false, false);
 			} else if (i == 46) {
-//				L1Teleport.teleport(pc , 32724, 32792, (short) 536, 5, true); // 라던3층
-				pc.start_teleport(32724, 32792, 536, 5, 169, false, false);
+				pc.TeleportToLocation(32724, 32792, 536, 5, 169, false, false);
 			} else if (i == 47) {
-//				L1Teleport.teleport(pc , 32847, 32793, (short) 532, 5, true); // 라던4층
-				pc.start_teleport(32847, 32793, 532, 5, 169, false, false);
+				pc.TeleportToLocation(32847, 32793, 532, 5, 169, false, false);
 			} else if (i == 48) {
-//				L1Teleport.teleport(pc , 32843, 32693, (short) 550, 5, true); // 선박무덤
-				pc.start_teleport(32843, 32693, 550, 5, 169, false, false);
+				pc.TeleportToLocation(32843, 32693, 550, 5, 169, false, false);
 			} else if (i == 49) {
-//				L1Teleport.teleport(pc , 32781, 32801, (short) 558, 5, true); // 심해
-				pc.start_teleport(32781, 32801, 558, 5, 169, false, false);
+				pc.TeleportToLocation(32781, 32801, 558, 5, 169, false, false);
 			} else if (i == 50) {
-//				L1Teleport.teleport(pc , 32731, 32862, (short) 784, 5, true); // 제브
-				pc.start_teleport(32731, 32862, 784, 5, 169, false, false);
+				pc.TeleportToLocation(32731, 32862, 784, 5, 169, false, false);
 			} else if (i == 51) {
-//				L1Teleport.teleport(pc , 32728, 32704, (short) 4, 5, true); // 균열 1
-				pc.start_teleport(32728, 32704, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32728, 32704, 4, 5, 169, false, false);
 			} else if (i == 52) {
-//				L1Teleport.teleport(pc , 32827, 32658, (short) 4, 5, true); // 균열 2
-				pc.start_teleport(32827, 32658, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32827, 32658, 4, 5, 169, false, false);
 			} else if (i == 53) {
-//				L1Teleport.teleport(pc , 32852, 32713, (short) 4, 5, true); // 균열 3
-				pc.start_teleport(32852, 32713, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32852, 32713, 4, 5, 169, false, false);
 			} else if (i == 54) {
-//				L1Teleport.teleport(pc , 32914, 33427, (short) 4, 5, true); // 균열 4
-				pc.start_teleport(32914, 33427, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32914, 33427, 4, 5, 169, false, false);
 			} else if (i == 55) {
-//				L1Teleport.teleport(pc , 32962, 33251, (short) 4, 5, true); // 균열 5
-				pc.start_teleport(32962, 33251, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32962, 33251, 4, 5, 169, false, false);
 			} else if (i == 56) {
-//				L1Teleport.teleport(pc , 32908, 33169, (short) 4, 5, true); // 균열 6
-				pc.start_teleport(32908, 33169, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32908, 33169, 4, 5, 169, false, false);
 			} else if (i == 57) {
-//				L1Teleport.teleport(pc , 34272, 33361, (short) 4, 5, true); // 균열 7
-				pc.start_teleport(34272, 33361, 4, 5, 169, false, false);
+				pc.TeleportToLocation(34272, 33361, 4, 5, 169, false, false);
 			} else if (i == 58) {
-//				L1Teleport.teleport(pc , 34258, 33202, (short) 4, 5, true); // 균열 8
-				pc.start_teleport(34258, 33202, 4, 5, 169, false, false);
+				pc.TeleportToLocation(34258, 33202, 4, 5, 169, false, false);
 			} else if (i == 59) {
-//				L1Teleport.teleport(pc , 34225, 33313, (short) 4, 5, true); // 균열 9
-				pc.start_teleport(34225, 33313, 4, 5, 169, false, false);
+				pc.TeleportToLocation(34225, 33313, 4, 5, 169, false, false);
 			} else if (i == 60) {
-//				L1Teleport.teleport(pc , 32682, 32892, (short) 5167, 5, true); // 악마영토
-				pc.start_teleport(32682, 32892, 5167, 5, 169, false, false);
+				pc.TeleportToLocation(32682, 32892, 5167, 5, 169, false, false);
 			} else if (i == 61) {
-//				L1Teleport.teleport(pc , 32862, 32862, (short) 537, 5, true); // 기르타스
-				pc.start_teleport(32862, 32862, 537, 5, 169, false, false);
+				pc.TeleportToLocation(32862, 32862, 537, 5, 169, false, false);
 			} else if (i == 62) {
-//				L1Teleport.teleport(pc , 32738, 32448, (short) 4, 5, true); // 화전민
-				pc.start_teleport(32738, 32448, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32738, 32448, 4, 5, 169, false, false);
 			} else if (i == 63) {
-//				L1Teleport.teleport(pc , 32797, 32285, (short) 4, 5, true); // 오성수탑
-				pc.start_teleport(32797, 32285, 4, 5, 169, false, false);
+				pc.TeleportToLocation(32797, 32285, 4, 5, 169, false, false);
 			} else if (i == 64) {
-//				L1Teleport.teleport(pc , 33052, 32339, (short) 4, 5, true); // 요정숲
-				pc.start_teleport(33052, 32339, 4, 5, 169, false, false);
+				pc.TeleportToLocation(33052, 32339, 4, 5, 169, false, false);
 			} else if (i == 65) {
-//				L1Teleport.teleport(pc, 32738, 32872, (short) 2236, 5, true); // 서버지기아지트
-				pc.start_teleport(32738, 32872, 2236, 5, 169, false, false);
+				pc.TeleportToLocation(32738, 32872, 2236, 5, 169, false, false);
 			} else if (i == 66) {
-				pc.start_teleport(32737, 32868, 2237, 5, 169, false, false);
+				pc.TeleportToLocation(32737, 32868, 2237, 5, 169, false, false);
 			} else if (i == 67) {
-				pc.start_teleport(32736, 32796, 16896, 5, 169, false, false);
+				pc.TeleportToLocation(32736, 32796, 16896, 5, 169, false, false);
 			} else if (i == 68) {
-				pc.start_teleport(32736, 32799, 38, 5, 169, false, false);
+				pc.TeleportToLocation(32736, 32799, 38, 5, 169, false, false);
 			} else if (i == 69) {
-				pc.start_teleport(32769, 32827, 610, 5, 169, false, false);
+				pc.TeleportToLocation(32769, 32827, 610, 5, 169, false, false);
 			} else if (i == 70) {
-					pc.start_teleport(32764, 32815, 5554, 5, 169, false, false);
+					pc.TeleportToLocation(32764, 32815, 5554, 5, 169, false, false);
 			} else {
 				L1Location loc = BuilderCmdConfig.ROOMS.get(arg.toLowerCase());
 				if (loc == null) {
@@ -4324,9 +4274,8 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 					SC_SystemMessage.send(pc, "\\aA69.후원문의1 70.후원문의2");
 					return;
 				}
-//				L1Teleport.teleport(pc, loc.getX(), loc.getY(), (short) loc
 //						.getMapId(), 5, true);
-				pc.start_teleport(loc.getX(), loc.getY(), loc.getMapId(), 5, 169, false, false);
+				pc.TeleportToLocation(loc.getX(), loc.getY(), loc.getMapId(), 5, 169, false, false);
 			}
 			if (i > 0 && i < 33) {
 				SC_SystemMessage.send(pc, "운영자 귀환(" + i + ")번으로 이동했습니다.");
@@ -4431,8 +4380,8 @@ for (L1PcInstance target : targets) {
 					SC_Ability.send(target, 3, true);
 				}
 				
-				L1Location loc = L1Teleport.getInstance().소환텔레포트(pc, 1);
-				target.start_teleportForGM(loc.getX(), loc.getY(), loc.getMapId(), target.getHeading(), 169, true, true);
+				L1Location loc = CCharacterTeleport.summonPosition(pc, 1);
+				target.TeleportToLocation(loc.getX(), loc.getY(), loc.getMapId(), target.getHeading(), 169, true, true);
 				SC_SystemMessage.send(pc, "\\f:캐릭터: ["+target.getName()+"]님을 소환하였습니다. ");
 				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,target);
 			}
@@ -4489,11 +4438,12 @@ for (L1PcInstance target : targets) {
 			} else {
 				mapid = pc.getMapId();
 			}
-//			L1Teleport.teleport(pc, locx, locy, mapid, 5, false);
-			pc.do_simple_teleport(locx, locy, mapid);
-			//pc.start_teleport(locx, locy, mapid, 5, 169, false, false);
-			SC_SystemMessage.send(pc, "좌표 " + locx + ", " + locy
-					+ ", " + mapid + "로 이동했습니다. ");
+			if (pc.TeleportImmediately(locx, locy, mapid)) {
+				SC_SystemMessage.send(pc, "좌표 " + pc.getX() + ", " + pc.getY()
+						+ ", " + pc.getMapId() + "로 이동했습니다. ");
+			} else {
+				SC_SystemMessage.send(pc, "해당 좌표로 이동할 수 없습니다.");
+			}
 		} catch (Exception e) {
 			SC_SystemMessage.send(pc, cmdName
 					+ " [X좌표] [Y좌표] [맵ID] 라고 입력해 주세요. ");
@@ -4552,9 +4502,8 @@ for (L1PcInstance target : targets) {
 
 				 
 				 
-//				L1Teleport.teleport(pc, target.getX(), target.getY(), target
 //						. getMapId(), 5, false);
-				pc.start_teleport(target.getX(), target.getY(), target.getMapId(), 5, 169, false, false);
+				pc.TeleportToLocation(target.getX(), target.getY(), target.getMapId(), 5, 169, false, false);
 			} else {
 				SC_SystemMessage.send(pc, (new StringBuilder())
 						. append(arg). append(" : 해당 캐릭터는 없습니다. "). toString());
@@ -5324,7 +5273,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				spawn = CNpcMakerDB.getInstance(). getTemplate(id);
 			}
 			if (spawn != null) {
-				pc.start_teleport(spawn.getLocX(), spawn.getLocY(), spawn.getMapId(), 5, 169, false, false);
+				pc.TeleportToLocation(spawn.getLocX(), spawn.getLocY(), spawn.getMapId(), 5, 169, false, false);
 				SC_SystemMessage.send(pc, "spawnid(" + id	+ ")의 원래로 납니다");
 			} else {
 				SC_SystemMessage.send(pc, "spawnid(" + id	+ ")(은)는 발견되지 않습니다");
@@ -7068,7 +7017,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
        SC_SystemMessage.nativeWriter("메티스님께서 소환하였습니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
 for (L1PcInstance pc2 : players) {
 					try {
-						pc2.start_teleport(x, y, map, 5, 169, true, false);
+						pc2.TeleportToLocation(x, y, map, 5, 169, true, false);
 						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc2);
 					} catch (Exception e) {
 						_log.log(Level.SEVERE, "", e);

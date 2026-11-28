@@ -80,7 +80,7 @@ public final class CS_CreatePledge {
             SC_ActionUI.send(pc, clan.getClanName(), pc.getClanRank());
             SC_PacketBox.send(pc, SC_PacketBox.PLEDGE_EMBLEM_STATUS, clan.getEmblemStatus());
 
-            pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
+            pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
 
             /*
              * 혈맹 버프 초기화.

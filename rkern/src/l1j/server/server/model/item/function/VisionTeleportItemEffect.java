@@ -88,7 +88,7 @@ final class VisionTeleportItemEffect {
 	if (pc.getType() == 3 || pc.isGm()) {
 	pc.setSkillEffect(L1SkillId.비전텔레포트, Config.비전대기시간 * 1000);
 	pc.setCurrentMp(pc.getCurrentMp() - Config.비전엠피);
-	pc.start_teleport(spellsc_x, spellsc_y, pc.getMapId(), pc.getHeading(), 169, false, pc.getAutoHunt());
+	pc.TeleportToLocation(spellsc_x, spellsc_y, pc.getMapId(), pc.getHeading(), 169, false, pc.getAutoHunt());
 	SC_EffectLocation.send(pc, pc.getX(), pc.getY(), 2235);
 	SC_EffectLocation.broadcast(pc, pc.getX(), pc.getY(), 2235);
 	} else {

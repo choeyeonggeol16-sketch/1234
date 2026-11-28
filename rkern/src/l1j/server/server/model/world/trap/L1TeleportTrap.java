@@ -38,8 +38,7 @@ public class L1TeleportTrap extends L1Trap {
 	public void onTrod(L1PcInstance trodFrom, L1Object trapObj) {
 		sendEffect(trapObj);
 
-//		L1Teleport.teleport(trodFrom, _loc.getX(), _loc.getY(), (short) _loc.getMapId(), 5, true);
-		trodFrom.start_teleport(_loc.getX(), _loc.getY(), _loc.getMapId(), 5, 169, true, false);
+		trodFrom.TeleportToLocation(_loc.getX(), _loc.getY(), _loc.getMapId(), 5, 169, true, false);
 	}
 
 }

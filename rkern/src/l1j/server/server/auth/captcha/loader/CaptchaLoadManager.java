@@ -138,7 +138,7 @@ public class CaptchaLoadManager implements Command{
 		}
 		SC_Ability.send(pc, 3, false);
 		SC_SystemMessage.send(pc, "해당 맵에서는 라이트가 실행 되지 않습니다.");
-		pc.do_simple_teleport(CAPTCHA_TELEPORT_INFO[0], CAPTCHA_TELEPORT_INFO[1], CAPTCHA_TELEPORT_INFO[2]);
+		pc.TeleportImmediately(CAPTCHA_TELEPORT_INFO[0], CAPTCHA_TELEPORT_INFO[1], CAPTCHA_TELEPORT_INFO[2]);
 	}
 	
 	public boolean do_auth_captcha(L1PcInstance pc, String text){

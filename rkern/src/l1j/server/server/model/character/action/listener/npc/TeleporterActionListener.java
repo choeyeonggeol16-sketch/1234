@@ -159,7 +159,7 @@ public class TeleporterActionListener extends NpcActionListener{
 	public String result_success(L1PcInstance pc){
 		makePassableMap();
 		GamePoint pt = passables.get(GameRandom.next(passables.size()));
-		pc.start_teleport(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
+		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
 		if(pt.mapId == 5490) {
 			pc.CancelTransform();
 		}
@@ -169,7 +169,7 @@ public class TeleporterActionListener extends NpcActionListener{
 		int range_y = GameRandom.next(get_range());
 		if(GameRandom.isBoolean())
 			range_y *= -1;
-		pc.start_teleport(get_teleport_x() + range_x, get_teleport_y() + range_y, get_teleport_map_id()[0], pc.getHeading(), 169, true, false);*/
+		pc.TeleportToLocation(get_teleport_x() + range_x, get_teleport_y() + range_y, get_teleport_map_id()[0], pc.getHeading(), 169, true, false);*/
 		return super.result_success(pc);
 	}
 	
@@ -199,7 +199,7 @@ public class TeleporterActionListener extends NpcActionListener{
 	public boolean simple_teleport(L1PcInstance pc){
 		makePassableMap();
 		GamePoint pt = passables.get(GameRandom.next(passables.size()));
-		pc.start_teleport(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
+		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
 		return true;
 		/*
 		L1Map map = L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]);
@@ -218,7 +218,7 @@ public class TeleporterActionListener extends NpcActionListener{
 			cx = x;
 			cy = y;
 		}
-		pc.start_teleport(cx, cy, map.getId(), pc.getHeading(), 169, true, false);
+		pc.TeleportToLocation(cx, cy, map.getId(), pc.getHeading(), 169, true, false);
 		return true;*/
 	}
 }

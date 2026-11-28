@@ -104,7 +104,7 @@ final class NpcServiceHtmlCommands {
                             }
                         } else if (clan.getUnderDungeon() == 1) {
                             if (clan.getUnderMapid() != 0) {
-                                // pc.start_teleport(32922, 32860,
+                                // pc.TeleportToLocation(32922, 32860,
                                 // clan.getUnderMapid(), 5, 169, true, false);
                                 SC_SystemMessage.send(pc, "리뉴얼 공사로인해 이용 불가능합니다.");// 추가
                                 return;// 추가
@@ -231,40 +231,40 @@ final class NpcServiceHtmlCommands {
                 short map = pc.getMapId();
                 if (pc.getInventory().HaveItemByClassId(40312)) {
                     if (map == 0)
-                        pc.start_teleport(32746, 32803, 16384, 5, 169, false, false);
+                        pc.TeleportToLocation(32746, 32803, 16384, 5, 169, false, false);
                     else if (map > 0)
                         if (nowX < 32641 && nowX > 32621 && nowY < 32760 && nowY > 32740)
-                            pc.start_teleport(32744, 32803, 17408, 5, 169, false, false);
+                            pc.TeleportToLocation(32744, 32803, 17408, 5, 169, false, false);
                         else if (nowX < 32638 && nowX > 32618 && nowY < 33177 && nowY > 33157)
-                            pc.start_teleport(32745, 32803, 20480, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32803, 20480, 5, 169, false, false);
                         else if (nowX < 33995 && nowX > 33975 && nowY < 33322 && nowY > 33302)
-                            pc.start_teleport(32745, 32803, 24576, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32803, 24576, 5, 169, false, false);
                         else if (nowX < 33447 && nowX > 33427 && nowY < 32799 && nowY > 32779)
-                            pc.start_teleport(32740, 32803, 18432, 5, 169, false, false);
+                            pc.TeleportToLocation(32740, 32803, 18432, 5, 169, false, false);
                         else if (nowX < 33615 && nowX > 33595 && nowY < 33285 && nowY > 33265)
-                            pc.start_teleport(32745, 32803, 22528, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32803, 22528, 5, 169, false, false);
                         else if (nowX < 33126 && nowX > 33106 && nowY < 33389 && nowY > 33369)
-                            pc.start_teleport(32745, 32803, 21504, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32803, 21504, 5, 169, false, false);
                         else if (nowX < 34078 && nowX > 34058 && nowY < 32264 && nowY > 32244)
-                            pc.start_teleport(32745, 32803, 19456, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32803, 19456, 5, 169, false, false);
                 } else if (pc.getInventory().HaveItemByClassId(40312)) {
                     if (map == 0)
-                        pc.start_teleport(32744, 32808, 16896, 5, 169, false, false);
+                        pc.TeleportToLocation(32744, 32808, 16896, 5, 169, false, false);
                     else if (map > 0)
                         if (nowX < 32641 && nowX > 32621 && nowY < 32760 && nowY > 32740)
-                            pc.start_teleport(32745, 32807, 18944, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32807, 18944, 5, 169, false, false);
                         else if (nowX < 32638 && nowX > 32618 && nowY < 33177 && nowY > 33157)
-                            pc.start_teleport(32745, 32807, 19968, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32807, 19968, 5, 169, false, false);
                         else if (nowX < 33995 && nowX > 33975 && nowY < 33322 && nowY > 33302)
-                            pc.start_teleport(32745, 32807, 20992, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32807, 20992, 5, 169, false, false);
                         else if (nowX < 33447 && nowX > 33427 && nowY < 32799 && nowY > 32779)
-                            pc.start_teleport(32745, 32807, 22016, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32807, 22016, 5, 169, false, false);
                         else if (nowX < 33615 && nowX > 33595 && nowY < 33285 && nowY > 33265)
-                            pc.start_teleport(32745, 32807, 23040, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32807, 23040, 5, 169, false, false);
                         else if (nowX < 33126 && nowX > 33106 && nowY < 33389 && nowY > 33369)
-                            pc.start_teleport(32745, 32807, 24064, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32807, 24064, 5, 169, false, false);
                         else if (nowX < 34078 && nowX > 34058 && nowY < 32264 && nowY > 32244)
-                            pc.start_teleport(32745, 32807, 25088, 5, 169, false, false);
+                            pc.TeleportToLocation(32745, 32807, 25088, 5, 169, false, false);
                 } else {
                     SC_SystemMessage.send(pc, "대여한 방 또는 홀이 없습니다.");
                 }
@@ -479,7 +479,7 @@ final class NpcServiceHtmlCommands {
                     if (npc.getNpcTemplate().get_npcId() == keeperId) {
                         int[] loc = L1HouseLocation.getHouseTeleportLoc(houseId, s.charAt(3) - '0');
                         if (loc != null && loc.length >= 3 && loc[0] > 0 && loc[1] > 0)
-                            pc.start_teleport(loc[0], loc[1], loc[2], 5, 169, true, false);
+                            pc.TeleportToLocation(loc[0], loc[1], loc[2], 5, 169, true, false);
                     }
                 }
             }
@@ -524,7 +524,7 @@ final class NpcServiceHtmlCommands {
                         if (house.isPurchaseBasement()) {
                             int[] loc = L1HouseLocation.getBasementLoc(houseId);
                             if (loc != null && loc.length >= 3 && loc[0] > 0 && loc[1] > 0)
-                                pc.start_teleport(loc[0], loc[1], loc[2], 5, 169, true, false);
+                                pc.TeleportToLocation(loc[0], loc[1], loc[2], 5, 169, true, false);
                         } else {
                             SC_ServerMessage.send(pc, 1098);
                         }
@@ -641,7 +641,7 @@ final class NpcServiceHtmlCommands {
         } else if (NpcResidenceCommands.handle(pc, obj, objid, s)) {
             return;
         } else if (s.equalsIgnoreCase("Tgiran")) {
-            pc.start_teleport(32683, 32895, 608, 5, 169, true, false);
+            pc.TeleportToLocation(32683, 32895, 608, 5, 169, true, false);
 
         } else {
             NpcQuestHtmlCommands.handle(client, pc, obj, objid, s, s2, htmlid, templateId);

@@ -101,6 +101,6 @@ public class PosChange extends RaidBossSkill{
         if(GameRandom.nextBoolean())
             y *= -1;
 
-        pc.start_teleport(own.getX() + x, own.getY() + y, pc.getMapId(), pc.getHeading(), 169, true, false);
+        pc.TeleportToLocation(own.getX() + x, own.getY() + y, pc.getMapId(), pc.getHeading(), 169, true, false);
     }
 }

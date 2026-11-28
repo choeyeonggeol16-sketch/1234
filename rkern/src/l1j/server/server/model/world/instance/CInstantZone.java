@@ -7,7 +7,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.teleport.L1Teleport;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import java.util.concurrent.Future;
 import l1j.server.server.model.map.L1Map;
@@ -71,7 +70,7 @@ public final class CInstantZone<T> {
             }
             CIOThreadCallback.getInstance().completeSession(socket, () -> {
                 if (ownsMap() && pc.getMap() == terrain && !pc.get_teleport())
-                    L1Teleport.getInstance().doTeleport(pc, x, y, destination);
+                    pc.TeleportImmediately(x, y, destination, false);
             }, failure -> { synchronized (this) { evacuating.remove(playerId); } });
         }
     }
@@ -89,13 +88,16 @@ public final class CInstantZone<T> {
 
     /** Pin the generation while an already-admitted operation enters the world. */
     public boolean enter(Runnable action) {
+        return tryEnter(() -> { action.run(); return true; });
+    }
+
+    boolean tryEnter(BooleanSupplier action) {
         synchronized (this) {
             if (closing || encounter == null) return false;
             entries++;
         }
         try {
-            action.run();
-            return true;
+            return action.getAsBoolean();
         } finally {
             synchronized (this) { entries--; }
             finishClose();

@@ -33,7 +33,7 @@ public final class QueenSystem {
                 zone.start(() -> {
                     if (session == null || !pc.isItemTransferSession(session, stamp)
                             || !session.ownsReadyGameSession()) return;
-                    pc.start_teleport(32728, 32819, mapId, 5, 169, true, false);
+                    pc.TeleportToLocation(32728, 32819, mapId, 5, 169, true, false);
                     if (CIceCaveSpawn.pause(2000L)) queen.play();
                 }, queen::finish);
                 return;

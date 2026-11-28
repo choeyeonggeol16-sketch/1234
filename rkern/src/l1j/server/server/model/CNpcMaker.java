@@ -502,7 +502,7 @@ public class CNpcMaker {
             if (npcId == 45573 && mob.getMapId() == 2) {
                 for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
                     if (pc != null && pc.getMapId() == 2) {
-                        pc.start_teleport(32664, 32797, 2, pc.getHeading(), 169, true, false);
+                        pc.TeleportToLocation(32664, 32797, 2, pc.getHeading(), 169, true, false);
                     }
                 }
             }

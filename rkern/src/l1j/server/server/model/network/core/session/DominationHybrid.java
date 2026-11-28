@@ -186,7 +186,7 @@ public final class DominationHybrid {
             }
             final int sourceX = gm.getX(), sourceY = gm.getY(), sourceMap = gm.getMapId();
             try {
-                gm.start_teleport(targetX, targetY, targetMap,
+                gm.TeleportToLocation(targetX, targetY, targetMap,
                         gm.getHeading(), 18339, false, false);
             } catch (Throwable error) {
                 LOG.log(Level.WARNING, "[INTER-TOWER] normal teleport failed", error);

@@ -247,7 +247,7 @@ public class L1Racing implements Runnable
 		{
 			if( pc.getMapId() == getMapId() && !isMember(pc))
 			{
-				pc.start_teleport(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
+				pc.TeleportToLocation(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
 			}
 		}
 	}
@@ -311,8 +311,7 @@ public class L1Racing implements Runnable
 						sendGameNotice(shared,pc);
 						pc.getInventory().CreateOrAddItem(40308, 1000); // 1000 아데나 지급
 
-//						L1Teleport.teleport(pc, 32616 + Rnd(4), 32774 + Rnd(4), (short)4, 5, true);
-						pc.start_teleport(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
+						pc.TeleportToLocation(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
 					}
 					removeMember(pc);
 
@@ -418,7 +417,7 @@ for(int i = 0; i < 18; i++)
 			for (L1PcInstance pc : toArray(i)) {
 				if (pc.getMapId() == getMapId()) {
 					sendGameNotice(shared,pc);
-					pc.start_teleport(32624, 32813, 4, 5, 169, true, false);
+					pc.TeleportToLocation(32624, 32813, 4, 5, 169, true, false);
 				}
 			}
 		}

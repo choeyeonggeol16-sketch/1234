@@ -53,7 +53,7 @@ public final class OmanTowerTeleportHandler {
             if (!tx.debit(item, 1)) return;
             tx.onFailure(() -> SC_SystemMessage.send(pc, "오만의 탑 이동 주문서 소모에 실패했습니다."));
             tx.commitAfterInventoryRelease(() ->
-                    pc.start_teleport(x, y, map, heading, 169, true, autoHunt));
+                    pc.TeleportToLocation(x, y, map, heading, 169, true, autoHunt));
         } catch (RuntimeException failure) {
             SC_SystemMessage.send(pc, "아이템 처리가 진행 중이거나 이동할 수 없습니다.");
         }

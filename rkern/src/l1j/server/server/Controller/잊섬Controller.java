@@ -69,7 +69,7 @@ public class 잊섬Controller extends Thread {
 					continue;
 				}
 				if (pc.getMapId() >= 1708 && pc.getMapId() <= 1712) {// 2군대추가 L1텔레포트
-					pc.start_teleport(33970, 33246, 4, 5, 169, true, false);
+					pc.TeleportToLocation(33970, 33246, 4, 5, 169, true, false);
 					iter.remove();
 				} else {
 					iter.remove();

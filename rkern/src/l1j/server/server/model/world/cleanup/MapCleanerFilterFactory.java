@@ -18,8 +18,8 @@ public class MapCleanerFilterFactory {
 				if(obj.instanceOf(L1Type.L1TYPE_PC)){
 					L1PcInstance pc = (L1PcInstance)obj;
 					if(!pc.isDead())
-						//원본 pc.start_teleport(33445, 32794, 4, pc.getHeading(), 169, true, false, true);
-						pc.start_teleport(33055, 32748, 4, pc.getHeading(), 169, true, false, true);
+						//원본 pc.TeleportToLocation(33445, 32794, 4, pc.getHeading(), 169, true, false, true);
+						pc.TeleportToLocation(33055, 32748, 4, pc.getHeading(), 169, true, false, true);
 					return true;
 				}
 				return false;

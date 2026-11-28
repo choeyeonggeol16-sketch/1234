@@ -505,7 +505,7 @@ public final class CS_Attr {
 								0,
 								L1SkillUse.TYPE_LOGIN);
 						
-						pc.start_teleport(locx, locy, 5143, 5, 169, true, false);
+						pc.TeleportToLocation(locx, locy, 5143, 5, 169, true, false);
 					}
 				} else if (L1HauntedHouse.getInstance().isMember(pc) && pc.getMapId() != 5140) {
 					if (L1HauntedHouse.getInstance().getHauntedHouseStatus() == L1HauntedHouse.STATUS_NONE
@@ -524,7 +524,7 @@ public final class CS_Attr {
 								L1SkillUse.TYPE_LOGIN);
 						
 						pc.Transform(6284, 600, TransformType.LOGIN, false);
-						pc.start_teleport(32722, 32830, 5140, 2, 169, true, false);
+						pc.TeleportToLocation(32722, 32830, 5140, 2, 169, true, false);
 					}
 				}
 				break;
@@ -548,7 +548,7 @@ public final class CS_Attr {
 						SC_ServerMessage.send(pc, 1536);
 						return;
 					}
-					pc.start_teleport(pc.DragonPortalLoc[0], pc.DragonPortalLoc[1], pc.DragonPortalLoc[2], 5, 169, true, false);
+					pc.TeleportToLocation(pc.DragonPortalLoc[0], pc.DragonPortalLoc[1], pc.DragonPortalLoc[2], 5, 169, true, false);
 				}
 			}
 			pc.DragonPortalLoc[0] = 0;
@@ -583,7 +583,7 @@ public final class CS_Attr {
 		}
 		if (!pc.getMap().isEscapable() && !pc.isGm()) {
 			SC_ServerMessage.send(pc, 647);
-			pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
+			pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
 			return;
 		}
 		if (pc.getId() != callClanPc.getCallClanId()) {
@@ -639,7 +639,7 @@ public final class CS_Attr {
 			SC_ServerMessage.send(pc, 627);
 			return;
 		}
-		pc.start_teleport(locX, locY, mapId, heading, 2235, true, false);
+		pc.TeleportToLocation(locX, locY, mapId, heading, 2235, true, false);
 	}
 
 }

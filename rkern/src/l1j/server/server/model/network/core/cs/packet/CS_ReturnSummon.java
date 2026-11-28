@@ -17,12 +17,10 @@ public final class CS_ReturnSummon {
         final L1PcInstance pc = client.getActiveChar();
 
         // A late/unsolicited client ACK must not reuse an old teleport destination.
-        if (pc == null || !pc.get_teleport()) {
+        if (pc == null || !client.isCurrentCharacter(pc) || !pc.get_teleport()) {
             return;
         }
 
-        if (!pc.tpThreadDelay(200)) {
-            pc.tpEndFinish();
-        }
+        pc.RescheduleTeleport(200);
     }
 }

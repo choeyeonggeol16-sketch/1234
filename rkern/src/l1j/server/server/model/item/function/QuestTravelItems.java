@@ -31,7 +31,7 @@ final class QuestTravelItems {
                         pc.getX() <= 32814)
                 && (pc.getY() >= 32798 && pc.getY() <= 32807) && pc.getMapId() == 13) {
 
-            pc.start_teleport(32815, 32810, 13, 5, 169, false, false);
+            pc.TeleportToLocation(32815, 32810, 13, 5, 169, false, false);
         } else {
             SC_ServerMessage.send(pc, 79);
 
@@ -43,10 +43,10 @@ final class QuestTravelItems {
         L1PcInstance pc = use.player();
         if (pc.getX() == 32778 && pc.getY() == 32738 && pc.getMapId() == 21) {
 
-            pc.start_teleport(32781, 32728, 21, 5, 169, true, false);
+            pc.TeleportToLocation(32781, 32728, 21, 5, 169, true, false);
         } else if (pc.getX() == 32781 && pc.getY() == 32728 && pc.getMapId() == 21) {
 
-            pc.start_teleport(32778, 32738, 21, 5, 169, true, false);
+            pc.TeleportToLocation(32778, 32738, 21, 5, 169, true, false);
         } else {
             SC_ServerMessage.send(pc, 79);
         }

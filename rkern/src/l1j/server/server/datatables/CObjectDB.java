@@ -50,7 +50,7 @@ import l1j.server.server.model.Instance.L1RaidPortalInstance;
 import l1j.server.server.model.Instance.L1RequestInstance;
 import l1j.server.server.model.Instance.L1ScarecrowInstance;
 import l1j.server.server.model.Instance.L1SignboardInstance;
-import l1j.server.server.model.Instance.L1TeleporterInstance;
+import l1j.server.server.model.npc.teleport.CTeleporter;
 import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.Instance.MessengerInstance;
 import l1j.server.server.model.CWorld;
@@ -196,7 +196,7 @@ public final class CObjectDB {
             case "L1Monster", "L1MonsterInstance" -> NPC_L1MONSTER;
             case "L1Merchant", "L1MerchantInstance" -> NPC_L1MERCHANT;
             case "L1Npc", "L1NpcInstance" -> NPC_L1NPC;
-            case "L1Teleporter", "L1TeleporterInstance" -> NPC_L1TELEPORTER;
+            case "L1Teleporter", "L1TeleporterInstance", "CTeleporter" -> NPC_L1TELEPORTER;
             case "L1Housekeeper", "L1HousekeeperInstance" -> NPC_L1HOUSEKEEPER;
             case "L1FieldObject", "L1FieldObjectInstance" -> NPC_L1FIELDOBJECT;
             case "L1Guard", "L1GuardInstance" -> NPC_L1GUARD;
@@ -243,7 +243,7 @@ public final class CObjectDB {
                 case NPC_L1MONSTER -> new L1MonsterInstance(template);
                 case NPC_L1MERCHANT -> new L1MerchantInstance(template);
                 case NPC_L1NPC -> new L1NpcInstance(template);
-                case NPC_L1TELEPORTER -> new L1TeleporterInstance(template);
+                case NPC_L1TELEPORTER -> new CTeleporter(template);
                 case NPC_L1HOUSEKEEPER -> new L1HousekeeperInstance(template);
                 case NPC_L1FIELDOBJECT -> new L1FieldObjectInstance(template);
                 case NPC_L1GUARD -> new L1GuardInstance(template);

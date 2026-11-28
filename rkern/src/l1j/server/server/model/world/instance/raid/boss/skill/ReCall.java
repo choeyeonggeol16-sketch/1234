@@ -95,6 +95,6 @@ public class ReCall extends RaidBossSkill{
             Broadcaster.broadcastPacket(pc, oe);
         }*/
 
-        pc.start_teleport(own.getX() + GameRandom.nextInt(2) + 1, own.getY() + GameRandom.nextInt(2) + 1, pc.getMapId(), pc.getHeading(), 169, true, false);
+        pc.TeleportToLocation(own.getX() + GameRandom.nextInt(2) + 1, own.getY() + GameRandom.nextInt(2) + 1, pc.getMapId(), pc.getHeading(), 169, true, false);
     }
 }

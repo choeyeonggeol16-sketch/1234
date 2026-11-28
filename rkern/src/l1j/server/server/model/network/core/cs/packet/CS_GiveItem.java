@@ -16,7 +16,7 @@ import l1j.server.server.templates.L1Npc;
 public final class CS_GiveItem {
 
     private static final String[] RECEIVABLE_IMPLS = {
-        "L1Npc", "L1Monster", "L1Guardian", "L1Teleporter", "L1Guard"
+        "L1Npc", "L1Monster", "L1Guardian", "L1Teleporter", "L1TeleporterInstance", "CTeleporter", "L1Guard"
     };
 
     private CS_GiveItem() {

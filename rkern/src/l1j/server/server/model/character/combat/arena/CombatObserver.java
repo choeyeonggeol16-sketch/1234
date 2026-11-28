@@ -308,7 +308,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         pc.set_current_combat_id(_combat_info.get_combat_id());
         pc.set_current_combat_team_id(next_id);
         GameRectangle rt = tInfo.get_rt_position();
-        pc.start_teleport(rt.x, rt.y, _copyMapId, pc.getHeading(), 169, true, false);
+        pc.TeleportToLocation(rt.x, rt.y, _copyMapId, pc.getHeading(), 169, true, false);
         
         final int enter_team_id = next_id;
         CInstanceWork.scheduleRequired(new Runnable(){
@@ -409,7 +409,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             pc.set_mark_status(tInfo.get_mark_id());
             pc.set_is_non_action(false);
             GameRectangle rt = tInfo.get_rt_position();
-            pc.start_teleport(rt.x, rt.y, _copyMapId, pc.getHeading(), 169, true, false);
+            pc.TeleportToLocation(rt.x, rt.y, _copyMapId, pc.getHeading(), 169, true, false);
             PacketFactory.sendTime(pc, _combat_info.get_play_seconds());
             
             ++index;
@@ -470,7 +470,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         pc.set_current_combat_id(0);
         pc.set_current_combat_team_id(-1);
         if(!pc.isDead())
-            pc.start_teleport(CopyMapObservable.RESET_X, CopyMapObservable.RESET_Y, CopyMapObservable.RESET_MAPID, pc.getHeading(), 169, true, false);
+            pc.TeleportToLocation(CopyMapObservable.RESET_X, CopyMapObservable.RESET_Y, CopyMapObservable.RESET_MAPID, pc.getHeading(), 169, true, false);
         try{
             PacketFactory.sendOffTime(pc);
         }catch(Exception e){

@@ -61,7 +61,7 @@ final class NpcGameEventActions {
 
 		ub.addMember(pc);
 		L1Location loc = ub.getLocation().randomLocation(10, false);
-		pc.start_teleport(loc.getX(), loc.getY(), ub.getMapId(), pc.getHeading(), 169, true, false);
+		pc.TeleportToLocation(loc.getX(), loc.getY(), ub.getMapId(), pc.getHeading(), 169, true, false);
 		return "";
 	}
 
@@ -547,7 +547,7 @@ final class NpcGameEventActions {
                 for (L1PcInstance member : members) {
                     CIOThreadCallback.getInstance().completeSession(member.getNetConnection(), () -> {
                         if (member.getParty() == party && member.getMapId() == 0)
-                            member.start_teleport(32796, 32801, 9101, member.getHeading(), 169, true, false);
+                            member.TeleportToLocation(32796, 32801, 9101, member.getHeading(), 169, true, false);
                     });
                 }
             });

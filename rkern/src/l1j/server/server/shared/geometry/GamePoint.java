@@ -71,7 +71,7 @@ public class GamePoint {
 	}
 	
 	public void do_teleport(L1PcInstance pc, short mId){
-		pc.do_simple_teleport(x, y, mId);
+		pc.TeleportImmediately(x, y, mId);
 	}
 	
 	public int to_random_x(int radius){

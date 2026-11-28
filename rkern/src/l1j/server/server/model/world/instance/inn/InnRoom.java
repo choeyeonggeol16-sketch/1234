@@ -56,7 +56,7 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 	public static boolean input(L1ItemInstance item, L1PcInstance pc){
 		InnRoom room = _keys.get(item.getId());
         if (room != null && room.in(item.getId(), pc)) return true;
-		pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, false, false);
+		pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, false, false);
 		return false;
 	}
 	
@@ -167,7 +167,7 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			return true;
 		}
-		return enterZone(() -> pc.start_teleport(_mapInfo.x, _mapInfo.y, _copyMapId,
+		return enterZone(() -> pc.TeleportToLocation(_mapInfo.x, _mapInfo.y, _copyMapId,
                 pc.getHeading(), 169, false, false, false));
 	}
 }

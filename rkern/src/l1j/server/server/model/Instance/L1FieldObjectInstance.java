@@ -32,7 +32,7 @@ public class L1FieldObjectInstance extends L1NpcInstance {
 
 	
 	private void telValakasRoom(L1PcInstance pc) {
-		pc.start_teleport(32833, 32757, getMapId(), 5, 169, false, false);
+		pc.TeleportToLocation(32833, 32757, getMapId(), 5, 169, false, false);
 		pc.isInValakasBoss = true;
 	}
 	/** 이동할 맵을 설정한다. @param id */

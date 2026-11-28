@@ -27,7 +27,7 @@ final class CraftingSupportAndTravelItems {
 
 		case 30106: {// 숨겨진 계곡 마을 귀환 부적
 			loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_HIDDEN_VALLEY);
-			pc.start_teleport(loc[0], loc[1], loc[2], pc.getHeading(), 169, true,  pc.getAutoHunt());
+			pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true,  pc.getAutoHunt());
 		}
 		break;
 

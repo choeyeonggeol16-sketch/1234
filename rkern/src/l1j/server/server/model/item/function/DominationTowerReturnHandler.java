@@ -72,7 +72,7 @@ public class DominationTowerReturnHandler {
 
         ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
             try {
-                pc.start_teleport(destX, destY, destMap, pc.getHeading(), 169, true, pc.getAutoHunt());
+                pc.TeleportToLocation(destX, destY, destMap, pc.getHeading(), 169, true, pc.getAutoHunt());
                 pc.cancelAbsoluteBarrier();
             } finally {
                 ItemActionCompletion.finishCommittedConsumable(pc, item);

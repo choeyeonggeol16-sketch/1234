@@ -51,7 +51,7 @@ public class ValakasRoomSpawn {
                 } else if (obj instanceof L1PcInstance pc) {
                     CIOThreadCallback.getInstance().completeSession(pc.getNetConnection(), () -> {
                         if (zone.ownsMap() && pc.getMap() == zone.map() && !pc.get_teleport())
-                            pc.start_teleport(33705, 32504, 4, 5, 169, true, false);
+                            pc.TeleportToLocation(33705, 32504, 4, 5, 169, true, false);
                     });
                 }
             } catch (RuntimeException failure) {

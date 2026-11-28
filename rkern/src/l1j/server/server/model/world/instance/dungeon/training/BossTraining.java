@@ -78,7 +78,7 @@ public final class BossTraining implements Runnable {
                 } else if (obj instanceof L1PcInstance pc) {
                     CIOThreadCallback.getInstance().completeSession(pc.getNetConnection(), () -> {
                         if (zone.ownsMap() && pc.getMap() == zone.map() && !pc.get_teleport())
-                            pc.start_teleport(34065, 32313, 4, 0, 169, true, false);
+                            pc.TeleportToLocation(34065, 32313, 4, 0, 169, true, false);
                     });
                 }
             } catch (RuntimeException failure) {

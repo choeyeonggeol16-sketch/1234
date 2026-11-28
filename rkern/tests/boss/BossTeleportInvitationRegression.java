@@ -41,7 +41,7 @@ public final class BossTeleportInvitationRegression {
         private int targetX;
         private boolean autoHunt;
 
-        @Override public void start_teleport(int x, int y, int map, int heading,
+        @Override public void TeleportToLocation(int x, int y, int map, int heading,
                 int effect, boolean show, boolean hunt) {
             teleports++;
             targetX = x;

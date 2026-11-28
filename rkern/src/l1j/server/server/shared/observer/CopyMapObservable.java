@@ -80,7 +80,7 @@ public final class CopyMapObservable extends AbstractInstanceObservable<Short> {
 
 	public void resetTeleport(L1PcInstance pc){
 		if(pc.getMapId() >= 30000){
-			pc.do_simple_teleport(RESET_X, RESET_Y, RESET_MAPID);
+			pc.TeleportImmediately(RESET_X, RESET_Y, RESET_MAPID);
 		}
 	}
 	

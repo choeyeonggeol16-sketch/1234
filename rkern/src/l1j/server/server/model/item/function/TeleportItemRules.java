@@ -37,12 +37,12 @@ private static final int[] TOWER_KEYS = {
         try {
 
     		if (pc.hasSkillEffect(L1SkillId.이터디스) || pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
-    		    pc.tpEndFinish();
+            pc.RejectTeleportRequest();
     			return false;
     		}
     		if (pc.hasSkillEffect(L1SkillId.버닝샷)) {
     			SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
-    		    pc.tpEndFinish();
+            pc.RejectTeleportRequest();
     			return false;
     		}
         	// 스킬 상태나 어떠한 경우에 실패처리
@@ -63,7 +63,7 @@ private static final int[] TOWER_KEYS = {
             L1ItemInstance alt  = pc.getInventory().GetFirstItemByClassID(560028);
             if (need != null || alt != null) return true;
             SC_ServerMessage.send(pc, 276);
-            pc.tpEndFinish();
+            pc.RejectTeleportRequest();
             return false;
         }
 
@@ -72,7 +72,7 @@ private static final int[] TOWER_KEYS = {
             L1ItemInstance alt  = pc.getInventory().GetFirstItemByClassID(4100135);
             if (need != null || alt != null) return true;
             SC_ServerMessage.send(pc, 276);
-            pc.tpEndFinish();
+            pc.RejectTeleportRequest();
             return false;
         }
 
@@ -80,25 +80,25 @@ private static final int[] TOWER_KEYS = {
             if (Config.PRISONTEL) {
                 long t = CGameTime.getSecondOfDay();
                 if (t >= 60 * 60 * 20 || t <= 60 * 60 * 6) {
-                    pc.tpEndFinish();
+                    pc.RejectTeleportRequest();
                     SC_ServerMessage.send(pc, 6648);
                     return false;
                 }
                 if (Config.PRISONTELS) return true;
-                pc.tpEndFinish();
+                pc.RejectTeleportRequest();
                 SC_ServerMessage.send(pc, 276);
                 return false;
             }
 
             if (Config.PRISONTELS) return true;
 
-            pc.tpEndFinish();
+            pc.RejectTeleportRequest();
             SC_ServerMessage.send(pc, 276);
             return false;
         }
 
         if (mapId >= 1708 && mapId <= 1709 && !TeleportUseService.canBypassMapRestrictions(pc)) {
-            pc.tpEndFinish();
+            pc.RejectTeleportRequest();
             SC_ServerMessage.send(pc, 276);
             return false;
         }
@@ -107,7 +107,7 @@ private static final int[] TOWER_KEYS = {
         if (map.isTeleportable() || TeleportUseService.canBypassMapRestrictions(pc) || (pc.getInventory().HaveItemByClassId(900111) && map.isRuler())) {
             return true;
         }
-        pc.tpEndFinish();
+        pc.RejectTeleportRequest();
         SC_ServerMessage.send(pc, 276);
         return false;
     }

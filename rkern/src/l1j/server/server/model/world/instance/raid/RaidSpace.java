@@ -71,12 +71,21 @@ public final class RaidSpace {
     }
 
     public void getBackPc(L1PcInstance pc) {
-        if (!isInInstance(pc)) return;
-        RaidObject raid = rooms.get(pc.getMapId());
+        final int[] exit = getBackLocation(pc.getMapId());
+        if (exit == null) return;
+        pc.setX(exit[0]);
+        pc.setY(exit[1]);
+        pc.setMap((short) exit[2]);
+    }
+
+    /** The restart path resolves the raid exit without moving the published character. */
+    public int[] getBackLocation(int mapId) {
+        if (!isInInstance(mapId)) return null;
+        RaidObject raid = rooms.get(mapId);
         RaidType type = raid == null ? null : raid.getRaidType();
-        pc.setX(type == null ? RaidLoadManager.MRS_ERRBACK_X : type.getOutX());
-        pc.setY(type == null ? RaidLoadManager.MRS_ERRBACK_Y : type.getOutY());
-        pc.setMap((short) (type == null ? RaidLoadManager.MRS_ERRBACK_MAPID : type.getOutMapId()));
+        return type == null
+                ? new int[] { RaidLoadManager.MRS_ERRBACK_X, RaidLoadManager.MRS_ERRBACK_Y, RaidLoadManager.MRS_ERRBACK_MAPID }
+                : new int[] { type.getOutX(), type.getOutY(), type.getOutMapId() };
     }
 
     public int getIdenMap(int id) {

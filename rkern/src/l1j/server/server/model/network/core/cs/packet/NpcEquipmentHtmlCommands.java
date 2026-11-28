@@ -144,9 +144,8 @@ final class NpcEquipmentHtmlCommands {
                     SC_ChatPacket.sendDirect(pc, pc, "라스타바드 던전 시간이 만료 되었습니다.");
                     return;
                 } else {
-                    // L1Teleport.teleport(pc, TeleportX, TeleportY, (short)
                     // TeleportMap, 0, true);
-                    pc.start_teleport(TeleportX, TeleportY, TeleportMap, 5, 169, true, false);
+                    pc.TeleportToLocation(TeleportX, TeleportY, TeleportMap, 5, 169, true, false);
                 }
             }*/
 

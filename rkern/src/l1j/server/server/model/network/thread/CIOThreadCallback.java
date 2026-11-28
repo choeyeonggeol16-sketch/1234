@@ -2717,10 +2717,9 @@ public final class CIOThreadCallback {
 
 
     /** Existing CThreadLocalTimer owns deferred teleport completion, through direct shard dispatch. */
-    public boolean schedulePcTeleport(L1PcInstance pc, long delayMs) {
+    public boolean schedulePcTeleport(L1PcInstance pc, long delayMs, int expectedEpoch) {
         if (pc == null || delayMs <= 0L) return false;
         final int expectedSession = pc.getSessionStamp();
-        final int expectedEpoch = pc.nextTeleportTimerEpoch();
         final CIOThread owner = shardOf(pc);
         if (owner == null || !owner.running) return false;
         final long smartId = CWorld.getInstance().smartIdOf(pc);

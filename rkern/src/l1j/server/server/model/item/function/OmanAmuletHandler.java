@@ -50,7 +50,7 @@ public class OmanAmuletHandler {
         if (floor >= 1 && floor <= FLOOR_X.length) {
             // 아덴 마을 동상 거리 체크가 필요하다면 여기서 수행
             // if (!isNearStatue(pc)) { return; }
-            pc.start_teleport(FLOOR_X[floor - 1], FLOOR_Y[floor - 1], 100 + floor,
+            pc.TeleportToLocation(FLOOR_X[floor - 1], FLOOR_Y[floor - 1], 100 + floor,
                     pc.getHeading(), 169, true, pc.getAutoHunt());
         }
     }

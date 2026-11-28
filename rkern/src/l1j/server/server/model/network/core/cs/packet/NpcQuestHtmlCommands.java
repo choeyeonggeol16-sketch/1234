@@ -70,7 +70,7 @@ final class NpcQuestHtmlCommands {
                     htmlid = "";
                 } else {
                     if (pc.getKarmaLevel() < -1) {
-                        pc.start_teleport(32683, 32895, 608, 5, 169, true, false);
+                        pc.TeleportToLocation(32683, 32895, 608, 5, 169, true, false);
                     }
                 }
             }
@@ -198,9 +198,8 @@ final class NpcQuestHtmlCommands {
             // 그.대.와.나.더.이.상.적.일.수.만.은.없.으.리.
             // 어.서.나.를.그.곳.으.로
             if (s.equalsIgnoreCase("a")) {
-                // L1Teleport.teleport(pc, 32648, 32921, (short) 535, 5, true);
                 if (pc.getInventory().DeleteItemInInventory(41028, 1))
-                    pc.start_teleport(32648, 32921, 535, 5, 169, true, false);
+                    pc.TeleportToLocation(32648, 32921, 535, 5, 169, true, false);
             } else {
                 htmlid = "";
             }
@@ -213,7 +212,7 @@ final class NpcQuestHtmlCommands {
         } else if (templateId == 80063) {
             if (s.equalsIgnoreCase("a")) {
                 if (pc.getInventory().DeleteItemInInventory(40921, 1)) {
-                    pc.start_teleport(32674, 32832, 603, 2, 169, true, false);
+                    pc.TeleportToLocation(32674, 32832, 603, 2, 169, true, false);
                 } else {
                     htmlid = "gpass02";
                 }
@@ -249,9 +248,8 @@ final class NpcQuestHtmlCommands {
                     htmlid = "";
                 } else {
                     if (pc.getKarmaLevel() > 1) {
-                        // L1Teleport.teleport(pc, 32674, 32832, (short) 602, 2,
                         // true);
-                        pc.start_teleport(32674, 32832, 602, 2, 169, true, false);
+                        pc.TeleportToLocation(32674, 32832, 602, 2, 169, true, false);
                     }
                 }
             }
@@ -361,7 +359,7 @@ final class NpcQuestHtmlCommands {
 //					if (CrockController.getInstance().add(pc)) {
 //						if (pc.getInventory().checkItem(100036, 1)) {
 //							pc.getInventory().consumeItem(100036, 1);
-//							pc.start_teleport(32735, 32831, 782, 5, 169, true, false);
+//							pc.TeleportToLocation(32735, 32831, 782, 5, 169, true, false);
 //						}
 //					}
 //				}
@@ -460,14 +458,14 @@ final class NpcQuestHtmlCommands {
             if (s.equalsIgnoreCase("A")) {
                 htmlid = NpcExchangeCommands.tikalExchange(pc, objid, ((L1NpcInstance) obj).getNpcTemplate().get_name());
             } else if (s.equalsIgnoreCase("B")) {
-                pc.start_teleport(34090, 33168, 4, 5, 169, true, false);
+                pc.TeleportToLocation(34090, 33168, 4, 5, 169, true, false);
             }
         } else if (templateId == 500063) {// 티칼
 //				if (s.equalsIgnoreCase("e") && CrockController.getInstance().isBoss())
 //					if (pc.getInventory().checkItem(500210, 1)) {
 //						pc.getInventory().consumeItem(500210);
 //						CrockController.getInstance().add(pc);
-//						pc.start_teleport(32732, 32862, 784, 5, 169, true, false);
+//						pc.TeleportToLocation(32732, 32862, 784, 5, 169, true, false);
 //					}
         } else if (templateId == 500064) {// 티칼
             if (s.equalsIgnoreCase("1")) {

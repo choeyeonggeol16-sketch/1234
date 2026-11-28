@@ -1,5 +1,7 @@
 package l1j.server.server.model.world.instance;
 
+import java.util.function.BooleanSupplier;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -80,13 +82,16 @@ public final class CInstantZoneManager<T> {
     // the world when the first party tries to claim it. Publish the pin before
     // checking ownership; the allocator publishes ownership before checking pins.
     public static boolean enterDestination(int id, CInstantZone<?> expected, Runnable move) {
-        if (expected != null) return expected.mapId() == id && expected.enter(move);
+        return tryEnterDestination(id, expected, () -> { move.run(); return true; });
+    }
+
+    public static boolean tryEnterDestination(int id, CInstantZone<?> expected, BooleanSupplier move) {
+        if (expected != null) return expected.mapId() == id && expected.tryEnter(move);
         if (id < 0 || id >= PUBLIC_ENTRIES.length()) return false;
         PUBLIC_ENTRIES.incrementAndGet(id);
         try {
             if (OWNERS.containsKey(id)) return false;
-            move.run();
-            return true;
+            return move.getAsBoolean();
         } finally {
             PUBLIC_ENTRIES.decrementAndGet(id);
         }

@@ -64,7 +64,7 @@ final class ClanRaidTransactions {
             }
             tx.onFailure(() -> SC_SystemMessage.send(pc, "레이드 아이템 사용이 확정되지 않았습니다."));
             tx.commitAfterInventoryRelease(() -> {
-                pc.start_teleport(teleportX, teleportY, teleportMapId,
+                pc.TeleportToLocation(teleportX, teleportY, teleportMapId,
                         pc.getHeading(), 169, true, false);
                 L1SpawnUtil.spawn2(portalX, portalY, portalMapId,
                         portalNpcId, 0, RAID_PORTAL_LIFETIME_MS, 0);

@@ -204,6 +204,11 @@ public final class CCreatureController {
             return;
         }
 
+        if (creature.waitingForOwnerTeleport()) {
+            armNext(creature, generation, nowMs);
+            return;
+        }
+
         if (SetMoving.debugTraceActor(creature)) {
             System.out.println(
                     "[CHASE-OWNER] t=" + nowMs

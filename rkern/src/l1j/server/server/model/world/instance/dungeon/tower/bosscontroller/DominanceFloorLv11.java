@@ -92,7 +92,7 @@ public class DominanceFloorLv11 implements Runnable {
 				case EVENT:
 					for (L1PcInstance pc : PcCK()) {
 						if ((pc.getX() >= 32721 && pc.getX() <= 32753) && (pc.getY() >= 32874 && pc.getY() <= 32904)) {
-							pc.start_teleport(32713, 32913, _mapid, pc.getHeading(), 169, true, false);
+							pc.TeleportToLocation(32713, 32913, _mapid, pc.getHeading(), 169, true, false);
 						}
 					}
 					spawn(32723, 32904, (short) _mapid, 0, 8500132, ActionCodes.ACTION_Hide);

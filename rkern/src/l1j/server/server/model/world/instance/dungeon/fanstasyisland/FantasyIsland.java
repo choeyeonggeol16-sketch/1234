@@ -72,7 +72,7 @@ public final class FantasyIsland implements Runnable {
                 if (!ownsPlayer() || pc.getMap() != entranceMap || Thread.currentThread().isInterrupted()) return;
                 pc.isInFantasy = true;
                 started = true;
-                pc.start_teleport(32798, 32865, _map, pc.getHeading(), 169, true, false);
+                pc.TeleportToLocation(32798, 32865, _map, pc.getHeading(), 169, true, false);
             }) || !started) return;
             LOG.info(() -> "Fantasy Island opened for " + pc.getName() + " on map " + _map);
             Thread.sleep(2000L);
@@ -436,7 +436,7 @@ public final class FantasyIsland implements Runnable {
 
     private void finishPlayer(int x, int y) {
         if (!inside()) return;
-        pc.start_teleport(x, y, 4, 2, 169, true, false);
+        pc.TeleportToLocation(x, y, 4, 2, 169, true, false);
         returnRequested = true;
         pc.getInventory().DeleteItemInInventory(810006);
         pc.getInventory().DeleteItemInInventory(810007);

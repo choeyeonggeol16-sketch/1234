@@ -66,7 +66,7 @@ public final class BossRaid {
             if (object.getMap() != map) continue;
             try {
                 if (object instanceof L1PcInstance pc) {
-                    pc.start_teleport(33436, 32807, 4, 5, 169, false, false);
+                    pc.TeleportToLocation(33436, 32807, 4, 5, 169, false, false);
                 } else if (object instanceof L1NpcInstance npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     npc.deleteMe();
                 }

@@ -398,7 +398,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		pc.getInventory().DeleteAllItemsByClassID(_key_ids);
 		
 		if(!pc.isDead())
-			pc.start_teleport(CopyMapObservable.RESET_X, CopyMapObservable.RESET_Y, CopyMapObservable.RESET_MAPID, pc.getHeading(), 169, true, false);
+			pc.TeleportToLocation(CopyMapObservable.RESET_X, CopyMapObservable.RESET_Y, CopyMapObservable.RESET_MAPID, pc.getHeading(), 169, true, false);
 		
 		try{
 			PacketFactory.sendOffTime(pc);

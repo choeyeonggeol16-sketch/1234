@@ -79,7 +79,7 @@ public class BossTrainingSystem {
         if (room == null) return false;
         synchronized (room) {
             if (!room.acceptsKey(key.getId())) return false;
-            return room.zone.enter(() -> pc.start_teleport(32901, 32814, room.mapId(), pc.getHeading(), 169, true, false));
+            return room.zone.enter(() -> pc.TeleportToLocation(32901, 32814, room.mapId(), pc.getHeading(), 169, true, false));
         }
     }
 

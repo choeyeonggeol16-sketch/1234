@@ -80,7 +80,7 @@ public final class CIceCaveSpawn {
             if (object.getMap() != map) continue;
             try {
                 if (object instanceof L1PcInstance pc) {
-                    pc.start_teleport(exitX, exitY, 4, 5, 169, true, false);
+                    pc.TeleportToLocation(exitX, exitY, 4, 5, 169, true, false);
                 } else if (object instanceof L1NpcInstance npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     npc.deleteMe();
                 }

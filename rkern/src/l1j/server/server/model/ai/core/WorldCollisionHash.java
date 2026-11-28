@@ -1,6 +1,7 @@
 package l1j.server.server.model.ai.core;
 
 import l1j.server.server.model.L1Object;
+import l1j.server.server.model.L1Character;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -730,6 +731,14 @@ public final class WorldCollisionHash {
                         actor.getId());
             }
         }
+    }
+
+    public boolean claimTeleportTile(L1Character actor, L1Map terrain, int x, int y) {
+        if (actor instanceof L1PcInstance)
+            return pc.tryOccupyNow(terrain, x, y, actor.getId());
+        if (actor instanceof L1NpcInstance follower && follower.shouldUseNpcOccupancy())
+            return npc.tryOccupyNow(terrain, x, y, actor.getId());
+        return true;
     }
 
     /** World removal collision hook. AOI/visibility does not belong here. */

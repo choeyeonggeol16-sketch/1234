@@ -366,7 +366,7 @@ public final class GludioInstanceDungeon {
                 final int index = r.members.indexOf(m);
                 // Original GludioInDungeonEx enters through a normal in-session teleport;
                 // 18339 is not the interserver transition animation.
-                pc.start_teleport(r.entryX[index],r.entryY[index],r.mapId,pc.getHeading(),18339,false,false);
+                pc.TeleportToLocation(r.entryX[index],r.entryY[index],r.mapId,pc.getHeading(),18339,false,false);
                 // Send the original game-info/status handshake when the physical
                 // teleport has finished (the client's map/UI has then switched).
             }
@@ -587,7 +587,7 @@ public final class GludioInstanceDungeon {
                 if(r.phase==4) {
                     for(Member m:r.members) if(m.pc!=null && m.pc.getMapId()==r.mapId && r.exitCircle!=null
                             && m.pc.getX()==r.exitCircle.getX() && m.pc.getY()==r.exitCircle.getY())
-                        m.pc.start_teleport(33436,32795,4,5,18339,true,false);
+                        m.pc.TeleportToLocation(33436,32795,4,5,18339,true,false);
                     if(now>=r.exitAt) {finish(r,"글루디오 연구실이 종료되었습니다.");return;}
                 }
                 schedule(r);
@@ -641,7 +641,7 @@ public final class GludioInstanceDungeon {
                     }
                     try {
                         if(pc.getMapId()==r.mapId)
-                            pc.start_teleport(33436,32795,4,5,18339,true,false);
+                            pc.TeleportToLocation(33436,32795,4,5,18339,true,false);
                     } catch (RuntimeException failure) {
                         LOG.log(Level.WARNING,"[Gludio-Indun] finish exit recipient="+m.charId,failure);
                     }

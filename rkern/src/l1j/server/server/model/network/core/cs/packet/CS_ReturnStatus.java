@@ -302,7 +302,7 @@ public final class CS_ReturnStatus {
         SC_OwnCharStatus.send(pc);
         SC_OwnCharAttrDef.send(pc);
         SC_ReturnedStat.sendResetComplete(pc);
-        pc.start_teleport(33430, 32810, 4, pc.getHeading(), 169, true, false);
+        pc.TeleportToLocation(33430, 32810, 4, pc.getHeading(), 169, true, false);
         pc.RenewStat();
         pc.CheckStatus();
     }

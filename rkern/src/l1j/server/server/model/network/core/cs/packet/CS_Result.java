@@ -85,7 +85,7 @@ public final class CS_Result {
 						int objectId = param1(packed0, params, 0);
 						L1Object tmp = CWorld.getInstance().findObject(objectId);
 						if (tmp != null && tmp instanceof L1PcInstance) {
-							pc.start_teleport(tmp.getX(), tmp.getY(), tmp.getMapId(), pc.getHeading(), 169, false, false);
+							pc.TeleportToLocation(tmp.getX(), tmp.getY(), tmp.getMapId(), pc.getHeading(), 169, false, false);
                             return;
 						} else {
 							return;

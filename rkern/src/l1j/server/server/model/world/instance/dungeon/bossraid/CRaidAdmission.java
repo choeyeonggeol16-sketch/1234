@@ -103,7 +103,7 @@ public final class CRaidAdmission {
                     SC_SystemMessage.send(member.pc, refused);
                     continue;
                 }
-                member.pc.start_teleport(x, y, mapId, 5, 169, false, false);
+                member.pc.TeleportToLocation(x, y, mapId, 5, 169, false, false);
                 entered = true;
             }
             if (entered && CIceCaveSpawn.pause(2000L)) play.run();

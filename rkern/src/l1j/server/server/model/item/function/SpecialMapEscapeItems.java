@@ -47,7 +47,7 @@ final class SpecialMapEscapeItems {
             final int uy = 32834 + rx;
             UseDurableConsume(pc, item, () -> {
                 try {
-                    pc.start_teleport(ux, uy, 622, pc.getHeading(), 169, true, pc.getAutoHunt());
+                    pc.TeleportToLocation(ux, uy, 622, pc.getHeading(), 169, true, pc.getAutoHunt());
                     cancelAbsoluteBarrier(pc);
                 } finally {
                     ItemActionCompletion.finishCommittedConsumable(pc, item);

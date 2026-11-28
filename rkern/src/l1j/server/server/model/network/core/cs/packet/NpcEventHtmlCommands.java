@@ -197,8 +197,7 @@ final class NpcEventHtmlCommands {
 
         } else if (templateId == 900143) { // 말섬 인던 보조원
             if (s.equalsIgnoreCase("a")) {
-                // L1Teleport.teleport(pc, 32583, 32924, (short) 0, 5, true);
-                pc.start_teleport(32583, 32924, 0, 5, 169, true, false);
+                pc.TeleportToLocation(32583, 32924, 0, 5, 169, true, false);
                 htmlid = "";
             }
         } else if (templateId == 70009) { // 게렝
@@ -311,21 +310,21 @@ final class NpcEventHtmlCommands {
                 || templateId == 5070) {
             if (s.equals("market-giran") || s.equals("teleport Mobjtele2")) {
                 int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_GIRAN);
-                pc.start_teleport(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, false);
+                pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, false);
             } else if (s.equals("EnterSeller")) {
                 L1PcInstance targetShop = CWorld.getInstance().getPlayer(s2);
                 if (targetShop != null && targetShop.isPrivateShop() && pc.getMapId() == targetShop.getMapId()) {
                    pc.setFindMerchantId(targetShop.getId());
-                   pc.start_teleport(targetShop.getX() - 1, targetShop.getY() + 1, targetShop.getMapId(), 1, 169, true, false);
+                   pc.TeleportToLocation(targetShop.getX() - 1, targetShop.getY() + 1, targetShop.getMapId(), 1, 169, true, false);
                 }else{
                    L1NpcShopInstance nn = CWorld.getInstance().getShopNpc(s2);
                    if (nn != null && nn.getMapId() == 800 && nn.getState() == 1) {
                       pc.setFindMerchantId(nn.getId());
-                      pc.start_teleport(nn.getX() + CommonUtil.random(3)-1, nn.getY() + CommonUtil.random(3)-1, nn.getMapId(), 0, 169, false, false);
+                      pc.TeleportToLocation(nn.getX() + CommonUtil.random(3)-1, nn.getY() + CommonUtil.random(3)-1, nn.getMapId(), 0, 169, false, false);
                    }
                 }
             } else if (s.equals("teleport Mobjtele1")) {
-                pc.start_teleport(32800, 32927, 800, pc.getHeading(), 169, true, false);
+                pc.TeleportToLocation(32800, 32927, 800, pc.getHeading(), 169, true, false);
             }
             // 적대적인 얼음 여왕 근위병
         } else if (templateId == 5079) {
@@ -349,9 +348,8 @@ final class NpcEventHtmlCommands {
                 // NpcExchangeCommands.createNewItem(pc, npcName, 49031, 1, 0); // 얼음 결정체
                 // NpcExchangeCommands.createNewItem(pc, npcName, 21081, 1, 0); // 얼음 귀걸이
                 int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_OREN);
-                // L1Teleport.teleport(pc, loc[0], loc[1], (short) loc[2],
                 // pc.getHeading(), true);
-                pc.start_teleport(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, false);
+                pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, false);
                 htmlid = "";
             }
             // 베테르랑
@@ -404,16 +402,15 @@ final class NpcEventHtmlCommands {
             // 수호병사 OUT
         } else if (templateId == 5128) {
             if (s.equals("a")) {
-                // L1Teleport.teleport(pc, 32614, 33195, (short) 4,
                 // pc.getHeading(), true);
-                pc.start_teleport(32614, 33195, 4, pc.getHeading(), 169, true, false);
+                pc.TeleportToLocation(32614, 33195, 4, pc.getHeading(), 169, true, false);
                 htmlid = "";
             }
 
             // 수호병사 IN
         } else if (templateId == 5130) {
             if (s.equals("a")) {
-                pc.start_teleport(32617, 33215, 4, pc.getHeading(), 169, true, false);
+                pc.TeleportToLocation(32617, 33215, 4, pc.getHeading(), 169, true, false);
                 htmlid = "";
             }
             // 감시자의 눈

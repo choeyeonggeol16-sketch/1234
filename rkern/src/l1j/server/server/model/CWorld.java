@@ -547,6 +547,36 @@ public final class CWorld {
         return relocateVisibleObject(object, x, y, destination, 0L);
     }
 
+    /** Claim the landing tile before publishing the new position. Keep the old tile on refusal. */
+    public boolean teleportVisibleObject(L1Character actor, int x, int y, L1Map destination) {
+        synchronized (actor) {
+            if (actor instanceof L1PcInstance pc && pc.isLogoutStarted()
+                    || actor instanceof L1NpcInstance npc && npc.isDestroyed()) return false;
+            synchronized (objectFactory.slotLock(actor.getId())) {
+                if (!canRelocate(actor, x, y, destination, 0L)) return false;
+                final long source = LocalWorldMap.publishedPosition(actor);
+                final L1Map sourceMap = LocalWorldMap.publishedTerrain(actor);
+                final int oldX = LocalWorldMap.positionX(source), oldY = LocalWorldMap.positionY(source);
+                final boolean sameTile = sourceMap == destination && oldX == x && oldY == y;
+                if (!collision.claimTeleportTile(actor, destination, x, y)) return false;
+                if (!mapObjects.move(actor, destination.getId(), x, y)) {
+                    if (!sameTile) collision.leaveCreature(actor, destination, x, y);
+                    return false;
+                }
+                actor.getLocation().set(x, y, destination);
+                clusterGrid.relocateSilently(actor);
+                if (!sameTile) collision.leaveCreature(actor, sourceMap, oldX, oldY);
+            }
+        }
+        if (actor instanceof L1PcInstance pc) pc.InvalidateWarehouseAccess();
+        return true;
+    }
+
+    public boolean isTeleportTileOccupied(L1Character actor, int x, int y, L1Map destination) {
+        return canRelocate(actor, x, y, destination, 0L)
+                && !collision.canEnter((short) destination.getId(), x, y, actor.getId());
+    }
+
     private boolean relocateVisibleObject(L1Object object, int x, int y, L1Map destination, long expected) {
         if (object == null) return false;
         synchronized (object) {
@@ -579,15 +609,20 @@ public final class CWorld {
     private boolean relocateLocked(L1Object object, int x, int y, L1Map destination, long expected) {
         if (destination == null) return false;
         synchronized (objectFactory.slotLock(object.getId())) {
-            if ((expected != 0 ? objectFactory.findByWorldIdentity(expected) : objectFactory.find(object.getId())) != object
-                    || LocalWorldMap.publishedPosition(object) == LocalWorldMap.NO_POSITION
-                    || !LocalWorldMap.isSanePosition(destination.getId(), x, y)
-                    || L1WorldMap.getInstance().findMap(destination.getId()) != destination) return false;
+            if (!canRelocate(object, x, y, destination, expected)) return false;
             if (!mapObjects.move(object, destination.getId(), x, y)) return false;
             object.getLocation().set(x, y, destination);
             clusterGrid.relocateSilently(object);
             return true;
         }
+    }
+
+    private boolean canRelocate(L1Object object, int x, int y, L1Map destination, long expected) {
+        return destination != null
+                && (expected != 0 ? objectFactory.findByWorldIdentity(expected) : objectFactory.find(object.getId())) == object
+                && LocalWorldMap.publishedPosition(object) != LocalWorldMap.NO_POSITION
+                && LocalWorldMap.isSanePosition(destination.getId(), x, y)
+                && L1WorldMap.getInstance().findMap(destination.getId()) == destination;
     }
 
     /** Caller has already updated its location; reconcile from the last published tile. */

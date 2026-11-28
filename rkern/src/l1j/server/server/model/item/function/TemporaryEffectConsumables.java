@@ -39,12 +39,12 @@ final class TemporaryEffectConsumables {
 			break;
 
 		case 41019:// 라스타바드 역사서 1권
-			pc.start_teleport(32597, 32909, 400, pc.getHeading(), 169, true, pc.getAutoHunt());
+			pc.TeleportToLocation(32597, 32909, 400, pc.getHeading(), 169, true, pc.getAutoHunt());
 			break;
 
 		case 41027:// 완성한 라스타바드의 역사서
 			//pc.sendPackets(new S_UserCommands7(1));
-			pc.start_teleport(32745, 32791, 536, pc.getHeading(), 169, true, pc.getAutoHunt());
+			pc.TeleportToLocation(32745, 32791, 536, pc.getHeading(), 169, true, pc.getAutoHunt());
 			break;
 
         }

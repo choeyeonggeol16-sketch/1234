@@ -412,7 +412,7 @@ for (L1PcInstance gm : CWorld.getInstance().getAllPlayers()) {
             if(!map.isInMap(nx,ny) || !map.isPassable(nx,ny))continue;
             if(occ.getOccupier(800,nx,ny)!=0 || occ.getReservedBy(800,nx,ny)!=0)continue;
             pc.setFindMerchantId(target.getId());
-            pc.start_teleport(nx,ny,800,pc.getHeading(),169,false,false);
+            pc.TeleportToLocation(nx,ny,800,pc.getHeading(),169,false,false);
             return;
         }
         SC_SystemMessage.send(pc,"상인찾기 : 상인 주변에 빈자리가 없습니다.");
@@ -546,7 +546,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             }
         }
 
-        pc.start_teleport(
+        pc.TeleportToLocation(
                 locx, locy,
                 pc.getMapId(),
                 pc.getHeading(),

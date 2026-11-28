@@ -52,9 +52,9 @@ final class TeleportRandomTravel {
             doMassTeleportRandom(pc, x, y, mapId);
         } else if (skillId == L1SkillId.TELEPORT) {
             startAction(pc);
-            pc.start_teleport(x, y, mapId, pc.getHeading(), 169, true, true);
+            pc.TeleportToLocation(x, y, mapId, pc.getHeading(), 169, true, true);
         } else {
-            pc.start_teleport(x, y, mapId, pc.getHeading(), 169, true, false);
+            pc.TeleportToLocation(x, y, mapId, pc.getHeading(), 169, true, false);
         }
     }
 
@@ -63,7 +63,7 @@ final class TeleportRandomTravel {
         final int clanId = pc.getClanid();
         if (clanId == 0) { // 원본도 clan 체크 있었음
             startAction(pc);
-            pc.start_teleport(x, y, mapId, pc.getHeading(), 169, true, true);
+            pc.TeleportToLocation(x, y, mapId, pc.getHeading(), 169, true, true);
             return;
         }
 
@@ -80,9 +80,9 @@ final class TeleportRandomTravel {
             int ny = y + GameRandom.nextInt(3) + 1;
 
             if (map.isInMap(nx, ny) && map.isPassable(nx, ny)) {
-                m.start_teleport(nx, ny, mapId, m.getHeading(), 169, true, true);
+                m.TeleportToLocation(nx, ny, mapId, m.getHeading(), 169, true, true);
             } else {
-                m.start_teleport(x, y, mapId, m.getHeading(), 169, true, true);
+                m.TeleportToLocation(x, y, mapId, m.getHeading(), 169, true, true);
             }
         }
 
@@ -90,9 +90,9 @@ final class TeleportRandomTravel {
         int ny = y + GameRandom.nextInt(3) + 1;
 
         if (map.isInMap(nx, ny) && map.isPassable(nx, ny)) {
-            pc.start_teleport(nx, ny, mapId, pc.getHeading(), 169, true, true);
+            pc.TeleportToLocation(nx, ny, mapId, pc.getHeading(), 169, true, true);
         } else {
-            pc.start_teleport(x, y, mapId, pc.getHeading(), 169, true, true);
+            pc.TeleportToLocation(x, y, mapId, pc.getHeading(), 169, true, true);
         }
     }
 

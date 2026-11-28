@@ -92,7 +92,7 @@ public class DungeonTimeUserInformation {
             if (remain <= 0 || remain % 60 == 0) DungeonTimeProgressLoader.update(progress);
         }
         if (remain <= 0) {
-            pc.do_simple_teleport(CopyMapObservable.RESET_X, CopyMapObservable.RESET_Y, CopyMapObservable.RESET_MAPID);
+            pc.TeleportImmediately(CopyMapObservable.RESET_X, CopyMapObservable.RESET_Y, CopyMapObservable.RESET_MAPID);
             pc.sendPackets(String.format("%s 사용 시간이 만료되었습니다.", info.get_description()));
         }
     }

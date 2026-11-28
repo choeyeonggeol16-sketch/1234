@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 import l1j.server.server.model.Attendance.AttendanceScheduler;
 import l1j.server.server.model.network.thread.CServerTimer;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
@@ -96,7 +95,9 @@ import l1j.server.server.model.item.Card.L1CardCollection;
 import l1j.server.server.model.item.Exp.ExpBonusState;
 import l1j.server.server.model.item.proc.ItemSkillModelLoader;
 import l1j.server.server.model.item.proc.model.ItemSkillModel;
-import l1j.server.server.model.item.teleport.L1Teleport;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_CastleMaster;
@@ -2474,6 +2475,7 @@ public class L1PcInstance extends L1Character {
             return;
         }
         if (!LOGOUT_OWNER.compareAndSet(this, null, Thread.currentThread())) return;
+        abandonTeleport();
         try {
             AttendanceScheduler.getInstance().settleBeforeSave(this);
             try { l1j.server.server.model.CReplyChecker.FinishWaitingReplyByRequester(this); }
@@ -3663,6 +3665,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 	        setDead(true);
 	        deathGeneration = ++_deathTaskGeneration;
 	        deathSession = getSessionStamp();
+            if (teleport && !RaidSpace.getInstance().isInInstance(this)) finishTeleport(teleportTimerEpoch);
 	    }
 
 	    // 3. 창고 및 동반자/봇 정리
@@ -4892,7 +4895,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
             final L1Clan clan = CWorld.getInstance().getClan(getClanid());
             if (clan != null) {
                 l1j.server.server.model.L1ClanJoin.LeaveMember(clan, this, () -> {
-                    start_teleport(getX(), getY(), getMapId(), getHeading(), 169, false, false);
+                    TeleportToLocation(getX(), getY(), getMapId(), getHeading(), 169, false, false);
                     save();
                     saveInventory();
                 });
@@ -4989,23 +4992,23 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 		if (getLevel() >= 75) { // 천상의 계곡
 			if (getMapId() == 1911 || getMapId() == 1912) {
-				this.start_teleport(33438, 32805, 4, 5, 169, true, false);
+				this.TeleportToLocation(33438, 32805, 4, 5, 169, true, false);
 			}
 		}
 		if (getLevel() >= Config.New_Cha1) { // 말하는섬 던전
 			if ((getMapId() >= 1 && getMapId() <= 2) || getMapId() == 785) {
 				int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_GIRAN);
-				this.start_teleport(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
+				this.TeleportToLocation(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
 			}
 		}
 		if (getLevel() >= 70) { // 본섭은 52렙까지 가능하다.
 			if (getMapId() == 777) { // 버림받은 사람들의 땅(그림자의 신전)
-				this.start_teleport(34043, 32184, 4, 5, 169, true, false);
+				this.TeleportToLocation(34043, 32184, 4, 5, 169, true, false);
 			} else if (getMapId() == 778 || getMapId() == 779) {
-				this.start_teleport(32608, 33178, 4, 5, 169, true, false);
+				this.TeleportToLocation(32608, 33178, 4, 5, 169, true, false);
 			} else if (getMapId() == 2010) {
 				int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_SILVER_KNIGHT_TOWN);
-				this.start_teleport(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
+				this.TeleportToLocation(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
 			}
 		}
 
@@ -5108,7 +5111,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		setGhost(true);
 		setGhostCanTalk(canTalk);
 		setReserveGhost(false);
-		this.start_teleport(locx, locy, mapid, getHeading(), 169, true, false);
+		this.TeleportToLocation(locx, locy, mapid, getHeading(), 169, true, false);
 		if (sec > 0) {
 			final int stamp = getSessionStamp();
 			CIOThreadCallback.getInstance().scheduleEndGhost(getId(), stamp, sec * 1000L);
@@ -5126,7 +5129,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		setGhost(false);
 		setGhostCanTalk(true);
 		setReserveGhost(false);
-		this.start_teleport(_ghostSaveLocX, _ghostSaveLocY, _ghostSaveMapId, _ghostSaveHeading, 169, true, false);
+		this.TeleportToLocation(_ghostSaveLocX, _ghostSaveLocY, _ghostSaveMapId, _ghostSaveHeading, 169, true, false);
 	}
 
 	
@@ -6309,77 +6312,30 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	public int getImpactUp() {
 		return (short) (pumpedRegenAndWeaponRates >>> 48);
 	}
-	public void 어드밴스(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
-	}
-	public void start_teleportForGM(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
-	}
+    public void TeleportToLocation(int x, int y, int mapId, int heading, int effectId,
+            boolean effectCheck, boolean skillCheck, boolean isAlways) {
+        TeleportToLocation(x, y, mapId, heading, effectId, effectCheck, skillCheck);
+    }
 
-	public void start_teleport(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
+    public boolean TeleportImmediately(int x, int y, int mapId) {
+        return TeleportImmediately(x, y, mapId, true);
+    }
 
-	}
-
-	public void start_teleport(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check, boolean isAlways) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
-	}
-
-	public void do_simple_teleport(int x, int y, int mapid) {
-		if (isFishing()) {
-			FishingTimeController.getInstance().endFishing(this);
-		}
-		if (FishingTimeController.getInstance().isMember(this)) {
-			FishingTimeController.getInstance().endFishing(this);
-		}
-
-		if (getInventory().IsEquippedByClassID(900022)) {
-			boolean mapcheck = getMapId() >= 1708 && getMapId() <= 1712;
-			if (!mapcheck) {
-				SC_PacketBox.send(this, SC_PacketBox.UNLIMITED_ICON1, 484, false);
-			}
-		}
-		long ss = SC_SkillSound.pack(getId(), 169);
-		SC_SkillSound.sendPacked(this, ss);
-		SC_SkillSound.broadcastPacked(this, ss);
-		L1Teleport.getInstance().doTeleport(L1PcInstance.this, x, y, mapid);
-	}
-
-	private int teleport_x;
-
-	public int get_teleport_x() {
-		return teleport_x;
-	}
-
-	public void set_teleport_x(int i) {
-		this.teleport_x = i;
-	}
-
-	private int teleport_y;
-
-	public int get_teleport_y() {
-		return teleport_y;
-	}
-
-	public void set_teleport_y(int i) {
-		this.teleport_y = i;
-	}
-
-	private int teleport_map;
-
-	public int get_teleport_map() {
-		return teleport_map;
-	}
-
-	public void set_teleport_map(int i) {
-		this.teleport_map = i;
-	}
-
-	// ------------------------------ 텔레포트 End ------------------------------//
+    public synchronized boolean TeleportImmediately(int x, int y, int mapId, boolean effect) {
+        if (isLogoutStarted()) return false;
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+        if (!CCharacterTeleport.isDestination(this, x, y, map)) return false;
+        // Forced transfers (dungeon expiry, evacuation, GM) supersede the pending client move.
+        pendingFollowerTeleports = 0;
+        final int epoch = ++teleportTimerEpoch;
+        teleport = true;
+        try {
+            return completeTeleport(x, y, map, zone, effect);
+        } finally {
+            finishTeleport(epoch);
+        }
+    }
 
 	private int _attackSpeed;
 
@@ -7152,7 +7108,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	}
 
 	// TODO 혈맹 버프 리뉴얼 2017-11-12
-	private int _ClanBuffMap = 0;
+	private int _ClanBuffMap = -1;
 
 	public int getClanBuffMap() {
 		return _ClanBuffMap;
@@ -7282,146 +7238,134 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	public boolean 전설합성확률증가 = false;
 	public boolean 신화합성확률증가 = false;
 	
-    private final AtomicBoolean _tpLock = new AtomicBoolean(false);
+    private volatile boolean teleport;
     private volatile int teleportTimerEpoch;
-    private volatile CInstantZone<?> teleportDestinationZone;
-    private static final AtomicIntegerFieldUpdater<L1PcInstance> TELEPORT_TIMER_EPOCH =
-            AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "teleportTimerEpoch");
+    private volatile int pendingFollowerTeleports;
+    private CInstantZone<?> teleportDestinationZone;
+    private L1Map teleportDestinationMap;
+    private int teleportX, teleportY;
 
-    public int nextTeleportTimerEpoch() {
-        return TELEPORT_TIMER_EPOCH.incrementAndGet(this);
+    public int teleportTimerEpoch() { return teleportTimerEpoch; }
+
+    public boolean get_teleport() { return teleport; }
+
+    public boolean isFollowerTeleporting() { return teleport || pendingFollowerTeleports != 0; }
+
+    public void reserveFollowerTeleport() {
+        // Called by the player completion while it holds this actor monitor.
+        pendingFollowerTeleports++;
     }
 
-    public int teleportTimerEpoch() {
-        return teleportTimerEpoch;
+    public synchronized void retireFollowerTeleport(int epoch) {
+        if ((teleportTimerEpoch == epoch || teleportTimerEpoch == epoch + 1)
+                && pendingFollowerTeleports > 0) pendingFollowerTeleports--;
     }
 
-	public void tpBeginStart(int x, int y, int mapId, int heading, int effectId, boolean effectCheck, boolean skillCheck) {
-		// 원자적 락 체크 (중복 실행 방지)
-		if (!_tpLock.compareAndSet(false, true)) {
-			return;
-		}
-		
-	    boolean committed = false;
-	    
-		try {
-			// 액션 불가능 상태 체크
-			if (GameUtils.isNonAction(this)) {
-				return;
-			}
-			// 혈맹 아인하사드 축복 버프 업데이트
-			updateClanEinhasadBuff(mapId);
-
-			// 텔레포트 상태 및 좌표 설정
-            set_teleport(true);
-            InvalidateWarehouseAccess();
-            set_teleport_x(x);
-            set_teleport_y(y);
-            set_teleport_map(mapId);
-            teleportDestinationZone = CInstantZoneManager.destination(mapId);
-
-			// 클라이언트에 텔레포트 시작 알림
-			SC_Teleport.send(getNetConnection());
-
-			// 이펙트 출력 처리
-			if (effectCheck && effectId > 0) {
-				long ss = SC_SkillSound.pack(getId(), effectId);
-				SC_SkillSound.sendPacked(this, ss);
-				SC_SkillSound.broadcastFastPacked(this, ss);
-			}
-			// 실제 이동 커밋
-            if (!tpThreadDelay(skillCheck ? (getAutoHunt() ? 280 : 30) : 280)) {
-                return;
-            }
-			
-		    committed = true;
-			   
-		} catch (Throwable e) {
-			e.printStackTrace();
-		} finally {
-	        if (!committed) {
-	            tpEndFinish();
-	        }
-	    }
-	}
-
-	/**
-	 * 텔레포트 시 혈맹 아인하사드 축복 버프 맵 체크 및 업데이트
-	 */
-	private void updateClanEinhasadBuff(int targetMapId) {
-		if (getClan() == null || getClan().getEinhasadBlessBuff() == 0) {
-			return;
-		}
-		ClanBuff buff = ClanBuffTable.getBuffList(getClan().getEinhasadBlessBuff());
-		if (buff == null || buff.buffmaplist == null) {
-			return;
-		}
-		// 현재 맵이 버프 대상 맵인지 확인
-		boolean isBuffMap = false;
-		String[] mapList = buff.buffmaplist.split(",");
-		for (String idStr : mapList) {
-			if (Integer.parseInt(idStr.trim()) == targetMapId) {
-				isBuffMap = true;
-				break;
-			}
-		}
-		int currentBuffMap = getClanBuffMap();
-		// 버프 맵에 진입하는 경우
-		if (isBuffMap && currentBuffMap == 0) {
-			setClanBuffMap(targetMapId);
-			addEinhasadBlessper(5);
-			SC_REST_EXP_INFO_NOTI.send(this);
-		} 
-		// 버프 맵에서 벗어나는 경우
-		else if (!isBuffMap && currentBuffMap != 0) {
-			setClanBuffMap(0);
-			addEinhasadBlessper(-5);
-			SC_REST_EXP_INFO_NOTI.send(this);
-		}
-	}
-	// ====== teleport state fields  ======	
-	private volatile boolean teleport;
-
-	public boolean get_teleport() {
-		return teleport;
-	}
-
-	public void set_teleport(boolean b) {
-		this.teleport = b;
-	}
-	
-    public boolean tpThreadDelay(int d) {
-        return CIOThreadCallback.getInstance()
-                .schedulePcTeleport(this, Math.max(1, d));
-    }
-
-    public void tpCommitTeleport() {
+    public synchronized void TeleportToLocation(int x, int y, int mapId, int heading, int effectId,
+            boolean effectCheck, boolean skillCheck) {
+        if (teleport || isLogoutStarted()) return;
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+        if (GameUtils.isNonAction(this) || !CCharacterTeleport.isDestination(this, x, y, map)) {
+            SC_Paralysis.send(this, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
+            return;
+        }
+        pendingFollowerTeleports = 0;
+        final int epoch = ++teleportTimerEpoch;
+        teleportX = x;
+        teleportY = y;
+        teleportDestinationZone = zone;
+        teleportDestinationMap = map;
+        teleport = true;
+        boolean armed = false;
         try {
-            if (!CInstantZoneManager.enterDestination(get_teleport_map(), teleportDestinationZone,
-                    () -> L1Teleport.getInstance().doTeleportation(this))) tpEndFinish();
-        } catch (Throwable t) {
-            t.printStackTrace();
+            if (!SC_Teleport.send(getNetConnection())) return;
+            if (effectCheck && effectId > 0) {
+                long sound = SC_SkillSound.pack(getId(), effectId);
+                SC_SkillSound.sendPacked(this, sound);
+                SC_SkillSound.broadcastFastPacked(this, sound);
+            }
+            armed = CIOThreadCallback.getInstance().schedulePcTeleport(this,
+                    skillCheck && !getAutoHunt() ? 30L : 280L, epoch);
+        } finally {
+            if (!armed) finishTeleport(epoch);
         }
     }
 
-	// 텔 끝(무조건 여기서 락/플래그 해제)
-	public void tpEndFinish() {
-        // Any delayed completion from a cancelled/finished teleport is stale.
-        TELEPORT_TIMER_EPOCH.incrementAndGet(this);
-		try {
-			try { set_teleport(false); } catch (Throwable ignored) {}
-			try { teleportDestinationZone = null; _tpLock.set(false); } catch (Throwable ignored) {}
-			try { SC_Paralysis.send(this, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-			} catch (Throwable ignored) {}
-		} catch (Throwable ignored) {}
-	}
-	
+    /** The legacy client ACK re-arms only the currently pending destination. */
+    public synchronized void RescheduleTeleport(int delayMs) {
+        if (!teleport || teleportDestinationMap == null) return;
+        final int epoch = ++teleportTimerEpoch;
+        if (!CIOThreadCallback.getInstance().schedulePcTeleport(this, delayMs, epoch))
+            finishTeleport(epoch);
+    }
+
+    public synchronized void OnTeleport(int session, int epoch) {
+        if (!teleport || teleportTimerEpoch != epoch || getSessionStamp() != session) return;
+        try {
+            final var client = getNetConnection();
+            if (!isLogoutStarted() && client != null && client.isCurrentCharacter(this)
+                    && (!isDead() || RaidSpace.getInstance().isInInstance(this))) {
+                completeTeleport(teleportX, teleportY, teleportDestinationMap, teleportDestinationZone, false);
+            }
+        } finally {
+            finishTeleport(epoch);
+        }
+    }
+
+    private boolean completeTeleport(int x, int y, L1Map map, CInstantZone<?> zone, boolean immediateEffect) {
+        if (map == null || (zone != null && zone.map() != map)) return false;
+        return CInstantZoneManager.tryEnterDestination(map.getId(), zone,
+                () -> CCharacterTeleport.OnTeleport(this, x, y, map, immediateEffect));
+    }
+
+    public synchronized void CancelTeleport() {
+        if (teleport) finishTeleport(teleportTimerEpoch);
+    }
+
+    public synchronized void RejectTeleportRequest() {
+        if (!teleport) SC_Paralysis.send(this, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
+    }
+
+    private void finishTeleport(int epoch) {
+        if (!teleport || teleportTimerEpoch != epoch) return;
+        teleportTimerEpoch++;
+        teleportDestinationMap = null;
+        teleportDestinationZone = null;
+        try {
+            final var client = getNetConnection();
+            if (client != null && client.isConnected() && client.isCurrentCharacter(this)
+                    && !SC_Paralysis.send(client, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false)) client.kick();
+        } finally {
+            teleport = false;
+        }
+    }
+
+    public void ApplyTeleportClanBuff(int mapId) {
+        final L1Clan clan = getClan();
+        final int blessing = clan == null ? 0 : clan.getEinhasadBlessBuff();
+        final ClanBuff buff = blessing == 0 ? null : ClanBuffTable.getBuffList(blessing);
+
+        final int previous = getClanBuffMap();
+        final boolean applies = buff != null && buff.appliesToMap(mapId);
+        if (applies) {
+            setClanBuffMap(mapId);
+            if (previous >= 0) return;
+            addEinhasadBlessper(5);
+        } else {
+            if (previous < 0) return;
+            setClanBuffMap(-1);
+            addEinhasadBlessper(-5);
+        }
+        SC_REST_EXP_INFO_NOTI.send(this);
+    }
+
     public void teleportunLock(int skillId) {
     	switch (skillId) {
 		case L1SkillId.TELEPORT:
 		case L1SkillId.MASS_TELEPORT:
 		case L1SkillId.TELEPORT_TO_MATHER:
-			tpEndFinish();
+			RejectTeleportRequest();
 			break;
 		}
     }
@@ -7448,10 +7392,23 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	
 	private transient volatile int _sessionStamp = 0;
 	public int nextSessionStamp() {
-        final int stamp = ++_sessionStamp;
+        final int stamp;
+        synchronized (this) {
+            abandonTeleport();
+            stamp = ++_sessionStamp;
+        }
         retireBossTeleportInvitation();
         InvalidateWarehouseAccess();
         return stamp;
+    }
+
+    private synchronized void abandonTeleport() {
+        if (!teleport && pendingFollowerTeleports == 0) return;
+        pendingFollowerTeleports = 0;
+        teleportTimerEpoch++;
+        teleportDestinationZone = null;
+        teleportDestinationMap = null;
+        teleport = false;
     }
 	public int getSessionStamp() { return _sessionStamp; }
 	

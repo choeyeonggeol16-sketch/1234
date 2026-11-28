@@ -93,7 +93,7 @@ public class BQSInformation {
 		if(!pc.getInventory().DeleteItemInInventory(teleport_need_item_id, teleport_need_item_amount))
 			return eResultCode.TELEPORT_FAIL_NOT_ENOUGH_ADENA;
 		
-		pc.start_teleport(teleport_x, teleport_y, teleport_mapId, pc.getHeading(), 169, true, true);
+		pc.TeleportToLocation(teleport_x, teleport_y, teleport_mapId, pc.getHeading(), 169, true, true);
 		return eResultCode.TELEPORT_SUCCESS;
 	}
 }

@@ -293,7 +293,7 @@ public final class CCreatureController {
         final int epoch = actorEpoch;
         if (actor != pc || (epoch & 1) != 0 || actorEpoch != epoch
                 || pc.getSessionStamp() != session) return false;
-        return executeOrPublish(EXEC_TELEPORT, 0, teleportEpoch, 0, 0, 0,
+        return executeOrPublish(EXEC_TELEPORT, 0, teleportEpoch, session, 0, 0,
                 0L, 0L, 0, null, null, session, epoch);
     }
 
@@ -622,11 +622,7 @@ public final class CCreatureController {
             break;
         case EXEC_TELEPORT: {
             final L1PcInstance pc = actor;
-            if (pc != null && pc.teleportTimerEpoch() == a0) {
-                final CUserSocket client = pc.getNetConnection();
-                if (client == null || !client.isConnected()) pc.tpEndFinish();
-                else pc.tpCommitTeleport();
-            }
+            if (pc != null) pc.OnTeleport(a1, a0);
             break;
         }
         case EXEC_REGEN_RESET: {
@@ -957,9 +953,19 @@ public final class CCreatureController {
 
     /** Runs only after a store start published on this character's serializer. */
     void OnPrivateStoreOpened() {
+        stopActions();
+    }
+
+    private void stopActions() {
         ClearAutoResume();
         ClearPending();
         if (currentType != ACTION_NONE) EndCurrent(false, false);
+    }
+
+    /** Stop actions admitted on the previous map after its movement is committed. */
+    public void Disappear() {
+        final int owner = ownerShardIndex();
+        if (owner >= 0 && owner == CIOThreadCallback.currentShardIndex()) stopActions();
     }
 
     private void ClearAutoResume() {

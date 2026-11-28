@@ -33,7 +33,7 @@ public class SurveyFactory {
 				}
 				
 				GamePoint pt = GamePoint.newInstance(obj.getX(), obj.getY(), 3, obj.getMapId());
-				pc.start_teleport(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
+				pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
 			}
 		};
 	}

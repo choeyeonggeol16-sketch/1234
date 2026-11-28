@@ -635,7 +635,7 @@ public class L1SkillUse {
 		case L1SkillId.TELEPORT:
 		case L1SkillId.MASS_TELEPORT:
 		case L1SkillId.TELEPORT_TO_MATHER:
-			_player.tpEndFinish();
+			_player.RejectTeleportRequest();
 			break;
 		default:
 			break;

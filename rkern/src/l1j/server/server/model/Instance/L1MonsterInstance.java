@@ -520,7 +520,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 							int y = newLocation.getY();
 							short mapid = (short) newLocation.getMapId();
 							int heading = pc.getHeading();
-							pc.start_teleport(x, y, mapid, heading, 169, true, false);
+							pc.TeleportToLocation(x, y, mapid, heading, 169, true, false);
 						}
 					}
 				}
@@ -534,9 +534,9 @@ public class L1MonsterInstance extends L1NpcInstance {
 							short mapid = (short) newLocation.getMapId();
 							int heading = pc.getHeading();
 							if (pc.getMapId() == 807) {
-								pc.start_teleport(x, y, mapid, heading, 169, true, false);
+								pc.TeleportToLocation(x, y, mapid, heading, 169, true, false);
 							} else {
-								pc.start_teleport(x, y, (mapid - 1), heading, 169, true, false);
+								pc.TeleportToLocation(x, y, (mapid - 1), heading, 169, true, false);
 							}
 						}
 					}
@@ -570,7 +570,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 			int loc_y = this.getY() + CommonUtil.random(-3, 3);
 
 			if (glanceCheck(loc_x, loc_y)) {
-				pc.start_teleport(loc_x, loc_y, this.getMapId(), CommonUtil.random(7), 169, true, false);
+				pc.TeleportToLocation(loc_x, loc_y, this.getMapId(), CommonUtil.random(7), 169, true, false);
 			}
 		}
 	}

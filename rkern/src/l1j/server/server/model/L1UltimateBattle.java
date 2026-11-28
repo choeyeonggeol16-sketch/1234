@@ -469,7 +469,7 @@ for (L1PcInstance pc : getMembersArray()) {
         private void finish() {
             for (L1PcInstance pc : getMembersArray()) {
                 final int[] loc = Getback.GetBack_Location(pc, true);
-                pc.start_teleport(loc[0], loc[1], loc[2], 5, 169, true, false);
+                pc.TeleportToLocation(loc[0], loc[1], loc[2], 5, 169, true, false);
                 removeMember(pc);
             }
             clearColosseum();

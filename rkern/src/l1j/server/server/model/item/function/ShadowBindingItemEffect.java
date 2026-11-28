@@ -80,7 +80,7 @@ final class ShadowBindingItemEffect {
                     int 기본확률 = Config.쉐도우기본;
                     int 양렙차 = 기본확률 + (렙차 * Config.쉐도우양);
                     int 음렙차 = 기본확률 + (렙차 * Config.쉐도우음);
-                    pc.start_teleport(member.getX(), member.getY(), member.getMapId(), pc.getHeading(), 169, false, false);
+                    pc.TeleportToLocation(member.getX(), member.getY(), member.getMapId(), pc.getHeading(), 169, false, false);
                     pc.setSkillEffect(L1SkillId.쉐도우대기, Config.쉐도우대기 * 1000);
                     pc.setCurrentMp(pc.getCurrentMp() - 15);
                     SC_EffectLocation.send(pc, pc.getX(), pc.getY(), 2235);
@@ -167,7 +167,7 @@ final class ShadowBindingItemEffect {
                         SC_SystemMessage.send(pc, "\\fY타겟과의 사이에 장애물로 인해 사용할 수 없습니다.");
                         return;
                     }
-                    pc.start_teleport(member1.getX(), member1.getY(), member1.getMapId(), pc.getHeading(), 169, false, false);
+                    pc.TeleportToLocation(member1.getX(), member1.getY(), member1.getMapId(), pc.getHeading(), 169, false, false);
                     SC_EffectLocation.send(pc, pc.getX(), pc.getY(), 2235);
                     SC_EffectLocation.broadcast(pc, pc.getX(), pc.getY(), 2235);
                     SC_SkillSound.send(member1, member1.getId(), 12531);

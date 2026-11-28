@@ -170,8 +170,7 @@ public class HadinTrap implements Runnable {
 					continue;
 				if(ob instanceof L1PcInstance){
 					L1PcInstance pc = (L1PcInstance) ob;
-//					L1Teleport.teleport(pc, 32785, 32821, _map, 5, true);
-					pc.start_teleport(32785, 32821, _map, 5, 169, true, false);
+					pc.TeleportToLocation(32785, 32821, _map, 5, 169, true, false);
 				}
 			}
 			L1SpawnUtil.spawn2(32743, 32928, _map, 900160, 0, 0, 0);

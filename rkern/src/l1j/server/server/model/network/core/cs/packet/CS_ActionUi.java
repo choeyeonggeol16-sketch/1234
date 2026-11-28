@@ -327,7 +327,7 @@ public final class CS_ActionUi {
                 }
             }
 
-            pc.start_teleport(
+            pc.TeleportToLocation(
                     data.getX(),
                     data.getY(),
                     (short) data.getMapId(),
@@ -404,7 +404,7 @@ public final class CS_ActionUi {
         final int index =
                 GameRandom.nextInt(4) << 1;
 
-        pc.start_teleport(
+        pc.TeleportToLocation(
                 SKY_GARDEN_COORDS[index],
                 SKY_GARDEN_COORDS[index + 1],
                 622,

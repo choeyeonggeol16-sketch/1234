@@ -281,7 +281,7 @@ public final class CCastle extends War {
             L1Clan clan = pc.getClan();
             if (!pc.isGm() && (clan == null || clan.getCastleId() != _castleId)) {
                 L1Location destination = loc.randomLocation(15, true);
-                pc.start_teleport(destination.getX(), destination.getY(), destination.getMapId(),
+                pc.TeleportToLocation(destination.getX(), destination.getY(), destination.getMapId(),
                         pc.getHeading(), 169, true, true);
             }
         });
@@ -341,7 +341,7 @@ public final class CCastle extends War {
     private void teleport(L1PcInstance pc, int x, int y, int mid) {
         boolean effect = !GameUtils.isNonAction(pc) && !pc.hasSkillEffect(L1SkillId.DESPERADO)
                 && !pc.hasSkillEffect(L1SkillId.SHOCK_STUN);
-        pc.start_teleport(x, y, mid, pc.getHeading(), 169, effect, false);
+        pc.TeleportToLocation(x, y, mid, pc.getHeading(), 169, effect, false);
     }
 
     public CCastle proclaim(L1Clan clan) {

@@ -17,11 +17,11 @@ final class ShopTeleportAmuletUse {
         int[] loc = null;
         switch (itemId) {
 		case 748: // 잡화상점 이동부적
-			pc.start_teleport(33453, 32820, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
+			pc.TeleportToLocation(33453, 32820, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
 			break;
 
 		case 749: // 장비상점 이동부적
-			pc.start_teleport(33435, 32754, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
+			pc.TeleportToLocation(33435, 32754, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
 			break;
 
 

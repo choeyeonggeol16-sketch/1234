@@ -1,0 +1,493 @@
+package l1j.server.server.model.character.teleport;
+
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.Config;
+import l1j.server.server.Controller.FishingTimeController;
+import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.L1SupportInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.L1HauntedHouse;
+import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.character.companion.instance.CompanionTeleportHandler;
+import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
+import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
+import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_PinkName;
+import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
+import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
+import l1j.server.server.utils.CommonUtil;
+
+public final class CCharacterTeleport {
+    private static final Logger LOG = Logger.getLogger(CCharacterTeleport.class.getName());
+
+    private CCharacterTeleport() {}
+
+    /** The caller captures this terrain and its lease when admitting the request. */
+    public static boolean isDestination(L1Character actor, int x, int y, L1Map map) {
+        return map != null && (map.isInMap(x, y) || actor instanceof L1PcInstance pc && pc.isGm());
+    }
+
+    /** Runs on the player completion path with the original destination pinned. */
+    public static boolean OnTeleport(L1PcInstance pc, int x, int y, L1Map destination, boolean immediateEffect) {
+        if (!isDestination(pc, x, y, destination)) return false;
+        final int oldMap = pc.getMapId(), oldX = pc.getX(), oldY = pc.getY();
+        final var world = CWorld.getInstance();
+        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(pc, Config.PC_RECOGNIZE_RANGE);
+        boolean moved = false;
+        boolean clientMapReady = false;
+        try {
+            if (!moveToLandingTile(pc, x, y, destination)) return false;
+            moved = true;
+            pc.getCreatureController().Disappear();
+            pc.ApplyTeleportClanBuff(pc.getMapId());
+            if (immediateEffect) {
+                if (pc.isFishing() || FishingTimeController.getInstance().isMember(pc))
+                    FishingTimeController.getInstance().endFishing(pc);
+                long sound = SC_SkillSound.pack(pc.getId(), 169);
+                SC_SkillSound.sendPacked(pc, sound);
+                try (var shared = new CAsyncSendConstBuffer(SC_SkillSound.nativeWriter(pc.getId(), 169),
+                        Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+                    for (L1PcInstance viewer : oldViewers) {
+                        if (viewer != pc && viewer.getNetConnection() != null)
+                            shared.send(viewer.getNetConnection(), viewer.getId());
+                    }
+                }
+            }
+            final boolean restoreGroundSight = pc.suspendGroundSight();
+            clearOldViewers(pc, oldViewers);
+            if (!SC_MAP_ID.sendCreate(pc, destination.getBaseMapId(), destination.isUnderwater()))
+                throw new IllegalStateException("Teleport map packet not accepted");
+            ExpAmplifierLoader.getInstance().set(pc);
+            updateEssentialState(pc);
+            refreshVisibility(pc, oldMap, oldX, oldY, restoreGroundSight);
+            clientMapReady = true;
+            syncBuffsAndEffects(pc);
+            processCompanions(pc, destination);
+            processMapContentLogic(pc, oldMap, pc.getMapId());
+            return true;
+        } catch (RuntimeException failure) {
+            LOG.log(Level.SEVERE, "Teleport synchronization failed for player " + pc.getId(), failure);
+            return moved;
+        } finally {
+            world.releaseVisiblePlayerFast(oldViewers);
+            if (moved && !clientMapReady) {
+                final var client = pc.getNetConnection();
+                if (client != null && client.isConnected()) client.kick();
+            }
+        }
+    }
+
+    private static final int LANDING_RADIUS = 8;
+
+    /** Shared world transition for restart, which publishes its own resurrection packets. */
+    public static boolean relocateForRestart(L1PcInstance pc, int x, int y, int mapId) {
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+        return map != null && (zone == null || zone.map() == map)
+                && CInstantZoneManager.tryEnterDestination(mapId, zone, () -> moveToLandingTile(pc, x, y, map));
+    }
+
+    private static boolean moveToLandingTile(L1Character actor, int x, int y, L1Map destination) {
+        if (!isDestination(actor, x, y, destination)) return false;
+        final var world = CWorld.getInstance();
+        if (world.teleportVisibleObject(actor, x, y, destination)) return true;
+        // Group/raid portals may aim several creatures at the same tile.
+        // Keep the established passability and occupancy checks for nearby landings.
+        if (!world.isTeleportTileOccupied(actor, x, y, destination)) return false;
+        for (int ring = 1; ring <= LANDING_RADIUS; ring++) {
+            for (int offset = -ring; offset < ring; offset++) {
+                if (tryLanding(world, actor, destination, x + offset, y - ring)
+                        || tryLanding(world, actor, destination, x + ring, y + offset)
+                        || tryLanding(world, actor, destination, x - offset, y + ring)
+                        || tryLanding(world, actor, destination, x - ring, y - offset)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean tryLanding(CWorld world, L1Character actor, L1Map map, int x, int y) {
+        return map.isInMap(x, y) && map.isPassable(x, y) && world.teleportVisibleObject(actor, x, y, map);
+    }
+
+    private static void updateEssentialState(L1PcInstance pc) {
+        // 안전지대 UI
+        boolean isSafety = pc.getZoneType() != 0;
+        if (pc.getSafetyZone() != isSafety) {
+            SC_ActionUI.send(pc, SC_ActionUI.SAFETYZONE, isSafety);
+            pc.setSafetyZone(isSafety);
+        }
+
+        if (pc.isReserveGhost()) pc.endGhost();
+
+        // 낚시 종료 처리
+        if (pc.isFishing() || pc.getMapId() == 5490) {
+            pc.setFishing(false);
+            FishingTimeController.getInstance().removeMember(pc);
+            SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
+        }
+
+        updateRulerIcon(pc);
+    }
+
+    private static void refreshVisibility(
+            L1PcInstance pc,
+            int oldMap,
+            int oldX,
+            int oldY, boolean restoreGroundSight) {
+
+        if (!SC_WorldPutObject.put(pc.getNetConnection(), pc))
+            throw new IllegalStateException("Teleport self object not accepted");
+
+        pc.removeAllKnownObjects();
+        if (restoreGroundSight) pc.resumeGroundSight();
+        pc.onWorldMove(oldMap, oldX, oldY);
+        CIOThreadCallback.getInstance().clearPcState(pc);
+
+        if (pc.isInParty()) {
+            pc.getParty().refreshPartyMemberStatus(pc);
+        }
+
+        pc.sendVisualEffectAtTeleport();
+        SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
+    }
+
+    private static void syncBuffsAndEffects(L1PcInstance pc) {
+        if (!pc.hasSkillEffect(L1SkillId.비욘드)) {
+            pc.killSkillEffectTimer(L1SkillId.MEDITATION);
+        }
+        pc.setCallClanId(0);
+
+        if (pc.isPinkName()) {
+            SC_PinkName.send(pc, pc.getId(), pc.getPinkNameTime());
+        }
+
+        if (pc.hasSkillEffect(L1SkillId.STATUS_DRAGON_PEARL)) {
+            int sec = pc.getSkillEffectTimeSec(L1SkillId.STATUS_DRAGON_PEARL);
+            SC_Liquor.send(pc, pc.getId(), 8);
+            SC_PacketBox.send(pc, SC_PacketBox.DRAGON_PEARL, 8, sec / 4);
+            pc.setPearl(1);
+        }
+
+        if (pc.isGm() && pc.hasSkillEffect(L1SkillId.INVISIBILITY)) {
+            SC_RemoveObject.broadcast(pc);
+        }
+
+        // 주변 핑크네임 유저 확인
+        CParty party = pc.getParty();
+        for (L1PcInstance visible : CWorld.getInstance().getVisiblePlayerFast(pc)) {
+            if (visible.isPinkName()) {
+                SC_PinkName.send(pc, visible.getId(), visible.getPinkNameTime());
+            }
+            if (party != null && party.isMember(visible)) {
+                party.refreshPartyMemberStatus(visible);
+            }
+        }
+    }
+
+    private static boolean canTakePets(L1PcInstance pc, L1Map map) {
+        return !pc.isGhost() && map.isTakePets() && isPetAllowedMap(map.getId());
+    }
+
+    private static void processCompanions(L1PcInstance pc, L1Map map) {
+        final boolean allowed = canTakePets(pc, map);
+        final int epoch = pc.teleportTimerEpoch(), session = pc.getSessionStamp();
+        final int ownerX = pc.getX(), ownerY = pc.getY();
+        for (L1NpcInstance pet : pc.getPetList().values())
+            postFollower(pc, pet, map, ownerX, ownerY, epoch, session, allowed);
+        final L1CompanionInstance companion = pc.get_companion();
+        if (companion != null) postFollower(pc, companion, map, ownerX, ownerY, epoch, session, allowed);
+        for (L1DollInstance doll : pc.getDollList().values())
+            postFollower(pc, doll, map, ownerX, ownerY, epoch, session, allowed);
+        for (L1SupportInstance support : pc.getSupportList().values())
+            postFollower(pc, support, map, ownerX, ownerY, epoch, session, allowed);
+    }
+
+    private static void postFollower(L1PcInstance pc, L1NpcInstance follower, L1Map map,
+            int x, int y, int epoch, int session, boolean allowed) {
+        final var world = CWorld.getInstance();
+        final long identity = world.smartIdOf(follower);
+        if (identity == 0L) return;
+        final CInstantZone<?> zone = CInstantZoneManager.destination(map.getId());
+        final var engine = CNPCServer.getInstance();
+        pc.reserveFollowerTeleport();
+        var work = new CIOThreadCallback.WheelTask() {
+            @Override public boolean isCancelled() {
+                final int current = pc.teleportTimerEpoch();
+                return pc.getSessionStamp() != session || pc.isLogoutStarted() || pc.getMap() != map
+                        || (current != epoch && current != epoch + 1)
+                        || world.smartIdOf(follower) != identity || follower.isDestroyed()
+                        || !stillOwned(pc, follower);
+            }
+
+            @Override public void run() {
+                try {
+                    synchronized (pc) {
+                        if (!isCancelled()) move();
+                    }
+                } finally {
+                    pc.retireFollowerTeleport(epoch);
+                }
+            }
+
+            private void move() {
+                if (follower instanceof L1SummonInstance || follower instanceof L1CompanionInstance)
+                    follower.allTargetClear();
+                if (!allowed) {
+                    if (follower instanceof L1CompanionInstance) {
+                        final var client = pc.getNetConnection();
+                        if (client != null) CIOThreadCallback.getInstance().completeSession(client, () -> {
+                            synchronized (pc) {
+                                if (!isCancelled()) pc.remove_companion();
+                            }
+                        });
+                    } else if (follower instanceof L1DollInstance doll) {
+                        doll.deleteDoll(false);
+                    } else if (follower instanceof L1SupportInstance support) {
+                        support.deleteSupport();
+                    } else if (follower instanceof L1SummonInstance summon) {
+                        for (L1PcInstance viewer : world.getVisiblePlayerFast(summon))
+                            SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, summon, viewer);
+                    }
+                    return;
+                }
+                CInstantZoneManager.enterDestination(map.getId(), zone, () -> {
+                    if (isCancelled()) return;
+                    if (follower instanceof L1CompanionInstance companion) {
+                        CompanionTeleportHandler.TeleportCompanion(pc, companion, x, y, map);
+                        return;
+                    }
+                    moveFollower(pc, follower, x, y, map);
+                });
+            }
+        };
+        if (engine.isOwnerThread(follower)) work.run();
+        else if (!engine.postNpcWheelTask(follower, work))
+            retryFollower(pc, epoch, engine, follower, work, 0);
+    }
+
+    private static void retryFollower(L1PcInstance owner, int epoch, CNPCServer engine,
+            L1NpcInstance follower, CIOThreadCallback.WheelTask work, int attempt) {
+        final var socket = owner.getNetConnection();
+        if (attempt >= 4 || work.isCancelled() || socket == null) {
+            owner.retireFollowerTeleport(epoch);
+            return;
+        }
+        // Retry on the existing CIO wheel. The owner epoch bounds the transfer.
+        CIOThreadCallback.getInstance().completeSession(socket, 20L << attempt, () -> {
+            if (work.isCancelled()) owner.retireFollowerTeleport(epoch);
+            else if (!engine.postNpcWheelTask(follower, work))
+                retryFollower(owner, epoch, engine, follower, work, attempt + 1);
+        }, failure -> {
+            if (failure != null) owner.retireFollowerTeleport(epoch);
+        });
+    }
+
+    private static boolean stillOwned(L1PcInstance pc, L1NpcInstance npc) {
+        if (npc instanceof L1CompanionInstance) return pc.get_companion() == npc;
+        if (npc instanceof L1DollInstance) return pc.getDollList().get(npc.getId()) == npc;
+        if (npc instanceof L1SupportInstance) return pc.getSupportList().get(npc.getId()) == npc;
+        return pc.getPetList().get(npc.getId()) == npc;
+    }
+
+    private static void moveFollower(L1PcInstance owner, L1NpcInstance follower, int x, int y, L1Map map) {
+        final L1Location location = new L1Location(x, y, map).randomLocation(3, false);
+        final int nx = isFixedCoordMap(map.getId()) ? 32799 + CommonUtil.random(5) - 3 : location.getX();
+        final int ny = isFixedCoordMap(map.getId()) ? 32864 + CommonUtil.random(5) - 3 : location.getY();
+        final var world = CWorld.getInstance();
+        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);
+        try {
+            if (!TeleportNpc(follower, nx, ny, map, owner.getHeading())) return;
+            for (L1PcInstance viewer : oldViewers) viewer.outOfSight(follower);
+            if (follower instanceof L1SummonInstance summon)
+                SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(owner, summon, owner);
+            else if (follower instanceof L1DollInstance doll)
+                SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(owner, doll);
+            else if (follower instanceof L1SupportInstance support)
+                l1j.server.server.model.network.core.sc.packet.SC_SupportPack.send(owner, support);
+            final List<L1PcInstance> viewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);
+            try {
+                for (L1PcInstance viewer : viewers) viewer.reconcileSight(follower);
+            } finally {
+                world.releaseVisiblePlayerFast(viewers);
+            }
+        } finally {
+            world.releaseVisiblePlayerFast(oldViewers);
+        }
+    }
+
+    private static void processMapContentLogic(L1PcInstance pc, int oldMapId, int newMapId) {
+        // 인스턴스 던전 밖으로 나갈 때 아이템 삭제
+        if (!isIndunMap(pc.getMap().getBaseMapId())) {
+            cleanupIndunItems(pc);
+        }
+
+        // 공포의 집 버프 해제
+        if ((oldMapId == 5140 || oldMapId == 5143) && oldMapId != newMapId) {
+            L1HauntedHouse.getInstance().clearBuff(pc);
+        }
+
+        // 특정 퀘스트/던전 상태 업데이트
+        updateQuestState(pc, oldMapId);
+
+        // 공성 관련 위치 이동 처리
+        CCastleSiegeManager.updateSiegeZone(pc);
+
+        // 개인 상점 찾기 HTML 복구
+        if (pc.getFindMerchantId() != 0) {
+            SC_NPCTalkReturn.send(pc, pc.getFindMerchantId(), "usershop");
+            pc.setFindMerchantId(0);
+        }
+
+        // 던전 타이머 정보 전송
+        if (oldMapId != newMapId && !pc.noPlayerCK && !pc.noPlayerck2) {
+            DungeonTimeInformation dtInfo = DungeonTimeInformationLoader.getInstance().from_map_id(newMapId);
+            if (dtInfo != null) pc.send_dungeon_progress(dtInfo);
+        }
+    }
+
+    private static void updateQuestState(L1PcInstance pc, int mapid) {
+        if (pc.isInFantasy && pc.getMap().getBaseMapId() != 1936) {
+            if (isIndunMap(pc.getMap().getBaseMapId())) {
+                pc.getInventory().DeleteItemInInventory(810006);
+                pc.getInventory().DeleteItemInInventory(810007);
+            }
+            pc.isInFantasy = false;
+        }
+        if (pc.isInValakas && !isIndunMap(pc.getMap().getBaseMapId())) {
+            pc.isInValakas = false;
+        }
+        if (pc.isInValakasBoss && pc.getMap().getBaseMapId() != 2600) {
+            pc.isInValakasBoss = false;
+        }
+
+        if(!isGahoMap(mapid)) {
+            if(pc.getInventory().IsEquippedByClassID(900022)) {
+                SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, 484, false);
+            }
+        }
+
+        if (!isForbiddenItemMap(mapid)) {
+            pc.getInventory().DeleteItemInInventory(30055);
+            pc.getInventory().DeleteItemInInventory(30056);
+        }
+    }
+
+    // --- 편의 및 가독성을 위한 Helper 메서드들 ---
+
+    private static boolean isRulerMap(int mid) {
+        return mid == 495 || mid == 479 || mid == 461 || mid == 453 || mid == 452 ||
+               mid == 475 || mid == 492 || mid == 471 || mid == 462 ||
+               (mid >= 15410 && mid <= 15440);
+    }
+
+    private static boolean isPetAllowedMap(int mid) {
+        return mid != 5153 && mid != 5140 && mid != 781 && mid != 782;
+    }
+
+    private static boolean isFixedCoordMap(int mid) {
+        return mid == 5125 || (mid >= 5131 && mid <= 5134) || mid == 781 || mid == 782;
+    }
+
+    private static boolean isIndunMap(int mid) {
+        return mid == 1936 || mid == 2600 || mid == 2699;
+    }
+
+    private static boolean isGahoMap(int mid) {
+        return mid >= 1708 && mid <= 1712;
+    }
+
+    private static boolean isForbiddenItemMap(int mid) {
+        return (mid >= 2101 && mid <= 2201) || (mid >= 12152 && mid <= 12252);
+    }
+
+    private static void updateRulerIcon(L1PcInstance pc) {
+        if (pc.getInventory().HaveItemByClassId(900111)) {
+            if (isRulerMap(pc.getMapId())) {
+                SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.TELEPORT_RULER, 5119, true);
+            } else {
+                SC_InventoryIcon.icoEnd(pc, L1SkillId.TELEPORT_RULER);
+            }
+        }
+    }
+
+    private static void cleanupIndunItems(L1PcInstance pc) {
+        pc.getInventory().DeleteItemInInventory(203003);
+        pc.getInventory().DeleteItemInInventory(810006);
+        pc.getInventory().DeleteItemInInventory(810007);
+    }
+
+    public static boolean TeleportNpc(L1NpcInstance npc, int x, int y, L1Map map, int heading) {
+        if (npc.isDestroyed() || !moveToLandingTile(npc, x, y, map)) return false;
+        npc.ResetPassingPos(npc.getX(), npc.getY(), npc.getMapId());
+        npc.setHeading(heading);
+        NpcEventFactory.onNpcWorldEvent(npc);
+        return true;
+    }
+
+    public static L1Location summonPosition(L1Character target, int distance) {
+        L1Location loc = new L1Location();
+        int lx = target.getX(), ly = target.getY(), h = target.getHeading();
+        loc.setMap(target.getMapId());
+        switch (h) {
+            case 1: lx += distance; ly -= distance; break;
+            case 2: lx += distance; break;
+            case 3: lx += distance; ly += distance; break;
+            case 4: ly += distance; break;
+            case 5: lx -= distance; ly += distance; break;
+            case 6: lx -= distance; break;
+            case 7: lx -= distance; ly -= distance; break;
+            case 0: ly -= distance; break;
+        }
+        loc.setX(lx); loc.setY(ly);
+        return loc;
+    }
+
+    public static void teleportToTargetFront(L1Character cha, L1Character target, int distance, boolean check) {
+        L1Location loc = summonPosition(target, distance);
+        if (target.getMap().isPassable(loc.getX(), loc.getY())) {
+            if (cha instanceof L1PcInstance) {
+                ((L1PcInstance) cha).TeleportToLocation(loc.getX(), loc.getY(), (short)loc.getMapId(), cha.getHeading(), 169, true, check);
+            }
+        }
+    }
+
+    public static void clearOldViewers(L1PcInstance pc, List<L1PcInstance> viewers) {
+        try (var shared = new CAsyncSendConstBuffer(SC_RemoveObject.nativeWriter(pc.getId()),
+                Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+            for (L1PcInstance viewer : viewers) {
+                if (viewer == pc) continue;
+                viewer.removeKnownObject(pc);
+                final var socket = viewer.getNetConnection();
+                if (socket != null && socket.isClientConnected()) shared.send(socket, viewer.getId());
+            }
+        }
+    }
+}

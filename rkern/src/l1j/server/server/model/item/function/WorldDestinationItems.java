@@ -50,7 +50,7 @@ final class WorldDestinationItems {
                 if (pc.getMap().isEscapable() || pc.isGm()) {
                     UseDurableConsume(pc, item, () -> {
                         try {
-                            pc.start_teleport(locX, locY, mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
+                            pc.TeleportToLocation(locX, locY, mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
                             cancelAbsoluteBarrier(pc);
                         } finally {
                             ItemActionCompletion.finishCommittedConsumable(pc, item);
@@ -72,7 +72,7 @@ final class WorldDestinationItems {
     static ItemActionResult handlePointTeleport(ItemActionContext use) {
         L1PcInstance pc = use.player();
         if (!pc.isGm()) return ItemActionResult.STOP;
-        pc.start_teleport(use.spellX(), use.spellY(), pc.getMapId(), pc.getHeading(),
+        pc.TeleportToLocation(use.spellX(), use.spellY(), pc.getMapId(), pc.getHeading(),
                 169, false, pc.getAutoHunt());
         return ItemActionResult.COMPLETE;
     }

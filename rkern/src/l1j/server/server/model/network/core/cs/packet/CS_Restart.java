@@ -1,12 +1,13 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.Getback;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
@@ -14,7 +15,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_IvenBuffIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_Weather;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -64,19 +64,11 @@ public final class CS_Restart {
             }
         }
 
-        RaidSpace.getInstance().getBackPc(pc);
-
-        pc.setCurrentSprite(pc.getClassId());
-
         if (!pc.isDead()) {
             return;
         }
 
-        if (pc.isGhost()) {
-            pc.endGhost();
-        }
-
-        processRestart(pc);
+        if (!processRestart(pc)) return;
 
         for (int itemId : REMOVE_IDS) {
             if (pc.getInventory().HaveAnyItemByClassId(itemId)) {
@@ -87,25 +79,26 @@ public final class CS_Restart {
         }
     }
 
-    public static void processRestart(L1PcInstance pc) {
-        if (pc == null) {
-            return;
-        }
-
-        pc.InvalidateWarehouseAccess();
-        final boolean restoreGroundSight = pc.suspendGroundSight();
+    public static boolean processRestart(L1PcInstance pc) {
+        if (pc == null) return false;
+        final var world = CWorld.getInstance();
+        final var oldViewers = world.borrowVisiblePlayerFast(pc, Config.PC_RECOGNIZE_RANGE);
+        final int oldMap = pc.getMapId(), oldX = pc.getX(), oldY = pc.getY();
+        boolean moved = false;
+        boolean clientMapReady = false;
         try {
-            int[] loc = Getback.GetBack_Restart(pc);
+            final int[] raidExit = RaidSpace.getInstance().getBackLocation(oldMap);
+            final int[] loc = raidExit == null ? Getback.GetBack_Restart(pc)
+                    : Getback.GetBack_Restart(pc, raidExit[2], raidExit[0], raidExit[1]);
 
-            if (loc == null) {
-                loc = Getback.GetBack_Location(pc, true);
-            }
-
+            if (!CCharacterTeleport.relocateForRestart(pc, loc[0], loc[1], loc[2])) return false;
+            moved = true;
+            pc.CancelTeleport();
+            if (pc.isGhost()) pc.endGhost();
+            pc.setCurrentSprite(pc.getClassId());
+            final boolean restoreGroundSight = pc.suspendGroundSight();
             pc.removeAllKnownObjects();
-            SC_RemoveObject.broadcast(pc);
-
-            CWorld.getInstance().relocateVisibleObject(
-                    pc, loc[0], loc[1], loc[2]);
+            CCharacterTeleport.clearOldViewers(pc, oldViewers);
 
             pc.setCurrentHp(pc.getLevel());
             pc.set_food(39);
@@ -122,26 +115,17 @@ public final class CS_Restart {
             pc.set_current_combat_team_id(-1);
             pc.setStatus(ActionCodes.ACTION_Walk);
 
-            TileOccupancy.getInstance().tryOccupyNow(
-                    pc.getMapId(),
-                    pc.getX(),
-                    pc.getY(),
-                    pc.getId());
-
-            SC_MAP_ID.sendCreate(pc, pc.getMap().getBaseMapId(), pc.getMap().isUnderwater());
+            if (!SC_MAP_ID.sendCreate(pc, pc.getMap().getBaseMapId(), pc.getMap().isUnderwater()))
+                throw new IllegalStateException("Restart map packet not accepted");
 
             ExpAmplifierLoader.getInstance().set(pc);
-
-            SC_WorldPutObject.broadcastPc(pc);
 
             if (!SC_WorldPutObject.put(pc.getNetConnection(), pc))
                 throw new IllegalStateException("Restart self object not accepted");
 
             if (restoreGroundSight) pc.resumeGroundSight();
-            pc.onWorldMove(
-                    pc.getMapId(),
-                    pc.getX(),
-                    pc.getY());
+            clientMapReady = true;
+            pc.onWorldMove(oldMap, oldX, oldY);
 
             SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
             SC_Weather.send(pc, CWorld.getInstance().getWeather());
@@ -151,11 +135,13 @@ public final class CS_Restart {
             if (party != null) {
                 party.refreshPartyMemberStatus(pc);
             }
-
+            return true;
         } catch (Exception e) {
             e.printStackTrace();
+            return moved;
         } finally {
-            if (restoreGroundSight && (pc.groundSightEpoch() & 1) == 0) {
+            world.releaseVisiblePlayerFast(oldViewers);
+            if (moved && !clientMapReady) {
                 final CUserSocket client = pc.getNetConnection();
                 if (client != null && client.isConnected()) client.kick();
             }

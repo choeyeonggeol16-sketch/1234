@@ -1,0 +1,433 @@
+import java.io.DataInputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import l1j.server.Config;
+import l1j.server.DatabaseFactory;
+import l1j.server.server.Opcodes;
+import l1j.server.server.datatables.ClanBuffTable;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
+import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1V1Map;
+import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferPool;
+import l1j.server.server.model.network.core.connection.CIOServer;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.session.CSessionLifecycle;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.templates.L1Npc;
+
+/** Fresh Net.sql, real CIO owners and three encrypted loopback clients. */
+public final class TeleportTransitionRegression {
+    private static final int X = 33000, Y = 33000, HOME = 4, DESTINATION = 7, CLAN = 880777;
+    private final CWorld world = CWorld.getInstance();
+    private final CIOThreadCallback cio = CIOThreadCallback.getInstance();
+    private final CNPCServer npcs = CNPCServer.getInstance();
+    private final CioSyntheticPopulation population = new CioSyntheticPopulation(3);
+    private final TileOccupancy occupancy = TileOccupancy.getInstance();
+    private final HikariDataSource db;
+
+    private TeleportTransitionRegression(HikariDataSource db) { this.db = db; }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length != 1) throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL");
+        Config.CACHE_MAP_FILES = true;
+        Config.PC_RECOGNIZE_RANGE = 20;
+        Config.MAX_ONLINE_USERS = 16;
+        Config.AUTOSAVE_INTERVAL = Config.AUTOSAVE_INTERVAL_INVENTORY = 0;
+        var config = new HikariConfig();
+        config.setJdbcUrl(args[0]);
+        config.setUsername("root");
+        config.setMaximumPoolSize(5);
+        try (var db = new HikariDataSource(config)) {
+            var field = DatabaseFactory.class.getDeclaredField("DATABASE_POOL");
+            field.setAccessible(true);
+            field.set(null, db);
+            try { new TeleportTransitionRegression(db).run(); }
+            finally { field.set(null, null); }
+        }
+    }
+
+    private void run() throws Exception {
+        final var home = installMap(HOME);
+        final var destination = installMap(DESTINATION);
+        try (var con = db.getConnection(); var stmt = con.createStatement()) {
+            stmt.executeUpdate("DELETE FROM clan_bless_buff WHERE number=" + CLAN);
+            stmt.executeUpdate("INSERT INTO clan_bless_buff(number,buff_id,map_name,buff_map_list) VALUES("
+                    + CLAN + "," + CLAN + ",'test',' 7, invalid, 0 ')");
+        }
+        ClanBuffTable.reload();
+        check(ClanBuffTable.isClanBuffMap(CLAN, 0) && ClanBuffTable.isClanBuffMap(CLAN, DESTINATION)
+                && !ClanBuffTable.isClanBuffMap(CLAN, HOME), "parsed clan map index");
+        NpcSpeedData.do_load();
+        var clan = new L1Clan();
+        clan.setClanId(CLAN);
+        clan.setClanName("Teleport test");
+        clan.setEinhasadBlessBuff(CLAN);
+        world.storeClan(clan);
+        crowdedLanding(home, installMap(88));
+
+        var addr = new InetSocketAddress("127.0.0.1", 0);
+        var config = new CIOConfig(addr);
+        config.packetExecutorShardCount = 2;
+        config.usePreLoginTimeout = false;
+        CIOConfig.NETWORK_CLIENT_PERMISSION = 8;
+        int shards = cio.bindNetworkIngress(config);
+        var cache = CacheD.getInstance();
+        npcs.start();
+        try (var server = new CIOServer(addr, 16, shards, 16, new CIOBufferPool(32, 64, 32, 32, shards), cio, config);
+             var player = new Peer(server.localAddress()); var oldViewer = new Peer(server.localAddress());
+             var newViewer = new Peer(server.localAddress())) {
+            var pc = bind(server, player, 0, home, X, Y);
+            var old = bind(server, oldViewer, 1, home, X + 1, Y);
+            var next = bind(server, newViewer, 2, destination, X + 1, Y);
+            population.assertReady(server);
+            on(pc, () -> {
+                pc.setClanid(CLAN);
+                pc.resumeGroundSight();
+            });
+            await(() -> pc.getCreatureController().actor() == pc, "CIO character registration");
+            actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
+            player.close();
+            oldViewer.close();
+            newViewer.close();
+            server.close();
+            CSessionLifecycle.stopAccepting();
+            check(CSessionLifecycle.awaitDrained(7, TimeUnit.SECONDS) && cache.flushAll(5_000), "socket cleanup");
+            population.assertDrained(server);
+        } finally {
+            world.removeClan(clan);
+            npcs.shutdown();
+            CSessionLifecycle.stopAccepting();
+            boolean drained = cache.drainBeforeOwnerShutdown(5_000);
+            cio.shutdown();
+            check(cio.awaitTermination(5, TimeUnit.SECONDS) && drained && cache.shutdown(5_000), "runtime shutdown");
+        }
+        System.out.println("PASS teleport wire order, old/new viewers, same/cross-map occupancy, buff, followers and refusal");
+    }
+
+    private void crowdedLanding(L1Map home, L1Map destination) {
+        var occupants = new ArrayList<L1PcInstance>();
+        var mover = occupant(881000, home, X, Y);
+        try {
+            for (int x = X - 2; x <= X + 2; x++) {
+                for (int y = Y - 2; y <= Y + 2; y++) {
+                    occupants.add(occupant(881001 + occupants.size(), destination, x, y));
+                }
+            }
+            check(CCharacterTeleport.relocateForRestart(mover, X, Y, destination.getId()),
+                    "shared portal can still land when the nearest 25 tiles are full");
+            check(Math.max(Math.abs(mover.getX() - X), Math.abs(mover.getY() - Y)) == 3
+                    && occupancy.getOccupier(destination.getId(), mover.getX(), mover.getY()) == mover.getId(),
+                    "crowded portal claims the nearest available ring");
+        } finally {
+            occupants.forEach(world::removeObject);
+            world.removeObject(mover);
+        }
+    }
+
+    private L1PcInstance occupant(int id, L1Map map, int x, int y) {
+        var pc = new L1PcInstance();
+        pc.setId(id);
+        pc.setName("teleporttest" + id);
+        pc.setMap(map);
+        pc.setX(x);
+        pc.setY(y);
+        world.storeAndEnterWorld(pc);
+        return pc;
+    }
+
+    private void actionCases(L1PcInstance pc, L1PcInstance old, L1PcInstance next, Peer player,
+            Peer oldViewer, Peer newViewer, L1Map home, L1Map destination) throws Exception {
+        await(() -> old.knownsObject(pc), "original viewer knows player");
+        final var followerTemplate = new L1Npc();
+        followerTemplate.set_npcId(880770);
+        followerTemplate.set_name("follower fixture");
+        followerTemplate.set_hp(10);
+        final var follower = new L1NpcInstance(followerTemplate);
+        follower.setMaster(pc);
+        follower.setId(880770);
+        follower.setMap(home);
+        follower.setX(X + 2);
+        follower.setY(Y);
+        world.storeAndEnterWorld(follower);
+        pc.addPet(follower);
+        try {
+            Thread.sleep(75);
+            player.frames.clear();
+            oldViewer.frames.clear();
+            newViewer.frames.clear();
+            on(pc, () -> {
+                pc.TeleportToLocation(-1, Y, DESTINATION, 5, 169, false, false);
+                check(!pc.get_teleport() && pc.getMap() == home && pc.getEinhasadBlessper() == 0,
+                        "invalid bounds leave the player and blessing unchanged");
+                check(!pc.TeleportImmediately(X, Y, 32000), "missing terrain rejected");
+            });
+            player.expect(TeleportTransitionRegression::unlock, "unlock on invalid request");
+            player.absent(map(DESTINATION), "failed request never publishes destination");
+            check(old.knownsObject(pc) && follower.getMap() == home && occupancy.getOccupier(HOME, X, Y) == pc.getId(),
+                    "failed request preserves source occupancy, follower, and viewer");
+
+            final var members = world.getVisibleObjects(DESTINATION);
+            final var conflict = new L1NpcInstance(followerTemplate);
+            conflict.setId(pc.getId());
+            members.put(pc.getId(), conflict);
+            try {
+                on(pc, () -> check(!pc.TeleportImmediately(X, Y, DESTINATION, false),
+                        "destination registry refuses a conflicting identity"));
+                player.expect(TeleportTransitionRegression::unlock, "registry refusal unlock");
+                player.absent(map(DESTINATION), "registry refusal has no map reset");
+                check(occupancy.getOccupier(DESTINATION, X, Y) == 0
+                        && occupancy.getOccupier(HOME, X, Y) == pc.getId() && old.knownsObject(pc),
+                        "registry refusal rolls back the claimed landing and preserves source");
+            } finally {
+                members.remove(pc.getId(), conflict);
+            }
+
+            on(pc, () -> {
+                pc.TeleportToLocation(X + 1, Y, DESTINATION, 5, 169, false, true);
+                int epoch = pc.teleportTimerEpoch();
+                check(pc.get_teleport() && pc.getEinhasadBlessper() == 0, "admission leaves blessing unchanged");
+                pc.OnTeleport(pc.getSessionStamp(), epoch - 1);
+                pc.RejectTeleportRequest();
+                check(pc.get_teleport() && pc.teleportTimerEpoch() == epoch, "stale completion cannot clear the new one");
+            });
+            player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "start packet");
+            player.expect(map(DESTINATION), "map reset after successful relocation");
+            player.expect(TeleportTransitionRegression::unlock, "unlock after map reset");
+            await(() -> !pc.get_teleport() && follower.getMap() == destination, "player and pet finish relocation");
+            oldViewer.expect(p -> removed(p, pc.getId()), "old viewer receives departure");
+            await(() -> next.knownsObject(pc) && !old.knownsObject(pc), "destination viewer activation");
+            check(pc.getMap() == destination && pc.getEinhasadBlessper() == 5 && pc.getClanBuffMap() == DESTINATION,
+                    "destination blessing added once");
+            check(occupancy.getOccupier(DESTINATION, X + 1, Y) == next.getId()
+                    && occupancy.getOccupier(DESTINATION, pc.getX(), pc.getY()) == pc.getId()
+                    && occupancy.getOccupier(HOME, X, Y) == 0,
+                    "shared landing chooses free tile without disturbing another player");
+
+            on(pc, () -> check(pc.TeleportImmediately(X + 12, Y + 12, DESTINATION), "immediate same map"));
+            player.expect(map(DESTINATION), "same-map client reset");
+            player.expect(TeleportTransitionRegression::unlock, "immediate completion unlock");
+            check(pc.getEinhasadBlessper() == 5, "repeat teleport cannot stack clan blessing");
+
+            on(pc, () -> {
+                pc.TeleportToLocation(X, Y, HOME, 0, 169, false, false);
+                final int obsolete = pc.teleportTimerEpoch();
+                check(pc.TeleportImmediately(pc.getX(), pc.getY(), DESTINATION, false), "forced move supersedes timer");
+                pc.OnTeleport(pc.getSessionStamp(), obsolete);
+                check(!pc.get_teleport() && occupancy.getOccupier(DESTINATION, pc.getX(), pc.getY()) == pc.getId(),
+                        "same-tile force keeps occupancy and invalidates the original deadline");
+            });
+            player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "superseded move start");
+            player.expect(map(DESTINATION), "forced move reset");
+            player.expect(TeleportTransitionRegression::unlock, "forced move unlock");
+            player.absent(map(HOME), "superseded destination is never published");
+
+            final int retiredId = 99;
+            var retired = installMap(retiredId);
+            on(pc, () -> {
+                pc.TeleportToLocation(X, Y, retired.getId(), 0, 169, false, false);
+                L1WorldMap.getInstance().removeMap(retiredId);
+                try { installMap(retiredId); }
+                catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            });
+            player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "stale attempt start");
+            player.expect(TeleportTransitionRegression::unlock, "stale terrain rejection unlock");
+            player.absent(map(retiredId), "recycled numeric map is not accepted");
+            check(pc.getMap() == destination && pc.getEinhasadBlessper() == 5,
+                    "recycled map keeps location and buff");
+
+            var zones = new CInstantZoneManager<String>(1);
+            var closing = zones.tryOpen(HOME, -1, 91, 91);
+            check(closing != null, "fixture clone admission");
+            closing.bind("test room");
+            on(pc, () -> {
+                pc.TeleportToLocation(X, Y, closing.mapId(), 0, 169, false, false);
+                closing.close(() -> {});
+            });
+            player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "closing lease attempt start");
+            player.expect(TeleportTransitionRegression::unlock, "closing lease rejection unlock");
+            player.absent(map(HOME), "closed lease emits no base map reset");
+
+            on(pc, () -> {
+                pc.TeleportToLocation(X, Y, HOME, 0, 169, false, false);
+                pc.setDead(true);
+            });
+            player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "death race attempt start");
+            player.expect(TeleportTransitionRegression::unlock, "death race releases pending move");
+            player.absent(map(HOME), "delayed move cannot relocate the corpse");
+            on(pc, () -> pc.setDead(false));
+
+            var activeRoom = zones.tryOpen(HOME, -1, 92, 92);
+            check(activeRoom != null, "next room remains usable");
+            activeRoom.bind("active room");
+            try {
+                on(pc, () -> check(pc.TeleportImmediately(X, Y, activeRoom.mapId(), false), "live instance admission"));
+                player.expect(map(HOME), "instance base map reset");
+                player.expect(TeleportTransitionRegression::unlock, "instance entry unlock");
+                await(() -> pc.getMap() == activeRoom.map() && follower.getMap() == activeRoom.map(),
+                        "player and follower share the exact live instance");
+            } finally {
+                activeRoom.close(() -> {});
+            }
+
+            world.removeObject(follower);
+            check(!CCharacterTeleport.TeleportNpc(follower, X, Y, home, 6) && follower.getHeading() != 6,
+                    "retired NPC cannot change heading or enter another map");
+            on(pc, () -> check(pc.TeleportImmediately(X, Y, HOME), "return home"));
+            player.expect(map(HOME), "origin map reset");
+            player.expect(TeleportTransitionRegression::unlock, "return unlock");
+            check(pc.getMap() == home && pc.getEinhasadBlessper() == 0 && pc.getClanBuffMap() == -1
+                    && (pc.groundSightEpoch() & 1) == 1, "return clears buff and restores ground sight");
+        } finally {
+            pc.removePet(follower);
+            world.removeObject(follower);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static L1Map installMap(int id) throws ReflectiveOperationException {
+        var field = L1WorldMap.class.getDeclaredField("_maps");
+        field.setAccessible(true);
+        var maps = (Map<Integer, L1Map>) field.get(L1WorldMap.getInstance());
+        var tiles = new byte[80][80];
+        for (byte[] row : tiles) Arrays.fill(row, (byte) 3);
+        var map = new L1V1Map(id, tiles, X - 20, Y - 20,
+                false, true, true, true, true, true, true, true, true, true, true, false);
+        maps.put(id, map);
+        return map;
+    }
+
+    private L1PcInstance bind(CIOServer server, Peer peer, int seat, L1Map map, int x, int y) throws Exception {
+        final var field = CIOServer.class.getDeclaredField("sockets");
+        field.setAccessible(true);
+        final var endpoint = Class.forName("l1j.server.server.model.network.core.connection.CIOSocket")
+                .getDeclaredMethod("transportAddress");
+        endpoint.setAccessible(true);
+        CUserSocket match = null;
+        synchronized (server) {
+            for (Object candidate : (Set<?>) field.get(server)) {
+                var address = (InetSocketAddress) endpoint.invoke(candidate);
+                if (address.getPort() == peer.socket.getLocalPort()) match = (CUserSocket) candidate;
+            }
+        }
+        final CUserSocket socket = match;
+        check(socket != null && socket.getActiveChar() == null && socket.isConnected(), "fixture transport publication");
+        final var bound = new CompletableFuture<L1PcInstance>();
+        cio.completeOnShard(socket.affinityShard(), () -> {
+            var pc = population.bind(socket, seat);
+            pc.setMap(map);
+            pc.setX(x);
+            pc.setY(y);
+            world.addVisibleObject(pc);
+            cio.registerPc(pc);
+            bound.complete(pc);
+        }, failure -> { if (failure != null) bound.completeExceptionally(failure); });
+        return bound.get(5, TimeUnit.SECONDS);
+    }
+
+    private void on(L1PcInstance pc, Runnable action) throws Exception {
+        final var done = new CompletableFuture<Void>();
+        cio.completeSession(pc.getNetConnection(), action, failure -> {
+            if (failure == null) done.complete(null);
+            else done.completeExceptionally(failure);
+        });
+        done.get(5, TimeUnit.SECONDS);
+    }
+
+    private static int opcode(byte[] body) { return body[0] & 255; }
+    private static boolean unlock(byte[] body) { return opcode(body) == Opcodes.S_PARALYSE && body.length > 1 && body[1] == 7; }
+    private static boolean removed(byte[] body, int id) {
+        return opcode(body) == Opcodes.S_REMOVE_OBJECT && body.length >= 5
+                && ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN).getInt(1) == id;
+    }
+    private static Predicate<byte[]> map(int id) {
+        byte[] expected = SC_MAP_ID.encodeFields(id, false);
+        return bytes -> Arrays.equals(expected, bytes);
+    }
+    private static void await(BooleanSupplier condition, String description) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) Thread.sleep(5);
+        check(condition.getAsBoolean(), description);
+    }
+
+    private static void check(boolean condition, String description) {
+        if (!condition) throw new AssertionError(description);
+    }
+
+    private static final class Peer implements AutoCloseable {
+        final Socket socket = new Socket();
+        final LinkedBlockingQueue<byte[]> frames = new LinkedBlockingQueue<>();
+        final DataInputStream input;
+
+        Peer(InetSocketAddress addr) throws Exception {
+            socket.connect(addr, 4_000);
+            socket.setSoTimeout(4_000);
+            input = new DataInputStream(socket.getInputStream());
+            check(Arrays.equals(Opcodes.S_KEYBYTES, read()), "cipher handshake");
+            socket.setSoTimeout(0);
+            Thread.startVirtualThread(() -> {
+                var codec = new SelectorTransportTest.ScalarClient(Opcodes.getSeed());
+                try {
+                    while (!socket.isClosed()) frames.add(codec.fromServer(read()));
+                } catch (IOException e) {
+                    if (!socket.isClosed() && !(e instanceof EOFException)) throw new IllegalStateException(e);
+                }
+            });
+        }
+
+        private byte[] read() throws IOException {
+            int length = (input.readUnsignedByte() | input.readUnsignedByte() << 8) - 2;
+            if (length <= 0) throw new IOException("invalid frame");
+            byte[] frame = input.readNBytes(length);
+            if (frame.length != length) throw new EOFException("truncated frame");
+            return frame;
+        }
+
+        void expect(Predicate<byte[]> predicate, String label) throws InterruptedException {
+            check(find(predicate, 3500), label);
+        }
+
+        void absent(Predicate<byte[]> predicate, String label) throws InterruptedException {
+            check(!find(predicate, 250), label);
+        }
+
+        private boolean find(Predicate<byte[]> predicate, int ms) throws InterruptedException {
+            long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms);
+            for (long left; (left = until - System.nanoTime()) > 0;) {
+                byte[] frame = frames.poll(left, TimeUnit.NANOSECONDS);
+                if (frame == null) return false;
+                if (predicate.test(frame)) return true;
+            }
+            return false;
+        }
+
+        @Override public void close() throws IOException { socket.close(); }
+    }
+}

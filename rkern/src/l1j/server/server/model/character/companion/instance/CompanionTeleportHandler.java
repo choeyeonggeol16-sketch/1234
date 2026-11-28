@@ -1,83 +1,55 @@
 package l1j.server.server.model.character.companion.instance;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.world.instance.shared.EffectTriggerInstance;
 import l1j.server.server.shared.geometry.GamePoint;
 
 public final class CompanionTeleportHandler {
 	
-	public static boolean on_teleported(L1PcInstance owner, int next_x, int next_y, int map_id) {
-	    final L1CompanionInstance companion = owner.get_companion();
-	    if (companion == null) {
-	        return false;
-	    }
+    public static void TeleportCompanion(L1PcInstance owner, L1CompanionInstance companion,
+            int x, int y, L1Map map) {
+        if (owner.get_companion() != companion || owner.getMap() != map) return;
+        final CWorld world = CWorld.getInstance();
+        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(companion);
+        companion.set_is_teleporting(true);
+        try {
+            final ArrayList<EffectTriggerInstance> triggers = companion.get_triggers();
+            final GamePoint point = GamePoint.newInstance(x, y, 2, (short) map.getId());
+            if (!CCharacterTeleport.TeleportNpc(companion, point.x, point.y, map, owner.getHeading())) return;
+            hideCompanionFromViewer(owner, companion, triggers);
+            for (L1PcInstance viewer : oldViewers) {
+                if (viewer != owner) hideCompanionFromViewer(viewer, companion, triggers);
+            }
 
-	    final short mid = owner.getMapId();
-	    final L1Map map = owner.getMap();
+            final int landingX = companion.getX(), landingY = companion.getY();
+            if (triggers != null) {
+                // The trigger list is a snapshot. Detached triggers stay hidden.
+                triggers.removeIf(trigger -> trigger == null
+                        || !world.relocateVisibleObject(trigger, landingX, landingY, map));
+            }
 
-	    if (owner.isGhost() || !map.isTakePets() || mid == 5153 || mid == 5140 || mid == 781 || mid == 782) {
-	        owner.remove_companion();
-	        return false;
-	    }
-
-	    companion.set_is_teleporting(true);
-	    try {
-	        final ArrayList<EffectTriggerInstance> triggers = companion.get_triggers();
-
-	        /*
-	         * OLD VIEW
-	         * 기존 위치에서 보고 있던 플레이어들에게 companion / trigger 제거.
-	         */
-	        final ArrayList<L1PcInstance> oldViewers =
-	                CWorld.getInstance().getVisiblePlayer(companion);
-
-	        /*
-	         * 실제 companion 좌표 이동
-	         */
-	        final GamePoint pt = GamePoint.newInstance(next_x, next_y, 2, mid);
-
-	        final CWorld world = CWorld.getInstance();
-	        if (!world.relocateVisibleObject(companion, pt.x, pt.y, map)) return false;
-
-	        hideCompanionFromViewer(owner, companion, triggers);
-
-	        for (L1PcInstance viewer : oldViewers) {
-	            if (viewer == null || viewer == owner) {
-	                continue;
-	            }
-	            hideCompanionFromViewer(viewer, companion, triggers);
-	        }
-
-	        if (triggers != null) {
-	            // This list is a snapshot. Detached triggers must stay hidden.
-	            triggers.removeIf(trigger -> trigger == null
-	                    || !world.relocateVisibleObject(trigger, pt.x, pt.y, map));
-	        }
-
-	        /*
-	         * NEW VIEW
-	         * 새 위치에서 보이는 플레이어들에게 companion / trigger 즉시 생성.
-	         */
-	        showCompanionToViewer(owner, companion, triggers);
-
-	        for (L1PcInstance viewer : CWorld.getInstance().getVisiblePlayerFast(companion)) {
-	            if (viewer == null || viewer == owner) {
-	                continue;
-	            }
-	            showCompanionToViewer(viewer, companion, triggers);
-	        }
-
-	    } finally {
-	        companion.set_is_teleporting(false);
-	    }
-
-	    return false;
-	}
+            companion.onPerceive(owner);
+            showCompanionToViewer(owner, companion, triggers);
+            final List<L1PcInstance> viewers = world.borrowVisiblePlayerFast(companion);
+            try {
+                for (L1PcInstance viewer : viewers) {
+                    if (viewer != owner) showCompanionToViewer(viewer, companion, triggers);
+                }
+            } finally {
+                world.releaseVisiblePlayerFast(viewers);
+            }
+        } finally {
+            companion.set_is_teleporting(false);
+            world.releaseVisiblePlayerFast(oldViewers);
+        }
+    }
 
 	private static void hideCompanionFromViewer(
 	        L1PcInstance viewer,

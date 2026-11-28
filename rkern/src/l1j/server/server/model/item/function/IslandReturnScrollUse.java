@@ -28,7 +28,7 @@ final class IslandReturnScrollUse {
             final int tebeX = 32769 + CommonUtil.random(-5, 5);
             final int tebeY = 32832 + CommonUtil.random(-5, 5);
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-				pc.start_teleport(tebeX, tebeY, 782, pc.getHeading(), 169, true, pc.getAutoHunt());
+				pc.TeleportToLocation(tebeX, tebeY, 782, pc.getHeading(), 169, true, pc.getAutoHunt());
 				SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\aA[알림]: \\aG[주의] 강력한 힘을 가지고 있는 몬스터가 있습니다.");
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
 			});
@@ -42,9 +42,8 @@ final class IslandReturnScrollUse {
 			// if (pc.getMap().isEscapable() || pc.isGm()) {
 			// int[]
 			loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_claudia);
-			// L1Teleport.teleport(pc, loc[0], loc[1], (short) loc[2],
 			// pc.getHeading(), true);
-			pc.start_teleport(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, pc.getAutoHunt());
+			pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, pc.getAutoHunt());
 			// }
 		}
 		break;
@@ -72,7 +71,7 @@ final class IslandReturnScrollUse {
 			L1Location base = new L1Location(x[type], y[type], 1710);
 			L1Location random = L1Location.randomLocation(base, 0, 3, true);
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () ->
-				pc.start_teleport(random.getX(), random.getY(), random.getMapId(),
+				pc.TeleportToLocation(random.getX(), random.getY(), random.getMapId(),
 					pc.getHeading(), 169, true, pc.getAutoHunt()));
 		}
 		break;
@@ -100,7 +99,7 @@ final class IslandReturnScrollUse {
 			L1Location basea = new L1Location(xa[typea], ya[typea], 441);
 			L1Location randoma = L1Location.randomLocation(basea, 0, 3, true);
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () ->
-				pc.start_teleport(randoma.getX(), randoma.getY(), randoma.getMapId(),
+				pc.TeleportToLocation(randoma.getX(), randoma.getY(), randoma.getMapId(),
 					pc.getHeading(), 169, true, pc.getAutoHunt()));
 			break;
 
@@ -127,7 +126,7 @@ final class IslandReturnScrollUse {
 			L1Location base = new L1Location(x[type], y[type], 440);
 			L1Location random = L1Location.randomLocation(base, 0, 3, true);
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () ->
-				pc.start_teleport(random.getX(), random.getY(), random.getMapId(),
+				pc.TeleportToLocation(random.getX(), random.getY(), random.getMapId(),
 					pc.getHeading(), 169, true, pc.getAutoHunt()));
 		}
 		break;
@@ -160,14 +159,14 @@ final class IslandReturnScrollUse {
 			L1Location base = new L1Location(x[type], y[type], 4);
 			L1Location random = L1Location.randomLocation(base, 0, 3, true);
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () ->
-				pc.start_teleport(random.getX(), random.getY(), random.getMapId(),
+				pc.TeleportToLocation(random.getX(), random.getY(), random.getMapId(),
 					pc.getHeading(), 169, true, pc.getAutoHunt()));
 		}
 		break;
 
 		case 240100:// 저주해진 텔레포트 스크롤(오리지날 아이템)
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-				pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, pc.getAutoHunt());
+				pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, pc.getAutoHunt());
 				pc.cancelAbsoluteBarrier(); // 아브소르트바리아의 해제
 			});
 			break;

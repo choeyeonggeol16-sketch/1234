@@ -49,7 +49,7 @@ public final class CS_CallPlayer {
                         2,
                         false);
 
-        pc.start_teleport(
+        pc.TeleportToLocation(
                 loc.getX(),
                 loc.getY(),
                 target.getMapId(),

@@ -79,7 +79,7 @@ final class ClanInnReturnScrollUse {
 			if (loc == null || loc.length < 3) return;
 			final int returnX = loc[0], returnY = loc[1], returnMap = loc[2];
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-				pc.start_teleport(returnX, returnY, returnMap,
+				pc.TeleportToLocation(returnX, returnY, returnMap,
 					clanOwnedReturn ? pc.getHeading() : 5, 169, true, pc.getAutoHunt());
 				if (!clanOwnedReturn) {
 					SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
@@ -101,7 +101,7 @@ final class ClanInnReturnScrollUse {
 			if (pc.getMapId() == 13005) {
 				pc.setCurrentHp(pc.getMaxHp() / 5);
 				pc.setCurrentMp(pc.getMaxMp() / 5);
-				pc.start_teleport(33431, 32798, 4, 5, 169, true, pc.getAutoHunt()); 
+				pc.TeleportToLocation(33431, 32798, 4, 5, 169, true, pc.getAutoHunt());
 
 			}	
 			InnRoom.input(l1iteminstance, pc);

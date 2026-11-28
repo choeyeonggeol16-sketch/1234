@@ -133,7 +133,7 @@ public class DungeonRandom {
 			int newX = newDungeonRandom._newX[rnd];
 			int newY = newDungeonRandom._newY[rnd];
 			int heading = newDungeonRandom._heading;
-			pc.start_teleport(newX, newY, newMap, heading, 169, false, false);
+			pc.TeleportToLocation(newX, newY, newMap, heading, 169, false, false);
 			return true;
 		}
 		return false;

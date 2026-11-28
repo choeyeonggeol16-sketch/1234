@@ -112,7 +112,7 @@ public final class Hadin implements Runnable {
                     final L1PcInstance pc = members.next();
                     final boolean inside = ownsPlayer(pc) && pc.getMap() == zone.map();
                     if (inside && pc.getParty() == _pARTy && _pARTy.getNumOfMembers() >= 5) continue;
-                    if (inside) pc.start_teleport(32574, 32942, 0, 5, 169, true, false);
+                    if (inside) pc.TeleportToLocation(32574, 32942, 0, 5, 169, true, false);
                     else if (pc.getParty() == _pARTy) _pARTy.leaveMember(pc);
                     members.remove();
                 }
@@ -156,8 +156,7 @@ public final class Hadin implements Runnable {
 					for(L1PcInstance pc : list2){
 						if(pc.getMap() != zone.map() || pc.getParty() != _pARTy)
 							continue;
-//						L1Teleport.teleport(pc, 32665, 32793, _map, 3, true);
-						pc.start_teleport(32665, 32793, _map, 5, 169, true, false);
+						pc.TeleportToLocation(32665, 32793, _map, 5, 169, true, false);
 					}
 					HT = new HadinTrap(zone);
 					Sleep(5000);
@@ -630,7 +629,7 @@ public final class Hadin implements Runnable {
             if (Thread.currentThread().isInterrupted()) return;
             if (ownsPlayer(pc) && pc.getParty() == _pARTy && pc.getMap() == entranceMap) {
                 list2.add(pc);
-                pc.start_teleport(32726, 32724, _map, pc.getHeading(), 169, true, false);
+                pc.TeleportToLocation(32726, 32724, _map, pc.getHeading(), 169, true, false);
             }
         }
     }
@@ -724,7 +723,7 @@ public final class Hadin implements Runnable {
         for (L1PcInstance pc : list2) {
             if (!ownsPlayer(pc) || pc.getMap() != zone.map()) continue;
             try {
-                pc.start_teleport(32572, 32944, 0, 3, 169, true, false);
+                pc.TeleportToLocation(32572, 32944, 0, 3, 169, true, false);
             } catch (RuntimeException failure) {
                 LOG.log(Level.WARNING, "Hadin player return failed for map " + _map, failure);
             }

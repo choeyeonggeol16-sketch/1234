@@ -87,7 +87,7 @@ final class NpcRegionalHtmlCommands {
         } else if (templateId == 454512) {
 
             if (s.equalsIgnoreCase("a")) {
-                pc.start_teleport(32734, 32859, 13005, 5, 169, true, false);
+                pc.TeleportToLocation(32734, 32859, 13005, 5, 169, true, false);
                 htmlid = "";
             }
 
@@ -95,7 +95,7 @@ final class NpcRegionalHtmlCommands {
             if (s.equalsIgnoreCase("a")) {
                 pc.setCurrentHp(pc.getMaxHp() / 5);
                 pc.setCurrentMp(pc.getMaxMp() / 5);
-                pc.start_teleport(33431, 32798, 4, 5, 169, true, false);
+                pc.TeleportToLocation(33431, 32798, 4, 5, 169, true, false);
                 htmlid = "";
             }
 
@@ -264,21 +264,18 @@ final class NpcRegionalHtmlCommands {
                 htmlid = "kamyla25";
             } else if (s.equalsIgnoreCase("b")) { // 카 미라(흐랑코의 미궁)
                 if (pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA) == 1) {
-                    // L1Teleport.teleport(pc, 32679, 32742, (short) 482, 5,
                     // true);
-                    pc.start_teleport(32679, 32742, 482, 5, 169, true, false);
+                    pc.TeleportToLocation(32679, 32742, 482, 5, 169, true, false);
                 }
             } else if (s.equalsIgnoreCase("d")) { // 카 미라(디에고가 닫힌 뇌)
                 if (pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA) == 3) {
-                    // L1Teleport.teleport(pc, 32736, 32800, (short) 483, 5,
                     // true);
-                    pc.start_teleport(32736, 32800, 483, 5, 169, true, false);
+                    pc.TeleportToLocation(32736, 32800, 483, 5, 169, true, false);
                 }
             } else if (s.equalsIgnoreCase("f")) { // 카 미라(호세 지하소굴)
                 if (pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA) == 4) {
-                    // L1Teleport.teleport(pc, 32746, 32807, (short) 484, 5,
                     // true);
-                    pc.start_teleport(32746, 32807, 484, 5, 169, true, false);
+                    pc.TeleportToLocation(32746, 32807, 484, 5, 169, true, false);
                 }
             }
         } else if (templateId == 71089) {
@@ -404,9 +401,8 @@ final class NpcRegionalHtmlCommands {
         } else if (templateId == 200016) {
             if (s.equalsIgnoreCase("B")) {
                 if (pc.getInventory().DeleteItemInInventory(210081, 1)) {
-                    // L1Teleport.teleport(pc, 32618, 32736, (short) 4, 4,
                     // true);
-                    pc.start_teleport(32618, 32736, 4, 5, 169, true, false);
+                    pc.TeleportToLocation(32618, 32736, 4, 5, 169, true, false);
                 } else {
                     htmlid = "joegolem20";
                 }

@@ -80,7 +80,7 @@ public final class CNpcSpecialAction {
                     && !pc.isDead()
                     && npc.getLocation().getTileLineDistance(pc.getLocation()) <= 2) {
                 final L1Location loc = pc.getLocation().randomLocation(30, true);
-                pc.start_teleport(loc.getX(), loc.getY(), (short) loc.getMapId(),
+                pc.TeleportToLocation(loc.getX(), loc.getY(), (short) loc.getMapId(),
                         pc.getHeading(), 169, true, pc.getAutoHunt());
             }
         }
@@ -92,10 +92,10 @@ public final class CNpcSpecialAction {
                     && !pc.isDead()
                     && npc.getLocation().getTileLineDistance(pc.getLocation()) <= 2) {
                 final int chance = GameRandom.nextInt(100) + 1;
-                if (chance < 40) pc.start_teleport(33445, 33130, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
-                else if (chance < 60) pc.start_teleport(33428, 33244, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
-                else if (chance < 70) pc.start_teleport(33474, 33165, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
-                else if (chance < 80) pc.start_teleport(33495, 33197, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
+                if (chance < 40) pc.TeleportToLocation(33445, 33130, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
+                else if (chance < 60) pc.TeleportToLocation(33428, 33244, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
+                else if (chance < 70) pc.TeleportToLocation(33474, 33165, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
+                else if (chance < 80) pc.TeleportToLocation(33495, 33197, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
             }
         }
     }

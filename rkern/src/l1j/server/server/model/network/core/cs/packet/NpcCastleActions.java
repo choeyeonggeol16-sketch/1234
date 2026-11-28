@@ -302,7 +302,7 @@ final class NpcCastleActions {
 	            continue;
 	        }
 
-	        pc.start_teleport(
+	        pc.TeleportToLocation(
 	                loc[0],
 	                loc[1],
 	                loc[2],
@@ -645,7 +645,7 @@ final class NpcCastleActions {
 					 * L1CastleLocation.KENT_CASTLE_ID : 0; if(castleId == 0){ pc.sendPackets(new
 					 * SC_SystemMessage("공성: 가입 실패 (가입 시간 지남)" )); return htmlid; }
 					 * 
-					 * pc.setRedKnightClanId(castleId); pc.start_teleport(pc.getX(), pc.getY(),
+					 * pc.setRedKnightClanId(castleId); pc.TeleportToLocation(pc.getX(), pc.getY(),
 					 * pc.getMapId(), pc.getHeading(), 169, false, false); pc.sendPackets(new
 					 * SC_ServerMessage(3764)); // 공성: 붉은 기사단 가입 성공 } else pc.sendPackets(new
 					 * SC_ServerMessage(3765)); // 공성: 가입 실패 (가입 상태)
@@ -659,7 +659,7 @@ final class NpcCastleActions {
 
 					pc.setRedKnightClanId(0);
 					SC_SystemMessage.send(pc, "붉은 기사단을 탈퇴하였습니다.");
-					pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
+					pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
 					return htmlid;
 				}
 

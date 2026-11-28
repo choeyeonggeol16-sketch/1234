@@ -847,8 +847,7 @@ public class OrimController extends Thread {
 	private void EndTelePort() {
 		checkMember();
 		for (L1PcInstance c : getPlayMemberArray())
-//			L1Teleport.teleport(c, 32596, 32916, (short)0, 5, true);
-		c.start_teleport(32596, 32916, 0, 5, 169, true, false);
+		c.TeleportToLocation(32596, 32916, 0, 5, 169, true, false);
 	}
 
 	private void Effect(int i) {

@@ -14,7 +14,7 @@ import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.item.teleport.L1Teleport;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -83,11 +83,11 @@ final class CallAdvanceItemEffect {
                         int ty = member.getY();
                         if (!pc.getInventory().tryConsumeCombatReagent(41246, 200)) return false;
                         if (!pc.glanceCheck(tx, ty) || !member.glanceCheck(pc.getX(), pc.getY())) {
-                            L1Location loc = L1Teleport.getInstance().소환텔레포트(pc, 1);
-                            member.어드밴스(loc.getX(), loc.getY(), loc.getMapId(), member.getHeading(), 169, false, true);
+                            L1Location loc = CCharacterTeleport.summonPosition(pc, 1);
+                            member.TeleportToLocation(loc.getX(), loc.getY(), loc.getMapId(), member.getHeading(), 169, false, true);
                         } else {
-                            L1Location loc = L1Teleport.getInstance().소환텔레포트(pc, -1);
-                            member.어드밴스(loc.getX(), loc.getY(), loc.getMapId(), member.getHeading(), 169, false, true);
+                            L1Location loc = CCharacterTeleport.summonPosition(pc, -1);
+                            member.TeleportToLocation(loc.getX(), loc.getY(), loc.getMapId(), member.getHeading(), 169, false, true);
                         }
                         SC_SystemMessage.send(member, "\\aH군주가 당신을 소환하였습니다.");
                         SC_SkillSound.send(member, member.getId(), 12261);

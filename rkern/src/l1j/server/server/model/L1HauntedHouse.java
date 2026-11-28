@@ -227,8 +227,7 @@ for (L1PcInstance player : getMembersArray()) {
 					sendGameNotice(shared,pc);
 					pc.getInventory().CreateOrAddItem(40308, 1000); // 1000 아데나 지급
 
-//					L1Teleport.teleport(pc, 32624, 32813, (short) 4, 5, true);
-					pc.start_teleport(32624, 32813, 4, pc.getHeading(), 169, true, false);
+					pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
 				}
 				removeMember(pc);
 
@@ -261,8 +260,7 @@ for (L1PcInstance player : getMembersArray()) {
 
 		for (L1PcInstance pc : CWorld.getInstance().getAllPlayers3()) {
 			if (pc.getMapId() == 5140 && !isMember(pc)) {
-//				L1Teleport.teleport(pc, 32624, 32813, (short) 4, 5, true);
-				pc.start_teleport(32624, 32813, 4, pc.getHeading(), 169, true, false);
+				pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
 			}
 		}
 	}
@@ -398,8 +396,7 @@ for (L1PcInstance player : getMembersArray()) {
 	private void kickAllPlayers() {
 		for (L1PcInstance pc : getMembersArray()) {
 			if (pc.getMapId() == 5140) {
-//				L1Teleport.teleport(pc, 32624, 32813, (short) 4, 5, true);
-				pc.start_teleport(32624, 32813, 4, pc.getHeading(), 169, true, false);
+				pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
 			}
 		}
 

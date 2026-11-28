@@ -175,7 +175,7 @@ public final class CS_Craft {
                 after.install(clan);
                 if (buffCheck == 2) {
                     SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-                    pc.start_teleport(buff.teleportX, buff.teleportY, (short) buff.teleportM,
+                    pc.TeleportToLocation(buff.teleportX, buff.teleportY, (short) buff.teleportM,
                             pc.getHeading(), 169, true, false);
                 } else l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff.send(pc, pc);
             });

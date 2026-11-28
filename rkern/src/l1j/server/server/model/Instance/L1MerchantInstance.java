@@ -172,7 +172,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				break;*/
 			case 7320101: 
 				SC_SystemMessage.send(player, "\\fY항상 좋은 서버를 위해 최선을 다하겠습니다.");
-				player.start_teleport(33439, 32812, 4, player.getHeading(), 169, true, false);
+				player.TeleportToLocation(33439, 32812, 4, player.getHeading(), 169, true, false);
 		//		player.setGmInvis(false);
 		//		SC_Invis.send(player, player.getId(), 0);
 		//		Broadcaster.broadcastPacket(player, new S_OtherCharPacks(player));
@@ -181,7 +181,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				break;
 			case 75854:
 				SC_SystemMessage.send(player, "\\fY기란성은 그리 쉽사리 함락하기 힘들다네.");
-				player.start_teleport(33614, 32763, 4, player.getHeading(), 169, true, false);
+				player.TeleportToLocation(33614, 32763, 4, player.getHeading(), 169, true, false);
 				break;
 			case 82700:
 				if(player.getInventory().HaveItemByClassId(131300)) { 
@@ -193,13 +193,13 @@ public class L1MerchantInstance extends L1NpcInstance {
 				break;
 			case 9320101:
 //				if(Config.무기고급인첸트 == Config.맥스인첸1차) {
-//					player.start_teleport(Config.맵1번x좌표, Config.맵1번y좌표, Config.맵1번map좌표, player.getHeading(), 169, true, false);
+//					player.TeleportToLocation(Config.맵1번x좌표, Config.맵1번y좌표, Config.맵1번map좌표, player.getHeading(), 169, true, false);
 //				} else if(Config.무기고급인첸트 == Config.맥스인첸2차) {
-//					player.start_teleport(Config.맵2번x좌표, Config.맵2번y좌표, Config.맵2번map좌표, player.getHeading(), 169, true, false);
+//					player.TeleportToLocation(Config.맵2번x좌표, Config.맵2번y좌표, Config.맵2번map좌표, player.getHeading(), 169, true, false);
 //				} else if(Config.무기고급인첸트 == Config.맥스인첸3차) {
-//					player.start_teleport(Config.맵3번x좌표, Config.맵3번y좌표, Config.맵3번map좌표, player.getHeading(), 169, true, false);
+//					player.TeleportToLocation(Config.맵3번x좌표, Config.맵3번y좌표, Config.맵3번map좌표, player.getHeading(), 169, true, false);
 //				}
-				player.start_teleport(32738, 32872, 2236, player.getHeading(), 169, true, false);
+				player.TeleportToLocation(32738, 32872, 2236, player.getHeading(), 169, true, false);
 				SC_SystemMessage.send(player, "\\fY후원샵으로 이동 합니다.");
 				player.setGmInvis(true);
 				SC_Invis.send(player, player.getId(), 1);
@@ -213,24 +213,24 @@ public class L1MerchantInstance extends L1NpcInstance {
 
 			case 505011:
 				SC_SystemMessage.send(player, "\\fY기란마을로 이동하였습니다.");
-				player.start_teleport(33437, 32806, 4, player.getHeading(), 169, true, false);
+				player.TeleportToLocation(33437, 32806, 4, player.getHeading(), 169, true, false);
 				break;
 			case 778877: // 기란 비밀던전
 
 				SC_SystemMessage.send(player, "\\fY기란감옥 비밀던전으로 입장합니다.");
-				player.start_teleport(32735, 32842, 481, player.getHeading(), 169, true, false);
+				player.TeleportToLocation(32735, 32842, 481, player.getHeading(), 169, true, false);
 
 				break;
 			case 778888: // 기란 비밀던전
 
 				SC_SystemMessage.send(player, "\\fY지배결계 비밀던전으로 입장합니다.");
-				player.start_teleport(32544, 32873, 12257, player.getHeading(), 169, true, false);
+				player.TeleportToLocation(32544, 32873, 12257, player.getHeading(), 169, true, false);
 
 				break;
 			case 778899: // 기란 비밀던전
 
 				SC_SystemMessage.send(player, "\\fY지배정상 비밀던전으로 입장합니다.");
-				player.start_teleport(32736, 32799, 41, player.getHeading(), 169, true, false);
+				player.TeleportToLocation(32736, 32799, 41, player.getHeading(), 169, true, false);
 
 				break;
 
@@ -248,7 +248,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 					htmlid = "tel_lala2";
 				} else if (player.getLevel() >= 54 && player.getLevel() <= 55) {
 					SC_SystemMessage.send(player, "게렝에게 군터의 추천서를 주고 버프를 받으세요.");
-					player.start_teleport(32586, 32954, 0, player.getHeading(), 169, true, false);
+					player.TeleportToLocation(32586, 32954, 0, player.getHeading(), 169, true, false);
 					htmlid = "tel_lala2";
 				}
 				break;

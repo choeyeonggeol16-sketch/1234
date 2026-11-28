@@ -45,8 +45,7 @@ class OrimFight extends Thread {
 				L1SpawnUtil.spawn5(32676, 32796, (short)9101, 4, 91243, 1, false);
 				L1SpawnUtil.spawn5(32676, 32796, (short)9101, 4, 91235, 1, false);
 
-//				L1Teleport.teleport(summonChar, 32673, 32801, (short)9101, 2, true);
-				summonChar.start_teleport(32673, 32801, 9101, 2, 169, true, false);
+				summonChar.TeleportToLocation(32673, 32801, 9101, 2, 169, true, false);
 				break;
 			case 1:
 				for (int i = 0; i < 3; i++) {
@@ -56,8 +55,7 @@ class OrimFight extends Thread {
 				L1SpawnUtil.spawn5(32739, 32857, (short)9101, 4, 91243, 1, false);
 				L1SpawnUtil.spawn5(32739, 32857, (short)9101, 4, 91235, 1, false);
 
-//				L1Teleport.teleport(summonChar, 32735, 32862, (short)9101, 2, true);
-				summonChar.start_teleport(32735, 32862, 9101, 2, 169, true, false);
+				summonChar.TeleportToLocation(32735, 32862, 9101, 2, 169, true, false);
 				break;
 			case 2:
 				for (int i = 0; i < 3; i++) {
@@ -67,8 +65,7 @@ class OrimFight extends Thread {
 				L1SpawnUtil.spawn5(32804, 32857, (short)9101, 4, 91243, 1, false);
 				L1SpawnUtil.spawn5(32804, 32857, (short)9101, 4, 91235, 1, false);
 
-//				L1Teleport.teleport(summonChar, 32799, 32863, (short)9101, 2, true);
-				summonChar.start_teleport(32799, 32863, 9101, 2, 169, true, false);
+				summonChar.TeleportToLocation(32799, 32863, 9101, 2, 169, true, false);
 			}
 
 			getOwnNpc();
@@ -91,11 +88,9 @@ class OrimFight extends Thread {
 					break;
 			}
 			if (boundTime == 15)
-//				L1Teleport.teleport(summonChar, 32582, 32927, (short)0, 4, true);
-				summonChar.start_teleport(32582, 32927, 0, 5, 169, true, false);
+				summonChar.TeleportToLocation(32582, 32927, 0, 5, 169, true, false);
 			else {
-//				L1Teleport.teleport(summonChar, 32797, 32801, (short)9101, 4, true);
-				summonChar.start_teleport(32797, 32801, 9101, 5, 169, true, false);
+				summonChar.TeleportToLocation(32797, 32801, 9101, 5, 169, true, false);
 			}
 			ownEnd();
 		}

@@ -336,7 +336,7 @@ final class NpcQuestTransactions {
             }
             tx.onFailure(() -> SC_NPCTalkReturn.send(pc, npc.getId(), "maetnob2"));
             tx.commitAfterInventoryRelease(() -> {
-                pc.start_teleport(x, y, destinationMap, 5, 169, true, false);
+                pc.TeleportToLocation(x, y, destinationMap, 5, 169, true, false);
                 SC_NPCTalkReturn.send(pc, npc.getId(), "");
             });
         } catch (RuntimeException failure) {
@@ -490,8 +490,8 @@ final class NpcQuestTransactions {
             tx.commitAfterInventoryRelease(() -> {
                 pc.getQuest().applyCommittedStepIfLoaded(questId, step);
             }, () -> {
-                if (leave) pc.start_teleport(32736, 32800, 483, 5, 169, true, false);
-                else pc.start_teleport(32801, 32895, 483, 5, 169, true, false);
+                if (leave) pc.TeleportToLocation(32736, 32800, 483, 5, 169, true, false);
+                else pc.TeleportToLocation(32801, 32895, 483, 5, 169, true, false);
                 SC_NPCTalkReturn.send(pc, npc.getId(), "");
             });
         } catch (RuntimeException failure) {
@@ -544,7 +544,7 @@ final class NpcQuestTransactions {
         questItemExchange(pc, npc, CQuestSystem.QUEST_CRYSTAL,
                 pc.getQuest().get_step(CQuestSystem.QUEST_CRYSTAL), CQuestSystem.QUEST_END,
                 40654, 1, 0, 0, 0, "", "",
-                () -> pc.start_teleport(32744, 32927, 483, 5, 169, true, false));
+                () -> pc.TeleportToLocation(32744, 32927, 483, 5, 169, true, false));
         return true;
     }
 

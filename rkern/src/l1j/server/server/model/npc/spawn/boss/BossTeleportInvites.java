@@ -180,7 +180,7 @@ public final class BossTeleportInvites {
         }
         synchronized (session) {
             if (!eligible(pc, session, stamp) || !spawn.isLive() || pc.get_teleport()) return;
-            pc.start_teleport(x, y, spawn.map.getId(), pc.getHeading(), 169, true, !popup && pc.getAutoHunt());
+            pc.TeleportToLocation(x, y, spawn.map.getId(), pc.getHeading(), 169, true, !popup && pc.getAutoHunt());
             if (popup && pc.get_teleport()) {
                 SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "해당 보스구역으로 이동 되었습니다.");
             }

@@ -134,15 +134,15 @@ public class RaidType {
 	}
 	
 	public void inputRaid(L1PcInstance pc, int mid){
-		pc.start_teleport(_inputX, _inputY, mid, 5, 169, true, false);
+		pc.TeleportToLocation(_inputX, _inputY, mid, 5, 169, true, false);
 	}
 	
 	public void outRaid(L1PcInstance pc){
-		pc.start_teleport(_outX, _outY, _outMid, 5, 169, true, false);
+		pc.TeleportToLocation(_outX, _outY, _outMid, 5, 169, true, false);
 	}
 	
 	public void move(L1PcInstance pc, int mid){
-		pc.start_teleport(_movX, _movY, mid, 5, 169, true, false);
+		pc.TeleportToLocation(_movX, _movY, mid, 5, 169, true, false);
 	}
 	
 	public void create(L1PcInstance pc) {

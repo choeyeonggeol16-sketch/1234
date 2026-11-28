@@ -236,7 +236,7 @@ public final class Azmodan implements Runnable {
         returnRequested = true;
         for (L1Object obj : CWorld.getInstance().snapshotZoneOccupants(zone.map())) {
             if (obj instanceof L1PcInstance pc && pc.getMap() == zone.map()) {
-                pc.start_teleport(33426, 32811, 4, 5, 169, true, false);
+                pc.TeleportToLocation(33426, 32811, 4, 5, 169, true, false);
             }
         }
     }

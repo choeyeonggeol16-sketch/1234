@@ -36,7 +36,7 @@ import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.helper.WeakExposeHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.item.function.TeleportUseService;
-import l1j.server.server.model.item.teleport.L1Teleport;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeName;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
@@ -1501,7 +1501,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		final L1PcInstance pc = (L1PcInstance) cha;
 
 		if (pc.getMap().isEscapable() || pc.isGm()) {
-			pc.start_teleport(33051, 32337, 4, 5, 169, true, true);
+			pc.TeleportToLocation(33051, 32337, 4, 5, 169, true, true);
 		} else {
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			SC_ServerMessage.send(pc, 647);
@@ -2513,7 +2513,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		final L1Character user = su.hdUser();
 		if (user == null) return HandlerResult.HANDLED;
 
-		L1Teleport.getInstance().teleportToTargetFront(cha, user, 5, true);
+		CCharacterTeleport.teleportToTargetFront(cha, user, 5, true);
 		return HandlerResult.HANDLED;
 	}
 
@@ -3266,7 +3266,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 								5,
 								true);
 
-		pc.start_teleport(
+		pc.TeleportToLocation(
 				newLocation.getX(),
 				newLocation.getY(),
 				pc.getMapId(),
@@ -3458,7 +3458,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 						newLoc.getX(),
 						newLoc.getY())) {
 
-					pc.start_teleport(
+					pc.TeleportToLocation(
 							newLoc.getX(),
 							newLoc.getY(),
 							npc.getMapId(),
@@ -3519,7 +3519,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 						newLoc.getX(),
 						newLoc.getY())) {
 
-					pc.start_teleport(
+					pc.TeleportToLocation(
 							newLoc.getX(),
 							newLoc.getY(),
 							npc.getMapId(),

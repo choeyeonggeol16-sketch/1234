@@ -76,7 +76,7 @@ public final class TowerTeleportAmulets {
 		}
 
 		if (isTeleport) {
-			pc.start_teleport(item.getItem().get_locx(), item.getItem().get_locy(), item.getItem().get_mapid(), 5, 169,
+			pc.TeleportToLocation(item.getItem().get_locx(), item.getItem().get_locy(), item.getItem().get_mapid(), 5, 169,
 					true, pc.getAutoHunt());
 		} else {
 			SC_ServerMessage.send(pc, 79);

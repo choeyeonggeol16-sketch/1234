@@ -54,20 +54,20 @@ public final class TeleportUseService {
                         TeleportRandomTravel.doRandomTeleport(pc, 0, consumeItem);
                     } else {
                         SC_ServerMessage.send(pc, 79);
-                        pc.tpEndFinish();
+                        pc.RejectTeleportRequest();
                     }
                     return;
                 }
 
                 if (!(pc.getMap().isEscapable() || TeleportUseService.canBypassMapRestrictions(pc))) {
                     SC_ServerMessage.send(pc, 79);
-                    pc.tpEndFinish();
+                    pc.RejectTeleportRequest();
                     return;
                 }
                 if (consumeItem != null) {
                     ItemReceiptOperations.UseDurableConsume(pc, consumeItem, () -> {
                         try {
-                            pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
+                            pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
                         } finally {
                             try {
                                 pc.cancelAbsoluteBarrier();
@@ -78,7 +78,7 @@ public final class TeleportUseService {
                         }
                     });
                 } else {
-                    pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
+                    pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
                 }
                 return;
             }
@@ -115,7 +115,7 @@ public final class TeleportUseService {
                         || !(pc.getMap().isEscapable() || TeleportUseService.canBypassMapRestrictions(pc))) {
                     SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
                     SC_ServerMessage.send(pc, 79);
-                    pc.tpEndFinish();
+                    pc.RejectTeleportRequest();
                     return;
                 }
 
@@ -126,14 +126,14 @@ public final class TeleportUseService {
                 }
                 final boolean precise = pc.getInventory().checkEquippedAtOnce(EQUIP_PRECISE_TELEPORT);
                 if (precise) {
-                    pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
+                    pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
                 } else {
                     int nx = bookmarkX + GameRandom.nextInt(15);
                     int ny = bookmarkY + GameRandom.nextInt(15);
                     if (map.isInMap(nx, ny) && map.isPassable(nx, ny)) {
-                        pc.start_teleport(nx, ny, bookmarkMapId, pc.getHeading(), 169, true, true);
+                        pc.TeleportToLocation(nx, ny, bookmarkMapId, pc.getHeading(), 169, true, true);
                     } else {
-                        pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
+                        pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
                     }
                 }
                 return;

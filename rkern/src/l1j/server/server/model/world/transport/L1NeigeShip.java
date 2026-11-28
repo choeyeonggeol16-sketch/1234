@@ -14,12 +14,12 @@ public final class L1NeigeShip {
 
     public static void join(L1PcInstance pc) {
         if (pc.getInventory().HaveItemByClassId(40303, 1) && isBoardingTime())
-            pc.start_teleport(32731, 32797, 447, 4, 169, false, false);
+            pc.TeleportToLocation(32731, 32797, 447, 4, 169, false, false);
     }
 
     public static void out(L1PcInstance pc) {
         if (isBoardingTime())
-            pc.start_teleport(32751, 32873, 445, 7, 169, false, false);
+            pc.TeleportToLocation(32751, 32873, 445, 7, 169, false, false);
     }
 
     private static boolean isBoardingTime() {
