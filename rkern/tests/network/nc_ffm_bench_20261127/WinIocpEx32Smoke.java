@@ -26,11 +26,12 @@ public final class WinIocpEx32Smoke {
     private static final int STATUS_CANCELLED = 0xc0000120;
     private static final int STATUS_CONNECTION_ABORTED = 0xc0000241;
     private static final int CONNECT_TIMEOUT_MS = 5_000;
-    private static final int SOL_SOCKET = 0xffff, SO_UPDATE_ACCEPT_CONTEXT = 0x700b;
+    private static final int SOL_SOCKET = 0xffff, SO_SNDBUF = 0x1001, SO_UPDATE_ACCEPT_CONTEXT = 0x700b;
     private static final int SIO_GET_EXTENSION_FUNCTION_POINTER = 0xc8000006;
     private static final int ACCEPT_ADDRESS_LENGTH = 16 + 16;
     private static final long LISTENER_KEY = 0x100000001L, WAKE_KEY = 0x300000003L;
     private static final int CONNECTIONS = 128, PAYLOAD_SIZE = 16_391, SEND_LIMIT = 4_096;
+    private static final int STALLED_WRITE_SIZE = 8 * 1024 * 1024;
 
     private final Arena arena = Arena.ofConfined();
     private final WinIocpCore.Native api = new WinIocpCore.Native(arena);
@@ -90,6 +91,7 @@ public final class WinIocpEx32Smoke {
         for (int round = 0; round < CONNECTIONS; round++) {
             testConnection(listener, localPort, round);
         }
+        testPendingWriteClose(listener, localPort);
 
         long orphan = newSocket();
         postAccept(listener, orphan);
@@ -98,7 +100,7 @@ public final class WinIocpEx32Smoke {
         api.closeSocket(error, orphan);
         checkIdle();
         check(immediate > 0 && queued > 0, "Both synchronous and pending submissions must be observed");
-        check(cancelled + aborted == CONNECTIONS / 2 + 1, "Wrong number of close completions");
+        check(cancelled + aborted == CONNECTIONS / 2 + 3, "Wrong number of close completions");
         check(immediate + queued == succeeded + cancelled + aborted, "Submission/completion totals differ");
         check(forcedSendSegments == CONNECTIONS, "Segmented sends were not exercised on every connection");
         check(mixedBatches > 0, "No batch contained both a native and a posted completion");
@@ -170,11 +172,7 @@ public final class WinIocpEx32Smoke {
         try (var client = new Socket()) {
             client.connect(new InetSocketAddress("127.0.0.1", localPort), CONNECT_TIMEOUT_MS);
             client.setSoTimeout(CONNECT_TIMEOUT_MS);
-            expect(LISTENER_KEY, acceptOvl, 0, 0);
-            listenerOption.set(JAVA_LONG, 0, listener);
-            wsa((int) api.setsockopt.invokeExact(error, server, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT,
-                    listenerOption, 8), "setsockopt(SO_UPDATE_ACCEPT_CONTEXT)");
-            associate(server, clientKey);
+            finishAccept(listener, server, clientKey);
 
             postRead(server, clientKey);
             client.getOutputStream().write(round);
@@ -202,17 +200,49 @@ public final class WinIocpEx32Smoke {
         checkIdle();
     }
 
+    private void testPendingWriteClose(long listener, int localPort) throws Throwable {
+        long server = newSocket();
+        long key = 0x200000000L + CONNECTIONS;
+        postAccept(listener, server);
+        try (var client = new Socket()) {
+            client.setReceiveBufferSize(4_096);
+            client.connect(new InetSocketAddress("127.0.0.1", localPort), CONNECT_TIMEOUT_MS);
+            finishAccept(listener, server, key);
+            length.set(JAVA_INT, 0, 0);
+            wsa((int) api.setsockopt.invokeExact(error, server, SOL_SOCKET, SO_SNDBUF,
+                    length, 4), "setsockopt(SO_SNDBUF)");
+
+            // Leave both operations pending: the peer neither sends nor consumes the large write.
+            postRead(server, key);
+            postWrite(server, key, arena.allocate(STALLED_WRITE_SIZE, 8));
+            check(poll(25) == 0 && outstanding.size() == 2, "Expected pending read and write before close");
+            api.closeSocket(error, server);
+            var first = next();
+            var second = next();
+            var read = first.pointer() == readOvl.address() ? first : second;
+            var write = first.pointer() == writeOvl.address() ? first : second;
+            check(read.key() == key && read.pointer() == readOvl.address() && read.bytes() == 0,
+                    "Unexpected read completion during close: " + read);
+            check(write.key() == key && write.pointer() == writeOvl.address()
+                            && write.bytes() >= 0 && write.bytes() <= STALLED_WRITE_SIZE,
+                    "Unexpected write completion during close: " + write);
+            recordCloseStatus(read.status());
+            recordCloseStatus(write.status());
+            checkIdle();
+            System.out.printf("PASS stalled-write-request=%d write-completion-bytes=%d "
+                            + "read-close-status=0x%08x write-close-status=0x%08x%n",
+                    STALLED_WRITE_SIZE, write.bytes(), read.status(), write.status());
+        }
+    }
+
     private int sendPayload(long socket, long key, boolean mixWake) throws Throwable {
         int operations = 0;
         int sent = 0;
         while (sent < PAYLOAD_SIZE) {
             int lengthToSend = Math.min(SEND_LIMIT, PAYLOAD_SIZE - sent);
-            prepare(writeOvl);
-            setBuffer(writeWsaBuf, payload.asSlice(sent, lengthToSend));
             // A queued wake can share the native write batch without using an OVERLAPPED pointer.
             if (mixWake && sent == 0) postWake(42);
-            int result = (int) api.send.invokeExact(error, socket, writeWsaBuf, 1, NULL, 0, writeOvl, NULL);
-            submit(key, writeOvl, result == 0);
+            postWrite(socket, key, payload.asSlice(sent, lengthToSend));
             if (mixWake && sent == 0) expectWake(42);
             int bytes = expect(key, writeOvl, -1, 0).bytes();
             sent = advance(sent, lengthToSend, bytes);
@@ -230,12 +260,27 @@ public final class WinIocpEx32Smoke {
         submit(LISTENER_KEY, acceptOvl, result != 0);
     }
 
+    private void finishAccept(long listener, long server, long key) throws Throwable {
+        expect(LISTENER_KEY, acceptOvl, 0, 0);
+        listenerOption.set(JAVA_LONG, 0, listener);
+        wsa((int) api.setsockopt.invokeExact(error, server, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT,
+                listenerOption, 8), "setsockopt(SO_UPDATE_ACCEPT_CONTEXT)");
+        associate(server, key);
+    }
+
     private void postRead(long socket, long key) throws Throwable {
         prepare(readOvl);
         flags.set(JAVA_INT, 0, 0);
         setBuffer(readWsaBuf, readBuffer);
         int result = (int) api.recv.invokeExact(error, socket, readWsaBuf, 1, NULL, flags, readOvl, NULL);
         submit(key, readOvl, result == 0);
+    }
+
+    private void postWrite(long socket, long key, MemorySegment data) throws Throwable {
+        prepare(writeOvl);
+        setBuffer(writeWsaBuf, data);
+        int result = (int) api.send.invokeExact(error, socket, writeWsaBuf, 1, NULL, 0, writeOvl, NULL);
+        submit(key, writeOvl, result == 0);
     }
 
     private static void setBuffer(MemorySegment wsabuf, MemorySegment buffer) {
@@ -318,7 +363,10 @@ public final class WinIocpEx32Smoke {
     }
 
     private void expectCancelled(long key, MemorySegment overlapped) throws Throwable {
-        int status = expectOperation(key, overlapped, 0).status();
+        recordCloseStatus(expectOperation(key, overlapped, 0).status());
+    }
+
+    private void recordCloseStatus(int status) {
         // A socket closed with an outstanding operation can complete with either status.
         switch (status) {
             case STATUS_CANCELLED -> cancelled++;
