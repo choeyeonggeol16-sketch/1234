@@ -147,10 +147,13 @@ def wait_for_end(client_output, server, server_output, writer, started, measure_
 def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_dequeue=False, shared_iocp=False,
             packet_worker_mode=None, profile_stages=False, coalesce_turn_write=False, variant='current'):
     clients, window, owners, payload, kind = WORK[load]
+    if args.compare_selector_owners:
+        owners = 4 if variant == 'selector-4-owners' else 2
     active = clients // 5 if load == 'mix5000' else clients
     pace_ms = 40 if load == 'mix5000' and not args.fixed_rate else 0
     commit, append = MODES[mode]
-    base = ['java', '--enable-preview', '-Xms128m', '-Xmx512m', '-XX:ActiveProcessorCount=2', '-cp', cp]
+    vm = ['java', '--enable-preview', '-Xms128m', '-Xmx512m']
+    base = [*vm, '-XX:ActiveProcessorCount=2', '-cp', cp]
     server_name = f'{load}-{trial}-{mode}'
     server_flags = [f'-Drkern.network.javaDirectPacketCommit={str(commit).lower()}',
                     f'-Drkern.network.javaDirectByteAppend={str(append).lower()}',
@@ -161,6 +164,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
         server_flags.append('-Drkern.bench.selectorStages=true')
         if args.audit_selector_waits:
             server_flags.append('-Drkern.bench.selectorWaitAudit=true')
+        if args.profile_selector_owners:
+            server_flags.append('-Drkern.bench.selectorOwnerReadTimings=true')
     if coalesce_turn_write:
         server_flags.append('-Drkern.bench.selectorCoalesceTurnWrite=true')
     if variant == 'selector-read-first':
@@ -181,7 +186,9 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
         server_flags.append(f'-XX:StartFlightRecording=filename={logs / (server_name + ".jfr")},settings=profile,dumponexit=true')
     if args.profile_writes:
         server_flags.append('-Drkern.network.measureWrites=true')
-    server_command = [*base, '-Xlog:gc,safepoint:file=server-gc.log',
+    server_cpus = 4 if args.compare_selector_owners else 2
+    server_base = [*vm, f'-XX:ActiveProcessorCount={server_cpus}', '-cp', cp]
+    server_command = [*server_base, '-Xlog:gc,safepoint:file=server-gc.log',
                       *server_flags, 'GameSendBenchmark', 'server', str(clients), str(owners), str(payload), kind]
     with tempfile.TemporaryDirectory(dir=location) as runtime, \
             (logs / (server_name + '-server.log')).open('w') as server_log, \
@@ -269,7 +276,7 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                     count, *times = map(int, fields.split())
                     if count == 0 or times != sorted(times):
                         raise RuntimeError(f'invalid Selector stage timings: {stage} {fields}')
-                    suffix = (variant,) if args.profile_read_first else ()
+                    suffix = (variant,) if args.profile_read_first or args.profile_selector_owners else ()
                     print(server_name, 'SELECTOR_STAGE', stage, fields, *suffix, flush=True)
                 if args.profile_read_first:
                     group = re.search(r'^SELECTOR_READ_GROUPS (\d+) (\d+) (\d+)$', log, re.MULTILINE)
@@ -293,6 +300,19 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                         raise RuntimeError(f'invalid Selector owner read-wait audit: {waits}')
                     for row in waits:
                         print(server_name, 'SELECTOR_READ_WAIT', *row, flush=True)
+                if args.profile_selector_owners:
+                    rows = re.findall(r'^SELECTOR_OWNER_READ (CIOThread-\d+) ((?:\d+ ){3}\d+)$',
+                                      log, re.MULTILINE)
+                    ready_count = int(dict(stage_rows)['READ_READY_WAIT'].split()[0])
+                    if len(rows) != owners or len(dict(rows)) != owners:
+                        raise RuntimeError(f'wrong number of sampled Selector owners: {rows}')
+                    if sum(int(fields.split()[0]) for _, fields in rows) != ready_count:
+                        raise RuntimeError(f'owner sample counts do not match the read histogram: {rows}')
+                    for name, fields in sorted(rows):
+                        count, *times = map(int, fields.split())
+                        if count == 0 or times != sorted(times):
+                            raise RuntimeError(f'invalid Selector owner timing: {name} {fields}')
+                        print(server_name, variant, 'SELECTOR_OWNER_READ', name, fields, flush=True)
             if args.compare_bounded_replies:
                 counts = re.search(r'^SELECTOR_SEND_COUNTS (\d+) (\d+) (\d+) (\d+) (\d+)$', log, re.MULTILINE)
                 if not counts:
@@ -376,6 +396,8 @@ def main():
                             help='compare immediate writes and short read-first groups')
     comparison.add_argument('--compare-bounded-replies', action='store_true',
                             help='compare identical replies with and without a direct-tail size bound')
+    comparison.add_argument('--compare-selector-owners', action='store_true',
+                            help='compare two and four Selector owners on the same four-CPU JVM')
     parser.add_argument('--classes', type=Path, help='reuse a previously compiled full source tree')
     parser.add_argument('--deps', type=Path, default=Path(tempfile.gettempdir()) / 'rkern-game-ab-deps')
     parser.add_argument('--output', type=Path, required=True)
@@ -392,6 +414,8 @@ def main():
                         help='attribute sampled read waits to Selector owner phases')
     parser.add_argument('--profile-read-first', action='store_true',
                         help='sample both read-first comparison variants')
+    parser.add_argument('--profile-selector-owners', action='store_true',
+                        help='sample the read-ready waits of each Selector owner')
     parser.add_argument('--fixed-rate', type=int, default=0, help='schedule this many requests per second')
     parser.add_argument('--fixed-burst', type=int, default=1, help='frames per scheduled client write')
     args = parser.parse_args()
@@ -402,14 +426,18 @@ def main():
     if iocp_comparison and (os.name != 'nt' or args.baseline_root):
         parser.error('an IOCP comparison requires Windows and a single source revision')
     if (args.compare_selector_stages or args.compare_selector_turn_write or args.compare_selector_read_first
-            or args.compare_bounded_replies) and args.baseline_root:
+            or args.compare_bounded_replies or args.compare_selector_owners) and args.baseline_root:
         parser.error('the Selector experiment compares a single source revision')
     if args.audit_selector_waits and not args.compare_selector_stages:
         parser.error('--audit-selector-waits requires --compare-selector-stages')
     if args.profile_read_first and not args.compare_selector_read_first:
         parser.error('--profile-read-first requires --compare-selector-read-first')
+    if args.profile_selector_owners and not args.compare_selector_owners:
+        parser.error('--profile-selector-owners requires --compare-selector-owners')
+    if args.compare_selector_owners and (os.cpu_count() or 0) < 4:
+        parser.error('the Selector owner comparison requires at least four CPUs')
     if args.fixed_rate and not (args.compare_selector_turn_write or args.compare_selector_read_first
-                                or args.compare_bounded_replies):
+                                or args.compare_bounded_replies or args.compare_selector_owners):
         parser.error('--fixed-rate requires a Selector A/B comparison')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -428,6 +456,7 @@ def main():
                        workloads=workloads, trials=args.trials, trial_start=args.trial_start, warmup_ms=args.warmup_ms,
                        measure_ms=args.measure_ms, jfr=args.jfr, write_profile=args.profile_writes,
                        fixed_rate=args.fixed_rate, fixed_burst=args.fixed_burst,
+                       server_jvm_cpus=4 if args.compare_selector_owners else 2, client_jvm_cpus=2,
                        resource_samples=args.sample_resources,
                        cpu_quota=quota.read_text().strip() if quota.exists() else None)
     failures = []
@@ -463,6 +492,8 @@ def main():
             targets = {'selector': cp, 'selector-read-first': cp}
         if args.compare_bounded_replies:
             targets = {'selector': cp, 'selector-bounded-reply': cp}
+        if args.compare_selector_owners:
+            targets = {'selector-2-owners': cp, 'selector-4-owners': cp}
         if args.baseline_root:
             baseline_root = args.baseline_root.resolve()
             baseline_classes = work / 'baseline'
@@ -493,8 +524,9 @@ def main():
                                           single_dequeue=variant == 'ffm-iocp-gqcs',
                                           shared_iocp=variant.startswith('ffm-iocp-shared'),
                                           packet_worker_mode=(variant == 'ffm-iocp-shared-game')
-                                          if game_worker_comparison else None,
-                                          profile_stages=variant == 'selector-stages' or args.profile_read_first,
+                                          if game_worker_comparison or args.compare_selector_owners else None,
+                                          profile_stages=(variant == 'selector-stages' or args.profile_read_first
+                                                          or args.profile_selector_owners),
                                           coalesce_turn_write=variant == 'selector-turn-write', variant=variant)
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             failures.append(dict(workload=load, trial=i + 1, mode=mode, variant=variant, error=str(error)))

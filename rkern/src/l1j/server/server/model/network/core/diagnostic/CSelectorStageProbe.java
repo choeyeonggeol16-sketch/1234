@@ -10,6 +10,7 @@ public final class CSelectorStageProbe {
 
     public static final boolean ENABLED = Boolean.getBoolean("rkern.bench.selectorStages");
     public static final boolean COUNT_WRITES = Boolean.getBoolean("rkern.bench.selectorWriteCalls");
+    private static final boolean OWNER_READ_TIMINGS = Boolean.getBoolean("rkern.bench.selectorOwnerReadTimings");
     private static final int SAMPLE_RATE = 32;
     private static final int BUCKET_BITS = 5;
     private static final int BUCKETS = (Long.SIZE - BUCKET_BITS) << BUCKET_BITS;
@@ -101,6 +102,20 @@ public final class CSelectorStageProbe {
         }
         if (COUNT_WRITES) output.printf("SELECTOR_SEND_COUNTS %d %d %d %d %d%n", writes, gathers, zeros, bytes, tails);
         if (ENABLED) output.printf("SELECTOR_READ_GROUPS %d %d %d%n", groups, reads, deferred);
+        if (OWNER_READ_TIMINGS) printOwnerReadTimings(output);
+    }
+
+    private static void printOwnerReadTimings(PrintStream output) {
+        int index = Stage.READ_READY_WAIT.ordinal();
+        for (ThreadSamples sample : THREADS) {
+            long[] buckets = sample.buckets[index];
+            long count = 0L;
+            for (long bucket : buckets) count += bucket;
+            if (count == 0L) continue;
+            long max = sample.max[index];
+            output.printf("SELECTOR_OWNER_READ %s %d %d %d %d%n", sample.name, count,
+                    percentile(buckets, count, 950, max), percentile(buckets, count, 990, max), max);
+        }
     }
 
     private static long percentile(long[] buckets, long count, int permille, long max) {
@@ -117,6 +132,7 @@ public final class CSelectorStageProbe {
     }
 
     private static final class ThreadSamples {
+        final String name = Thread.currentThread().getName();
         final SplittableRandom random = new SplittableRandom();
         final long[][] buckets = new long[Stage.values().length][BUCKETS];
         final long[] max = new long[buckets.length];

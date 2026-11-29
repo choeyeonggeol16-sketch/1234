@@ -1,0 +1,95 @@
+name: RKern Selector two and four owners on Windows
+
+on:
+  push:
+    branches: [rkern/selector-owner-scaling-20261129]
+
+permissions:
+  contents: read
+
+jobs:
+  selector-owners:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - workload: wire-regression
+          - workload: load1024
+            scenario: saturation
+            trial_start: 1
+            rate: 0
+          - workload: load1024
+            scenario: saturation
+            trial_start: 3
+            rate: 0
+          - workload: mix5000
+            scenario: mixed
+            trial_start: 1
+            rate: 16000
+          - workload: mix5000
+            scenario: mixed
+            trial_start: 3
+            rate: 16000
+          - workload: mix5000
+            scenario: mixed-stages
+            trial_start: 1
+            rate: 16000
+            flags: --profile-selector-owners
+          - workload: mix5000
+            scenario: mixed-stages
+            trial_start: 3
+            rate: 16000
+            flags: --profile-selector-owners
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            rkern/src
+            rkern/docs/jproring_cio_integration_20261120
+            rkern/docs/jproring_selector_transport_20261120
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify the Selector wire lifecycle with the four-CPU JVM
+        if: matrix.workload == 'wire-regression'
+        shell: pwsh
+        working-directory: rkern/docs/jproring_cio_integration_20261120
+        run: |
+          $classes = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'selector-classes')
+          $runtime = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'selector-runtime')
+          $env:RKERN_CI_CLASSES = $classes.FullName
+          $cp = python -c 'import os,tempfile;from pathlib import Path;from run_game_ab import classpath,compile_java; c=Path(os.environ["RKERN_CI_CLASSES"]);cp=classpath(c,Path(tempfile.gettempdir())/"rkern-game-ab-deps");compile_java(cp,c,False);print(cp)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          javac --release 21 --enable-preview -encoding UTF-8 -cp $cp -d $classes.FullName SelectorCioIntegrationTest.java
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location $runtime.FullName
+          try {
+            java --enable-preview '-XX:ActiveProcessorCount=4' '-XX:MaxDirectMemorySize=64m' '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+      - name: Compare two and four Selector owners on the same runner
+        if: matrix.workload != 'wire-regression'
+        shell: pwsh
+        working-directory: rkern
+        run: |
+          python -c 'import os; print("RUNNER_LOGICAL_CPUS", os.cpu_count())'
+          netsh interface ipv4 set dynamicport tcp start=12000 num=53000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $output = Join-Path $env:RUNNER_TEMP 'selector-owner-results'
+          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trial-start ${{ matrix.trial_start }} --trials 2 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-selector-owners ${{ matrix.flags }} --fixed-rate ${{ matrix.rate }}
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.workload != 'wire-regression'
+        with:
+          name: selector-owners-${{ matrix.scenario }}-${{ matrix.trial_start }}
+          path: ${{ runner.temp }}/selector-owner-results
