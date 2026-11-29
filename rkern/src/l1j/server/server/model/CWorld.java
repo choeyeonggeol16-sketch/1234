@@ -25,6 +25,7 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -451,6 +452,7 @@ public final class CWorld {
                             || LocalWorldMap.positionX(old) != object.getX() || LocalWorldMap.positionY(old) != object.getY()))
                         collision.leaveCreature(object, LocalWorldMap.publishedTerrain(object),
                                 LocalWorldMap.positionX(old), LocalWorldMap.positionY(old));
+                    if (object instanceof CDoor door) door.EnterWorld();
                     collision.enterCreature(object);
                     newPos = clusterGrid.enterSilently(object);
                 }
@@ -495,6 +497,7 @@ public final class CWorld {
             return clusterGrid.leaveSilently(object);
         }
         synchronized (objectFactory.slotLock(object.getId())) {
+            if (object instanceof CDoor door) door.LeaveWorld();
             mapObjects.forgetMapOnly(object);
             final long old = LocalWorldMap.publishedPosition(object);
             if (old != LocalWorldMap.NO_POSITION) {
@@ -619,6 +622,7 @@ public final class CWorld {
             if (!canRelocate(object, x, y, destination, expected)) return false;
             if (!mapObjects.move(object, destination.getId(), x, y)) return false;
             object.getLocation().set(x, y, destination);
+            if (object instanceof CDoor door) door.EnterWorld();
             clusterGrid.relocateSilently(object);
             return true;
         }
@@ -650,6 +654,7 @@ public final class CWorld {
                     object.getLocation().set(LocalWorldMap.positionX(previous), LocalWorldMap.positionY(previous), before);
                     return;
                 }
+                if (object instanceof CDoor door) door.EnterWorld();
                 current = clusterGrid.relocateSilently(object);
             }
         }

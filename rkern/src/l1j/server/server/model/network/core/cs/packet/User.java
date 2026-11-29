@@ -19,7 +19,7 @@ import l1j.server.server.model.shop.PlayerPrivateStore;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.datatables.LetterTable;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.datatables.NoTradable;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
@@ -112,7 +112,7 @@ public final class User {
     private static void RequestDestroyItem(L1PcInstance pc, int length, int objectId, int count, int[] pairs) {
         final L1InventoryTransaction receipt;
         try {
-            receipt = L1InventoryTransaction.begin(pc, LetterTable.mailboxOrderKey(pc.getName()));
+            receipt = L1InventoryTransaction.begin(pc, PostUtil.mailboxOrderKey(pc.getName()));
         } catch (IllegalStateException | java.util.concurrent.RejectedExecutionException unavailable) {
             return;
         }

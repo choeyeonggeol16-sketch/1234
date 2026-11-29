@@ -17,7 +17,7 @@ import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1RaidDoorInstance;
+import l1j.server.server.model.world.instance.raid.CRaidDoor;
 import l1j.server.server.model.Instance.L1RaidPortalInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1Object;
@@ -63,7 +63,7 @@ public abstract class RaidObject implements Runnable{
 	protected volatile ArrayList<L1PcInstance> 			_users;			// 현재 입장 유저 리스트.
 	protected L1PcInstance						_owner;			// 현재 인스턴스를 오픈한 유저
 	protected L1RaidPortalInstance				_portal;		// 포탈 인스턴스.
-	protected L1RaidDoorInstance				_door;			// 도어 인스턴스.
+	protected CRaidDoor				_door;			// 도어 인스턴스.
 	protected L1NpcInstance						_boss;			// 보스 몬스터.
 	protected RaidType						_type;			// 레이드 타입.
 	protected ArrayList<CompensatorElement>		_compensators;	// 보상 리스트
@@ -390,7 +390,7 @@ public abstract class RaidObject implements Runnable{
 		_portal.setRaidObject(this);
 	}
 	protected void setDoorSpawn(RaidNpcSpawn spawn){				// door 역시 portal과 같은맥락.
-		_door	= (L1RaidDoorInstance)spawn.spawn(getCopyMapId());
+		_door	= (CRaidDoor)spawn.spawn(getCopyMapId());
 		_door.setRaidObject(this);
 		_npcList.add(_door);
 	}

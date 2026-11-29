@@ -1,5 +1,7 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.model.world.door.CDoor;
+
 import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
 
@@ -8,7 +10,7 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
-import l1j.server.server.datatables.DoorSpawnTable;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.BookQuest.BQSInformation;
@@ -1091,8 +1093,8 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
 	    // 몬스터 사망 시 연결된 문을 연다.
 	    if (getNpcTemplate().getDoor() > 0) {
 	        int doorId = getNpcTemplate().getDoor();
-	        L1DoorInstance door = DoorSpawnTable.getInstance().getDoor(doorId);
-	        if (door != null) door.open(); 
+	        CDoor door = CDoorDB.getInstance().GetDoor(doorId);
+	        if (door != null) door.Open();
 	    }
 
 	    if (lastAttacker instanceof L1PcInstance) {

@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.world.instance.CInstanceEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
@@ -28,9 +28,9 @@ public class ValakasStart {
 	private L1NpcInstance leo2;
 	private L1NpcInstance leo3;
 
-	private L1DoorInstance briddge1;
-	private L1DoorInstance briddge2;
-	private L1DoorInstance briddge3;
+	private CDoor briddge1;
+	private CDoor briddge2;
+	private CDoor briddge3;
 
 	private L1PcInstance pc;
 
@@ -60,17 +60,17 @@ public class ValakasStart {
 				if(leo1 != null && leo1.isDead() 
 						&& ((briddge1.getOpenStatus() == ActionCodes.ACTION_Close))) {
 					NpcList.remove(leo1);
-					briddge1.open();
+					briddge1.Open();
 				}
 				if(leo2 != null && leo2.isDead()
 						&& ((briddge2.getOpenStatus() == ActionCodes.ACTION_Close))) {
 					NpcList.remove(leo2);
-					briddge2.open();
+					briddge2.Open();
 				}
 				if(leo3 != null && leo3.isDead()
 						&& ((briddge3.getOpenStatus() == ActionCodes.ACTION_Close))) {
 					NpcList.remove(leo3);
-					briddge3.open();
+					briddge3.Open();
 				}
 				
 				if (BossList != null && valakas != null && hasBossTrigger()) {
@@ -214,8 +214,8 @@ public class ValakasStart {
 				if(npc.getName().equalsIgnoreCase("화룡의 불타는 레오")){
 					leo3 = npc;
 				}
-				if (npc instanceof L1DoorInstance) {
-					L1DoorInstance door = (L1DoorInstance) npc;
+				if (npc instanceof CDoor) {
+					CDoor door = (CDoor) npc;
 					if(npc.getName().equalsIgnoreCase("다리1")){
 						briddge1 = door;
 					}

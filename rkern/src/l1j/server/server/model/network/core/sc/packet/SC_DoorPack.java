@@ -1,7 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.*;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -10,11 +11,11 @@ import l1j.server.server.ActionCodes;
 public final class SC_DoorPack {
     private SC_DoorPack() {}
 
-    public static boolean send(L1PcInstance receiver, L1DoorInstance door) {
+    public static boolean send(L1PcInstance receiver, CDoor door) {
         return receiver != null && send(receiver.getNetConnection(), door);
     }
 
-    public static boolean send(CUserSocket client, L1DoorInstance door) {
+    public static boolean send(CUserSocket client, CDoor door) {
         if (client == null || !client.isConnected() || door == null ) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;

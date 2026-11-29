@@ -11,7 +11,7 @@ import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.treasure.L1TreasureChest;
 import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.world.instance.shared.L1LiftGateInstance;
+import l1j.server.server.model.world.instance.shared.CLiftGate;
 import l1j.server.server.shared.L1Type;
 
 public final class MapCleaner implements Runnable {
@@ -64,7 +64,7 @@ public final class MapCleaner implements Runnable {
             } else if (object.instanceOf(L1Type.L1TYPE_INVENTORY)) {
                 ((CInventory) object).clearItems();
             } else if (filter != null && object.instanceOf(L1Type.L1TYPE_LIFT)) {
-                ((L1LiftGateInstance) object).dispose();
+                ((CLiftGate) object).dispose();
             } else if (filter != null && object.instanceOf(L1Type.L1TYPE_TREASURE_CHEST)) {
                 ((L1TreasureChest) object).dispose();
             }

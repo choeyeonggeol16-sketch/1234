@@ -11,7 +11,7 @@ import java.util.HashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.utils.SQLUtil;
@@ -74,8 +74,8 @@ public class HadinSpawn {
 						field.setLightSize(l1npc.getLightSize());
 						field.refreshLight();
 						field.setSpawnLocation(rs.getString("location"));
-						if(field instanceof L1DoorInstance){
-							L1DoorInstance fi = (L1DoorInstance) field;
+						if(field instanceof CDoor){
+							CDoor fi = (CDoor) field;
 							fi.setDoorId(rs.getInt("npc_id"));
 							if(fi.getDoorId() == 900151 || fi.getDoorId() == 900153){//11시
 								fi.setDirection(0);
@@ -86,8 +86,6 @@ public class HadinSpawn {
 								fi.setLeftEdgeLocation(fi.getY());
 								fi.setRightEdgeLocation(fi.getY());
 							}
-							fi.isPassibleDoor(false);
-							fi.setPassable(1);
 						}
 
 						CWorld.getInstance().storeAndEnterWorld(field);
@@ -197,14 +195,12 @@ public class HadinSpawn {
 						field.setLightSize(l1npc.getLightSize());
 						field.refreshLight();
 						field.setSpawnLocation(rs.getString("location"));
-						if(field instanceof L1DoorInstance){
-							L1DoorInstance fi = (L1DoorInstance) field;
+						if(field instanceof CDoor){
+							CDoor fi = (CDoor) field;
 							fi.setDoorId(rs.getInt("npc_id"));
 							fi.setDirection(0);
 							fi.setLeftEdgeLocation(fi.getX());
 							fi.setRightEdgeLocation(fi.getX());
-							fi.isPassibleDoor(false);
-							fi.setPassable(1);
 						}
 
 						CWorld.getInstance().storeAndEnterWorld(field);

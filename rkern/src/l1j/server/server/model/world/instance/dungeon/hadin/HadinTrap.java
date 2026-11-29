@@ -10,7 +10,7 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -61,12 +61,12 @@ public class HadinTrap implements Runnable {
 	public boolean BossRoomCK = false;
 	public volatile boolean LAST_TRAP_CK = false;
 
-	private HashMap<String, L1DoorInstance> doorList;
+	private HashMap<String, CDoor> doorList;
 
 	HadinTrap(CInstantZone<Hadin> zone){
 		this.zone = zone;
 		_map = (short) zone.mapId();
-		doorList = new HashMap<String, L1DoorInstance>();
+		doorList = new HashMap<String, CDoor>();
 		nextTick = CInstanceWork.scheduleRequired(this, 5000L);
 	}
 
@@ -96,7 +96,7 @@ public class HadinTrap implements Runnable {
 				if (ob.getMap() != zone.map()) continue;
 				if (ob instanceof L1PcInstance pc) {
 					TRAP_ON(pc);
-				} else if (ob instanceof L1DoorInstance door) {
+				} else if (ob instanceof CDoor door) {
 					final int npcId = door.getNpcTemplate().get_npcId();
 					if (npcId == 900151 || npcId == 900152)
 						doorList.putIfAbsent(door.getSpawnLocation(), door);
@@ -143,11 +143,11 @@ public class HadinTrap implements Runnable {
 	}
 
 	private void TRAP_ON_CK(){
-		L1DoorInstance door = null;
+		CDoor door = null;
 		if(LEVEL_1_TRAP_1 && LEVEL_1_TRAP_2 && LEVEL_1_TRAP_3 && LEVEL_1_TRAP_4){//첫방 4개 발판
 			LEVEL_1_TRAP_CK = true;
 			door = doorList.get("해골문 2");
-			door.open();
+			door.Open();
 			BonginSendPacekt(7611);
 		} else if (TRAP_1){//두번째방 1개 발판
 			LEVEL_2_TRAP_CK = true;
@@ -155,13 +155,13 @@ public class HadinTrap implements Runnable {
 			door = doorList.get("해골문 5");
 			door = doorList.get("해골문 6");
 			door = doorList.get("해골문 8");
-			door.open();
+			door.Open();
 		} else if(LEVEL_2_TRAP_1 && LEVEL_2_TRAP_2 && LEVEL_2_TRAP_3 && LEVEL_2_TRAP_4){//셋방 발판 4개 문 2개 오픈
 			LEVEL_3_TRAP_CK = true;
 			door = doorList.get("해골문 7");
 			door = doorList.get("해골문 9");
 			BonginSendPacekt(7628);
-			door.open();			
+			door.Open();
 		} else if(LEVEL_3_TRAP_1 && LEVEL_3_TRAP_2 && LEVEL_3_TRAP_3 && LEVEL_3_TRAP_4){
 			Collection<L1Object> cklist;
 			cklist = CWorld.getInstance().getMapObjects(_map);
@@ -202,7 +202,7 @@ public class HadinTrap implements Runnable {
 		}
 
 		if(door != null){
-			door.open();
+			door.Open();
 		}
 	}
 

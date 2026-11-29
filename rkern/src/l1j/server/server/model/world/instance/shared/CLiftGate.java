@@ -19,7 +19,7 @@ import l1j.server.server.shared.L1Type;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.utils.BytesOutputStream;
 
-public class L1LiftGateInstance extends L1Object{
+public class CLiftGate extends L1Object{
 	private static final long serialVersionUID = 1L;
 	public static final int LIFT_OPEN 	= 28;
 	public static final int LIFT_CLOSE 	= 29;
@@ -33,11 +33,11 @@ public class L1LiftGateInstance extends L1Object{
 	private boolean				_isWidth;
 	private int					_weight;
 
-	public L1LiftGateInstance(int id, int gfx, int x, int y, int h, short mapid, boolean isWidth, int weight){
+	public CLiftGate(int id, int gfx, int x, int y, int h, short mapid, boolean isWidth, int weight){
 		this(id, gfx, x, y, h, mapid, LIFT_CLOSE, isWidth, weight);
 	}
 
-	public L1LiftGateInstance(int id, int gfx, int x, int y, int h, short mapid, int act, boolean isWidth, int weight){
+	public CLiftGate(int id, int gfx, int x, int y, int h, short mapid, int act, boolean isWidth, int weight){
 		super();
 		setId(id);
 		setX(x);

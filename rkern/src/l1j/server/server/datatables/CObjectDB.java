@@ -29,7 +29,7 @@ import l1j.server.server.model.Instance.L1BoardInstance;
 import l1j.server.server.model.Instance.L1CastleGuardInstance;
 import l1j.server.server.model.Instance.L1CataInstance;
 import l1j.server.server.model.Instance.L1CrownInstance;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1DwarfInstance;
 import l1j.server.server.model.Instance.L1EffectInstance;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
@@ -46,7 +46,7 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1NpcShopInstance;
 import l1j.server.server.model.Instance.L1PeopleInstance;
 import l1j.server.server.model.Instance.L1QuestInstance;
-import l1j.server.server.model.Instance.L1RaidDoorInstance;
+import l1j.server.server.model.world.instance.raid.CRaidDoor;
 import l1j.server.server.model.Instance.L1RaidPortalInstance;
 import l1j.server.server.model.Instance.L1RequestInstance;
 import l1j.server.server.model.Instance.L1ScarecrowInstance;
@@ -219,7 +219,7 @@ public final class CObjectDB {
             case "L1Dwarf", "L1DwarfInstance" -> NPC_L1DWARF;
             case "L1CastleGuard", "L1CastleGuardInstance" -> NPC_L1CASTLEGUARD;
             case "L1People", "L1PeopleInstance" -> NPC_L1PEOPLE;
-            case "L1Door", "L1DoorInstance" -> NPC_L1DOOR;
+            case "L1Door", "L1DoorInstance", "CDoor" -> NPC_L1DOOR;
             case "L1Board", "L1BoardInstance" -> NPC_L1BOARD;
             case "L1Furniture", "L1FurnitureInstance" -> NPC_L1FURNITURE;
             case "L1Signboard", "L1SignboardInstance" -> NPC_L1SIGNBOARD;
@@ -229,7 +229,7 @@ public final class CObjectDB {
             case "L1Cata", "L1CataInstance" -> NPC_L1CATA;
             case "L1Guardian", "L1GuardianInstance" -> NPC_L1GUARDIAN;
             case "L1RaidPortal", "L1RaidPortalInstance" -> NPC_L1RAIDPORTAL;
-            case "L1RaidDoor", "L1RaidDoorInstance" -> NPC_L1RAIDDOOR;
+            case "L1RaidDoor", "L1RaidDoorInstance", "CRaidDoor" -> NPC_L1RAIDDOOR;
             case "L1Crown", "L1CrownInstance" -> NPC_L1CROWN;
             case "L1AuctionBoard", "L1AuctionBoardInstance" -> NPC_L1AUCTIONBOARD;
             // Skip retired tower templates still present in older NPC catalogs.
@@ -266,7 +266,7 @@ public final class CObjectDB {
                 case NPC_L1DWARF -> new L1DwarfInstance(template);
                 case NPC_L1CASTLEGUARD -> new L1CastleGuardInstance(template);
                 case NPC_L1PEOPLE -> new L1PeopleInstance(template);
-                case NPC_L1DOOR -> new L1DoorInstance(template);
+                case NPC_L1DOOR -> new CDoor(template);
                 case NPC_L1BOARD -> new L1BoardInstance(template);
                 case NPC_L1FURNITURE -> new L1FurnitureInstance(template);
                 case NPC_L1SIGNBOARD -> new L1SignboardInstance(template);
@@ -276,7 +276,7 @@ public final class CObjectDB {
                 case NPC_L1CATA -> new L1CataInstance(template);
                 case NPC_L1GUARDIAN -> new L1GuardianInstance(template);
                 case NPC_L1RAIDPORTAL -> new L1RaidPortalInstance(template);
-                case NPC_L1RAIDDOOR -> new L1RaidDoorInstance(template);
+                case NPC_L1RAIDDOOR -> new CRaidDoor(template);
                 case NPC_L1CROWN -> new L1CrownInstance(template);
                 case NPC_L1AUCTIONBOARD -> new L1AuctionBoardInstance(template);
                 case NPC_L1REQUEST -> new L1RequestInstance(template);

@@ -18,7 +18,7 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.utils.SQLUtil;
@@ -100,8 +100,8 @@ public class ValakasRoomSpawn {
 						field.setX(rs.getInt("locx"));
 						field.setY(rs.getInt("locy"));
 						field.setMap((short) mapid);
-						if(field instanceof L1DoorInstance){
-							L1DoorInstance door = (L1DoorInstance) field;
+						if(field instanceof CDoor){
+							CDoor door = (CDoor) field;
 							door.setDoorId(rs.getInt("npc_id"));
 							if(door.getDoorId() == 7210013){
 								door.setDirection(1);
@@ -116,7 +116,6 @@ public class ValakasRoomSpawn {
 								door.setLeftEdgeLocation(32734);
 								door.setRightEdgeLocation(32738);
 							}
-							door.isPassibleDoor(false);
 						}
 						field.setHomeX(field.getX());
 						field.setHomeY(field.getY());

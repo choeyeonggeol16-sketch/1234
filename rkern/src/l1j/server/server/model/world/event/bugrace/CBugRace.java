@@ -21,7 +21,7 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.datatables.RaceTable;
 import l1j.server.server.model.shop.ShopTable;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.MessengerInstance;
@@ -573,12 +573,12 @@ public final class CBugRace extends CEvent {
 	private void doorAction(boolean open) {
 
 		for (L1Object object : CWorld.getInstance().getMapObjects(4)) {
-			if (!(object instanceof L1DoorInstance)) {
+			if (!(object instanceof CDoor)) {
 				continue;
 			}
 
-			final L1DoorInstance door =
-					(L1DoorInstance) object;
+			final CDoor door =
+					(CDoor) object;
 
 			if (!door.equalsCurrentSprite(1487)) {
 				continue;
@@ -586,10 +586,10 @@ public final class CBugRace extends CEvent {
 
 			if (open) {
 				if (door.getOpenStatus() == ActionCodes.ACTION_Close) {
-					door.open();
+					door.Open();
 				}
 			} else if (door.getOpenStatus() == ActionCodes.ACTION_Open) {
-				door.close();
+				door.Close();
 			}
 		}
 	}

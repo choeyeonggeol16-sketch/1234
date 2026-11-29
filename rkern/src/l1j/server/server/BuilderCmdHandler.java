@@ -148,7 +148,7 @@ import l1j.server.server.templates.L1Skills;
 import l1j.server.server.datatables.NpcSpawnTable;
 import l1j.server.server.model.Instance.L1MerchantInstance;
 import l1j.server.server.utils.eKind;
-import l1j.server.server.datatables.LetterTable;
+import l1j.server.server.model.character.post.PostUtil;
 
 import java.util.HashMap;
 import l1j.server.server.model.CNpcMaker;
@@ -188,7 +188,7 @@ import l1j.server.server.datatables.ArmorEnchantInformationTable;
 import l1j.server.server.datatables.ArmorEnchantList;
 import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.CraftProbability;
-import l1j.server.server.datatables.DoorSpawnTable;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.item.drop.DropItemTable;
 import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.datatables.GetBackRestartTable;
@@ -220,7 +220,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftLoader;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.CParty;
 
-import l1j.server.server.model.network.core.sc.packet.SC_LetterList;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import gnu.trove.list.array.TLongArrayList;
@@ -6356,8 +6355,11 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			Dungeon.reload();
 			gm.sendPackets("리로드: dungeon 테이블이 리로드 되었습니다.");
 		} else if (arg.equalsIgnoreCase("문")){
-			DoorSpawnTable.reload();
-			gm.sendPackets("리로드: spawnlist_door 테이블이 리로드 되었습니다.");
+			if (!CWorldWork.tryExecute(() -> gm.sendPackets(CDoorDB.getInstance().Reload()
+					? "리로드: spawnlist_door 테이블이 리로드 되었습니다."
+					: "리로드: 문 데이터 로드에 실패했습니다. 기존 문 상태를 유지합니다."))) {
+				gm.sendPackets("리로드: 작업량이 많습니다. 잠시 후 다시 시도해 주세요.");
+			}
 //		} else if (arg.equalsIgnoreCase("맵")){
 //			MapsTable.reload();
 //			gm.sendPackets("리로드: mapids 테이블이 리로드 되었습니다.");
@@ -7071,7 +7073,7 @@ for (L1PcInstance pc2 : players) {
                     if(!rows.next())return;
                     String subject=rows.getString(1),content=rows.getString(2);
                     if(subject==null || content==null)return;
-                    LetterTable.getInstance().writeLetter(949,new Timestamp(System.currentTimeMillis()),
+                    PostUtil.SendSystemPost(949,new Timestamp(System.currentTimeMillis()),
                         senderName,receiverName,0,subject,content,sender,()->{
                             SC_SystemMessage.send(sender,receiverName+"님께 편지를 보냈습니다.");
                             L1PcInstance target=CWorld.getInstance().getPlayer(receiverName);
@@ -7085,7 +7087,7 @@ for (L1PcInstance pc2 : players) {
     }
 
 	private static void BuilderLetter_LetterList(L1PcInstance pc, int type, int count) {
-		SC_LetterList.sendListAsync(pc, type, count);
+		PostUtil.SendList(pc, type, count);
 	}
 
 	private static void BuilderLetter_sendMessageToReceiver(L1PcInstance receiver, L1PcInstance sender, final int type, final int MAILBOX_SIZE) {
@@ -7093,7 +7095,7 @@ for (L1PcInstance pc2 : players) {
 			BuilderLetter_LetterList(receiver, type, MAILBOX_SIZE);
 			SC_SkillSound.send(receiver, receiver.getId(), 1091);
 			SC_ServerMessage.send(receiver, 428); // 편지가 도착했습니다.
-			SC_LetterList.sendListAsync(sender, type, MAILBOX_SIZE);
+			PostUtil.SendList(sender, type, MAILBOX_SIZE);
 			return;
 		}
 	}

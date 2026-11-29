@@ -3,7 +3,7 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.shared.GameRandom;
 
@@ -58,9 +58,9 @@ final class ClanRaidNpcSpawn {
                 }
             }
 
-            if (npc instanceof L1DoorInstance) {
-                final L1DoorInstance door =
-                        (L1DoorInstance) npc;
+            if (npc instanceof CDoor) {
+                final CDoor door =
+                        (CDoor) npc;
 
                 switch (npc.getNpcId()) {
                 case 5147:

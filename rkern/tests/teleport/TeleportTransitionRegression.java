@@ -29,6 +29,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.CObjectDB;
@@ -58,10 +59,13 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CIOServer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CS_Door;
 import l1j.server.server.model.network.core.cs.packet.CS_ItemUse;
+import l1j.server.server.model.network.core.cs.packet.CS_Mail;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.storage.CacheD;
@@ -86,7 +90,8 @@ public final class TeleportTransitionRegression {
     private TeleportTransitionRegression(ReceiptPool db) { this.db = db; }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 1) throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL");
+        if (args.length < 1 || args.length > 2 || (args.length == 2 && !args[1].equals("door-post")))
+            throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL and optional door-post mode");
         Config.CACHE_MAP_FILES = true;
         Config.PC_RECOGNIZE_RANGE = 20;
         Config.MAX_ONLINE_USERS = 16;
@@ -99,12 +104,12 @@ public final class TeleportTransitionRegression {
             var field = DatabaseFactory.class.getDeclaredField("DATABASE_POOL");
             field.setAccessible(true);
             field.set(null, db);
-            try { new TeleportTransitionRegression(db).run(); }
+            try { new TeleportTransitionRegression(db).run(args.length == 2); }
             finally { field.set(null, null); }
         }
     }
 
-    private void run() throws Exception {
+    private void run(boolean doorPost) throws Exception {
         final var home = installMap(HOME);
         final var destination = installMap(DESTINATION);
         try (var con = db.getConnection(); var stmt = con.createStatement()) {
@@ -126,7 +131,7 @@ public final class TeleportTransitionRegression {
         clan.setClanName("Teleport test");
         clan.setEinhasadBlessBuff(CLAN);
         world.storeClan(clan);
-        crowdedLanding(home, installMap(88));
+        if (!doorPost) crowdedLanding(home, installMap(88));
 
         var addr = new InetSocketAddress("127.0.0.1", 0);
         var config = new CIOConfig(addr);
@@ -148,12 +153,17 @@ public final class TeleportTransitionRegression {
                 pc.resumeGroundSight();
             });
             await(() -> pc.getCreatureController().actor() == pc, "CIO character registration");
-            actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
-            itemPaymentCases(pc, player, home);
-            itemReuseCases(pc, old);
-            potionAndCloakCases(pc);
-            fieldCloseReloadCase(pc, old, player, home, destination);
-            reconnectCase(server, pc, player, home);
+            if (doorPost) {
+                doorCases(pc, home);
+                postCases(pc, old, next, oldViewer, clan);
+            } else {
+                actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
+                itemPaymentCases(pc, player, home);
+                itemReuseCases(pc, old);
+                potionAndCloakCases(pc);
+                fieldCloseReloadCase(pc, old, player, home, destination);
+                reconnectCase(server, pc, player, home);
+            }
             player.close();
             oldViewer.close();
             newViewer.close();
@@ -170,7 +180,176 @@ public final class TeleportTransitionRegression {
             cio.shutdown();
             check(cio.awaitTermination(5, TimeUnit.SECONDS) && drained && cache.shutdown(5_000), "runtime shutdown");
         }
-        System.out.println("PASS teleport wire order, old/new viewers, same/cross-map occupancy, buff, followers and refusal");
+        System.out.println(doorPost
+                ? "PASS door reload, collision, timers and key receipt; mail wire, cache, limits and atomic receipts"
+                : "PASS teleport wire order, old/new viewers, same/cross-map occupancy, buff, followers and refusal");
+    }
+
+    private void doorCases(L1PcInstance player, L1Map home) throws Exception {
+        final var doors = CDoorDB.getInstance();
+        execute("DELETE FROM character_items WHERE id=91220121");
+        execute("DELETE FROM spawnlist_door");
+        execute("INSERT INTO spawnlist_door VALUES (113,'key',88," + (X + 1) + "," + Y
+                + "," + HOME + ",0,0,0,100,0),(125,'timer',88," + (X + 1) + "," + Y
+                + "," + HOME + ",0,0,0,100,71)");
+        check(doors.Reload(), "valid doors reload");
+        final var keyDoor = doors.GetDoor(113);
+        final var timed = doors.GetDoor(125);
+        check(doors.GetKeeperDoors(71).equals(List.of(timed)), "keeper uses its own index");
+        check(home.isExistDoor(X + 1, Y) && !home.isTileBlocked(X + 1, Y), "door collision leaves terrain unchanged");
+        check(timed.Open() && home.isExistDoor(X + 1, Y), "opening one overlapping door preserves the other");
+        check(keyDoor.Open() && !home.isExistDoor(X + 1, Y), "opening both doors clears collision");
+        keyDoor.receiveDamage(player, 60);
+        check(doors.Reload() && doors.GetDoor(113) == keyDoor
+                && keyDoor.getCurrentHp() == 40 && keyDoor.getOpenStatus() == ActionCodes.ACTION_Open,
+                "unchanged reload preserves state and world identity");
+        execute("RENAME TABLE spawnlist_door TO testing_door_data");
+        try {
+            check(!doors.Reload() && doors.GetDoor(113) == keyDoor
+                    && world.findObject(keyDoor.getId()) == keyDoor, "failed SQL preserves live registry");
+        } finally {
+            execute("RENAME TABLE testing_door_data TO spawnlist_door");
+        }
+        execute("UPDATE spawnlist_door SET direction=3 WHERE id=125");
+        check(!doors.Reload() && doors.GetDoor(125) == timed, "invalid row preserves old registry");
+        execute("UPDATE spawnlist_door SET direction=0 WHERE id=125");
+        keyDoor.ResetDoorState();
+        check(keyDoor.getCurrentHp() == 100 && home.isExistDoor(X + 1, Y), "repair restores HP and collision");
+        check(keyDoor.CanBeOpenedBy(player, X + 1, Y), "adjacent player passes door geometry");
+        on(player, () -> CS_Door.handle(player.getNetConnection(), X + 1, Y, keyDoor.getId()));
+        check(keyDoor.getOpenStatus() == ActionCodes.ACTION_Close, "keyless use leaves door closed");
+        final int keyObject = 91_220_121;
+        var keys = storeItem(player, 40163, keyObject, 2);
+        on(player, () -> {
+            player.getInventory().loadItems(List.of(keys));
+            CacheD.getInstance().registerLoadedItemOwner(player.getId(), keyObject);
+        });
+        db.dropNextReceiptAck.set(true);
+        on(player, () -> {
+            CS_Door.handle(player.getNetConnection(), X + 1, Y, keyDoor.getId());
+            CS_Door.handle(player.getNetConnection(), X + 1, Y, keyDoor.getId());
+        });
+        drainReceipts(player);
+        check(db.droppedReceiptAcks.get() == 1 && queryCount("SELECT count FROM character_items WHERE id=" + keyObject) == 1
+                && keyDoor.getOpenStatus() == ActionCodes.ACTION_Open, "paid door opens once on recovered ACK");
+        keyDoor.Close();
+        keyDoor.Open();
+        if (timed.getOpenStatus() == ActionCodes.ACTION_Close) timed.Open();
+        check(timed.Close(), "explicit timer close");
+        timed.Open();
+        Thread.sleep(4_400L);
+        timed.Close();
+        timed.Open();
+        Thread.sleep(1_000L);
+        check(timed.getOpenStatus() == ActionCodes.ACTION_Open, "older timer cannot close a newer opening");
+        await(() -> keyDoor.getOpenStatus() == ActionCodes.ACTION_Close, "paid auto-close");
+        check(home.isExistDoor(X + 1, Y), "timer closure restores blocking");
+        execute("DELETE FROM spawnlist_door WHERE id=113");
+        execute("UPDATE spawnlist_door SET locx=" + (X + 2) + " WHERE id=125");
+        check(doors.Reload() && doors.GetDoor(113) == null && doors.GetDoor(125) != timed
+                && world.findObject(keyDoor.getId()) == null && world.findObject(timed.getId()) == null
+                && !home.isExistDoor(X + 1, Y) && home.isExistDoor(X + 2, Y), "changed and deleted doors retire");
+        execute("DELETE FROM spawnlist_door");
+        check(doors.Reload(), "fixture doors removed normally");
+    }
+
+    private void postCases(L1PcInstance sender, L1PcInstance target, L1PcInstance other, Peer wire, L1Clan clan)
+            throws Exception {
+        execute("DELETE FROM character_items WHERE id=91220122");
+        for (var pc : List.of(sender, target, other)) {
+            execute("DELETE FROM letter WHERE receiver='" + pc.getName() + "'");
+            execute("DELETE FROM character_exclude WHERE char_id=" + pc.getId());
+            execute("DELETE FROM characters WHERE objid=" + pc.getId());
+            execute("INSERT INTO characters(account_name,objid,char_name,Clanname,notes,ReturnStat) VALUES ('"
+                    + pc.getAccountName() + "'," + pc.getId() + ",'" + pc.getName() + "','','',0)");
+            clan.addLoadedClanMember(pc.getName(), 1, 80, "", pc.getId(), 0);
+        }
+        final int adenaId = 91_220_122;
+        final String targetName = "'" + target.getName() + "'";
+        final String balance = "SELECT count FROM character_items WHERE id=" + adenaId;
+        final String inbox = "SELECT COUNT(*) FROM letter WHERE receiver=" + targetName;
+        var adena = storeItem(sender, ADENA, adenaId, 2_000);
+        on(sender, () -> {
+            sender.setGm(true);
+            sender.getInventory().loadItems(List.of(adena));
+            CacheD.getInstance().registerLoadedItemOwner(sender.getId(), adenaId);
+        });
+        on(target, () -> CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null));
+        wire.expect(mailCount(0, 0), "empty mail list wire");
+        for (int i = 1; i < 32; i++) {
+            on(target, () -> CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null));
+            wire.expect(mailCount(0, 0), "cached mail list wire");
+        }
+        check(db.mailHeaderQueries.get() == 1, "32 list opens use one SQL query");
+        System.out.println("PASS 32 sequential mailbox opens, one header query and no body query for lists");
+
+        db.dropNextReceiptAck.set(true);
+        on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 32, 1, 0, target.getName(), "Title", "본문"));
+        drainReceipts(sender);
+        wire.expect(mailType(80), "personal mail notification");
+        check(db.droppedReceiptAcks.get() == 2 && queryCount(balance) == 1950 && queryCount(inbox) == 1,
+                "mail fee and insert commit once after ACK loss");
+        final int post = queryCount("SELECT item_object_id FROM letter WHERE receiver=" + targetName);
+        on(target, () -> CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null));
+        wire.expect(mailCount(0, 1), "delivery invalidates the empty list");
+        check(db.mailHeaderQueries.get() == 2, "committed delivery loads one fresh page");
+        on(target, () -> {
+            CS_Mail.handle(target.getNetConnection(), 16, post, 0, null, null, null);
+            CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null);
+        });
+        wire.expect(frame -> mailType(16).test(frame) && frame.length >= 12
+                && ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN).getInt(2) == post
+                && Arrays.equals(Arrays.copyOfRange(frame, 6, 12),
+                        new byte[] {(byte) 0xbb, (byte) 0xba, (byte) 0xae, (byte) 0xb9, 0, 0}), "Korean content wire");
+        wire.expect(frame -> mailCount(0, 1).test(frame) && frame.length > 8 && frame[8] == 1,
+                "read mark visible to immediately following list");
+        on(target, () -> {
+            CS_Mail.handle(target.getNetConnection(), 64, post, 0, null, null, null);
+            CS_Mail.handle(target.getNetConnection(), 2, 0, 0, null, null, null);
+        });
+        wire.expect(mailType(64), "save receipt wire");
+        wire.expect(mailCount(2, 1), "saved folder sees move");
+        on(target, () -> {
+            CS_Mail.handle(target.getNetConnection(), 50, post, 0, null, null, null);
+            CS_Mail.handle(target.getNetConnection(), 2, 0, 0, null, null, null);
+        });
+        wire.expect(mailType(50), "delete receipt wire");
+        wire.expect(mailCount(2, 0), "saved folder sees delete");
+
+        execute("INSERT INTO character_exclude(char_id,type,exclude_id,exclude_name) VALUES (" + other.getId()
+                + ",0," + sender.getId() + ",'" + sender.getName() + "')");
+        on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 33, 1, 0, clan.getClanName(), "Clan", "Body"));
+        drainReceipts(sender);
+        check(queryCount(balance) == 1950 && queryCount(inbox) == 0,
+                "persisted block rolls back the clan batch and fee");
+        execute("DELETE FROM character_exclude WHERE char_id=" + other.getId());
+        on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 33, 1, 0, clan.getClanName(), "Clan", "Body"));
+        drainReceipts(sender);
+        wire.expect(mailType(81), "clan mail notification");
+        check(queryCount(balance) == 950 && queryCount(inbox + " AND template_id=1") == 1
+                && queryCount("SELECT COUNT(*) FROM letter WHERE template_id=1 AND receiver='" + other.getName() + "'") == 1,
+                "one fee delivers to all eligible clan members");
+        execute("INSERT INTO letter(item_object_id,code,sender,receiver,date,template_id,subject,content,isCheck) "
+                + "SELECT 91220300+seq,1,'Fixture'," + targetName
+                + ",CURRENT_TIMESTAMP,0,REPEAT('문',200),REPEAT('편',2000),0 FROM seq_1_to_40");
+        on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 32, 1, 0, target.getName(), "Full", "Body"));
+        drainReceipts(sender);
+        check(queryCount(balance) == 950 && queryCount(inbox + " AND template_id=0") == 40,
+                "full mailbox does not debit sender");
+        on(target, () -> CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null));
+        wire.expect(frame -> mailCount(0, 40).test(frame) && frame.length > 16_000, "full Korean-title mail page");
+        on(target, () -> CS_Mail.handle(target.getNetConnection(), 16, 91_220_301, 0, null, null, null));
+        wire.expect(frame -> mailType(16).test(frame) && frame.length >= 4_008, "maximum Korean mail body");
+        on(sender, () -> sender.setGm(false));
+    }
+
+    private static Predicate<byte[]> mailType(int type) {
+        return frame -> frame.length >= 2 && opcode(frame) == Opcodes.S_MAIL_INFO && (frame[1] & 255) == type;
+    }
+
+    private static Predicate<byte[]> mailCount(int type, int count) {
+        return frame -> mailType(type).test(frame) && frame.length >= 4
+                && (frame[2] & 255) + ((frame[3] & 255) << 8) == count;
     }
 
     private void fieldCloseReloadCase(L1PcInstance player, L1PcInstance spectator, Peer wire,
@@ -877,6 +1056,7 @@ public final class TeleportTransitionRegression {
     private static final class ReceiptPool extends HikariDataSource {
         private final AtomicBoolean dropNextReceiptAck = new AtomicBoolean();
         private final AtomicInteger droppedReceiptAcks = new AtomicInteger();
+        private final AtomicInteger mailHeaderQueries = new AtomicInteger();
         private final AtomicReference<Runnable> afterReceiptCommit = new AtomicReference<>();
 
         ReceiptPool(HikariConfig config) { super(config); }
@@ -890,8 +1070,11 @@ public final class TeleportTransitionRegression {
                         @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args)
                                 throws Throwable {
                             final String name = method.getName();
-                            if (name.equals("prepareStatement") && args[0] instanceof String sql
-                                    && sql.stripLeading().startsWith("INSERT INTO cached_transaction_receipts")) receipt = true;
+                            if (name.equals("prepareStatement") && args[0] instanceof String sql) {
+                                if (sql.stripLeading().startsWith("INSERT INTO cached_transaction_receipts")) receipt = true;
+                                if (sql.startsWith("SELECT item_object_id,isCheck,date,sender,subject"))
+                                    mailHeaderQueries.incrementAndGet();
+                            }
                             final boolean completing = name.equals("commit") || name.equals("setAutoCommit")
                                     && Boolean.TRUE.equals(args[0]);
                             try {

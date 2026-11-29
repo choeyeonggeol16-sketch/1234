@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -39,7 +39,7 @@ public enum SkillTargetFilter {
         }
 
         // 문 HP 0/1 제외
-        if (cha instanceof L1DoorInstance) {
+        if (cha instanceof CDoor) {
             final int mhp = cha.getMaxHp();
             if (mhp == 0 || mhp == 1) return false;
         }
@@ -148,7 +148,7 @@ public enum SkillTargetFilter {
                     && skillId != L1SkillId.GREATER_RESURRECTION && skillId != L1SkillId.CALL_OF_NATURE) {
                 return false;
             }
-            if ((cha instanceof L1TowerInstance || cha instanceof L1DoorInstance)) return false;
+            if ((cha instanceof L1TowerInstance || cha instanceof CDoor)) return false;
         } else {
             if (skillId == L1SkillId.CREATE_ZOMBIE || skillId == L1SkillId.RESURRECTION
                     || skillId == L1SkillId.GREATER_RESURRECTION || skillId == L1SkillId.CALL_OF_NATURE) {

@@ -42,7 +42,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -158,27 +158,27 @@ public final class NpcWandAndSpawnItems {
 					npc.getLocation().forward(Heading);
 				}
 			}
-			if (npc instanceof L1DoorInstance) {
+			if (npc instanceof CDoor) {
 				if (npc.getNpcId() == 5147) {
-					((L1DoorInstance) npc).setLeftEdgeLocation(32816);
-					((L1DoorInstance) npc).setRightEdgeLocation(32821);
-					((L1DoorInstance) npc).setDirection(1);
+					((CDoor) npc).setLeftEdgeLocation(32816);
+					((CDoor) npc).setRightEdgeLocation(32821);
+					((CDoor) npc).setDirection(1);
 				} else if (npc.getNpcId() == 5148) {
-					((L1DoorInstance) npc).setLeftEdgeLocation(32804);
-					((L1DoorInstance) npc).setRightEdgeLocation(32809);
-					((L1DoorInstance) npc).setDirection(1);
+					((CDoor) npc).setLeftEdgeLocation(32804);
+					((CDoor) npc).setRightEdgeLocation(32809);
+					((CDoor) npc).setDirection(1);
 				} else if (npc.getNpcId() == 5149) {
-					((L1DoorInstance) npc).setLeftEdgeLocation(32853);
-					((L1DoorInstance) npc).setRightEdgeLocation(32858);
-					((L1DoorInstance) npc).setDirection(1);
+					((CDoor) npc).setLeftEdgeLocation(32853);
+					((CDoor) npc).setRightEdgeLocation(32858);
+					((CDoor) npc).setDirection(1);
 				} else if (npc.getNpcId() == 5150) {
-					((L1DoorInstance) npc).setLeftEdgeLocation(32760);
-					((L1DoorInstance) npc).setRightEdgeLocation(32764);
-					((L1DoorInstance) npc).setDirection(0);
+					((CDoor) npc).setLeftEdgeLocation(32760);
+					((CDoor) npc).setRightEdgeLocation(32764);
+					((CDoor) npc).setDirection(0);
 				} else if (npc.getNpcId() == 5151) {
-					((L1DoorInstance) npc).setLeftEdgeLocation(32918);
-					((L1DoorInstance) npc).setRightEdgeLocation(32923);
-					((L1DoorInstance) npc).setDirection(1);
+					((CDoor) npc).setLeftEdgeLocation(32918);
+					((CDoor) npc).setRightEdgeLocation(32923);
+					((CDoor) npc).setDirection(1);
 				}
 			}
 			npc.setHomeX(npc.getX());

@@ -3,7 +3,7 @@ package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
@@ -65,7 +65,7 @@ public enum TargetRules {
             }
         }
 
-        if (cha instanceof L1TowerInstance || cha instanceof L1DoorInstance) {
+        if (cha instanceof L1TowerInstance || cha instanceof CDoor) {
             return true;
         }
 

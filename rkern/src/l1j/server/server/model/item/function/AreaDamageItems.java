@@ -3,7 +3,7 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -75,7 +75,7 @@ public final class AreaDamageItems {
                         }
                         npc.receiveDamage(pc, damage);
                     } else if (itemId == 30055
-                            && (object instanceof L1DoorInstance || object instanceof L1TowerInstance)) {
+                            && (object instanceof CDoor || object instanceof L1TowerInstance)) {
                         ((L1NpcInstance) object).receiveDamage(pc, damage);
                     }
                 }

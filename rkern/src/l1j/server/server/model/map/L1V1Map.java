@@ -1,12 +1,11 @@
 package l1j.server.server.model.map;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.util.List;
-import l1j.server.server.ActionCodes;
-import l1j.server.server.datatables.DoorSpawnTable;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import java.lang.invoke.VarHandle;
+import gnu.trove.map.hash.TLongIntHashMap;
 import l1j.server.server.types.Point;
 
 @SuppressWarnings("preview")
@@ -26,7 +25,11 @@ public class L1V1Map extends L1Map {
 	private int _mapWidth;
 	private int _mapHeight;
 
+	// Publish tile changes directly to movement readers without a lock or a slice allocation.
+	private static final VarHandle DOOR_TILE = MemoryLayout.sequenceLayout(Integer.MAX_VALUE, ValueLayout.JAVA_BYTE)
+			.varHandle(MemoryLayout.PathElement.sequenceElement());
 	private volatile MemorySegment _closedDoorCache;
+	private TLongIntHashMap closedDoorCounts;
 
 	private boolean _isUnderwater;
 	private boolean _isMarkable;
@@ -565,44 +568,7 @@ public class L1V1Map extends L1Map {
 
 	@Override
 	public boolean isExistDoor(int x, int y) {
-		List<L1DoorInstance> doors = DoorSpawnTable.getInstance().getDoorList();
-		for (L1DoorInstance door : doors) {
-			if (_mapId != door.getMapId()) {
-				continue;
-			}
-			if (door.getOpenStatus() == ActionCodes.ACTION_Open) {
-				continue;
-			}
-			if (door.isDead()) {
-				continue;
-			}
-			int leftEdgeLocation = door.getLeftEdgeLocation();
-			int rightEdgeLocation = door.getRightEdgeLocation();
-			int size = rightEdgeLocation - leftEdgeLocation;
-			if (size == 0) {
-				if (x == door.getX() && y == door.getY()) {
-					return true;
-				}
-			} else {
-				if (door.getDirection() == 0) { 
-					for (int doorX = leftEdgeLocation;
-							doorX <= rightEdgeLocation; doorX++) {
-						if (x == doorX && y == door.getY()) {
-							return true;
-						}
-					}
-				} else {
-					for (int doorY = leftEdgeLocation;
-							doorY <= rightEdgeLocation; doorY++) {
-						if (x == door.getX() && y == doorY) {
-							return true;
-						}
-					}
-				}
-			}
-		}
-		doors = null;
-		return false;
+		return isClosedDoorCached(x, y);
 	}
 
 	@Override
@@ -697,11 +663,11 @@ public class L1V1Map extends L1Map {
 	}
 
 	private boolean rawDoorLocal(MemorySegment door, int ix, int iy) {
-		return door.get(ValueLayout.JAVA_BYTE, (long) ix * _mapHeight + iy) != 0;
+		return (byte) DOOR_TILE.getAcquire(door, tileOffset(ix, iy)) != 0;
 	}
 
 	private void rawDoorLocal(MemorySegment door, int ix, int iy, boolean closed) {
-		door.set(ValueLayout.JAVA_BYTE, (long) ix * _mapHeight + iy, (byte) (closed ? 1 : 0));
+		DOOR_TILE.setRelease(door, tileOffset(ix, iy), (byte) (closed ? 1 : 0));
 	}
 
 	@Override
@@ -722,7 +688,7 @@ public class L1V1Map extends L1Map {
 	}
 
 	@Override
-	public void setClosedDoorCached(int x, int y, boolean closed) {
+	public synchronized void AdjustClosedDoor(int x, int y, int delta) {
 		final MemorySegment door = _closedDoorCache;
 		if (door == null || !isInMap(x, y)) return;
 
@@ -730,9 +696,18 @@ public class L1V1Map extends L1Map {
 		final int iy = y - _worldTopLeftY;
 		if ((ix | iy) < 0 || ix >= _mapWidth || iy >= _mapHeight) return;
 
-		// 값이 실제로 변할 때만 bump (기존 동작 유지)
-		if (rawDoorLocal(door, ix, iy) != closed) {
-			rawDoorLocal(door, ix, iy, closed);
+		if (closedDoorCounts == null) {
+			if (delta <= 0) return;
+			closedDoorCounts = new TLongIntHashMap();
+		}
+		final long tile = tileOffset(ix, iy);
+		final int previous = closedDoorCounts.get(tile);
+		final int count = previous + delta;
+		if (count < 0) throw new IllegalStateException("Unbalanced door collision at " + x + "," + y);
+		if (count == 0) closedDoorCounts.remove(tile);
+		else closedDoorCounts.put(tile, count);
+		if ((previous == 0) != (count == 0)) {
+			rawDoorLocal(door, ix, iy, count != 0);
 			bumpDoorVersion();
 		}
 	}

@@ -11,7 +11,7 @@ import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -221,9 +221,9 @@ public final class Queen1 {
 
     private void openDoor(int doorId) {
         for (L1NpcInstance npc : _list0) {
-            if (npc instanceof L1DoorInstance door && npc.getNpcId() == doorId
+            if (npc instanceof CDoor door && npc.getNpcId() == doorId
                     && door.getOpenStatus() == ActionCodes.ACTION_Close) {
-                door.open();
+                door.Open();
                 return;
             }
         }

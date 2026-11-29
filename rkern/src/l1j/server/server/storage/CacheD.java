@@ -20,6 +20,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.cached.CAccount;
@@ -2104,7 +2105,7 @@ public final class CacheD {
                 if (item._cha == null || item._cha.getId() != resolvedOwner)
                     throw new RejectedExecutionException("Mail item receiver ownership unavailable: " + id);
                 mailReceiver = item._cha.getName();
-                mailboxKey = l1j.server.server.datatables.LetterTable.mailboxOrderKey(mailReceiver);
+                mailboxKey = PostUtil.mailboxOrderKey(mailReceiver);
             } else {
                 mailReceiver = null;
                 mailboxKey = 0;
@@ -2466,7 +2467,7 @@ public final class CacheD {
                                 new CTransaction.Mutation[]{
                                     con -> CTransaction.requireTransactionalTables(con, "character_items", "letter",
                                             "characters"),
-                                    con -> l1j.server.server.datatables.LetterTable.deleteOwnedItemLetter(
+                                    con -> PostUtil.deleteOwnedItemLetter(
                                             con, itemSnapshot.id, command.mailReceiver),
                                     con -> MySqlCharactersItemStorage.deleteLetterItemSnapshot(
                                             con, itemSnapshot.id, command.ownerId, command.auxiliaryTemplateId)

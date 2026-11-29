@@ -8,10 +8,10 @@ import java.util.TimeZone;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
-import l1j.server.server.datatables.DoorSpawnTable;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.model.Instance.L1CataInstance;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1EffectInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -99,70 +99,19 @@ final class NpcCastleActions {
 		return null;
 	}
 
-	static void openCloseDoor(L1PcInstance pc, L1NpcInstance npc, String s) {
-		L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
-		if (clan != null) {
-			int houseId = clan.getHouseId();
-			if (houseId != 0) {
-				L1House house = HouseTable.getInstance().getHouseTable(houseId);
-				int keeperId = house.getKeeperId();
-				if (npc.getNpcTemplate().get_npcId() == keeperId) {
-					L1DoorInstance door1 = null;
-					L1DoorInstance door2 = null;
-					L1DoorInstance door3 = null;
-					L1DoorInstance door4 = null;
-					List<L1DoorInstance> doors = DoorSpawnTable.getInstance().getDoorList();
-					for (L1DoorInstance door : doors) {
-						if (door.getKeeperId() == keeperId) {
-							if (door1 == null) {
-								door1 = door;
-								continue;
-							}
-							if (door2 == null) {
-								door2 = door;
-								continue;
-							}
-							if (door3 == null) {
-								door3 = door;
-								continue;
-							}
-							if (door4 == null) {
-								door4 = door;
-								break;
-							}
-						}
-					}
-					doors = null;
-					if (door1 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door1.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door1.close();
-						}
-					}
-					if (door2 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door2.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door2.close();
-						}
-					}
-					if (door3 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door3.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door3.close();
-						}
-					}
-					if (door4 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door4.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door4.close();
-						}
-					}
-				}
-			}
+	static void openCloseDoor(L1PcInstance pc, L1NpcInstance npc, String action) {
+		final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+		if (clan == null || clan.getHouseId() == 0) return;
+		final L1House house = HouseTable.getInstance().getHouseTable(clan.getHouseId());
+		if (house == null || npc.getNpcId() != house.getKeeperId()) return;
+
+		final boolean open = "open".equalsIgnoreCase(action);
+		if (!open && !"close".equalsIgnoreCase(action)) return;
+		final List<CDoor> doors = CDoorDB.getInstance().GetKeeperDoors(house.getKeeperId());
+		final int count = Math.min(4, doors.size());
+		for (int i = 0; i < count; i++) {
+			if (open) doors.get(i).Open();
+			else doors.get(i).Close();
 		}
 	}
 
@@ -230,12 +179,12 @@ final class NpcCastleActions {
 			}
 			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.ADEN_CASTLE_ID);
 		}
-		for (L1DoorInstance door : DoorSpawnTable.getInstance().getKeeperDoors(keeperId)) {
+		for (CDoor door : CDoorDB.getInstance().GetKeeperDoors(keeperId)) {
 			if (isNowWar && door.getMaxHp() > 1) continue;
 			if (isOpen) {
-				door.open();
+				door.Open();
 			} else {
-				door.close();
+				door.Close();
 			}
 		}
 	}
@@ -319,8 +268,8 @@ final class NpcCastleActions {
 			int castleId = clan.getCastleId();
 			if (castleId != 0) {
 				if (!CCastleSiegeManager.getInstance().isNowWar(castleId)) {
-					for (L1DoorInstance door : DoorSpawnTable.getInstance().getCastleDoors(castleId)) {
-						door.repairGate();
+					for (CDoor door : CDoorDB.getInstance().GetCastleDoors(castleId)) {
+						door.ResetDoorState();
 					}
 					SC_ServerMessage.send(pc, 990);
 				} else {

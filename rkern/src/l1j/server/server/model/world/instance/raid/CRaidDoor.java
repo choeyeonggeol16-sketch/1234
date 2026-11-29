@@ -1,12 +1,13 @@
-package l1j.server.server.model.Instance;
+package l1j.server.server.model.world.instance.raid;
 
-import l1j.server.server.model.world.instance.raid.RaidObject;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.templates.L1Npc;
 
-public class L1RaidDoorInstance extends L1NpcInstance{
+public class CRaidDoor extends L1NpcInstance{
 	private RaidObject _raidObj;
 	
-	public L1RaidDoorInstance(L1Npc template) {
+	public CRaidDoor(L1Npc template) {
 		super(template);
 	}
 

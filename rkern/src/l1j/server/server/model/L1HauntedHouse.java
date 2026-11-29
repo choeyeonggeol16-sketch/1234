@@ -6,7 +6,7 @@ import java.util.ArrayList;
 
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -347,13 +347,13 @@ for (L1PcInstance player : getMembersArray()) {
 
 	private void openDoor() {
 		for (L1NpcInstance npc : CWorld.getInstance().getAllNpc()) {
-			if (npc instanceof L1DoorInstance door && door.getMapId() == 5140 && door.getDoorId() == 3001) door.open();
+			if (npc instanceof CDoor door && door.getMapId() == 5140 && door.getDoorId() == 3001) door.Open();
 		}
 	}
 
 	private void closeDoor() {
 		for (L1NpcInstance npc : CWorld.getInstance().getAllNpc()) {
-			if (npc instanceof L1DoorInstance door && door.getMapId() == 5140 && door.getDoorId() == 3001) door.close();
+			if (npc instanceof CDoor door && door.getMapId() == 5140 && door.getDoorId() == 3001) door.Close();
 		}
 	}
 

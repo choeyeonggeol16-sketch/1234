@@ -2,7 +2,7 @@ package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Magic;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillUse;
@@ -145,7 +145,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Tower / Door 음수 damage 방지
         // =====================================================
-        if ((target instanceof L1TowerInstance || target instanceof L1DoorInstance) && dmg < 0) {
+        if ((target instanceof L1TowerInstance || target instanceof CDoor) && dmg < 0) {
             dmg = 0;
         }
 

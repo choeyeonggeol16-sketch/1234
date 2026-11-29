@@ -39,6 +39,7 @@ import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
 import l1j.server.server.datatables.ExpTable;
+import l1j.server.server.model.character.post.CPostInfoForUser;
 import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
 import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
@@ -7079,15 +7080,24 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 				|| hasSkillEffect(L1SkillId.RANK_BUFF_11_INT);
 	}
 
-	private long _PostDelay;
+    private volatile CPostInfoForUser postInfo;
 
-	public long getPostDelay() {
-		return _PostDelay;
-	}
+    public CPostInfoForUser GetPostInfo() {
+        final int stamp = getSessionStamp();
+        final var existing = postInfo;
+        if (existing != null && existing.GetSessionStamp() == stamp) return existing;
+        synchronized (this) {
+            final int currentStamp = getSessionStamp();
+            if (postInfo == null || postInfo.GetSessionStamp() != currentStamp)
+                postInfo = new CPostInfoForUser(currentStamp);
+            return postInfo;
+        }
+    }
 
-	public void setPostDelay(long i) {
-		_PostDelay = i;
-	}
+    public void InvalidatePostInfo() {
+        final var mail = postInfo;
+        if (mail != null) mail.Invalidate();
+    }
 
 	private HashMap<Integer, PassiveInfo> m_passives;
 
@@ -7535,6 +7545,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	@Override
 	public void dispose() {
+        postInfo = null;
 		if (_petlist != null) {
 			_petlist.clear();
 			_petlist = null;

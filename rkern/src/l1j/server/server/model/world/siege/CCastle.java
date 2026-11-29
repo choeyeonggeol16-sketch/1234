@@ -11,9 +11,9 @@ import l1j.server.Config;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.datatables.CharacterTable;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.datatables.DoorSpawnTable;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.Instance.L1CrownInstance;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -468,9 +468,9 @@ public final class CCastle extends War {
     }
 
     private void spawnDoor() {
-        for (L1DoorInstance door : DoorSpawnTable.getInstance().getCastleDoors(_castleId)) {
-            door.setAutoStatus(0);// 자동수리를 해제
-            door.repairGate();
+        for (CDoor door : CDoorDB.getInstance().GetCastleDoors(_castleId)) {
+
+            door.ResetDoorState();
         }
     }
 

@@ -12,6 +12,7 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -276,7 +277,7 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
         if (template >= 49016 && template <= 49025) {
             final String receiver = primary.getName();
             requireTables("character_items", "letter", "characters");
-            sql(con -> l1j.server.server.datatables.LetterTable.deleteOwnedItemLetter(con, id, receiver));
+            sql(con -> PostUtil.deleteOwnedItemLetter(con, id, receiver));
         } else {
             requireTables("character_items", "spawnlist_furniture");
             sql(con -> {

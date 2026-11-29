@@ -39,7 +39,7 @@ import l1j.server.server.datatables.CharacterTable;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.CraftProbability;
-import l1j.server.server.datatables.DoorSpawnTable;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.item.drop.DropItemTable;
 import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.datatables.FurnitureSpawnTable;
@@ -241,7 +241,7 @@ public class GameServer {
 		
 		L1CastleLocation.setCastleTaxRate(); 
 		GetBackRestartTable.getInstance();
-		DoorSpawnTable.getInstance();
+		CDoorDB.getInstance().Reload();
 		NpcActionTable.load();
 		BuilderCmdConfig.load();
 		Getback.loadGetBack();

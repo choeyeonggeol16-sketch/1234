@@ -7,7 +7,7 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Object;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.map.L1Map;
@@ -44,7 +44,7 @@ public final class CIceCaveSpawn {
                 npc.getLocation().forward(heading);
             }
         }
-        if (npc instanceof L1DoorInstance door) {
+        if (npc instanceof CDoor door) {
             switch (npcId) {
                 case 5147 -> setDoor(door, 32816, 32821, 1);
                 case 5148 -> setDoor(door, 32804, 32809, 1);
@@ -91,7 +91,7 @@ public final class CIceCaveSpawn {
         MapCleaner.removeGroundItems(map);
     }
 
-    private static void setDoor(L1DoorInstance door, int left, int right, int direction) {
+    private static void setDoor(CDoor door, int left, int right, int direction) {
         door.setLeftEdgeLocation(left);
         door.setRightEdgeLocation(right);
         door.setDirection(direction);

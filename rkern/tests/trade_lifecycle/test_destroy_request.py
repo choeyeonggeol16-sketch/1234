@@ -47,7 +47,7 @@ import {M}.Instance.*;
 import {M}.character.companion.instance.CompanionInstanceCache;
 import {M}.network.core.connection.CUserSocket;
 import {M}.network.core.sc.packet.*;
-import l1j.server.server.datatables.*;
+import {M}.character.post.PostUtil;
 import l1j.server.server.logd.CLogD.ItemActionType;
 import l1j.server.server.logd.CLogD;""")
     write(M, "CInventory", "public class CInventory { public static final int MAX_AMOUNT=2000000000; }")
@@ -111,7 +111,7 @@ import l1j.server.server.logd.CLogD;""")
         write(M+".network.core.sc.packet", name, f"""public class {name} {{
             public static void send(L1PcInstance pc,{typ}){{pc.messages++;}}
         }}""", f"import {M}.Instance.L1PcInstance;")
-    write("l1j.server.server.datatables", "LetterTable", """public class LetterTable {
+    write("l1j.server.server.model.character.post", "PostUtil", """public class PostUtil {
         public static int deletes; public static int mailboxOrderKey(String name){return 100;}
         public static void deleteOwnedItemLetter(java.sql.Connection c,int id,String name){
             if(!name.equals("owner")) throw new AssertionError("receiver"); deletes++;
@@ -240,12 +240,12 @@ import l1j.server.server.logd.CLogD;""")
             check(!pc.inv.rows.containsKey(1)&&b.count==3&&CLogD.logged==3&&CLogD.amounts==12,"atomic success and zero count");
             add(pc,3,40314,1);add(pc,4,49016,1);
             CS_DestroyItem.handle(sock,2,0,0,new int[]{3,1,4,1});
-            check(LetterTable.deletes==0,"aux before commit");
+            check(PostUtil.deletes==0,"aux before commit");
             L1InventoryTransaction.complete(false);
-            check(pc.inv.rows.containsKey(3)&&pc.inv.rows.containsKey(4)&&LetterTable.deletes==0,"aux rollback");
+            check(pc.inv.rows.containsKey(3)&&pc.inv.rows.containsKey(4)&&PostUtil.deletes==0,"aux rollback");
             CS_DestroyItem.handle(sock,2,0,0,new int[]{3,1,4,1});
             L1InventoryTransaction.complete(true);
-            check(LetterTable.deletes==1
+            check(PostUtil.deletes==1
                 &&!pc.inv.rows.containsKey(3)&&!pc.inv.rows.containsKey(4),"linked deletion in receipt");
             add(pc,5,41383,1);L1FurnitureInstance f=new L1FurnitureInstance();f.id=5;
             CWorld.INSTANCE.placements.put(f.getItemObjId(),java.util.List.of(f));
@@ -263,7 +263,7 @@ import {M}.Instance.*;
 import {M}.network.core.connection.CUserSocket;
 import {M}.character.companion.instance.CompanionInstanceCache;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.datatables.*;""")
+import {M}.character.post.PostUtil;""")
     classes = root / "classes"
     classes.mkdir()
     sources = [str(f) for f in root.rglob("*.java")]

@@ -14,7 +14,7 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.instance.shared.L1LiftGateInstance;
+import l1j.server.server.model.world.instance.shared.CLiftGate;
 import l1j.server.server.shared.EStatus;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.builder.DropItemBuilder;
@@ -40,7 +40,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	private MonsterSpawnBuilder _boss_sbuilder;
 	private AtomicInteger _death_count;
 	private EStatus _status;
-	private L1LiftGateInstance _lift;
+	private CLiftGate _lift;
 	private ArrayList<DropItemBuilder> _drop_builders;
 	private IGenericListener<int[]> _clear_listener;
 	private BattleTournamentArea(){
@@ -137,11 +137,11 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 		return _status;
 	}
 	
-	public BattleTournamentArea set_lift(L1LiftGateInstance lift){
+	public BattleTournamentArea set_lift(CLiftGate lift){
 		_lift = lift;
 		return this;
 	}
-	public L1LiftGateInstance get_lift(){
+	public CLiftGate get_lift(){
 		return _lift;
 	}
 	

@@ -10,7 +10,7 @@ import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.datatables.LetterTable;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -568,7 +568,7 @@ public class CInventory extends L1Object {
                 // PC inventory persistence deletes the letter and item in one receipt.
                 // Ground/other inventories have no character_items row to couple.
                 if (!(this instanceof CUserInventory))
-                    LetterTable.getInstance().deleteLetter(item.getId());
+                    PostUtil.DeleteLinkedPost(item.getId());
 			} else if (itemId >= 41383 && itemId <= 41400) {
 				for (L1FurnitureInstance furniture : CWorld.getInstance().findFurnitureByItem(item.getId())) {
 					FurnitureSpawnTable.getInstance().deleteFurniture(furniture);

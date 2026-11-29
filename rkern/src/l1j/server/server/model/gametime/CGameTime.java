@@ -13,6 +13,7 @@ import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.event.CEventManager;
 
 /** Owns the game timeline and dispatches game and real calendar boundaries. */
@@ -177,6 +178,7 @@ public final class CGameTime {
 
     private static void maintainWorld() {
         CEventManager.getInstance().RetryTimers();
+        CDoor.RetryPending();
         try {
             CInstantZoneManager.reapWorld();
         } catch (RuntimeException | LinkageError failure) {

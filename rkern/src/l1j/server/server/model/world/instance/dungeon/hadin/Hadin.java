@@ -12,13 +12,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.datatables.DoorSpawnTable;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -685,10 +685,10 @@ public final class Hadin implements Runnable {
     }
 
 	public void OpenDoor(int i){
-		L1DoorInstance door = DoorSpawnTable.getInstance().getDoor(i);
+		CDoor door = CDoorDB.getInstance().GetDoor(i);
 		if (door != null && door.getMap() == zone.map()){
 			if(door.getOpenStatus() == ActionCodes.ACTION_Close){
-				door.open();
+				door.Open();
 			}
 		}
 	}
@@ -696,10 +696,10 @@ public final class Hadin implements Runnable {
 	private void DoorOpen(String name){
 		for(L1NpcInstance npc : BasicNpcList){
 			if(npc != null){
-				if(npc instanceof L1DoorInstance){
-					L1DoorInstance door = (L1DoorInstance)npc;
+				if(npc instanceof CDoor){
+					CDoor door = (CDoor)npc;
 					if(door.getSpawnLocation().equalsIgnoreCase(name)){
-						door.open();
+						door.Open();
 						break;
 					}
 				}
