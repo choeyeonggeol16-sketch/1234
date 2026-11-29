@@ -45,8 +45,9 @@ public final class CDoor extends L1NpcInstance {
     private L1Map blockedMap;
     private int blockedX;
     private int blockedY;
-    private int generation;
+    private int generation = 1;
     private long closeDeadline;
+    private boolean timerQueued;
     private boolean retryTimer;
     private PendingUse pending;
 
@@ -86,7 +87,7 @@ public final class CDoor extends L1NpcInstance {
         }
         _destroyed = true;
         retiring = true;
-        disarm();
+        clearDeadline();
         clearCollision();
         bestEffort(() -> SendDoorStatus(null));
         try {
@@ -136,10 +137,10 @@ public final class CDoor extends L1NpcInstance {
     private void destroyDoor() {
         if (!Die()) return;
         try {
-            disarm();
+            clearDeadline();
             final int action = actionFor(ActionCodes.ACTION_DoorDie);
             setStatus(action);
-            ValidatePlaneCollision();
+            ValidatePlaneCollision(openStatus);
             announce(action);
         } finally {
             DeathFinished(false);
@@ -173,14 +174,15 @@ public final class CDoor extends L1NpcInstance {
         if ((!committed && !usable()) || pending != null || attachedMap == null || _destroyed || isDead()) return false;
         final int status = open ? ActionCodes.ACTION_Open : ActionCodes.ACTION_Close;
         if (openStatus == status) return false;
-        disarm();
+        clearDeadline();
+        ValidatePlaneCollision(status);
+        // Publish status after the matching collision so lock-free callers can trust it.
         openStatus = status;
-        ValidatePlaneCollision();
         if (open) {
             final long duration = autoCloseDelay();
             if (duration != 0L) {
                 closeDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(duration);
-                scheduleTimer(duration);
+                processDeadline();
             }
         }
         announce(status);
@@ -189,13 +191,13 @@ public final class CDoor extends L1NpcInstance {
 
     public synchronized void ResetDoorState() {
         if (attachedMap == null || _destroyed || retiring || pending != null || getMaxHp() <= 1) return;
-        disarm();
+        clearDeadline();
         setDead(false);
         setCurrentHp(getMaxHp());
         setStatus(0);
         crackStatus = 0;
+        ValidatePlaneCollision(ActionCodes.ACTION_Close);
         openStatus = ActionCodes.ACTION_Close;
-        ValidatePlaneCollision();
         announce(ActionCodes.ACTION_Close);
     }
 
@@ -209,12 +211,14 @@ public final class CDoor extends L1NpcInstance {
     }
 
     private void scheduleTimer(long delay) {
-        retryTimer = !CIOThreadCallback.getInstance().tryScheduleNpcTimer(this, AUTO_CLOSE_TIMER, generation, delay);
+        timerQueued = CIOThreadCallback.getInstance().tryScheduleNpcTimer(this, AUTO_CLOSE_TIMER, generation, delay);
+        retryTimer = !timerQueued;
         if (retryTimer) NEED_WORK.add(this);
+        else NEED_WORK.remove(this);
     }
 
-    private void disarm() {
-        if (++generation == 0) ++generation;
+    private void clearDeadline() {
+        closeDeadline = 0L;
         retryTimer = false;
         if (pending == null || !pending.committed) NEED_WORK.remove(this);
     }
@@ -225,15 +229,24 @@ public final class CDoor extends L1NpcInstance {
             super.TimerExpired(timer, token);
             return;
         }
-        if (token != generation || openStatus != ActionCodes.ACTION_Open || attachedMap == null) return;
+        if (token != generation || !timerQueued) return;
+        timerQueued = false;
+        processDeadline();
+    }
+
+    private void processDeadline() {
+        if (timerQueued || closeDeadline == 0L || attachedMap == null) return;
         if (pending != null || retiring) {
             retryTimer = true;
             NEED_WORK.add(this);
             return;
         }
         final long remaining = closeDeadline - System.nanoTime();
-        if (remaining <= 0L) Close();
-        else scheduleTimer(1L + (remaining - 1L) / 1_000_000L);
+        if (remaining <= 0L) {
+            if (!Close()) clearDeadline();
+        } else {
+            scheduleTimer(1L + (remaining - 1L) / 1_000_000L);
+        }
     }
 
     /** Runs only while an existing deadline or a committed action still needs delivery. */
@@ -255,19 +268,25 @@ public final class CDoor extends L1NpcInstance {
 
     private synchronized void recover() {
         if (pending != null && pending.committed) Complete(pending);
-        if (retryTimer) TimerExpired(AUTO_CLOSE_TIMER, generation);
+        if (retryTimer) processDeadline();
         if (!retryTimer && (pending == null || !pending.committed)) NEED_WORK.remove(this);
     }
 
     public synchronized void EnterWorld() {
         attachedMap = getMap();
-        ValidatePlaneCollision();
+        ValidatePlaneCollision(openStatus);
+        processDeadline();
     }
 
     public synchronized void LeaveWorld() {
         attachedMap = null;
         clearCollision();
-        disarm();
+        // The wake-up belongs to the old world attachment, but visibility removal
+        // can be temporary. Keep the deadline for a subsequent EnterWorld.
+        if (++generation == 0) ++generation;
+        timerQueued = false;
+        retryTimer = false;
+        if (pending == null || !pending.committed) NEED_WORK.remove(this);
     }
 
     synchronized boolean ReserveRetirement() {
@@ -368,9 +387,9 @@ public final class CDoor extends L1NpcInstance {
         if (!retryTimer) NEED_WORK.remove(this);
     }
 
-    private void ValidatePlaneCollision() {
+    private void ValidatePlaneCollision(int status) {
         final L1Map map = attachedMap;
-        final boolean closed = map != null && !_destroyed && !isDead() && openStatus == ActionCodes.ACTION_Close;
+        final boolean closed = map != null && !_destroyed && !isDead() && status == ActionCodes.ACTION_Close;
         if (blockedMap != null && (!closed || blockedMap != map || blockedX != getX() || blockedY != getY()))
             clearCollision();
         if (closed && blockedMap == null) {
@@ -441,21 +460,21 @@ public final class CDoor extends L1NpcInstance {
         if (value != 0 && value != 1 || value == direction) return;
         clearCollision();
         direction = value;
-        ValidatePlaneCollision();
+        ValidatePlaneCollision(openStatus);
     }
     public int getLeftEdgeLocation() { return leftEdge; }
     public synchronized void setLeftEdgeLocation(int value) {
         if (value == leftEdge) return;
         clearCollision();
         leftEdge = value;
-        ValidatePlaneCollision();
+        ValidatePlaneCollision(openStatus);
     }
     public int getRightEdgeLocation() { return rightEdge; }
     public synchronized void setRightEdgeLocation(int value) {
         if (value == rightEdge) return;
         clearCollision();
         rightEdge = value;
-        ValidatePlaneCollision();
+        ValidatePlaneCollision(openStatus);
     }
     public int getKeeperId() { return keeperId; }
     public void setKeeperId(int value) { keeperId = value; }

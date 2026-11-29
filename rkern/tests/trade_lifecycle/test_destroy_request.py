@@ -190,7 +190,7 @@ import l1j.server.server.logd.CLogD;""")
             }else if(x.failed!=null)x.failed.run();
             x.primary.busy=false;
         }
-    """ + stage_methods + "\n}", f"import {M}.Instance.*;")
+    """ + stage_methods + "\n}", f"import {M}.Instance.*;\nimport {M}.character.post.PostUtil;")
     write(P, "DestroyRequestTest", """public class DestroyRequestTest {
         static int checks;
         static void check(boolean value,String what){checks++;if(!value)throw new AssertionError(what);}

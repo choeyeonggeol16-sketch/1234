@@ -58,15 +58,20 @@ public final class PostUtil {
                 final CPostInfoForUser.Page cached = mailbox.Find(type, revision, System.nanoTime());
                 final CPostInfoForUser.Page page;
                 try {
-                    page = cached != null ? cached : new CPostInfoForUser.Page(
-                            revision, System.nanoTime(), loadHeaders(receiver, type, limit));
+                    if (cached != null) {
+                        page = cached;
+                    } else {
+                        page = new CPostInfoForUser.Page(revision, System.nanoTime(), loadHeaders(receiver, type, limit));
+                        if (!current(pc, session, stamp)) return;
+                        mailbox.Stage(type, page);
+                    }
                 } catch (SQLException | RuntimeException failure) {
                     LOG.log(Level.WARNING, "Mail header query failed", failure);
                     SendFailure(pc, session, stamp);
                     return;
                 }
                 ReplyOnOwner(pc, session, stamp, () -> {
-                    if (mailbox.Publish(type, page)) {
+                    if (mailbox.CanReply(type, page)) {
                         SC_LetterList.sendList(pc, type, page.First(count));
                     } else if (retry) {
                         requestList(pc, session, stamp, mailbox, type, count, limit, false);

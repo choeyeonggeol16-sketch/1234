@@ -40,6 +40,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
 import l1j.server.server.model.character.companion.basic.category.CompanionCategoryInfo;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
@@ -47,6 +48,8 @@ import l1j.server.server.model.character.companion.basic.friendship.CompanionFri
 import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.function.L1HealingPotion;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 import l1j.server.server.model.world.event.CEventManager;
@@ -65,6 +68,7 @@ import l1j.server.server.model.network.core.cs.packet.CS_Mail;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
@@ -155,7 +159,10 @@ public final class TeleportTransitionRegression {
             await(() -> pc.getCreatureController().actor() == pc, "CIO character registration");
             if (doorPost) {
                 doorCases(pc, home);
+                doorTimerStress(home);
+                chestRace(pc, old, home);
                 postCases(pc, old, next, oldViewer, clan);
+                postRaces(server, pc, old, next, oldViewer, home);
             } else {
                 actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
                 itemPaymentCases(pc, player, home);
@@ -244,6 +251,12 @@ public final class TeleportTransitionRegression {
         check(timed.getOpenStatus() == ActionCodes.ACTION_Open, "older timer cannot close a newer opening");
         await(() -> keyDoor.getOpenStatus() == ActionCodes.ACTION_Close, "paid auto-close");
         check(home.isExistDoor(X + 1, Y), "timer closure restores blocking");
+        keyDoor.receiveDamage(player, 100);
+        check(keyDoor.isDead() && keyDoor.getCurrentHp() == 0 && !home.isExistDoor(X + 1, Y),
+                "destroyed door clears collision while the overlapping door is open");
+        keyDoor.ResetDoorState();
+        check(!keyDoor.isDead() && keyDoor.getCurrentHp() == 100 && home.isExistDoor(X + 1, Y),
+                "repair of a destroyed door restores HP and collision");
         execute("DELETE FROM spawnlist_door WHERE id=113");
         execute("UPDATE spawnlist_door SET locx=" + (X + 2) + " WHERE id=125");
         check(doors.Reload() && doors.GetDoor(113) == null && doors.GetDoor(125) != timed
@@ -251,6 +264,258 @@ public final class TeleportTransitionRegression {
                 && !home.isExistDoor(X + 1, Y) && home.isExistDoor(X + 2, Y), "changed and deleted doors retire");
         execute("DELETE FROM spawnlist_door");
         check(doors.Reload(), "fixture doors removed normally");
+    }
+
+    private void doorTimerStress(L1Map home) throws Exception {
+        var doors = CDoorDB.getInstance();
+        execute("INSERT INTO spawnlist_door VALUES (4100,'repeat',88," + (X + 8) + "," + Y
+                + "," + HOME + ",0,0,0,100,0),(125,'detach',88," + (X + 9) + "," + Y
+                + "," + HOME + ",0,0,0,100,0)");
+        check(doors.Reload(), "timer fixture reload");
+        var distant = doors.GetDoor(4100);
+        for (int i = 0; i < 128; i++) {
+            check(distant.Open() && !home.isExistDoor(X + 8, Y), "stress open releases collision");
+            check(distant.Close() && home.isExistDoor(X + 8, Y), "stress close restores collision");
+        }
+        var ownerMethod = CIOThreadCallback.class.getDeclaredMethod("npcOwner", L1NpcInstance.class);
+        ownerMethod.setAccessible(true);
+        var owner = ownerMethod.invoke(cio, distant);
+        var wheelField = owner.getClass().getDeclaredField("threadLocalTimer");
+        wheelField.setAccessible(true);
+        var wheel = wheelField.get(owner);
+        var heapField = wheel.getClass().getDeclaredField("distant");
+        heapField.setAccessible(true);
+        var sizeField = wheel.getClass().getDeclaredField("distantSize");
+        sizeField.setAccessible(true);
+        var shardField = owner.getClass().getDeclaredField("idx");
+        shardField.setAccessible(true);
+        var counted = new CompletableFuture<Integer>();
+        cio.completeOnShard(shardField.getInt(owner), () -> {
+            try {
+                int count = 0;
+                long identity = world.smartIdOf(distant);
+                synchronized (wheel) {
+                    Object[] heap = (Object[]) heapField.get(wheel);
+                    for (int i = 0; i < sizeField.getInt(wheel); i++) {
+                        var value = heap[i].getClass().getDeclaredField("l0");
+                        value.setAccessible(true);
+                        if (value.getLong(heap[i]) == identity) count++;
+                    }
+                }
+                counted.complete(count);
+            } catch (ReflectiveOperationException failure) {
+                counted.completeExceptionally(failure);
+            }
+        }, failure -> { if (failure != null) counted.completeExceptionally(failure); });
+        int nodes = counted.get(5, TimeUnit.SECONDS);
+        check(nodes == 1, "128 cycles keep one distant wake-up, got " + nodes);
+
+        check(distant.Open(), "door open before collision publication test");
+        final var closeResult = new CompletableFuture<Boolean>();
+        synchronized (home) {
+            Thread closing = Thread.ofPlatform().daemon().start(() -> {
+                try { closeResult.complete(distant.Close()); }
+                catch (Throwable failure) { closeResult.completeExceptionally(failure); }
+            });
+            await(() -> closing.getState() == Thread.State.BLOCKED, "closure is waiting to update collision");
+            check(distant.getOpenStatus() == ActionCodes.ACTION_Open && !home.isExistDoor(X + 8, Y),
+                    "door status must not publish closed before collision");
+        }
+        check(closeResult.get(5, TimeUnit.SECONDS) && distant.getOpenStatus() == ActionCodes.ACTION_Close
+                && home.isExistDoor(X + 8, Y), "closing publishes collision and status");
+
+        var detached = doors.GetDoor(125);
+        check(detached.Open(), "detaching timer door starts deadline");
+        world.removeVisibleObject(detached);
+        world.addVisibleObject(detached);
+        check(world.getVisibleObjects(HOME).get(detached.getId()) == detached
+                && detached.getOpenStatus() == ActionCodes.ACTION_Open, "reattachment preserves open state");
+        await(() -> detached.getOpenStatus() == ActionCodes.ACTION_Close, 7, "reattachment preserves automatic closure");
+        check(home.isExistDoor(X + 9, Y), "reattached door restores collision at the deadline");
+        execute("DELETE FROM spawnlist_door");
+        check(doors.Reload(), "timer fixtures removed");
+        System.out.println("PASS 128 open/close cycles leave one wake-up; status follows collision; reattachment preserves deadline");
+    }
+
+    private void chestRace(L1PcInstance first, L1PcInstance second, L1Map home) throws Exception {
+        final int firstKey = 91_220_124, secondKey = 91_220_125;
+        final var doors = CDoorDB.getInstance();
+        execute("DELETE FROM character_items WHERE id IN (" + firstKey + "," + secondKey + ")");
+        execute("DELETE FROM character_items WHERE char_id=" + first.getId()
+                + " AND item_id IN (40308,40074,40087) AND id<>91220122");
+        execute("INSERT INTO spawnlist_door VALUES (8001,'chest',88," + (X + 1) + "," + Y
+                + "," + HOME + ",0,0,0,0,0)");
+        check(doors.Reload(), "chest fixture loaded");
+        var chest = doors.GetDoor(8001);
+        var a = storeItem(first, L1ItemId.GIRANCAVE_BOXKEY, firstKey, 2);
+        var b = storeItem(second, L1ItemId.GIRANCAVE_BOXKEY, secondKey, 2);
+        loadReceiptItem(first, a);
+        loadReceiptItem(second, b);
+        final String keys = "SELECT SUM(count) FROM character_items WHERE id IN (" + firstKey + "," + secondKey + ")";
+        final String prizes = "SELECT COUNT(*) FROM character_items WHERE char_id IN (" + first.getId() + ","
+                + second.getId() + ") AND item_id IN (40308,40074,40087) AND id<>91220122";
+        execute("CREATE TRIGGER recheck_chest_reward BEFORE INSERT ON character_items FOR EACH ROW "
+                + "BEGIN IF NEW.char_id=" + first.getId() + " AND NEW.item_id IN (40308,40074,40087) "
+                + "THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture reward rollback'; END IF; END");
+        try {
+            on(first, () -> clickDoor(first, chest));
+            drainReceipts(first);
+            check(queryCount(keys) == 4 && queryCount(prizes) == 0 && home.isExistDoor(X + 1, Y),
+                    "reward insert rollback restores key and closed chest");
+        } finally {
+            execute("DROP TRIGGER recheck_chest_reward");
+        }
+
+        try (var blocker = db.getConnection()) {
+            blocker.setAutoCommit(false);
+            try (var query = blocker.createStatement();
+                 var locked = query.executeQuery("SELECT id FROM character_items WHERE id=" + firstKey + " FOR UPDATE")) {
+                check(locked.next(), "fixture key row locked");
+                on(first, () -> clickDoor(first, chest));
+                check(first.isItemTransferBusy(), "first key payment waiting");
+                on(second, () -> clickDoor(second, chest));
+                check(!second.isItemTransferBusy(), "second owner could not reserve the same chest");
+                execute("UPDATE spawnlist_door SET locx=" + (X + 2) + " WHERE id=8001");
+                check(!doors.Reload() && doors.GetDoor(8001) == chest && home.isExistDoor(X + 1, Y)
+                        && !home.isExistDoor(X + 2, Y), "reload refuses replacement while key payment settles");
+            } finally {
+                blocker.rollback();
+            }
+        }
+        drainReceipts(first);
+        on(second, () -> clickDoor(second, chest));
+        drainReceipts(second);
+        check(queryCount(keys) == 3 && queryCount(prizes) == 1 && !home.isExistDoor(X + 1, Y),
+                "two characters, one key, one reward, one open chest");
+        check(doors.Reload() && doors.GetDoor(8001) != chest && world.findObject(chest.getId()) == null
+                && !home.isExistDoor(X + 1, Y) && home.isExistDoor(X + 2, Y),
+                "reload after payment retires obsolete world identity and tiles");
+        execute("DELETE FROM spawnlist_door");
+        check(doors.Reload(), "chest fixture removed");
+        int prizeId = queryCount(prizes.replace("COUNT(*)", "id"));
+        on(first, () -> {
+            var prize = first.getInventory().GetByServerID(prizeId);
+            try (var transaction = L1InventoryTransaction.begin(first, CacheD.accountOrderKey("fixture-prize"))) {
+                check(prize != null && transaction.debit(prize, prize.getCount()), "remove fixture prize before mail");
+                transaction.commit(() -> {});
+            }
+        });
+        drainReceipts(first);
+        System.out.println("PASS reward SQL rollback, two users competing for one chest, and reload during payment");
+    }
+
+    private static void clickDoor(L1PcInstance pc, CDoor door) {
+        CS_Door.handle(pc.getNetConnection(), door.getX(), door.getY(), door.getId());
+    }
+
+    private void loadReceiptItem(L1PcInstance pc, L1ItemInstance item) throws Exception {
+        on(pc, () -> {
+            pc.getInventory().loadItems(List.of(item));
+            CacheD.getInstance().registerLoadedItemOwner(pc.getId(), item.getId());
+        });
+    }
+
+    private void postRaces(CIOServer server, L1PcInstance sender, L1PcInstance target, L1PcInstance other,
+            Peer wire, L1Map home) throws Exception {
+        final int otherAdena = 91_220_126;
+        final String balance = "SELECT SUM(count) FROM character_items WHERE id IN (91220122," + otherAdena + ")";
+        final String inbox = "SELECT COUNT(*) FROM letter WHERE receiver='" + target.getName() + "' AND template_id=0";
+        execute("DELETE FROM character_items WHERE id=" + otherAdena);
+        loadReceiptItem(other, storeItem(other, ADENA, otherAdena, 200));
+        on(sender, () -> sender.setGm(true));
+        on(other, () -> other.setGm(true));
+
+        on(target, () -> CS_Mail.handle(target.getNetConnection(), 48, 91_220_340, 0, null, null, null));
+        wire.expect(mailState(48, 91_220_340, true), "one place freed for concurrent delivery");
+        final int chargesBeforeRace = queryCount(balance);
+        try (var blocker = db.getConnection()) {
+            blocker.setAutoCommit(false);
+            try (var query = blocker.createStatement();
+                 var locked = query.executeQuery("SELECT objid FROM characters WHERE objid=" + target.getId() + " FOR UPDATE")) {
+                check(locked.next(), "fixture mailbox row locked");
+                on(sender, () -> sendMail(sender, target.getName(), "first at capacity"));
+                on(other, () -> sendMail(other, target.getName().toUpperCase(java.util.Locale.ROOT), "second at capacity"));
+                check(sender.isItemTransferBusy() && other.isItemTransferBusy(), "two senders queued to the same mailbox");
+            } finally {
+                blocker.rollback();
+            }
+        }
+        drainReceipts(sender);
+        drainReceipts(other);
+        check(queryCount(balance) == chargesBeforeRace - 50 && queryCount(inbox) == 40,
+                "only one delivery and fee win the last inbox slot");
+
+        final int baseId = 91_220_301;
+        on(target, () -> {
+            for (int i = 0; i <= 10; i++) CS_Mail.handle(target.getNetConnection(), 64, baseId + i, 0, null, null, null);
+        });
+        for (int i = 0; i <= 10; i++)
+            wire.expect(mailState(64, baseId + i, i < 10), "saved capacity result in mailbox order " + i);
+        check(queryCount("SELECT COUNT(*) FROM letter WHERE receiver='" + target.getName() + "' AND template_id=2") == 10,
+                "saved mailbox enforces ten during queued writes");
+        final int chargesBeforeFailure = queryCount(balance);
+        execute("CREATE TRIGGER recheck_mail_write BEFORE INSERT ON letter FOR EACH ROW "
+                + "BEGIN IF NEW.subject='fixture mail rollback' THEN SIGNAL SQLSTATE '45000' "
+                + "SET MESSAGE_TEXT='fixture mail rollback'; END IF; END");
+        try {
+            on(sender, () -> sendMail(sender, target.getName(), "fixture mail rollback"));
+            drainReceipts(sender);
+            check(queryCount(balance) == chargesBeforeFailure && queryCount(inbox) == 30,
+                    "failed SQL insert does not charge delivery");
+        } finally {
+            execute("DROP TRIGGER recheck_mail_write");
+        }
+
+        final int queriesBeforeBurst = db.mailHeaderQueries.get();
+        on(target, () -> {
+            for (int i = 0; i < 32; i++) CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null);
+            var drained = new CompletableFuture<Void>();
+            CacheD.getInstance().submitDbJobOrdered(PostUtil.mailboxOrderKey(target.getName()), () -> drained.complete(null));
+            drained.orTimeout(4, TimeUnit.SECONDS).join();
+        });
+        for (int i = 0; i < 32; i++) wire.expect(mailCount(0, 30), "burst page " + i);
+        int burstQueries = db.mailHeaderQueries.get() - queriesBeforeBurst;
+        check(burstQueries == 1, "32 cold concurrent opens with the owner busy must use one SELECT, got " + burstQueries);
+
+        final int removedId = baseId + 11;
+        on(target, () -> {
+            CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null);
+            CS_Mail.handle(target.getNetConnection(), 48, removedId, 0, null, null, null);
+            var drained = new CompletableFuture<Void>();
+            CacheD.getInstance().submitDbJobOrdered(PostUtil.mailboxOrderKey(target.getName()), () -> drained.complete(null));
+            drained.orTimeout(4, TimeUnit.SECONDS).join();
+        });
+        wire.expect(frame -> {
+            check(!mailCount(0, 30).test(frame), "queued stale headers must not be published after delete");
+            return mailState(48, removedId, true).test(frame);
+        }, "delete before stale page is replayed");
+        wire.expect(mailCount(0, 29), "invalidated reply is refreshed against the same mailbox");
+
+        var oldMailbox = target.GetPostInfo();
+        wire.close();
+        await(() -> target.isLogoutComplete() && world.findObject(target.getId()) == null, "mail recipient goes offline");
+        target.dispose();
+        on(sender, () -> sendMail(sender, target.getName(), "while offline"));
+        drainReceipts(sender);
+        check(queryCount(balance) == chargesBeforeFailure - 50 && queryCount(inbox) == 30,
+                "offline delivery commits once");
+        try (var rejoined = new Peer(server.localAddress())) {
+            var current = bind(server, rejoined, 1, home, X + 1, Y);
+            check(current != target && current.GetPostInfo() != oldMailbox, "new session has its own mailbox cache");
+            on(current, () -> CS_Mail.handle(current.getNetConnection(), 0, 0, 0, null, null, null));
+            rejoined.expect(mailCount(0, 30), "new session sees mail delivered offline");
+        }
+        System.out.println("PASS mail capacity races, save limit, SQL rollback, burst cache and offline delivery/reconnect");
+    }
+
+    private static void sendMail(L1PcInstance pc, String recipient, String subject) {
+        CS_Mail.handle(pc.getNetConnection(), 32, 1, 0, recipient, subject, "본문");
+    }
+
+    private static Predicate<byte[]> mailState(int type, int id, boolean success) {
+        return frame -> mailType(type).test(frame) && frame.length >= 7
+                && ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN).getInt(2) == id
+                && frame[6] == (success ? 1 : 0);
     }
 
     private void postCases(L1PcInstance sender, L1PcInstance target, L1PcInstance other, Peer wire, L1Clan clan)
@@ -1044,7 +1309,11 @@ public final class TeleportTransitionRegression {
         return bytes -> Arrays.equals(expected, bytes);
     }
     private static void await(BooleanSupplier condition, String description) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        await(condition, 5, description);
+    }
+
+    private static void await(BooleanSupplier condition, int seconds, String description) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) Thread.sleep(5);
         check(condition.getAsBoolean(), description);
     }
