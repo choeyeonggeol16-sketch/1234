@@ -14,7 +14,7 @@ mysql --default-character-set=utf8mb4 net < database/Net.sql
 
 ## 기존 CacheD 영수증 테이블 제거
 
-신규 설치본에는 영수증 테이블이 없습니다. 기존 DB에서 정리할 경우 서버와 DB 쓰기 프로그램을 중지하고 백업한 뒤, 대상 Net DB에 [제거 SQL](Net_remove_cached_transaction_receipts.sql)을 적용합니다. 제거 SQL은 현재 게임 일·월에 이미 완료한 마을 정산을 기존 `tb_index_stamp`에 반영한 뒤 영수증 테이블을 삭제합니다. 이전 서버로 복구할 때는 백업에서 영수증 테이블도 복원합니다.
+신규 설치본에는 영수증 테이블이 없습니다. 기존 DB에서 정리할 경우 서버와 DB 쓰기 프로그램을 중지하고 백업한 뒤, 대상 Net DB에 [제거 SQL](Net_remove_cached_transaction_receipts.sql)을 적용합니다. 제거 SQL은 현재 게임 일·월에 이미 완료한 마을 정산을 기존 `tb_index_stamp`에 반영한 뒤 영수증 테이블을 삭제합니다. 같은 게임 날에 월간 정산을 했으면 그날의 일일 마감도 반영합니다. 이전 서버로 복구할 때는 백업에서 영수증 테이블도 복원합니다.
 
 거래·창고·우편·보상의 변경은 각각 기존 InnoDB 커밋으로 확정합니다. COMMIT 또는 ROLLBACK 응답이 유실되면 CacheD는 결과를 미확정으로 기록하고 관련 처리 순서를 격리합니다. 운영자는 DB 상태를 확인하고 서버를 재시작해 확정된 상태를 다시 불러옵니다.
 

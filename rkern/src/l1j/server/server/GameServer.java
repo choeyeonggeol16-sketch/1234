@@ -386,7 +386,7 @@ public class GameServer {
         long nextReport = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         try {
             while (true) {
-                if (cache.hasPendingOwnerApply(id) && !cache.isOwnerPersistenceQuarantined(id)) {
+                if (cache.hasPendingOwnerApply(id) && !cache.isOwnerPersistenceBlocked(id)) {
                     CountDownLatch retired = new CountDownLatch(1);
                     if (cache.deferLogoutForOwnerApply(id, retired::countDown)) {
                         waited = true;
@@ -395,7 +395,7 @@ public class GameServer {
                     }
                 }
                 if (!pc.hasItemTransferContinuation()
-                        && (!pc.isItemTransferBusy() || cache.isOwnerPersistenceQuarantined(id))) return waited;
+                        && (!pc.isItemTransferBusy() || cache.isOwnerPersistenceBlocked(id))) return waited;
                 waited = true;
                 if (System.nanoTime() - nextReport >= 0L) {
                     System.err.println("[CacheD] Waiting for character inventory callback before logout: " + id);
@@ -440,7 +440,7 @@ public class GameServer {
                     || CWorld.getInstance() != world || world.findObject(pc.getId()) != pc
                     || pc.hasItemTransferContinuation()
                     || CacheD.getInstance().hasPendingOwnerApply(pc.getId())
-                    || CacheD.getInstance().isOwnerPersistenceQuarantined(pc.getId())) return false;
+                    || CacheD.getInstance().isOwnerPersistenceBlocked(pc.getId())) return false;
             try {
                 if (!pc.closePrivateStore(opening.generation())) return false;
             } catch (RejectedExecutionException busy) {

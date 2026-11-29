@@ -30,6 +30,8 @@ import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.L1Town;
 
 public final class CResidenceSettlement implements CTimeListener {
+    private enum SettlementBoundary { DAILY, MONTHLY }
+
     public static final int FIRST_TOWN = 1;
     public static final int LAST_TOWN = 10;
     private static final int SETTLEMENT_DAY = 25;
@@ -45,7 +47,7 @@ public final class CResidenceSettlement implements CTimeListener {
     private long clockGeneration;
     private int lastMonth = Integer.MIN_VALUE;
     private int lastDay = Integer.MIN_VALUE;
-    private static volatile boolean settlementUncertain;
+    private static volatile SettlementBoundary unresolvedBoundary;
     private CDateTime pendingDay;
     private boolean pendingMonthly;
 
@@ -53,9 +55,9 @@ public final class CResidenceSettlement implements CTimeListener {
 
     public static CResidenceSettlement getInstance() { return INSTANCE; }
     public static long period() { return period; }
-    public static boolean isSettling() { return settling || isSettlementUncertain(); }
+    public static boolean isSettling() { return settling || isMembershipSettlementUncertain(); }
 
-    public static boolean isSettlementUncertain() { return settlementUncertain; }
+    public static boolean isMembershipSettlementUncertain() { return unresolvedBoundary == SettlementBoundary.MONTHLY; }
 
     public static boolean isTown(int id) { return id >= FIRST_TOWN && id <= LAST_TOWN; }
     public static boolean isTracked(int id) { return id == -1 || isTown(id); }
@@ -133,7 +135,7 @@ public final class CResidenceSettlement implements CTimeListener {
     }
 
     private boolean request(CDateTime time, boolean monthly) {
-        if (clock == null || scheduled || isSettlementUncertain() || alreadyProcessed(time, monthly)) return false;
+        if (clock == null || scheduled || unresolvedBoundary != null || alreadyProcessed(time, monthly)) return false;
         long generation = clockGeneration;
         scheduled = true;
         try {
@@ -212,7 +214,7 @@ public final class CResidenceSettlement implements CTimeListener {
             TownTable.getInstance().publish(result.value);
             return result.value;
         } catch (CTransaction.OutcomeUnknownException failure) {
-            settlementUncertain = true;
+            unresolvedBoundary = monthly ? SettlementBoundary.MONTHLY : SettlementBoundary.DAILY;
             throw failure;
         } finally {
             if (monthly) {

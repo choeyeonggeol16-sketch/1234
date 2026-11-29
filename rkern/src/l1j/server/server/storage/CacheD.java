@@ -1353,6 +1353,11 @@ public final class CacheD {
         return ownerId > 0 && (activeOwnerIds.contains(ownerId) || isOwnerQuarantined(ownerId));
     }
 
+    private boolean isPersistenceBlocked(int ownerId) {
+        return ownerId > 0 && quarantinedOwnerIds != null
+                && (isOwnerQuarantined(ownerId) || ready.hasQuarantinedPredecessor(ownerId));
+    }
+
     private void rejectBlockedOwner(int ownerId) {
         if (ownerId <= 0 || quarantinedOwnerIds == null) return;
         if (isOwnerQuarantined(ownerId))
@@ -1445,12 +1450,17 @@ public final class CacheD {
         synchronized (lock) { return isOwnerQuarantined(ownerId); }
     }
 
+    /** Includes owners waiting behind an unresolved operation in a shared FIFO. */
+    public boolean isOwnerPersistenceBlocked(int ownerId) {
+        synchronized (lock) { return isPersistenceBlocked(ownerId); }
+    }
+
     /** Register a terminal-session continuation atomically with the replay check.
-     * A quarantined owner may detach, while its SQL lane remains fenced. */
+     * A blocked owner may detach, while its SQL lane remains fenced. */
     public boolean deferLogoutForOwnerApply(int ownerId, Runnable resume) {
         Objects.requireNonNull(resume);
         synchronized (lock) {
-            if (isOwnerQuarantined(ownerId) || !pendingOwnerReplay(ownerId)) return false;
+            if (isPersistenceBlocked(ownerId) || !pendingOwnerReplay(ownerId)) return false;
             if (logoutWaiters == null) logoutWaiters = new Int2ObjectOpenHashMap<>();
             ArrayList<Runnable> waiting = logoutWaiters.get(ownerId);
             if (waiting == null) {
@@ -1465,6 +1475,7 @@ public final class CacheD {
     // Collect under the CacheD monitor. Schedule the terminal work after unlocking.
     private ArrayList<Runnable> takeReadyLogouts(DbJob job) {
         if (logoutWaiters == null) return null;
+        if (job.outcomeUnknown) return takeBlockedLogouts();
         ArrayList<Runnable> ready = takeReadyLogouts(job.ownerId, null);
         if (job.secondaryOwnerId != job.ownerId)
             ready = takeReadyLogouts(job.secondaryOwnerId, ready);
@@ -1474,11 +1485,28 @@ public final class CacheD {
     }
 
     private ArrayList<Runnable> takeReadyLogouts(int ownerId, ArrayList<Runnable> ready) {
-        if (ownerId <= 0 || (pendingOwnerReplay(ownerId) && !isOwnerQuarantined(ownerId))) return ready;
+        if (ownerId <= 0 || (pendingOwnerReplay(ownerId) && !isPersistenceBlocked(ownerId))) return ready;
         ArrayList<Runnable> waiting = logoutWaiters.remove(ownerId);
         if (ready == null) return waiting;
         if (waiting != null) ready.addAll(waiting);
         return ready;
+    }
+
+    /** Only called on quarantine. An older blocked head may strand later joined owners. */
+    private ArrayList<Runnable> takeBlockedLogouts() {
+        if (logoutWaiters == null) return null;
+        ArrayList<Runnable> blocked = null;
+        final var entries = logoutWaiters.int2ObjectEntrySet().fastIterator();
+        while (entries.hasNext()) {
+            final var entry = entries.next();
+            if (!isPersistenceBlocked(entry.getIntKey())) continue;
+            final var waiters = entry.getValue();
+            if (blocked == null) blocked = waiters;
+            else blocked.addAll(waiters);
+            entries.remove();
+        }
+        if (logoutWaiters.isEmpty()) logoutWaiters = null;
+        return blocked;
     }
 
     private static void notifyOwnerRelease(Consumer<Throwable> callback, Throwable failure) {
@@ -1638,6 +1666,7 @@ public final class CacheD {
         if (ownerId <= 0) throw new IllegalArgumentException("ownerId");
         final DbJob executing = DB_JOB_CONTEXT.get();
         synchronized (lock) {
+            if (isPersistenceBlocked(ownerId)) return false;
             if (executing != null) {
                 return owns(executing, ownerId) && dbJobsByOwner.get(ownerId) == 1;
             }
@@ -1649,6 +1678,7 @@ public final class CacheD {
                 if (remaining <= 0L) return false;
                 try {
                     TimeUnit.NANOSECONDS.timedWait(lock, remaining);
+                    if (isPersistenceBlocked(ownerId)) return false;
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return false;
@@ -1765,6 +1795,7 @@ public final class CacheD {
             if (!accepting || deletingIds.contains(characterId) || deletedIds.contains(characterId)
                     || deletingNames.contains(name))
                 throw new RejectedExecutionException("Character cache unavailable: " + name);
+            rejectBlockedOwner(characterId);
             CUser user = activeUsers.get(characterId);
             if (user == null) user = characters.get(name);
             if (user == null) {
@@ -1855,7 +1886,7 @@ public final class CacheD {
             if ((active != null && active.sessionEpoch != snapshot.sessionEpoch)
                     || (active == null && snapshot.sessionEpoch != 0L))
                 throw new RejectedExecutionException("Stale character session save: " + snapshot.name);
-            if (ownerApplyJobsByOwner.get(snapshot.objectId) != 0
+            if (ownerApplyJobsByOwner.get(snapshot.objectId) != 0 || isPersistenceBlocked(snapshot.objectId)
                     || (active != null && active.characterReceiptRevision != snapshot.characterReceiptRevision)) return false;
             CUser state = characters.get(snapshot.name);
             if (state == null) {
@@ -2025,8 +2056,7 @@ public final class CacheD {
                     || deletingIds.contains(expectedOwner) || deletedIds.contains(expectedOwner)) return true;
             final CUser active = activeUsers.get(expectedOwner);
             if (!accepting || active == null || active.sessionEpoch != epoch || pendingOwnerReplay(expectedOwner)
-                    || isOwnerQuarantined(expectedOwner)
-                    || (quarantinedOwnerIds != null && ready.hasQuarantinedPredecessor(expectedOwner))) return false;
+                    || isPersistenceBlocked(expectedOwner)) return false;
             if (item._cha != null && (item._cha.getId() != expectedOwner
                     || item._cha.getCacheDSessionEpoch() != epoch)) return true;
             return captureItemSave(item, expectedOwner, mask);
@@ -2605,6 +2635,7 @@ public final class CacheD {
                         state.queued = true;
                         state.urgent = false;
                         ready.addFirst(state);
+                        logouts = takeBlockedLogouts();
                         diagnostic = "CacheD item transaction unresolved; quarantined owners "
                                 + state.ownerId + "/" + state.mailboxKey + ", item=" + itemSnapshot.id;
                     } else {

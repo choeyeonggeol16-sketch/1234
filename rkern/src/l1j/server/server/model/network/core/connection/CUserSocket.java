@@ -3622,7 +3622,7 @@ public final class CUserSocket extends CSocket {
             waitingForCacheD = false;
             // A terminal effect acquires its continuation hold before releasing
             // the item gate. Read the gate first to observe that handoff.
-            return (pc.hasReservedItemTransfer() && !cache.isOwnerPersistenceQuarantined(ownerId))
+            return (pc.hasReservedItemTransfer() && !cache.isOwnerPersistenceBlocked(ownerId))
                     || pc.hasItemTransferContinuation();
         }
 
@@ -3632,7 +3632,7 @@ public final class CUserSocket extends CSocket {
             try {
                 if (ownsActor() && ((!pc.isPrivateShop() && !pc.isAutoClanjoin())
                         || matchesForcedLogout(pc, stamp)
-                        || CacheD.getInstance().isOwnerPersistenceQuarantined(pc.getId()))) {
+                        || CacheD.getInstance().isOwnerPersistenceBlocked(pc.getId()))) {
                     logoutThread = Thread.currentThread();
                     try { logoutPlayer(pc); }
                     finally { logoutThread = null; }

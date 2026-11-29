@@ -2449,7 +2449,7 @@ public class L1PcInstance extends L1Character {
 
 
         synchronized (_autoSaveLifecycleLock) {
-            if (!CacheD.getInstance().isOwnerPersistenceQuarantined(getId())) {
+            if (!CacheD.getInstance().isOwnerPersistenceBlocked(getId())) {
                 try { save(); }
                 catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout character save admission failed: " + getId(), e); }
                 try { saveInventory(); }

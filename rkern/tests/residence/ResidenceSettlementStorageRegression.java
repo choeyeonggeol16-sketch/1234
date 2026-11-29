@@ -1,11 +1,14 @@
 package l1j.server.server.model.world.residence;
 
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -17,8 +20,11 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 
 public final class ResidenceSettlementStorageRegression {
+    private static final AtomicBoolean LOSE_COMMIT = new AtomicBoolean();
+
     public static void main(String[] args) throws Exception {
         Config.TIME_ZONE = "Asia/Seoul";
         Config.HOUSE_TAX_INTERVAL = 7;
@@ -36,7 +42,24 @@ public final class ResidenceSettlementStorageRegression {
                 config.setPassword(password);
                 config.setCatalog(schema);
                 config.setMaximumPoolSize(4);
-                try (var data = new HikariDataSource(config)) {
+                try (var data = new HikariDataSource(config) {
+                    @Override public Connection getConnection() throws SQLException {
+                        var actual = super.getConnection();
+                        if (!LOSE_COMMIT.compareAndSet(true, false)) return actual;
+                        return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+                                new Class<?>[] {Connection.class}, (proxy, method, arguments) -> {
+                                    try {
+                                        var result = method.invoke(actual, arguments);
+                                        if (method.getName().equals("commit")
+                                                || method.getName().equals("setAutoCommit") && Boolean.TRUE.equals(arguments[0]))
+                                            throw new SQLException("Fixture lost town COMMIT response", "08S01");
+                                        return result;
+                                    } catch (InvocationTargetException failure) {
+                                        throw failure.getCause();
+                                    }
+                                });
+                    }
+                }) {
                     final var pool = DatabaseFactory.class.getDeclaredField("DATABASE_POOL");
                     pool.setAccessible(true);
                     pool.set(null, data);
@@ -45,6 +68,7 @@ public final class ResidenceSettlementStorageRegression {
                         check(cache.flushAll(5_000), "CacheD startup");
                         exercise(sql, cache);
                         exerciseTownBoundaries(sql);
+                        if (args.length > 2) exerciseUncertainTownSettlement(sql, args[2].equals("monthly"));
                     } finally {
                         try { check(cache.shutdown(5_000), "CacheD shutdown"); }
                         finally {
@@ -60,6 +84,27 @@ public final class ResidenceSettlementStorageRegression {
         }
         System.out.println("PASS residence foreclosure, no-bid relist, rollback, winner ownership and one seller credit");
         System.out.println("PASS town daily/monthly boundaries, atomic rollback and duplicate settlement");
+    }
+
+    private static void exerciseUncertainTownSettlement(Statement sql, boolean monthly) throws Exception {
+        var settlement = CResidenceSettlement.getInstance();
+        var settle = CResidenceSettlement.class.getDeclaredMethod("settle", LocalDate.class, boolean.class);
+        settle.setAccessible(true);
+        sql.executeUpdate("UPDATE town SET sales_money=321 WHERE town_id=1");
+        LOSE_COMMIT.set(true);
+        try {
+            settle.invoke(settlement, LocalDate.of(1976, 9, 25), monthly);
+            throw new AssertionError("Expected lost town COMMIT response");
+        } catch (InvocationTargetException failure) {
+            if (!(failure.getCause() instanceof CTransaction.OutcomeUnknownException)) throw failure;
+        }
+        check(!LOSE_COMMIT.get() && query(sql, "SELECT sales_money_yesterday FROM town WHERE town_id=1") == 321,
+                "settlement committed exactly once before the response was lost");
+        final boolean membershipAvailable = CResidenceSettlement.tryMembershipChange();
+        if (membershipAvailable) CResidenceSettlement.unlockPersistence();
+        check(membershipAvailable == !monthly,
+                "only an uncertain monthly payout may freeze member contributions");
+        System.out.println("PASS lost " + (monthly ? "monthly" : "daily") + " settlement COMMIT preserves membership rules");
     }
 
     private static void createFixture(Statement sql) throws Exception {

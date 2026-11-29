@@ -367,8 +367,7 @@ public class MySqlCharacterStorage implements CharacterStorage {
         } catch(l1j.server.server.storage.cached.CTransaction.OutcomeUnknownException failure) {
             uncertain=true;throw failure;
         } finally {
-            // An absent receipt after lost COMMIT/ROLLBACK is not permission to
-            // reopen a deleted character's writes. Keep its barrier quarantined.
+            // Keep the deletion barrier if the DB outcome is unresolved.
             if(!uncertain)cache.finishCharacterDelete(charName,characterId,committed);
         }
     }
@@ -570,7 +569,7 @@ public class MySqlCharacterStorage implements CharacterStorage {
                 ps.setShort(++index, (short) values[ni++]);
                 ps.setInt(++index, values[ni++]);
                 long period = CResidenceSettlement.period();
-                boolean unsettled = CResidenceSettlement.isSettlementUncertain();
+                boolean unsettled = CResidenceSettlement.isMembershipSettlementUncertain();
                 ps.setBoolean(++index, unsettled);
                 ps.setInt(++index, homeTown.townIdFor(period));
                 ps.setBoolean(++index, unsettled);

@@ -52,6 +52,7 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
+import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
 import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
 import l1j.server.server.templates.L1EtcItem;
 
@@ -73,6 +74,7 @@ public final class DirectTradeIntegrationRegression {
     private static HikariDataSource db;
     private static final AtomicBoolean DROP_COMMIT = new AtomicBoolean();
     private static final AtomicInteger DROPPED = new AtomicInteger();
+    private static final boolean DROP_BEFORE_COMMIT = Boolean.getBoolean("rkern.test.dropBeforeCommit");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 3 || !args[2].matches("[A-Za-z0-9_]+"))
@@ -109,15 +111,15 @@ public final class DirectTradeIntegrationRegression {
                         return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
                                 new Class<?>[] {Connection.class}, (proxy, method, argv) -> {
                                     try {
-                                        final Object result = method.invoke(delegate, argv);
                                         final String call = method.getName();
                                         final boolean commit = call.equals("commit")
                                                 || call.equals("setAutoCommit") && Boolean.TRUE.equals(argv[0]);
                                         if (commit && DROP_COMMIT.compareAndSet(true, false)) {
+                                            if (!DROP_BEFORE_COMMIT) method.invoke(delegate, argv);
                                             DROPPED.incrementAndGet();
-                                            throw new SQLException("Fixture lost the trade COMMIT response", "08S01");
+                                            throw new SQLException("Fixture lost the COMMIT response", "08S01");
                                         }
-                                        return result;
+                                        return method.invoke(delegate, argv);
                                     } catch (InvocationTargetException failure) { throw failure.getCause(); }
                                 });
                     }
@@ -274,14 +276,15 @@ public final class DirectTradeIntegrationRegression {
                 && cache.isOwnerPersistenceQuarantined(second.pc.getId()),
                 "lost COMMIT response quarantines both trade owners");
         check(!cache.flushAll(300), "no replay or early release of the unknown transaction");
-        verifySql(5, 5, 8, 12);
+        if (DROP_BEFORE_COMMIT) verifySql(7, 5, 6, 12);
+        else verifySql(5, 5, 8, 12);
         for (Peer peer : new Peer[] {first, second}) {
             try {
                 cache.submitDbJobOrdered(peer.pc.getId(), () -> {});
                 throw new AssertionError("quarantined trade owner accepted a later write");
             } catch (RejectedExecutionException expected) { }
         }
-        System.out.println("PASS lost trade COMMIT response fences both owners and commits item changes exactly once");
+        System.out.println("PASS lost trade COMMIT response fences both owners and conserves item quantities");
     }
 
     private static void verifyAmbiguousLetter(Peer first, Peer second, CacheD cache) throws Exception {
@@ -304,22 +307,49 @@ public final class DirectTradeIntegrationRegression {
         letter.setId(id);
         letter._cha = first.pc;
         cache.registerLoadedItemOwner(ownerId, id);
-        DROP_COMMIT.set(true);
-        cache.deleteItem(letter);
-
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (!(cache.isOwnerPersistenceQuarantined(ownerId)
-                && cache.isOwnerPersistenceQuarantined(mailbox)) && System.nanoTime() < until) Thread.sleep(5);
+        final var lockField = CacheD.class.getDeclaredField("lock");
+        lockField.setAccessible(true);
+        final Object cacheLock = lockField.get(cache);
+        final var logout = new CountDownLatch(1);
+        final var linkedLogout = new CountDownLatch(1);
+        final int linkedOwner = ownerId + 100;
+        final CacheD.WarehouseMove nextOperation;
+        synchronized (cacheLock) {
+            DROP_COMMIT.set(true);
+            cache.deleteItem(letter);
+            nextOperation = CacheD.beginWarehouseMove(ownerId, linkedOwner);
+            check(cache.deferLogoutForOwnerApply(ownerId, logout::countDown), "logout waits on the later reservation");
+            check(cache.deferLogoutForOwnerApply(linkedOwner, linkedLogout::countDown),
+                    "linked logout waits on the shared reservation");
+        }
+        try (nextOperation) {
+            check(logout.await(5, TimeUnit.SECONDS), "letter quarantine releases a deferred character logout");
+            check(linkedLogout.await(5, TimeUnit.SECONDS), "letter quarantine releases an indirectly blocked logout");
+            check(cache.isOwnerPersistenceBlocked(linkedOwner) && !cache.isOwnerPersistenceQuarantined(linkedOwner),
+                    "the joined owner is blocked by its dependency only");
+            check(!cache.deferLogoutForOwnerApply(linkedOwner, () -> {}),
+                    "a disconnected joined owner can detach without starting another wait");
+        }
         check(DROPPED.get() == 1 && cache.isOwnerPersistenceQuarantined(ownerId)
                 && cache.isOwnerPersistenceQuarantined(mailbox)
                 && !cache.isOwnerPersistenceQuarantined(second.pc.getId()), "letter failure fences its owner and mailbox only");
+        check(!cache.flushDbOwner(ownerId, 0) && !cache.flushDbOwner(mailbox, 0)
+                && cache.flushDbOwner(second.pc.getId(), 1000),
+                "owner DB barriers expose the unresolved letter and leave the other owner available");
+        try {
+            cache.registerLoadedCharacterSession(first.pc.getAccountName(), first.pc.getName(), ownerId);
+            throw new AssertionError("a quarantined owner cannot publish a replacement session");
+        } catch (RejectedExecutionException expected) { }
+        check(!cache.saveCharacter(new CharacterSnapshot(first.pc)),
+                "a quarantined owner cannot enqueue another character snapshot");
         check(!cache.flushAll(350), "linked deletion never reaches its ordinary retry deadline");
         try (var con = db.getConnection(); var sql = con.createStatement();
                 var rows = sql.executeQuery("SELECT (SELECT COUNT(*) FROM character_items WHERE id=" + id
                         + ")+(SELECT COUNT(*) FROM letter WHERE item_object_id=" + id + ")")) {
-            check(rows.next() && rows.getInt(1) == 0, "both linked rows are durably deleted once");
+            check(rows.next() && rows.getInt(1) == (DROP_BEFORE_COMMIT ? 2 : 0),
+                    "both linked rows share the same durable deletion outcome");
         }
-        System.out.println("PASS uncertain linked letter deletion holds both lanes without automatic retry");
+        System.out.println("PASS uncertain linked letter deletion holds both lanes and releases deferred logout");
     }
 
     private static L1V1Map tradeMap() {
