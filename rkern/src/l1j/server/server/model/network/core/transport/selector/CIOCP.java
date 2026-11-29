@@ -31,11 +31,14 @@ final class CIOCP implements AutoCloseable {
     private static final int ENTRY_LENGTH = 32, OVERLAPPED_LENGTH = 32, MAX_BATCH = 32;
     private static final int WSA_BUF_LENGTH = 16, GATHER_LIMIT = 8;
     private static final long INVALID_SOCKET = -1;
+    private static final System.Logger LOG = System.getLogger(CIOCP.class.getName());
 
     private final Arena arena = Arena.ofShared();
     private final Native api;
+    private final boolean singleDequeue;
 
-    CIOCP() throws IOException {
+    CIOCP(boolean singleDequeue) throws IOException {
+        this.singleDequeue = singleDequeue;
         if (!System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows")
                 || !System.getProperty("os.arch").matches("(?i)amd64|x86_64")) {
             arena.close();
@@ -50,6 +53,8 @@ final class CIOCP implements AutoCloseable {
             throw io(error);
         }
     }
+
+    String dequeueApi() { return singleDequeue ? "GetQueuedCompletionStatus" : "GetQueuedCompletionStatusEx"; }
 
     Port openPort() throws IOException { return new Port(); }
 
@@ -106,18 +111,21 @@ final class CIOCP implements AutoCloseable {
 
     final class Port implements AutoCloseable {
         private final Arena memory = Arena.ofShared();
-        private final MemorySegment handle, error, entries, count;
+        private final MemorySegment handle, error, entries, count, singleKey, singleAddress;
         private final HashMap<Long, Operation> operations = new HashMap<>();
         private final ArrayDeque<Operation> completions = new ArrayDeque<>(MAX_BATCH);
         private boolean wakePosted;
         private boolean closed;
         private int pending;
+        private long calls, operationCalls, operationPackets;
 
         Port() throws IOException {
             try {
                 error = memory.allocate(api.state);
-                entries = memory.allocate(MAX_BATCH * ENTRY_LENGTH, 8);
+                entries = singleDequeue ? NULL : memory.allocate(MAX_BATCH * ENTRY_LENGTH, 8);
                 count = memory.allocate(JAVA_INT);
+                singleKey = singleDequeue ? memory.allocate(JAVA_LONG) : NULL;
+                singleAddress = singleDequeue ? memory.allocate(JAVA_LONG) : NULL;
                 handle = (MemorySegment) api.completionPort.invokeExact(error,
                         MemorySegment.ofAddress(-1), NULL, 0L, 1);
                 if (handle.address() == 0) throw api.winFailure("CreateIoCompletionPort", error);
@@ -145,32 +153,63 @@ final class CIOCP implements AutoCloseable {
         void poll(int timeout) throws IOException {
             if (!completions.isEmpty()) return;
             try {
-                final int result = (int) api.dequeue.invokeExact(error, handle, entries, MAX_BATCH, count, timeout, 0);
-                if (result == 0) {
-                    int code = api.winCode(error);
-                    if (code != WAIT_TIMEOUT) throw winError("GetQueuedCompletionStatusEx", code);
+                if (singleDequeue) pollSingle(timeout);
+                else pollBatch(timeout);
+            } catch (Throwable error) { throw io(error); }
+        }
+
+        private void pollSingle(int timeout) throws Throwable {
+            // Match the owner's 32-packet budget. Only the first call can block.
+            for (int i = 0; i < MAX_BATCH; i++) {
+                calls++;
+                int result = (int) api.dequeueSingle.invokeExact(error, handle, count, singleKey,
+                        singleAddress, i == 0 ? timeout : 0);
+                long address = singleAddress.get(JAVA_LONG, 0);
+                int failure = result == 0 ? api.winCode(error) : 0;
+                if (result == 0 && address == 0) {
+                    if (failure != WAIT_TIMEOUT) throw winError("GetQueuedCompletionStatus", failure);
                     return;
                 }
-                int size = count.get(JAVA_INT, 0);
-                if (size < 1 || size > MAX_BATCH) throw new IOException("Invalid IOCP batch size: " + size);
-                for (int index = 0; index < size; index++) {
-                    long offset = (long) index * ENTRY_LENGTH;
-                    long key = entries.get(JAVA_LONG, offset);
-                    long address = entries.get(JAVA_LONG, offset + 8);
-                    if (address == 0 && key == 0) {
-                        synchronized (this) { wakePosted = false; }
-                    } else {
-                        Operation op = operations.get(address);
-                        if (key != 1 || op == null || !op.busy || op.queued)
-                            throw new IOException("Unexpected or stale IOCP operation " + address);
-                        op.bytes = entries.get(JAVA_INT, offset + 24);
-                        // Per-request NTSTATUS is in the original OVERLAPPED.
-                        op.status = (int) op.overlapped.get(JAVA_LONG, 0);
-                        op.queued = true;
-                        completions.addLast(op);
-                    }
-                }
-            } catch (Throwable error) { throw io(error); }
+                if (collect(singleKey.get(JAVA_LONG, 0), address, count.get(JAVA_INT, 0), failure))
+                    operationCalls++;
+            }
+        }
+
+        private void pollBatch(int timeout) throws Throwable {
+            calls++;
+            int result = (int) api.dequeueBatch.invokeExact(error, handle, entries, MAX_BATCH, count, timeout, 0);
+            if (result == 0) {
+                int code = api.winCode(error);
+                if (code != WAIT_TIMEOUT) throw winError("GetQueuedCompletionStatusEx", code);
+                return;
+            }
+            int size = count.get(JAVA_INT, 0);
+            if (size < 1 || size > MAX_BATCH) throw new IOException("Invalid IOCP batch size: " + size);
+            boolean hasOperation = false;
+            for (int index = 0; index < size; index++) {
+                long offset = (long) index * ENTRY_LENGTH;
+                hasOperation |= collect(entries.get(JAVA_LONG, offset), entries.get(JAVA_LONG, offset + 8),
+                        entries.get(JAVA_INT, offset + 24), 0);
+            }
+            if (hasOperation) operationCalls++;
+        }
+
+        private boolean collect(long key, long address, int bytes, int failure) throws IOException {
+            if (address == 0 && key == 0 && failure == 0) {
+                synchronized (this) { wakePosted = false; }
+                return false;
+            }
+            Operation op = operations.get(address);
+            if (key != 1 || op == null || !op.busy || op.queued)
+                throw new IOException("Unexpected or stale IOCP operation " + address);
+            op.bytes = bytes;
+            // A failed dequeue can still carry a real operation and a nonzero byte count.
+            int status = (int) op.overlapped.get(JAVA_LONG, 0);
+            op.status = status != 0 ? status : failure;
+            op.queued = true;
+            completions.addLast(op);
+            operationPackets++;
+            return true;
         }
 
         boolean hasCompletions() { return !completions.isEmpty(); }
@@ -205,6 +244,8 @@ final class CIOCP implements AutoCloseable {
                 if ((int) api.closeHandle.invokeExact(handle) == 0) throw new IOException("CloseHandle failed");
                 closed = true;
                 memory.close();
+                LOG.log(System.Logger.Level.INFO, "FFM IOCP " + dequeueApi()
+                        + " calls=" + calls + " operationCalls=" + operationCalls + " packets=" + operationPackets);
             } catch (Throwable error) { throw io(error); }
         }
     }
@@ -420,7 +461,7 @@ final class CIOCP implements AutoCloseable {
         private final long wsaOffset = state.byteOffset(MemoryLayout.PathElement.groupElement("WSAGetLastError"));
         private final long winOffset = state.byteOffset(MemoryLayout.PathElement.groupElement("GetLastError"));
         final MethodHandle startup, cleanup, socket, bind, listen, local, remote, ioctl, setsockopt, shutdown,
-                recv, send, closeSocket, completionPort, dequeue, post, closeHandle;
+                recv, send, closeSocket, completionPort, dequeueSingle, dequeueBatch, post, closeHandle;
 
         Native(Arena memory) {
             var ws = SymbolLookup.libraryLookup("Ws2_32.dll", memory);
@@ -442,7 +483,9 @@ final class CIOCP implements AutoCloseable {
                     ADDRESS, JAVA_INT, ADDRESS, ADDRESS);
             closeSocket = link(ws, "closesocket", WSA_ERROR, JAVA_INT, JAVA_LONG);
             completionPort = link(kernel, "CreateIoCompletionPort", WIN_ERROR, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT);
-            dequeue = link(kernel, "GetQueuedCompletionStatusEx", WIN_ERROR, JAVA_INT,
+            dequeueSingle = link(kernel, "GetQueuedCompletionStatus", WIN_ERROR, JAVA_INT,
+                    ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT);
+            dequeueBatch = link(kernel, "GetQueuedCompletionStatusEx", WIN_ERROR, JAVA_INT,
                     ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT);
             post = link(kernel, "PostQueuedCompletionStatus", null, JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG, ADDRESS);
             closeHandle = link(kernel, "CloseHandle", null, JAVA_INT, ADDRESS);

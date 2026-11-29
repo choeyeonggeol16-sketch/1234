@@ -126,7 +126,8 @@ public final class CSelectorTransport implements AutoCloseable {
         writeStallNanos = config.writeStallTimeout().toNanos();
         owners = new Owner[config.owners()];
         terminated = new CountDownLatch(owners.length);
-        nativeIo = host != null && Boolean.getBoolean("rkern.network.ffmIocp") ? new CIOCP() : null;
+        nativeIo = host != null && Boolean.getBoolean("rkern.network.ffmIocp")
+                ? new CIOCP(Boolean.getBoolean("rkern.network.ffmIocpSingle")) : null;
         nativePorts = nativeIo == null ? null : new AtomicInteger(owners.length);
         listener = nativeIo == null ? ServerSocketChannel.open() : null;
         CIOCP.Listener created = null;
@@ -163,7 +164,8 @@ public final class CSelectorTransport implements AutoCloseable {
                 }
             }
             if (nativeIo != null)
-                LOG.log(System.Logger.Level.INFO, "Windows FFM IOCP active on {0} CIO owners", owners.length);
+                LOG.log(System.Logger.Level.INFO, "Windows FFM IOCP active on {0} CIO owners ({1})",
+                        owners.length, nativeIo.dequeueApi());
         } catch (IOException | RuntimeException | Error startupFailure) {
             if (nativeIo != null) {
                 abortNativeStart(created, startupFailure);

@@ -1,8 +1,8 @@
-name: RKern actual game listener on Windows
+name: RKern fixed Selector vs basic IOCP vs Ex32 on Windows
 
 on:
   push:
-    branches: [rkern/actual-cio-ffm-20261129]
+    branches: [rkern/actual-cio-iocp-basic-20261129]
 
 permissions:
   contents: read
@@ -45,13 +45,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           javac --release 21 --enable-preview -encoding UTF-8 -cp $cp -d $classes.FullName SelectorCioIntegrationTest.java CIOBufferPoolAffinityTest.java
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($mode in @('selector','iocp')) {
+          foreach ($mode in @('selector','gqcs','ex32')) {
             $testDir = New-Item -ItemType Directory -Path (Join-Path $runtime.FullName $mode)
             Push-Location $testDir.FullName
             try {
-              $iocp = $mode -eq 'iocp'
-              $threads = if ($iocp) { 'true' } else { 'false' }
-              java --enable-preview --enable-native-access=ALL-UNNAMED -XX:MaxDirectMemorySize=64m "-Drkern.network.ffmIocp=$threads" '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
+              $iocp = if ($mode -eq 'selector') { 'false' } else { 'true' }
+              $single = if ($mode -eq 'gqcs') { 'true' } else { 'false' }
+              Write-Host "Testing $mode"
+              java --enable-preview --enable-native-access=ALL-UNNAMED -XX:MaxDirectMemorySize=64m "-Drkern.network.ffmIocp=$iocp" "-Drkern.network.ffmIocpSingle=$single" '-Drkern.network.sharedPacketWorkers=false' '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             } finally { Pop-Location }
           }
@@ -65,7 +66,7 @@ jobs:
           netsh interface ipv4 set dynamicport tcp start=12000 num=53000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $output = Join-Path $env:RUNNER_TEMP 'actual-cio-results'
-          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trials 3 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-iocp
+          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trials 3 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-iocp-api
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always() && matrix.workload != 'wire-regression'

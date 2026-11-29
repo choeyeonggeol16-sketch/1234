@@ -7,6 +7,7 @@ import os
 import platform
 from pathlib import Path
 from queue import Empty, Queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -141,7 +142,7 @@ def wait_for_end(client_output, server, server_output, writer, started, measure_
             raise RuntimeError(f'expected {clients} live sockets, sampled {sockets}')
 
 
-def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
+def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_dequeue=False):
     clients, window, owners, payload, kind = WORK[load]
     active = clients // 5 if load == 'mix5000' else clients
     pace_ms = 40 if load == 'mix5000' else 0
@@ -149,9 +150,12 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
     base = ['java', '--enable-preview', '-Xms128m', '-Xmx512m', '-XX:ActiveProcessorCount=2', '-cp', cp]
     server_name = f'{load}-{trial}-{mode}'
     server_flags = [f'-Drkern.network.javaDirectPacketCommit={str(commit).lower()}',
-                    f'-Drkern.network.javaDirectByteAppend={str(append).lower()}']
+                    f'-Drkern.network.javaDirectByteAppend={str(append).lower()}',
+                    '-Drkern.network.sharedPacketWorkers=false']
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
+    if single_dequeue:
+        server_flags.append('-Drkern.network.ffmIocpSingle=true')
     if args.jfr:
         server_flags.append('-Xlog:jfr+startup=off')
         server_flags.append(f'-XX:StartFlightRecording=filename={logs / (server_name + ".jfr")},settings=profile,dumponexit=true')
@@ -216,8 +220,19 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
             print(server_name, server_output.expect('DRAINED '), flush=True)
             if server.wait(timeout=8) != 0:
                 raise RuntimeError('server shutdown failed')
-            if iocp and 'Windows FFM IOCP active' not in (logs / (server_name + '-server.log')).read_text(errors='replace'):
-                raise RuntimeError('the actual listener did not start on Windows FFM IOCP')
+            if iocp:
+                api = 'GetQueuedCompletionStatus' if single_dequeue else 'GetQueuedCompletionStatusEx'
+                log = (logs / (server_name + '-server.log')).read_text(errors='replace')
+                if f'Windows FFM IOCP active on {owners} CIO owners ({api})' not in log:
+                    raise RuntimeError(f'the actual listener did not start on {api}')
+                ports = [tuple(map(int, row)) for row in re.findall(
+                    rf'FFM IOCP {api} calls=(\d+) operationCalls=(\d+) packets=(\d+)', log)]
+                if len(ports) != owners or any(not 0 < op_calls <= calls or packets < op_calls
+                                               for calls, op_calls, packets in ports):
+                    raise RuntimeError(f'invalid IOCP port counters for {api}: {ports}')
+                if single_dequeue and any(op_calls != packets for _, op_calls, packets in ports):
+                    raise RuntimeError(f'more than one native completion returned by {api}: {ports}')
+                print(server_name, api, 'ports (calls, operation calls, packets)', ports, flush=True)
             cpu, allocation, committed, appended, rejects, *writes = (second - first for first, second in zip(before, after))
             samples = int(metrics[0])
             return [load, trial, mode, clients, active, pace_ms, window, owners, payload, kind, *metrics,
@@ -243,7 +258,11 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline-root', type=Path, help='compile a second checkout for paired comparisons')
-    parser.add_argument('--compare-iocp', action='store_true', help='run the current classes on Selector and FFM IOCP')
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument('--compare-iocp', action='store_true',
+                            help='run the current classes on Selector and FFM IOCP Ex32')
+    comparison.add_argument('--compare-iocp-api', action='store_true',
+                            help='compare Selector and fixed-owner FFM IOCP with single/batched dequeue')
     parser.add_argument('--classes', type=Path, help='reuse a previously compiled full source tree')
     parser.add_argument('--deps', type=Path, default=Path(tempfile.gettempdir()) / 'rkern-game-ab-deps')
     parser.add_argument('--output', type=Path, required=True)
@@ -258,8 +277,8 @@ def main():
     args = parser.parse_args()
     if min(args.trials, args.warmup_ms, args.measure_ms) < 1:
         parser.error('counts and intervals must be positive')
-    if args.compare_iocp and (os.name != 'nt' or args.baseline_root):
-        parser.error('--compare-iocp requires Windows and a single source revision')
+    if (args.compare_iocp or args.compare_iocp_api) and (os.name != 'nt' or args.baseline_root):
+        parser.error('an IOCP comparison requires Windows and a single source revision')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     logs = output / 'logs'
@@ -291,6 +310,8 @@ def main():
         targets = {'current': cp}
         if args.compare_iocp:
             targets = {'selector': cp, 'ffm-iocp': cp}
+        if args.compare_iocp_api:
+            targets = {'selector': cp, 'ffm-iocp-gqcs': cp, 'ffm-iocp': cp}
         if args.baseline_root:
             baseline_root = args.baseline_root.resolve()
             baseline_classes = work / 'baseline'
@@ -317,7 +338,8 @@ def main():
                         trial_logs.mkdir(exist_ok=True)
                         try:
                             row = measure(targets[variant], work, args, i + 1, load, mode, trial_logs,
-                                          iocp=variant == 'ffm-iocp')
+                                          iocp=variant in ('ffm-iocp-gqcs', 'ffm-iocp'),
+                                          single_dequeue=variant == 'ffm-iocp-gqcs')
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             failures.append(dict(workload=load, trial=i + 1, mode=mode, variant=variant, error=str(error)))
                             print('FAILED', variant, load, i + 1, mode, error, flush=True)
