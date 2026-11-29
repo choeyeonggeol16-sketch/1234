@@ -142,7 +142,8 @@ def wait_for_end(client_output, server, server_output, writer, started, measure_
             raise RuntimeError(f'expected {clients} live sockets, sampled {sockets}')
 
 
-def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_dequeue=False, shared_iocp=False):
+def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_dequeue=False, shared_iocp=False,
+            packet_worker_mode=None):
     clients, window, owners, payload, kind = WORK[load]
     active = clients // 5 if load == 'mix5000' else clients
     pace_ms = 40 if load == 'mix5000' else 0
@@ -151,7 +152,9 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
     server_name = f'{load}-{trial}-{mode}'
     server_flags = [f'-Drkern.network.javaDirectPacketCommit={str(commit).lower()}',
                     f'-Drkern.network.javaDirectByteAppend={str(append).lower()}',
-                    '-Drkern.network.sharedPacketWorkers=false']
+                    f'-Drkern.network.sharedPacketWorkers={str(bool(packet_worker_mode)).lower()}']
+    if packet_worker_mode is not None:
+        server_flags.append('-Drkern.bench.packetWorkerStats=true')
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
     if single_dequeue:
@@ -228,10 +231,11 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
             print(server_name, server_output.expect('DRAINED '), flush=True)
             if server.wait(timeout=8) != 0:
                 raise RuntimeError('server shutdown failed')
+            if iocp or packet_worker_mode is not None:
+                log = (logs / (server_name + '-server.log')).read_text(errors='replace')
             if iocp:
                 api = 'GetQueuedCompletionStatus' if single_dequeue else 'GetQueuedCompletionStatusEx'
                 port_mode = 'shared IOCP' if shared_iocp else 'IOCP'
-                log = (logs / (server_name + '-server.log')).read_text(errors='replace')
                 if f'Windows FFM {port_mode} active on {owners} CIO owners ({api})' not in log:
                     raise RuntimeError(f'the actual listener did not start on {port_mode} with {api}')
                 ports = sorted(tuple(map(int, row)) for row in re.findall(
@@ -247,6 +251,19 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                     raise RuntimeError(f'unexpected cross-owner completion count for {port_mode}: {ports}')
                 print(server_name, port_mode, api, 'workers (id, calls, operation calls, packets, forwarded)',
                       ports, flush=True)
+            if packet_worker_mode is not None:
+                workers = sorted((name, [int(count) for count in counts.split(',')])
+                                 for name, counts in re.findall(r'RKern packet worker=(\S+) shardCalls=\[([\d, ]+)\]', log))
+                prefix = 'CIO-PacketWorker-' if packet_worker_mode else 'CIOThread-'
+                if (len(workers) != owners
+                        or any(not name.startswith(prefix) or len(counts) != owners or not sum(counts)
+                               for name, counts in workers)
+                        or any(not any(counts[shard] for _, counts in workers) for shard in range(owners))):
+                    raise RuntimeError(f'wrong physical packet workers or live logical shards: {workers}')
+                spans_shards = any(sum(count > 0 for count in counts) > 1 for _, counts in workers)
+                if packet_worker_mode != spans_shards:
+                    raise RuntimeError(f'unexpected packet-worker sharing: {workers}')
+                print(server_name, f'PACKET_WORKERS shared={str(packet_worker_mode).lower()}', workers, flush=True)
             cpu, allocation, committed, appended, rejects, *writes = (second - first for first, second in zip(before, after))
             samples = int(metrics[0])
             return [load, trial, mode, clients, active, pace_ms, window, owners, payload, kind, *metrics,
@@ -279,6 +296,8 @@ def main():
                             help='compare Selector and fixed-owner FFM IOCP with single/batched dequeue')
     comparison.add_argument('--compare-iocp-all', action='store_true',
                             help='compare Selector, fixed GQCS, fixed Ex32 and shared Ex32')
+    comparison.add_argument('--compare-shared-iocp-game', action='store_true',
+                            help='compare shared Ex32 with fixed or shared game packet workers')
     parser.add_argument('--classes', type=Path, help='reuse a previously compiled full source tree')
     parser.add_argument('--deps', type=Path, default=Path(tempfile.gettempdir()) / 'rkern-game-ab-deps')
     parser.add_argument('--output', type=Path, required=True)
@@ -294,7 +313,7 @@ def main():
     args = parser.parse_args()
     if min(args.trials, args.trial_start, args.warmup_ms, args.measure_ms) < 1:
         parser.error('counts and intervals must be positive')
-    if (args.compare_iocp or args.compare_iocp_api or args.compare_iocp_all) and (os.name != 'nt' or args.baseline_root):
+    if (args.compare_iocp or args.compare_iocp_api or args.compare_iocp_all or args.compare_shared_iocp_game) and (os.name != 'nt' or args.baseline_root):
         parser.error('an IOCP comparison requires Windows and a single source revision')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -331,6 +350,8 @@ def main():
             targets = {'selector': cp, 'ffm-iocp-gqcs': cp, 'ffm-iocp': cp}
         if args.compare_iocp_all:
             targets['ffm-iocp-shared'] = cp
+        if args.compare_shared_iocp_game:
+            targets = {'ffm-iocp-shared': cp, 'ffm-iocp-shared-game': cp}
         if args.baseline_root:
             baseline_root = args.baseline_root.resolve()
             baseline_classes = work / 'baseline'
@@ -357,9 +378,11 @@ def main():
                         trial_logs.mkdir(exist_ok=True)
                         try:
                             row = measure(targets[variant], work, args, i + 1, load, mode, trial_logs,
-                                          iocp=variant in ('ffm-iocp-gqcs', 'ffm-iocp', 'ffm-iocp-shared'),
+                                          iocp=variant.startswith('ffm-iocp'),
                                           single_dequeue=variant == 'ffm-iocp-gqcs',
-                                          shared_iocp=variant == 'ffm-iocp-shared')
+                                          shared_iocp=variant.startswith('ffm-iocp-shared'),
+                                          packet_worker_mode=(variant == 'ffm-iocp-shared-game')
+                                          if args.compare_shared_iocp_game else None)
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             failures.append(dict(workload=load, trial=i + 1, mode=mode, variant=variant, error=str(error)))
                             print('FAILED', variant, load, i + 1, mode, error, flush=True)

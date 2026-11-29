@@ -69,12 +69,19 @@ public final class GameSendBenchmark {
         CPacketFilter.getInstance().load();
         var sessions = ConcurrentHashMap.<CUserSocket>newKeySet();
         var rejected = new AtomicInteger();
-        var locals = ThreadLocal.withInitial(() -> new Reply(payload));
+        boolean observeWorkers = Boolean.getBoolean("rkern.bench.packetWorkerStats");
+        var workerCalls = new ConcurrentHashMap<String, long[]>();
+        var locals = ThreadLocal.withInitial(() -> {
+            long[] calls = observeWorkers ? new long[owners] : null;
+            if (calls != null) workerCalls.put(Thread.currentThread().getName(), calls);
+            return new Reply(payload, calls);
+        });
         var old = UserPacketCallbackMap.gPacketTableFromClient[REQUEST];
         UserPacketCallbackMap.gPacketTableFromClient[REQUEST] = (request, client) -> {
             CUserSocket socket = client;
             if (socket.affinityShard() != CIOThreadCallback.currentShardIndex()) throw new AssertionError("shard");
             Reply packet = locals.get();
+            if (packet.workerCalls != null) packet.workerCalls[socket.affinityShard()]++;
             int sequence = request.readInt();
             if (sequence == 0) sessions.add(socket);
             body(packet.body, RESPONSE, sequence);
@@ -156,6 +163,8 @@ public final class GameSendBenchmark {
                 CIOThreadCallback scheduler = CIOThreadCallback.getInstance();
                 scheduler.shutdown();
                 if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) throw new AssertionError("CIO shutdown");
+                workerCalls.forEach((name, calls) -> System.err.println(
+                        "RKern packet worker=" + name + " shardCalls=" + Arrays.toString(calls)));
                 stopFixtureWorkers();
             }
         }
@@ -331,7 +340,11 @@ public final class GameSendBenchmark {
 
     private static final class Reply extends IPacketWriter<CUserSocket> {
         final byte[] body;
-        Reply(int payload) { body = new byte[payload]; }
+        final long[] workerCalls;
+        Reply(int payload, long[] workerCalls) {
+            body = new byte[payload];
+            this.workerCalls = workerCalls;
+        }
         @Override protected boolean write(CUserSocket client, Assemble writer) {
             writer.writeBytes(body);
             return true;
