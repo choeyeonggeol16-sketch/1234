@@ -19,7 +19,7 @@ import l1j.server.Config;
 import l1j.server.server.model.L1Karma;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
@@ -994,7 +994,7 @@ final class NpcQuestTransactions {
         final int characterId = pc.getId();
         final long epoch = pc.getCacheDSessionEpoch();
         tx.requireTables("characters");
-        tx.sql(con -> MySqlCharacterStorage.writeKarmaReceipt(
+        tx.sql(con -> CUserDb.writeKarmaReceipt(
                 con, characterId, L1Karma.clamp(pc.getKarma() + delta)));
         // Publish while CacheD still blocks saves from this owner. A new save
         // that already captured the old value is rejected by its revision.

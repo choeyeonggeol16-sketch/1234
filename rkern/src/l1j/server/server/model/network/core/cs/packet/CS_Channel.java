@@ -601,20 +601,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             return;
         }
 
-        final int result = SC_ChangeCharName.doChangeCharName(
-                pc,
-                sourceName,
-                destinationName);
-
-        if (result >= 0) {
-            SC_ChangeCharName.sendResult(client, result == 1);
-        }
-
-        final Account acc = client.getAccount();
-
-        if (acc != null) {
-            CS_CommonClick.sendCharAmountAndPacks(client);
-        }
+        SC_ChangeCharName.requestChange(pc, sourceName, destinationName);
     }
 
 }

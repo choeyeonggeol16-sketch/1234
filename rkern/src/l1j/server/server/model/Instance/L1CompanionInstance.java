@@ -1,5 +1,6 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.storage.cached.CItem;
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -59,8 +60,7 @@ import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_UPDATE_I
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.CharactersItemStorage;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.sql.executors.Selector;
 import l1j.server.server.storage.sql.executors.Updator;
 import l1j.server.server.storage.sql.handler.BatchHandler;
@@ -1037,7 +1037,7 @@ public class L1CompanionInstance extends L1NpcInstance{
             if(pc.getNetConnection() != null && pc.getNetConnection().isConnected())
                 return pc.getInventory();
         }
-        return MySqlCharacterStorage.isValidUserObjectId(m_master_id) ? 
+        return CUserDb.getInstance().GetCharNameById(m_master_id) != null ?
                 null : 
                 CWorld.getInstance().getInventory(getX(), getY(), getMapId());
     }
@@ -1049,10 +1049,9 @@ public class L1CompanionInstance extends L1NpcInstance{
 
         CInventory target_inventory = find_drop_inventory();		
         if(target_inventory == null){
-            CharactersItemStorage storage = CharactersItemStorage.create();
             for(L1ItemInstance item : items){
                 try {
-                    storage.storeItem(m_master_id, item);
+                    CItem.Store(m_master_id, item);
                 } catch (Exception e) {
                     e.printStackTrace();
                 }

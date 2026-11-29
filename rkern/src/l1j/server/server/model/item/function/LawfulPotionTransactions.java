@@ -42,7 +42,7 @@ public final class LawfulPotionTransactions {
             // Flush the earlier character snapshot before the durable item+stat
             // receipt so a delayed save cannot restore the old lawful value.
             CacheD.getInstance().saveCharacter(
-                    new l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot(pc));
+                    new l1j.server.server.storage.cached.CUser.CharacterSnapshot(pc));
             try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                     l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, input.getId())) {
                 if (!tx.debit(input, 1)) return;

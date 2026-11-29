@@ -18,7 +18,7 @@ import l1j.server.server.model.item.Exp.ExpGainCalculator;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 import static l1j.server.server.model.character.fishing.CFishingDB.*;
 

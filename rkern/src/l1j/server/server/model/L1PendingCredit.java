@@ -19,7 +19,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CItem;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 
@@ -136,8 +136,8 @@ public final class L1PendingCredit {
                 if(stack==0) {
                     L1ItemInstance item=new L1ItemInstance(CObjectDB.GetItem(40308),credit.amount);
                     item.setId(IdFactory.getInstance().nextId());item.setIdentified(true);
-                    MySqlCharactersItemStorage.insertTradeSnapshot(con,
-                        MySqlCharactersItemStorage.ItemSnapshot.capture(item,characterId));
+                    CItem.insertTradeSnapshot(con,
+                        CItem.ItemSnapshot.capture(item,characterId));
                     stack=item.getId();before=credit.amount;
                 } else {
                     try(PreparedStatement ps=con.prepareStatement("UPDATE character_items SET count=? "

@@ -16,6 +16,7 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.CUserDb;
 
 /** Test-only identity publication after a real encrypted CIOServer connection.
  * Uses prepared identities and world identity registration. The scope covers
@@ -139,14 +140,14 @@ public final class CioSyntheticPopulation {
         try {
             final CacheD cache = CacheD.getInstance();
             final Field lock = CacheD.class.getDeclaredField("lock");
-            final Field accounts = CacheD.class.getDeclaredField("activeAccounts");
-            final Field characters = CacheD.class.getDeclaredField("activeUsers");
+            final Field accounts = CUserDb.class.getDeclaredField("activeAccounts");
+            final Field characters = CUserDb.class.getDeclaredField("activeUsers");
             lock.setAccessible(true);
             accounts.setAccessible(true);
             characters.setAccessible(true);
             synchronized (lock.get(cache)) {
-                return new int[] {((Map<?, ?>) accounts.get(cache)).size(),
-                        ((Map<?, ?>) characters.get(cache)).size()};
+                return new int[] {((Map<?, ?>) accounts.get(CUserDb.getInstance())).size(),
+                        ((Map<?, ?>) characters.get(CUserDb.getInstance())).size()};
             }
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError("Cannot verify fixture CacheD registry", failure);

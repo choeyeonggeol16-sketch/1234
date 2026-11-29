@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage.ItemSnapshot;
+import l1j.server.server.storage.cached.CItem.ItemSnapshot;
 import l1j.server.server.templates.L1EtcItem;
 
 /** Integration fixture for an isolated MySQL/MariaDB server.

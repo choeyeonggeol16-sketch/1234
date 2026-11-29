@@ -9,7 +9,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.cs.packet.CS_Craft;
@@ -51,8 +51,9 @@ public final class GameplayIndexStorageRegression {
 
     private static void tables(Connection db) throws Exception {
         sql(db, "CREATE TABLE characters (objid INT PRIMARY KEY, char_name VARCHAR(45) "
-                + "CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, KEY(char_name)) ENGINE=InnoDB");
-        sql(db, "INSERT INTO characters VALUES (1,'Invoker'),(2,'Mixed'),(3,'Case'),(4,'case'),(5,'한글'),(6,'İ')");
+                + "CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL, account_name VARCHAR(50) NULL DEFAULT NULL, KEY(char_name)) ENGINE=InnoDB");
+        sql(db, "INSERT INTO characters (objid,char_name) VALUES (1,'Invoker'),(2,'Mixed'),(3,'Case'),(4,'case'),(5,'한글'),(6,'İ')");
+        sql(db, "CREATE TABLE tb_kda (objid INT PRIMARY KEY, name VARCHAR(45)) ENGINE=InnoDB");
         sql(db, "CREATE TABLE character_exclude (char_id INT, type INT, exclude_id INT, "
                 + "exclude_name VARCHAR(45), PRIMARY KEY(char_id,type,exclude_id)) ENGINE=InnoDB");
         sql(db, "CREATE TABLE clan_data (clan_id INT PRIMARY KEY, bless INT, attack INT, defence INT, "
@@ -61,26 +62,43 @@ public final class GameplayIndexStorageRegression {
                 + "(79,1,1,12,27,34),(80,1,1,12,27,34)");
     }
 
+    private static boolean rename(Connection db, CUserDb users, int id, String oldName, String newName)
+            throws Exception {
+        db.setAutoCommit(false);
+        try {
+            users.RenameCharacter(db, id, oldName, newName);
+            db.commit();
+            users.publishIdentity(id, newName, null);
+            return true;
+        } catch (java.sql.SQLException failure) {
+            db.rollback();
+            if (!"23000".equals(failure.getSQLState())) throw failure;
+            return false;
+        } finally {
+            db.setAutoCommit(true);
+        }
+    }
+
     private static void verifyNames(Connection db) throws Exception {
-        var names = CharacterTable.getInstance();
+        var names = CUserDb.getInstance();
         names.loadAllCharName();
-        check(names.getCharName("mixed") == null, "exact login lookup preserved");
+        check(names.GetCharName("mixed") == null, "exact login lookup preserved");
         check(names.getUniqueCharNameIgnoringCase("mIXed").getId() == 2, "offline case-folded identity");
         check(names.getUniqueCharNameIgnoringCase("한글").getId() == 5
                 && names.getUniqueCharNameIgnoringCase("i").getId() == 6, "Korean and Java Unicode case equality");
-        check(names.getCharName("Case").getId() == 3 && names.getUniqueCharNameIgnoringCase("CASE") == null,
+        check(names.GetCharName("Case").getId() == 3 && names.getUniqueCharNameIgnoringCase("CASE") == null,
                 "ambiguity cannot select a target");
-        check(!names.renameCharacter(2, "other", "Renamed"), "wrong preimage rejected");
-        check(!names.renameCharacter(2, "Mixed", "Case"), "occupied name rejected");
-        check(names.renameCharacter(2, "Mixed", "Renamed"), "rename committed");
+        check(!rename(db, names, 2, "other", "Renamed"), "wrong preimage rejected");
+        check(!rename(db, names, 2, "Mixed", "Case"), "occupied name rejected");
+        check(rename(db, names, 2, "Mixed", "Renamed"), "rename committed");
         check(names.getUniqueCharNameIgnoringCase("mixed") == null
-                && names.getUniqueCharNameIgnoringCase("RENAMED") == names.getCharNameById(2), "rename index transition");
-        sql(db, "INSERT INTO characters VALUES (7,'Renamed')");
+                && names.getUniqueCharNameIgnoringCase("RENAMED") == names.GetCharNameById(2), "rename index transition");
+        sql(db, "INSERT INTO characters (objid,char_name) VALUES (7,'Renamed')");
         try {
             names.loadAllCharName();
             throw new AssertionError("duplicate exact rows published");
         } catch (IllegalStateException expected) {
-            check(names.getCharNameById(7) == null && names.getCharNameById(2) != null, "failed reload preserves names");
+            check(names.GetCharNameById(7) == null && names.GetCharNameById(2) != null, "failed reload preserves names");
         }
         sql(db, "DELETE FROM characters WHERE objid=7");
         sql(db, "DELETE FROM characters WHERE objid=4");
@@ -109,7 +127,7 @@ public final class GameplayIndexStorageRegression {
         check(pc.IsInBlockList(L1ExcludingList.CHAT, 2, "rEnAmEd") && number(db, "SELECT exclude_id FROM character_exclude") == 2,
                 "canonical block after commit");
         sql(db, "UPDATE characters SET char_name='SecondRename' WHERE objid=2");
-        CharacterTable.getInstance().loadAllCharName();
+        CUserDb.getInstance().loadAllCharName();
         check(pc.IsInBlockList(L1ExcludingList.CHAT, 2, "SecondRename")
                 && !pc.IsInBlockList(L1ExcludingList.LETTER, 2, "SecondRename"), "stable block ID and categories");
         check("SecondRename".equals(pc.getBlockList().getExcludeList(L1ExcludingList.CHAT)[0]),

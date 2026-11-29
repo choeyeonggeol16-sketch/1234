@@ -14,7 +14,7 @@ import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.CFriendsDb;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -392,8 +392,8 @@ public final class CS_Craft {
             return;
         }
 
-        final CharacterTable names = CharacterTable.getInstance();
-        final L1CharName exact = names.getCharName(charName);
+        final CUserDb names = CUserDb.getInstance();
+        final L1CharName exact = names.GetCharName(charName);
         final L1CharName target = exact == null ? names.getUniqueCharNameIgnoringCase(charName) : exact;
         if (target == null && pc.getBlockList() == null) return;
         final L1ExcludingList list = pc.blockListForUpdate();

@@ -41,6 +41,7 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CIOServer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CS_AskExchange;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.cs.packet.CS_TradeAccept;
@@ -51,9 +52,10 @@ import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.cached.CWareHouse;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.templates.L1EtcItem;
 
 /** Run in a fresh working directory with isolated JDBC URL, user and reference schema.
@@ -66,7 +68,7 @@ public final class DirectTradeIntegrationRegression {
         "character_warehouse", "character_elf_warehouse", "character_special_warehouse",
         "character_supplementary_service", "character_package_warehouse", "clan_warehouse", "clan_data",
         "character_quests", "character_level_gifts", "character_pending_credits", "item_key_boss",
-        "companion_instance", "companion_class", "letter", "mapids", "etcitem", "weapon", "armor", "notradable"
+        "companion_instance", "companion_class", "letter", "mapids", "etcitem", "weapon", "armor", "notradable", "tb_kda"
     };
     private static final int FIRST_TEMPLATE = 40001;
     private static final int FIRST_OBJECT = 30_000_001;
@@ -173,7 +175,8 @@ public final class DirectTradeIntegrationRegression {
         CacheD cache = CacheD.getInstance();
         final boolean tradeAmbiguity = Boolean.getBoolean("rkern.test.loseTradeCommit");
         final boolean letterAmbiguity = Boolean.getBoolean("rkern.test.loseLinkedLetterCommit");
-        final boolean ambiguity = tradeAmbiguity || letterAmbiguity;
+        final boolean renameAmbiguity = Boolean.getBoolean("rkern.test.loseRenameCommit");
+        final boolean ambiguity = tradeAmbiguity || letterAmbiguity || renameAmbiguity;
         check(cache.flushAll(5000), "initial persistence drain");
         long deadlocks = deadlocks();
         CPacketFilter.getInstance().load();
@@ -241,6 +244,8 @@ public final class DirectTradeIntegrationRegression {
                 verifyCounts(first, second, 7, 5, 6, 12);
                 if (tradeAmbiguity) verifyAmbiguousCommit(first, second, cache);
                 else if (letterAmbiguity) verifyAmbiguousLetter(first, second, cache);
+                else if (renameAmbiguity || Boolean.getBoolean("rkern.test.rename"))
+                    verifyRename(first, cache, renameAmbiguity);
                 for (Peer peer : new Peer[] {first, second}) {
                     for (int slot = 0; slot < 2; slot++)
                         CWorld.getInstance().removeObject(peer.pc.getInventory().GetByServerID(objectId(peer.seat, slot)));
@@ -357,6 +362,71 @@ public final class DirectTradeIntegrationRegression {
                 true, true, true, true, true, true, true, false);
     }
 
+    private static void verifyRename(Peer peer, CacheD cache, boolean loseCommit) throws Exception {
+        final int id = peer.pc.getId();
+        final int itemId = FIRST_OBJECT + 101;
+        final String before = peer.pc.getName();
+        final String after = "RenamedFixture";
+        final var users = CUserDb.getInstance();
+        users.loadAllCharName();
+        try (var con = db.getConnection(); var sql = con.createStatement()) {
+            sql.execute("INSERT INTO character_items(id,item_id,char_id,item_name,count) VALUES ("
+                    + itemId + ",408991," + id + ",'rename ticket',1)");
+            sql.execute("INSERT INTO tb_kda(objid,name) VALUES (" + id + ",'" + before + "')");
+        }
+        var template = new L1EtcItem();
+        template.setItemId(408991);
+        var ticket = new L1ItemInstance(template, 1);
+        ticket.setId(itemId);
+        cache.registerLoadedItemOwner(id, itemId);
+        peer.action(() -> peer.pc.getInventory().loadItems(java.util.List.of(ticket)));
+
+        if (!loseCommit) {
+            var rejected = new CountDownLatch(1);
+            try (var con = db.getConnection(); var sql = con.createStatement()) {
+                sql.execute("CREATE TRIGGER reject_rename BEFORE UPDATE ON tb_kda FOR EACH ROW "
+                        + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture rejected rename'");
+                try {
+                    peer.action(() -> check(CDB.RequestRenameCharacter(peer.pc, after,
+                            () -> { throw new AssertionError("rollback acknowledged success"); }, rejected::countDown),
+                            "renaming admitted"));
+                    check(rejected.await(5, TimeUnit.SECONDS) && cache.flushAll(5000), "renaming rollback completed");
+                    verifyRenamedRows(id, itemId, before, true);
+                    check(users.GetCharName(before) != null && users.GetCharName(after) == null,
+                            "rollback did not publish a name");
+                } finally {
+                    sql.execute("DROP TRIGGER reject_rename");
+                }
+            }
+        }
+        var applied = new CountDownLatch(1);
+        if (loseCommit) DROP_COMMIT.set(true);
+        peer.action(() -> check(CDB.RequestRenameCharacter(peer.pc, after, applied::countDown,
+                () -> {}), "renaming retry accepted"));
+        if (loseCommit) {
+            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!cache.isOwnerPersistenceQuarantined(id) && System.nanoTime() < deadline) Thread.sleep(5);
+            check(DROPPED.get() == 1 && cache.isOwnerPersistenceQuarantined(id)
+                    && applied.getCount() == 1 && users.GetCharName(after) == null,
+                    "unknown outcome never replies or publishes the name");
+        } else {
+            check(applied.await(5, TimeUnit.SECONDS) && cache.flushAll(5000), "rename confirmed");
+            check(users.GetCharName(before) == null && users.GetCharName(after).getId() == id
+                    && peer.pc.getInventory().GetByServerID(itemId) == null, "committed name and debit applied");
+        }
+        verifyRenamedRows(id, itemId, after, false);
+        System.out.println("PASS rename ticket, name and KDA persisted atomically with outcome-safe publication");
+    }
+
+    private static void verifyRenamedRows(int id, int ticketId, String name, boolean ticketRemains) throws Exception {
+        try (var con = db.getConnection(); var sql = con.createStatement();
+             var row = sql.executeQuery("SELECT c.char_name,k.name,(SELECT COUNT(*) FROM character_items WHERE id="
+                     + ticketId + ") FROM characters c JOIN tb_kda k ON c.objid=k.objid WHERE c.objid=" + id)) {
+            check(row.next() && name.equals(row.getString(1)) && name.equals(row.getString(2))
+                    && row.getInt(3) == (ticketRemains ? 1 : 0), "rename keeps DB fields and ticket consistent");
+        }
+    }
+
     private static CTrade open(Peer first, Peer second) throws Exception {
         first.action(() -> CS_AskExchange.handle(first.session));
         CTrade trade = first.pc.GetTrade();
@@ -423,10 +493,14 @@ public final class DirectTradeIntegrationRegression {
     }
 
     private static long deadlocks() throws Exception {
-        try (var con = db.getConnection(); var query = con.createStatement();
-             var rows = query.executeQuery("SHOW GLOBAL STATUS LIKE 'Innodb_deadlocks'")) {
-            check(rows.next(), "DB deadlock counter available");
-            return rows.getLong(2);
+        try (var con = db.getConnection(); var query = con.createStatement()) {
+            try (var row = query.executeQuery("SHOW GLOBAL STATUS LIKE 'Innodb_deadlocks'")) {
+                if (row.next()) return row.getLong(2);
+            }
+            try (var row = query.executeQuery("SELECT `COUNT` FROM information_schema.INNODB_METRICS WHERE NAME='lock_deadlocks'")) {
+                check(row.next(), "DB deadlock counter available");
+                return row.getLong(1);
+            }
         }
     }
 
@@ -455,7 +529,7 @@ public final class DirectTradeIntegrationRegression {
                     CWorld.getInstance().addVisibleObject(actor);
                     return actor;
                 }).get(5, TimeUnit.SECONDS);
-                var items = new MySqlCharactersItemStorage().loadItems(pc.getId());
+                var items = CWareHouse.LoadItems(pc.getId());
                 action(() -> pc.getInventory().loadItems(items));
             } catch (Exception | Error failure) {
                 wire.close();

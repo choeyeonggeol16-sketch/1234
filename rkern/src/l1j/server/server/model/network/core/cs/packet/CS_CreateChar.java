@@ -10,7 +10,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.BadNamesList;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.model.Beginner;
@@ -67,7 +67,7 @@ public final class CS_CreateChar {
 			return;
 		}
 
-		if (CharacterTable.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
+		if (CUserDb.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
 			_log.fine("charname: " + name + " already exists. creation failed.");
 			SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_ALREADY_EXSISTS);
 			return;
@@ -122,47 +122,17 @@ public final class CS_CreateChar {
         final l1j.server.server.Account account = client.getAccount();
         final var socket = client;
         final var state = client.getConnectionState();
-        final String accountName = pc.getAccountName();
-        final int accountKey = l1j.server.server.storage.CacheD.accountOrderKey(accountName);
-        final int creationKey = l1j.server.server.storage.CacheD.accountOrderKey("$character-create");
         final CWorld world = CWorld.getInstance();
         final int skillId = pc.isWizard() ? 4 : pc.isElf() ? 131 : 0;
         final L1Skills skill = skillId == 0 ? null : CSkillDB.getInstance().getTemplate(skillId);
-        // Creation is metadata, with no live PC yet. Retain both account and
-        // global creation lanes through owner publication, even if the client
-        // disconnects after COMMIT. A rejected publication must quarantine.
-        try (l1j.server.server.storage.CacheD.WarehouseMove move =
-                l1j.server.server.storage.CacheD.beginEconomyMove(accountKey, creationKey)) {
-            move.onError(failure -> creationFailed(client, account, failure));
-            move.stageWarehouseSql(con -> {
-                    l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(con,
-                            "accounts", "characters", "character_items", "character_skills", "character_teleport");
-                    try (java.sql.PreparedStatement lock = con.prepareStatement("SELECT login FROM accounts WHERE login=? FOR UPDATE")) {
-                        lock.setString(1, accountName);
-                        try (java.sql.ResultSet rows = lock.executeQuery()) {
-                            if (!rows.next()) throw new java.sql.SQLException("Creation account missing");
-                        }
-                    }
-                    try (java.sql.PreparedStatement count = con.prepareStatement("SELECT COUNT(*) FROM characters WHERE account_name=?")) {
-                        count.setString(1, accountName);
-                        try (java.sql.ResultSet rows = count.executeQuery()) {
-                            if (!rows.next() || rows.getInt(1) >= 8) throw new java.sql.SQLException("Character slot limit");
-                        }
-                    }
-                    try (java.sql.PreparedStatement name = con.prepareStatement("SELECT objid FROM characters WHERE char_name=? FOR UPDATE")) {
-                        name.setString(1, pc.getName());
-                        try (java.sql.ResultSet rows = name.executeQuery()) {
-                            if (rows.next()) throw new java.sql.SQLException("Character name already exists", "23000");
-                        }
-                    }
-                    new l1j.server.server.storage.mysql.MySqlCharacterStorage().createCharacter(con, pc);
-                    Beginner.getInstance().GiveItem(con, pc);
-                    Beginner.getInstance().writeBookmark(con, pc);
-                    if (skill != null) CSkillAcquireStorage.insert(con, pc.getId(), skill);
-            });
-            move.commit(() -> l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
+        CDB.RequestCreateCharacter(pc, con -> {
+            Beginner.getInstance().GiveItem(con, pc);
+            Beginner.getInstance().writeBookmark(con, pc);
+            if (skill != null) CSkillAcquireStorage.insert(con, pc.getId(), skill);
+        }, failure -> creationFailed(client, account, failure),
+                move -> l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
                     .completeWorldMutation(world, () -> {
-                CharacterTable.getInstance().registerCreatedCharacter(pc);
+                CUserDb.getInstance().registerCreatedCharacter(pc);
                 synchronized (client) {
                     if (client.isConnected() && client == socket && client.getAccount() == account
                             && client.getActiveChar() == null && client.getConnectionState() == state) {
@@ -179,7 +149,6 @@ public final class CS_CreateChar {
                             .completeSession(client, () -> { if (client.getAccount() == account) client.close(); });
                 }
             }));
-        }
     }
 
     private static void creationFailed(CUserSocket client, l1j.server.server.Account account, Throwable failure) {

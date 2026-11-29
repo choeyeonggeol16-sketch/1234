@@ -96,7 +96,7 @@ import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CItem;
 import l1j.server.server.templates.L1EtcItem;
 import l1j.server.server.templates.L1Npc;
 
@@ -331,8 +331,8 @@ public final class TeleportTransitionRegression {
         final var unlimited = storeItem(pc, 4200293, unlimitedObject, 1);
         rod.setChargeCount(1);
         unlimited.setChargeCount(0);
-        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(rod, pc.getId()));
-        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(unlimited, pc.getId()));
+        CItem.storeSnapshot(CItem.ItemSnapshot.capture(rod, pc.getId()));
+        CItem.storeSnapshot(CItem.ItemSnapshot.capture(unlimited, pc.getId()));
         loadReceiptItem(pc, rod);
         loadReceiptItem(pc, unlimited);
 
@@ -441,7 +441,7 @@ public final class TeleportTransitionRegression {
         final int exchangeObject = 91_220_730;
         var exchange = storeItem(pc, 600229, exchangeObject, 1);
         exchange.setChargeCount(1);
-        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(exchange, pc.getId()));
+        CItem.storeSnapshot(CItem.ItemSnapshot.capture(exchange, pc.getId()));
         loadReceiptItem(pc, exchange);
         final String replacementCount = "SELECT COUNT(*) FROM character_items WHERE char_id=" + pc.getId() + " AND item_id=41293";
         final int replacements = queryCount(replacementCount);
@@ -481,7 +481,7 @@ public final class TeleportTransitionRegression {
         final int rejectedObject = 91_220_731;
         var rejectedRod = storeItem(pc, 600229, rejectedObject, 1);
         rejectedRod.setChargeCount(1);
-        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(rejectedRod, pc.getId()));
+        CItem.storeSnapshot(CItem.ItemSnapshot.capture(rejectedRod, pc.getId()));
         loadReceiptItem(pc, rejectedRod);
         Config.FISH_COMS = false;
         Config.FISH_EXP1 = 500;
@@ -1878,7 +1878,7 @@ public final class TeleportTransitionRegression {
         final var item = new L1ItemInstance(CObjectDB.GetItem(itemId), count);
         item.setId(objectId);
         item.getLastStatus().updateAll();
-        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(item, pc.getId()));
+        CItem.storeSnapshot(CItem.ItemSnapshot.capture(item, pc.getId()));
         return item;
     }
 

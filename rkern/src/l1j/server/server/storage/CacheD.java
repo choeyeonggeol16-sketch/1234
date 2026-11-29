@@ -29,11 +29,11 @@ import l1j.server.server.storage.cached.CPendingState;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.storage.cached.CWareHouse;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.model.world.town.CTownMembership;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage.ItemSnapshot;
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CItem.ItemSnapshot;
 
 public final class CacheD {
 
@@ -480,8 +480,8 @@ public final class CacheD {
                 throw new IllegalArgumentException("Unreserved economy owner");
             final ItemSnapshot image = ItemSnapshot.capture(item, ownerId);
             stageCharacterMutation(image.id, con -> {
-                if (previousOwner == 0) MySqlCharactersItemStorage.insertTradeSnapshot(con, image);
-                else MySqlCharactersItemStorage.updateTradeSnapshot(con, image, previousOwner);
+                if (previousOwner == 0) CItem.insertTradeSnapshot(con, image);
+                else CItem.updateTradeSnapshot(con, image, previousOwner);
             });
             finalOwners.put(image.id, ownerId);
         }
@@ -489,7 +489,7 @@ public final class CacheD {
         public void prepareOwnedDelete(int ownerId, int itemId) {
             if (!economy || !isEconomyOwner(ownerId))
                 throw new IllegalArgumentException("Unreserved economy owner");
-            stageCharacterMutation(itemId, con -> MySqlCharactersItemStorage.deleteTradeSnapshot(con, itemId, ownerId));
+            stageCharacterMutation(itemId, con -> CItem.deleteTradeSnapshot(con, itemId, ownerId));
             finalOwners.put(itemId, 0);
         }
 
@@ -673,8 +673,8 @@ public final class CacheD {
         Objects.requireNonNull(name, "name");
         final CacheD cache = getInstance();
         synchronized (cache.lock) {
-            final CUser pending = cache.characters.get(name);
-            if (cache.activeUsers.containsKey(characterId)
+            final CUser pending = cache.users.characters.get(name);
+            if (cache.users.activeUsers.containsKey(characterId)
                     || (pending != null && pending.savedVersion < pending.version))
                 throw new RejectedExecutionException("Character session or save still retiring");
             return beginEconomyMove(characterId, pledgeLane);
@@ -690,7 +690,7 @@ public final class CacheD {
             if (memberIds.length != names.length || names.length != online.length)
                 throw new IllegalArgumentException("Pledge dismissal roster");
             for (int i = 0; i < memberIds.length; i++) {
-                if (cache.activeUsers.containsKey(memberIds[i]) != online[i])
+                if (cache.users.activeUsers.containsKey(memberIds[i]) != online[i])
                     throw new RejectedExecutionException("Pledge member session changing: " + memberIds[i]);
                 if (!cache.flushCharacter(names[i], 0L))
                     throw new RejectedExecutionException("Pledge member save still pending: " + memberIds[i]);
@@ -708,7 +708,7 @@ public final class CacheD {
             throw new IllegalStateException("Nested CacheD persistence scope");
         CacheD cache = getInstance();
         synchronized (cache.lock) {
-            CUser user = cache.activeUsers.get(ownerId);
+            CUser user = cache.users.activeUsers.get(ownerId);
             if (user == null || user.sessionEpoch != epoch)
                 throw new RejectedExecutionException("Stale character stat session");
             WarehouseMove move = new WarehouseMove(ownerId, 0, true);
@@ -729,6 +729,16 @@ public final class CacheD {
         WarehouseMove scope = new WarehouseMove(ownerId, secondaryKey, true, additionalOwners);
         WAREHOUSE_MOVE_CONTEXT.set(scope);
         return scope;
+    }
+
+    WarehouseMove beginOfflineAccountChange(int characterId, int sourceAccount, int destinationAccount) {
+        synchronized (lock) {
+            if (users.activeUsers.containsKey(characterId) || pendingCharacterPersistence(characterId))
+                throw new RejectedExecutionException("Character has an active session or pending writes");
+            final int[] additional = sourceAccount == destinationAccount
+                    ? NO_EXTRA_OWNERS : new int[] {destinationAccount};
+            return beginOrderedEconomyMove(characterId, sourceAccount, additional);
+        }
     }
 
     /** Reserve the character's inventory strictly and queue shared DB resources in FIFO order. */
@@ -805,13 +815,11 @@ public final class CacheD {
     }
 
     private final Object lock = new Object();
+    private final CUserDb users = CUserDb.getInstance();
     private final Map<String, CAccount> accounts = new HashMap<>();
-    private final Map<String, CUser> characters = new HashMap<>();
     // Active reference design account -> character cache links. Entries reference the
     // SAME CAccount/CUser states used for pending writes, never game objects.
     // Not part of pending SQL counts or worker shutdown conditions.
-    private final Map<String, CAccount> activeAccounts = new HashMap<>();
-    private final Int2ObjectOpenHashMap<CUser> activeUsers = new Int2ObjectOpenHashMap<>();
     private final Int2ObjectOpenHashMap<CItem> items = new Int2ObjectOpenHashMap<>();
     private final CWareHouse warehouse = new CWareHouse();
     // Compatibility alias for the existing diagnostic/owner-boundary harness.
@@ -1215,15 +1223,25 @@ public final class CacheD {
      */
     public boolean submitSessionDbJobOrdered(int ownerId, long epoch,
             java.util.function.Supplier<Runnable> capture) {
+        return submitSessionDbJobOrdered(ownerId, epoch, capture, false);
+    }
+
+    public boolean submitSessionDbJobRetryOrdered(int ownerId, long epoch,
+            java.util.function.Supplier<Runnable> capture) {
+        return submitSessionDbJobOrdered(ownerId, epoch, capture, true);
+    }
+
+    private boolean submitSessionDbJobOrdered(int ownerId, long epoch,
+            java.util.function.Supplier<Runnable> capture, boolean retryOnFailure) {
         Objects.requireNonNull(capture, "capture");
         final DbJob reservation;
         synchronized (lock) {
-            final CUser active = activeUsers.get(ownerId);
+            final CUser active = users.activeUsers.get(ownerId);
             if (ownerId <= 0 || active == null || active.sessionEpoch != epoch
                     || hasPendingOwnerApply(ownerId)) return false;
             if (!accepting) throw new RejectedExecutionException("CacheD is closed");
             checkItemOwner(ownerId);
-            reservation = submitDbJobInternal(ownerId, 0, NO_EXTRA_OWNERS, null, false, false, false);
+            reservation = submitDbJobInternal(ownerId, 0, NO_EXTRA_OWNERS, null, retryOnFailure, false, false);
         }
 
         final Runnable task;
@@ -1235,7 +1253,7 @@ public final class CacheD {
         }
 
         synchronized (lock) {
-            final CUser active = activeUsers.get(ownerId);
+            final CUser active = users.activeUsers.get(ownerId);
             if (active == null || active.sessionEpoch != epoch) {
                 discardSessionCapture(reservation);
                 return false;
@@ -1729,7 +1747,7 @@ public final class CacheD {
             if (accounts.size() >= MAX_ACCOUNTS) {
                 throw new RejectedExecutionException("CacheD account cache is full");
             }
-            state = activeAccounts.get(login);
+            state = users.activeAccounts.get(login);
             if (state == null || state.obsolete || (state.accountId != 0 && state.accountId != accountId)) {
                 state = new CAccount(login);
             }
@@ -1796,19 +1814,29 @@ public final class CacheD {
                     || deletingNames.contains(name))
                 throw new RejectedExecutionException("Character cache unavailable: " + name);
             rejectBlockedOwner(characterId);
-            CUser user = activeUsers.get(characterId);
-            if (user == null) user = characters.get(name);
+            if (pendingOwnerReplay(characterId) || !users.matchesIdentity(characterId, name, accountName))
+                throw new RejectedExecutionException("Character identity changed during login: " + name);
+            CUser user = users.activeUsers.get(characterId);
+            if (user != null && !name.equals(user.name) && accountName.equals(user.accountName)
+                    && warehouse.releasingOwnerIds.contains(characterId)
+                    && users.characters.get(user.name) != user && !pendingCharacterItems(characterId)) {
+                // A login read may still hold the last DB lane after the old name's
+                // logout writes drained. Replace that retired registration only.
+                unlinkCharacter(characterId);
+                user = null;
+            }
+            if (user == null) user = users.characters.get(name);
             if (user == null) {
-                if (activeUsers.size() >= MAX_CHARACTERS)
+                if (users.activeUsers.size() >= MAX_CHARACTERS)
                     throw new RejectedExecutionException("CacheD active character cache is full");
                 user = new CUser(name);
             }
             if (!name.equals(user.name) || (user.objectId != 0 && user.objectId != characterId)
                     || (user.accountName != null && !accountName.equals(user.accountName)))
                 throw new IllegalStateException("Character ownership collision: " + characterId);
-            CAccount account = activeAccounts.get(accountName);
+            CAccount account = users.activeAccounts.get(accountName);
             if (account == null) {
-                if (activeAccounts.size() >= MAX_ACCOUNTS)
+                if (users.activeAccounts.size() >= MAX_ACCOUNTS)
                     throw new RejectedExecutionException("CacheD active account cache is full");
                 account = accounts.get(accountName);
                 if (account == null) account = new CAccount(accountName);
@@ -1817,9 +1845,9 @@ public final class CacheD {
             if (previous != null && previous != user)
                 throw new IllegalStateException("Character ID collision: " + characterId);
             user.bind(accountName, characterId);
-            activeAccounts.put(accountName, account);
+            users.activeAccounts.put(accountName, account);
             account.setCharacter(user);
-            activeUsers.put(characterId, user);
+            users.activeUsers.put(characterId, user);
             if (++nextSessionEpoch == 0L) ++nextSessionEpoch;
             user.sessionEpoch = nextSessionEpoch;
             user.characterReceiptRevision = 0;
@@ -1831,12 +1859,12 @@ public final class CacheD {
 
     /** Caller holds CacheD's lock; unlink only after durable work is drained. */
     private void unlinkCharacter(int characterId) {
-        CUser user = activeUsers.remove(characterId);
+        CUser user = users.activeUsers.remove(characterId);
         if (user == null) return;
-        CAccount account = activeAccounts.get(user.accountName);
+        CAccount account = users.activeAccounts.get(user.accountName);
         if (account != null) {
             account.deleteCharacter(characterId, user);
-            if (!account.hasCharacters()) activeAccounts.remove(account.login, account);
+            if (!account.hasCharacters()) users.activeAccounts.remove(account.login, account);
         }
     }
 
@@ -1846,7 +1874,7 @@ public final class CacheD {
 
     public void publishCharacterReceiptRevision(int characterId, long sessionEpoch, int revision) {
         synchronized (lock) {
-            CUser user = activeUsers.get(characterId);
+            CUser user = users.activeUsers.get(characterId);
             // A later permanent stat publication may already have advanced the same epoch.
             // Signed distance preserves ordering across integer wrap for outstanding owner callbacks.
             if (user != null && user.sessionEpoch == sessionEpoch && revision - user.characterReceiptRevision > 0)
@@ -1858,7 +1886,7 @@ public final class CacheD {
     public void collectPendingHomeTowns(long period,
             gnu.trove.map.hash.TIntObjectHashMap<CTownMembership.Snapshot> pending) {
         synchronized (lock) {
-            for (CUser user : characters.values()) {
+            for (CUser user : users.characters.values()) {
                 CharacterSnapshot snapshot = user.latest;
                 if (snapshot != null && snapshot.homeTown.period() == period
                         && CResidenceSettlement.isTracked(snapshot.homeTown.townId())) {
@@ -1880,22 +1908,24 @@ public final class CacheD {
                     || deletedIds.contains(snapshot.objectId)) {
                 throw new RejectedExecutionException("Character is being deleted: " + snapshot.name);
             }
-            CUser active = activeUsers.get(snapshot.objectId);
+            CUser active = users.activeUsers.get(snapshot.objectId);
             // Old logout/timer callbacks must not overwrite a newly published
             // login. Epoch zero belongs only to offline/unpublished objects.
             if ((active != null && active.sessionEpoch != snapshot.sessionEpoch)
                     || (active == null && snapshot.sessionEpoch != 0L))
                 throw new RejectedExecutionException("Stale character session save: " + snapshot.name);
             if (ownerApplyJobsByOwner.get(snapshot.objectId) != 0 || isPersistenceBlocked(snapshot.objectId)
+                    || (active == null && (unpreparedWarehouseJobsByOwner.get(snapshot.objectId) != 0
+                            || !users.matchesIdentity(snapshot.objectId, snapshot.name, snapshot.accountName)))
                     || (active != null && active.characterReceiptRevision != snapshot.characterReceiptRevision)) return false;
-            CUser state = characters.get(snapshot.name);
+            CUser state = users.characters.get(snapshot.name);
             if (state == null) {
-                state = activeUsers.get(snapshot.objectId);
+                state = users.activeUsers.get(snapshot.objectId);
                 if (state != null && !state.name.equals(snapshot.name))
                     throw new IllegalStateException("Character ID/name collision: " + snapshot.objectId);
             }
             if (state == null) {
-                if (characters.size() >= MAX_CHARACTERS) {
+                if (users.characters.size() >= MAX_CHARACTERS) {
                     throw new RejectedExecutionException("CacheD character cache is full");
                 }
                 state = new CUser(snapshot.name);
@@ -1906,8 +1936,8 @@ public final class CacheD {
             if (state.latest != null && state.latest.sameData(snapshot)) return true;
             if (state.latest == null && state.persisted != null
                     && state.persisted.sameData(snapshot)) return true;
-            characters.put(state.name, state);
-            state.capture(snapshot);
+            users.characters.put(state.name, state);
+            state.SetChanged(snapshot);
             enqueueNext(state, COALESCE_NANOS);
             signalReadyChange();
             return true;
@@ -1968,7 +1998,7 @@ public final class CacheD {
         if (item == null || item._cha == null) return;
         final int characterId = item._cha.getId();
         final long epoch = item._cha.getCacheDSessionEpoch();
-        final CUser active = activeUsers.get(characterId);
+        final CUser active = users.activeUsers.get(characterId);
         if ((active != null && active.sessionEpoch != epoch)
                 || (active == null && epoch != 0L))
             throw new RejectedExecutionException("Stale item session: " + characterId + "/" + item.getId());
@@ -2054,7 +2084,7 @@ public final class CacheD {
             final int itemId = item.getId();
             if (warehouse.itemOwners.get(itemId) != expectedOwner || deletingItemIds.contains(itemId)
                     || deletingIds.contains(expectedOwner) || deletedIds.contains(expectedOwner)) return true;
-            final CUser active = activeUsers.get(expectedOwner);
+            final CUser active = users.activeUsers.get(expectedOwner);
             if (!accepting || active == null || active.sessionEpoch != epoch || pendingOwnerReplay(expectedOwner)
                     || isPersistenceBlocked(expectedOwner)) return false;
             if (item._cha != null && (item._cha.getId() != expectedOwner
@@ -2178,9 +2208,9 @@ public final class CacheD {
     }
 
     private boolean pendingCharacterPersistence(int characterId) {
-        CUser user = activeUsers.get(characterId);
+        CUser user = users.activeUsers.get(characterId);
         return pendingCharacterItems(characterId) || dbJobsByOwner.get(characterId) != 0
-                || (user != null && characters.get(user.name) == user);
+                || (user != null && users.characters.get(user.name) == user);
     }
 
     private boolean pendingCharacterItems(int characterId) {
@@ -2252,7 +2282,7 @@ public final class CacheD {
     public void requestCharacterItemOwnerRelease(int characterId, long sessionEpoch) {
         if (characterId <= 0) throw new IllegalArgumentException("characterId");
         synchronized (lock) {
-            CUser active = activeUsers.get(characterId);
+            CUser active = users.activeUsers.get(characterId);
             if (sessionEpoch >= 0L && active != null && active.sessionEpoch != sessionEpoch) return;
             warehouse.releasingOwnerIds.add(characterId);
             expediteCharacterItems(characterId);
@@ -2269,7 +2299,8 @@ public final class CacheD {
         long deadline = System.nanoTime()
                 + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
         synchronized (lock) {
-            if (!accepting || deletedIds.contains(characterId)
+            if (!accepting || deletedIds.contains(characterId) || isPersistenceBlocked(characterId)
+                    || users.activeUsers.containsKey(characterId)
                     || deletingIds.contains(characterId) || deletingNames.contains(name)) {
                 return false;
             }
@@ -2278,7 +2309,7 @@ public final class CacheD {
             boolean acquired = false;
             try {
                 for (;;) {
-                    CUser c = characters.get(name);
+                    CUser c = users.characters.get(name);
                     if (c != null) { c.urgent = true; ready.refresh(c); }
                     expediteCharacterItems(characterId);
                     // Ordered SQL writes (trades, warehouses, etc.) belong to
@@ -2407,7 +2438,7 @@ public final class CacheD {
             final int selectedItemId;
             synchronized (lock) {
                 for (;;) {
-                    if (stopping && accounts.isEmpty() && characters.isEmpty() && items.isEmpty()
+                    if (stopping && accounts.isEmpty() && users.characters.isEmpty() && items.isEmpty()
                             && pendingItemCommands == 0 && pendingDbJobs == 0) {
                         signalReadyChange();
                         return;
@@ -2470,7 +2501,7 @@ public final class CacheD {
                         if (minWait == Long.MAX_VALUE) lock.wait();
                         else TimeUnit.NANOSECONDS.timedWait(lock, minWait);
                     } catch (InterruptedException e) {
-                        if (stopping && accounts.isEmpty() && characters.isEmpty() && items.isEmpty()
+                        if (stopping && accounts.isEmpty() && users.characters.isEmpty() && items.isEmpty()
                                 && pendingItemCommands == 0 && pendingDbJobs == 0) return;
                     }
                 }
@@ -2481,7 +2512,7 @@ public final class CacheD {
                 if (accountSnapshot != null) {
                     CAccount.persist(accountSnapshot);
                 } else if (characterSnapshot != null) {
-                    CUser.persist(characterSnapshot);
+                    CUser.Save(characterSnapshot);
                 } else if (selected instanceof DbJob) {
                     DB_JOB_CONTEXT.set((DbJob) selected);
                     try {
@@ -2502,17 +2533,17 @@ public final class CacheD {
                                             "characters"),
                                     con -> PostUtil.deleteOwnedItemLetter(
                                             con, itemSnapshot.id, command.mailReceiver),
-                                    con -> MySqlCharactersItemStorage.deleteLetterItemSnapshot(
+                                    con -> CItem.deleteLetterItemSnapshot(
                                             con, itemSnapshot.id, command.ownerId, command.auxiliaryTemplateId)
                                 });
                     } else if (command.delete) {
-                        MySqlCharactersItemStorage.deleteSnapshot(itemSnapshot);
+                        CItem.deleteSnapshot(itemSnapshot);
                     } else {
-                        MySqlCharactersItemStorage.storeSnapshot(itemSnapshot);
+                        CItem.storeSnapshot(itemSnapshot);
                         itemSnapshot.finish(((1L << 18) - 1L) & ~8L);
                     }
                 } else {
-                    CItem.persist(itemSnapshot, itemMask);
+                    CItem.Save(itemSnapshot, itemMask);
                 }
             } catch (SQLException e) {
                 failure = e;
@@ -2558,7 +2589,7 @@ public final class CacheD {
                         state.savedVersion = targetVersion;
                         state.failureCount = 0;
                         if (state.version == targetVersion) {
-                            characters.remove(state.name, state);
+                            users.characters.remove(state.name, state);
                             // Active session keeps only identity/ownership, not
                             // the large persisted character snapshot.
                             state.latest = null;
@@ -2739,7 +2770,7 @@ public final class CacheD {
         long deadline = System.nanoTime()
                 + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
         synchronized (lock) {
-            CUser state = characters.get(name);
+            CUser state = users.characters.get(name);
             if (state == null) return true;
             // A pending character write cannot run while its DB job holds the
             // owner; reporting success here would allow stale SQL reads.
@@ -2821,10 +2852,10 @@ public final class CacheD {
     // CacheD.lock held; timedWait releases it so workers and owners can finish.
     private boolean flushUntil(long deadline) {
         for (CAccount state : accounts.values()) { state.urgent = true; ready.refresh(state); }
-        for (CUser state : characters.values()) { state.urgent = true; ready.refresh(state); }
+        for (CUser state : users.characters.values()) { state.urgent = true; ready.refresh(state); }
         for (CItem state : items.values()) { state.urgent = true; ready.refresh(state); }
         signalReadyChange();
-        while (!accounts.isEmpty() || !characters.isEmpty() || !items.isEmpty()
+        while (!accounts.isEmpty() || !users.characters.isEmpty() || !items.isEmpty()
                 || pendingItemCommands != 0 || pendingDbJobs != 0) {
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0) return false;
@@ -2889,7 +2920,7 @@ public final class CacheD {
 
     public int pendingCharacters() {
         synchronized (lock) {
-            return characters.size();
+            return users.characters.size();
         }
     }
 

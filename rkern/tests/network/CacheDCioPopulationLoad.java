@@ -48,9 +48,9 @@ import l1j.server.server.model.network.packet.UserPacketCallbackMap;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CWareHouse;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 /** Real loopback TCP and production CIO/CacheD, with synthetic session installation and actions.
  * Run in a fresh private working directory. See CacheDNetMixedLoad for JDBC environment.
@@ -82,7 +82,6 @@ public final class CacheDCioPopulationLoad {
     private final AtomicIntegerArray observedActors;
     private volatile int phaseNumber;
     private final ConcurrentLinkedQueue<String> receiptIds = new ConcurrentLinkedQueue<>();
-    private final MySqlCharactersItemStorage itemStore = new MySqlCharactersItemStorage();
     private final ThreadPoolExecutor observers;
     private final boolean outageOnly = Boolean.getBoolean("rkern.population.outageOnly");
     private final boolean serverOutageOnly = Boolean.getBoolean("rkern.population.serverOutageOnly");
@@ -758,7 +757,7 @@ public final class CacheDCioPopulationLoad {
             };
             case INVENTORY -> () -> {
                 try {
-                    var items = itemStore.loadItems(actor);
+                    var items = CWareHouse.LoadItems(actor);
                     check(items.size() == INVENTORY_ROWS && items.stream().filter(item -> item.getKeyId() == 601).count() == 2,
                             "actual storage restored correct inventory and boss keys");
                 } catch (Exception problem) {
@@ -767,7 +766,7 @@ public final class CacheDCioPopulationLoad {
             };
             case ITEM_SAVE -> () -> {
                 try {
-                    var items = itemStore.loadItems(actor);
+                    var items = CWareHouse.LoadItems(actor);
                     var item = items.stream().filter(row -> row.getId() == itemId(ordinal)).findFirst().orElseThrow();
                     int enchant = (sequence & 7) + 1;
                     item.setEnchantLevel(enchant);

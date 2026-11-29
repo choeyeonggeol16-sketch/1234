@@ -38,7 +38,7 @@ import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CItem;
 import l1j.server.server.templates.L1EtcItem;
 
 /** Actual item-use/NPC service entry and MariaDB with TCP-bound synthetic players.
@@ -294,7 +294,7 @@ public final class StatResetCandleRegression {
             var item = new L1ItemInstance(template, 2);
             item.setId(190000 + seat);
             item.getLastStatus().updateAll();
-            MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(
+            CItem.storeSnapshot(CItem.ItemSnapshot.capture(
                     item, CioSyntheticPopulation.actorId(seat)));
             final var published = new CompletableFuture<L1PcInstance>();
             on(socket, () -> {

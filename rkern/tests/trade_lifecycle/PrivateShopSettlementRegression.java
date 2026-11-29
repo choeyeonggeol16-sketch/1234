@@ -49,7 +49,7 @@ import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CWareHouse;
 
 /** Live private-shop packet handlers on ready TCP sessions and their CIO owners.
  * Run from a scratch directory with CioSyntheticPopulation, SelectorTransportTest,
@@ -480,7 +480,7 @@ public final class PrivateShopSettlementRegression {
 
     private void verifyReload(Peer shop, Peer customer, Peer other) throws Exception {
         for (Peer peer : new Peer[] {shop, customer, other}) {
-            var reloaded = new MySqlCharactersItemStorage().loadItems(peer.pc.getId());
+            var reloaded = CWareHouse.LoadItems(peer.pc.getId());
             int gold = amount(peer, GOLD), sale = amount(peer, SALE), order = amount(peer, ORDER);
             on(peer.socket, () -> {
                 peer.pc.getInventory().clearItems();
@@ -512,7 +512,7 @@ public final class PrivateShopSettlementRegression {
                         .orElseThrow();
                 accepted.add(socket);
             }
-            final var loaded = new MySqlCharactersItemStorage().loadItems(CioSyntheticPopulation.actorId(seat));
+            final var loaded = CWareHouse.LoadItems(CioSyntheticPopulation.actorId(seat));
             final var published = new CompletableFuture<L1PcInstance>();
             on(socket, () -> {
                 var pc = actors.bind(socket, seat);

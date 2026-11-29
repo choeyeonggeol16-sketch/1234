@@ -11,7 +11,7 @@ import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.templates.L1EtcItem;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage.ItemSnapshot;
+import l1j.server.server.storage.cached.CItem.ItemSnapshot;
 import sun.misc.Unsafe;
 
 public final class InventoryIndexRegression {

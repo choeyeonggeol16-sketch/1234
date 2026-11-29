@@ -55,7 +55,7 @@ CREATE TABLE `accessory_enchant_list` (
   `enchant_lvl` int(10) NOT NULL DEFAULT 0,
   `chance` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`item_id`,`enchant_lvl`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `accessory_enchant_list` DISABLE KEYS */;
@@ -64,8 +64,8 @@ CREATE TABLE `accessory_enchant_list` (
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `accounts` (
   `id` int(10) NOT NULL AUTO_INCREMENT,
-  `login` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
-  `password` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci DEFAULT NULL,
+  `login` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
+  `password` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci DEFAULT NULL,
   `lastactive` datetime DEFAULT NULL,
   `access_level` int(11) DEFAULT NULL,
   `ip` varchar(20) DEFAULT '',
@@ -2097,7 +2097,7 @@ CREATE TABLE `armor_enchant_list` (
   `enchant_lvl` int(10) NOT NULL DEFAULT 0,
   `chance` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`item_id`,`enchant_lvl`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `armor_enchant_list` DISABLE KEYS */;
@@ -2332,7 +2332,7 @@ CREATE TABLE `attendance_item` (
   `item_name` varchar(45) CHARACTER SET euckr COLLATE euckr_korean_ci NOT NULL DEFAULT '',
   `count` int(10) DEFAULT 1,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `attendance_item` DISABLE KEYS */;
@@ -2387,7 +2387,7 @@ CREATE TABLE `attendance_item_pc` (
   `item_name` varchar(45) CHARACTER SET euckr COLLATE euckr_korean_ci NOT NULL DEFAULT '',
   `count` int(10) DEFAULT 1,
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `attendance_item_pc` DISABLE KEYS */;
@@ -2568,7 +2568,7 @@ CREATE TABLE `beginner_addteleport` (
   `num_id` int(10) unsigned NOT NULL DEFAULT 0,
   `speed_id` int(10) NOT NULL DEFAULT -1,
   `char_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `name` varchar(45) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
+  `name` varchar(45) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   `locx` int(10) unsigned NOT NULL DEFAULT 0,
   `locy` int(10) unsigned NOT NULL DEFAULT 0,
   `mapid` int(10) unsigned NOT NULL DEFAULT 0,
@@ -2836,7 +2836,7 @@ CREATE TABLE `board_posts` (
   `content` mediumtext DEFAULT NULL,
   `type` int(11) DEFAULT NULL,
   PRIMARY KEY (`board_id`,`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci COMMENT='RKern board posts migration v1';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='RKern board posts migration v1';
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -2880,7 +2880,7 @@ CREATE TABLE `boss_respawn_state` (
   `slot_ms` bigint(20) NOT NULL,
   `due_ms` bigint(20) NOT NULL,
   PRIMARY KEY (`npcid`,`spawn_x`,`spawn_y`,`spawn_map`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `boss_respawn_state` DISABLE KEYS */;
@@ -2906,7 +2906,7 @@ CREATE TABLE `buyeritem` (
   `memo` varchar(45) CHARACTER SET euckr COLLATE euckr_korean_ci NOT NULL DEFAULT '',
   `Level` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`buyer`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=COMPACT;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=COMPACT;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `buyeritem` DISABLE KEYS */;
@@ -3093,7 +3093,7 @@ CREATE TABLE `character_level_gifts` (
   `char_id` int(11) NOT NULL,
   `gift_level` int(11) NOT NULL,
   PRIMARY KEY (`char_id`,`gift_level`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -3289,7 +3289,7 @@ CREATE TABLE `character_tams` (
   `reserve` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`char_id`,`skill_id`) USING BTREE,
   KEY `account_id_char_id` (`account_id`,`char_id`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
@@ -3298,7 +3298,7 @@ CREATE TABLE `character_teleport` (
   `num_id` int(10) unsigned NOT NULL DEFAULT 0,
   `speed_id` int(10) NOT NULL DEFAULT -1,
   `char_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `name` varchar(45) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
+  `name` varchar(45) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   `locx` int(10) unsigned NOT NULL DEFAULT 0,
   `locy` int(10) unsigned NOT NULL DEFAULT 0,
   `mapid` int(10) unsigned NOT NULL DEFAULT 0,
@@ -3316,7 +3316,7 @@ CREATE TABLE `character_teleport_item` (
   `num_id` int(10) unsigned NOT NULL DEFAULT 0,
   `speed_id` int(10) NOT NULL DEFAULT -1,
   `item_id` int(10) unsigned NOT NULL DEFAULT 0,
-  `name` varchar(45) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
+  `name` varchar(45) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   `locx` int(10) unsigned NOT NULL DEFAULT 0,
   `locy` int(10) unsigned NOT NULL DEFAULT 0,
   `mapid` int(10) unsigned NOT NULL DEFAULT 0,
@@ -36244,7 +36244,7 @@ CREATE TABLE `dungeon_random` (
   `new_heading` int(10) NOT NULL DEFAULT 1,
   `note` varchar(50) NOT NULL DEFAULT '',
   PRIMARY KEY (`src_x`,`src_y`,`src_mapid`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `dungeon_random` DISABLE KEYS */;
@@ -41745,7 +41745,7 @@ CREATE TABLE `inn` (
   `hall` tinyint(2) DEFAULT NULL COMMENT '會議室',
   `due_time` datetime DEFAULT NULL COMMENT '租用結束時間',
   PRIMARY KEY (`npcid`,`room_number`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `inn` DISABLE KEYS */;
@@ -41902,7 +41902,7 @@ CREATE TABLE `item_key_boss` (
   `key_id` int(11) NOT NULL,
   PRIMARY KEY (`item_obj_id`,`key_id`) USING BTREE,
   KEY `idx_net_room_key` (`key_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=COMPACT;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=COMPACT;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `item_key_boss` DISABLE KEYS */;
@@ -42979,9 +42979,9 @@ INSERT INTO `mapids` VALUES
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `meep` (
   `id` int(10) NOT NULL AUTO_INCREMENT,
-  `login` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
+  `login` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   `count` int(255) DEFAULT NULL,
-  `pass` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci DEFAULT '',
+  `pass` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci DEFAULT '',
   PRIMARY KEY (`id`,`login`) USING BTREE
 ) ENGINE=InnoDB AUTO_INCREMENT=50 DEFAULT CHARSET=euckr COLLATE=euckr_korean_ci ROW_FORMAT=COMPACT;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -54463,7 +54463,7 @@ CREATE TABLE `pss_daily_usage` (
   `lease_start_ms` bigint(20) NOT NULL,
   `lease_end_ms` bigint(20) NOT NULL,
   PRIMARY KEY (`char_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `pss_daily_usage` DISABLE KEYS */;
@@ -55985,7 +55985,7 @@ INSERT INTO `robot_name` VALUES
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `royal` (
-  `login` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
+  `login` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   `count` int(255) DEFAULT NULL,
   `no` int(255) unsigned zerofill DEFAULT NULL,
   PRIMARY KEY (`login`) USING BTREE
@@ -55994,10 +55994,10 @@ CREATE TABLE `royal` (
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `royal2` (
-  `login` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
+  `login` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   `count` int(255) DEFAULT NULL,
-  `account` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci DEFAULT '',
-  `name` varchar(50) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci DEFAULT '',
+  `account` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci DEFAULT '',
+  `name` varchar(50) CHARACTER SET utf8 COLLATE utf8_general_ci DEFAULT '',
   `no` int(255) DEFAULT NULL,
   PRIMARY KEY (`login`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=euckr COLLATE=euckr_korean_ci ROW_FORMAT=COMPACT;
@@ -72511,7 +72511,7 @@ CREATE TABLE `spawnlist_boss_hot` (
   `display_effect` int(10) DEFAULT 0,
   PRIMARY KEY (`npcid`,`spawn_x`,`spawn_y`,`spawn_map`) USING BTREE,
   KEY `name` (`npcid`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `spawnlist_boss_hot` DISABLE KEYS */;
@@ -191166,7 +191166,7 @@ CREATE TABLE `tower_of_dominance` (
   `map_x` int(10) NOT NULL DEFAULT 0,
   `map_y` int(10) NOT NULL DEFAULT 0,
   `map_id` int(10) NOT NULL DEFAULT 0,
-  `spawn_time` varchar(255) CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci NOT NULL DEFAULT '',
+  `spawn_time` varchar(255) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL DEFAULT '',
   `ment_use` enum('true','false') NOT NULL DEFAULT 'false',
   `ment` varchar(255) NOT NULL DEFAULT '',
   `send_effect_use` enum('true','false') NOT NULL DEFAULT 'false',
@@ -192601,7 +192601,7 @@ CREATE TABLE `weapon_damege` (
   `name` varchar(40) NOT NULL,
   `addDamege` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`item_id`,`name`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `weapon_damege` DISABLE KEYS */;
@@ -192806,7 +192806,7 @@ CREATE TABLE `weapon_enchant_list` (
   `enchant_lvl` int(10) NOT NULL DEFAULT 0,
   `chance` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`item_id`,`enchant_lvl`) USING BTREE
-) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=DYNAMIC;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=DYNAMIC;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `weapon_enchant_list` DISABLE KEYS */;
@@ -193405,7 +193405,7 @@ CREATE TABLE `전체밸런스` (
   `마법추가대미지` int(10) NOT NULL DEFAULT 0,
   `마법추가명중` int(10) NOT NULL DEFAULT 0,
   PRIMARY KEY (`클래스타입`,`대상클래스타입`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci ROW_FORMAT=COMPACT;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci ROW_FORMAT=COMPACT;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 /*!40000 ALTER TABLE `전체밸런스` DISABLE KEYS */;

@@ -9,7 +9,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.world.instance.CInstanceWork;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.Instance.L1CrownInstance;
@@ -540,7 +540,7 @@ public final class CCastle extends War {
         }
         setCastleSecurity(0);
         CCastleSiegeManager.getInstance().updateCastle(this);
-        CharacterTable.getInstance().updateLoc(_castleId, 52, 248, 249, 250, 251);
+        CUserDb.getInstance().updateLoc(_castleId, 52, 248, 249, 250, 251);
     }
 
     private void broadcastOpening() {

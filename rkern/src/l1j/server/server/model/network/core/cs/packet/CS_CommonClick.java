@@ -32,7 +32,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -194,7 +194,7 @@ public class CS_CommonClick {
         try {
             // Another queued account operation may have changed this row since the scan.
             if (!isStillExpired(account, entry)) return;
-            CharacterTable.getInstance().deleteCharacter(account, entry.name);
+            CDB.RequestDeleteCharacter(account, entry.name);
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Expired character delete failed: " + entry.name, e);
             return;

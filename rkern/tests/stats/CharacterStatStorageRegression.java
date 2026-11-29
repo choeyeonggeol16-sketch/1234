@@ -17,10 +17,10 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.function.ElixirStatTransactions.Stat;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.CharacterStorage.LoginVitals;
+import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 /** Requires an isolated MariaDB/MySQL instance and a ready-to-import Net schema as a DDL template. */
 public final class CharacterStatStorageRegression {
@@ -85,9 +85,9 @@ public final class CharacterStatStorageRegression {
         Config.SUB_GMCODE = 8888;
         var cache = CacheD.getInstance();
         check(cache.flushAll(5_000L), "schema ready");
-        var storage = new MySqlCharacterStorage();
+        var storage = CUserDb.getInstance();
         var vitals = new LoginVitals();
-        var pc = storage.loadCharacter(NAME, vitals);
+        var pc = storage.GetUser(NAME, vitals);
         check(pc != null && pc.getLevel() == 80 && pc.getHighLevel() == 80 && pc.getBonusStats() == 3,
                 "initial level and bonus");
         int hp = pc.getCurrentHp(), mp = pc.getCurrentMp();
@@ -100,14 +100,14 @@ public final class CharacterStatStorageRegression {
         vitals.restore(pc);
         check(pc.getCurrentHp() == 891 && pc.getCurrentMp() == 693, "restore once, retain intervening damage and spell cost (hp=" + pc.getCurrentHp() + ", mp=" + pc.getCurrentMp() + ")");
         var smaller = new LoginVitals();
-        var partial = storage.loadCharacter(NAME, smaller);
+        var partial = storage.GetUser(NAME, smaller);
         int availableHp = partial.getMaxHp();
         partial.addMaxHp(20);
         smaller.restore(partial);
         check(partial.getCurrentHp() == availableHp + 20 && partial.getCurrentMp() == partial.getMaxMp(),
                 "missing buff respects new effective maxima");
         var dead = new LoginVitals();
-        partial = storage.loadCharacter(NAME, dead);
+        partial = storage.GetUser(NAME, dead);
         partial.addMaxHp(500);
         partial.setCurrentHp(0);
         dead.restore(partial);
@@ -125,7 +125,7 @@ public final class CharacterStatStorageRegression {
         try {
             check(child.waitFor(20, TimeUnit.SECONDS) && child.exitValue() == 91, "child exited after DB commit");
         } finally { child.destroyForcibly(); }
-        var fresh = storage.loadCharacter(NAME);
+        var fresh = storage.GetUser(NAME);
         check(Stat.STR.value(fresh) == 17 && fresh.getElixirStats() == 1 && scalar(admin, "SELECT units FROM consumables") == 5,
                 "fresh actor loads durable result once after process exit");
         fresh.setCacheDSessionEpoch(cache.registerLoadedCharacterSession(fresh.getAccountName(), NAME, OWNER));
@@ -162,11 +162,11 @@ public final class CharacterStatStorageRegression {
                     "DEX elixir stored final AC in its own transaction");
             check(cache.saveCharacter(new CharacterSnapshot(fresh)) && cache.flushCharacter(NAME, 5_000L),
                     "fresh snapshot persisted");
-            var restored = storage.loadCharacter(NAME);
+            var restored = storage.GetUser(NAME);
             check(stat.value(restored) == previous + 1 && restored.getElixirStats() == i + 1,
                     "SQL restored stat and count together");
         }
-        L1PcInstance end = storage.loadCharacter(NAME);
+        L1PcInstance end = storage.GetUser(NAME);
         check(Arrays.equals(new int[]{end.GetOriginalStatStr(), end.GetOriginalStatCon(), end.GetOriginalStatDex(),
                 end.GetOriginalStatInt(), end.GetOriginalStatWis(), end.GetOriginalStatCha()},
                 new int[]{10,11,12,13,14,15}), "all originals survived every full save");
@@ -179,7 +179,7 @@ public final class CharacterStatStorageRegression {
     }
 
     private static void consume(String tx, Stat stat, int original, int count) throws SQLException {
-        int ac = stat == Stat.DEX ? new MySqlCharacterStorage().loadCharacter(NAME).projectEffectiveAc(original + 1, 80) : 0;
+        int ac = stat == Stat.DEX ? CUserDb.getInstance().GetUser(NAME).projectEffectiveAc(original + 1, 80) : 0;
         CTransaction.persistEconomy(tx, OWNER, 0, new CTransaction.Mutation[]{con -> {
             try (var sql = con.createStatement()) {
                 if (sql.executeUpdate("UPDATE consumables SET units=units-1 WHERE units>0") != 1)

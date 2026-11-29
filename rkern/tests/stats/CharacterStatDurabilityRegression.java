@@ -35,8 +35,8 @@ import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 /** Run with CioSyntheticPopulation, an isolated JDBC URL, user, and a Net DDL reference schema. */
 public final class CharacterStatDurabilityRegression implements AutoCloseable {
@@ -199,7 +199,7 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
             cache.publishKarmaReceipt(peer.pc().getId(), peer.pc().getCacheDSessionEpoch(),
                     beforeReceipt.characterReceiptRevision);
             check(!cache.saveCharacter(beforeReceipt), "pre-commit full snapshot rejected after receipt publication");
-            var loaded = new MySqlCharacterStorage().loadCharacter(peer.pc().getName());
+            var loaded = CUserDb.getInstance().GetUser(peer.pc().getName());
             check(loaded.GetStatStr() == after.str() && loaded.getTitle().equals(TITLE),
                     "fresh load sees only the intended field changes");
             if (investment) {
@@ -252,7 +252,7 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
     }
 
     private Peer connect(int seat) throws Exception {
-        final L1PcInstance source = new MySqlCharacterStorage().loadCharacter(CioSyntheticPopulation.characterName(seat));
+        final L1PcInstance source = CUserDb.getInstance().GetUser(CioSyntheticPopulation.characterName(seat));
         check(source != null && source.getLevel() == (seat == 2 ? BASE_LEVEL - 1 : BASE_LEVEL),
                 "fixture character loaded from isolated DB");
         final Socket wire = new Socket();

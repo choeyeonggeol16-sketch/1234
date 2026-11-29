@@ -34,7 +34,7 @@ import l1j.server.server.model.network.core.cs.packet.CS_NpcAction;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CItem;
 
 public final class TransformReceiptRegression {
     private static final int ITEM_OBJECT_ID = 91_100_001;
@@ -143,7 +143,7 @@ public final class TransformReceiptRegression {
         var item = new L1ItemInstance(CObjectDB.GetItem(itemId), count);
         item.setId(objectId);
         item.getLastStatus().updateAll();
-        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(
+        CItem.storeSnapshot(CItem.ItemSnapshot.capture(
                 item, CioSyntheticPopulation.actorId(0)));
         return item;
     }

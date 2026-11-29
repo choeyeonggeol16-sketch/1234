@@ -11,7 +11,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
@@ -19,7 +19,8 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_CommonNews;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.templates.L1CharName;
 
 public final class CS_DeleteChar {
@@ -37,7 +38,7 @@ public final class CS_DeleteChar {
                 !client.isConnected() || client.getAccount() == null) return;
         final String account = client.getAccountName();
         if (account == null || account.isEmpty()) return;
-        final L1CharName known = CharacterTable.getInstance().getCharName(name);
+        final L1CharName known = CUserDb.getInstance().GetCharName(name);
         if (known == null) {
             SC_CommonNews.send(client, "존재하지 않는 캐릭터 입니다.");
             return;
@@ -84,7 +85,7 @@ public final class CS_DeleteChar {
     }
 
     private static int performDelete(String account, String name) throws Exception {
-        final L1PcInstance pc = CharacterTable.getInstance().restoreCharacter(name);
+        final L1PcInstance pc = CUserDb.getInstance().GetUser(name);
         if (pc == null || !account.equals(pc.getAccountName())) return ERROR_MISSING;
         if (CWorld.getInstance().findObject(pc.getId()) instanceof L1PcInstance) return ERROR_ONLINE;
         if (pc.getLevel() >= 1 && Config.DELETE_CHARACTER_AFTER_7DAYS) {
@@ -110,7 +111,7 @@ public final class CS_DeleteChar {
                 else if (pc.isWarrior()) pc.setType(7);
                 pc.setDeleteTime(null);
             }
-            new CharacterSnapshot(pc).write();
+            CUser.Save(new CharacterSnapshot(pc));
             return SC_DeleteCharOK.DELETE_CHAR_AFTER_7DAYS;
         }
         try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -121,7 +122,7 @@ public final class CS_DeleteChar {
                 if (rs.next()) return ERROR_SEALED;
             }
         }
-        CharacterTable.getInstance().deleteCharacter(account, name);
+        CDB.RequestDeleteCharacter(account, name);
         BQSCharacterDataLoader.deleteCharacterBps(pc, true);
         return SC_DeleteCharOK.DELETE_CHAR_NOW;
     }

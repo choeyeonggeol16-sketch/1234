@@ -22,7 +22,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_RE
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_REWARD_ACK.eResultCode;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 /** One claim for a completed character, week and deck, irrespective of reward grade. */
 public final class WeeklyMonsterBookRewards {

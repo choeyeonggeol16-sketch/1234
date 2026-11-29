@@ -2,7 +2,7 @@ package l1j.server.server.model;
 
 import java.util.Arrays;
 
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 
 /** Session-owned block list. Only committed changes are published to packet readers. */
 public final class L1ExcludingList {
@@ -15,7 +15,7 @@ public final class L1ExcludingList {
     public record Entry(int type, int id, String name) {
         public String displayName() {
             if (id == 0) return name;
-            final var current = CharacterTable.getInstance().getCharNameById(id);
+            final var current = CUserDb.getInstance().GetCharNameById(id);
             return current == null ? name : current.getName();
         }
     }

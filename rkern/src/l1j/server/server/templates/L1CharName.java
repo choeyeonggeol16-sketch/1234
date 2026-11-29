@@ -22,13 +22,20 @@ package l1j.server.server.templates;
 public final class L1CharName {
 	private final int id;
 	private final String name;
+	private final String accountName;
 
 	public L1CharName(int id, String name) {
+		this(id, name, null);
+	}
+
+	public L1CharName(int id, String name, String accountName) {
 		this.id = id;
 		this.name = name;
+		this.accountName = accountName;
 	}
 
 	public int getId() { return id; }
 
 	public String getName() { return name; }
+	public String getAccountName() { return accountName; }
 }

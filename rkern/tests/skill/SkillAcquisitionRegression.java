@@ -48,7 +48,7 @@ import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CItem;
 
 /** Run against an isolated clean installation of Net.sql. This fixture writes synthetic records. */
 public final class SkillAcquisitionRegression {
@@ -206,7 +206,7 @@ public final class SkillAcquisitionRegression {
         List<L1ItemInstance> items = List.of(item(L1ItemId.ADENA, 1000, 0), item(L1ItemId.PANS_LEATHER, 600, 1),
                 item(BOOK, 2, 2), item(CLASS_POTION, 2, 3), item(HELMET, 1, 4));
         for (L1ItemInstance item : items)
-            MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(item, OWNER));
+            CItem.storeSnapshot(CItem.ItemSnapshot.capture(item, OWNER));
         on(() -> {
             player = actors.bind(session, 0);
             player.setExp(exp);

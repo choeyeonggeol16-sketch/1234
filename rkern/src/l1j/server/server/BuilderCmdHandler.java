@@ -1,5 +1,6 @@
 package l1j.server.server;
 
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.world.CWorldWork;
 
@@ -37,7 +38,7 @@ import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.AlchemyProbabilityBox;
 import l1j.server.server.datatables.AccountSettlementTable;
 import l1j.server.server.datatables.AutoLoot;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.world.residence.HouseTable;
@@ -3134,7 +3135,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			String name = st.nextToken();
-			CharacterTable.getInstance().CharacterAccountCheck(pc, name);
+			CUserDb.getInstance().CharacterAccountCheck(pc, name);
 		} catch (Exception e) {
 			SC_SystemMessage.send(pc, ".계정검사 [캐릭터명]");
 		}
@@ -3144,7 +3145,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 		try {
 			StringTokenizer st = new StringTokenizer(param);
 			String name = st.nextToken();
-			CharacterTable.getInstance().CharacterAccountCheck1(pc, name);
+			CUserDb.getInstance().CharacterAccountCheck1(pc, name);
 		} catch (Exception e) {
 			SC_SystemMessage.send(pc, ".계정확인 [캐릭터명]");
 		}
@@ -3759,48 +3760,46 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 	}
 	// TODO 중개 거래 게시판
 
-	private void standBy77(L1PcInstance gm, String param) {
-		try {
-			StringTokenizer tokenizer = new StringTokenizer(param);
-			String pcName = tokenizer.nextToken();
-			L1PcInstance target = CWorld.getInstance().getPlayer(pcName);
-			int objid = 0;
-			String acname = null;
-			if (target != null) {
-				SC_Disconnect.send(target);
-			}
-			Connection con = null;
-			PreparedStatement pstm = null;
-			ResultSet rs = null;
-			try {
-				con = DatabaseFactory.getInstance().getConnection();
-				pstm = con.prepareStatement("SELECT objid, account_name FROM characters WHERE char_name=?");
-				pstm.setString(1, pcName);
-				rs = pstm.executeQuery();
-				while (rs.next()) {
-					objid = rs.getInt(1);
-					acname = rs.getString(2);
-				}
-				if (objid == 0) {
-					SC_SystemMessage.send(gm, "디비에 해당 유저의 이름이 존재하지 않습니다.");
-
-				} else {
-					SC_SystemMessage.send(gm, acname + "계정 " + pcName + "님의 케릭터를 삭제 합니다.");
-					CharacterTable.getInstance().deleteCharacter(acname, pcName);
-					SC_SystemMessage.send(gm, "해당유저를 정상적으로 삭제 하였습니다.");
-				}
-			} catch (SQLException e) {
-
-			} finally {
-				SQLUtil.close(rs);
-				SQLUtil.close(pstm);
-				SQLUtil.close(con);
-			}
-
-		} catch (Exception eee) {
-			SC_SystemMessage.send(gm, ".케릭삭제 [케릭명]");
-		}
-	}
+    private void standBy77(L1PcInstance gm, String param) {
+        final String name = param == null ? "" : param.strip();
+        if (name.isEmpty()) {
+            SC_SystemMessage.send(gm, ".케릭삭제 [케릭명]");
+            return;
+        }
+        final var identity = CUserDb.getInstance().GetCharName(name);
+        if (identity == null || identity.getAccountName() == null) {
+            SC_SystemMessage.send(gm, "디비에 해당 유저의 이름이 존재하지 않습니다.");
+            return;
+        }
+        final var target = CWorld.getInstance().getPlayer(name);
+        if (target != null) {
+            final var session = target.getNetConnection();
+            if (session != null) session.kickAndLogout(target, target.getSessionStamp());
+            SC_SystemMessage.send(gm, "접속 중인 캐릭터는 종료 저장이 끝난 뒤 삭제할 수 있습니다.");
+            return;
+        }
+        final var session = gm.getNetConnection();
+        if (session == null) return;
+        try {
+            CacheD.getInstance().submitDbJobOrdered(identity.getId(), CacheD.accountOrderKey(identity.getAccountName()), () -> {
+                String result;
+                try {
+                    CDB.RequestDeleteCharacter(identity.getAccountName(), name);
+                    result = "해당유저를 정상적으로 삭제 하였습니다.";
+                } catch (Exception failure) {
+                    _log.log(Level.WARNING, "Character delete failed: " + name, failure);
+                    result = "캐릭터 삭제 처리에 실패했습니다.";
+                }
+                final String message = result;
+                CIOThreadCallback.getInstance().completeSession(session, () -> {
+                    if (session.getActiveChar() == gm) SC_SystemMessage.send(gm, message);
+                });
+            });
+        } catch (RuntimeException rejected) {
+            _log.log(Level.WARNING, "Character delete not admitted: " + name, rejected);
+            SC_SystemMessage.send(gm, "캐릭터 삭제 처리가 지연되고 있습니다.");
+        }
+    }
 
 	private void Blessleaf(L1PcInstance gm, String pcName) {
 		try {
@@ -4293,7 +4292,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 			
 			L1PcInstance target = CWorld.getInstance().getPlayer(name);
 			if (target == null) {
-				target = CharacterTable.getInstance().restoreCharacter(name);
+				target = CUserDb.getInstance().GetUser(name);
 			}
 
 			if (target != null) { // 어카운트를 BAN 한다
@@ -5296,7 +5295,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			
 			L1PcInstance target = CWorld.getInstance().getPlayer(sname);
 //			if (target == null) {
-//				target = CharacterTable.getInstance().restoreCharacter(arg);
+//				target = CUserDb.getInstance().GetUser(arg);
 //			}
 
 			if (target != null) {
@@ -5419,7 +5418,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			StringTokenizer stringtokenizer = new StringTokenizer(arg);
 			String name = stringtokenizer.nextToken();
 
-			if (CharacterTable.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
+			if (CUserDb.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
 				SC_SystemMessage.send(pc, "이미 존재하는 캐릭터 이름입니다");
 				return;
 			}
@@ -7298,7 +7297,7 @@ for (L1PcInstance pc2 : players) {
 			StringTokenizer stringtokenizer = new StringTokenizer(arg);
 			String name = stringtokenizer.nextToken();
 
-			if (CharacterTable.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
+			if (CUserDb.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
 				SC_SystemMessage.send(pc, "이미 존재하는 캐릭터 이름입니다");
 				return;
 			}
@@ -7337,7 +7336,7 @@ for (L1PcInstance pc2 : players) {
 	}
 	
 	public static void BuilderCreateAdShop(String account, String name, int sex, int type, int x, int y, int heading, int mapId) {
-		if (CharacterTable.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
+		if (CUserDb.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
 			return;
 		}
 

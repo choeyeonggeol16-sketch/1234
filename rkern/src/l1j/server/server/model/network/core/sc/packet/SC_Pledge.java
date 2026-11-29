@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
@@ -73,7 +73,7 @@ public final class SC_Pledge {
             final String name = list.get(i);
             if (name == null) continue;
             final L1PcInstance member;
-            try { member = CharacterTable.getInstance().restoreCharacter(name); }
+            try { member = CUserDb.getInstance().GetUser(name); }
             catch (Exception ignored) { continue; }
             if (member == null) continue;
             final String memberName = member.getName() == null ? "" : member.getName();

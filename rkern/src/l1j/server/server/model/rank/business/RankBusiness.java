@@ -5,7 +5,7 @@ import java.sql.SQLException;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import java.util.logging.Level;

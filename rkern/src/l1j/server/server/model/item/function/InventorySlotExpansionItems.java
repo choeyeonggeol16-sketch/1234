@@ -30,7 +30,7 @@ public final class InventorySlotExpansionItems {
         final int level = pc.getLevel();
         try {
             CacheD.getInstance().saveCharacter(
-                    new l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot(pc));
+                    new l1j.server.server.storage.cached.CUser.CharacterSnapshot(pc));
             try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                     l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, input.getId())) {
                 if (!tx.debit(input, 1)) return;

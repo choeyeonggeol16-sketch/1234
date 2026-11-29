@@ -1,6 +1,8 @@
 
 package l1j.server.server.model.inventory;
 
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.shared.GameRandom;
 import java.util.List;
 
@@ -25,7 +27,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_Weight;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_ADD_INVENTORY_NOTI;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.CharactersItemStorage;
 import l1j.server.server.templates.BookmarkSlot;
 import l1j.server.server.templates.L1Item;
 
@@ -380,7 +381,7 @@ public class CUserInventory extends CInventory {
     @Override
     public void loadItems() {
         try {
-            loadItems(CharactersItemStorage.create().loadItems(_owner.getId()));
+            loadItems(CDB.RequestLoadItems(_owner.getId()));
         } catch (Exception e) {
             throw new IllegalStateException("CacheD character inventory load failed: " + _owner.getId(), e);
         }
@@ -474,7 +475,7 @@ public class CUserInventory extends CInventory {
 			item.set_item_level(item.get_item_level());
 		}
 		try {
-			CharactersItemStorage.create().storeItem(_owner.getId(), item);
+			CItem.Store(_owner.getId(), item);
 		} catch (Exception e) {
 			item._cha = previousOwner;
             item.setBless(previousBless);
@@ -763,7 +764,7 @@ public class CUserInventory extends CInventory {
     void persistOwnedItemDelete(L1ItemInstance item) {
         assert Thread.holdsLock(this);
         try {
-            CharactersItemStorage.create().deleteItem(item);
+            CItem.Delete(item);
         } catch (Exception e) {
             throw new IllegalStateException("CacheD inventory delete failed: item=" + item.getId(), e);
         }

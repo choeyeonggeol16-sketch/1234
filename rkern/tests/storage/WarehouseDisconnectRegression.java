@@ -34,8 +34,8 @@ import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CItem;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage.ItemSnapshot;
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CItem.ItemSnapshot;
 import l1j.server.server.templates.L1EtcItem;
 
 /** Run in a fresh JVM with an isolated JDBC server URL, user and installed template
@@ -144,7 +144,7 @@ public final class WarehouseDisconnectRegression {
                     if (withdraw) {
                         house.insertItem(item);
                     } else {
-                        MySqlCharactersItemStorage.storeSnapshot(ItemSnapshot.capture(item, pc.getId()));
+                        CItem.storeSnapshot(ItemSnapshot.capture(item, pc.getId()));
                         inventory._items.Push(item);
                         inventory.addItemCountCache(item.getItemId(), 1);
                         item._cha = pc;
@@ -214,7 +214,7 @@ public final class WarehouseDisconnectRegression {
             CUserInventory inventory = pc.getInventory();
             AtomicInteger effects = new AtomicInteger();
             try {
-                MySqlCharactersItemStorage.storeSnapshot(ItemSnapshot.capture(item, pc.getId()));
+                CItem.storeSnapshot(ItemSnapshot.capture(item, pc.getId()));
                 inventory._items.Push(item);
                 inventory.addItemCountCache(item.getItemId(), item.getCount());
                 item._cha = pc;
@@ -295,7 +295,7 @@ public final class WarehouseDisconnectRegression {
         template.setName("in-flight save");
         var item = new L1ItemInstance(template, 4);
         item.setId(id);
-        MySqlCharactersItemStorage.storeSnapshot(ItemSnapshot.capture(item, owner));
+        CItem.storeSnapshot(ItemSnapshot.capture(item, owner));
         cache.registerLoadedItemOwner(owner, id);
         AtomicInteger intervened = new AtomicInteger();
         Object monitor = field(CacheD.class, "lock").get(cache);
@@ -358,7 +358,7 @@ public final class WarehouseDisconnectRegression {
             Thread.sleep(1);
         }
         try (var con = db.getConnection()) {
-            MySqlCharactersItemStorage.insertTradeSnapshot(con, ItemSnapshot.project(item, owner, 1, 0));
+            CItem.insertTradeSnapshot(con, ItemSnapshot.project(item, owner, 1, 0));
         }
         check(cache.flushItemsByCharacter(owner, 4000)
                 && count("character_items", " WHERE id=" + id + " AND count=8") == 1

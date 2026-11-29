@@ -53,7 +53,7 @@ import l1j.server.server.model.world.siege.War;
 import l1j.server.server.model.world.siege.WarFactory;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.templates.L1Npc;
 public final class CS_Attr {
 

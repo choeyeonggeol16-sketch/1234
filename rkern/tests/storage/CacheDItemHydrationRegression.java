@@ -10,7 +10,7 @@ import java.util.UUID;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CWareHouse;
 
 /** Real JDBC hydration in a disposable schema. The reference schema supplies only empty table shapes. */
 public final class CacheDItemHydrationRegression {
@@ -30,10 +30,10 @@ public final class CacheDItemHydrationRegression {
         if (!condition) throw new AssertionError(problem);
     }
 
-    private static void expectHydrationFailure(MySqlCharactersItemStorage storage, int owner, String reason)
+    private static void expectHydrationFailure(int owner, String reason)
             throws Exception {
         try {
-            storage.loadItems(owner);
+            CWareHouse.LoadItems(owner);
             throw new AssertionError("Hydration should fail: " + reason);
         } catch (SQLException failure) {
             if (!failure.getMessage().contains(reason)) throw failure;
@@ -41,7 +41,6 @@ public final class CacheDItemHydrationRegression {
     }
 
     private static void exercise(Statement sql, String schema, String reference, CacheD cache) throws Exception {
-        final var storage = new MySqlCharactersItemStorage();
         final Object lock = field(CacheD.class, "lock").get(cache);
         final Object warehouse = field(CacheD.class, "warehouse").get(cache);
         final var owners = (Int2IntOpenHashMap) field(warehouse.getClass(), "itemOwners").get(warehouse);
@@ -57,7 +56,7 @@ public final class CacheDItemHydrationRegression {
             check(rows.next() && rows.getInt("id") == 100 && rows.next() && rows.getInt("id") == 101,
                     "fixture's valid item must be read before the malformed row");
         }
-        expectHydrationFailure(storage, 51, "Invalid character_items count");
+        expectHydrationFailure(51, "Invalid character_items count");
         synchronized (lock) {
             check(!owners.containsKey(100) && !owners.containsKey(101),
                     "later malformed row published an earlier item owner");
@@ -72,21 +71,21 @@ public final class CacheDItemHydrationRegression {
             }
             insert.executeBatch();
         }
-        final var hydrated = storage.loadItems(51);
+        final var hydrated = CWareHouse.LoadItems(51);
         check(hydrated.size() == 65, "all 65 rows were hydrated");
         synchronized (lock) {
             for (int id = 100; id < 165; id++)
                 check(owners.get(id) == 51, "owner missing across registration batch boundary: " + id);
         }
 
-        expectHydrationFailure(storage, 52, "item_key_boss");
+        expectHydrationFailure(52, "item_key_boss");
         synchronized (lock) {
             check(!owners.containsKey(200) && !owners.containsKey(201),
                     "key metadata failure published an item owner");
         }
         sql.execute("CREATE TABLE `" + schema + "`.item_key_boss LIKE `" + reference + "`.item_key_boss");
         sql.executeUpdate("INSERT INTO item_key_boss(item_obj_id,key_id) VALUES (201,601)");
-        final var withKey = storage.loadItems(52);
+        final var withKey = CWareHouse.LoadItems(52);
         check(withKey.size() == 2 && withKey.stream().anyMatch(item -> item.getId() == 201 && item.getKeyId() == 601),
                 "retry loads boss key metadata");
         synchronized (lock) {

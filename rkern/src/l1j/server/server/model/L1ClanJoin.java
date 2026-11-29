@@ -33,7 +33,7 @@ import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 
 import java.util.concurrent.RejectedExecutionException;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -1159,7 +1159,7 @@ public class L1ClanJoin {
     private static void BanOfflineMember(
             CUserSocket client, L1PcInstance pc, L1Clan clan, String targetName) {
         final l1j.server.server.templates.L1CharName known =
-                CharacterTable.getInstance().getCharName(targetName);
+                CUserDb.getInstance().GetCharName(targetName);
         if (known == null || known.getId() <= 0) {
             SC_ServerMessage.send(pc, 109, targetName);
             return;

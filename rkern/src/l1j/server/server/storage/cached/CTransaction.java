@@ -13,8 +13,8 @@ import java.util.regex.Pattern;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage.ItemSnapshot;
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CItem.ItemSnapshot;
 
 /**
  * SQL settlement half of a transaction. Game state remains owned by the game
@@ -288,10 +288,10 @@ public final class CTransaction {
             // A plain INSERT verifies absence through the primary key. A
             // locking read of the missing row would take a gap lock and can
             // deadlock with an unrelated move inserting in the same gap.
-            MySqlCharactersItemStorage.insertTradeSnapshot(con, snapshot);
+            CItem.insertTradeSnapshot(con, snapshot);
             return;
         }
-        MySqlCharactersItemStorage.updateWarehouseSnapshot(con, snapshot, previousCount);
+        CItem.updateWarehouseSnapshot(con, snapshot, previousCount);
     }
 
     public static void deleteCharacterMoveRow(Connection con, int id, int ownerId,
@@ -381,14 +381,14 @@ public final class CTransaction {
             final int[] priorOwners = lockAndVerify(con, writes, deletes, firstOwner, secondOwner);
             for (int i = 0; i < writes.length; i++) {
                 if (priorOwners[i] == 0)
-                    MySqlCharactersItemStorage.insertTradeSnapshot(con, writes[i]);
+                    CItem.insertTradeSnapshot(con, writes[i]);
                 else
-                    MySqlCharactersItemStorage.updateTradeSnapshot(con, writes[i], priorOwners[i]);
+                    CItem.updateTradeSnapshot(con, writes[i], priorOwners[i]);
             }
             for (int i = 0; i < deletes.length; i++) {
                 final int previousOwner = priorOwners[writes.length + i];
                 if (previousOwner > 0)
-                    MySqlCharactersItemStorage.deleteTradeSnapshot(con, deletes[i], previousOwner);
+                    CItem.deleteTradeSnapshot(con, deletes[i], previousOwner);
             }
         } });
     }

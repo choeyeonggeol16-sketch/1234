@@ -18,9 +18,9 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.authd.CAccountContainer;
 import l1j.server.server.BuilderCmdHandler;
-import l1j.server.server.datatables.CharacterSlotItemTable;
-import l1j.server.server.datatables.CharacterTable;
-import l1j.server.server.storage.CharacterStorage.LoginVitals;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.cached.CUser;
+import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
@@ -109,7 +109,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_N
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.observer.CopyMapObservable;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.CharactersItemStorage;
 import l1j.server.server.templates.BookmarkSlot;
 import l1j.server.server.templates.L1GetBackRestart;
 import l1j.server.server.templates.CItemBookmark;
@@ -199,7 +198,7 @@ public final class CS_EnterWorld {
             retirePrivateStoreForLogin(charName, client, sessionAccount, expectedWorld, previousShop);
             return;
         }
-        final l1j.server.server.templates.L1CharName known = CharacterTable.getInstance().getCharName(charName);
+        final l1j.server.server.templates.L1CharName known = CUserDb.getInstance().GetCharName(charName);
         final int charId = known == null ? 0 : known.getId();
         final int accountKey = CacheD.accountOrderKey(sessionAccount.getName());
         final int specialKey = CacheD.accountOrderKey("special:" + (known == null ? charName : known.getName()));
@@ -327,9 +326,9 @@ public final class CS_EnterWorld {
 
     private static EnterData loadEnterData(String charName, Account sessionAccount) throws Exception {
         EnterData data = new EnterData();
-        data.pc = CharacterTable.getInstance().loadCharacter(charName, data.vitals);
+        data.pc = CDB.RequestLoadCharacter(charName, data.vitals);
         if (data.pc == null || data.pc.getAccountName() == null || !data.pc.getAccountName().equals(sessionAccount.getName())) return data;
-        data.items = CharactersItemStorage.create().loadItems(data.pc.getId());
+        data.items = CDB.RequestLoadItems(data.pc.getId());
         // Bookmark metadata belongs to these detached item images. Its SQL
         // must finish before the CIO installs the inventory/world state.
         ArrayList<L1ItemInstance> savedOrbs = null;
@@ -346,7 +345,7 @@ public final class CS_EnterWorld {
         if (Config.USE_ATTENDANCE_SYSTEM && data.pc.getLevel() >= 50)
             data.attendance = SC_ATTENDANCE_USER_DATA_EXTEND.readLoginSnapshot(data.pc.getAccountName());
         readLoginSkillsAndInbox(data);
-        data.slotItems = CharacterSlotItemTable.getInstance().loadCharSlots(data.pc.getId());
+        data.slotItems = CUser.LoadSlots(data.pc.getId());
         data.blocked = BuilderCmdHandler.isCharacterBlock(charName);
         data.passiveIds = PassiveUserLoader.readIds(data.pc.getId());
         data.dungeonProgress = DungeonTimeProgressLoader.readSnapshot(data.pc.getId(), data.pc.getAccountName());
@@ -423,8 +422,6 @@ public final class CS_EnterWorld {
             postEnterProcess(pc, client, data);
             finalizeEnter(pc, client);
             data.vitals.restore(pc);
-            pc.setCacheDSessionEpoch(CacheD.getInstance().registerLoadedCharacterSession(
-                    pc.getAccountName(), pc.getName(), pc.getId()));
             // Map, self object and all login initialization packets precede ground sprites.
             pc.resumeGroundSight();
             client.publishGameSessionReady(pc);
@@ -567,20 +564,27 @@ public final class CS_EnterWorld {
     }
     
     private static void registerToWorld(L1PcInstance pc, CUserSocket client) {
-        pc.set_instance_status(EPcStatus.WORLD);
-        pc.setOnlineStatus(1);
-        pc.create_captcha();
-        CharacterTable.updateOnlineStatus(pc);
-        CWorld.getInstance().storeObject(pc);
-        pc.setNetConnection(client);
-        client.setActiveChar(pc);
-        client.setConnectionState(CConnectionState.IN_GAME);
-        SC_Unknown1.send(pc);
+        final CacheD cache = CacheD.getInstance();
+        final long epoch = cache.registerLoadedCharacterSession(pc.getAccountName(), pc.getName(), pc.getId());
+        pc.setCacheDSessionEpoch(epoch);
+        try {
+            pc.set_instance_status(EPcStatus.WORLD);
+            pc.setOnlineStatus(1);
+            pc.create_captcha();
+            CUserDb.updateOnlineStatus(pc);
+            CWorld.getInstance().storeObject(pc);
+            pc.setNetConnection(client);
+            client.setActiveChar(pc);
+            client.setConnectionState(CConnectionState.IN_GAME);
+            SC_Unknown1.send(pc);
+        } finally {
+            if (client.getActiveChar() != pc) cache.requestCharacterItemOwnerRelease(pc.getId(), epoch);
+        }
     }
     
     private static void sendEnterData(L1PcInstance pc, CUserSocket client, EnterData data) {
         if (data.characterConfig != null) SC_CharacterConfig.send(pc, data.characterConfig);
-        CharacterSlotItemTable.getInstance().applyCharSlots(pc, data.slotItems);
+        CDB.RestoreCharacterSlots(pc, data.slotItems);
         KdaLoader.getInstance().install(pc, false);
         PassiveUserLoader.applyLoaded(pc, data.passiveIds);
         DungeonTimeProgressLoader.applySnapshot(pc, data.dungeonProgress);
@@ -616,8 +620,7 @@ public final class CS_EnterWorld {
         CWorld.getInstance().addVisibleObject(pc);
         pc.startObjectAutoUpdate();
         clampHpMp(pc);
-        final List<L1ItemInstance> loadedEquipment = CharacterTable.getInstance()
-                .restoreInventoryFromSnapshots(pc, data.items, data.warehouseItems);
+        final List<L1ItemInstance> loadedEquipment = CDB.RestoreInventory(pc, data.items, data.warehouseItems);
         data.warehouseItems = null;
         data.items = null;
         sendItemPacketChunked(pc);

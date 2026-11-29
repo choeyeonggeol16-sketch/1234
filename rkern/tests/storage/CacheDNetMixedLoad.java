@@ -35,9 +35,9 @@ import l1j.server.server.model.map.L1V1Map;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CWareHouse;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 /** Synthetic open-loop SQL/CacheD benchmark. Requires a disposable MariaDB service
  * and a reference schema containing the current Net DDL. Reference rows are never copied.
@@ -59,7 +59,6 @@ public final class CacheDNetMixedLoad {
     static final int KEYS_PER_OWNER = 4;
     static final String[] KIND = {"receipt_disjoint", "receipt_conflict", "account", "character", "login_read", "inventory_read"};
     static final Set<String> EXPECTED_TRANSACTIONS = new HashSet<>();
-    static final MySqlCharactersItemStorage ITEM_STORAGE = new MySqlCharactersItemStorage();
     static String encodedGrowth;
     static int readerCount;
     static int readOrdinal;
@@ -449,7 +448,7 @@ public final class CacheDNetMixedLoad {
     }
 
     private static void verifyInventoryRead(int characterId) throws Exception {
-        var items = ITEM_STORAGE.loadItems(characterId);
+        var items = CWareHouse.LoadItems(characterId);
         require(items.size() == ITEMS_PER_OWNER, "complete inventory snapshot loaded");
         int keys = 0;
         for (var item : items) {

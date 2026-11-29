@@ -1,4 +1,5 @@
 package l1j.server.server.model.Instance;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -34,8 +35,7 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.auth.captcha.Captcha;
 import l1j.server.server.datatables.CharBuffTable;
-import l1j.server.server.datatables.CharacterSlotItemTable;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
@@ -2450,7 +2450,9 @@ public class L1PcInstance extends L1Character {
 
         synchronized (_autoSaveLifecycleLock) {
             if (!CacheD.getInstance().isOwnerPersistenceBlocked(getId())) {
-                try { save(); }
+                try {
+                    if (!saveIfReady()) _log.severe("Logout character save deferred: " + getId());
+                }
                 catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout character save admission failed: " + getId(), e); }
                 try { saveInventory(); }
                 catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout item save admission failed: " + getId(), e); }
@@ -2524,7 +2526,10 @@ public class L1PcInstance extends L1Character {
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout rank index failed: " + getId(), e); }
             try { RaidSpace.getInstance().getBackPc(this); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout raid space failed: " + getId(), e); }
-            try { CharacterSlotItemTable.getInstance().updateCharSlotItems(this); }
+            try {
+                if (!CacheD.getInstance().isOwnerPersistenceBlocked(getId()) && !CDB.SaveCharacterSlotInfo(this))
+                    _log.warning("Logout slot item save deferred: " + getId());
+            }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout slot item save rejected: " + getId(), e); }
         } finally {
             // Session/world ownership must not depend on the DB submit capacity.
@@ -4439,16 +4444,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     }
 
 
-	public static L1PcInstance load(String charName) {
-		L1PcInstance result = null;
-		try {
-			result = CharacterTable.getInstance().loadCharacter(charName);
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		return result;
-	}
-
 	public void save() {
 		saveIfReady();
 	}
@@ -4457,7 +4452,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	public boolean saveIfReady() {
 		try {
 			if (isGhost() || noPlayerCK || noPlayerRobot || noPlayerck2) return true;
-			return CharacterTable.getInstance().storeCharacter(this);
+			return CDB.SendSaveCharacterInfo(this);
 		} catch (RuntimeException e) {
 			// The scheduler must observe failed submission and retry.
 			throw e;
@@ -5394,7 +5389,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public void CheckChangeExp() {
 		int level = ExpTable.getLevelByExp(getExp());
-		int char_level = CharacterTable.getInstance().PcLevelInDB(getId());
+		int char_level = CUserDb.getInstance().PcLevelInDB(getId());
 		if (char_level == 0) {
 			return;
 		}

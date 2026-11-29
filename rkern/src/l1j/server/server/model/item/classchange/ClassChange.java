@@ -20,7 +20,7 @@ import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CItem;
 public final class ClassChange {
     private static final Logger LOG = Logger.getLogger(ClassChange.class.getName());
     private static final int[] RETIRED_SKILL_ITEMS = {
@@ -97,7 +97,7 @@ public final class ClassChange {
             tx.sql(con -> {
                 CSkillAcquireStorage.changeClass(con, pc.getId(), oldType, targetType, newGfx, returnStat);
                 CSkillAcquireStorage.deletePermanentEffects(con, pc.getId(), RETIRED_EFFECTS);
-                MySqlCharactersItemStorage.clearEquippedForClassChange(con, pc.getId());
+                CItem.clearEquippedForClassChange(con, pc.getId());
             });
             tx.onFailure(() -> SC_SystemMessage.send(pc, "클래스 변경을 저장하지 못했습니다."));
             tx.commitAfterInventoryRelease(() -> {

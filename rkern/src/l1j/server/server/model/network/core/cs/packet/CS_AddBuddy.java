@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CFriendsDb;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -15,7 +15,7 @@ public final class CS_AddBuddy {
         if (client == null || charName == null || charName.isEmpty()) return;
         final L1PcInstance pc = client.getActiveChar();
         if (pc == null || pc.isGhost() || charName.equalsIgnoreCase(pc.getName())) return;
-        final L1CharName character = CharacterTable.getInstance().getCharName(charName);
+        final L1CharName character = CUserDb.getInstance().GetCharName(charName);
         if (character == null) {
             // Preserve the previous case-insensitive duplicate result.
             if (CFriendsDb.getInstance().GetFriends(pc.getId()).HasFriend(charName))

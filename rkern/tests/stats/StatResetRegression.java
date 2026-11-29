@@ -40,8 +40,9 @@ import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.utils.CPCParamDB;
 import l1j.server.server.utils.StatContext;
 
@@ -338,7 +339,7 @@ public final class StatResetRegression {
                         "durable Ac column, DEX/level and vitals agree with the already-visible owner");
             }
         }
-        var restored = new MySqlCharacterStorage().loadCharacter(peer.pc.getName());
+        var restored = CUserDb.getInstance().GetUser(peer.pc.getName());
         require(restored != null && Arrays.equals(stats(restored), expected)
                 && restored.getAc() == peer.pc.getAc() && restored.GetBasePDefend() == peer.pc.GetBasePDefend()
                 && restored.GetMDefend() == peer.pc.GetMDefend()
@@ -563,7 +564,7 @@ public final class StatResetRegression {
             });
             final L1PcInstance pc = published.get(1L, TimeUnit.SECONDS);
             // Seed the existing character's committed preimage before exercising gameplay handlers.
-            new CharacterSnapshot(pc).write();
+            CUser.Save(new CharacterSnapshot(pc));
             return new Peer(wire, input, new SelectorTransportTest.ScalarClient(Opcodes.getSeed()), socket, pc);
         } catch (Exception | Error failure) {
             wire.close();

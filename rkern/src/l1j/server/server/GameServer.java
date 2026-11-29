@@ -35,7 +35,7 @@ import l1j.server.server.datatables.ArmorEnchantInformationTable;
 import l1j.server.server.datatables.ArmorEnchantList;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.world.residence.AuctionBoardTable;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.CraftProbability;
@@ -184,10 +184,10 @@ public class GameServer {
 		AlchemyProbabilityBox.getInstance();	
 		
 		
-		CharacterTable.getInstance().loadAllCharName();
+		CUserDb.getInstance().loadAllCharName();
 		CSpriteLevelBoundary.reload();
 		// 온라인 상태 리셋트
-		CharacterTable.clearOnlineStatus();
+		CUserDb.clearOnlineStatus();
 		// Loaders can read time and register listeners before callbacks start.
 		CGameTime.prepare();
 		

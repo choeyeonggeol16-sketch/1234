@@ -1,6 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import java.util.concurrent.RejectedExecutionException;
@@ -133,7 +133,7 @@ public final class CS_RankControl {
         // before the snapshot is restored. The owner handoff revalidates all
         // mutable privileges and the live target before applying the result.
         final l1j.server.server.templates.L1CharName known =
-                CharacterTable.getInstance().getCharName(name);
+                CUserDb.getInstance().GetCharName(name);
         if (known == null || known.getId() <= 0) {
             SC_SystemMessage.send(pc, "그러한 캐릭터는 없습니다.");
             return;
@@ -144,7 +144,7 @@ public final class CS_RankControl {
             CacheD.getInstance().submitDbJobOrdered(targetId, () -> {
                 final L1PcInstance restored;
                 try {
-                    restored = CharacterTable.getInstance().restoreCharacter(name);
+                    restored = CUserDb.getInstance().GetUser(name);
                 } catch (Exception failure) {
                     LOG.log(Level.WARNING, "Offline rank target load failed: " + name, failure);
                     CIOThreadCallback.getInstance().completeSession(client, () ->

@@ -20,7 +20,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage.ItemSnapshot;
+import l1j.server.server.storage.cached.CItem.ItemSnapshot;
 import l1j.server.server.templates.L1Item;
 
 /** Prepared inventory changes, using CacheD's existing receipt/FIFO machinery.
