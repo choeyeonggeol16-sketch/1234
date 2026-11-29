@@ -6,10 +6,11 @@ import json
 import os
 import platform
 from pathlib import Path
-import select
+from queue import Empty, Queue
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.request
 
@@ -69,19 +70,39 @@ def compile_java(cp, classes, reuse, source_root=ROOT):
             benchmark = legacy
         fixtures = [(HERE.parent / 'jproring_selector_transport_20261120/SelectorTransportTest.java'), benchmark]
         sources = fixtures if reuse else [*sorted((source_root / 'src').rglob('*.java')), *fixtures]
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8') as arguments:
-            arguments.writelines('"' + str(path) + '"\n' for path in sources)
-            arguments.flush()
-            subprocess.run([*compiler, '-encoding', 'UTF-8', '-source', '21', '-target', '21', '--enable-preview',
-                            '-cp', cp, '-d', str(classes), '@' + arguments.name], check=True)
+        arguments = Path(temp) / 'sources.txt'
+        arguments.write_text(''.join(f'"{path.as_posix()}"\n' for path in sources), encoding='utf-8')
+        subprocess.run([*compiler, '-encoding', 'UTF-8', '-source', '21', '-target', '21', '--enable-preview',
+                        '-cp', cp, '-d', str(classes), '@' + str(arguments)], check=True)
 
 
-def line(process, prefix, timeout=15):
-    read, _, _ = select.select([process.stdout], [], [], timeout)
-    result = process.stdout.readline().decode().strip() if read else ''
-    if not result.startswith(prefix):
-        raise RuntimeError(f'expected {prefix!r}, received {result!r}, status {process.poll()}')
-    return result
+class ProcessOutput:
+    def __init__(self, process):
+        self.process = process
+        self.lines = Queue()
+        self.reader = threading.Thread(target=self.read_lines, daemon=True)
+        self.reader.start()
+
+    def read_lines(self):
+        try:
+            for raw in self.process.stdout:
+                self.lines.put(raw.decode('utf-8', errors='replace').strip())
+        finally:
+            self.lines.put('')
+
+    def read(self, timeout):
+        try:
+            return self.lines.get(timeout=timeout)
+        except Empty:
+            return None
+
+    def expect(self, prefix, timeout=15):
+        return self.require(prefix, self.read(timeout))
+
+    def require(self, prefix, result):
+        if result is None or not result.startswith(prefix):
+            raise RuntimeError(f'expected {prefix!r}, received {result!r}, status {self.process.poll()}')
+        return result
 
 
 def send(process, command):
@@ -89,30 +110,33 @@ def send(process, command):
     process.stdin.flush()
 
 
-def sample_resources(server, writer, started, phase):
+def sample_resources(server, server_output, writer, started, phase):
     send(server, 'POOL')
-    pool = list(map(int, line(server, 'POOL ').split()[1:]))
-    with open(f'/proc/{server.pid}/status', encoding='ascii') as status:
-        rss = {field.split(':', 1)[0]: int(field.split()[1]) for field in status
-               if field.startswith(('VmRSS:', 'VmHWM:'))}
-    descriptors = len(os.listdir(f'/proc/{server.pid}/fd'))
+    pool = list(map(int, server_output.expect('POOL ').split()[1:]))
+    proc = Path('/proc') / str(server.pid)
+    rss, descriptors = {}, 'NA'
+    if (proc / 'status').is_file():
+        with (proc / 'status').open(encoding='ascii') as status:
+            rss = {field.split(':', 1)[0]: int(field.split()[1]) for field in status
+                   if field.startswith(('VmRSS:', 'VmHWM:'))}
+        descriptors = len(os.listdir(proc / 'fd'))
     writer.writerow([round((time.monotonic() - started) * 1000), phase, *pool,
-                     rss['VmRSS'], rss['VmHWM'], descriptors])
+                     rss.get('VmRSS', 'NA'), rss.get('VmHWM', 'NA'), descriptors])
     return pool
 
 
-def wait_for_end(client, server, writer, started, measure_ms, clients):
+def wait_for_end(client_output, server, server_output, writer, started, measure_ms, clients):
     if writer is None:
-        return line(client, 'END', measure_ms / 1000 + 10)
+        return client_output.expect('END', measure_ms / 1000 + 10)
     deadline = time.monotonic() + measure_ms / 1000 + 10
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise RuntimeError('measurement did not end')
-        ready, _, _ = select.select([client.stdout], [], [], min(2, remaining))
-        if ready:
-            return line(client, 'END')
-        sockets, *_ = sample_resources(server, writer, started, 'steady')
+        result = client_output.read(min(2, remaining))
+        if result is not None:
+            return client_output.require('END', result)
+        sockets, *_ = sample_resources(server, server_output, writer, started, 'steady')
         if sockets != clients:
             raise RuntimeError(f'expected {clients} live sockets, sampled {sockets}')
 
@@ -131,7 +155,7 @@ def measure(cp, location, args, trial, load, mode, logs):
         server_flags.append(f'-XX:StartFlightRecording=filename={logs / (server_name + ".jfr")},settings=profile,dumponexit=true')
     if args.profile_writes:
         server_flags.append('-Drkern.network.measureWrites=true')
-    server_command = [*base, f'-Xlog:gc,safepoint:file={logs / (server_name + "-gc.log")}',
+    server_command = [*base, '-Xlog:gc,safepoint:file=server-gc.log',
                       *server_flags, 'GameSendBenchmark', 'server', str(clients), str(owners), str(payload), kind]
     with tempfile.TemporaryDirectory(dir=location) as runtime, \
             (logs / (server_name + '-server.log')).open('w') as server_log, \
@@ -139,37 +163,39 @@ def measure(cp, location, args, trial, load, mode, logs):
             (logs / (server_name + '-resources.csv')).open('w', newline='') as resources_file, \
             subprocess.Popen(server_command, cwd=runtime, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=server_log, bufsize=0) as server:
+        server_output = ProcessOutput(server)
         try:
             started = time.monotonic()
             resources = csv.writer(resources_file, lineterminator='\n') if args.sample_resources else None
             if resources is not None:
                 resources.writerow(RESOURCES)
-            port = line(server, 'READY ').split()[1]
+            port = server_output.expect('READY ').split()[1]
             if resources is not None:
-                sample_resources(server, resources, started, 'idle')
+                sample_resources(server, server_output, resources, started, 'idle')
             client_command = [*base, 'GameSendBenchmark', 'client', port, str(clients), str(window),
                               str(payload), str(args.warmup_ms), str(args.measure_ms), str(active), str(pace_ms)]
             with subprocess.Popen(client_command, cwd=runtime, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=client_log, bufsize=0) as client:
+                client_output = ProcessOutput(client)
                 try:
                     try:
-                        line(client, 'READY', 3 if clients <= 16 else 40)
+                        client_output.expect('READY', 3 if clients <= 16 else 40)
                     except RuntimeError:
                         send(server, 'DIAG')
-                        print(server_name, line(server, 'DIAG ', 2), flush=True)
+                        print(server_name, server_output.expect('DIAG ', 2), flush=True)
                         raise
                     if resources is not None:
-                        sockets, *_ = sample_resources(server, resources, started, 'connected')
+                        sockets, *_ = sample_resources(server, server_output, resources, started, 'connected')
                         if sockets != clients:
                             raise RuntimeError(f'expected {clients} live sockets, sampled {sockets}')
                     send(client, '')
-                    line(client, 'MEASURE', args.warmup_ms / 1000 + 10)
+                    client_output.expect('MEASURE', args.warmup_ms / 1000 + 10)
                     send(server, 'SAMPLE')
-                    before = list(map(int, line(server, 'SAMPLE ').split()[1:]))
-                    wait_for_end(client, server, resources, started, args.measure_ms, clients)
+                    before = list(map(int, server_output.expect('SAMPLE ').split()[1:]))
+                    wait_for_end(client_output, server, server_output, resources, started, args.measure_ms, clients)
                     send(server, 'SAMPLE')
-                    after = list(map(int, line(server, 'SAMPLE ').split()[1:]))
-                    metrics = line(client, 'RESULT ').split()[1:]
+                    after = list(map(int, server_output.expect('SAMPLE ').split()[1:]))
+                    metrics = client_output.expect('RESULT ').split()[1:]
                     if client.wait(timeout=5) != 0:
                         raise RuntimeError('client failed')
                 finally:
@@ -178,14 +204,14 @@ def measure(cp, location, args, trial, load, mode, logs):
             if resources is not None:
                 deadline = time.monotonic() + 5
                 while True:
-                    pool = sample_resources(server, resources, started, 'drained')
+                    pool = sample_resources(server, server_output, resources, started, 'drained')
                     if pool[0] == pool[1] == 0 and (pool[4] == pool[5] == -1 or pool[4] >= 0 and pool[4] == pool[5]):
                         break
                     if time.monotonic() >= deadline:
                         raise RuntimeError('pool or connections retained after clients closed')
                     time.sleep(.05)
             send(server, 'STOP')
-            line(server, 'DRAINED ')
+            print(server_name, server_output.expect('DRAINED '), flush=True)
             if server.wait(timeout=8) != 0:
                 raise RuntimeError('server shutdown failed')
             cpu, allocation, committed, appended, rejects, *writes = (second - first for first, second in zip(before, after))
@@ -197,13 +223,17 @@ def measure(cp, location, args, trial, load, mode, logs):
             if server.poll() is None:
                 try:
                     send(server, 'DIAG')
-                    print(server_name, line(server, 'DIAG ', 2), flush=True)
+                    print(server_name, server_output.expect('DIAG ', 2), flush=True)
                 except (OSError, RuntimeError):
                     pass
             raise
         finally:
             if server.poll() is None:
                 server.kill()
+                server.wait()
+            gc_log = Path(runtime) / 'server-gc.log'
+            if gc_log.is_file():
+                shutil.copyfile(gc_log, logs / (server_name + '-gc.log'))
 
 
 def main():
@@ -230,7 +260,8 @@ def main():
     workloads = args.workload or ['single', 'burst']
     quota = Path('/sys/fs/cgroup/cpu.max')
     environment = dict(revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True, cwd=HERE).strip(),
-                       kernel=platform.release(), affinity=sorted(os.sched_getaffinity(0)),
+                       kernel=platform.release(), logical_cpus=os.cpu_count(),
+                       affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else None,
                        jdk=subprocess.run(['java', '-version'], text=True, capture_output=True).stderr.splitlines()[0],
                        workloads=workloads, trials=args.trials, warmup_ms=args.warmup_ms,
                        measure_ms=args.measure_ms, jfr=args.jfr, write_profile=args.profile_writes,

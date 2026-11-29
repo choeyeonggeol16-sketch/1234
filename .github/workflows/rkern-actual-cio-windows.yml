@@ -1,0 +1,69 @@
+name: RKern actual game listener on Windows
+
+on:
+  push:
+    branches: [rkern/actual-cio-windows-20261129]
+
+permissions:
+  contents: read
+
+jobs:
+  actual-cio:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        workload: [wire-regression, load1024, mix5000]
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            rkern/src
+            rkern/docs/jproring_cio_integration_20261120
+            rkern/docs/jproring_selector_transport_20261120
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test the actual RKern listener and wire lifecycle
+        if: matrix.workload == 'wire-regression'
+        shell: pwsh
+        working-directory: rkern/docs/jproring_cio_integration_20261120
+        run: |
+          $classes = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'actual-cio-classes')
+          $runtime = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'actual-cio-runtime')
+          $env:RKERN_CI_CLASSES = $classes.FullName
+          $cp = python -c 'import os,tempfile;from pathlib import Path;from run_game_ab import classpath,compile_java; c=Path(os.environ["RKERN_CI_CLASSES"]);cp=classpath(c,Path(tempfile.gettempdir())/"rkern-game-ab-deps");compile_java(cp,c,False);print(cp)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          javac --release 21 --enable-preview -encoding UTF-8 -cp $cp -d $classes.FullName SelectorCioIntegrationTest.java CIOBufferPoolAffinityTest.java
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location $runtime.FullName
+          try {
+            java --enable-preview -XX:MaxDirectMemorySize=64m '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            java --enable-preview -cp $cp l1j.server.server.model.network.core.connection.CIOBufferPoolAffinityTest
+            exit $LASTEXITCODE
+          } finally { Pop-Location }
+      - name: Measure the actual encrypted RKern network path
+        if: matrix.workload != 'wire-regression'
+        shell: pwsh
+        working-directory: rkern
+        run: |
+          netsh interface ipv4 set dynamicport tcp start=12000 num=53000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $output = Join-Path $env:RUNNER_TEMP 'actual-cio-results'
+          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trials 3 --warmup-ms 5000 --measure-ms 10000 --sample-resources
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.workload != 'wire-regression'
+        with:
+          name: actual-cio-${{ matrix.workload }}
+          path: ${{ runner.temp }}/actual-cio-results
