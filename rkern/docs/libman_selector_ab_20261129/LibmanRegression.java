@@ -20,13 +20,16 @@ public final class LibmanRegression {
     public static void main(String[] args) throws Exception {
         String[] variants = args.length == 0 ? new String[] {"fixed", "leader-follower"} : args;
         for (String variant : variants) {
-            for (int restart = 0; restart < 3; restart++) verify(variant, restart == 0);
+            long polled = 0;
+            for (int restart = 0; restart < 3; restart++) polled += verify(variant, restart == 0);
+            if (variant.equals("leader-follower-dispatch"))
+                check(polled > 0, "follower did not run posted work during a leader poll");
             System.out.println("PASS " + variant + " encrypted FIFO, fragments, pipelined slow reader, "
                     + "half-close, 128 resets and 3 listener starts, shutdown leases=0");
         }
     }
 
-    private static void verify(String variant, boolean churn) throws Exception {
+    private static long verify(String variant, boolean churn) throws Exception {
         var fixture = new LibmanBenchmark.Fixture(32, PAYLOAD, 8);
         var server = LibmanBenchmark.open(variant, 2, 2048, fixture);
         try (server) {
@@ -86,6 +89,7 @@ public final class LibmanRegression {
         }
         check(fixture.leases() == 0, "retained buffer after shutdown");
         server.stats();
+        return server.postedSnapshot()[1];
     }
 
     private static final class Client implements AutoCloseable {

@@ -32,22 +32,29 @@ final class LibmanSelector implements AutoCloseable {
     private final ServerSocketChannel listener;
     private final LibmanBenchmark.Fixture fixture;
     private final boolean wakeOnlyWhenWaiting;
+    private final boolean followerDispatch;
     private final int capacity, sendBuffer;
     private final Worker[] workers;
     private final Consumer<SelectionKey> collect = this::collect;
     private volatile boolean stopping;
     private boolean closed;
     private Peer first, last, returnedFirst, returnedLast;
+    // The return monitor publishes both lists and serializes D's role selection.
+    private Peer postedFirst, postedLast;
+    private boolean dispatcherLeading;
+    private int idleFollowers;
     private boolean acceptReady;
     private boolean waitingInSelect; // guarded by returns
     private int dispatches;
+    private long lastPollNs; // current leader only, for audit
 
     LibmanSelector(InetSocketAddress address, int capacity, int owners, int sendBuffer,
-            LibmanBenchmark.Fixture fixture, boolean wakeOnlyWhenWaiting) throws IOException {
+            LibmanBenchmark.Fixture fixture, boolean wakeOnlyWhenWaiting, boolean followerDispatch) throws IOException {
         this.capacity = capacity;
         this.sendBuffer = sendBuffer;
         this.fixture = fixture;
         this.wakeOnlyWhenWaiting = wakeOnlyWhenWaiting;
+        this.followerDispatch = followerDispatch;
         ServerSocketChannel open = null;
         try {
             open = ServerSocketChannel.open();
@@ -72,17 +79,22 @@ final class LibmanSelector implements AutoCloseable {
     private final class Worker implements Runnable {
         final Thread thread;
         long selects, claims, reads, writes, wakes, interests, overlaps, contended, resets, zeroWrites;
+        long followerJobs, leaderJobs, jobsWhilePolling, followerSignals, continuationJobs, cleanupJobs;
+        long followerWaitNs, postedWaitNs, postedSamples;
+        long electionWaitNs, leaderRoleNs, maxPollGapNs;
+        final DelayHistogram readyDelay = audit ? new DelayHistogram() : null;
+        final DelayHistogram postedDelay = audit ? new DelayHistogram() : null;
         Worker(int index) { thread = Thread.ofPlatform().name("libman-" + index).unstarted(this); }
 
         @Override public void run() {
             try {
                 while (!stopping) {
-                    if (leadership.isLocked()) contended++;
-                    leadership.lock();
-                    Peer peer;
-                    try { peer = take(this); }
-                    finally { leadership.unlock(); }
+                    Peer peer = followerDispatch ? takeDispatched(this) : takeClassic(this);
                     if (peer == null) break;
+                    if (peer.disposed) {
+                        closeSocket(peer);
+                        continue;
+                    }
 
                     // This worker owns the whole socket until its completion is published.
                     long generation = peer.generation;
@@ -97,21 +109,121 @@ final class LibmanSelector implements AutoCloseable {
                         throw error;
                     } finally {
                         peer.handlerThread = null;
-                        publish(peer, generation, this);
+                        if (followerDispatch && !stopping && canContinueWrite(peer)) post(peer, this);
+                        else publish(peer, generation, this);
                     }
                 }
             } catch (Throwable error) {
                 failure.compareAndSet(null, error);
-                stopping = true;
-                selector.wakeup();
+                stop();
             }
         }
+    }
+
+    private Peer takeClassic(Worker worker) throws IOException {
+        if (leadership.isLocked()) worker.contended++;
+        long started = audit ? System.nanoTime() : 0L;
+        leadership.lock();
+        long elected = audit ? System.nanoTime() : 0L;
+        if (audit) worker.electionWaitNs += elected - started;
+        try { return take(worker); }
+        finally {
+            if (audit) worker.leaderRoleNs += System.nanoTime() - elected;
+            leadership.unlock();
+        }
+    }
+
+    private Peer takeDispatched(Worker worker) throws IOException, InterruptedException {
+        long started = audit ? System.nanoTime() : 0L;
+        synchronized (returns) {
+            while (!stopping) {
+                if (!dispatcherLeading) {
+                    dispatcherLeading = true;
+                    break;
+                }
+                if (postedFirst != null) return takePosted(worker, true);
+                idleFollowers++;
+                long parked = audit ? System.nanoTime() : 0L;
+                try {
+                    returns.wait();
+                } finally {
+                    idleFollowers--;
+                    if (audit) worker.followerWaitNs += System.nanoTime() - parked;
+                }
+            }
+            if (stopping) return null;
+        }
+        long elected = audit ? System.nanoTime() : 0L;
+        if (audit) worker.electionWaitNs += elected - started;
+        try {
+            return take(worker);
+        } finally {
+            if (audit) worker.leaderRoleNs += System.nanoTime() - elected;
+            synchronized (returns) {
+                dispatcherLeading = false;
+                returns.notify();
+            }
+        }
+    }
+
+    private boolean canContinueWrite(Peer peer) {
+        // The previous claim still owns this socket with interestOps(0).
+        // A runnable WRITE without an armed READ or OP_WRITE wait can skip rearm.
+        return !peer.closeRequested && !peer.blocked && peer.input == null && peer.output != null;
+    }
+
+    private void post(Peer peer, Worker worker) {
+        boolean wake;
+        synchronized (returns) {
+            if (peer.posted) throw new IllegalStateException("duplicate dispatcher publication");
+            peer.posted = true;
+            if (audit) peer.postedSince = System.nanoTime();
+            boolean empty = postedLast == null;
+            if (empty) postedFirst = peer;
+            else postedLast.returnNext = peer;
+            postedLast = peer;
+            wake = empty && idleFollowers == 0 && waitingInSelect;
+            if (idleFollowers != 0) {
+                worker.followerSignals++;
+                returns.notify();
+            }
+        }
+        if (wake) {
+            worker.wakes++;
+            selector.wakeup();
+        }
+    }
+
+    private Peer takePosted(Worker worker, boolean follower) {
+        Peer peer = postedFirst;
+        postedFirst = peer.returnNext;
+        if (postedFirst == null) postedLast = null;
+        peer.returnNext = null;
+        peer.posted = false;
+        if (postedFirst != null && idleFollowers > 0) returns.notify();
+        if (follower) {
+            worker.followerJobs++;
+            if (waitingInSelect) worker.jobsWhilePolling++;
+        } else {
+            worker.leaderJobs++;
+        }
+        if (!peer.disposed) {
+            if (!peer.executing) throw new IllegalStateException("continuation lost its socket claim");
+            worker.continuationJobs++;
+        } else worker.cleanupJobs++;
+        if (audit) {
+            long wait = System.nanoTime() - peer.postedSince;
+            worker.postedWaitNs += wait;
+            worker.postedSamples++;
+            worker.postedDelay.record(wait);
+        }
+        return peer;
     }
 
     private Peer take(Worker worker) throws IOException {
         while (!stopping) {
             applyReturns(worker);
-            expireStalls();
+            expireStalls(worker);
             if (acceptReady) {
                 acceptReady = false;
                 accept();
@@ -128,12 +240,19 @@ final class LibmanSelector implements AutoCloseable {
                 peer.generation++;
                 updateInterest(peer, 0, worker);
                 worker.claims++;
+                if (audit) worker.readyDelay.record(System.nanoTime() - peer.readySince);
                 dispatches++;
                 return peer;
+            }
+            if (followerDispatch && first == null) {
+                synchronized (returns) {
+                    if (postedFirst != null && idleFollowers == 0) return takePosted(worker, false);
+                }
             }
             dispatches = 0;
             if (first != null) {
                 worker.selects++;
+                if (audit) measurePollGap(worker);
                 selector.selectNow(collect);
             } else if (stalls.isEmpty()) {
                 waitForSelect(worker, 0);
@@ -149,12 +268,15 @@ final class LibmanSelector implements AutoCloseable {
         if (wakeOnlyWhenWaiting) {
             synchronized (returns) {
                 // The publisher sees the wait marker or leaves a return for the leader to consume.
-                if (returnedFirst != null || stopping) return;
+                if (returnedFirst != null || stopping
+                        || (followerDispatch && postedFirst != null && idleFollowers == 0)) return;
+                if (followerDispatch && postedFirst != null) returns.notify();
                 waitingInSelect = true;
             }
         }
         try {
             worker.selects++;
+            if (audit) measurePollGap(worker);
             if (delayMs == 0) selector.select(collect);
             else selector.select(collect, delayMs);
         } finally {
@@ -162,6 +284,12 @@ final class LibmanSelector implements AutoCloseable {
                 synchronized (returns) { waitingInSelect = false; }
             }
         }
+    }
+
+    private void measurePollGap(Worker worker) {
+        long now = System.nanoTime();
+        if (lastPollNs != 0) worker.maxPollGapNs = Math.max(worker.maxPollGapNs, now - lastPollNs);
+        lastPollNs = now;
     }
 
     private void collect(SelectionKey key) {
@@ -201,6 +329,7 @@ final class LibmanSelector implements AutoCloseable {
     private void enqueue(Peer peer) {
         if (peer.linked || peer.disposed) return;
         peer.linked = true;
+        if (audit) peer.readySince = System.nanoTime();
         if (last == null) first = peer;
         else last.next = peer;
         last = peer;
@@ -235,7 +364,7 @@ final class LibmanSelector implements AutoCloseable {
                 throw new IllegalStateException("stale or duplicate socket completion");
             peer.executing = false;
             if (peer.closeRequested || peer.draining && peer.output == null) {
-                dispose(peer);
+                dispose(peer, worker);
             } else {
                 if (peer.blocked && peer.stall == 0) {
                     peer.stall = System.nanoTime() + STALL_NS;
@@ -258,11 +387,11 @@ final class LibmanSelector implements AutoCloseable {
         worker.interests++;
     }
 
-    private void expireStalls() throws IOException {
+    private void expireStalls(Worker worker) throws IOException {
         for (Peer peer; (peer = stalls.peek()) != null && System.nanoTime() - peer.stall >= 0;) {
             stalls.remove();
             peer.stall = 0;
-            if (!peer.executing) dispose(peer);
+            if (!peer.executing) dispose(peer, worker);
         }
     }
 
@@ -272,17 +401,27 @@ final class LibmanSelector implements AutoCloseable {
         peer.stall = 0;
     }
 
-    private void dispose(Peer peer) throws IOException {
+    private void dispose(Peer peer, Worker worker) throws IOException {
         if (peer.disposed) return;
         peer.disposed = true;
         clearStall(peer);
         peer.key.cancel();
         peers.remove(peer);
-        live.decrementAndGet();
+        if (followerDispatch && worker != null && !stopping) {
+            peer.cleanupPosted = true;
+            post(peer, worker);
+        } else closeSocket(peer);
+    }
+
+    private void closeSocket(Peer peer) throws IOException {
         try { peer.channel.close(); }
         finally {
             peer.input = peer.output = null;
-            if (peer.endpoint != null) peer.endpoint.release();
+            try {
+                if (peer.endpoint != null) peer.endpoint.release();
+            } finally {
+                live.decrementAndGet();
+            }
         }
     }
 
@@ -293,9 +432,9 @@ final class LibmanSelector implements AutoCloseable {
         LibmanBenchmark.Session endpoint;
         ByteBuffer input, output;
         Thread handlerThread;
-        long generation, completedGeneration, stall;
+        long generation, completedGeneration, stall, postedSince, readySince;
         int ready;
-        boolean linked, executing, disposed, blocked, draining, closeRequested;
+        boolean linked, executing, disposed, blocked, draining, closeRequested, posted, cleanupPosted;
 
         Peer(SocketChannel channel) throws IOException {
             this.channel = channel;
@@ -360,8 +499,7 @@ final class LibmanSelector implements AutoCloseable {
 
     @Override public synchronized void close() throws IOException {
         if (closed) return;
-        stopping = true;
-        selector.wakeup();
+        stop();
         boolean interrupted = false;
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         var shutdown = new IOException("Libman Selector shutdown failed");
@@ -380,10 +518,21 @@ final class LibmanSelector implements AutoCloseable {
                 throw shutdown;
             }
             for (Peer peer : peers.toArray(Peer[]::new)) {
-                try { dispose(peer); }
+                try { dispose(peer, null); }
                 catch (IOException close) { shutdown.addSuppressed(close); }
             }
+            for (Peer peer = postedFirst; peer != null;) {
+                Peer next = peer.returnNext;
+                // Retired peers have left the registry. Continuation peers were closed above.
+                if (peer.posted && peer.disposed && peer.cleanupPosted) {
+                    try { closeSocket(peer); }
+                    catch (IOException close) { shutdown.addSuppressed(close); }
+                }
+                peer.returnNext = null;
+                peer = next;
+            }
             first = last = returnedFirst = returnedLast = null;
+            postedFirst = postedLast = null;
             try { listener.close(); } catch (IOException close) { shutdown.addSuppressed(close); }
             try { selector.close(); } catch (IOException close) { shutdown.addSuppressed(close); }
             closed = true;
@@ -396,9 +545,62 @@ final class LibmanSelector implements AutoCloseable {
         }
     }
 
+    private void stop() {
+        stopping = true;
+        if (followerDispatch) synchronized (returns) { returns.notifyAll(); }
+        selector.wakeup();
+    }
+
+    long[] postedSnapshot() {
+        var totals = new long[5];
+        synchronized (returns) {
+            for (Worker w : workers) {
+                totals[0] += w.followerJobs;
+                totals[1] += w.jobsWhilePolling;
+                totals[2] += w.continuationJobs;
+                totals[3] += w.cleanupJobs;
+                totals[4] += w.leaderJobs;
+            }
+        }
+        return totals;
+    }
+
     void printStats() {
         for (Worker w : workers) System.out.printf("WORKER %s %d %d %d %d %d %d %d %d %d %d%n",
                 w.thread.getName(), w.selects, w.claims, w.reads, w.writes, w.wakes, w.interests,
                 w.overlaps, w.contended, w.resets, w.zeroWrites);
+        if (followerDispatch) for (Worker w : workers)
+            System.out.printf("DISPATCHER %s %d %d %d %d %d %d %d %d %d%n", w.thread.getName(),
+                    w.followerJobs, w.leaderJobs, w.jobsWhilePolling, w.followerSignals, w.continuationJobs,
+                    w.cleanupJobs, w.followerWaitNs, w.postedWaitNs, w.postedSamples);
+        if (audit) for (Worker w : workers)
+            System.out.printf("TIMINGS %s %d %d %d %d %d%n", w.thread.getName(), w.readyDelay.p99(),
+                    w.postedDelay.p99(), w.maxPollGapNs, w.electionWaitNs, w.leaderRoleNs);
+    }
+
+    private static final class DelayHistogram {
+        private static final int BITS = 4;
+        private final long[] buckets = new long[(Long.SIZE - BITS) << BITS];
+        private long count, max;
+
+        void record(long nanos) {
+            int shift = Math.max(0, 63 - Long.numberOfLeadingZeros(nanos) - BITS);
+            buckets[(shift << BITS) + (int) (nanos >>> shift)]++;
+            count++;
+            max = Math.max(max, nanos);
+        }
+
+        long p99() {
+            long rank = (count * 99 + 99) / 100;
+            for (int i = 0; i < buckets.length; i++) {
+                rank -= buckets[i];
+                if (rank <= 0) {
+                    int shift = Math.max(0, (i >>> BITS) - 1);
+                    long upper = (((long) i - (shift << BITS) + 1) << shift) - 1;
+                    return Math.min(upper, max);
+                }
+            }
+            throw new IllegalStateException("invalid audit sample count");
+        }
     }
 }

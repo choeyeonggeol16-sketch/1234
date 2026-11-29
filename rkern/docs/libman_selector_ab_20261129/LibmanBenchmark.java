@@ -34,6 +34,7 @@ public final class LibmanBenchmark {
         int sockets();
         @Override void close() throws IOException;
         default void stats() {}
+        default long[] postedSnapshot() { return new long[5]; }
     }
 
     private record Buffers(ByteBuffer receive, ByteBuffer send) {}
@@ -181,14 +182,16 @@ public final class LibmanBenchmark {
     }
 
     static Server open(String variant, int owners, int sendBuffer, Fixture fixture) throws IOException {
-        if (variant.equals("leader-follower") || variant.equals("leader-follower-wake-on-wait")) {
+        if (variant.equals("leader-follower") || variant.equals("leader-follower-wake-on-wait")
+                || variant.equals("leader-follower-dispatch")) {
             LibmanSelector transport = new LibmanSelector(LOOPBACK, fixture.capacity, owners, sendBuffer, fixture,
-                    variant.equals("leader-follower-wake-on-wait"));
+                    !variant.equals("leader-follower"), variant.equals("leader-follower-dispatch"));
             return new Server() {
                 public int port() throws IOException { return transport.port(); }
                 public int sockets() { return transport.sockets(); }
                 public void close() throws IOException { transport.close(); }
                 public void stats() { transport.printStats(); }
+                public long[] postedSnapshot() { return transport.postedSnapshot(); }
             };
         }
         if (!variant.equals("fixed")) throw new IllegalArgumentException(variant);
@@ -241,8 +244,14 @@ public final class LibmanBenchmark {
                 switch (command) {
                     case "POOL" -> System.out.printf("POOL %d %d %d %d%n", server.sockets(), fixture.leases(),
                             fixture.directBytes(), ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed());
-                    case "SAMPLE" -> System.out.printf("SAMPLE %d %d %d %d %d%n", cpu.getProcessCpuTime(),
-                            memory.getTotalThreadAllocatedBytes(), fixture.callbacks.sum(), fixture.reads.sum(), fixture.writes.sum());
+                    case "SAMPLE" -> {
+                        long cpuTime = cpu.getProcessCpuTime();
+                        long allocation = memory.getTotalThreadAllocatedBytes();
+                        long[] posted = server.postedSnapshot();
+                        System.out.printf("SAMPLE %d %d %d %d %d %d %d %d %d %d%n", cpuTime, allocation,
+                                fixture.callbacks.sum(), fixture.reads.sum(), fixture.writes.sum(),
+                                posted[0], posted[1], posted[2], posted[3], posted[4]);
+                    }
                     default -> throw new IllegalArgumentException(command);
                 }
             }

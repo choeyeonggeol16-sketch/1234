@@ -8,10 +8,11 @@ from pathlib import Path
 import platform
 from queue import Empty, Queue
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
-from threading import Thread
+from threading import Event, Thread
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -23,6 +24,7 @@ PROFILES = {
     'w1-1024': (1024, 1024, 1, 256, 0),
     'w8-1024': (1024, 1024, 8, 256, 0),
     'mixed-5000': (5000, 1000, 1, 64, 16000),
+    'churn-5000': (5000, 1000, 1, 64, 16000),
     'active-5000': (5000, 5000, 1, 256, 0),
     'large-4096': (1024, 1024, 8, 4096, 0),
     'challenge-10000': (10000, 1000, 1, 64, 16000),
@@ -31,6 +33,11 @@ PROFILES = {
 VARIANTS = ('fixed', 'leader-follower')
 STATS = ('selects', 'claims', 'reads', 'writes', 'wakeups', 'interest_changes',
          'read_overlapping_write', 'leader_lock_contended', 'peer_resets', 'zero_writes')
+DISPATCHER_STATS = ('follower_jobs', 'leader_jobs', 'jobs_while_polling', 'follower_signals',
+                    'continuation_jobs', 'cleanup_jobs', 'follower_wait_ns', 'posted_wait_ns', 'posted_samples')
+POSTED = ('follower_jobs', 'jobs_while_polling', 'continuation_jobs', 'cleanup_jobs', 'leader_jobs')
+TIMINGS = ('ready_queue_p99_ns', 'posted_queue_p99_ns', 'max_poll_gap_ns',
+           'election_wait_ns', 'leader_role_ns')
 
 
 class Lines:
@@ -102,6 +109,43 @@ def rss_bytes(pid):
     return None
 
 
+@contextmanager
+def reconnect_load(port, duration_ms, enabled):
+    if not enabled:
+        yield None
+        return
+    rate = 100
+    offered = duration_ms * rate // 1000
+    counts = dict(offered=offered, completed=0, errors=0)
+    stop = Event()
+
+    def churn():
+        start = time.monotonic()
+        end = start + duration_ms / 1000
+        for sequence in range(offered):
+            if stop.wait(max(0, start + sequence / rate - time.monotonic())) or time.monotonic() >= end:
+                break
+            try:
+                with socket.create_connection(('127.0.0.1', int(port)), timeout=0.75) as peer, peer.makefile('rb') as data:
+                    header = data.read(2)
+                    size = int.from_bytes(header, 'little')
+                    if not 3 <= size <= 256 or len(data.read(size - 2)) != size - 2:
+                        raise OSError('incomplete reconnect handshake')
+                counts['completed'] += 1
+            except OSError:
+                counts['errors'] += 1
+
+    worker = Thread(target=churn, daemon=True)
+    worker.start()
+    try:
+        yield counts
+    finally:
+        stop.set()
+        worker.join(timeout=3)
+        if worker.is_alive():
+            raise RuntimeError('reconnect generator did not stop')
+
+
 def measure(cp, runtime, args, trial, variant):
     clients, active, window, payload, rate = PROFILES[args.profile]
     base = ['java', '--enable-preview', f'-XX:ActiveProcessorCount={args.cpus}', '-Xms128m', '-Xmx512m',
@@ -126,9 +170,17 @@ def measure(cp, runtime, args, trial, variant):
             client.send()
             client.expect('MEASURE', args.warmup_ms / 1000 + 10)
             before = cpu_sample(server)
-            client.expect('END', args.measure_ms / 1000 + 12)
-            after = cpu_sample(server)
+            with reconnect_load(port, args.measure_ms, args.profile == 'churn-5000') as reconnects:
+                client.expect('END', args.measure_ms / 1000 + 12)
+                after = cpu_sample(server)
             end_pool = pool(server)
+            if reconnects is not None:
+                deadline = time.monotonic() + 3
+                while end_pool[:2] != (clients, clients) and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                    end_pool = pool(server)
+                if reconnects['completed'] == 0:
+                    raise RuntimeError(f'no reconnects completed: {reconnects}')
             if end_pool[:2] != (clients, clients):
                 raise RuntimeError(f'expected {clients} live sockets through the CPU sample, got {end_pool}')
             rss = rss_bytes(server.process.pid)
@@ -153,6 +205,8 @@ def measure(cp, runtime, args, trial, variant):
         if server.expect('DRAINED ', 10) != 'DRAINED 0 0':
             raise RuntimeError('server did not drain')
         workers = {}
+        dispatcher = {}
+        timings = {}
         if variant.startswith('leader-follower'):
             for _ in range(args.owners):
                 _, name, *counts = server.expect('WORKER ').split()
@@ -162,6 +216,18 @@ def measure(cp, runtime, args, trial, variant):
                 raise RuntimeError(f'selector roles did not rotate: {workers}')
             if args.audit and not any(w['read_overlapping_write'] for w in workers.values()):
                 raise RuntimeError(f'no read proceeded during a different worker write: {workers}')
+        if variant == 'leader-follower-dispatch':
+            for _ in range(args.owners):
+                _, name, *counts = server.expect('DISPATCHER ').split()
+                dispatcher[name] = dict(zip(DISPATCHER_STATS, map(int, counts), strict=True))
+            if len(dispatcher) != args.owners:
+                raise RuntimeError(f'incomplete dispatcher worker stats: {dispatcher}')
+        if args.audit and workers:
+            for _ in range(args.owners):
+                _, name, *values = server.expect('TIMINGS ').split()
+                timings[name] = dict(zip(TIMINGS, map(int, values), strict=True))
+            if set(timings) != set(workers):
+                raise RuntimeError(f'incomplete worker timing stats: {timings}')
         if server.process.wait(timeout=12):
             raise RuntimeError('server stopped with a nonzero exit status')
 
@@ -172,13 +238,19 @@ def measure(cp, runtime, args, trial, variant):
         raise RuntimeError(f'unexpected Selector provider: {provider}')
     samples = int(row[0])
     rps, p50, p95, p99, p999 = map(float, row[1:])
-    cpu, allocation, callbacks, read_done, write_done = [y - x for x, y in zip(before, after)]
+    cpu, allocation, callbacks, read_done, write_done, *posted_values = [
+        y - x for x, y in zip(before, after, strict=True)]
+    posted = dict(zip(POSTED, posted_values, strict=True))
+    if (args.audit and reconnects is not None and variant == 'leader-follower-dispatch'
+            and (posted['jobs_while_polling'] <= 0 or posted['cleanup_jobs'] <= 0)):
+        raise RuntimeError(f'posted work did not run while the leader polled in the measured window: {posted}')
     return dict(profile=args.profile, variant=variant, trial=trial, clients=clients, active=active,
                 owners=args.owners, cpus=args.cpus, audit=args.audit, offered_rps=rate, window=window, payload=payload,
                 provider=provider, responses=samples, rps=rps, p50_us=p50, p95_us=p95, p99_us=p99, p999_us=p999,
                 server_cpu_us_per_response=cpu / samples / 1000, server_allocation_per_response=allocation / samples,
                 server_rss_bytes=rss, direct_bytes=end_pool[2], heap_bytes=end_pool[3], callbacks=callbacks,
                 read_completions=read_done, write_completions=write_done, offers=offers, workers=workers,
+                reconnects=reconnects, dispatcher=dispatcher, measured_posted_work=posted, timings=timings,
                 drained_sockets=0, drained_leases=0)
 
 
@@ -196,6 +268,7 @@ def main():
     parser.add_argument('--cpus', type=int, default=2)
     parser.add_argument('--audit', action='store_true')
     parser.add_argument('--compare-wakeups', action='store_true')
+    parser.add_argument('--compare-dispatcher', action='store_true')
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
     if min(args.pairs, args.trial_start, args.warmup_ms, args.measure_ms, args.owners, args.cpus) < 1:
@@ -208,7 +281,9 @@ def main():
                java=subprocess.run(['java', '-version'], capture_output=True, text=True, check=True).stderr)
     (args.output / 'environment.json').write_text(json.dumps(env, indent=2) + '\n')
     print('ENV', json.dumps(env), flush=True)
-    variants = (*VARIANTS, 'leader-follower-wake-on-wait') if args.compare_wakeups else VARIANTS
+    variants = (*VARIANTS, 'leader-follower-wake-on-wait') if args.compare_wakeups or args.compare_dispatcher else VARIANTS
+    if args.compare_dispatcher:
+        variants = (*variants, 'leader-follower-dispatch')
     with tempfile.TemporaryDirectory(prefix='rkern-libman-') as directory:
         work = Path(directory)
         classes = args.classes.resolve() if args.classes else work / 'classes'

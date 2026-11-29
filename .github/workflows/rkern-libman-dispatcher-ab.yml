@@ -1,0 +1,75 @@
+name: RKern Libman follower dispatcher comparison
+
+on:
+  push:
+    branches: [rkern/libman-follower-dispatcher-ab-20261129]
+    paths:
+      - .github/workflows/rkern-libman-dispatcher-ab.yml
+      - rkern/docs/libman_selector_ab_20261129/*.java
+      - rkern/docs/libman_selector_ab_20261129/*.py
+      - rkern/docs/jproring_cio_integration_20261120/GameSendBenchmark.java
+      - rkern/docs/jproring_cio_integration_20261120/run_game_ab.py
+
+permissions:
+  contents: read
+
+jobs:
+  libman:
+    runs-on: windows-2025
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: wire
+            flags: --verify-only
+          - name: w8-1024
+            flags: --profile w8-1024
+          - name: mixed-5000-1
+            flags: --profile mixed-5000 --pairs 2 --trial-start 1
+          - name: mixed-5000-3
+            flags: --profile mixed-5000 --pairs 2 --trial-start 3
+          - name: mixed-5000-5
+            flags: --profile mixed-5000 --pairs 1 --trial-start 5
+          - name: churn-5000-1
+            flags: --profile churn-5000 --pairs 2 --trial-start 1
+          - name: churn-5000-3
+            flags: --profile churn-5000 --pairs 2 --trial-start 3
+          - name: churn-5000-5
+            flags: --profile churn-5000 --pairs 1 --trial-start 5
+          - name: dispatch-audit
+            flags: --profile churn-5000 --pairs 1 --audit
+          - name: mixed-60-seconds
+            flags: --profile mixed-5000 --pairs 1 --measure-ms 60000
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            rkern/src
+            rkern/docs/jproring_cio_integration_20261120
+            rkern/docs/jproring_selector_transport_20261120
+            rkern/docs/libman_selector_ab_20261129
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Run the paired encrypted Selector test
+        shell: pwsh
+        run: |
+          netsh interface ipv4 set dynamicport tcp start=12000 num=53000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = Join-Path $env:RUNNER_TEMP 'libman-ab'
+          python rkern/docs/libman_selector_ab_20261129/run_libman_ab.py --output $out --compare-dispatcher ${{ matrix.flags }}
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: libman-dispatcher-ab-${{ matrix.name }}
+          path: ${{ runner.temp }}/libman-ab
