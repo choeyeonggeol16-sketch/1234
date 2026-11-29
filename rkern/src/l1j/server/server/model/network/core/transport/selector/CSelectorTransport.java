@@ -12,6 +12,7 @@ import java.nio.channels.SocketChannel;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -24,7 +25,7 @@ import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
 
-/** Bounded, standard-Java TCP transport. Each connection has one Selector owner for its entire lifetime. */
+/** Bounded TCP transport. Each connection has one logical owner for its entire lifetime. */
 public final class CSelectorTransport implements AutoCloseable {
     public record Config(int owners, int connectionsPerOwner, int acceptBacklog, int mailboxCapacity,
             int largeReceivesPerOwner, int smallSendsPerOwner, int largeSendsPerOwner,
@@ -98,6 +99,9 @@ public final class CSelectorTransport implements AutoCloseable {
     private final RawHandler handler;
     private final Owner[] owners;
     private final ServerSocketChannel listener;
+    private final CIOCP nativeIo;
+    private final CIOCP.Listener nativeListener;
+    private final AtomicInteger nativePorts;
     private final InetSocketAddress localAddress;
     private final CountDownLatch terminated;
     private final long writeStallNanos;
@@ -122,14 +126,27 @@ public final class CSelectorTransport implements AutoCloseable {
         writeStallNanos = config.writeStallTimeout().toNanos();
         owners = new Owner[config.owners()];
         terminated = new CountDownLatch(owners.length);
-        listener = ServerSocketChannel.open();
+        nativeIo = host != null && Boolean.getBoolean("rkern.network.ffmIocp") ? new CIOCP() : null;
+        nativePorts = nativeIo == null ? null : new AtomicInteger(owners.length);
+        listener = nativeIo == null ? ServerSocketChannel.open() : null;
+        CIOCP.Listener created = null;
         int startedOwners = 0;
         try {
-            listener.configureBlocking(false);
-            listener.bind(address, config.acceptBacklog());
-            localAddress = (InetSocketAddress) listener.getLocalAddress();
+            if (listener != null) {
+                listener.configureBlocking(false);
+                listener.bind(address, config.acceptBacklog());
+            }
             for (int i = 0; i < owners.length; i++) owners[i] = new Owner(i, host != null);
-            listener.register(owners[0].selector, SelectionKey.OP_ACCEPT);
+            if (listener != null) {
+                nativeListener = null;
+                localAddress = (InetSocketAddress) listener.getLocalAddress();
+                listener.register(owners[0].selector, SelectionKey.OP_ACCEPT);
+            } else {
+                created = nativeIo.listen(address, config.acceptBacklog(), owners[0].iocp);
+                nativeListener = created;
+                localAddress = created.address;
+                created.start();
+            }
             if (host == null) {
                 started = true;
                 for (Owner owner : owners) {
@@ -145,7 +162,13 @@ public final class CSelectorTransport implements AutoCloseable {
                     started = true;
                 }
             }
+            if (nativeIo != null)
+                LOG.log(System.Logger.Level.INFO, "Windows FFM IOCP active on {0} CIO owners", owners.length);
         } catch (IOException | RuntimeException | Error startupFailure) {
+            if (nativeIo != null) {
+                abortNativeStart(created, startupFailure);
+                throw startupFailure;
+            }
             for (int i = 0; i < owners.length; i++) {
                 if (owners[i] == null) continue;
                 Owner owner = owners[i];
@@ -161,6 +184,30 @@ public final class CSelectorTransport implements AutoCloseable {
         }
     }
 
+    private void abortNativeStart(CIOCP.Listener created, Throwable startupFailure) {
+        try {
+            if (created != null) {
+                created.close();
+                var port = owners[0].iocp;
+                long until = System.nanoTime() + CLOSE_TIMEOUT.toNanos();
+                while (port.hasPending()) {
+                    if (System.nanoTime() - until >= 0) throw new IOException("AcceptEx startup rollback timed out");
+                    port.poll(25);
+                    for (CIOCP.Operation op; (op = port.take()) != null;) created.accept(op);
+                }
+                created.release();
+            }
+            for (Owner owner : owners) {
+                if (owner != null) {
+                    owner.iocp.close();
+                    owner.finished = true;
+                    terminated.countDown();
+                }
+            }
+            nativeIo.close();
+        } catch (IOException | RuntimeException cleanup) { startupFailure.addSuppressed(cleanup); }
+    }
+
     public InetSocketAddress localAddress() { return localAddress; }
 
     public boolean isOwnerThread() {
@@ -169,7 +216,7 @@ public final class CSelectorTransport implements AutoCloseable {
         return false;
     }
 
-    public boolean isAcceptStopped() { return !listener.isOpen(); }
+    public boolean isAcceptStopped() { return listener != null ? !listener.isOpen() : !nativeListener.isOpen(); }
     public boolean isTerminated() { return terminated.getCount() == 0; }
     public Throwable shutdownFailure() { return failure.get(); }
 
@@ -182,8 +229,10 @@ public final class CSelectorTransport implements AutoCloseable {
 
     public void stopAccepting() throws IOException {
         accepting = false;
-        try { listener.close(); }
-        finally { owners[0].selector.wakeup(); }
+        try {
+            if (listener != null) listener.close();
+            else nativeListener.close();
+        } finally { owners[0].wakeup(); }
     }
 
     public void requestStop() {
@@ -225,6 +274,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private final Owner owner;
         private final SocketChannel channel;
         private final SelectionKey key;
+        private final CIOCP.Peer nativePeer;
         private final InetSocketAddress remoteAddress;
         private RawEndpoint rawEndpoint;
         // Only the Selector owner can touch an armed operation. Callers retain their leases.
@@ -248,6 +298,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private Runnable deadlineAction;
         private int closeRequest; // guarded by the owner mailbox monitor
         private CloseReason drainReason;
+        private CloseReason nativeCloseReason;
         private Connection previous;
         private Connection next;
 
@@ -256,6 +307,15 @@ public final class CSelectorTransport implements AutoCloseable {
             this.channel = channel;
             remoteAddress = (InetSocketAddress) channel.getRemoteAddress();
             key = channel.register(owner.selector, 0, this);
+            nativePeer = null;
+        }
+
+        private Connection(Owner owner, CIOCP.Accepted accepted) throws IOException {
+            this.owner = owner;
+            channel = null;
+            key = null;
+            remoteAddress = accepted.address();
+            nativePeer = owner.iocp.attach(accepted, this, config.socketSendBytes());
         }
 
         public InetSocketAddress remoteAddress() { return remoteAddress; }
@@ -484,6 +544,15 @@ public final class CSelectorTransport implements AutoCloseable {
             readyOps = 0;
             if (closed) return;
             try {
+                if (nativePeer != null) {
+                    if (canRead() && readTarget != null && !nativePeer.read.busy) nativePeer.read(readTarget);
+                    if (!writeBlocked && hasRawWrite()) {
+                        nativePeer.write(singleWrite, gather, writeOffset, writeCount);
+                        recordWrite(0);
+                    }
+                    finishTurn();
+                    return;
+                }
                 if ((operations & SelectionKey.OP_WRITE) != 0) writeBlocked = false;
                 if (canRead() && (operations & SelectionKey.OP_READ) != 0 && readRawReady() < 0)
                     beginDrain(CloseReason.REMOTE_EOF);
@@ -492,6 +561,51 @@ public final class CSelectorTransport implements AutoCloseable {
             } catch (IOException | RuntimeException e) {
                 terminate(CloseReason.IO_ERROR);
             }
+        }
+
+        private void nativeComplete(CIOCP.Operation op) {
+            if (closed) {
+                if (nativePeer.idle()) releaseNativePeer();
+                return;
+            }
+            if (op.status != 0 || op.bytes < 0 || op.bytes > op.requested) {
+                terminate(CloseReason.IO_ERROR);
+                return;
+            }
+            try {
+                if (op.kind == CIOCP.Kind.READ) {
+                    if (op.bytes == 0) {
+                        completeRead(-1);
+                        beginDrain(CloseReason.REMOTE_EOF);
+                    } else {
+                        readTarget.position(readTarget.position() + op.bytes);
+                        completeRead(op.bytes);
+                    }
+                } else {
+                    if (op.bytes == 0) {
+                        terminate(CloseReason.IO_ERROR);
+                        return;
+                    }
+                    writeBlocked = false;
+                    if (singleWrite != null) singleWrite.position(singleWrite.position() + op.bytes);
+                    else {
+                        int remaining = op.bytes;
+                        for (int i = writeOffset; i < writeOffset + writeCount && remaining != 0; i++) {
+                            final ByteBuffer buffer = gather[i];
+                            int used = Math.min(buffer.remaining(), remaining);
+                            buffer.position(buffer.position() + used);
+                            remaining -= used;
+                        }
+                        if (remaining != 0) throw new IllegalStateException("IOCP WRITE exceeds the gather buffers");
+                    }
+                    if (drainReason != null) {
+                        drainBytes += op.bytes;
+                        if (!hasWriteRemaining()) completeWrite(drainBytes);
+                    } else completeWrite(op.bytes);
+                    if (!closed) recordWrite(op.bytes);
+                }
+                finishTurn();
+            } catch (RuntimeException failure) { terminate(CloseReason.IO_ERROR); }
         }
 
         private void finishTurn() {
@@ -527,6 +641,10 @@ public final class CSelectorTransport implements AutoCloseable {
         private boolean canRead() { return !closed && drainReason == null && !inputPaused; }
 
         private void updateInterest() {
+            if (nativePeer != null) {
+                if (canRead() && readTarget != null && !nativePeer.read.busy) owner.schedule(this);
+                return;
+            }
             int interests = canRead() && readTarget != null ? SelectionKey.OP_READ : 0;
             if (writeBlocked) interests |= SelectionKey.OP_WRITE;
             if (key.interestOps() != interests) key.interestOps(interests);
@@ -560,21 +678,37 @@ public final class CSelectorTransport implements AutoCloseable {
                 owner.deadlineDepth = owner.deadlines.size();
                 deadlineAction = null;
             }
+            if (nativePeer != null) {
+                nativeCloseReason = reason;
+                try { nativePeer.closeSocket(reason == drainReason); }
+                catch (IOException closeError) { owner.fail(closeError); }
+                if (nativePeer.idle()) releaseNativePeer();
+                return;
+            }
             key.cancel();
             try { channel.close(); }
             catch (IOException closeError) { failure.compareAndSet(null, closeError); }
-            finally {
+            finally { notifyTerminated(reason); }
+        }
+
+        private void releaseNativePeer() {
+            nativePeer.release();
+            owner.nativeConnections.remove(this);
+            notifyTerminated(nativeCloseReason);
+        }
+
+        private void notifyTerminated(CloseReason reason) {
+            try {
                 try {
-                    try { cancelRawIo(); }
-                    finally {
-                        owner.admitted.decrementAndGet();
-                        try { handler.onClosed(this, reason); }
-                        catch (RuntimeException error) { owner.reportCallbackFailure("terminal notification", error); }
-                    }
-                } catch (RuntimeException | Error invariantFailure) {
-                    owner.fail(invariantFailure);
-                    throw invariantFailure;
+                    cancelRawIo();
+                } finally {
+                    owner.admitted.decrementAndGet();
+                    try { handler.onClosed(this, reason); }
+                    catch (RuntimeException error) { owner.reportCallbackFailure("terminal notification", error); }
                 }
+            } catch (RuntimeException | Error invariantFailure) {
+                owner.fail(invariantFailure);
+                throw invariantFailure;
             }
         }
     }
@@ -667,6 +801,8 @@ public final class CSelectorTransport implements AutoCloseable {
         private boolean scopedPollCollected;
         private boolean scopedNetworkProgress;
         private final Selector selector;
+        private final CIOCP.Port iocp;
+        private final HashSet<Connection> nativeConnections;
         private final AtomicInteger admitted = new AtomicInteger();
         // Targets are a Connection with a command or a SocketChannel awaiting registration.
         // Slots are published in one monitor transaction and cleared before running callbacks.
@@ -691,7 +827,9 @@ public final class CSelectorTransport implements AutoCloseable {
             this.index = index;
             this.hosted = hosted;
             if (!hosted) thread = Thread.ofPlatform().name("jproring-selector-" + index).unstarted(this);
-            selector = Selector.open();
+            selector = nativeIo == null ? Selector.open() : null;
+            iocp = nativeIo == null ? null : nativeIo.openPort();
+            nativeConnections = iocp == null ? null : new HashSet<>();
         }
 
         private void requireOwner() {
@@ -710,7 +848,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 if (++mailboxTail == mailbox.length) mailboxTail = 0;
                 ++mailboxSize;
             }
-            if (wake) selector.wakeup();
+            if (wake) wakeup();
             return true;
         }
 
@@ -730,7 +868,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 }
                 connection.closeRequest = request;
             }
-            if (wake) selector.wakeup();
+            if (wake) wakeup();
         }
 
         private void drainCloses() {
@@ -763,6 +901,9 @@ public final class CSelectorTransport implements AutoCloseable {
             if (target instanceof Connection connection) {
                 if (cancel || connection.closed) connection.cancelCommand(command);
                 else connection.runCommand(command);
+            } else if (target instanceof CIOCP.Accepted accepted) {
+                if (cancel) dropNative(accepted);
+                else registerNative(accepted);
             } else {
                 SocketChannel channel = (SocketChannel) target;
                 if (cancel) dropChannel(channel);
@@ -777,7 +918,7 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private void requestStop() {
             synchronized (mailbox) { stopping = true; }
-            selector.wakeup();
+            wakeup();
         }
 
         @Override
@@ -835,7 +976,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 if (!stopping) {
                     // A waiter or the preceding tail probe already collected
                     // readiness for at most this one turn, even on an empty poll.
-                    if (!scoped || !scopedPollCollected) selector.selectNow(collector);
+                    if (!scoped || !scopedPollCollected) selectNow();
                     if (scoped) scopedPollCollected = false;
                     boolean networkProgress = work();
                     if (scoped) scopedNetworkProgress = networkProgress;
@@ -847,7 +988,8 @@ public final class CSelectorTransport implements AutoCloseable {
         private boolean hasImmediateWork() {
             requireOwner();
             if (!started || finished) return false;
-            if (stopping || first != null || acceptReady || hasMailboxWork()) return true;
+            if (stopping || first != null || acceptReady || hasMailboxWork()
+                    || iocp != null && iocp.hasCompletions()) return true;
             final long now = System.nanoTime();
             return (!deadlines.isEmpty() && now - deadlines.peek().scheduledDeadline >= 0)
                     || (!stalled.isEmpty() && now - stalled.peek().stallDeadline >= 0);
@@ -859,7 +1001,7 @@ public final class CSelectorTransport implements AutoCloseable {
             if (!started || finished || scopedActivity == null || !scopedNetworkProgress) return false;
             scopedNetworkProgress = false;
             try {
-                selector.selectNow(collector);
+                selectNow();
                 scopedPollCollected = true;
             } catch (Throwable unexpected) { fail(unexpected); }
             if (stopping) finish();
@@ -895,7 +1037,10 @@ public final class CSelectorTransport implements AutoCloseable {
             if (!scoped && stopping) finish();
         }
 
-        @Override public void wakeup() { selector.wakeup(); }
+        @Override public void wakeup() {
+            if (iocp != null) iocp.wakeup();
+            else selector.wakeup();
+        }
         @Override public boolean active() { return !finished; }
 
         @Override
@@ -969,6 +1114,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 acceptReady = false;
                 if (accepting && !stopping) networkProgress = accept();
             }
+            if (iocp != null) networkProgress |= drainNative(false);
             if (first != null) {
                 long readyDeadline = System.nanoTime() + OWNER_PHASE_NANOS;
                 for (int i = 0; i < READY_BUDGET && !stopping && first != null; i++) {
@@ -983,8 +1129,9 @@ public final class CSelectorTransport implements AutoCloseable {
         }
 
         private void select(long maxWaitMillis) throws IOException {
-            if (maxWaitMillis == 0 || first != null || acceptReady || hasMailboxWork()) {
-                selector.selectNow(collector);
+            if (maxWaitMillis == 0 || first != null || acceptReady || hasMailboxWork()
+                    || iocp != null && iocp.hasCompletions()) {
+                selectNow();
                 return;
             }
             long waitMillis = maxWaitMillis;
@@ -994,14 +1141,20 @@ public final class CSelectorTransport implements AutoCloseable {
                     deadline = deadlines.peek().scheduledDeadline;
                 long delay = deadline - System.nanoTime();
                 if (delay <= 0) {
-                    selector.selectNow(collector);
+                    selectNow();
                     return;
                 }
                 long deadlineMillis = 1 + (delay - 1) / 1_000_000;
                 if (waitMillis < 0 || deadlineMillis < waitMillis) waitMillis = deadlineMillis;
             }
-            if (waitMillis < 0) selector.select(collector);
+            if (iocp != null) iocp.poll(waitMillis < 0 ? 1000 : (int) Math.min(1000, waitMillis));
+            else if (waitMillis < 0) selector.select(collector);
             else selector.select(collector, waitMillis);
+        }
+
+        private void selectNow() throws IOException {
+            if (iocp != null) iocp.poll(0);
+            else selector.selectNow(collector);
         }
 
         private void collect(SelectionKey key) {
@@ -1087,21 +1240,87 @@ public final class CSelectorTransport implements AutoCloseable {
             finally { admitted.decrementAndGet(); }
         }
 
+        private void registerNative(CIOCP.Accepted accepted) {
+            Connection connection = null;
+            try {
+                connection = new Connection(this, accepted);
+                nativeConnections.add(connection);
+                handler.onOpen(connection);
+            } catch (IOException | RuntimeException error) {
+                if (connection == null) dropNative(accepted);
+                else connection.terminate(CloseReason.HANDLER_ERROR);
+            } catch (Error error) {
+                if (connection == null) dropNative(accepted);
+                throw error;
+            }
+        }
+
+        private void dropNative(CIOCP.Accepted accepted) {
+            try { iocp.discard(accepted); }
+            catch (IOException error) { fail(error); }
+            finally { admitted.decrementAndGet(); }
+        }
+
+        private boolean drainNative(boolean shutdown) throws IOException {
+            boolean progress = false;
+            for (CIOCP.Operation op; (op = iocp.take()) != null;) {
+                progress = true;
+                if (op.kind == CIOCP.Kind.ACCEPT) {
+                    var accepted = nativeListener.accept(op);
+                    if (accepted == null) continue;
+                    Owner owner = shutdown || !accepting ? null : reserveOwner();
+                    if (owner == null) {
+                        iocp.discard(accepted);
+                    } else if (owner == this) {
+                        registerNative(accepted);
+                    } else if (!owner.offer(accepted, null)) {
+                        owner.admitted.decrementAndGet();
+                        iocp.discard(accepted);
+                    }
+                } else {
+                    ((Connection) op.target).nativeComplete(op);
+                }
+            }
+            return progress;
+        }
+
+        private void cleanupNative() throws IOException {
+            if (index == 0) nativeListener.close();
+            // closeSocket initiates cancellation; retain all operation memory and game leases until dequeue.
+            for (Connection connection : List.copyOf(nativeConnections))
+                connection.terminate(CloseReason.SHUTDOWN);
+            final long until = System.nanoTime() + CLOSE_TIMEOUT.toNanos();
+            while (iocp.hasPending()) {
+                if (System.nanoTime() - until >= 0) throw new IOException("IOCP cancellations did not drain");
+                iocp.poll(25);
+                drainNative(true);
+            }
+            if (!nativeConnections.isEmpty()) throw new IOException("IOCP connections did not retire");
+            if (index == 0) nativeListener.release();
+            iocp.close();
+            if (nativePorts.decrementAndGet() == 0) nativeIo.close();
+        }
+
         private void cleanup() {
             synchronized (mailbox) { closing.clear(); }
             for (;;) {
                 try { if (!processCommand(true)) break; }
                 catch (Throwable error) { failure.compareAndSet(null, error); }
             }
-            for (SelectionKey key : selector.keys()) {
-                if (key.attachment() instanceof Connection connection) {
-                    try { connection.terminate(CloseReason.SHUTDOWN); }
-                    catch (Throwable error) { failure.compareAndSet(null, error); }
+            if (iocp != null) {
+                try { cleanupNative(); }
+                catch (IOException error) { failure.compareAndSet(null, error); }
+            } else {
+                for (SelectionKey key : selector.keys()) {
+                    if (key.attachment() instanceof Connection connection) {
+                        try { connection.terminate(CloseReason.SHUTDOWN); }
+                        catch (Throwable error) { failure.compareAndSet(null, error); }
+                    }
                 }
+                try (Selector closingSelector = selector) {
+                    if (index == 0) listener.close();
+                } catch (IOException e) { failure.compareAndSet(null, e); }
             }
-            try (Selector closingSelector = selector) {
-                if (index == 0) listener.close();
-            } catch (IOException e) { failure.compareAndSet(null, e); }
             stats = new OwnerStats(admitted.get(), pendingCommands());
         }
     }
