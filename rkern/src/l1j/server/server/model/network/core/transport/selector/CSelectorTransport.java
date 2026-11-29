@@ -94,6 +94,7 @@ public final class CSelectorTransport implements AutoCloseable {
     private static final int COMMAND_BUDGET = 64;
     private static final int READY_BUDGET = 256;
     private static final long OWNER_PHASE_NANOS = 500_000;
+    private static final boolean COALESCE_TURN_WRITE = Boolean.getBoolean("rkern.bench.selectorCoalesceTurnWrite");
     private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(5);
     private static final System.Logger LOG = System.getLogger(CSelectorTransport.class.getName());
 
@@ -432,7 +433,8 @@ public final class CSelectorTransport implements AutoCloseable {
             writeCompletion = completion;
             if (CSelectorStageProbe.ENABLED && nativePeer == null)
                 writeArmedSample = CSelectorStageProbe.startSample();
-            if (!writeBlocked) owner.schedule(this);
+            // The running turn will flush this descriptor or requeue its remainder.
+            if (!writeBlocked && (!COALESCE_TURN_WRITE || owner.activeTurn != this)) owner.schedule(this);
             return true;
         }
 
@@ -841,6 +843,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private boolean acceptReady;
         private Connection first;
         private Connection last;
+        private Connection activeTurn;
         private volatile int deadlineDepth;
         private volatile int stalledDepth;
         private long lastCallbackLog;
@@ -1154,12 +1157,25 @@ public final class CSelectorTransport implements AutoCloseable {
                 for (int i = 0; i < READY_BUDGET && !stopping && first != null; i++) {
                     Connection connection = first;
                     unlink(connection);
-                    connection.turn();
+                    runConnectionTurn(connection);
                     networkProgress = true;
                     if ((i & 7) == 7 && System.nanoTime() - readyDeadline >= 0) break;
                 }
             }
             return networkProgress;
+        }
+
+        private void runConnectionTurn(Connection connection) {
+            if (!COALESCE_TURN_WRITE || iocp != null) {
+                connection.turn();
+                return;
+            }
+            activeTurn = connection;
+            try {
+                connection.turn();
+            } finally {
+                activeTurn = null;
+            }
         }
 
         private void select(long maxWaitMillis) throws IOException {

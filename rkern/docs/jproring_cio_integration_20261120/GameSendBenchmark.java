@@ -34,7 +34,7 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 
-/** Lockstep benchmark client and actual DLL-free game listener in separate JVMs. */
+/** Encrypted benchmark clients and actual game listener in separate JVMs. */
 public final class GameSendBenchmark {
     private static final int REQUEST = Opcodes.C_ALIVE & 255;
     private static final int RESPONSE = 0x45;
@@ -42,6 +42,9 @@ public final class GameSendBenchmark {
     public static void main(String[] args) throws Exception {
         if (args[0].equals("server")) serve(Integer.parseInt(args[1]), Integer.parseInt(args[2]),
                 Integer.parseInt(args[3]), args[4]);
+        else if (args[0].equals("client-rate")) driveRate(Integer.parseInt(args[1]), Integer.parseInt(args[2]),
+                Integer.parseInt(args[3]), Integer.parseInt(args[4]), Integer.parseInt(args[5]),
+                Integer.parseInt(args[6]), Integer.parseInt(args[7]), Integer.parseInt(args[8]), Integer.parseInt(args[9]));
         else drive(Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3]),
                 Integer.parseInt(args[4]), Integer.parseInt(args[5]), Integer.parseInt(args[6]),
                 Integer.parseInt(args[7]), Integer.parseInt(args[8]));
@@ -322,6 +325,236 @@ public final class GameSendBenchmark {
                 executor.shutdownNow();
             }
         }
+    }
+
+    private static void driveRate(int port, int clients, int window, int payload, int warmupMs,
+            int measureMs, int active, int rate, int burst) throws Exception {
+        final int drainMs = 2_000;
+        if (clients <= 0 || active <= 0 || active > clients || window < 1 || window > 512
+                || payload < 5 || payload > 65533 || rate <= 0 || rate > 1_000_000
+                || warmupMs < 0 || measureMs <= 0 || (long) warmupMs + measureMs > 300_000) throw new IllegalArgumentException("invalid rate test settings");
+        if (burst < 1 || burst > window || rate % burst != 0) throw new IllegalArgumentException("fixed burst");
+        final int slotsPerSecond = rate / burst;
+        final long firstMeasured = ((long) warmupMs * slotsPerSecond + 999) / 1000;
+        final long totalSlots = ((long) (warmupMs + measureMs) * slotsPerSecond + 999) / 1000;
+        final long offered = (totalSlots - firstMeasured) * burst;
+        if (offered == 0) throw new IllegalArgumentException("no scheduled measurement requests");
+        var ready = new CountDownLatch(clients);
+        var go = new CountDownLatch(1);
+        var releaseSockets = new CountDownLatch(1);
+        var input = new BufferedReader(new InputStreamReader(System.in));
+        var opening = new Semaphore(Math.min(64, clients));
+        var startAt = new AtomicLong();
+        long warmupNs = TimeUnit.MILLISECONDS.toNanos(warmupMs);
+        long measureNs = TimeUnit.MILLISECONDS.toNanos(measureMs);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var jobs = new ArrayList<Future<RateSamples>>(clients);
+            for (int index = 0; index < clients; index++) {
+                final int lane = index;
+                jobs.add(executor.submit(() -> {
+                    try (var socket = new Socket()) {
+                        final DataInputStream in;
+                        opening.acquire();
+                        try {
+                            socket.setTcpNoDelay(true);
+                            socket.setSoTimeout(15_000);
+                            socket.connect(new InetSocketAddress("127.0.0.1", port), 5_000);
+                            in = new DataInputStream(socket.getInputStream());
+                            if (!Arrays.equals(read(in), Opcodes.S_KEYBYTES)) throw new AssertionError("initial key");
+                        } finally { opening.release(); }
+                        ready.countDown();
+                        if (lane >= active) {
+                            releaseSockets.await();
+                            return null;
+                        }
+                        go.await();
+                        long start = startAt.get();
+                        long end = start + warmupNs + measureNs;
+                        var samples = driveRatePeer(socket, in, window, payload, lane, active, slotsPerSecond, burst, start,
+                                firstMeasured, totalSlots, end, end + TimeUnit.MILLISECONDS.toNanos(drainMs));
+                        releaseSockets.await();
+                        return samples;
+                    }
+                }));
+            }
+            try {
+                if (!ready.await(35, TimeUnit.SECONDS)) {
+                    for (var job : jobs) if (job.isDone()) job.get();
+                    throw new AssertionError("client connect timeout, missing initial keys=" + ready.getCount());
+                }
+                System.out.println("READY");
+                if (!"".equals(input.readLine()))
+                    throw new AssertionError("expected start");
+                long start = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(20);
+                startAt.set(start);
+                go.countDown();
+                waitUntil(start + warmupNs);
+                System.out.println("MEASURE");
+                waitUntil(start + warmupNs + measureNs);
+                System.out.println("END");
+                if (!"".equals(input.readLine())) throw new AssertionError("expected measurement acknowledgement");
+                releaseSockets.countDown();
+                long attempted = 0, windowMisses = 0, failures = 0, onTime = 0;
+                var latencies = new long[0];
+                var rtts = new long[0];
+                int count = 0, progressed = 0;
+                for (int i = 0; i < active; i++) {
+                    RateSamples peer = jobs.get(i).get(drainMs + 3_000L, TimeUnit.MILLISECONDS);
+                    attempted += peer.attempted;
+                    windowMisses += peer.windowMisses;
+                    failures += peer.failures;
+                    onTime += peer.onTime;
+                    if (count + peer.count > latencies.length) {
+                        int capacity = Math.max(count + peer.count, Math.max(64, latencies.length * 2));
+                        latencies = Arrays.copyOf(latencies, capacity);
+                        rtts = Arrays.copyOf(rtts, capacity);
+                    }
+                    System.arraycopy(peer.latencies, 0, latencies, count, peer.count);
+                    System.arraycopy(peer.rtts, 0, rtts, count, peer.count);
+                    if (peer.count != 0) progressed++;
+                    count += peer.count;
+                }
+                Arrays.sort(latencies, 0, count);
+                Arrays.sort(rtts, 0, count);
+                long scheduleMisses = offered - attempted - windowMisses;
+                long incomplete = attempted - count;
+                if (scheduleMisses < 0 || incomplete < 0 || count < onTime)
+                    throw new AssertionError("incorrect fixed-rate accounting");
+                double p50 = ratePercentile(latencies, count, 500), p95 = ratePercentile(latencies, count, 950);
+                double p99 = ratePercentile(latencies, count, 990), p999 = ratePercentile(latencies, count, 999);
+                double withinWindowRps = onTime * 1e9 / measureNs;
+                System.out.printf(Locale.ROOT, "RATE_RESULT offered=%d attempted=%d completed=%d received_by_end=%d "
+                        + "received_during_drain=%d missed_window=%d missed_schedule=%d incomplete=%d io_errors=%d "
+                        + "timely_rps=%.2f scheduled_p50_us=%.3f scheduled_p95_us=%.3f scheduled_p99_us=%.3f "
+                        + "scheduled_p999_us=%.3f active=%d responded=%d%n", offered, attempted, count, onTime, count - onTime,
+                        windowMisses, scheduleMisses, incomplete, failures, withinWindowRps, p50, p95, p99, p999, active, progressed);
+                System.out.printf(Locale.ROOT, "RESULT %d %.2f %.3f %.3f %.3f %.3f%n", onTime, withinWindowRps,
+                        ratePercentile(rtts, count, 500), ratePercentile(rtts, count, 950),
+                        ratePercentile(rtts, count, 990), ratePercentile(rtts, count, 999));
+            } finally {
+                releaseSockets.countDown();
+                go.countDown();
+                executor.shutdownNow();
+            }
+        }
+    }
+
+    private static double ratePercentile(long[] latencies, int count, int rank) {
+        return count == 0 ? Double.NaN : latencies[(int) ((count * (long) rank + 999) / 1000) - 1] / 1000.0;
+    }
+
+    private static final class RateSamples {
+        // The semaphore handoff publishes deadlines; only the writer touches sequence allocation.
+        final Semaphore writable;
+        final Semaphore readable = new Semaphore(0);
+        final long[] deadlines;
+        final long[] sends;
+        final boolean[] measured;
+        long[] latencies = new long[32];
+        long[] rtts = new long[32];
+        volatile int issued;
+        volatile boolean done;
+        int attempted, windowMisses, sendFailures, receiveFailures, onTime, count;
+        int failures;
+
+        RateSamples(int window) {
+            writable = new Semaphore(window);
+            deadlines = new long[window];
+            sends = new long[window];
+            measured = new boolean[window];
+        }
+
+        void record(long latency, long rtt, boolean withinWindow) {
+            if (count == latencies.length) {
+                latencies = Arrays.copyOf(latencies, count * 2);
+                rtts = Arrays.copyOf(rtts, count * 2);
+            }
+            rtts[count] = rtt;
+            latencies[count++] = latency;
+            if (withinWindow) onTime++;
+        }
+    }
+
+    private static RateSamples driveRatePeer(Socket socket, DataInputStream in, int window, int payload,
+            int lane, int active, int rate, int burst, long start, long firstMeasured, long totalSlots, long end, long drainEnd)
+            throws Exception {
+        var peer = new RateSamples(window);
+        var out = socket.getOutputStream();
+        var writer = Thread.ofVirtual().start(() -> {
+            var codec = new SelectorTransportTest.ScalarClient(Opcodes.getSeed());
+            byte[] request = new byte[5];
+            int frame = request.length + 6;
+            byte[] batch = new byte[burst * frame];
+            for (int i = 0; i < burst; i++) {
+                batch[i * frame] = (byte) frame;
+                batch[i * frame + 1] = (byte) (frame >>> 8);
+            }
+            try {
+                for (long slot = lane; slot < totalSlots; slot += active) {
+                    long deadline = start + slot * TimeUnit.SECONDS.toNanos(1) / rate;
+                    waitUntil(deadline);
+                    if (System.nanoTime() >= end) break;
+                    boolean measured = slot >= firstMeasured;
+                    if (!peer.writable.tryAcquire(burst)) {
+                        if (measured) peer.windowMisses += burst;
+                        continue;
+                    }
+                    final int previous = peer.issued;
+                    for (int i = 0; i < burst; i++) {
+                        int sequence = previous + i;
+                        int index = sequence % window;
+                        body(request, REQUEST, sequence);
+                        byte[] encrypted = codec.toServer(request);
+                        System.arraycopy(encrypted, 0, batch, i * frame + 2, encrypted.length);
+                        peer.deadlines[index] = deadline;
+                        peer.measured[index] = measured;
+                    }
+                    if (measured) peer.attempted += burst;
+                    long sent = System.nanoTime();
+                    for (int i = 0; i < burst; i++) peer.sends[(previous + i) % window] = sent;
+                    peer.issued = previous + burst;
+                    peer.readable.release(burst);
+                    out.write(batch);
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (java.io.IOException failure) {
+                peer.sendFailures++;
+            } finally {
+                peer.done = true;
+                peer.readable.release();
+            }
+        });
+        try {
+            var codec = new SelectorTransportTest.ScalarClient(Opcodes.getSeed());
+            var expected = new byte[payload];
+            for (int sequence = 0; ; sequence++) {
+                long left = drainEnd - System.nanoTime();
+                if (left <= 0 || !peer.readable.tryAcquire(left, TimeUnit.NANOSECONDS)) break;
+                if (peer.done && sequence >= peer.issued) break;
+                socket.setSoTimeout((int) Math.max(1, (drainEnd - System.nanoTime()) / 1_000_000L));
+                body(expected, RESPONSE, sequence);
+                byte[] response = read(in);
+                long received = System.nanoTime();
+                if (!Arrays.equals(response, codec.fromServer(expected))) throw new AssertionError("wire mismatch at sequence " + sequence);
+                int index = sequence % window;
+                if (peer.measured[index] && received <= drainEnd)
+                    peer.record(received - peer.deadlines[index], received - peer.sends[index], received <= end);
+                peer.writable.release();
+            }
+        } catch (java.net.SocketTimeoutException drained) {
+            // Outstanding requests are retained in the incomplete count.
+        } catch (java.io.IOException failure) {
+            peer.receiveFailures++;
+        } finally {
+            if (!peer.done) {
+                writer.interrupt();
+                socket.close();
+            }
+            writer.join();
+        }
+        peer.failures = peer.sendFailures + peer.receiveFailures;
+        return peer;
     }
 
     private static void waitUntil(long end) throws InterruptedException {
