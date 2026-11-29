@@ -71,3 +71,47 @@ C: B의 현대화 후보. B를 정확히 동작시키고 실측한 뒤에만 추
 ## 6. 채택 조건
 
 정합성 오류/누수/중복 처리/owner race가 하나라도 재현되면 운영 반영 중단. 동일 기준의 5,000 혼합 CPU 및 전체 RTT p99, 처리량과 1,024 포화 처리량에서 지속적인 이득을 우선 요구한다. 15µs/응답, READ 대기 p99 100µs 및 전체 RTT p99 1ms는 도전 목표이며 결과가 아니다. RECV 대기를 SEND 대기로 옮기거나 worker/CPU 예산 증가로 이긴 것을 채택 근거로 쓰지 않는다. 차이가 작거나 부하별 퇴행이 확인되면 기존 고정 Selector를 유지한다. 결과는 원시 CSV/JSON과 commit, 명령, 환경을 저장한 단일 보고서로 제출한다.
+
+
+## 7. D — POSIX Proactor식 Dispatcher 발전형의 Java 21 적응
+
+### 7.1. 원본 근거와 성능 자료
+
+- [2005-11-25 논문](https://www.artima.com/articles/comparing-two-high-performance-io-design-patterns)의 결론은 Linux Java가 C++에 상당히 근접했다는 것이다. C++ 추월을 입증했다는 뜻은 아니다. [2005-12-16 저자 답변](https://www.artima.com/forums/flat.jsp?forum=226&start=0&thread=138097)에 따르면 해당 그래프는 J5Proactor 이전 버전이며 개선판은 멀티 CPU에서 더 빠르다고 설명했다. 개선판의 절대 수치와 C++ 추월 여부는 미확인이다.
+- [JProactor 공개 배포 목록](https://sourceforge.net/projects/jproactor/files/)에서 1.0.3 이후 별도의 Java 발전판은 확인하지 못했다. 원본 ZIP/세부 소스의 미검증 상태는 1절과 같다.
+- [New Proactor implementation for POSIX](https://docs.huihoo.com/ace_tao/proactor.html) §4.1~4.4, §5~7: 리더 대기 중에도 follower가 게시된 완료를 처리한다. 공통 완료 큐 우선 소비, follower 우선 통지, follower가 없을 때 leader 깨우기, callback을 공유 mutex 밖에서 실행하는 정책을 설명한다. 완료 결과의 재사용과 intrusive queue도 설명한다. §6.2의 타이머 스레드 제거는 TODO이며 구현 확인 사실이 아니다.
+- D는 C++ 문서의 아이디어를 Java 21에 독립적으로 적응한 후보이다. J5Proactor보다 나중에 출시된 Java 버전이나 C++을 추월한 실측 구현이라고 부르지 않는다.
+
+### 7.2. 후보 D1 — 유휴 follower의 유용한 작업 처리
+
+B 또는 C 중 검증된 빠른 기준을 사용한다. 기존 worker만 사용한다. 별도 poller, 타이머 스레드, 게임 전달 큐 추가 금지. 기존 bounded mailbox 및 재사용 가능한 작업 상태의 소유권을 명확히 유지한다.
+
+    Worker 0: LEADER -> Selector 대기
+    Worker 1: FOLLOWER -> 기존 게시 작업 확인
+      작업 있음: HANDLER -> 안전한 완료 처리 -> 다시 역할 선택
+      작업 없음: 다음 LEADER 선출 대기
+    Leader: ready 소켓 실행권 확보 -> leadership 반환
+      -> 직접 read/write -> 기존 completion callback
+      -> 다시 역할 선택
+
+- follower가 처리할 수 있는 작업은 기존 소유권 정책에 맞는 완료/제어 작업으로 제한한다. affinity가 필요한 캐릭터 타이머, DB ACK, 월드 변경은 해당 논리 owner의 배타 실행권을 확보해야 한다. 단순 ThreadLocal 위조로 우회하지 않는다. 안전한 작업 분리가 증명되지 않으면 transport-only 실험으로 제한한다.
+- 게시 시 공유 상태를 publish한 뒤 idle follower를 우선 깨운다. follower가 없고 leader가 대기 중이면 selector.wakeup(); 모두 실행 중이면 돌아오는 worker가 재검사하도록 한다. 작업이 selector interest/registration 등 리더 전용이면 follower 유무와 별개로 리더를 깨워야 한다.
+- follower 선출/대기/통지와 queue publish 사이의 lost-wakeup 방지 프로토콜을 명시한다. 대기자 등록 후 재확인, shutdown wake-all, 중복 깨우기 계측. leader 선출과 connection 실행권은 독립된 상태이다.
+- 실제 I/O, 사용자 callback, 장시간 작업은 dispatcher lock 밖에서 수행한다. 기존 FIFO/rolling cipher/partial write/backpressure/lease 수명/close 의미 보존. 실행 중 동일 소켓의 readiness는 원자적으로 병합하고 release-recheck한다.
+
+### 7.3. 후보 D2 — 제한된 ready/completion 배치
+
+D1이 안전하고 유효할 때만 별도 비교한다. 원본의 공통 완료 큐 아이디어를 참고하되 Selector readiness와 실제 I/O completion을 동일시하지 않는다. 리더는 준비 소켓을 기존 재사용 ready storage에 기록하고 leadership을 반환한다. 다음 worker는 준비된 소켓을 배타적으로 claim하여 실제 I/O와 기존 callback을 직접 수행한다. 별도 완료 작업 재전달이 기본 경로에 추가되면 안 된다.
+
+- readiness와 게시 완료의 종류/순서/소유권을 구분한다. 기존 작업 저장 구조를 재사용할 수 없으면 실험 전용 bounded 구조의 비용을 별도 기록하고 운영 적용 전에 검토한다.
+- batch 1/4/8/16을 한 변수씩 비교한다. queue 처리량이 높더라도 커널 폴링과 만료 타이머가 굶지 않도록 작업 budget과 시간 상한을 둔다. 읽기 우선 때문에 송신이 밀리거나 느린 소켓이 다른 연결을 막지 않는지 검증한다.
+- 모든 worker가 handler일 때 별도 poller를 추가하지 않는다. 첫 복귀 worker의 선출 및 즉시 진행을 검증한다.
+- 기존 CIO timing wheel은 그대로 유지한다. follower의 timer 담당은 안전한 소유권과 기존 tick/cancel 보존을 입증한 후에만 별도 실험한다.
+
+### 7.4. 비교와 채택
+
+A(고정 Selector), B(원형 Leader/Follower), C(현대화), D1(follower 작업/통지 최적화), D2(제한된 배치)를 같은 worker/CPU/프로토콜/부하로 비교한다. B/C/D는 구현 경로가 실제로 다른지 코드 및 계측으로 입증한다. 먼저 정합성 회귀를 통과시킨 뒤 5절의 Windows TCP 벤치마크를 수행한다. 각 후보의 결과를 별도로 기록하고 한 번에 합쳐 채택하지 않는다.
+
+추가 측정: leader handoff/응답, wakeup/응답, follower 유휴율, 게시 완료 지연, ready 큐 체류 p99, lock hold/contended time, poll 공백, worker별 READ/WRITE 동시성, timer 지연. 응답당 CPU, 전체 RTT p99, 처리량, allocation 및 RSS를 기존 표와 함께 표시한다. 과거 고정 IOCP/공유 IOCP 측정값을 새 회차의 A/B 분모로 사용하지 않는다. 실측에서 우세하고 수명·순서·소유권 검증이 통과한 후보만 채택한다.
+
+이번 추가는 설계 지시서이며 후보 코드 수정, 컴파일, 벤치마크 실행은 하지 않았다.
