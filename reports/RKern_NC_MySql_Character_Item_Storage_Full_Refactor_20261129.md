@@ -64,6 +64,21 @@ git grep -nE 'MySqlCharacterStorage|MySqlCharactersItemStorage|CharacterStorage|
 git grep -nE 'saveIfReady\(|saveInventoryIfReady\(|storeNewCharacter\(|restoreCharacter\(|flushCharacter\(|registerLoadedCharacterSession\('
 ```
 
+### 3.1. 게임 객체와 CacheD 동명 클래스 구분 (필수)
+
+| NC 소속 및 클래스 | RKern 현재 대응 객체 |
+|---|---|
+| L2Server `CItem` (게임 내 아이템 객체) | `L1ItemInstance` |
+| L2Server `User` (게임 내 캐릭터 객체) | `L1PcInstance` |
+| CacheD `CItem` (아이템 영속성) | 기존 `storage.cached.CItem` |
+| CacheD `CUser` (캐릭터 영속성) | 기존 `storage.cached.CUser` |
+| CacheD `CWareHouse` (아이템 소유권·저장 관리) | 기존 `storage.cached.CWareHouse` |
+| CacheD `CAccount` (계정 관리) | 기존 `storage.cached.CAccount` |
+
+- NC는 게임 서버와 CacheD의 동일 명칭 객체를 별도 책임으로 운영한다. `L1ItemInstance`를 CacheD의 `CItem`에 합치거나 `L1PcInstance`를 CacheD의 `CUser`에 합치지 말 것.
+- `MySqlCharactersItemStorage`의 저장 책임은 게임 객체가 아닌 기존 **CacheD CItem**에 통합한다. 캐릭터도 같은 원칙으로 기존 CacheD CUser를 재사용한다.
+- 이미 존재하는 CItem/CUser/CWareHouse/CAccount를 재생성하거나 새 동명 클래스로 중복 구현하지 말 것. 게임 객체의 전역 명칭 변경은 이번 영속성 작업 범위가 아니다. 불변 snapshot으로만 게임 상태를 CacheD에 전달하고 추가 게임 객체를 복제하지 않는다.
+
 ## 4. NC 그대로 복사 금지 (필수 수정/보존 사항)
 
 1. **성공 ACK 오류**: NC 복원본 CSocket::SaveCharacter는 user->Save()의 bool 결과를 무시한 뒤 success=1을 보낸다. RKern은 admission, SQL COMMIT, owner replay 완료를 구분한다. 실패/unknown outcome을 성공 처리하지 말 것. 기존 saveIfReady의 true는 수락/동일 상태 의미이지 SQL COMMIT 확인이 아니다. 호출 계약 명문화.
