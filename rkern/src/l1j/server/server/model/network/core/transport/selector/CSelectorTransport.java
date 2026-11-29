@@ -1266,7 +1266,10 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private boolean drainNative(boolean shutdown) throws IOException {
             boolean progress = false;
-            for (CIOCP.Operation op; (op = iocp.take()) != null;) {
+            // Other pollers can replenish this queue while we run callbacks.
+            for (int index = 0; index < CIOCP.MAX_BATCH; index++) {
+                CIOCP.Operation op = iocp.take();
+                if (op == null) break;
                 progress = true;
                 if (op.kind == CIOCP.Kind.ACCEPT) {
                     var accepted = nativeListener.accept(op);

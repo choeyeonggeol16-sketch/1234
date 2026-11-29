@@ -31,7 +31,8 @@ final class CIOCP implements AutoCloseable {
     private static final int AF_INET = 2, WSA_IO_PENDING = 997, WAIT_TIMEOUT = 258;
     private static final int SOL_SOCKET = 0xffff, SO_UPDATE_ACCEPT_CONTEXT = 0x700b;
     private static final int ADDRESS_LENGTH = 32, ACCEPT_DEPTH = 8;
-    private static final int ENTRY_LENGTH = 32, OVERLAPPED_LENGTH = 32, MAX_BATCH = 32;
+    private static final int ENTRY_LENGTH = 32, OVERLAPPED_LENGTH = 32;
+    static final int MAX_BATCH = 32;
     private static final int WSA_BUF_LENGTH = 16, GATHER_LIMIT = 8;
     private static final long INVALID_SOCKET = -1;
     private static final System.Logger LOG = System.getLogger(CIOCP.class.getName());

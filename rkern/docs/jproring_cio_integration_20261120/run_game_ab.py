@@ -150,7 +150,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, shared_i
     base = ['java', '--enable-preview', '-Xms128m', '-Xmx512m', '-XX:ActiveProcessorCount=2', '-cp', cp]
     server_name = f'{load}-{trial}-{mode}'
     server_flags = [f'-Drkern.network.javaDirectPacketCommit={str(commit).lower()}',
-                    f'-Drkern.network.javaDirectByteAppend={str(append).lower()}']
+                    f'-Drkern.network.javaDirectByteAppend={str(append).lower()}',
+                    '-Drkern.network.sharedPacketWorkers=false']
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
     if shared_iocp:
