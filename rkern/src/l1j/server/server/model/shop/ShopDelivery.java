@@ -1,7 +1,7 @@
 package l1j.server.server.model.shop;
 
 import l1j.server.Config;
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.shared.GameRandom;
@@ -13,7 +13,7 @@ final class ShopDelivery {
     static L1ItemInstance create(int npcId, ShopPolicy policy, L1ShopBuyOrder order) {
         int id = order.getItem().getItemId();
         if (ShopPolicy.isRace(npcId)) {
-            var ticket = BugRaceController.getInstance().find_ticket_info(id);
+            var ticket = CBugRace.getInstance().find_ticket_info(id);
             if (ticket != null) id = ticket.converter_itemid;
         }
         L1Item template = CObjectDB.GetItem(id);

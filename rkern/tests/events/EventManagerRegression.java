@@ -14,6 +14,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.action.listener.ActionListenerLoader;
+import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.CWorldWork;
 
@@ -21,9 +22,22 @@ public final class EventManagerRegression {
     public static void main(String[] args) throws Exception {
         verifyWindows();
         verifyFieldOpeningIdentity();
+        verifyTimerReload();
         if (args.length > 0) verifyDatabaseReload(args[0]);
         verifyDispatch();
         System.out.println("PASS event windows, generation cancellation, dispatch isolation, and shutdown");
+    }
+
+    private static void verifyTimerReload() {
+        final Runnable action = () -> {};
+        final var old = new CEventTimer("periodic", CEvent.Type.ET_ANNOUNCE, 100, 1_000, action);
+        check(old.Init(1_000) == 1_100L && old.DoTickAction(1_100) == 2_100L, "first periodic deadline");
+        final var same = new CEventTimer("periodic", CEvent.Type.ET_ANNOUNCE, 100, 1_000, action);
+        same.Reload(old);
+        check(same.Init(1_500) == 2_100L, "same definition keeps the next due");
+        final var changed = new CEventTimer("periodic", CEvent.Type.ET_ANNOUNCE, 100, 2_000, action);
+        changed.Reload(old);
+        check(changed.Init(1_500) == 1_600L, "changed interval starts a fresh cycle");
     }
 
     private static void verifyWindows() {
@@ -154,6 +168,18 @@ public final class EventManagerRegression {
                     "failed publication preserves the original event and its due callback");
             check(fired.await(5, TimeUnit.SECONDS) && initAttempts.get() == 2,
                     "independent events fire while a failed event retries initialization");
+            final var recovered = new CountDownLatch(1);
+            manager.Reload(new CEventTimer("discarded", CEvent.Type.ET_WORLD, 500, 0, recovered::countDown));
+            final var registry = CEventManager.class.getDeclaredField("events");
+            registry.setAccessible(true);
+            final Object registration = ((java.util.Map<?, ?>) registry.get(manager)).get("discarded");
+            final var timerField = registration.getClass().getDeclaredField("timer");
+            timerField.setAccessible(true);
+            final var discard = CServerTimer.class.getDeclaredMethod("discard");
+            discard.setAccessible(true);
+            discard.invoke(timerField.get(registration));
+            manager.RetryTimers();
+            check(recovered.await(3, TimeUnit.SECONDS), "discarded admitted timer is rearmed at the retained due");
             Thread.sleep(350);
             check(unexpected.get() == 0, "replacement and disable fence the old callbacks");
             manager.Stop();

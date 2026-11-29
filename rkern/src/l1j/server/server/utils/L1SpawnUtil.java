@@ -9,6 +9,7 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
 import l1j.server.server.model.Instance.L1MerchantInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
@@ -51,7 +52,10 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
 
-			CWorld.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return null;
+            }
 			
 			if (npcId == 181164) { //기르타스 큰화염
 			    SC_WorldPutObject.broadcastNpc(npc);
@@ -160,7 +164,10 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
 
-			CWorld.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return;
+            }
 			
 			if (npcId == 181164) { //기르타스 큰화염
 			    SC_WorldPutObject.broadcastNpc(npc);
@@ -196,7 +203,10 @@ public class L1SpawnUtil {
 			npc.setHomeY(pc.getY());
 			npc.setHeading(pc.getHeading());
 
-			CWorld.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return;
+            }
 			
 			
 
@@ -408,7 +418,10 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(heading);
 
-			CWorld.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return null;
+            }
 
 			if (0 < timeMinToDelete) {
 				npc.startTimedDelete(timeMinToDelete);  

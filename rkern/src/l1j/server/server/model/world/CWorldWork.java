@@ -4,6 +4,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
 import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.task.COwnedWork;
 
 /** World-wide work such as rebuilds, multi-actor settlement and blocking administrative work. */
@@ -19,6 +20,11 @@ public final class CWorldWork {
 
     public static CServerTimer schedule(Runnable action, long delayMs) {
         return WORK.schedule(action, delayMs);
+    }
+
+    public static CServerTimer schedule(Runnable action, long delayMs, Runnable onDiscard) {
+        return CServerTimer.onceOnShard(WORK, Math.max(0, CIOThreadCallback.currentShardIndex()),
+                action, delayMs, onDiscard);
     }
 
     public static CServerTimer scheduleRequired(Runnable action, long delayMs) {

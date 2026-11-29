@@ -25,7 +25,7 @@ import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
 import l1j.server.server.task.COwnedWork;
 import l1j.server.server.model.CClanBlessing;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.AccessoryEnchantInformationTable;
@@ -247,7 +247,7 @@ public class GameServer {
 		Getback.loadGetBack();
 		L1TreasureBox.load();
 		L1HealingPotion.load();
-		DominanceDataLoader.getInstance();
+		DominanceDataLoader.Initialize();
 		RaceTable.getInstance();
 		ResolventTable.getInstance();
 		FurnitureSpawnTable.getInstance();
@@ -602,8 +602,7 @@ public class GameServer {
 	        CInventoryExpiry.getInstance().stop();
 
 
-            final BugRaceController bugRace = BugRaceController.getInstance();
-            bugRace.stop();
+            final CBugRace bugRace = CBugRace.getInstance();
             while (!bugRace.awaitPersistence(30_000L)) {
                 System.err.println("[BugRace] Waiting for pending results to save");
             }

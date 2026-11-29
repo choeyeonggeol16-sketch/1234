@@ -14,7 +14,7 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 import java.util.List;
 
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -113,15 +113,10 @@ public final class SC_Board {
 			break;
 		case 999999: { // 버경게시판
 			mode = 2;
-			BugRaceController race = BugRaceController.getInstance();
-			if (race != null && race._littleBugBear != null) {
-				for (int i = 0; i < 5; i++) {
-					String bName = (race._littleBugBear[i] != null) ? race._littleBugBear[i].getName() : "";
-					String bCond = race._bugCondition != null ? race._bugCondition[i] : "";
-					String bRate = race._winRate != null ? Double.toString(race._winRate[i]) + "%" : "0.0%";
-					bugNodes.add(new BugRaceNode(bName, bCond, bRate));
-				}
-			}
+            for (CBugRace.LaneState lane : CBugRace.getInstance().GetLaneStates()) {
+                bugNodes.add(new BugRaceNode(lane.name() == null ? "" : lane.name(),
+                        lane.condition(), Double.toString(lane.winRate()) + "%"));
+            }
 			break;
 		}
 		case 500001: { // 전체랭킹

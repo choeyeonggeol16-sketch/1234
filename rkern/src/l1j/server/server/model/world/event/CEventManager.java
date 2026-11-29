@@ -45,6 +45,13 @@ public final class CEventManager {
                 .filter(event -> event.GetEventType() == type).toList();
     }
 
+    boolean IsFieldOpen(int mapId) {
+        for (Registration registration : events.values()) {
+            if (registration.event instanceof CFieldCycle field && field.IsOpenOn(mapId)) return true;
+        }
+        return false;
+    }
+
     public synchronized boolean SetEventEnable(String id, boolean enabled) {
         final Registration registration = events.get(id);
         if (registration == null || stopped) return false;
@@ -106,7 +113,8 @@ public final class CEventManager {
         if (stopped) return;
         stopped = true;
         running = false;
-        for (Registration registration : events.values()) registration.setEnabled(false);
+        CFieldReturn.Stop();
+        for (Registration registration : events.values()) registration.shutdown();
         events = Map.of();
         refused.clear();
     }
@@ -121,8 +129,9 @@ public final class CEventManager {
 
     /** The existing clock retries rejected wheel admission only while a slot needs it. */
     public void RetryTimers() {
-        if (!running || refused.isEmpty()) return;
+        if (!running) return;
         for (Registration registration : refused) registration.retry();
+        CFieldReturn.Retry();
     }
 
     private final class Registration {
@@ -133,7 +142,7 @@ public final class CEventManager {
         private boolean suspended;
         private boolean retired;
         private long deadline = CEvent.DONE;
-        private long generation;
+        private volatile long generation;
         private CServerTimer timer;
 
         Registration(String source, CEvent event) {
@@ -163,7 +172,7 @@ public final class CEventManager {
             else {
                 cancel();
                 initialized = false;
-                stopDomain();
+                stopDomain(false);
             }
         }
 
@@ -189,7 +198,20 @@ public final class CEventManager {
 
         synchronized void retire(Registration replacement) {
             retired = true;
-            if (!compatible(replacement)) stopDomain();
+            if (!compatible(replacement)) stopDomain(false);
+            else {
+                try {
+                    event.ReplacedBy(replacement.event);
+                } catch (RuntimeException | LinkageError failure) {
+                    LOG.log(Level.WARNING, "Event replacement cleanup failed: " + event.GetEventId(), failure);
+                }
+            }
+        }
+
+        synchronized void shutdown() {
+            enabled = false;
+            cancel();
+            stopDomain(true);
         }
 
         private boolean compatible(Registration replacement) {
@@ -203,7 +225,8 @@ public final class CEventManager {
         }
 
         synchronized void retry() {
-            if (!running || !enabled || suspended || retired || timer != null || !refused.remove(this)) return;
+            if (!refused.remove(this) || !running || !enabled || suspended || retired
+                    || (timer != null && !timer.isCancelled())) return;
             arm(deadline);
         }
 
@@ -212,7 +235,11 @@ public final class CEventManager {
             if (!running || !enabled || suspended || retired || event.IsAllDone(target)) return;
             final long token = ++generation;
             final long delay = Math.max(1L, target - event.now());
-            timer = CWorldWork.schedule(() -> TimerExpired(token), delay);
+            timer = CWorldWork.schedule(() -> TimerExpired(token), delay, () -> {
+                // The wheel can discard a previously admitted timer when a
+                // worker retry cannot get back onto the wheel.
+                if (running && generation == token) refused.add(this);
+            });
             if (timer == null) refused.add(this);
         }
 
@@ -243,9 +270,10 @@ public final class CEventManager {
             refused.remove(this);
         }
 
-        private void stopDomain() {
+        private void stopDomain(boolean shutdown) {
             try {
-                event.Stop();
+                if (shutdown) event.Stop();
+                else event.Deactivate();
             } catch (RuntimeException | LinkageError failure) {
                 LOG.log(Level.WARNING, "Event shutdown failed: " + event.GetEventId(), failure);
             }

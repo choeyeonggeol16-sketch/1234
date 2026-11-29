@@ -41,7 +41,12 @@ public final class CServerTimer implements CIOThreadCallback.WheelTask {
     }
 
     public static CServerTimer onceOnShard(COwnedWork service, int shard, Runnable action, long delayMs) {
-        return register(Objects.requireNonNull(service), Math.max(0, shard), action, delayMs, 0L, false, null);
+        return onceOnShard(service, shard, action, delayMs, null);
+    }
+
+    public static CServerTimer onceOnShard(COwnedWork service, int shard, Runnable action, long delayMs,
+            Runnable onDiscard) {
+        return register(Objects.requireNonNull(service), Math.max(0, shard), action, delayMs, 0L, false, onDiscard);
     }
 
     /** Runs a bounded, nonblocking signal on an existing CIO owner. */

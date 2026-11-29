@@ -75,13 +75,24 @@ public class TeleporterActionListener extends NpcActionListener{
         };
         if (amount > 0) {
             if (!TeleportItemPayment.chargeFieldEntry(pc, itemId, amount, request,
-                    () -> fieldCycle.Accepts(token), arrived)) return result_un_opened(pc);
+                    () -> acceptsFieldRoute(token, map.getId()), arrived)) return result_un_opened(pc);
         } else {
-            if (!fieldCycle.Accepts(token) || !pc.CompletePreparedTeleport(request))
+            if (!acceptsFieldRoute(token, map.getId()) || !pc.CompletePreparedTeleport(request))
                 return result_un_opened(pc);
             arrived.run();
         }
         return super.result_success(pc);
+    }
+
+    private boolean acceptsFieldRoute(Object token, int mapId) {
+        final var listener = l1j.server.server.model.character.action.listener.ActionListenerLoader
+                .getInstance().findListener(get_npc_id(), get_action_name());
+        return listener instanceof TeleporterActionListener route && route.fieldCycle != null
+                && route._teleport_map_id.length > 0 && route._teleport_map_id[0] == mapId
+                && route._teleport_x == _teleport_x && route._teleport_y == _teleport_y && route._range == _range
+                && route.get_need_item_id() == get_need_item_id()
+                && route.get_need_item_amount() == get_need_item_amount()
+                && route.fieldCycle.Accepts(token, mapId);
     }
 
 	protected TeleporterActionListener(){}

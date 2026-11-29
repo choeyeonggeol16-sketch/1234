@@ -119,7 +119,7 @@ public final class TeleportItemPayment {
                 });
                 tx.onFailure(() -> ItemTransactionActions.failureNotice(pc, "사냥터 입장 비용을 차감하지 못했습니다."));
                 tx.commitAfterInventoryRelease(() -> {
-                    if (pc.CompletePreparedTeleport(request)) {
+                    if (fieldOpen.getAsBoolean() && pc.CompletePreparedTeleport(request)) {
                         arrived.run();
                     } else {
                         refundFieldEntry(pc, itemId, count);

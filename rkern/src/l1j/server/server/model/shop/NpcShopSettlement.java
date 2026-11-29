@@ -7,7 +7,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -75,24 +75,32 @@ final class NpcShopSettlement {
                 return;
             }
             boolean submitted = false;
+            CBugRace.Sale sale = null;
             try {
-                if (reservation != null || clan != null) {
+                if (ShopPolicy.isRace(npcId)) {
+                    sale = reserveRaceTickets(orders);
+                    if (sale == null) {
+                        SC_SystemMessage.send(pc, "현재 레이스표를 구매할 수 없습니다.");
+                        return;
+                    }
+                }
+                final CBugRace.Sale raceSale = sale;
+                if (reservation != null || clan != null || raceSale != null) {
                     tx.onDurableCommit(() -> {
                         if (reservation != null) reservation.consume();
                         if (clan != null) clan.addWarPointCommitted(-price);
+                        if (raceSale != null) raceSale.Complete(true);
                     });
                     tx.onTerminalFailure(() -> {
+                        if (raceSale != null) raceSale.Complete(tx.isUncertainFailure());
                         if (tx.isUncertainFailure()) {
                             if (reservation != null) reservation.consume();
                             if (clan != null) clan.markWarPointUncertain();
                         } else if (reservation != null) reservation.release();
                     });
                 }
-                int[] ticketIds = ShopPolicy.isRace(npcId) ? new int[orders.orders().size()] : null;
-                int row = 0;
                 for (L1ShopBuyOrder order : orders.orders()) {
                     L1ItemInstance item = ShopDelivery.create(npcId, policy, order);
-                    if (ticketIds != null) ticketIds[row++] = item.getItemId();
                     if (tx.grant(item) == null) throw new IllegalStateException("Shop grant rejected");
                 }
                 if (mileage > 0) grant(tx, 131300, mileage);
@@ -106,7 +114,6 @@ final class NpcShopSettlement {
                         if (mileage > 0) SC_SystemMessage.send(pc, "\\fR[마일리지] 획득 : " + mileage + "개");
                         if (clan != null) SC_SurvivalCry.send(pc, 2);
                         if (policy == ShopPolicy.TAM) SC_ActionUI.send(pc, SC_ActionUI.TAM, pc.getAccount().getTamPoint());
-                        if (ticketIds != null) publishRaceTickets(orders, ticketIds);
                         if (afterCommitted != null) afterCommitted.run();
                     } catch (RuntimeException failure) {
                         LOG.log(Level.WARNING, "Committed NPC shop notification failed", failure);
@@ -114,7 +121,10 @@ final class NpcShopSettlement {
                 });
                 submitted = true;
             } finally {
-                if (!submitted && reservation != null) reservation.release();
+                if (!submitted) {
+                    if (reservation != null) reservation.release();
+                    if (sale != null) sale.Complete(false);
+                }
             }
         } catch (RuntimeException failure) {
             LOG.log(Level.FINE, "NPC purchase failed for shop " + npcId, failure);
@@ -168,10 +178,15 @@ final class NpcShopSettlement {
         return false;
     }
 
-    private static void publishRaceTickets(L1ShopBuyOrderList orders, int[] ticketIds) {
-        BugRaceController race = BugRaceController.getInstance();
-        for (int i = 0; i < ticketIds.length; i++)
-            race.on_buy_ticket(ticketIds[i], orders.orders().get(i).getCount());
+    private static CBugRace.Sale reserveRaceTickets(L1ShopBuyOrderList orders) {
+        final int[] skus = new int[orders.orders().size()];
+        final int[] quantities = new int[skus.length];
+        for (int i = 0; i < skus.length; i++) {
+            final L1ShopBuyOrder order = orders.orders().get(i);
+            skus[i] = order.getItem().getItemId();
+            quantities[i] = order.getCount();
+        }
+        return CBugRace.getInstance().ReserveSale(skus, quantities);
     }
 
     private static int mileage(int npcId, int price) {

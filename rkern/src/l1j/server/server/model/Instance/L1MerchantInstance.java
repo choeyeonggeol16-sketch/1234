@@ -12,7 +12,7 @@ import static l1j.server.server.model.character.skill.L1SkillId.HASTE;
 
 
 import l1j.server.Config;
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.datatables.TownTable;
@@ -1469,16 +1469,16 @@ public class L1MerchantInstance extends L1NpcInstance {
 					break;
 				}
 			 /* case 70035: case 70041: // 버경 상인 case 70042:
-			 * if(BugRaceController.getInstance().getBugState() == 1){ htmlid =
-			 * "maeno3"; }else if(BugRaceController.getInstance().getBugState()
+			 * if(CBugRace.getInstance().getBugState() == 1){ htmlid =
+			 * "maeno3"; }else if(CBugRace.getInstance().getBugState()
 			 * == 2){ htmlid = "maeno5"; }else{ htmlid = "pandora"; } break;
 			 */
 			case 70035:
 			case 70041:
 			case 70042:
-				if (BugRaceController.getInstance().getBugState() == 1) {
+				if (CBugRace.getInstance().getBugState() == 1) {
 					htmlid = "maeno3";
-				} else if (BugRaceController.getInstance().getBugState() == 2) {
+				} else if (CBugRace.getInstance().getBugState() == 2) {
 					htmlid = "maeno5";
 				}
 				break;

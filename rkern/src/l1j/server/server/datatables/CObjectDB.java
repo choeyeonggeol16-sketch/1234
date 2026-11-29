@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.Config;
@@ -86,6 +87,19 @@ public final class CObjectDB {
 
     private static final class Sets {
         private static volatile SetData current = new SetData();
+    }
+
+    private static final class RaceTickets {
+        private static final ConcurrentHashMap<Integer, L1RaceTicket> TEMPLATES = new ConcurrentHashMap<>();
+    }
+
+    public static void RegisterRaceTicket(L1RaceTicket ticket) {
+        if (RaceTickets.TEMPLATES.putIfAbsent(ticket.getItemId(), ticket) != null)
+            throw new IllegalStateException("Duplicate race ticket template " + ticket.getItemId());
+    }
+
+    public static void RemoveRaceTicket(int id) {
+        RaceTickets.TEMPLATES.remove(id);
     }
 
     public static ItemData LoadItem() {
@@ -296,7 +310,6 @@ public final class CObjectDB {
     	public final TIntObjectMap<L1Weapon> _weapons;
     	public final TIntObjectMap<L1Armor> _armors;
     	public final TIntObjectMap<List<L1Item>> _descCached;
-    	private final TIntObjectMap<L1RaceTicket> _race = new TIntObjectHashMap<L1RaceTicket>(64);
     	
     	private Map<String, List<L1Item>> _nameToItemsMap;
     	private Map<String, List<L1Item>> _nameWithoutSpaceToItemsMap;
@@ -569,11 +582,10 @@ public final class CObjectDB {
     	}
 
     	private void buildFastLookupTable() {
-    		_allTemplates = new TIntObjectHashMap<L1Item>(_etcitems.size() + _weapons.size() + _armors.size() + _race.size());
+            _allTemplates = new TIntObjectHashMap<L1Item>(_etcitems.size() + _weapons.size() + _armors.size());
     		_allTemplates.putAll(_etcitems);
     		_allTemplates.putAll(_weapons);
     		_allTemplates.putAll(_armors);
-    		_allTemplates.putAll(_race);
     		
     		_nameToItemsMap = new HashMap<>();
     		_nameWithoutSpaceToItemsMap = new HashMap<>();
@@ -591,9 +603,11 @@ public final class CObjectDB {
     		}
     	}
 
-    	public L1Item getTemplate(int id) {
-    		return _allTemplates.get(id);
-    	}
+        public L1Item getTemplate(int id) {
+            final L1Item item = _allTemplates.get(id);
+            if (item != null || id <= 8_000_000 || id >= 120_000_000) return item;
+            return RaceTickets.TEMPLATES.get(id);
+        }
 
     	public L1ItemInstance createItem(int itemId) {
     		return createItem(itemId, true);
@@ -616,15 +630,6 @@ public final class CObjectDB {
 
     	public L1ItemInstance createItem(String itemName) {
     		return createItem(getTemplate(findItemIdByName(itemName)));
-    	}
-
-    	public void AddTicket(L1RaceTicket race) {
-    		_race.put(race.getItemId(), race);
-    		_allTemplates.put(race.getItemId(), race);
-    	}
-
-    	public int GetIssuedTicket() {
-    		return _race.size();
     	}
 
     	public L1Item create_dogfight_ticket(L1Item item, int new_item_id, String name) {

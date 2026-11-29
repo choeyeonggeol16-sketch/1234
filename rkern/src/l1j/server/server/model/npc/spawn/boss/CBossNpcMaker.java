@@ -18,6 +18,7 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
@@ -274,7 +275,10 @@ public final class CBossNpcMaker {
             npc.setHomeX(npc.getX());
             npc.setHomeY(npc.getY());
             npc.setHeading(5);
-            CWorld.getInstance().storeAndEnterWorld(npc);
+            if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return null;
+            }
             if (lifetimeMs > 0) {
                 npc.startTimedDelete(lifetimeMs);
                 if (npc.npcDeleteDeadlineMs() == 0 && !npc.isDead() && !npc.isDestroyed())

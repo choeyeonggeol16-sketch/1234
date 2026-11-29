@@ -19,7 +19,7 @@
 
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.network.core.sc.packet.SC_Board;
 import l1j.server.server.model.network.core.sc.packet.SC_BoardRead;
 import l1j.server.server.model.network.core.sc.packet.SC_EnchantRanking;
@@ -43,11 +43,11 @@ public class L1BoardInstance extends L1NpcInstance {
 	@Override
 	public void onAction(L1PcInstance player) {
 		if (this.getNpcTemplate().get_npcId() == 999999) {// 버그베어 승률 게시판
-			if (BugRaceController.getInstance().getBugState() == 0) { // 표판매중
+			if (CBugRace.getInstance().getBugState() == 0) { // 표판매중
 				SC_Board.send(player, this);
-			} else if (BugRaceController.getInstance().getBugState() == 1) { // 경기중
+			} else if (CBugRace.getInstance().getBugState() == 1) { // 경기중
 				SC_SystemMessage.send(player, "경기 중에는 보실 수 없습니다.");
-			} else if (BugRaceController.getInstance().getBugState() == 2) { // 다음경기준비중
+			} else if (CBugRace.getInstance().getBugState() == 2) { // 다음경기준비중
 				SC_SystemMessage.send(player, "다음 경기를 준비 중 입니다.");
 			}
 		} else if (this.getNpcTemplate().get_npcId() == 45000178) {

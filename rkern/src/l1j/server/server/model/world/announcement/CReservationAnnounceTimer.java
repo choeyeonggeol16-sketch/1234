@@ -36,6 +36,7 @@ public final class CReservationAnnounceTimer extends CEvent {
         final ArrayList<Message> messages = new ArrayList<>();
         long next;
         int cursor;
+        boolean initialized;
 
         Group(int id, long interval) {
             this.id = id;
@@ -56,7 +57,7 @@ public final class CReservationAnnounceTimer extends CEvent {
     public static boolean Reload() {
         final var groups = new LinkedHashMap<Integer, Group>();
         try (var con = DatabaseFactory.getInstance().getConnection();
-                var query = con.prepareStatement("SELECT id, delay, message, type FROM tb_servermacro");
+                var query = con.prepareStatement("SELECT id, delay, message, type FROM tb_servermacro ORDER BY id, message");
                 var rows = query.executeQuery()) {
             while (rows.next()) {
                 final int id = rows.getInt("id");
@@ -73,9 +74,35 @@ public final class CReservationAnnounceTimer extends CEvent {
     }
 
     @Override protected long Init(long now) {
-        for (Group group : groups) group.next = now + group.interval;
+        for (Group group : groups) {
+            if (!group.initialized) {
+                group.initialized = true;
+                group.next = now + group.interval;
+            }
+        }
         Collections.sort(groups);
         return groups.getFirst().next;
+    }
+
+    @Override protected void Reload(CEvent previous) {
+        final CReservationAnnounceTimer old = (CReservationAnnounceTimer) previous;
+        final var byId = new LinkedHashMap<Integer, Group>();
+        for (Group group : old.groups) byId.put(group.id, group);
+        for (Group group : groups) {
+            final Group prior = byId.get(group.id);
+            if (prior != null && group.interval == prior.interval && group.messages.equals(prior.messages)) {
+                group.initialized = prior.initialized;
+                group.next = prior.next;
+                group.cursor = prior.cursor;
+            }
+        }
+    }
+
+    @Override protected void Stop() {
+        for (Group group : groups) {
+            group.initialized = false;
+            group.cursor = 0;
+        }
     }
 
     @Override protected long DoTickAction(long now) {

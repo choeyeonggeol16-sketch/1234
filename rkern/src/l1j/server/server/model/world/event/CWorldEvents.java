@@ -1,7 +1,7 @@
 package l1j.server.server.model.world.event;
 
 import l1j.server.Config;
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.model.rank.L1ClanRanking;
@@ -19,7 +19,8 @@ public final class CWorldEvents {
 
     public static void Load() {
         final var manager = CEventManager.getInstance();
-        BugRaceController.getInstance().start();
+        final CBugRace race = CBugRace.getInstance();
+        if (manager.GetEvent(race.GetEventId()) != race) manager.Reload(race);
         CShipController.Start();
         L1ClanRanking.getInstance().start();
         CReservationAnnounceTimer.Reload();

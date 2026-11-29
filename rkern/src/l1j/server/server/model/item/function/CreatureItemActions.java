@@ -4,7 +4,6 @@ import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.Controller.BugRaceController;
 import l1j.server.server.datatables.NpcSpawnTable;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;

@@ -1,4 +1,4 @@
-package l1j.server.server.Controller;
+package l1j.server.server.model.world.event.bugrace;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -129,13 +129,13 @@ public final class BugRacePersistenceRegression {
     }
 
     private static void verifyControllerSave() throws Exception {
-        final BugRaceController race = BugRaceController.getInstance();
+        final CBugRace race = CBugRace.getInstance();
         require(race._round == 14, "controller recovers last persisted round");
         final L1Racer imported = new L1Racer();
         imported.setWinCount(27);
         imported.setLoseCount(32);
         race.SaveAllRacer(imported, 7);
-        race.stop();
+        race.Stop();
         require(race.awaitPersistence(5_000L), "real CacheD accepts and drains controller save after stop");
         final L1Racer reloaded = new RaceTable().getTemplate(7);
         require(reloaded.getWinCount() == 27 && reloaded.getLoseCount() == 33, "public save and restart totals");

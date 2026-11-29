@@ -1,21 +1,19 @@
 package l1j.server.server.model.world.instance.dungeon.tower.bosscontroller;
 
 import l1j.server.server.model.world.instance.CInstanceEvents;
-import l1j.server.server.datatables.CObjectDB;
-import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Collection;
+import java.util.concurrent.Future;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.IdFactory;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public class DominanceFloorLv11 implements Runnable {
 
@@ -27,13 +25,9 @@ public class DominanceFloorLv11 implements Runnable {
 	private int _mapx;
 	private int _mapy;
 	private int _mapid;
-	private boolean _isment;
-	private String _ment;
-	private boolean _effectuse;
-	private int _effid;
 
-	private boolean _EVENT1 = false;
 	private boolean _END = false;
+    private boolean _EVENT1;
 
 	private int stage = 1;
 
@@ -45,20 +39,17 @@ public class DominanceFloorLv11 implements Runnable {
     private java.util.concurrent.Future<?> eventTask;
     private boolean eventRunning;
     private long eventGeneration;
+    private CReservationNPCSpawnTimer.Attempt attempt;
+    private final HashMap<Integer, L1NpcInstance> encounterNpcs = new HashMap<>();
 
 	private int Time = 3600;
 
-	public DominanceFloorLv11(int bossid, int x, int y, int mapid, boolean mentuse, String ment, boolean effectuse,
-			int effectid) {
-		_npcid = bossid;
-		_mapx = x;
-		_mapy = y;
-		_mapid = mapid;
-		_isment = mentuse;
-		_ment = ment;
-		_effectuse = effectuse;
-		_effid = effectid;
-	}
+    DominanceFloorLv11(int bossId, int x, int y, int mapId) {
+        _npcid = bossId;
+        _mapx = x;
+        _mapy = y;
+        _mapid = mapId;
+    }
 
 	public synchronized void setReady(boolean flag) {
         Running = flag;
@@ -112,13 +103,15 @@ public class DominanceFloorLv11 implements Runnable {
 						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27699"));
 						Thread.sleep(3000);
 						spawn(_mapx, _mapy, (short) _mapid, 0, 8500137, ActionCodes.ACTION_Appear);
-						L1Object effect = CWorld.getInstance().findNpc(8500137);
-						if (effect != null && effect instanceof L1NpcInstance && !(effect instanceof L1DollInstance)) {
+						L1Object effect = encounterNpcs.get(8500137);
+						if (effect != null && effect instanceof L1NpcInstance) {
 							L1NpcInstance npc = (L1NpcInstance) effect;
 							deleteNpc(npc);
 						}
 						Thread.sleep(10000);
-						spawn(_mapx, _mapy, (short) _mapid, 0, _npcid, ActionCodes.ACTION_Walk);
+                        final var boss = attempt.Publish(ActionCodes.ACTION_Walk);
+                        if (boss == null) return;
+                        encounterNpcs.put(_npcid, boss);
 						stage = 3;
 						break;
 					}
@@ -140,8 +133,10 @@ public class DominanceFloorLv11 implements Runnable {
 			} catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 Running = false;
-            } catch (Exception e) {
-				e.printStackTrace();
+            } catch (RuntimeException failure) {
+                if (!encounterNpcs.containsKey(_npcid)) throw failure;
+                java.util.logging.Logger.getLogger(getClass().getName()).log(
+                        java.util.logging.Level.WARNING, "Dominance floor event failed", failure);
 			} finally {
 				try {
 					Thread.sleep(1000);
@@ -159,29 +154,18 @@ public class DominanceFloorLv11 implements Runnable {
         }
 	}
 
-	public synchronized void Start() {
-        if (Running || eventRunning) return;
-        reset();
+    synchronized Future<?> Start(CReservationNPCSpawnTimer.Attempt attempt) {
+        if (Running || eventRunning) return eventTask;
+        this.attempt = attempt;
         Running = true;
         final long generation = ++eventGeneration;
-        try { eventTask = CInstanceEvents.schedule(() -> runEvent(generation), 5000); }
-        catch (RuntimeException failure) { Running = false; throw failure; }
-		if (!Config.STANDBY_SERVER) {
-			if (_isment) {
-				SC_SystemMessage.broadcast(_ment);
-				SC_PacketBox.broadcastGreen(_ment);
-			}
-
-			int effect = 0;
-			if (_effectuse) {
-				if (_effid > 0)
-					effect = _effid;
-				if(effect>0)l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenAllPlayableBestEffort(SC_DisplayEffect.nativeWriter(effect));
-//				if (effect > 0)
-//					effect.clear();
-			}
-		}
-	}
+        try {
+            return eventTask = CInstanceEvents.schedule(() -> runEvent(generation), 5_000L);
+        } catch (RuntimeException failure) {
+            Running = false;
+            throw failure;
+        }
+    }
 
 	private void TimeCheck() {
 		if (Time > 0) {
@@ -194,7 +178,7 @@ public class DominanceFloorLv11 implements Runnable {
 
 	private void Object_Check() {
 		L1NpcInstance mob = null;
-		for (L1Object object : CWorld.getInstance().getMapObjects(_mapid)) {
+		for (L1Object object : encounterNpcs.values()) {
 			if (object instanceof L1MonsterInstance) {
 				mob = (L1NpcInstance) object;
 				int npc = mob.getNpcTemplate().get_npcId();
@@ -222,28 +206,28 @@ public class DominanceFloorLv11 implements Runnable {
 			}
 		}
 		if (_event == true && _event2 == true) {
-			L1Object target = CWorld.getInstance().findNpc(8500301);
-			if (target != null && target instanceof L1NpcInstance && !(target instanceof L1DollInstance)) {
+			L1Object target = encounterNpcs.get(8500301);
+			if (target != null && target instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) target;
 				deleteNpc(npc);
 			}
-			L1Object passlock = CWorld.getInstance().findNpc(8500132);
-			if (passlock != null && passlock instanceof L1NpcInstance && !(passlock instanceof L1DollInstance)) {
+			L1Object passlock = encounterNpcs.get(8500132);
+			if (passlock != null && passlock instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock;
 				deleteNpc(npc);
 			}
-			L1Object passlock2 = CWorld.getInstance().findNpc(8500133);
-			if (passlock2 != null && passlock2 instanceof L1NpcInstance && !(passlock2 instanceof L1DollInstance)) {
+			L1Object passlock2 = encounterNpcs.get(8500133);
+			if (passlock2 != null && passlock2 instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock2;
 				deleteNpc(npc);
 			}
-			L1Object passlock3 = CWorld.getInstance().findNpc(8500134);
-			if (passlock3 != null && passlock3 instanceof L1NpcInstance && !(passlock3 instanceof L1DollInstance)) {
+			L1Object passlock3 = encounterNpcs.get(8500134);
+			if (passlock3 != null && passlock3 instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock3;
 				deleteNpc(npc);
 			}
-			L1Object passlock4 = CWorld.getInstance().findNpc(8500135);
-			if (passlock4 != null && passlock4 instanceof L1NpcInstance && !(passlock4 instanceof L1DollInstance)) {
+			L1Object passlock4 = encounterNpcs.get(8500135);
+			if (passlock4 != null && passlock4 instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock4;
 				deleteNpc(npc);
 			}
@@ -255,106 +239,23 @@ public class DominanceFloorLv11 implements Runnable {
 		}
 	}
 
-	private void reset() {
-		L1Object dominance = CWorld.getInstance().findNpc(8500301);
-		if (dominance != null && dominance instanceof L1NpcInstance && !(dominance instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) dominance;
-			deleteNpc(npc);
-		}
-		L1Object guarder = CWorld.getInstance().findNpc(8500130);
-		if (guarder != null && guarder instanceof L1NpcInstance && !(guarder instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) guarder;
-			deleteNpc(npc);
-		}
-		L1Object guarder2 = CWorld.getInstance().findNpc(8500131);
-		if (guarder2 != null && guarder2 instanceof L1NpcInstance && !(guarder2 instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) guarder2;
-			deleteNpc(npc);
-		}
-		L1Object passlock = CWorld.getInstance().findNpc(8500132);
-		if (passlock != null && passlock instanceof L1NpcInstance && !(passlock instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) passlock;
-			deleteNpc(npc);
-		}
-		L1Object passlock2 = CWorld.getInstance().findNpc(8500133);
-		if (passlock2 != null && passlock2 instanceof L1NpcInstance && !(passlock2 instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) passlock2;
-			deleteNpc(npc);
-		}
-		L1Object passlock3 = CWorld.getInstance().findNpc(8500134);
-		if (passlock3 != null && passlock3 instanceof L1NpcInstance && !(passlock3 instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) passlock3;
-			deleteNpc(npc);
-		}
-		L1Object passlock4 = CWorld.getInstance().findNpc(8500135);
-		if (passlock4 != null && passlock4 instanceof L1NpcInstance && !(passlock4 instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) passlock4;
-			deleteNpc(npc);
-		}
-		L1Object boss = CWorld.getInstance().findNpc(_npcid);
-		if (boss != null && boss instanceof L1NpcInstance && !(boss instanceof L1DollInstance)) {
-			L1NpcInstance npc = (L1NpcInstance) boss;
-			deleteNpc(npc);
-		}
-	}
+    private void reset() {
+        for (L1NpcInstance npc : List.copyOf(encounterNpcs.values())) deleteNpc(npc);
+    }
 
-	public ArrayList<L1PcInstance> PcCK() {
-		ArrayList<L1PcInstance> _pc = new ArrayList<L1PcInstance>();
-		for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
-			if (pc.getMapId() == _mapid)
-				_pc.add(pc);
-		}
-		return _pc;
-	}
+    private Collection<L1PcInstance> PcCK() {
+        return CWorld.getInstance().getVisiblePlayers(
+                l1j.server.server.model.map.L1WorldMap.getInstance().findMap(_mapid));
+    }
 
-	private static void spawn(int x, int y, short MapId, int Heading, int npcId, int actioncode) {
-		try {
-			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(MapId);
-			int tryCount = 0;
-			do {
-				tryCount++;
-				npc.setX(x);
-				npc.setY(y);
-				if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
-					break;
-				}
-				Thread.sleep(1);
-			} while (tryCount < 50);
-			if (tryCount >= 50) {
-				npc.getLocation().forward(Heading);
-			}
-			npc.setHomeX(npc.getX());
-			npc.setHomeY(npc.getY());
-			npc.setHeading(Heading);
-			if (npcId == 8500301 || npcId >= 8500132 && npcId <= 8500135) {
-				npc.setPassObject(false);
-			}
-			try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-			        SC_DoActionGFX.nativeWriter(npc.getId(), actioncode), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-			    for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayer(npc)) {
-			        npc.onPerceive(pc);
-			        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, pc);
-			    }
-			} catch (RuntimeException visualFailure) {
-                java.util.logging.Logger.getLogger(DominanceFloorLv11.class.getName()).log(
-                        java.util.logging.Level.WARNING, "NPC spawn/action visual send failed", visualFailure);
-            }
-
-			CWorld.getInstance().storeAndEnterWorld(npc);
-
-			npc.refreshLight();
-			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
-
-		} catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-	}
+    private void spawn(int x, int y, short mapId, int heading, int npcId, int action) {
+        if (!encounterNpcs.containsKey(npcId))
+            encounterNpcs.put(npcId, CDominanceSpawn.Publish(npcId, x, y, attempt.Terrain(), heading, action, false));
+    }
 
 	private void deleteNpc(L1NpcInstance npc) {
+        encounterNpcs.remove(npc.getNpcId(), npc);
+        if (CWorld.getInstance().findObject(npc.getId()) != npc) return;
 		if (npc.getNpcId() == 8500301) {
 			
 			try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(

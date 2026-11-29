@@ -40,6 +40,12 @@ public abstract class CEvent {
     /** Copy valid domain state into the replacement, leaving the published definition intact. */
     protected void Reload(CEvent previous) {}
 
+    /** Called after the replacement is published. */
+    protected void ReplacedBy(CEvent replacement) {}
+
+    /** Administrative disable or removal, while the world is still running. */
+    protected void Deactivate() { Stop(); }
+
     /** Release the event's own admission state. World shutdown drains actors separately. */
     protected void Stop() {}
 }

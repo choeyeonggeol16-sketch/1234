@@ -4,7 +4,7 @@ import java.util.List;
 
 import l1j.server.Config;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.L1Clan;
@@ -97,7 +97,7 @@ final class MerchantTransactions {
         }
         if (!dynamic && npcId == 7200002)
             SC_ActionUI.send(pc, SC_ActionUI.TAM, pc.getAccount().getTamPoint());
-        if (race && BugRaceController.getInstance().getBugState() != 0) return;
+        if (race && CBugRace.getInstance().getBugState() != 0) return;
         if (race && pc.서버다운중) {
             SC_SystemMessage.send(pc, "서버다운 진행중에는 구매가 불가능합니다.");
             return;

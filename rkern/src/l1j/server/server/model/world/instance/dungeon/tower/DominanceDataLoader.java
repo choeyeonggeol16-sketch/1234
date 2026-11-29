@@ -1,112 +1,89 @@
 package l1j.server.server.model.world.instance.dungeon.tower;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.StringTokenizer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.utils.SQLUtil;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CReservationNPCSpawnTimer;
 
-public class DominanceDataLoader {
+/** Loads a complete calendar snapshot before replacing any live reservation. */
+public final class DominanceDataLoader {
+    private static final Logger LOG = Logger.getLogger(DominanceDataLoader.class.getName());
+    private static volatile List<DominanceBoss> definitions = List.of();
 
-	public static DominanceDataLoader _instance;
+    private DominanceDataLoader() {}
 
-	public Map<Integer, DominanceBoss> _list = new HashMap<Integer, DominanceBoss>();
+    public static synchronized boolean Initialize() {
+        try {
+            definitions = readDefinitions();
+            return true;
+        } catch (SQLException | RuntimeException failure) {
+            LOG.log(Level.WARNING, "Could not initialize Dominance schedule", failure);
+            return false;
+        }
+    }
 
-	static private List<DominanceBoss> list;
+    public static synchronized boolean Reload() {
+        try {
+            final var loaded = readDefinitions();
+            return CReservationNPCSpawnTimer.ReloadSchedule(loaded, () -> definitions = loaded);
+        } catch (SQLException | RuntimeException failure) {
+            LOG.log(Level.WARNING, "Could not reload Dominance schedule", failure);
+            return false;
+        }
+    }
 
-	public static DominanceDataLoader getInstance() {
-		if (_instance == null) {
-			_instance = new DominanceDataLoader();
-		}
-		return _instance;
-	}
+    public static List<DominanceBoss> getList() { return definitions; }
 
-	public static void reload() {
-		DominanceDataLoader oldInstance = _instance;
-		_instance = new DominanceDataLoader();
-		oldInstance._list.clear();
-	}
+    public static boolean IsScheduledBoss(int npcId, int mapId) {
+        for (DominanceBoss boss : definitions) {
+            if (boss.getNpcId() == npcId && boss.getMapId() == mapId && boss.getBossTime() != null) return true;
+        }
+        return false;
+    }
 
-	private DominanceDataLoader() {
-		loadQuestMonster();
-	}
-
-	private void loadQuestMonster() {
-		if (list == null)
-			list = new ArrayList<DominanceBoss>();
-		synchronized (list) {
-			list.clear();
-			Connection con = null;
-			PreparedStatement pstm = null;
-			ResultSet rs = null;
-			try {
-				con = DatabaseFactory.getInstance().getConnection();
-				pstm = con.prepareStatement("SELECT * FROM tower_of_dominance");
-				rs = pstm.executeQuery();
-				while (rs.next()) {
-					DominanceBoss DT = new DominanceBoss();
-					String spawn_time = rs.getString("spawn_time");
-					DT.setBossNum(rs.getInt("boss_num"));
-					DT.setBossName(rs.getString("npc_name"));
-					DT.setNpcId(rs.getInt("npc_id"));
-					DT.setMapX(rs.getInt("map_x"));
-					DT.setMapY(rs.getInt("map_y"));
-					DT.setMapId(rs.getInt("map_id"));
-					DT.setMentuse(rs.getBoolean("ment_use"));
-					DT.setMent(rs.getString("ment"));
-					DT.setAllEffect(rs.getBoolean("send_effect_use"));
-					DT.setEffectNum(rs.getInt("effect_id"));
-
-					if (spawn_time.length() > 0) {
-						StringTokenizer stt = new StringTokenizer(spawn_time, ",");
-						int[][] time = new int[stt.countTokens()][2];
-						int idx = 0;
-						while (stt.hasMoreTokens()) {
-							String boss_time = stt.nextToken();
-							String boss_h = boss_time.substring(0, boss_time.indexOf(":"));
-							String boss_m = boss_time.substring(boss_h.length() + 1, boss_time.length());
-							time[idx][0] = Integer.valueOf(boss_h);
-							time[idx][1] = Integer.valueOf(boss_m);
-							idx += 1;
-						}
-						DT.setBossTime(time);
-					}
-
-					list.add(DT);
-				}
-			} catch (SQLException e) {
-				e.printStackTrace();
-			} finally {
-				SQLUtil.close(rs, pstm, con);
-			}
-		}
-	}
-
-	static public List<DominanceBoss> getList() {
-		synchronized (list) {
-			return new ArrayList<DominanceBoss>(list);
-		}
-	}
-	
-	static public int getSize() {
-		return list.size();
-	}
-
-	static public DominanceBoss find(int bossnum) {
-		synchronized (list) {
-			for (DominanceBoss b : list) {
-				if (b.getBossNum() == bossnum)
-					return b;
-			}
-			return null;
-		}
-	}
-
+    private static List<DominanceBoss> readDefinitions() throws SQLException {
+        final var result = new ArrayList<DominanceBoss>();
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var query = connection.prepareStatement("SELECT boss_num,npc_name,npc_id,map_x,map_y,map_id,"
+                        + "ment_use,ment,send_effect_use,effect_id,spawn_time FROM tower_of_dominance");
+                var rows = query.executeQuery()) {
+            while (rows.next()) {
+                final var boss = new DominanceBoss();
+                boss.setBossNum(rows.getInt("boss_num"));
+                boss.setBossName(rows.getString("npc_name"));
+                boss.setNpcId(rows.getInt("npc_id"));
+                boss.setMapX(rows.getInt("map_x"));
+                boss.setMapY(rows.getInt("map_y"));
+                boss.setMapId(rows.getInt("map_id"));
+                boss.setMentuse(rows.getBoolean("ment_use"));
+                boss.setMent(rows.getString("ment"));
+                boss.setAllEffect(rows.getBoolean("send_effect_use"));
+                boss.setEffectNum(rows.getInt("effect_id"));
+                final String rule = rows.getString("spawn_time");
+                if (rule != null && !rule.isBlank()) {
+                    final String[] entries = rule.split(",", -1);
+                    final int[][] schedule = new int[entries.length][2];
+                    for (int i = 0; i < entries.length; i++) {
+                        final String[] time = entries[i].strip().split(":", -1);
+                        if (time.length != 2) throw new IllegalArgumentException("Invalid Dominance time " + entries[i]);
+                        final int hour = Integer.parseInt(time[0].strip());
+                        final int minute = Integer.parseInt(time[1].strip());
+                        if (hour < 0 || hour > 23 || minute < 0 || minute > 59)
+                            throw new IllegalArgumentException("Invalid Dominance time " + entries[i]);
+                        schedule[i][0] = hour;
+                        schedule[i][1] = minute;
+                    }
+                    if (boss.getBossNum() < 1 || boss.getBossNum() > 11)
+                        throw new IllegalArgumentException("Invalid Dominance floor " + boss.getBossNum());
+                    boss.setBossTime(schedule);
+                }
+                result.add(boss);
+            }
+        }
+        return List.copyOf(result);
+    }
 }

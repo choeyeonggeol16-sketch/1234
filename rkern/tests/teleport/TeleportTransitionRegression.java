@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -184,6 +185,7 @@ public final class TeleportTransitionRegression {
         final var begin = now.minusMinutes(2).withNano(0);
         final var maps = new short[] {(short) fieldMap.getId()};
         final String name = "field-reload-regression";
+        final String adminField = "field-admin-regression";
         final var period = new TimePeriodInfo(127, begin.toLocalTime(), 600_000L, null, null);
         final var open = constructor.newInstance(name, maps, "field fixture", List.of(period));
         final var closed = constructor.newInstance(name, maps, "field fixture",
@@ -217,8 +219,81 @@ public final class TeleportTransitionRegression {
             wire.expect(map(home.getId()), "queued field return survives a hot reload of the closed field");
             check(player.getMap() == home && spectator.getMap() == home,
                     "field return completes and leaves the other map's player alone");
-        } finally { manager.ReloadAll(name, List.of(), () -> {}); }
-        System.out.println("PASS field close, pending owner callback, and closed configuration reload");
+            final var enabled = constructor.newInstance(adminField, maps, "field fixture", List.of(period));
+            check(manager.Reload(enabled), "install active field again");
+            await(enabled::IsOpen, "field opened before disable");
+            on(player, () -> check(player.TeleportImmediately(X + 17, Y + 17, fieldMap.getId(), false),
+                    "enter field before temporary return failure"));
+            wire.expect(map(fieldMap.getId()), "field arrival");
+            check(player.getMap() == fieldMap, "receiver is on scheduled field");
+            L1WorldMap.getInstance().removeMap(home.getId());
+            try {
+                check(manager.SetEventEnable(adminField, false) && !enabled.IsOpen(), "admin disable closes admission");
+                wire.absent(map(home.getId()), "missing destination prevents both return attempts");
+                check(player.getMap() == fieldMap, "failed returns remain pending");
+            } finally {
+                L1WorldMap.getInstance().addMap(home);
+            }
+            await(() -> {
+                manager.RetryTimers();
+                return player.getMap() == home;
+            }, "field return retries after both destinations recover");
+            wire.expect(map(home.getId()), "disabled field return publishes home map");
+
+            check(manager.SetEventEnable(adminField, true), "re-enable field for compatibility reload");
+            await(enabled::IsOpen, "re-enabled field accepts admission");
+            final L1Map removed = installMap(91);
+            final var both = constructor.newInstance(adminField, new short[] {(short) fieldMap.getId(), 91},
+                    "field fixture", List.of(period));
+            check(manager.Reload(both), "expand live field definition");
+            final Object retained = both.OpenToken();
+            check(retained != null && retained == enabled.OpenToken(), "valid opening retains its token");
+            on(player, () -> check(player.TeleportImmediately(X + 17, Y + 17, removed.getId(), false),
+                    "enter a secondary map that will be removed"));
+            wire.expect(map(removed.getId()), "secondary field map arrival");
+            final var narrowed = constructor.newInstance(adminField, maps, "field fixture", List.of(period));
+            check(manager.Reload(narrowed) && narrowed.OpenToken() == retained
+                    && !both.Accepts(retained, removed.getId()), "partial reload invalidates only the removed map");
+            wire.expect(map(home.getId()), "removed map returns resident while the retained map stays open");
+
+            latePaidFieldCase(player, wire, home, fieldMap, narrowed, manager, adminField);
+            check(manager.SetEventEnable(adminField, true), "reopen before deletion");
+            await(narrowed::IsOpen, "field reopens");
+            on(player, () -> check(player.TeleportImmediately(X + 17, Y + 17, fieldMap.getId(), false),
+                    "resident before event deletion"));
+            wire.expect(map(fieldMap.getId()), "resident enters the field before deletion");
+            check(manager.ReloadAll(adminField, List.of(), () -> {}), "delete running field event");
+            wire.expect(map(home.getId()), "deleted registration still returns its resident");
+        } finally {
+            manager.ReloadAll(adminField, List.of(), () -> {});
+            manager.ReloadAll(name, List.of(), () -> {});
+        }
+        System.out.println("PASS field return after close/reload, disable, failed move, map removal, late paid receipt and deletion");
+    }
+
+    private void latePaidFieldCase(L1PcInstance pc, Peer wire, L1Map home, L1Map fieldMap,
+            CFieldCycle event, CEventManager manager, String source) throws Exception {
+        final String balance = "SELECT SUM(count) FROM character_items WHERE item_id=" + ADENA
+                + " AND char_id=" + pc.getId();
+        final int before = queryCount(balance);
+        check(before > 0, "paid field fixture has a fare");
+        final Object token = event.OpenToken();
+        final var refundPrompt = new AtomicBoolean();
+        db.afterReceiptCommit.set(() -> refundPrompt.set(manager.SetEventEnable(source, false)));
+        on(pc, () -> {
+            final var request = pc.PreparePaidTeleport(X + 17, Y + 17, fieldMap.getId(), false);
+            check(request != null, "late paid move prepared");
+            check(TeleportItemPayment.chargeFieldEntry(pc, ADENA, 1, request,
+                    () -> event.Accepts(token, fieldMap.getId()),
+                    () -> { throw new AssertionError("closed paid field admitted a player"); }), "paid receipt submitted");
+        });
+        await(refundPrompt::get, "the receipt committed and the field closed");
+        await(() -> !pc.isItemTransferBusy(), "refund receipt and session continuation finish");
+        drainReceipts(pc);
+        check(refundPrompt.get() && pc.getMap() == home && !pc.isItemTransferBusy(),
+                "closure after debit commit prevents late arrival");
+        check(queryCount(balance) == before, "durable refund restores the fare");
+        wire.absent(map(fieldMap.getId()), "late debit does not publish the closed destination");
     }
 
     private void reconnectCase(CIOServer server, L1PcInstance previous, Peer player, L1Map home) throws Exception {
@@ -802,6 +877,7 @@ public final class TeleportTransitionRegression {
     private static final class ReceiptPool extends HikariDataSource {
         private final AtomicBoolean dropNextReceiptAck = new AtomicBoolean();
         private final AtomicInteger droppedReceiptAcks = new AtomicInteger();
+        private final AtomicReference<Runnable> afterReceiptCommit = new AtomicReference<>();
 
         ReceiptPool(HikariConfig config) { super(config); }
 
@@ -820,6 +896,10 @@ public final class TeleportTransitionRegression {
                                     && Boolean.TRUE.equals(args[0]);
                             try {
                                 final Object result = method.invoke(delegate, args);
+                                if (completing && receipt) {
+                                    final Runnable hook = afterReceiptCommit.getAndSet(null);
+                                    if (hook != null) hook.run();
+                                }
                                 if (completing && receipt && dropNextReceiptAck.compareAndSet(true, false)) {
                                     droppedReceiptAcks.incrementAndGet();
                                     throw new SQLException("Fixture lost durable travel receipt acknowledgement", "08S01");

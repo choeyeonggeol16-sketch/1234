@@ -1,4 +1,4 @@
-package l1j.server.server.Controller;
+package l1j.server.server.model.world.event.bugrace;
 
 import java.math.BigDecimal;
 import java.sql.Connection;

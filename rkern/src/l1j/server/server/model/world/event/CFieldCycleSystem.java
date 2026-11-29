@@ -44,7 +44,7 @@ public final class CFieldCycleSystem {
         if (cycle != null) {
             final Object token = cycle.OpenToken();
             final var request = pc.PreparePaidTeleport(x, y, map, pc.getAutoHunt());
-            if (request != null && cycle.Accepts(token) && pc.CompletePreparedTeleport(request))
+            if (request != null && cycle.Accepts(token, map) && pc.CompletePreparedTeleport(request))
                 cycle.OnArrival(pc, request.destination(), token);
         } else if (loader.isFieldOpen(npcId)) {
             pc.TeleportToLocation(x, y, map, pc.getHeading(), 169, true, pc.getAutoHunt());

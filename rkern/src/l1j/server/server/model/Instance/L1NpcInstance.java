@@ -27,6 +27,7 @@ import l1j.server.server.model.npc.ai.action.CSkillAction2;
 import l1j.server.server.model.npc.ai.TimerData;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.character.animation.EActionCodes;
@@ -2248,6 +2249,14 @@ public class L1NpcInstance extends L1Character {
         if (_destroyed || _corpseDeleteStarted || _deathProcessing) {
             return;
         }
+        if (isDead() && CDominanceSpawn.IsConfiguredBoss(this)) {
+            CDominanceSpawn.Resurrect(this, () -> resurrectNpc(hp));
+        } else {
+            resurrectNpc(hp);
+        }
+    }
+
+    private void resurrectNpc(int hp) {
         if ((_corpseTimerGeneration & 1) != 0) {
             ++_corpseTimerGeneration;
         }

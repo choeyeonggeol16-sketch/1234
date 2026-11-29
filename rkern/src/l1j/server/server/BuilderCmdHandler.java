@@ -31,7 +31,8 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightCommandExecutor;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
-import l1j.server.server.Controller.BugRaceController;
+import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.AlchemyProbabilityBox;
 import l1j.server.server.datatables.AccountSettlementTable;
@@ -161,7 +162,6 @@ import l1j.server.server.model.world.town.CResidenceSettlement;
 
 import l1j.server.server.model.network.core.sc.packet.SC_ShopSellList2;
 import l1j.server.server.storage.CacheD;
-import gnu.trove.map.TIntObjectMap;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PssConfig;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.combat.attack.KeylinkBalanceConfig;
@@ -217,7 +217,6 @@ import l1j.server.server.model.item.function.L1HealingPotion;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALCHEMY_DESIGN_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftLoader;
-import l1j.server.server.templates.L1RaceTicket;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.CParty;
 
@@ -1088,7 +1087,7 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
 			StringTokenizer tok = new StringTokenizer(s);
 			int num = Integer.parseInt(tok.nextToken());
 			int speed = Integer.parseInt(tok.nextToken());
-			BugRaceController.getInstance().setSpeed(num - 1, speed);
+			CBugRace.getInstance().setSpeed(num - 1, speed);
 			pc.sendPackets(String.format("레인 %d번의 속도를 %d로 변경하였습니다..", num, speed));
 		} catch (Exception e) {
 			pc.sendPackets("커멘드: 버경조작 [레인] [속도] 로 입력 바랍니다.");
@@ -1098,7 +1097,7 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
 	private void bug_race_check(L1PcInstance pc) {
 		try {
 			for (int i = 0; i < 5; ++i)
-				pc.sendPackets(String.format("레인 : %d, 속도 : %d", i + 1, BugRaceController.getInstance().getSpeed(i)));
+				pc.sendPackets(String.format("레인 : %d, 속도 : %d", i + 1, CBugRace.getInstance().getSpeed(i)));
 		} catch (Exception e) {
 			pc.sendPackets("커멘드: 버경확인 으로 입력 바랍니다.");
 		}
@@ -6157,7 +6156,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			 RaidCompensatorLoader.reload();
 			gm.sendPackets("tb_mjraid_compensators 테이블이 리로드 되었습니다.");	
 		 } else if(arg.equalsIgnoreCase("버경")){
-			BugRaceController.load_config();
+			CBugRace.load_config();
 			gm.sendPackets("bug_race.properties가 리로드 되었습니다.");	
 		} else if(arg.equalsIgnoreCase("커스시간")){
 			MonsterParalyzeDelay.reload();
@@ -6309,12 +6308,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                 System.err.println(message);
                 return;
             }
-			TIntObjectMap<L1Item> items = CObjectDB.LoadItem().getAllTemplates();
-			HashMap<Integer, L1RaceTicket> map = BugRaceController.getInstance().getAllTemplates();
-			for(L1RaceTicket t : map.values()){
-				if(t != null)
-					items.put(t.getItemId(), t);
-			}
 			DogFightTicketIdManager.getInstance().update_item_template();
 			gm.sendPackets("아이템 정보와 장비 기본 옵션을 리로드했습니다.");
 		} else if (arg.equalsIgnoreCase("상점")){
@@ -6406,6 +6399,11 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 //			} catch (Exception e) {
 //				e.printStackTrace();
 //			}
+		} else if (arg.equalsIgnoreCase("지배보스")) {
+			if (!CWorldWork.tryExecute(() -> {
+				boolean applied = DominanceDataLoader.Reload();
+				gm.sendPackets(applied ? "지배의 탑 보스 일정을 리로드했습니다." : "지배의 탑 보스 일정 리로드 실패.");
+			})) gm.sendPackets("지배의 탑 보스 일정 리로드 요청을 처리할 수 없습니다.");
 		} else if (arg.equalsIgnoreCase("보스스폰")) {
 			if (!CWorldWork.tryExecute(() -> {
 				boolean applied = CBossNpcMaker.reload();
