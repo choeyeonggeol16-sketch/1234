@@ -7,6 +7,7 @@ import os
 import platform
 from pathlib import Path
 from queue import Empty, Queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -141,7 +142,7 @@ def wait_for_end(client_output, server, server_output, writer, started, measure_
             raise RuntimeError(f'expected {clients} live sockets, sampled {sockets}')
 
 
-def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
+def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, shared_iocp=False):
     clients, window, owners, payload, kind = WORK[load]
     active = clients // 5 if load == 'mix5000' else clients
     pace_ms = 40 if load == 'mix5000' else 0
@@ -152,6 +153,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
                     f'-Drkern.network.javaDirectByteAppend={str(append).lower()}']
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
+    if shared_iocp:
+        server_flags.append('-Drkern.network.ffmIocpShared=true')
     if args.jfr:
         server_flags.append('-Xlog:jfr+startup=off')
         server_flags.append(f'-XX:StartFlightRecording=filename={logs / (server_name + ".jfr")},settings=profile,dumponexit=true')
@@ -216,8 +219,20 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
             print(server_name, server_output.expect('DRAINED '), flush=True)
             if server.wait(timeout=8) != 0:
                 raise RuntimeError('server shutdown failed')
-            if iocp and 'Windows FFM IOCP active' not in (logs / (server_name + '-server.log')).read_text(errors='replace'):
-                raise RuntimeError('the actual listener did not start on Windows FFM IOCP')
+            if iocp:
+                log = (logs / (server_name + '-server.log')).read_text(errors='replace')
+                port_mode = 'shared IOCP' if shared_iocp else 'IOCP'
+                if f'Windows FFM {port_mode} active' not in log:
+                    raise RuntimeError(f'the actual listener did not start on Windows FFM {port_mode}')
+                if shared_iocp:
+                    workers = [(int(index), int(dequeued), int(forwarded))
+                               for index, dequeued, forwarded in re.findall(
+                                   r'FFM shared IOCP worker (\d+) dequeued=(\d+) forwarded=(\d+)', log)]
+                    if (sorted(index for index, *_ in workers) != list(range(owners))
+                            or any(dequeued == 0 for _, dequeued, _ in workers)
+                            or not any(forwarded for _, _, forwarded in workers)):
+                        raise RuntimeError(f'expected both IOCP workers and cross-owner completions, saw {workers}')
+                    print(server_name, 'SHARED workers (index, dequeued, forwarded)', sorted(workers), flush=True)
             cpu, allocation, committed, appended, rejects, *writes = (second - first for first, second in zip(before, after))
             samples = int(metrics[0])
             return [load, trial, mode, clients, active, pace_ms, window, owners, payload, kind, *metrics,
@@ -243,7 +258,11 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline-root', type=Path, help='compile a second checkout for paired comparisons')
-    parser.add_argument('--compare-iocp', action='store_true', help='run the current classes on Selector and FFM IOCP')
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument('--compare-iocp', action='store_true',
+                            help='run the current classes on Selector and shard-local FFM IOCP')
+    comparison.add_argument('--compare-iocp-shared', action='store_true',
+                            help='run the current classes on Selector and a shared FFM IOCP port')
     parser.add_argument('--classes', type=Path, help='reuse a previously compiled full source tree')
     parser.add_argument('--deps', type=Path, default=Path(tempfile.gettempdir()) / 'rkern-game-ab-deps')
     parser.add_argument('--output', type=Path, required=True)
@@ -258,8 +277,8 @@ def main():
     args = parser.parse_args()
     if min(args.trials, args.warmup_ms, args.measure_ms) < 1:
         parser.error('counts and intervals must be positive')
-    if args.compare_iocp and (os.name != 'nt' or args.baseline_root):
-        parser.error('--compare-iocp requires Windows and a single source revision')
+    if (args.compare_iocp or args.compare_iocp_shared) and (os.name != 'nt' or args.baseline_root):
+        parser.error('an IOCP comparison requires Windows and a single source revision')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     logs = output / 'logs'
@@ -291,6 +310,8 @@ def main():
         targets = {'current': cp}
         if args.compare_iocp:
             targets = {'selector': cp, 'ffm-iocp': cp}
+        if args.compare_iocp_shared:
+            targets = {'selector': cp, 'ffm-iocp-shared': cp}
         if args.baseline_root:
             baseline_root = args.baseline_root.resolve()
             baseline_classes = work / 'baseline'
@@ -317,7 +338,8 @@ def main():
                         trial_logs.mkdir(exist_ok=True)
                         try:
                             row = measure(targets[variant], work, args, i + 1, load, mode, trial_logs,
-                                          iocp=variant == 'ffm-iocp')
+                                          iocp=variant in ('ffm-iocp', 'ffm-iocp-shared'),
+                                          shared_iocp=variant == 'ffm-iocp-shared')
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             failures.append(dict(workload=load, trial=i + 1, mode=mode, variant=variant, error=str(error)))
                             print('FAILED', variant, load, i + 1, mode, error, flush=True)

@@ -126,7 +126,8 @@ public final class CSelectorTransport implements AutoCloseable {
         writeStallNanos = config.writeStallTimeout().toNanos();
         owners = new Owner[config.owners()];
         terminated = new CountDownLatch(owners.length);
-        nativeIo = host != null && Boolean.getBoolean("rkern.network.ffmIocp") ? new CIOCP() : null;
+        nativeIo = host != null && Boolean.getBoolean("rkern.network.ffmIocp")
+                ? new CIOCP(owners.length, Boolean.getBoolean("rkern.network.ffmIocpShared")) : null;
         nativePorts = nativeIo == null ? null : new AtomicInteger(owners.length);
         listener = nativeIo == null ? ServerSocketChannel.open() : null;
         CIOCP.Listener created = null;
@@ -162,8 +163,10 @@ public final class CSelectorTransport implements AutoCloseable {
                     started = true;
                 }
             }
-            if (nativeIo != null)
-                LOG.log(System.Logger.Level.INFO, "Windows FFM IOCP active on {0} CIO owners", owners.length);
+            if (nativeIo != null) {
+                String mode = nativeIo.shared() ? "shared IOCP" : "IOCP";
+                LOG.log(System.Logger.Level.INFO, "Windows FFM {0} active on {1} CIO owners", mode, owners.length);
+            }
         } catch (IOException | RuntimeException | Error startupFailure) {
             if (nativeIo != null) {
                 abortNativeStart(created, startupFailure);
@@ -545,7 +548,7 @@ public final class CSelectorTransport implements AutoCloseable {
             if (closed) return;
             try {
                 if (nativePeer != null) {
-                    if (canRead() && readTarget != null && !nativePeer.read.busy) nativePeer.read(readTarget);
+                    if (canRead() && readTarget != null && !nativePeer.read.busy()) nativePeer.read(readTarget);
                     if (!writeBlocked && hasRawWrite()) {
                         nativePeer.write(singleWrite, gather, writeOffset, writeCount);
                         recordWrite(0);
@@ -642,7 +645,7 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private void updateInterest() {
             if (nativePeer != null) {
-                if (canRead() && readTarget != null && !nativePeer.read.busy) owner.schedule(this);
+                if (canRead() && readTarget != null && !nativePeer.read.busy()) owner.schedule(this);
                 return;
             }
             int interests = canRead() && readTarget != null ? SelectionKey.OP_READ : 0;
@@ -828,7 +831,7 @@ public final class CSelectorTransport implements AutoCloseable {
             this.hosted = hosted;
             if (!hosted) thread = Thread.ofPlatform().name("jproring-selector-" + index).unstarted(this);
             selector = nativeIo == null ? Selector.open() : null;
-            iocp = nativeIo == null ? null : nativeIo.openPort();
+            iocp = nativeIo == null ? null : nativeIo.openPort(index);
             nativeConnections = iocp == null ? null : new HashSet<>();
         }
 

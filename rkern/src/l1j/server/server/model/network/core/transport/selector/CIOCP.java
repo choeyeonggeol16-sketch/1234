@@ -15,6 +15,9 @@ import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 
 import static java.lang.foreign.MemorySegment.NULL;
 import static java.lang.foreign.ValueLayout.ADDRESS;
@@ -31,34 +34,59 @@ final class CIOCP implements AutoCloseable {
     private static final int ENTRY_LENGTH = 32, OVERLAPPED_LENGTH = 32, MAX_BATCH = 32;
     private static final int WSA_BUF_LENGTH = 16, GATHER_LIMIT = 8;
     private static final long INVALID_SOCKET = -1;
+    private static final System.Logger LOG = System.getLogger(CIOCP.class.getName());
 
     private final Arena arena = Arena.ofShared();
     private final Native api;
+    private final Port[] ports;
+    private final MemorySegment sharedHandle;
+    private final Map<Long, Operation> sharedOperations;
 
-    CIOCP() throws IOException {
+    CIOCP(int owners, boolean shared) throws IOException {
         if (!System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows")
                 || !System.getProperty("os.arch").matches("(?i)amd64|x86_64")) {
             arena.close();
             throw new IOException("Java FFM IOCP requires Windows x64");
         }
+        ports = new Port[owners];
+        sharedOperations = shared ? new ConcurrentHashMap<>() : null;
+        Native bindings = null;
+        boolean started = false;
         try (Arena scratch = Arena.ofConfined()) {
-            api = new Native(arena);
+            api = bindings = new Native(arena);
             int status = (int) api.startup.invokeExact(0x0202, scratch.allocate(512, 8));
             if (status != 0) throw winError("WSAStartup", status);
+            started = true;
+            sharedHandle = shared ? api.newCompletionPort(scratch.allocate(api.state), owners) : NULL;
         } catch (Throwable error) {
+            if (started) {
+                try {
+                    int status = (int) bindings.cleanup.invokeExact();
+                    if (status != 0) error.addSuppressed(winError("WSACleanup", status));
+                } catch (Throwable cleanup) { error.addSuppressed(cleanup); }
+            }
             arena.close();
             throw io(error);
         }
     }
 
-    Port openPort() throws IOException { return new Port(); }
+    boolean shared() { return sharedOperations != null; }
+
+    Port openPort(int index) throws IOException {
+        Port port = new Port(index);
+        ports[index] = port;
+        return port;
+    }
 
     Listener listen(InetSocketAddress address, int backlog, Port port) throws IOException {
         return new Listener(address, backlog, port);
     }
 
     @Override public void close() throws IOException {
+        if (shared() && !sharedOperations.isEmpty()) throw new IOException("Shared IOCP operations are still live");
         try {
+            if (shared() && (int) api.closeHandle.invokeExact(sharedHandle) == 0)
+                throw new IOException("CloseHandle(shared IOCP) failed");
             int status = (int) api.cleanup.invokeExact();
             if (status != 0) throw new IOException("WSACleanup failed");
         } catch (Throwable error) { throw io(error); }
@@ -70,16 +98,21 @@ final class CIOCP implements AutoCloseable {
     enum Kind { ACCEPT, READ, WRITE }
 
     static final class Operation {
+        private static final int IDLE = 0, POSTED = 1, QUEUED = 2;
+        private static final AtomicIntegerFieldUpdater<Operation> STATE =
+                AtomicIntegerFieldUpdater.newUpdater(Operation.class, "state");
+        final Port owner;
         final Kind kind;
         final Object target;
         final MemorySegment overlapped;
         final MemorySegment buffers, scratch;
         final Long address;
-        boolean busy, queued;
+        private volatile int state;
         int bytes, status, requested;
         long child = INVALID_SOCKET;
 
-        Operation(Arena memory, Kind kind, Object target, int bufferCount) {
+        Operation(Port owner, Arena memory, Kind kind, Object target, int bufferCount) {
+            this.owner = owner;
             this.kind = kind;
             this.target = target;
             overlapped = memory.allocate(OVERLAPPED_LENGTH, 8);
@@ -98,29 +131,44 @@ final class CIOCP implements AutoCloseable {
         }
 
         void prepare() {
-            if (busy || queued) throw new IllegalStateException("OVERLAPPED operation is still owned by IOCP");
+            if (busy()) throw new IllegalStateException("OVERLAPPED operation is still owned by IOCP");
             overlapped.fill((byte) 0);
             requested = 0;
+        }
+
+        boolean busy() { return state != IDLE; }
+
+        void post() { state = POSTED; }
+
+        boolean queue() { return STATE.compareAndSet(this, POSTED, QUEUED); }
+
+        void retire() { state = IDLE; }
+
+        void reject() {
+            if (!STATE.compareAndSet(this, POSTED, IDLE))
+                throw new IllegalStateException("A rejected IOCP submission already has a completion");
         }
     }
 
     final class Port implements AutoCloseable {
+        private final int index;
         private final Arena memory = Arena.ofShared();
         private final MemorySegment handle, error, entries, count;
-        private final HashMap<Long, Operation> operations = new HashMap<>();
+        private final Map<Long, Operation> operations;
         private final ArrayDeque<Operation> completions = new ArrayDeque<>(MAX_BATCH);
         private boolean wakePosted;
         private boolean closed;
-        private int pending;
+        private int pending, registered;
+        private long dequeued, forwarded;
 
-        Port() throws IOException {
+        Port(int index) throws IOException {
+            this.index = index;
+            operations = shared() ? sharedOperations : new HashMap<>();
             try {
                 error = memory.allocate(api.state);
                 entries = memory.allocate(MAX_BATCH * ENTRY_LENGTH, 8);
                 count = memory.allocate(JAVA_INT);
-                handle = (MemorySegment) api.completionPort.invokeExact(error,
-                        MemorySegment.ofAddress(-1), NULL, 0L, 1);
-                if (handle.address() == 0) throw api.winFailure("CreateIoCompletionPort", error);
+                handle = shared() ? sharedHandle : api.newCompletionPort(error, 1);
             } catch (Throwable error) {
                 memory.close();
                 throw io(error);
@@ -143,9 +191,11 @@ final class CIOCP implements AutoCloseable {
         }
 
         void poll(int timeout) throws IOException {
-            if (!completions.isEmpty()) return;
+            if (hasCompletions()) return;
             try {
-                final int result = (int) api.dequeue.invokeExact(error, handle, entries, MAX_BATCH, count, timeout, 0);
+                // A shared port cannot wake a chosen shard. Bound the wait if another worker takes its wake.
+                final int wait = shared() ? Math.min(timeout, 1) : timeout;
+                final int result = (int) api.dequeue.invokeExact(error, handle, entries, MAX_BATCH, count, wait, 0);
                 if (result == 0) {
                     int code = api.winCode(error);
                     if (code != WAIT_TIMEOUT) throw winError("GetQueuedCompletionStatusEx", code);
@@ -157,54 +207,90 @@ final class CIOCP implements AutoCloseable {
                     long offset = (long) index * ENTRY_LENGTH;
                     long key = entries.get(JAVA_LONG, offset);
                     long address = entries.get(JAVA_LONG, offset + 8);
-                    if (address == 0 && key == 0) {
-                        synchronized (this) { wakePosted = false; }
+                    if (address == 0 && key >= 2 && key < 2L + ports.length) {
+                        ports[(int) key - 2].ackWake();
                     } else {
                         Operation op = operations.get(address);
-                        if (key != 1 || op == null || !op.busy || op.queued)
+                        if (key != 1 || op == null || !op.queue())
                             throw new IOException("Unexpected or stale IOCP operation " + address);
                         op.bytes = entries.get(JAVA_INT, offset + 24);
                         // Per-request NTSTATUS is in the original OVERLAPPED.
                         op.status = (int) op.overlapped.get(JAVA_LONG, 0);
-                        op.queued = true;
-                        completions.addLast(op);
+                        dequeued++;
+                        if (op.owner != this) forwarded++;
+                        op.owner.publish(op, op.owner != this);
                     }
                 }
             } catch (Throwable error) { throw io(error); }
         }
 
-        boolean hasCompletions() { return !completions.isEmpty(); }
+        private void publish(Operation operation, boolean foreign) {
+            boolean wake;
+            synchronized (completions) {
+                wake = foreign && completions.isEmpty();
+                completions.addLast(operation);
+            }
+            if (wake) wakeup();
+        }
+
+        boolean hasCompletions() {
+            synchronized (completions) { return !completions.isEmpty(); }
+        }
         boolean hasPending() { return pending != 0; }
 
         Operation take() {
-            Operation operation = completions.pollFirst();
+            Operation operation;
+            synchronized (completions) { operation = completions.pollFirst(); }
             if (operation != null) {
-                operation.queued = operation.busy = false;
+                operation.retire();
                 pending--;
             }
             return operation;
         }
 
         void submitted(Operation operation) {
-            operation.busy = true;
             pending++;
+            operation.post();
+        }
+
+        void rejected(Operation operation) {
+            operation.reject();
+            pending--;
+        }
+
+        void register(Operation operation) {
+            if (operations.putIfAbsent(operation.address, operation) != null)
+                throw new IllegalStateException("An OVERLAPPED address is already registered");
+            registered++;
+        }
+
+        void unregister(Operation operation) {
+            if (operation.busy() || !operations.remove(operation.address, operation))
+                throw new IllegalStateException("Cannot unregister an active or missing OVERLAPPED");
+            registered--;
         }
 
         synchronized void wakeup() {
             if (closed || wakePosted) return;
             try {
                 // A bounded await also provides a recovery path if this fails.
-                wakePosted = (int) api.post.invokeExact(handle, 0, 0L, NULL) != 0;
+                wakePosted = (int) api.post.invokeExact(handle, 0, index + 2L, NULL) != 0;
             } catch (Throwable error) { throw new IllegalStateException("IOCP wake", error); }
         }
 
+        private synchronized void ackWake() { wakePosted = false; }
+
         @Override public synchronized void close() throws IOException {
             if (closed) return;
-            if (!operations.isEmpty() || hasPending()) throw new IOException("IOCP operations are still live");
+            if (registered != 0 || hasPending() || hasCompletions())
+                throw new IOException("IOCP operations are still live");
             try {
-                if ((int) api.closeHandle.invokeExact(handle) == 0) throw new IOException("CloseHandle failed");
+                if (!shared() && (int) api.closeHandle.invokeExact(handle) == 0)
+                    throw new IOException("CloseHandle failed");
                 closed = true;
                 memory.close();
+                if (shared()) LOG.log(System.Logger.Level.INFO, "FFM shared IOCP worker " + index
+                        + " dequeued=" + dequeued + " forwarded=" + forwarded);
             } catch (Throwable error) { throw io(error); }
         }
     }
@@ -222,10 +308,14 @@ final class CIOCP implements AutoCloseable {
                 api.setInt(port.error, handle, 6, 1, port.count, 1); // TCP_NODELAY
                 if (sendBuffer > 0) api.setInt(port.error, handle, SOL_SOCKET, 0x1001, port.count, sendBuffer);
                 port.attach(handle);
-                read = new Operation(memory, Kind.READ, connection, 1);
-                write = new Operation(memory, Kind.WRITE, connection, GATHER_LIMIT);
-                port.operations.put(read.address, read);
-                port.operations.put(write.address, write);
+                read = new Operation(port, memory, Kind.READ, connection, 1);
+                write = new Operation(port, memory, Kind.WRITE, connection, GATHER_LIMIT);
+                port.register(read);
+                try { port.register(write); }
+                catch (RuntimeException | Error error) {
+                    port.unregister(read);
+                    throw error;
+                }
             } catch (Throwable error) {
                 memory.close();
                 throw io(error);
@@ -236,12 +326,15 @@ final class CIOCP implements AutoCloseable {
             read.prepare();
             read.buffer(0, target);
             read.scratch.set(JAVA_INT, 0, 0);
+            port.submitted(read);
             try {
                 int result = (int) api.recv.invokeExact(port.error, handle, read.buffers, 1,
                         NULL, read.scratch, read.overlapped, NULL);
                 api.requireSubmitted("WSARecv", result == 0, port.error);
-                port.submitted(read);
-            } catch (Throwable error) { throw io(error); }
+            } catch (Throwable error) {
+                port.rejected(read);
+                throw io(error);
+            }
         }
 
         void write(ByteBuffer single, ByteBuffer[] gather, int offset, int count) throws IOException {
@@ -255,12 +348,15 @@ final class CIOCP implements AutoCloseable {
                 }
             }
             if (used == 0) throw new IOException("Empty IOCP write");
+            port.submitted(write);
             try {
                 int result = (int) api.send.invokeExact(port.error, handle, write.buffers, used,
                         NULL, 0, write.overlapped, NULL);
                 api.requireSubmitted("WSASend", result == 0, port.error);
-                port.submitted(write);
-            } catch (Throwable error) { throw io(error); }
+            } catch (Throwable error) {
+                port.rejected(write);
+                throw io(error);
+            }
         }
 
         void closeSocket(boolean graceful) throws IOException {
@@ -272,12 +368,12 @@ final class CIOCP implements AutoCloseable {
             } catch (Throwable error) { throw io(error); }
         }
 
-        boolean idle() { return !read.busy && !write.busy; }
+        boolean idle() { return !read.busy() && !write.busy(); }
 
         void release() {
             if (!idle()) throw new IllegalStateException("Cannot release an active socket's OVERLAPPED");
-            port.operations.remove(read.address);
-            port.operations.remove(write.address);
+            port.unregister(read);
+            port.unregister(write);
             memory.close();
         }
     }
@@ -315,15 +411,16 @@ final class CIOCP implements AutoCloseable {
                 port.attach(handle);
                 acceptEx = api.acceptEx(memory, error, handle, length);
                 for (int i = 0; i < slots.length; i++) {
-                    slots[i] = new Operation(memory, Kind.ACCEPT, this, 0);
-                    port.operations.put(slots[i].address, slots[i]);
+                    var slot = new Operation(port, memory, Kind.ACCEPT, this, 0);
+                    port.register(slot);
+                    slots[i] = slot;
                 }
             } catch (Throwable failure) {
                 if (created != INVALID_SOCKET) {
                     try { api.closeSocket(port.error, created); }
                     catch (Throwable closeError) { failure.addSuppressed(closeError); }
                 }
-                for (var slot : slots) if (slot != null) port.operations.remove(slot.address);
+                for (var slot : slots) if (slot != null) port.unregister(slot);
                 memory.close();
                 throw io(failure);
             }
@@ -368,14 +465,17 @@ final class CIOCP implements AutoCloseable {
         private void post(Operation slot) throws Throwable {
             slot.prepare();
             long child = api.newSocket(error);
+            slot.child = child;
+            port.submitted(slot);
             try {
                 int result = (int) acceptEx.invokeExact(error, handle, child, slot.buffers, 0,
                         ADDRESS_LENGTH, ADDRESS_LENGTH, slot.scratch, slot.overlapped);
                 api.requireSubmitted("AcceptEx", result != 0, error);
-                slot.child = child;
-                port.submitted(slot);
             } catch (Throwable error) {
-                api.closeSocket(this.error, child);
+                port.rejected(slot);
+                slot.child = INVALID_SOCKET;
+                try { api.closeSocket(this.error, child); }
+                catch (Throwable closeError) { error.addSuppressed(closeError); }
                 throw error;
             }
         }
@@ -396,8 +496,7 @@ final class CIOCP implements AutoCloseable {
         synchronized void release() {
             if (open) throw new IllegalStateException("Closing the memory of a live listener");
             for (var slot : slots) {
-                if (slot.busy) throw new IllegalStateException("AcceptEx is still pending");
-                port.operations.remove(slot.address);
+                port.unregister(slot);
             }
             memory.close();
         }
@@ -452,6 +551,13 @@ final class CIOCP implements AutoCloseable {
             long value = (long) socket.invokeExact(error, AF_INET, 1, 6, NULL, 0, 1);
             if (value == INVALID_SOCKET) throw wsaFailure("WSASocketW", error);
             return value;
+        }
+
+        MemorySegment newCompletionPort(MemorySegment error, int concurrency) throws Throwable {
+            MemorySegment handle = (MemorySegment) completionPort.invokeExact(error,
+                    MemorySegment.ofAddress(-1), NULL, 0L, concurrency);
+            if (handle.address() == 0) throw winFailure("CreateIoCompletionPort", error);
+            return handle;
         }
 
         void closeSocket(MemorySegment error, long socket) throws Throwable {
