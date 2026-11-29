@@ -24,6 +24,7 @@ public final class WinIocpEx32Smoke {
     private static final int BATCH = 32, ENTRY_SIZE = 32, OVERLAPPED_SIZE = 32;
     private static final int WAIT_TIMEOUT = 258, WSA_IO_PENDING = 997;
     private static final int STATUS_CANCELLED = 0xc0000120;
+    private static final int STATUS_CONNECTION_ABORTED = 0xc0000241;
     private static final int CONNECT_TIMEOUT_MS = 5_000;
     private static final int SOL_SOCKET = 0xffff, SO_UPDATE_ACCEPT_CONTEXT = 0x700b;
     private static final int SIO_GET_EXTENSION_FUNCTION_POINTER = 0xc8000006;
@@ -53,7 +54,7 @@ public final class WinIocpEx32Smoke {
     private MemorySegment port;
     private MethodHandle acceptEx;
     private int immediate, queued, succeeded, cancelled, nativeShortWrites, sends, forcedSendSegments;
-    private int mixedBatches;
+    private int aborted, mixedBatches;
 
     private record Submission(long key, MemorySegment overlapped) {}
     private record Completion(long key, long pointer, int bytes, int status) {}
@@ -93,11 +94,12 @@ public final class WinIocpEx32Smoke {
         long orphan = newSocket();
         postAccept(listener, orphan);
         api.closeSocket(error, listener);
-        expect(LISTENER_KEY, acceptOvl, 0, STATUS_CANCELLED);
+        expectCancelled(LISTENER_KEY, acceptOvl);
         api.closeSocket(error, orphan);
         checkIdle();
         check(immediate > 0 && queued > 0, "Both synchronous and pending submissions must be observed");
-        check(immediate + queued == succeeded + cancelled, "Submission/completion totals differ");
+        check(cancelled + aborted == CONNECTIONS / 2 + 1, "Wrong number of close completions");
+        check(immediate + queued == succeeded + cancelled + aborted, "Submission/completion totals differ");
         check(forcedSendSegments == CONNECTIONS, "Segmented sends were not exercised on every connection");
         check(mixedBatches > 0, "No batch contained both a native and a posted completion");
         api.closeHandle(port);
@@ -105,8 +107,9 @@ public final class WinIocpEx32Smoke {
         arena.close();
         check(!payload.scope().isAlive(), "Native buffers still live after closing the arena");
         System.out.printf("PASS connections=%d sends=%d nativeShortWrites=%d immediate=%d pending=%d "
-                        + "successfulCompletions=%d cancelledCompletions=%d mixedBatches=%d arenaClosed=true%n",
-                CONNECTIONS, sends, nativeShortWrites, immediate, queued, succeeded, cancelled, mixedBatches);
+                        + "successfulCompletions=%d statusCancelled=%d statusConnectionAborted=%d "
+                        + "mixedBatches=%d arenaClosed=true%n",
+                CONNECTIONS, sends, nativeShortWrites, immediate, queued, succeeded, cancelled, aborted, mixedBatches);
     }
 
     private long newSocket() throws Throwable {
@@ -188,7 +191,7 @@ public final class WinIocpEx32Smoke {
             postRead(server, clientKey);
             if ((round & 1) == 0) {
                 api.closeSocket(error, server);
-                expect(clientKey, readOvl, 0, STATUS_CANCELLED);
+                expectCancelled(clientKey, readOvl);
             } else {
                 client.shutdownOutput();
                 expect(clientKey, readOvl, 0, 0);
@@ -285,7 +288,6 @@ public final class WinIocpEx32Smoke {
                 // Read the operation's status, not the reserved OVERLAPPED_ENTRY.Internal field.
                 status = (int) submission.overlapped().get(JAVA_LONG, 0);
                 if (status == 0) succeeded++;
-                if (status == STATUS_CANCELLED) cancelled++;
                 foundNative = true;
             } else {
                 check(key == WAKE_KEY, "Unexpected completion with a null OVERLAPPED");
@@ -309,11 +311,27 @@ public final class WinIocpEx32Smoke {
     }
 
     private Completion expect(long key, MemorySegment overlapped, int bytes, int status) throws Throwable {
+        var completion = expectOperation(key, overlapped, bytes);
+        check(completion.status() == status, "Unexpected status 0x" + Integer.toHexString(completion.status())
+                + "; expected 0x" + Integer.toHexString(status));
+        return completion;
+    }
+
+    private void expectCancelled(long key, MemorySegment overlapped) throws Throwable {
+        int status = expectOperation(key, overlapped, 0).status();
+        // A socket closed with an outstanding operation can complete with either status.
+        switch (status) {
+            case STATUS_CANCELLED -> cancelled++;
+            case STATUS_CONNECTION_ABORTED -> aborted++;
+            default -> throw new IllegalStateException("Unexpected close status 0x" + Integer.toHexString(status));
+        }
+    }
+
+    private Completion expectOperation(long key, MemorySegment overlapped, int bytes) throws Throwable {
         var completion = next();
         check(completion.key() == key && completion.pointer() == overlapped.address()
-                        && (bytes < 0 || completion.bytes() == bytes) && completion.status() == status,
-                "Unexpected completion " + completion + "; expected key=" + key + " bytes=" + bytes
-                        + " status=0x" + Integer.toHexString(status));
+                        && (bytes < 0 || completion.bytes() == bytes),
+                "Unexpected completion " + completion + "; expected key=" + key + " bytes=" + bytes);
         return completion;
     }
 
