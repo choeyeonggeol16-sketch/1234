@@ -464,7 +464,7 @@ final class WinIocpCore {
                 server.accepted.get(), server.closed.get(), server.frames.sum());
     }
 
-    private static final class Native {
+    static final class Native {
         private static final Linker LINKER = Linker.nativeLinker();
         private static final Linker.Option WSA_ERROR = Linker.Option.captureCallState("WSAGetLastError");
         private static final Linker.Option WIN_ERROR = Linker.Option.captureCallState("GetLastError");
