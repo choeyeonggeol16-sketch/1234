@@ -8,6 +8,7 @@ on:
       - rkern/docs/libman_selector_ab_20261129/*.java
       - rkern/docs/libman_selector_ab_20261129/*.py
       - rkern/docs/jproring_cio_integration_20261120/GameSendBenchmark.java
+      - rkern/docs/jproring_cio_integration_20261120/run_game_ab.py
 
 permissions:
   contents: read

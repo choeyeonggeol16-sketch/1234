@@ -69,11 +69,10 @@ def compile_java(cp, classes, reuse, source_root=ROOT):
             benchmark = legacy
         fixtures = [(HERE.parent / 'jproring_selector_transport_20261120/SelectorTransportTest.java'), benchmark]
         sources = fixtures if reuse else [*sorted((source_root / 'src').rglob('*.java')), *fixtures]
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8') as arguments:
-            arguments.writelines('"' + str(path) + '"\n' for path in sources)
-            arguments.flush()
-            subprocess.run([*compiler, '-encoding', 'UTF-8', '-source', '21', '-target', '21', '--enable-preview',
-                            '-cp', cp, '-d', str(classes), '@' + arguments.name], check=True)
+        arguments = Path(temp) / 'sources.txt'
+        arguments.write_text(''.join(f'"{path.as_posix()}"\n' for path in sources), encoding='utf-8')
+        subprocess.run([*compiler, '-encoding', 'UTF-8', '-source', '21', '-target', '21', '--enable-preview',
+                        '-cp', cp, '-d', str(classes), '@' + str(arguments)], check=True)
 
 
 def line(process, prefix, timeout=15):
