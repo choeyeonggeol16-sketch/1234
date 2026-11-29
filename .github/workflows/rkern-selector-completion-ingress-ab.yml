@@ -1,0 +1,91 @@
+name: RKern WRITE completion and PacketIngress A/B
+
+on:
+  push:
+    branches: [rkern/selector-write-completion-ingress-lock-ab-20261129]
+    paths:
+      - .github/workflows/rkern-selector-completion-ingress-ab.yml
+      - rkern/src/l1j/server/server/model/network/core/connection/CSocket.java
+      - rkern/src/l1j/server/server/model/network/core/connection/CExecutionSerializerFast.java
+      - rkern/src/l1j/server/server/model/network/thread/CIOThreadCallback.java
+      - rkern/docs/jproring_cio_integration_20261120/*.java
+      - rkern/docs/jproring_cio_integration_20261120/*.py
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            rkern/src
+            rkern/docs/jproring_cio_integration_20261120
+            rkern/docs/jproring_selector_transport_20261120
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - env:
+          JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+        run: python rkern/docs/jproring_cio_integration_20261120/run_completion_ab.py --verify-only --output wire
+
+  performance:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [w1, w8, mixed, churn, foreign, ingress, slow]
+        block:
+          - {first: 1, count: 2}
+          - {first: 3, count: 2}
+          - {first: 5, count: 1}
+        include:
+          - {profile: soak, block: {first: 1, count: 1}}
+          - {profile: soak, block: {first: 2, count: 1}}
+          - {profile: soak, block: {first: 3, count: 1}}
+          - {profile: soak, block: {first: 4, count: 1}}
+          - {profile: soak, block: {first: 5, count: 1}}
+          - {profile: mixed, block: {first: 1, count: 1, audit: true}}
+          - {profile: ingress, block: {first: 1, count: 1, audit: true}}
+          - {profile: slow, block: {first: 1, count: 1, audit: true}}
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            rkern/src
+            rkern/docs/jproring_cio_integration_20261120
+            rkern/docs/jproring_selector_transport_20261120
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compare A, W and Q on the same runner
+        shell: pwsh
+        run: |
+          netsh interface ipv4 set dynamicport tcp start=12000 num=53000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $options = @()
+          if ('${{ matrix.block.audit }}' -eq 'true') { $options = @('--audit', '--measure-ms', '5000') }
+          python rkern/docs/jproring_cio_integration_20261120/run_completion_ab.py --profile ${{ matrix.profile }} --trials ${{ matrix.block.count }} --trial-start ${{ matrix.block.first }} --output benchmark @options
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: completion-ingress-${{ matrix.profile }}-${{ matrix.block.first }}${{ matrix.block.audit && '-audit' || '' }}
+          path: benchmark

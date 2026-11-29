@@ -3,6 +3,7 @@ package l1j.server.server.model.network.core.connection;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.buffer.Disassemble;
@@ -16,6 +17,8 @@ import l1j.server.server.model.network.core.transport.selector.CSelectorTranspor
  */
 public abstract class CSocket extends CIOSocket {
     private static final Logger LOG = Logger.getLogger(CUserSocket.class.getName());
+    private static final boolean WRITE_COMPLETION_DIRECT = Boolean.getBoolean("rkern.bench.writeCompletionDirect");
+    private static volatile Consumer<CSocket> writeCompletionRecheckProbe; // Set only by the race fixture.
     volatile int _disconnecting;
     volatile long _partialReadStartedNs;
     static final int READ_PASS_MIN_BUFFERED_BYTES = 64;
@@ -527,6 +530,9 @@ public abstract class CSocket extends CIOSocket {
 
         final boolean ok = transferred >= 0L && transferred <= Integer.MAX_VALUE;
         final long event = (ok ? (transferred << 3) | okKind : failKind);
+        if (WRITE_COMPLETION_AUDIT) WRITE_COMPLETIONS.increment();
+        if (WRITE_COMPLETION_DIRECT && ok && transferred > 0 && okKind == WRITE_DONE
+                && peer.isOwnerThread() && tryRetireIdleWrite(event)) return;
         if (!WRITE_EVENT.compareAndSet(this, 0L, event)) {
             // A second completion for one in-flight WRITE is a transport violation.
             // Never overwrite the first callback or release its lease twice.
@@ -642,13 +648,52 @@ public abstract class CSocket extends CIOSocket {
         return true;
     }
 
-    /**
-     * Claim the existing serializer token only when its FIFO is empty.
-     * A concurrent producer's reservation is visible through _socketPending
-     * before its ticket is published. Any contention takes the original
-     * ticket path without changing WRITE ownership or lease lifetime.
-     */
+    private boolean idleWriteSerializer() {
+        return _closed == 0 && _closing == 0 && !_socketPosting
+                && (int) SOCKET_PENDING.getVolatile(this) == 0
+                && (long) SOCKET_TICKET.getVolatile(this) == _socketHead
+                && (int) SOCKET_START_PENDING.getAcquire(this) == 0;
+    }
 
+    private boolean tryRetireIdleWrite(long event) {
+        if (!idleWriteSerializer() || !SOCKET_DRAINING.compareAndSet(this, 0, 1)) {
+            if (WRITE_COMPLETION_AUDIT) WRITE_NOT_IDLE.increment();
+            return false;
+        }
+        _socketOwner = Thread.currentThread();
+        try {
+            if (WRITE_COMPLETION_AUDIT) {
+                Consumer<CSocket> probe = writeCompletionRecheckProbe;
+                if (probe != null) probe.accept(this);
+            }
+            if (!idleWriteSerializer()) {
+                if (WRITE_COMPLETION_AUDIT) WRITE_RECHECK_MISS.increment();
+                return false;
+            }
+            final CIOBufferEx lease = _writing;
+            if (lease == null || !lease._ioPending || lease.buffer().hasRemaining()) {
+                if (WRITE_COMPLETION_AUDIT) WRITE_NOT_FULL.increment();
+                return false;
+            }
+            // Publish only after committing to this path. On a missed check,
+            // draining/releasing the token cannot consume an unpublished event.
+            // The caller can then enter the existing prefix/inline/ticket path once.
+            if (!WRITE_EVENT.compareAndSet(this, 0L, event)) {
+                close();
+                return true;
+            }
+            if (WRITE_EVENT.compareAndSet(this, event, 0L)) {
+                if (WRITE_COMPLETION_AUDIT) WRITE_DIRECT.increment();
+                drainWriteCompletion(event);
+            }
+            return true;
+        } catch (Throwable failure) {
+            close();
+            return true;
+        } finally {
+            drainSocketCallbacksAcquired();
+        }
+    }
 
     /** Runs only with the socket serializer's execution token. */
     @Override final void drainWriteCompletion(long event) {

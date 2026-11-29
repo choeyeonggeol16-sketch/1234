@@ -10,6 +10,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -59,6 +60,18 @@ public final class CIOThreadCallback {
 			Logger.getLogger(CIOThreadCallback.class.getName());
 
     static final boolean SHARED_PACKET_WORKERS = Boolean.getBoolean("rkern.network.sharedPacketWorkers");
+    private static final boolean SKIP_EMPTY_INGRESS = Boolean.getBoolean("rkern.bench.emptyPacketIngress");
+    private static final boolean INGRESS_AUDIT = Boolean.getBoolean("rkern.bench.completionIngressAudit");
+    private static final LongAdder INGRESS_PASSES = new LongAdder();
+    private static final LongAdder INGRESS_EMPTY_POLLS_SKIPPED = new LongAdder();
+    private static final LongAdder INGRESS_EMPTY_BACKLOG_CHECKS_SKIPPED = new LongAdder();
+    private static final LongAdder INGRESS_ADMITTED = new LongAdder();
+    private static final LongAdder INGRESS_RAN = new LongAdder();
+
+    public static long[] packetIngressSnapshot() {
+        return new long[] { INGRESS_PASSES.sum(), INGRESS_EMPTY_POLLS_SKIPPED.sum(),
+                INGRESS_EMPTY_BACKLOG_CHECKS_SKIPPED.sum(), INGRESS_ADMITTED.sum(), INGRESS_RAN.sum() };
+    }
     private static final int MAX_SHARDS = 8;
     private static final int SHARDS = logicalShardCount(Runtime.getRuntime().availableProcessors());
 
@@ -375,6 +388,8 @@ public final class CIOThreadCallback {
         // executes packet handlers while this monitor is held.
         synchronized (owner) {
             if (!owner.running || !owner.packetIngress.offer(packetTask)) return false;
+            if (SKIP_EMPTY_INGRESS) owner.packetIngressMayHaveWork = true;
+            if (INGRESS_AUDIT) INGRESS_ADMITTED.increment();
         }
         owner.signalWork(true);
         return true;
@@ -1631,6 +1646,7 @@ public final class CIOThreadCallback {
         static final int PACKET_INGRESS_CAPACITY = 8192;
         static final int MAX_PACKET_BURST = 64;
         // Replaced at network bind, before the first accepted connection.
+        private volatile boolean packetIngressMayHaveWork;
         volatile ArrayBlockingQueue<PacketTask> packetIngress =
                 new ArrayBlockingQueue<>(PACKET_INGRESS_CAPACITY);
 
@@ -1719,6 +1735,7 @@ public final class CIOThreadCallback {
             if (!packetIngress.isEmpty())
                 throw new IllegalStateException("cannot resize active packet ingress");
             packetIngress = new ArrayBlockingQueue<>(capacity);
+            if (SKIP_EMPTY_INGRESS) packetIngressMayHaveWork = false;
             inboundLimit = capacity;
         }
 
@@ -2359,22 +2376,40 @@ public final class CIOThreadCallback {
                 }
                 // The per-pass limit lets overdue wheel work run again even
                 // when the shard's ingress FIFO remains ready.
-                for (int drained = 0; drained < MAX_PACKET_BURST && running; drained++) {
-                    PacketTask packet = packetIngress.poll();
-                    if (packet == null) break;
-                    try {
-                        packet.run();
-                    } catch (Throwable failure) {
-                        LOGGER.log(Level.SEVERE, "[CIO-PACKET] shard handler failed idx=" + idx, failure);
+                if (INGRESS_AUDIT) INGRESS_PASSES.increment();
+                if (!SKIP_EMPTY_INGRESS || packetIngressMayHaveWork) {
+                    for (int drained = 0; drained < MAX_PACKET_BURST && running; drained++) {
+                        PacketTask packet = packetIngress.poll();
+                        if (packet == null) break;
+                        if (INGRESS_AUDIT) INGRESS_RAN.increment();
+                        try {
+                            packet.run();
+                        } catch (Throwable failure) {
+                            LOGGER.log(Level.SEVERE, "[CIO-PACKET] shard handler failed idx=" + idx, failure);
+                        }
                     }
-                }
+                } else if (INGRESS_AUDIT) INGRESS_EMPTY_POLLS_SKIPPED.increment();
                 turnSleepMs = lastWheelAtMs + WHEEL_TICK_MS - nowMs();
-                turnBacklog = !packetIngress.isEmpty();
+                turnBacklog = SKIP_EMPTY_INGRESS ? refreshPacketIngressBacklog() : !packetIngress.isEmpty();
             } catch (Throwable failure) {
                 recordTurnFailure(failure);
                 return;
             }
             if (driver != null && driver.active()) driver.advance();
+        }
+
+        private boolean refreshPacketIngressBacklog() {
+            if (!packetIngressMayHaveWork) {
+                if (INGRESS_AUDIT) INGRESS_EMPTY_BACKLOG_CHECKS_SKIPPED.increment();
+                return false;
+            }
+            if (!packetIngress.isEmpty()) return true;
+            // Recheck under the offer/stop boundary before clearing the hint.
+            synchronized (this) {
+                if (!packetIngress.isEmpty()) return true;
+                packetIngressMayHaveWork = false;
+                return false;
+            }
         }
 
         private void recordTurnFailure(Throwable failure) {

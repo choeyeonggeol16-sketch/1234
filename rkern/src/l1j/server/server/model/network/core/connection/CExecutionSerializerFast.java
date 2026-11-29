@@ -2,6 +2,7 @@ package l1j.server.server.model.network.core.connection;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import java.util.concurrent.atomic.LongAdder;
 
 /** Inherited, allocation-neutral storage and execution of the socket FIFO.
  * The socket itself is the serializer state; no separate delegate, queue,
@@ -56,6 +57,18 @@ public abstract class CExecutionSerializerFast {
     static final boolean READ_WRITE_OWNER_FUSION = true;
     static final boolean COALESCE_SEND_START = true;
     static final boolean INLINE_WRITE_COMPLETION = true;
+    static final boolean WRITE_COMPLETION_AUDIT = Boolean.getBoolean("rkern.bench.completionIngressAudit");
+    static final LongAdder WRITE_COMPLETIONS = new LongAdder();
+    static final LongAdder WRITE_DIRECT = new LongAdder();
+    static final LongAdder WRITE_NOT_IDLE = new LongAdder();
+    static final LongAdder WRITE_RECHECK_MISS = new LongAdder();
+    static final LongAdder WRITE_NOT_FULL = new LongAdder();
+    private static final LongAdder WRITE_TICKETS = new LongAdder();
+
+    public static long[] writeCompletionSnapshot() {
+        return new long[] { WRITE_COMPLETIONS.sum(), WRITE_DIRECT.sum(), WRITE_TICKETS.sum(),
+                WRITE_NOT_IDLE.sum(), WRITE_RECHECK_MISS.sum(), WRITE_NOT_FULL.sum() };
+    }
 
     static final VarHandle SOCKET_TICKET, SOCKET_PENDING, SOCKET_DRAINING, SOCKET_START_PENDING, WRITE_EVENT;
     static final VarHandle SOCKET_CALLBACK_SLOT = MethodHandles.arrayElementVarHandle(byte[].class);
@@ -118,6 +131,7 @@ public abstract class CExecutionSerializerFast {
         final int slot = (int) ticket & SOCKET_MASK;
         SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, argument);
         SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, kind);
+        if (WRITE_COMPLETION_AUDIT && kind == SOCKET_WRITE_COMPLETE) WRITE_TICKETS.increment();
         drainSocketCallbacks();
         return true;
     }

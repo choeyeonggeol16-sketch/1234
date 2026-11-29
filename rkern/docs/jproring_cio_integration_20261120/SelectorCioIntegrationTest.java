@@ -18,7 +18,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import l1j.server.Config;
@@ -29,6 +31,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
+import l1j.server.server.model.network.core.connection.CSocket;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.packet.UserPacketCallbackMap;
@@ -176,6 +179,9 @@ public final class SelectorCioIntegrationTest {
                     CUserSocket firstSession = clients.get(0);
                     CUserSocket secondSession = clients.get(900);
                     verifyConcurrentSendFifo(first, firstCodec, firstSession, competingOwnerSend, competingByteSend, productionTailSends);
+                    if (Boolean.getBoolean("rkern.bench.writeCompletionDirect")
+                            && Boolean.getBoolean("rkern.bench.completionIngressAudit"))
+                        verifyWriteCompletionRecheck(first, firstCodec, firstSession);
                     var shareEncodes = new AtomicInteger();
                     try (var shared = new CAsyncSendConstBuffer(out -> {
                         shareEncodes.incrementAndGet();
@@ -507,6 +513,58 @@ public final class SelectorCioIntegrationTest {
         expectEncrypted(peer, codec, 912);
         peer.getOutputStream().write(frame(codec.toServer(body(ALIVE, 904))));
         expectEncrypted(peer, codec, 904);
+    }
+
+    private static void verifyWriteCompletionRecheck(Socket peer, SelectorTransportTest.ScalarClient codec,
+            CUserSocket session) throws Exception {
+        var fixture = CSocket.class.getDeclaredField("writeCompletionRecheckProbe");
+        fixture.setAccessible(true);
+        var activeWrite = CSocket.class.getSuperclass().getDeclaredField("_writing");
+        activeWrite.setAccessible(true);
+        var acquired = new CountDownLatch(1);
+        var recheck = new CountDownLatch(1);
+        var reserved = new CountDownLatch(1);
+        var seal = new CountDownLatch(1);
+        var once = new AtomicBoolean();
+        Consumer<CSocket> probe = socket -> {
+            if (socket == session && once.compareAndSet(false, true)) {
+                acquired.countDown();
+                awaitFixture(recheck);
+            }
+        };
+        fixture.set(null, probe);
+        try (var producer = Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                peer.getOutputStream().write(frame(codec.toServer(body(ALIVE, 904))));
+                check(acquired.await(5, TimeUnit.SECONDS), "WRITE completion acquired idle token");
+                Future<Boolean> next = producer.submit(() -> session.tryWritePacket(session.client(),
+                        new Reply(1414, () -> {
+                            reserved.countDown();
+                            awaitFixture(seal);
+                        })));
+                check(reserved.await(5, TimeUnit.SECONDS), "foreign SEND reserved during WRITE recheck window");
+                recheck.countDown();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (activeWrite.get(session) != null && System.nanoTime() < deadline) Thread.sleep(1);
+                check(activeWrite.get(session) == null, "older WRITE retired while newer SEND was still unpublished");
+                expectEncrypted(peer, codec, 904);
+                seal.countDown();
+                check(next.get(5, TimeUnit.SECONDS), "foreign SEND finished");
+                expectEncrypted(peer, codec, 1414);
+                peer.getOutputStream().write(frame(codec.toServer(body(ALIVE, 904))));
+                expectEncrypted(peer, codec, 904);
+                System.out.println("PASS WRITE recheck race and equal-sized completions");
+            } finally {
+                recheck.countDown();
+                seal.countDown();
+                fixture.set(null, null);
+            }
+        }
+    }
+
+    private static void awaitFixture(CountDownLatch ready) {
+        try { check(ready.await(8, TimeUnit.SECONDS), "release fixture barrier"); }
+        catch (InterruptedException e) { throw new AssertionError(e); }
     }
 
     private static void verifyTailOverflow(int port, ConcurrentHashMap<Integer, CUserSocket> clients,
