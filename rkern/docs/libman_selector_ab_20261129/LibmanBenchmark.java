@@ -201,7 +201,9 @@ public final class LibmanBenchmark {
                 public long[] postedSnapshot() { return transport.postedSnapshot(); }
             };
         }
-        if (!variant.equals("fixed")) throw new IllegalArgumentException(variant);
+        if (!variant.equals("fixed") && !variant.equals("fixed-read-priority")
+                && !variant.equals("fixed-empty-mailbox") && !variant.equals("fixed-both"))
+            throw new IllegalArgumentException(variant);
         var config = new CSelectorTransport.Config(owners, Math.ceilDiv(fixture.capacity, owners),
                 Math.min(fixture.capacity, 1024), Math.max(64, fixture.capacity), 1, 1, 1, 3, 1,
                 sendBuffer, Duration.ofSeconds(30));
@@ -227,6 +229,12 @@ public final class LibmanBenchmark {
                 if (transport.shutdownStats().stream().anyMatch(s -> s.remainingCommands() != 0 || s.remainingConnections() != 0))
                     throw new IOException("fixed Selector retained shutdown work");
             }
+            public void stats() {
+                if (!Boolean.getBoolean("rkern.bench.selectorSchedulingAudit")) return;
+                var counts = transport.shutdownSchedulingStats();
+                System.out.printf("FIXED_SCHEDULING %d %d %d%n", counts.readOvertakes(),
+                        counts.emptyCommandLocksSkipped(), counts.emptyCloseLocksSkipped());
+            }
         };
     }
 
@@ -238,7 +246,8 @@ public final class LibmanBenchmark {
             System.err.println("SELECTOR_PROVIDER " + provider.getClass().getName());
         }
         var fixture = new Fixture(clients, payload, window);
-        Server server = open(variant, owners, 0, fixture);
+        int sendBuffer = args.length > 5 ? Integer.parseInt(args[5]) : 0;
+        Server server = open(variant, owners, sendBuffer, fixture);
         try (server) {
             var cpu = (com.sun.management.OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
             var memory = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();

@@ -23,6 +23,8 @@ from run_game_ab import classpath, compile_java
 PROFILES = {
     'w1-1024': (1024, 1024, 1, 256, 0),
     'w8-1024': (1024, 1024, 8, 256, 0),
+    'w8-rate-1024': (1024, 1024, 8, 256, 60000),
+    'w8-pressure-1024': (1024, 1024, 8, 4096, 0),
     'mixed-5000': (5000, 1000, 1, 64, 16000),
     'churn-5000': (5000, 1000, 1, 64, 16000),
     'active-5000': (5000, 5000, 1, 256, 0),
@@ -31,6 +33,8 @@ PROFILES = {
     'smoke': (32, 32, 8, 256, 0),
 }
 VARIANTS = ('fixed', 'leader-follower')
+FIXED_SCHEDULING_VARIANTS = ('fixed', 'fixed-read-priority', 'fixed-empty-mailbox', 'fixed-both')
+SCHEDULING_STATS = ('read_overtakes', 'empty_command_locks_skipped', 'empty_close_locks_skipped')
 STATS = ('selects', 'claims', 'reads', 'writes', 'wakeups', 'interest_changes',
          'read_overlapping_write', 'leader_lock_contended', 'peer_resets', 'zero_writes')
 DISPATCHER_STATS = ('follower_jobs', 'leader_jobs', 'jobs_while_polling', 'follower_signals',
@@ -103,8 +107,12 @@ def rss_bytes(pid):
         return next(int(line.split()[1]) * 1024 for line in status.read_text().splitlines()
                     if line.startswith('VmRSS:'))
     if os.name == 'nt':
-        query = subprocess.run(['powershell.exe', '-NoProfile', '-Command', f'(Get-Process -Id {pid}).WorkingSet64'],
-                               capture_output=True, text=True, timeout=8)
+        try:
+            query = subprocess.run(
+                ['powershell.exe', '-NoProfile', '-Command', f'(Get-Process -Id {pid}).WorkingSet64'],
+                capture_output=True, text=True, timeout=8)
+        except subprocess.TimeoutExpired:
+            return None  # Optional telemetry must not discard a completed comparison.
         if query.returncode == 0 and query.stdout.strip().isdigit():
             return int(query.stdout.strip())
     return None
@@ -147,14 +155,26 @@ def reconnect_load(port, duration_ms, enabled):
             raise RuntimeError('reconnect generator did not stop')
 
 
+def scheduling_flags(variant, audit):
+    return [
+        f'-Drkern.bench.selectorPrioritizeReads={str(variant in ("fixed-read-priority", "fixed-both")).lower()}',
+        f'-Drkern.bench.selectorSkipEmptyMailbox={str(variant in ("fixed-empty-mailbox", "fixed-both")).lower()}',
+        f'-Drkern.bench.selectorSchedulingAudit={str(audit).lower()}',
+    ]
+
+
 def measure(cp, runtime, args, trial, variant):
     clients, active, window, payload, rate = PROFILES[args.profile]
     base = ['java', '--enable-preview', f'-XX:ActiveProcessorCount={args.cpus}', '-Xms128m', '-Xmx512m',
             '-XX:MaxDirectMemorySize=768m', '-cp', cp]
     stem = f'{args.profile}-{trial}-{variant}'
+    fixed_audit = args.compare_fixed_scheduling and args.audit
+    fixed_flags = scheduling_flags(variant, fixed_audit) if args.compare_fixed_scheduling else []
+    send_buffer = 4096 if args.profile == 'w8-pressure-1024' else 0
     server_command = [*base, f'-Drkern.bench.libmanAudit={str(args.audit).lower()}',
+                      *fixed_flags,
                       '-Xlog:gc,safepoint:file=gc.log', 'LibmanBenchmark', variant, str(clients), str(args.owners),
-                      str(payload), str(window)]
+                      str(payload), str(window), str(send_buffer)]
     server_log = args.output / (stem + '.server.log')
     client_log = args.output / (stem + '.client.log')
     with server_log.open('w') as err, client_log.open('w') as client_err, launch(server_command, runtime, err) as server:
@@ -162,7 +182,7 @@ def measure(cp, runtime, args, trial, variant):
         client_command = [*base, '-Drkern.bench.holdConnections=true', 'GameSendBenchmark',
                           'client-rate' if rate else 'client', port, str(clients), str(window), str(payload),
                           str(args.warmup_ms), str(args.measure_ms), str(active),
-                          *([str(rate), '1'] if rate else ['0'])]
+                          *([str(rate), str(window)] if rate else ['0'])]
         with launch(client_command, runtime, client_err) as client:
             client.expect('READY', 48)
             start_pool = pool(server)
@@ -209,6 +229,10 @@ def measure(cp, runtime, args, trial, variant):
         dispatcher = {}
         timings = {}
         batch_stats = {}
+        fixed_scheduling = {}
+        if fixed_audit:
+            counts = server.expect('FIXED_SCHEDULING ').split()[1:]
+            fixed_scheduling = dict(zip(SCHEDULING_STATS, map(int, counts), strict=True))
         if variant.startswith('leader-follower'):
             for _ in range(args.owners):
                 _, name, *counts = server.expect('WORKER ').split()
@@ -262,7 +286,7 @@ def measure(cp, runtime, args, trial, variant):
                 server_rss_bytes=rss, direct_bytes=end_pool[2], heap_bytes=end_pool[3], callbacks=callbacks,
                 read_completions=read_done, write_completions=write_done, offers=offers, workers=workers,
                 reconnects=reconnects, dispatcher=dispatcher, measured_posted_work=posted, timings=timings,
-                batch_stats=batch_stats,
+                batch_stats=batch_stats, fixed_scheduling=fixed_scheduling,
                 drained_sockets=0, drained_leases=0)
 
 
@@ -282,10 +306,13 @@ def main():
     parser.add_argument('--compare-wakeups', action='store_true')
     parser.add_argument('--compare-dispatcher', action='store_true')
     parser.add_argument('--compare-batches', action='store_true')
+    parser.add_argument('--compare-fixed-scheduling', action='store_true')
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
     if min(args.pairs, args.trial_start, args.warmup_ms, args.measure_ms, args.owners, args.cpus) < 1:
         parser.error('counts and intervals must be positive')
+    if args.compare_fixed_scheduling and (args.compare_wakeups or args.compare_dispatcher or args.compare_batches):
+        parser.error('fixed scheduling and Libman comparisons must run separately')
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=HERE, text=True).strip()
@@ -301,6 +328,8 @@ def main():
         variants = (*variants, 'leader-follower-dispatch')
     if args.compare_batches:
         variants = (*variants, *(f'leader-follower-batch-{size}' for size in (1, 4, 8, 16)))
+    if args.compare_fixed_scheduling:
+        variants = FIXED_SCHEDULING_VARIANTS
     with tempfile.TemporaryDirectory(prefix='rkern-libman-') as directory:
         work = Path(directory)
         classes = args.classes.resolve() if args.classes else work / 'classes'
@@ -308,6 +337,14 @@ def main():
         cp = classpath(classes, args.deps.resolve())
         compile_fixtures(cp, classes, args.classes is not None)
         if args.verify_only:
+            if args.compare_fixed_scheduling:
+                for variant in variants:
+                    java = ['java', '--enable-preview', '-XX:ActiveProcessorCount=4',
+                            *scheduling_flags(variant, True), '-cp', cp]
+                    subprocess.run([*java, 'SelectorFixedSchedulingTest'], cwd=work, timeout=60, check=True)
+                    subprocess.run([*java, 'LibmanRegression', variant], cwd=work, timeout=110, check=True)
+                    subprocess.run([*java, 'SelectorTransportTest'], cwd=work, timeout=60, check=True)
+                return 0
             return subprocess.run(['java', '--enable-preview', '-XX:ActiveProcessorCount=4',
                                    '-Drkern.bench.libmanAudit=true', '-cp', cp, 'LibmanRegression', *variants],
                                   cwd=work, timeout=100).returncode

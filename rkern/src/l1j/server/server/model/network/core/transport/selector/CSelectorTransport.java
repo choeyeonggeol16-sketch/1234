@@ -87,10 +87,20 @@ public final class CSelectorTransport implements AutoCloseable {
     public record OwnerDiagnostics(int index, int admitted, int queuedCommands,
             int deadlines, int stalledWrites) { }
 
+    public record SchedulingStats(long readOvertakes, long emptyCommandLocksSkipped,
+            long emptyCloseLocksSkipped) { }
+
     private static final int ACCEPT_BUDGET = 32;
     private static final int COMMAND_BUDGET = 64;
     private static final int READY_BUDGET = 256;
     private static final long OWNER_PHASE_NANOS = 500_000;
+    private static final boolean PRIORITIZE_READS = Boolean.getBoolean("rkern.bench.selectorPrioritizeReads");
+    private static final boolean SKIP_EMPTY_MAILBOX = Boolean.getBoolean("rkern.bench.selectorSkipEmptyMailbox");
+    private static final boolean AUDIT_SCHEDULING = Boolean.getBoolean("rkern.bench.selectorSchedulingAudit");
+    private static final int WRITE_TURN_LIMIT = 4;
+    private static final int READ_LOOKAHEAD = 16;
+    private static final int COMMANDS_PENDING = 1;
+    private static final int CLOSES_PENDING = 2;
     private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(5);
     private static final System.Logger LOG = System.getLogger(CSelectorTransport.class.getName());
 
@@ -202,6 +212,17 @@ public final class CSelectorTransport implements AutoCloseable {
         return List.copyOf(result);
     }
 
+    public SchedulingStats shutdownSchedulingStats() {
+        if (!isTerminated()) throw new IllegalStateException("Transport is running");
+        long overtakes = 0L, emptyCommands = 0L, emptyCloses = 0L;
+        for (Owner owner : owners) {
+            overtakes += owner.readOvertakes;
+            emptyCommands += owner.emptyCommandLocksSkipped;
+            emptyCloses += owner.emptyCloseLocksSkipped;
+        }
+        return new SchedulingStats(overtakes, emptyCommands, emptyCloses);
+    }
+
     @Override
     public void close() throws IOException {
         requireExternalThread();
@@ -238,6 +259,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private LongConsumer writeCompletion;
         private boolean inputPaused;
         private boolean writeBlocked;
+        private boolean continuingWrite;
         private volatile boolean closed;
         private boolean linked;
         private int readyOps;
@@ -509,7 +531,17 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private void rawFlush() throws IOException {
             long written = writeRawReady();
+            if (PRIORITIZE_READS) continuingWrite = hasRawWrite();
             if (!closed) recordWrite(written);
+        }
+
+        private boolean readyForRead() {
+            return (readyOps & SelectionKey.OP_READ) != 0 && readTarget != null && canRead();
+        }
+
+        private boolean readyWriteContinuation() {
+            return continuingWrite && hasRawWrite() && !readyForRead()
+                    && (!writeBlocked || (readyOps & SelectionKey.OP_WRITE) != 0);
         }
 
         private void recordWrite(long written) {
@@ -673,6 +705,8 @@ public final class CSelectorTransport implements AutoCloseable {
         private final Object[] mailbox = new Object[config.mailboxCapacity()];
         private final OwnerCommand[] mailboxCommands = new OwnerCommand[mailbox.length];
         private int mailboxHead, mailboxTail, mailboxSize;
+        // Queue contents and readiness transitions are published under the same monitor.
+        private volatile int mailboxReady;
         private final ArrayDeque<Connection> closing = new ArrayDeque<>();
         private final DeadlineHeap stalled = new DeadlineHeap(true);
         private final DeadlineHeap deadlines = new DeadlineHeap(false);
@@ -682,6 +716,10 @@ public final class CSelectorTransport implements AutoCloseable {
         private boolean acceptReady;
         private Connection first;
         private Connection last;
+        private int consecutiveWriteTurns;
+        private long readOvertakes;
+        private long emptyCommandLocksSkipped;
+        private long emptyCloseLocksSkipped;
         private volatile int deadlineDepth;
         private volatile int stalledDepth;
         private long lastCallbackLog;
@@ -709,6 +747,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 mailboxCommands[mailboxTail] = command;
                 if (++mailboxTail == mailbox.length) mailboxTail = 0;
                 ++mailboxSize;
+                if (SKIP_EMPTY_MAILBOX && wake) mailboxReady |= COMMANDS_PENDING;
             }
             if (wake) selector.wakeup();
             return true;
@@ -727,6 +766,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 if (connection.closeRequest == 0) {
                     wake = closing.isEmpty();
                     closing.addLast(connection);
+                    if (SKIP_EMPTY_MAILBOX && wake) mailboxReady |= CLOSES_PENDING;
                 }
                 connection.closeRequest = request;
             }
@@ -735,11 +775,16 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private void drainCloses() {
             for (int i = 0; i < COMMAND_BUDGET && !stopping; i++) {
+                if (SKIP_EMPTY_MAILBOX && (mailboxReady & CLOSES_PENDING) == 0) {
+                    if (AUDIT_SCHEDULING) emptyCloseLocksSkipped++;
+                    break;
+                }
                 Connection connection;
                 int request;
                 synchronized (mailbox) {
                     connection = closing.pollFirst();
                     if (connection == null) break;
+                    if (SKIP_EMPTY_MAILBOX && closing.isEmpty()) mailboxReady &= ~CLOSES_PENDING;
                     request = connection.closeRequest;
                     connection.closeRequest = 0;
                 }
@@ -749,6 +794,10 @@ public final class CSelectorTransport implements AutoCloseable {
         }
 
         private boolean processCommand(boolean cancel) {
+            if (SKIP_EMPTY_MAILBOX && (mailboxReady & COMMANDS_PENDING) == 0) {
+                if (AUDIT_SCHEDULING) emptyCommandLocksSkipped++;
+                return false;
+            }
             final Object target;
             final OwnerCommand command;
             synchronized (mailbox) {
@@ -759,6 +808,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 mailboxCommands[mailboxHead] = null;
                 if (++mailboxHead == mailbox.length) mailboxHead = 0;
                 --mailboxSize;
+                if (SKIP_EMPTY_MAILBOX && mailboxSize == 0) mailboxReady &= ~COMMANDS_PENDING;
             }
             if (target instanceof Connection connection) {
                 if (cancel || connection.closed) connection.cancelCommand(command);
@@ -972,7 +1022,7 @@ public final class CSelectorTransport implements AutoCloseable {
             if (first != null) {
                 long readyDeadline = System.nanoTime() + OWNER_PHASE_NANOS;
                 for (int i = 0; i < READY_BUDGET && !stopping && first != null; i++) {
-                    Connection connection = first;
+                    Connection connection = PRIORITIZE_READS ? nextReady() : first;
                     unlink(connection);
                     connection.turn();
                     networkProgress = true;
@@ -980,6 +1030,27 @@ public final class CSelectorTransport implements AutoCloseable {
                 }
             }
             return networkProgress;
+        }
+
+        private Connection nextReady() {
+            if (!first.readyWriteContinuation()) {
+                consecutiveWriteTurns = 0;
+                return first;
+            }
+            if (consecutiveWriteTurns >= WRITE_TURN_LIMIT) {
+                // One promoted read, then the retained head gets its turn.
+                consecutiveWriteTurns = 0;
+                Connection peer = first.next;
+                for (int i = 0; i < READ_LOOKAHEAD && peer != null; i++, peer = peer.next) {
+                    if (peer.readyForRead()) {
+                        if (AUDIT_SCHEDULING) readOvertakes++;
+                        return peer;
+                    }
+                    if (!peer.readyWriteContinuation()) break;
+                }
+            }
+            consecutiveWriteTurns++;
+            return first;
         }
 
         private void select(long maxWaitMillis) throws IOException {
@@ -1017,6 +1088,7 @@ public final class CSelectorTransport implements AutoCloseable {
         }
 
         private boolean hasMailboxWork() {
+            if (SKIP_EMPTY_MAILBOX) return mailboxReady != 0;
             synchronized (mailbox) { return mailboxSize != 0 || !closing.isEmpty(); }
         }
 
@@ -1088,7 +1160,10 @@ public final class CSelectorTransport implements AutoCloseable {
         }
 
         private void cleanup() {
-            synchronized (mailbox) { closing.clear(); }
+            synchronized (mailbox) {
+                closing.clear();
+                if (SKIP_EMPTY_MAILBOX) mailboxReady &= ~CLOSES_PENDING;
+            }
             for (;;) {
                 try { if (!processCommand(true)) break; }
                 catch (Throwable error) { failure.compareAndSet(null, error); }
