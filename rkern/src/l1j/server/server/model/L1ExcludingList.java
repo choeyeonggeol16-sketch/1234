@@ -34,17 +34,37 @@ public final class L1ExcludingList {
     }
 
     public Entry find(int type, int id, String name) {
+        Entry fallback = null;
         for (Entry entry : entries) {
-            if (entry.type() == type && (id > 0 && entry.id() > 0
-                    ? id == entry.id() : entry.name().equalsIgnoreCase(name))) return entry;
+            if (entry.type() != type) continue;
+            if (entry.id() > 0) {
+                if (id == entry.id() || (id == 0 && entry.name().equalsIgnoreCase(name))) return entry;
+            } else if (entry.name().equalsIgnoreCase(name)) fallback = entry;
         }
+        return fallback;
+    }
+
+    public Entry findLegacy(int type, String name) {
+        for (Entry entry : entries)
+            if (entry.type() == type && entry.id() == 0 && entry.name().equalsIgnoreCase(name)) return entry;
         return null;
     }
 
     public int size(int type) {
+        Entry[] snapshot = entries;
         int count = 0;
-        for (Entry entry : entries) if (entry.type() == type) count++;
+        for (Entry entry : snapshot)
+            if (entry.type() == type && !duplicateLegacy(snapshot, entry)) count++;
         return count;
+    }
+
+    private static boolean duplicateLegacy(Entry[] snapshot, Entry entry) {
+        if (entry.id() != 0) return false;
+        for (Entry other : snapshot) {
+            if (other.type() == entry.type() && other.id() != 0
+                    && entry.name().equalsIgnoreCase(other.displayName())) return true;
+        }
+        return false;
     }
 
     public String[] getExcludeList(int type) {
@@ -53,7 +73,7 @@ public final class L1ExcludingList {
         String[] names = new String[Math.min(snapshot.length, WIRE_LIMIT)];
         int count = 0;
         for (Entry entry : snapshot) {
-            if (entry.type() != type) continue;
+            if (entry.type() != type || duplicateLegacy(snapshot, entry)) continue;
             names[count++] = entry.displayName();
             if (count == names.length) break;
         }
@@ -62,20 +82,25 @@ public final class L1ExcludingList {
 
     public synchronized void add(Entry entry) {
         if (entry.type() != CHAT && entry.type() != LETTER || entry.name() == null || entry.name().isEmpty()) return;
-        if (find(entry.type(), entry.id(), entry.name()) != null) return;
+        // Keep both persisted keys if an old name-only row overlaps an ID row.
+        for (Entry current : entries)
+            if (current.type() == entry.type() && current.id() == entry.id()) return;
         Entry[] copy = Arrays.copyOf(entries, entries.length + 1);
         copy[copy.length - 1] = entry;
         entries = copy;
     }
 
-    public synchronized void remove(Entry entry) {
+    public synchronized void remove(Entry entry, Entry legacy) {
         Entry[] snapshot = entries;
-        for (int i = 0; i < snapshot.length; i++) {
-            if (!entry.equals(snapshot[i])) continue;
-            Entry[] copy = Arrays.copyOf(snapshot, snapshot.length - 1);
-            System.arraycopy(snapshot, i + 1, copy, i, snapshot.length - i - 1);
-            entries = copy;
-            return;
-        }
+        int removed = 0;
+        for (Entry current : snapshot)
+            if (current.equals(entry) || current.equals(legacy)) removed++;
+        if (removed == 0) return;
+
+        Entry[] copy = new Entry[snapshot.length - removed];
+        int count = 0;
+        for (Entry current : snapshot)
+            if (!current.equals(entry) && !current.equals(legacy)) copy[count++] = current;
+        entries = copy;
     }
 }

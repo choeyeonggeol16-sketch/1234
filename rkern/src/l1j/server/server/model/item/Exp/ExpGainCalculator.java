@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.Exp;
 
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -29,14 +30,19 @@ public final class ExpGainCalculator {
     private ExpGainCalculator() {}
 
     public static int calcAddExpAndApplySideEffects(L1PcInstance pc, int exp) {
+        return calcAddExpWithEffects(pc, exp, null);
+    }
+
+    /** Calculate on the game owner and defer reward effects until a durable receipt commits. */
+    public static int calcAddExpWithEffects(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
         if (pc == null) return 0;
         if (Config.STANDBY_SERVER) return 0;
         if (pc.isGhost()) return 0;
         if (exp <= 0) return 0;
-        return calcImpl(pc, exp);
+        return calcImpl(pc, exp, afterCommit);
     }
 
-    private static int calcImpl(L1PcInstance pc, int exp) {
+    private static int calcImpl(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
         try {
             final int level = pc.getLevel();
             final int mapId = pc.getMapId();
@@ -52,7 +58,7 @@ public final class ExpGainCalculator {
             }
 
             // 동반자 사냥터 share
-            exp = applyCompanionShare(pc, exp);
+            exp = applyCompanionShare(pc, exp, afterCommit);
             if (exp <= 0) return 0;
 
             final boolean pcRoom = pc.PC방_버프;
@@ -281,12 +287,15 @@ public final class ExpGainCalculator {
                 final double eligible = Math.max(0.0, exp * comboBonus);
                 final double calculated = SC_REST_EXP_INFO_NOTI.calcDecreaseCharacterEinhasad(pc, eligible, ainBefore);
                 final int debit = (int) Math.max(0.0, Math.min(Integer.MAX_VALUE, calculated));
-                if (debit > 0) account.addBlessOfAin(-debit, pc);
-                if (clan != null) clan.addBlessCount((int) Math.min(Integer.MAX_VALUE, eligible));
-                if (hasAin && pcRoom) SC_PacketBox.send(pc, 82, pc);
-                if (hasAin && account.getBlessOfAin() <= 10000) {
-                    if (purple && !emerald) pc.removeSkillEffect(L1SkillId.DRAGON_PUPLE);
-                    else if (topaz && !emerald) pc.removeSkillEffect(L1SkillId.DRAGON_TOPAZ);
+                final int clanCredit = (int) Math.min(Integer.MAX_VALUE, eligible);
+                final int expiredSkill = emerald ? 0 : purple ? L1SkillId.DRAGON_PUPLE
+                        : topaz ? L1SkillId.DRAGON_TOPAZ : 0;
+                if (afterCommit == null) {
+                    applyBlessingEffects(pc, account, clan, debit, clanCredit, hasAin, pcRoom, expiredSkill);
+                } else {
+                    final L1Clan creditedClan = clan;
+                    afterCommit.accept(() -> applyBlessingEffects(pc, account, creditedClan, debit, clanCredit,
+                            hasAin, pcRoom, expiredSkill));
                 }
             }
             return add_exp;
@@ -301,7 +310,16 @@ public final class ExpGainCalculator {
     // 내부 유틸
     // ---------------------------
 
-    private static int applyCompanionShare(L1PcInstance pc, int exp) {
+    private static void applyBlessingEffects(L1PcInstance pc, Account account, L1Clan clan, int debit,
+            int clanCredit, boolean hasAin, boolean pcRoom, int expiredSkill) {
+        if (debit > 0) account.addBlessOfAin(-debit, pc);
+        if (clan != null) clan.addBlessCount(clanCredit);
+        if (hasAin && pcRoom) SC_PacketBox.send(pc, 82, pc);
+        if (hasAin && expiredSkill != 0 && account.getBlessOfAin() <= 10000)
+            pc.removeSkillEffect(expiredSkill);
+    }
+
+    private static int applyCompanionShare(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
         CompanionHuntingGround hground = CompanionHuntingGround.get_hunting_ground(pc.getMapId());
         if (hground != null) {
             double mag = hground.get_magnification_by_exp();
@@ -312,7 +330,13 @@ public final class ExpGainCalculator {
                     int share = (int) shareL;
 
                     exp -= share;
-                    if (pc.get_companion() != null) pc.get_companion().update_exp(share);
+                    final var companion = pc.get_companion();
+                    if (companion != null) {
+                        if (afterCommit == null) companion.update_exp(share);
+                        else afterCommit.accept(() -> {
+                            if (pc.get_companion() == companion) companion.update_exp(share);
+                        });
+                    }
                 }
             }
         }

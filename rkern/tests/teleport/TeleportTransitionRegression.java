@@ -306,13 +306,18 @@ public final class TeleportTransitionRegression {
         Config.RATE_WEIGHT_LIMIT = 1;
         Config.LIMITLEVEL = 99;
         Config.LV56_EXP = 1;
+        Config.LV57_EXP = 1;
         ExpTable.expPenaltyReLoad();
         l1j.server.server.GameServerSetting.getInstance().set_maxLevel(99);
         check(CFishingDB.ReloadExperience(), "stock fishing experience definitions");
         CompanionHuntingGround.do_load();
         final int fishingLevel = 56;
-        final int baseExp = ExpTable.getExpByLevel(fishingLevel);
-        final int expectedExp = baseExp + (int) (Config.FISH_EXP1 * ExpTable.getPenaltyRate(fishingLevel));
+        final int nextLevelExp = ExpTable.getExpByLevel(fishingLevel + 1);
+        final String crash = System.getProperty("rkern.test.fishingCrash", "");
+        final int baseExp = crash.equals("after-level") ? nextLevelExp - 100 : ExpTable.getExpByLevel(fishingLevel);
+        final int expectedExp = Math.min(nextLevelExp,
+                baseExp + (int) (Config.FISH_EXP1 * ExpTable.getPenaltyRate(fishingLevel)));
+        final String xp = "SELECT Exp FROM characters WHERE objid=" + pc.getId();
         execute("INSERT INTO characters(account_name,objid,char_name,Clanname,notes,ReturnStat,level,Exp) VALUES ('"
                 + pc.getAccountName() + "'," + pc.getId() + ",'" + pc.getName() + "','','',0," + fishingLevel + "," + baseExp
                 + ") ON DUPLICATE KEY UPDATE level=" + fishingLevel + ",Exp=" + baseExp);
@@ -388,7 +393,9 @@ public final class TeleportTransitionRegression {
         final var committed = new CountDownLatch(1);
         final var letReplay = new CountDownLatch(1);
         db.dropNextReceiptAck.set(true);
+        if (crash.equals("before")) db.beforeReceiptCommit.set(() -> haltFishing(86, baseExp, expectedExp, fishBefore));
         db.afterReceiptCommit.set(() -> {
+            if (crash.equals("after") || crash.equals("after-level")) haltFishing(87, baseExp, expectedExp, fishBefore);
             committed.countDown();
             try { check(letReplay.await(5, TimeUnit.SECONDS), "release fishing acknowledgement"); }
             catch (InterruptedException failure) { throw new AssertionError(failure); }
@@ -399,15 +406,21 @@ public final class TeleportTransitionRegression {
                 check(pc.isFishing() && pc._fishingRod == rod, "normal item cast registers the owner timer");
             });
             check(committed.await(7, TimeUnit.SECONDS), "fishing timer committed baitless charged reward");
-            on(pc, () -> CS_Throw.handle(pc.getNetConnection()));
+            check(queryCount(xp) == expectedExp && queryCount(charge) == 0 && queryCount(fishCount) == fishBefore + 1,
+                    "EXP, fish and charge share the same durable boundary before the owner's reply");
+            on(pc, () -> {
+                CS_Throw.handle(pc.getNetConnection());
+                pc.addExp(73);
+                check(!pc.saveIfReady(), "a pending fishing receipt defers ordinary character saves");
+            });
         } finally { letReplay.countDown(); }
         drainReceipts(pc);
         check(db.droppedReceiptAcks.get() == 1 && queryCount(charge) == 0 && queryCount(fishCount) == fishBefore + 1,
                 "stop during ACK loss keeps one durable catch and one charge debit");
         check(!pc.isFishing() && pc._fishingRod == null, "receipt replay cannot restart a stopped cast");
         check(CacheD.getInstance().flushAll(5_000), "character experience save drained after receipt replay");
-        final int storedExp = queryCount("SELECT Exp FROM characters WHERE objid=" + pc.getId());
-        check(pc.getExp() == expectedExp && storedExp == expectedExp,
+        final int storedExp = queryCount(xp);
+        check(pc.getExp() == expectedExp + 73 && storedExp == expectedExp + 73,
                 "one durable growth experience credit after ACK loss: before=" + baseExp
                         + ", live=" + pc.getExp() + ", stored=" + storedExp);
         on(pc, () -> {
@@ -450,12 +463,76 @@ public final class TeleportTransitionRegression {
         check(!pc.isFishing() && queryCount("SELECT COUNT(*) FROM character_items WHERE id=" + exchangeObject) == 0
                 && queryCount(replacementCount) == replacements + 1, "spent rod is replaced exactly once");
 
+        final int beforeMiss = queryCount(xp);
+        final int fishBeforeMiss = queryCount(fishCount);
+        Config.FISH_COMS = true;
+        Config.Fishchance = 0;
+        Config.FISH_EXP2 = 250;
         on(pc, () -> {
             cast(pc, unlimitedObject, fx, fy);
             check(pc.isFishing(), "unlimited rod can cast again after exchange");
+            pc.setFishingTime(CFishingController.nowMillis() - 2000);
+            CFishingController.getInstance().TimerExpired(pc, CFishingController.nowMillis());
+        });
+        drainReceipts(pc);
+        check(queryCount(xp) == beforeMiss + 250 && queryCount(fishCount) == fishBeforeMiss,
+                "growth EXP uses a receipt even on a guaranteed miss with no item changes");
+        on(pc, pc::offFishing);
+
+        final int rejectedObject = 91_220_731;
+        var rejectedRod = storeItem(pc, 600229, rejectedObject, 1);
+        rejectedRod.setChargeCount(1);
+        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(rejectedRod, pc.getId()));
+        loadReceiptItem(pc, rejectedRod);
+        Config.FISH_COMS = false;
+        Config.FISH_EXP1 = 500;
+        final int expBeforeFailure = queryCount(xp);
+        execute("CREATE TRIGGER reject_fishing_exp BEFORE UPDATE ON characters FOR EACH ROW "
+                + "BEGIN IF NEW.objid=" + pc.getId() + " AND NEW.Exp>OLD.Exp "
+                + "THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture rejected fishing EXP'; END IF; END");
+        try {
+            on(pc, () -> {
+                cast(pc, rejectedObject, fx, fy);
+                check(pc.isFishing(), "charged growth rod starts before injected failure");
+                pc.setFishingTime(CFishingController.nowMillis() - 2000);
+                CFishingController.getInstance().TimerExpired(pc, CFishingController.nowMillis());
+            });
+            drainReceipts(pc);
+            await(() -> !pc.isFishing(), "rolled-back receipt stops the cast");
+            check(queryCount(xp) == expBeforeFailure && pc.getExp() == expBeforeFailure
+                    && queryCount("SELECT charge_count FROM character_items WHERE id=" + rejectedObject) == 1
+                    && queryCount(fishCount) == fishBeforeMiss && rejectedRod.getChargeCount() == 1,
+                    "failed EXP write rolls back fish, charge and owner XP together");
+        } finally { execute("DROP TRIGGER reject_fishing_exp"); }
+
+        Config.FISH_COMS = true;
+        on(pc, () -> {
+            pc.setExp(nextLevelExp - 100);
+            cast(pc, unlimitedObject, fx, fy);
+            check(pc.isFishing(), "unlimited rod can cast again after rollback");
+            pc.setFishingTime(CFishingController.nowMillis() - 2000);
+            CFishingController.getInstance().TimerExpired(pc, CFishingController.nowMillis());
+        });
+        drainReceipts(pc);
+        check(CacheD.getInstance().flushAll(5_000) && pc.getLevel() == fishingLevel + 1
+                && pc.getExp() == nextLevelExp && queryCount(xp) == nextLevelExp
+                && queryCount("SELECT level FROM characters WHERE objid=" + pc.getId()) == fishingLevel + 1,
+                "one fishing receipt crosses the level threshold and saves refreshed progression");
+        on(pc, pc::offFishing);
+
+        on(pc, () -> {
+            cast(pc, unlimitedObject, fx, fy);
+            check(pc.isFishing(), "unlimited rod can cast again after leveling");
             check(pc.TeleportImmediately(X, Y, HOME) && !pc.isFishing() && pc._fishingRod == null,
                     "map transition cancels the cast before it can pay out");
         });
+    }
+
+    // Only the external crash test sets this hook, against a disposable DB.
+    private static void haltFishing(int status, int initialXp, int expectedXp, int initialFish) {
+        System.out.printf("Fishing crash fixture %d %d %d %d%n", status, initialXp, expectedXp, initialFish);
+        System.out.flush();
+        Runtime.getRuntime().halt(status);
     }
 
     private static void cast(L1PcInstance pc, int objectId, int x, int y) {
@@ -2107,6 +2184,7 @@ public final class TeleportTransitionRegression {
         private final AtomicInteger boardHeaders = new AtomicInteger();
         private final AtomicInteger boardBodies = new AtomicInteger();
         private final AtomicInteger boardSqlOnOwner = new AtomicInteger();
+        private final AtomicReference<Runnable> beforeReceiptCommit = new AtomicReference<>();
         private final AtomicReference<Runnable> afterReceiptCommit = new AtomicReference<>();
 
         ReceiptPool(HikariConfig config) { super(config); }
@@ -2134,6 +2212,10 @@ public final class TeleportTransitionRegression {
                             final boolean completing = name.equals("commit") || name.equals("setAutoCommit")
                                     && Boolean.TRUE.equals(args[0]);
                             try {
+                                if (completing && receipt) {
+                                    final Runnable hook = beforeReceiptCommit.getAndSet(null);
+                                    if (hook != null) hook.run();
+                                }
                                 final Object result = method.invoke(delegate, args);
                                 if (completing && receipt) {
                                     final Runnable hook = afterReceiptCommit.getAndSet(null);

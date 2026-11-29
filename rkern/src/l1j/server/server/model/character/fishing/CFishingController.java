@@ -6,17 +6,13 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.GameServerSetting;
-import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.item.Exp.CalcExp;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
-import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.User;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -26,7 +22,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_FISHING_NOT;
 import l1j.server.server.storage.CacheD;
 
@@ -187,48 +182,40 @@ public final class CFishingController {
         final long cycleTime = pc.getFishingTime();
         final int nextSeconds = spec.seconds();
         final int mode = spec.mode();
-        final int directExp = spec.directExp();
-        final byte expType = spec.expType();
         final int charge = rod.getChargeCount();
         final boolean exchange = spec.requiresCharge() && charge <= 0;
-        final boolean unlimited = spec.unlimited();
-        final int drop;
-        final String specialName;
-        // Baitless unlimited rod: no inventory work on a missed catch or
-        // a catch rejected by the existing 164-slot fishing limit.
-        final int unlimitedRoll = unlimited ? rollFishingDrop(mode, expType) : 0;
-        if (unlimited && (unlimitedRoll == 0 || pc.getInventory().getSize() > FISHING_MAX_SLOTS)) {
-            finishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode, directExp, expType,
-                    false, unlimitedRoll == 0 ? 0 : DROP_FULL, null);
+        final L1ItemInstance bait = spec.baitless() ? null
+                : pc.getInventory().GetFirstUnequippedItemByClassID(BAIT_ITEM_ID);
+        if (!spec.baitless() && bait == null) {
+            EndFishing(pc);
             return;
         }
+        final int slots = pc.getInventory().getSize() - (bait != null && bait.getCount() == 1 ? 1 : 0);
+        final int rolled = exchange ? 0 : rollFishingDrop(mode, spec.expType());
+        final int drop = rolled != 0 && slots > FISHING_MAX_SLOTS ? DROP_FULL : rolled;
+
+        final var experience = exchange ? FishingExperienceReward.NONE : FishingExperienceReward.prepare(pc, spec, drop);
+        if (spec.unlimited() && drop <= 0 && experience.credit() == 0) {
+            finishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode, false, drop, null, experience);
+            return;
+        }
+
         try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
-            int slots = pc.getInventory().getSize();
-            if (!spec.baitless()) {
-                // Same first eligible stack as the transaction template debit.
-                // Track its removal for the original post-debit slot limit.
-                final L1ItemInstance bait = pc.getInventory().GetFirstUnequippedItemByClassID(BAIT_ITEM_ID);
-                if (bait == null || !tx.debit(bait, 1)) {
-                    EndFishing(pc);
-                    return;
-                }
-                if (bait.getCount() == 1) slots--;
+            if (bait != null && !tx.debit(bait, 1)) {
+                EndFishing(pc);
+                return;
             }
+            final String specialName;
             if (exchange) {
                 if (!tx.debit(rod, 1) || tx.grant(spec.replacement(), 1) == null) {
                     EndFishing(pc);
                     return;
                 }
-                drop = 0;
                 specialName = null;
             } else {
                 if (spec.requiresCharge()) tx.changeChargeCount(rod, charge - 1);
-                final int rolled = unlimited ? unlimitedRoll : rollFishingDrop(mode, expType);
-                drop = rolled != 0 && slots > FISHING_MAX_SLOTS ? DROP_FULL : rolled;
                 if (drop > 0) {
-                    // Commit the fish together with the bait/charge, never as
-                    // a separate post-commit storeItem operation.
                     final L1ItemInstance granted = tx.grant(drop >>> 4, 1);
                     if (granted == null) {
                         EndFishing(pc);
@@ -237,14 +224,21 @@ public final class CFishingController {
                     specialName = (drop & 15) == DROP_SPECIAL ? granted.getItem().getName() : null;
                 } else specialName = null;
             }
+
+            experience.stage(tx, pc.getId());
             tx.onFailure(() -> {
                 if (sameCycle(pc, rod, generation, cycleTime)) {
                     EndFishing(pc);
-                    SC_SystemMessage.send(pc, "낚시 아이템 처리를 저장하지 못했습니다.");
+                    SC_SystemMessage.send(pc, "낚시 보상을 저장하지 못했습니다.");
                 }
             });
-            CDB.RequestUseItem(pc, tx, () -> finishRodCycle(pc, rod, generation, cycleTime,
-                    nextSeconds, mode, directExp, expType, exchange, drop, specialName));
+            final Runnable finish = () -> finishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode,
+                    exchange, drop, specialName, experience);
+            if (experience.credit() > 0) {
+                tx.commitAfterInventoryRelease(() -> pc.publishCommittedExperience(experience.credit()), finish);
+            } else {
+                tx.commitAfterInventoryRelease(finish);
+            }
         } catch (RuntimeException failure) {
             if (sameCycle(pc, rod, generation, cycleTime)) EndFishing(pc);
             _log.log(Level.WARNING, "Fishing rod receipt prepare failed", failure);
@@ -252,31 +246,15 @@ public final class CFishingController {
     }
 
     private void finishRodCycle(L1PcInstance pc, L1ItemInstance rod, long generation, long cycleTime,
-            int nextSeconds, int mode, int directExp, byte expType, boolean exchange,
-            int drop, String specialName) {
+            int nextSeconds, int mode, boolean exchange, int drop, String specialName, FishingExperienceReward experience) {
         final boolean active = sameCycle(pc, rod, generation, cycleTime);
         if (exchange) {
             if (active) EndFishing(pc);
             return;
         }
 
-        // Advance the committed cycle before optional experience or packets can fail.
         if (active) setNextFishing(pc, nowMillis(), nextSeconds);
-
-        // The original owner receives experience for a committed catch even after putting the rod away.
-        final int oldExp = pc.getExp();
-        if (mode == 0 && !(pc.getLevel() >= Config.LIMITLEVEL
-                && oldExp >= ExpTable.getExpByLevel(Config.LIMITLEVEL + 1))) {
-            CalcExp.AddExp(pc, directExp, 0);
-        }
-        if (drop > 0) applyCatchExperience(pc, expType);
-        if (pc.getExp() != oldExp && !pc.isLogoutStarted()) {
-            try {
-                pc.save();
-            } catch (RuntimeException failure) {
-                _log.log(Level.WARNING, "Fishing character save admission failed for " + pc.getId(), failure);
-            }
-        }
+        experience.finish(pc);
 
         if (active) {
             if (drop == DROP_FULL) SC_ServerMessage.send(pc, 263);
@@ -372,101 +350,6 @@ public final class CFishingController {
         }
     }
 
-    private void notifyGrowthExperienceLimit(L1PcInstance pc, byte expType) {
-        try {
-            final int level = Math.max(pc.getLevel(), 2);
-            final FishingExperience eInfo = getExperience(expType, level);
-
-            if (eInfo == null) {
-                return;
-            }
-
-            if (Config.STANDBY_SERVER) {
-                SC_SystemMessage.send(pc, "오픈대기중에는 경험치를 획득할 수 없으며 물품은 낚입니다");
-                return;
-            }
-
-            if (pc.getLevel() >= Config.LIMITLEVEL) {
-                SC_SystemMessage.send(pc, "더 이상 경험치를 획득 할 수 없습니다.");
-            }
-
-        } catch (Exception e) {
-            _log.log(Level.WARNING, "Fishing experience limit notice failed", e);
-        }
-    }
-
-    private void awardAncientExperience(L1PcInstance pc, byte expType) {
-        try {
-            final int level = Math.max(pc.getLevel(), 2);
-            final FishingExperience eInfo = getExperience(expType, level);
-
-            if (eInfo == null) {
-                return;
-            }
-
-            if (Config.STANDBY_SERVER) {
-                SC_SystemMessage.send(pc, "오픈대기중에는 경험치를 획득할 수 없으며 물품은 낚입니다");
-                return;
-            }
-
-            final int needExp = ExpTable.getNeedExpNextLevel(52);
-            double exp = needExp * eInfo.baseExp();
-
-            final int ain = pc.getAccount().getBlessOfAin();
-
-            if (ain >= 10000) {
-                double ainEffect = 1D;
-
-                if (ain > 20000) {
-                    ainEffect += 0.3D;
-                }
-
-                if (pc.hasSkillEffect(L1SkillId.DRAGON_TOPAZ) && ain >= 20000) {
-                    ainEffect += 0.8D;
-                }
-
-                exp += (exp * ainEffect);
-
-                pc.getAccount().addBlessOfAin(
-                        -(int) SC_REST_EXP_INFO_NOTI.calcDecreaseCharacterEinhasad(
-                                pc,
-                                exp * eInfo.ainRatio()),
-                        pc);
-            }
-
-            if (pc.PC방_버프) {
-                exp *= 1.1D;
-            }
-
-            exp *= eInfo.multiplier();
-            exp = Math.max(1D, exp);
-
-            final int maxLevel =
-                    GameServerSetting.getInstance().get_maxLevel();
-
-            if (pc.getLevel() >= maxLevel) {
-                final int maxExp =
-                        ExpTable.getExpByLevel(maxLevel + 1);
-
-                if (pc.getExp() + exp >= maxExp) {
-                    return;
-                }
-            }
-
-            final int nextLevelExp =
-                    ExpTable.getExpByLevel(level + 1);
-
-            if ((exp + pc.getExp()) > nextLevelExp) {
-                exp = nextLevelExp - pc.getExp();
-            }
-
-            pc.addExp((int) exp);
-
-        } catch (Exception e) {
-            _log.log(Level.WARNING, "Ancient fishing experience credit failed", e);
-        }
-    }
-
     private void notifyFishingReward(L1PcInstance pc, int drop, String specialName) {
         final int itemid = drop >>> 4;
         final int messageIndex = drop & 15;
@@ -481,14 +364,6 @@ public final class CFishingController {
         }
 
         distribute_message(pc.getId(), itemid);
-    }
-
-    private void applyCatchExperience(L1PcInstance pc, byte expType) {
-        switch (expType) {
-            case EXP_GROWN_UP, EXP_HIGH_GROWN_UP -> notifyGrowthExperienceLimit(pc, expType);
-            case EXP_ANCIENT_SILVER, EXP_ANCIENT_GOLD -> awardAncientExperience(pc, expType);
-            default -> { }
-        }
     }
 
 }

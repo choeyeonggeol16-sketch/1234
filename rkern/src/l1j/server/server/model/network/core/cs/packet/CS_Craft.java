@@ -404,17 +404,18 @@ public final class CS_Craft {
             if (!list.beginChange()) return;
             final boolean add = existing == null;
             final var entry = add ? new L1ExcludingList.Entry(subType, target.getId(), target.getName()) : existing;
+            final var legacy = !add && entry.id() > 0 ? list.findLegacy(subType, charName) : null;
             final int stamp = pc.getSessionStamp(), ownerId = pc.getId();
             final var actor = new java.lang.ref.WeakReference<>(pc);
             final var socket = new java.lang.ref.WeakReference<>(pc.getNetConnection());
             try {
                 CacheD.getInstance().submitDbJobRetryOrdered(ownerId, PostUtil.mailboxOrderKey(pc.getName()), () -> {
-                    writeExclude(ownerId, entry, add);
+                    writeExclude(ownerId, entry, legacy, add);
                     synchronized (list) {
                         final L1PcInstance owner = actor.get();
                         if (owner != null) {
                             if (add) owner.AddBlockList(list, entry);
-                            else owner.DeleteBlockList(list, entry);
+                            else owner.DeleteBlockList(list, entry, legacy);
                         }
                         list.finishChange();
                     }
@@ -855,17 +856,20 @@ public final class CS_Craft {
 		}
 	}
 
-    private static void writeExclude(int ownerId, L1ExcludingList.Entry entry, boolean add) {
+    private static void writeExclude(int ownerId, L1ExcludingList.Entry entry, L1ExcludingList.Entry legacy,
+            boolean add) {
         String sql = add
                 ? "INSERT INTO character_exclude (char_id,type,exclude_id,exclude_name) VALUES (?,?,?,?) "
                         + "ON DUPLICATE KEY UPDATE exclude_name=VALUES(exclude_name)"
-                : "DELETE FROM character_exclude WHERE char_id=? AND type=? AND exclude_id=?";
+                : "DELETE FROM character_exclude WHERE char_id=? AND type=? AND "
+                        + (legacy == null ? "exclude_id=?" : "(exclude_id=? OR (exclude_id=0 AND BINARY exclude_name=?))");
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, ownerId);
             ps.setInt(2, entry.type());
             ps.setInt(3, entry.id());
             if (add) ps.setString(4, entry.name());
+            else if (legacy != null) ps.setString(4, legacy.name());
             ps.executeUpdate();
         } catch (SQLException failure) {
             throw new IllegalStateException("Character exclude save failed: " + ownerId, failure);

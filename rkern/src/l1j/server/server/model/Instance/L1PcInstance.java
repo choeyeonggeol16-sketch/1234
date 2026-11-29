@@ -4609,6 +4609,19 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
         } finally { unlockUserState(); }
     }
 
+    /** Install a durable EXP credit before releasing its character save barrier.
+     * Level-up effects run on the game owner after the receipt releases its gates.
+     */
+    public void publishCommittedExperience(int credit) {
+        if (credit <= 0) return;
+        lockUserState();
+        try {
+            _exp = (int) Math.min(ExpTable.MAX_EXP, (long) _exp + credit);
+        } finally {
+            unlockUserState();
+        }
+    }
+
 	public void onChangeLawful() {
 	    final int lawful = getLawful();
 
@@ -7098,7 +7111,11 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     }
 
     public void DeleteBlockList(L1ExcludingList expected, L1ExcludingList.Entry entry) {
-        if (blockList == expected) expected.remove(entry);
+        DeleteBlockList(expected, entry, null);
+    }
+
+    public void DeleteBlockList(L1ExcludingList expected, L1ExcludingList.Entry entry, L1ExcludingList.Entry legacy) {
+        if (blockList == expected) expected.remove(entry, legacy);
     }
 
     public boolean IsInBlockList(int type, int id, String name) {

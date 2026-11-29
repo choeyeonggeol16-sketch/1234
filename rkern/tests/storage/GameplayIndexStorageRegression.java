@@ -119,6 +119,18 @@ public final class GameplayIndexStorageRegression {
         check(!pc.IsInBlockList(L1ExcludingList.CHAT, 2, "SecondRename")
                 && number(db, "SELECT COUNT(*) FROM character_exclude") == 0,
                 "renamed character can be unblocked by its current name");
+
+        sql(db, "INSERT INTO character_exclude VALUES (1,1,0,'sECONDrENAME'),(1,1,2,'SecondRename')");
+        pc.AddBlockList(new L1ExcludingList.Entry(L1ExcludingList.LETTER, 0, "sECONDrENAME"));
+        pc.AddBlockList(new L1ExcludingList.Entry(L1ExcludingList.LETTER, 2, "SecondRename"));
+        check(pc.getBlockList().getExcludeList(L1ExcludingList.LETTER).length == 1
+                && pc.IsInBlockList(L1ExcludingList.LETTER, 2, "SecondRename"),
+                "overlapping legacy and stable rows are shown as one entry");
+        handle.invoke(null, pc, 1, 1, "secondRENAME");
+        awaitOwner(1);
+        check(!pc.IsInBlockList(L1ExcludingList.LETTER, 2, "SecondRename")
+                && number(db, "SELECT COUNT(*) FROM character_exclude") == 0,
+                "unblocking removes both legacy and stable rows without resurrecting on login");
     }
 
     private static void verifyBlessings(Connection db) throws Exception {
