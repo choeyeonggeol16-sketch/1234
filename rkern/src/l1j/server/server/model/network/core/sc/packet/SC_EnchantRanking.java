@@ -16,8 +16,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.nio.charset.Charset;
 
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.utils.SQLUtil;
 
 public final class SC_EnchantRanking {
@@ -30,30 +28,10 @@ public final class SC_EnchantRanking {
 	
 	
 
-	/**
-	 * 인챈트 및 자산 랭킹 게시판 패킷 생성 정적 팩토리
-	 */
-	public static void sendReadAsync(L1PcInstance pc, int number) {
-		if (pc == null) return;
-		final CUserSocket owner = pc.getNetConnection();
-		if (owner == null || !owner.isConnected() || owner.getActiveChar() != pc) return;
-		try {
-			CacheD.getInstance().submitDbJobOrdered(pc.getId(), () -> {
-				final Data packet = new Data(null, number);
-				CIOThreadCallback.getInstance().completeSessionReply(owner, () -> {
-					if (owner.isConnected() && owner.getActiveChar() == pc
-							&& pc.getNetConnection() == owner) packet.writeTo(owner);
-				});
-			});
-		} catch (RuntimeException e) {
-			java.util.logging.Logger.getLogger(SC_EnchantRanking.class.getName())
-					.log(java.util.logging.Level.WARNING, "Ranking board request rejected", e);
-		}
-	}
-
-	public static Data create(L1PcInstance pc, int number) {
-		return new Data(pc, number);
-	}
+    public static Runnable prepareRead(CUserSocket receiver, int number) {
+        final Data packet = new Data(null, number);
+        return () -> packet.writeTo(receiver);
+    }
 
 	// 레거시 호출부 호환용 생성자
 	

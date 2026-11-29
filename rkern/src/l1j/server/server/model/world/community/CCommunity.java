@@ -153,8 +153,7 @@ public final class CCommunity {
         final Request request = Resolve(socket, objectId);
         if (request == null) return;
         if (request.board == Board.KILLS) {
-            request.Select();
-            SC_KillRanking.sendReadAsync(request.pc, before);
+            ReadRanking(request, request.Select(), before);
         } else {
             List(request, before);
         }
@@ -193,9 +192,7 @@ public final class CCommunity {
         if (request == null) return;
         final long version = request.Select();
         switch (request.board) {
-            case ENCHANT -> SC_EnchantRanking.sendReadAsync(request.pc, id);
-            case CHECKS -> SC_EnchantRanking1.send(request.pc, request.pc, id);
-            case KILLS -> SC_KillRanking.sendReadAsync(request.pc, id);
+            case ENCHANT, CHECKS, KILLS -> ReadRanking(request, version, id);
             case BUG_RACE, DRAGON, RANKS, DISABLED -> { }
             default -> {
                 if (!CanReadArticle(request)) {
@@ -213,6 +210,15 @@ public final class CCommunity {
                 });
             }
         }
+    }
+
+    private static void ReadRanking(Request request, long version, int number) {
+        ReadOnLane(request, version, () -> switch (request.board) {
+            case ENCHANT -> SC_EnchantRanking.prepareRead(request.socket, number);
+            case CHECKS -> SC_EnchantRanking1.prepareRead(request.socket, number);
+            case KILLS -> SC_KillRanking.prepareRead(request.socket, number);
+            default -> throw new IllegalArgumentException("Not a ranking board");
+        });
     }
 
     public static void RequestBBSWrite(CUserSocket socket, int objectId, String subject, String content) {
@@ -327,8 +333,11 @@ public final class CCommunity {
     }
 
     private static void ReadOnLane(Request request, long version, BoardQuery query) {
+        final var account = request.socket.getAccount();
+        final int lane = request.board == Board.CHECKS && account != null
+                ? CacheD.accountOrderKey(account.getName()) : request.board.lane;
         try {
-            CacheD.getInstance().submitDbJobOrdered(request.pc.getId(), request.board.lane, () -> {
+            CacheD.getInstance().submitDbJobOrdered(request.pc.getId(), lane, () -> {
                 if (!request.CurrentSession()) return;
                 try {
                     final Runnable output = query.Load();

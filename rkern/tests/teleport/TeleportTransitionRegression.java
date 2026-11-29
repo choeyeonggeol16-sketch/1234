@@ -6,6 +6,11 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.Charset;
@@ -34,6 +39,7 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
+import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
@@ -63,6 +69,7 @@ import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1V1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CIOServer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -103,8 +110,8 @@ public final class TeleportTransitionRegression {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1 || args.length > 2
-                || (args.length == 2 && !List.of("door-post", "community", "community-restart").contains(args[1])))
-            throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL and optional door-post, community or community-restart mode");
+                || (args.length == 2 && !List.of("door-post", "community", "community-restart", "community-deep").contains(args[1])))
+            throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL and optional door-post, community, community-restart or community-deep mode");
         Config.CACHE_MAP_FILES = true;
         Config.PC_RECOGNIZE_RANGE = 20;
         Config.MAX_ONLINE_USERS = 16;
@@ -123,6 +130,7 @@ public final class TeleportTransitionRegression {
     }
 
     private void run(String mode) throws Exception {
+        if (mode.equals("community-deep")) CPacketFilter.getInstance().load();
         final var home = installMap(HOME);
         final var destination = installMap(DESTINATION);
         try (var con = db.getConnection(); var stmt = con.createStatement()) {
@@ -176,6 +184,8 @@ public final class TeleportTransitionRegression {
                 communityCases(server, pc, old, next, player, newViewer, home);
             } else if (mode.equals("community-restart")) {
                 communityRestart(pc, player, home);
+            } else if (mode.equals("community-deep")) {
+                communityDeep(server, pc, player, home);
             } else {
                 actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
                 itemPaymentCases(pc, player, home);
@@ -204,6 +214,7 @@ public final class TeleportTransitionRegression {
             case "door-post" -> "PASS door reload, collision, timers and key receipt; mail wire, cache, limits and atomic receipts";
             case "community" -> "PASS community storage, permissions, wire, admission and session lifecycle";
             case "community-restart" -> "PASS community article number persists across server restart";
+            case "community-deep" -> "PASS community encrypted requests, wire edges, DB failures, special views, AppCenter and reconnect";
             default -> "PASS teleport wire order, old/new viewers, same/cross-map occupancy, buff, followers and refusal";
         });
     }
@@ -412,6 +423,215 @@ public final class TeleportTransitionRegression {
             for (var board : List.of(free, notice, suggestions, ranks, disabled)) world.leaveAndRemoveObject(board);
             for (var board : aliases) world.leaveAndRemoveObject(board);
         }
+    }
+
+    private void communityDeep(CIOServer server, L1PcInstance writer, Peer wire, L1Map home) throws Exception {
+        Config.BoardLevel = 1;
+        Config.GMCODE = 200;
+        Config.TIME_ZONE = "Asia/Seoul";
+        execute("DELETE FROM board_posts");
+        execute("DELETE FROM board_post_sequence");
+        final int coins = 91_220_420;
+        execute("DELETE FROM character_items WHERE id=" + coins);
+        loadReceiptItem(writer, storeItem(writer, ADENA, coins, 3_000));
+        final var free = placeBoard(home, 4200022, 92_100_101);
+        final var enchant = placeBoard(home, 4200013, 92_100_102);
+        final var checks = placeBoard(home, 4200014, 92_100_103);
+        final var kills = placeBoard(home, 42000133, 92_100_104);
+        final var notice = placeBoard(home, 4200015, 92_100_105);
+        final String balance = "SELECT count FROM character_items WHERE id=" + coins;
+        final String posts = "SELECT COUNT(*) FROM board_posts WHERE board_id=1";
+        final String failed = "게시판 처리를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+        final String title = "가".repeat(16);
+        try {
+            wire.boardRequest(Opcodes.C_BOARD_LIST, free.getId(), 0);
+            wire.expect(boardList(free, 0x7fffffff, 0, -1), "empty board through authenticated wire");
+            final List<String> bodies = List.of("한".repeat(49) + "a", "한".repeat(50), "한".repeat(50) + "a");
+            for (int i = 0; i < bodies.size(); i++) {
+                final int id = i + 1;
+                final String body = bodies.get(i);
+                wire.writeArticle(free.getId(), title, body);
+                wire.expect(message("게시글 등록이 완료되었습니다."), "write acknowledgement over the L1 connection");
+                wire.expect(boardList(free, 0x7fffffff, id, id), "list refreshes after a wire write");
+                wire.boardRequest(Opcodes.C_BOARD_READ, free.getId(), id);
+                byte[] expected = expectedArticle(id, writer.getName(), title, articleDate(1, id), body);
+                wire.expect(frame -> Arrays.equals(frame, expected), "99/100/101-byte Korean article padding " + i);
+            }
+            check(queryCount(balance) == 1500 && queryCount(posts) == 3, "each wire write costs 500");
+
+            String date = articleDate(1, 3);
+            int limit = CIOConfig.MAX_WIRE_PACKET_SIZE - CIOConfig.HEADER_SIZE
+                    - expectedArticle(4, writer.getName(), title, date, "").length + 100;
+            String largest = "한".repeat(limit / 2) + (limit % 2 == 0 ? "" : "a");
+            wire.writeArticle(free.getId(), title, largest + "a");
+            wire.expect(message("게시글의 길이 또는 문자를 확인해 주세요."), "one byte beyond capacity is refused before payment");
+            check(queryCount(balance) == 1500 && queryCount(posts) == 3, "overlarge post costs nothing");
+
+            wire.writeArticle(free.getId(), title, largest);
+            wire.expect(message("게시글 등록이 완료되었습니다."), "article at exact wire size is accepted");
+            wire.expect(boardList(free, 0x7fffffff, 4, 4), "large post appears in title-only list");
+            wire.boardRequest(Opcodes.C_BOARD_READ, free.getId(), 4);
+            byte[] expected = expectedArticle(4, writer.getName(), title, articleDate(1, 4), largest);
+            check(expected.length + CIOConfig.HEADER_SIZE == CIOConfig.MAX_WIRE_PACKET_SIZE, "exact fixture frame size");
+            wire.expect(frame -> Arrays.equals(frame, expected), "65,535-byte article frame is encoded exactly");
+
+            on(writer, () -> {
+                writer.setGm(true);
+                writer.setAccessLevel((short) Config.GMCODE);
+            });
+            execute("RENAME TABLE board_posts TO fixture_board_posts");
+            try {
+                wire.boardRequest(Opcodes.C_BOARD_LIST, free.getId(), 0);
+                wire.expect(message(failed), "DB failure returns an error frame instead of an empty list");
+                wire.boardRequest(Opcodes.C_BOARD_READ, free.getId(), 1);
+                wire.expect(message(failed), "DB failure returns an error frame instead of missing article");
+                wire.boardRequest(Opcodes.C_BOARD_DELETE, free.getId(), 1);
+                wire.expect(message(failed), "delete reports DB outage");
+                wire.writeArticle(free.getId(), title, "temporary outage");
+                wire.expect(message(failed), "paid write reports DB outage and releases receipt");
+                drainReceipts(writer);
+                check(queryCount(balance) == 1000 && queryCount("SELECT last_id FROM board_post_sequence WHERE board_id=1") == 4,
+                        "DB outage leaves balance and sequence unchanged");
+            } finally {
+                execute("RENAME TABLE fixture_board_posts TO board_posts");
+            }
+            execute("RENAME TABLE board_post_sequence TO fixture_board_sequence");
+            try {
+                wire.writeArticle(free.getId(), title, "sequence temporarily unavailable");
+                wire.expect(message(failed), "missing sequence prevents payment and publication");
+                drainReceipts(writer);
+                check(queryCount(balance) == 1000 && queryCount(posts) == 4, "missing sequence rollback");
+            } finally {
+                execute("RENAME TABLE fixture_board_sequence TO board_post_sequence");
+            }
+            wire.boardRequest(Opcodes.C_BOARD_LIST, free.getId(), 0);
+            wire.expect(boardList(free, 0x7fffffff, 4, 4), "restored table still has the original data");
+
+            db.dropNextReceiptAck.set(true);
+            wire.boardRequest(Opcodes.C_BOARD_DELETE, free.getId(), 1);
+            wire.expect(boardList(free, 0x7fffffff, 3, 4), "delete refreshes after DB ACK recovery");
+            check(db.droppedReceiptAcks.get() == 1 && queryCount(posts) == 3 && queryCount(balance) == 1000,
+                    "delete is durable exactly once after lost commit reply");
+            wire.boardRequest(Opcodes.C_BOARD_DELETE, free.getId(), 1);
+            wire.expect(message("삭제할 수 있는 게시글을 찾을 수 없습니다."), "second delete confirms missing article");
+
+            for (var special : List.of(enchant, checks, kills)) {
+                wire.boardRequest(Opcodes.C_BOARD_READ, special.getId(), 1);
+                wire.expect(frame -> opcode(frame) == Opcodes.S_BOARD_READ, "special content still responds");
+                final var release = new CountDownLatch(1);
+                CacheD.getInstance().submitDbJobOrdered(writer.getId(), () -> {
+                    try { check(release.await(5, TimeUnit.SECONDS), "release stale special view fixture"); }
+                    catch (InterruptedException failure) { Thread.currentThread().interrupt(); }
+                });
+                try {
+                    on(writer, () -> {
+                        CS_BoardRead.handle(writer.getNetConnection(), special.getId(), 1);
+                        CS_BoardList.handle(writer.getNetConnection(), free.getId(), 0);
+                    });
+                } finally {
+                    release.countDown();
+                }
+                wire.expect(frame -> {
+                    check(opcode(frame) != Opcodes.S_BOARD_READ,
+                            "special board reply must not overwrite the current view: " + special.getNpcId());
+                    return boardList(free, 0x7fffffff, 3, 4).test(frame);
+                }, "new general board view replaces pending ranking");
+            }
+
+            final var committed = new CountDownLatch(1);
+            final var finish = new CountDownLatch(1);
+            db.afterReceiptCommit.set(() -> {
+                committed.countDown();
+                try { check(finish.await(6, TimeUnit.SECONDS), "release durable write after disconnect"); }
+                catch (InterruptedException failure) { Thread.currentThread().interrupt(); }
+            });
+            try {
+                wire.writeArticle(free.getId(), "재접속", "접속 종료 전에 확정");
+                check(committed.await(4, TimeUnit.SECONDS), "post and debit commit before the session closes");
+                final var originalSocket = writer.getNetConnection();
+                wire.close();
+                await(() -> !originalSocket.isConnected(), "original writer disconnected before receipt replay");
+            } finally {
+                finish.countDown();
+            }
+            await(() -> writer.isLogoutComplete() && world.findObject(writer.getId()) == null, "writer retires after commit");
+            check(CacheD.getInstance().flushAll(5_000), "durable write and session cleanup drain");
+            check(queryCount(balance) == 500 && queryCount(posts) == 4, "disconnect preserves exactly one charge and post");
+            writer.dispose();
+            try (var rejoined = new Peer(server.localAddress())) {
+                var current = bind(server, rejoined, 0, home, X, Y);
+                rejoined.absent(message("게시글 등록이 완료되었습니다."), "old confirmation remains on the original session");
+                rejoined.boardRequest(Opcodes.C_BOARD_LIST, free.getId(), 0);
+                rejoined.expect(boardList(free, 0x7fffffff, 4, 5), "new session sees the committed article once");
+                check(current != writer, "reconnect installed a fresh session");
+                System.out.println("PASS L1 wire at 65,535 bytes, DB outages, stale ranking and reconnect after commit");
+                appCenterNoticeCases(current, rejoined, notice);
+            }
+        } finally {
+            for (var board : List.of(free, enchant, checks, kills, notice)) world.leaveAndRemoveObject(board);
+        }
+    }
+
+    private void appCenterNoticeCases(L1PcInstance gm, Peer wire, L1BoardInstance notice) throws Exception {
+        on(gm, () -> {
+            gm.setGm(true);
+            gm.setAccessLevel((short) Config.GMCODE);
+        });
+        execute("INSERT INTO board_posts(board_id,id,name,date,title,content) VALUES "
+                + "(8,1,'앱','26/11/29','앱 공지','앱 전용 본문')");
+        AppCenterService.start();
+        try {
+            var listener = AppCenterService.class.getDeclaredField("listener");
+            listener.setAccessible(true);
+            check(listener.get(null) != null, "isolated AppCenter HTTP server started");
+            try (var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()) {
+                awaitNotice(http, "/api/notice?id=1&board=8", "앱 전용 본문", 9);
+                wire.boardRequest(Opcodes.C_BOARD_LIST, notice.getId(), 0);
+                wire.expect(boardList(notice, 0x7fffffff, 0, -1), "empty game notice before posting");
+                wire.writeArticle(notice.getId(), "게임 공지", "게임 전용 본문");
+                wire.expect(boardList(notice, 0x7fffffff, 1, 1), "free GM notice appears in game");
+                awaitNotice(http, "/api/notice?id=1&board=2", "게임 전용 본문", 72);
+                awaitNotice(http, "/api/notice?id=1&board=8", "앱 전용 본문", 9);
+                wire.boardRequest(Opcodes.C_BOARD_DELETE, notice.getId(), 1);
+                wire.expect(boardList(notice, 0x7fffffff, 0, -1), "deleted game notice disappears from game");
+                awaitNotice(http, "/api/notice?id=1&board=2", "{\"items\":[]}", 72);
+                awaitNotice(http, "/api/notice?id=1&board=8", "앱 전용 본문", 9);
+            }
+        } finally {
+            AppCenterService.stop();
+        }
+        System.out.println("PASS AppCenter HTTP snapshots distinguish same-ID game and app notices and follow deletion");
+
+    }
+
+    private String articleDate(int board, int id) throws SQLException {
+        try (var con = db.getConnection(); var stmt = con.prepareStatement(
+                "SELECT date FROM board_posts WHERE board_id=? AND id=?")) {
+            stmt.setInt(1, board);
+            stmt.setInt(2, id);
+            try (var rows = stmt.executeQuery()) {
+                check(rows.next(), "fixture post has a persisted date");
+                return rows.getString(1);
+            }
+        }
+    }
+
+    private static void awaitNotice(HttpClient client, String path, String expected, int seconds) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:18085" + path))
+                .timeout(Duration.ofSeconds(2)).build();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+        do {
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 && response.body().contains(expected)) return;
+            Thread.sleep(500L);
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError("AppCenter did not publish " + expected + " for " + path);
+    }
+
+    private static Predicate<byte[]> message(String expected) {
+        byte[] text = expected.getBytes(Charset.forName("MS949"));
+        return frame -> frame.length > text.length + 2 && opcode(frame) == Opcodes.S_MESSAGE && frame[1] == 9
+                && Arrays.equals(frame, 2, 2 + text.length, text, 0, text.length);
     }
 
     private void communityRestart(L1PcInstance writer, Peer wire, L1Map home) throws Exception {
@@ -1676,12 +1896,14 @@ public final class TeleportTransitionRegression {
         final Socket socket = new Socket();
         final LinkedBlockingQueue<byte[]> frames = new LinkedBlockingQueue<>();
         final DataInputStream input;
+        private final SelectorTransportTest.ScalarClient outbound;
 
         Peer(InetSocketAddress addr) throws Exception {
             socket.connect(addr, 4_000);
             socket.setSoTimeout(4_000);
             input = new DataInputStream(socket.getInputStream());
             check(Arrays.equals(Opcodes.S_KEYBYTES, read()), "cipher handshake");
+            outbound = new SelectorTransportTest.ScalarClient(Opcodes.getSeed());
             socket.setSoTimeout(0);
             Thread.startVirtualThread(() -> {
                 var codec = new SelectorTransportTest.ScalarClient(Opcodes.getSeed());
@@ -1691,6 +1913,27 @@ public final class TeleportTransitionRegression {
                     if (!socket.isClosed() && !(e instanceof EOFException)) throw new IllegalStateException(e);
                 }
             });
+        }
+
+        void boardRequest(int opcode, int board, int id) throws IOException {
+            send(ByteBuffer.allocate(9).order(ByteOrder.LITTLE_ENDIAN)
+                    .put((byte) opcode).putInt(board).putInt(id).array());
+        }
+
+        void writeArticle(int board, String title, String body) throws IOException {
+            var ms949 = Charset.forName("MS949");
+            byte[] titleBytes = title.getBytes(ms949), bodyBytes = body.getBytes(ms949);
+            send(ByteBuffer.allocate(7 + titleBytes.length + bodyBytes.length).order(ByteOrder.LITTLE_ENDIAN)
+                    .put((byte) Opcodes.C_BOARD_WRITE).putInt(board).put(titleBytes).put((byte) 0)
+                    .put(bodyBytes).put((byte) 0).array());
+        }
+
+        private void send(byte[] body) throws IOException {
+            byte[] data = outbound.toServer(body);
+            byte[] frame = ByteBuffer.allocate(2 + data.length).order(ByteOrder.LITTLE_ENDIAN)
+                    .putShort((short) (2 + data.length)).put(data).array();
+            socket.getOutputStream().write(frame);
+            socket.getOutputStream().flush();
         }
 
         private byte[] read() throws IOException {

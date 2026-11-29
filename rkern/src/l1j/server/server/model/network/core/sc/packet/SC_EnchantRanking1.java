@@ -16,11 +16,8 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.utils.SQLUtil;
 
-import l1j.server.server.Account;
 
-import l1j.server.server.storage.CacheD;
 
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 
 public final class SC_EnchantRanking1 {
 
@@ -139,49 +136,17 @@ public final class SC_EnchantRanking1 {
 		buffer.writeS(obj.content());
 	}
 
-    public static boolean send(L1PcInstance receiver, L1PcInstance pc, int number) {
-        if (receiver == null) return false;
-        final CUserSocket client = receiver.getNetConnection();
-        if (client == null || !client.isConnected()) return false;
-        final CUserSocket conn = client;
-        final Account account = client.getAccount();
-        if (conn == null || !conn.isClientConnected() || account == null
-                || client.getActiveChar() != receiver) return false;
-        final int ownerShard = conn.affinityShard();
-        try {
-            CacheD.getInstance().submitDbJobOrdered(receiver.getId(),
-                    CacheD.accountOrderKey(account.getName()), () -> {
-                final Data obj;
-                try {
-                    obj = loadData(null, number);
-                } catch (Throwable e) {
-                    java.util.logging.Logger.getLogger(SC_EnchantRanking1.class.getName())
-                            .log(java.util.logging.Level.SEVERE, "SC_EnchantRanking1 DB load failed", e);
-                    return;
-                }
-                CIOThreadCallback.getInstance().completeSessionReply(client, () -> {
-                    if (client.isConnected() && client == conn
-                            && conn.isClientConnected() && client.getAccount() == account
-                            && client.getActiveChar() == receiver
-                            && receiver.getNetConnection() == client) {
-                        sendPrepared(client, conn, obj);
-                    }
-                });
-            });
-            return true;
-        } catch (RuntimeException e) {
-            java.util.logging.Logger.getLogger(SC_EnchantRanking1.class.getName())
-                    .log(java.util.logging.Level.WARNING, "SC_EnchantRanking1 CacheD submit failed", e);
-            return false;
-        }
+    public static Runnable prepareRead(CUserSocket receiver, int number) {
+        final Data packet = loadData(null, number);
+        return () -> sendPrepared(receiver, packet);
     }
 
     private static int bytesOf(String s) {
         return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
     }
 
-    private static boolean sendPrepared(CUserSocket client, CUserSocket conn, Data obj) {
-        if (!(true)) return false;
+    private static boolean sendPrepared(CUserSocket conn, Data obj) {
+        if (conn == null || !conn.isClientConnected()) return false;
         final CIOFrame frame = conn.beginDirectFrame(2 + 1 + 4 + bytesOf("GM") + bytesOf(obj._title) + bytesOf(obj._date) + bytesOf(obj.content()));
         if (frame == null) return false;
         boolean committed = false;
