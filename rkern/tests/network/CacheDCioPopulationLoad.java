@@ -55,6 +55,7 @@ import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
 /** Real loopback TCP and production CIO/CacheD, with synthetic session installation and actions.
  * Run in a fresh private working directory. See CacheDNetMixedLoad for JDBC environment.
  * Arguments: connected population (default 5120), repeating active subset (default 1024).
+ * Use -Drkern.population.fieldCandidates=true to compare field-closure candidate queries.
  * Use -Drkern.population.soakRounds=15 for sixty seconds of repeated full-population work.
  * Use -Drkern.population.allStorage=true for a separate two-second full-population storage burst.
  * Use -Drkern.population.outageOnly=true for controlled JDBC checkout failure and recovery.
@@ -166,6 +167,104 @@ public final class CacheDCioPopulationLoad {
                 }
             }
         }
+    }
+
+    private void profileFieldCandidates() throws Exception {
+        actors.assertReady(server);
+        final int affected = 50;
+        check(population >= affected, "field comparison requires at least 50 sessions");
+        final var world = l1j.server.server.model.CWorld.getInstance();
+        final var field = fieldTerrain(2003);
+        final var elsewhere = fieldTerrain(2004);
+        final var cio = CIOThreadCallback.getInstance();
+        final var assigned = new java.util.concurrent.CountDownLatch(population);
+        final var gate = new Semaphore(80);
+        final var problem = new AtomicReference<Throwable>();
+        for (int i = 0; i < population; i++) {
+            gate.acquire();
+            final int playerId = CioSyntheticPopulation.actorId(i);
+            final var player = (L1PcInstance)world.findObject(playerId);
+            final var terrain = i < affected ? field : elsewhere;
+            final int x = 32_000 + i % 80, y = 32_000 + i / 80;
+            cio.completeSession(player.getNetConnection(), () -> {
+                player.setMap(terrain);
+                player.setX(x);
+                player.setY(y);
+                world.addVisibleObject(player);
+            }, error -> {
+                if (error != null) problem.compareAndSet(null, error);
+                assigned.countDown();
+                gate.release();
+            });
+        }
+        check(assigned.await(10, TimeUnit.SECONDS) && problem.get() == null,
+                "failed to register the event fixture terrain");
+        check(world.getAllPlayers().size() == population && world.getVisiblePlayers(field).size() == affected,
+                "matching population and residents");
+        long expected = 0;
+        for (int i = 0; i < affected; i++) expected += CioSyntheticPopulation.actorId(i);
+        for (int i = 0; i < 800; i++) {
+            check(legacyCandidates(world, field.getId()) == expected, "legacy field candidates");
+            check(indexedCandidates(world, field) == expected, "indexed field candidates");
+        }
+        final long[] legacy = new long[1500];
+        final long[] indexed = new long[legacy.length];
+        for (int i = 0; i < legacy.length; i++) {
+            if ((i & 1) == 0) {
+                legacy[i] = timeLegacy(world, field.getId(), expected);
+                indexed[i] = timeIndexed(world, field, expected);
+            } else {
+                indexed[i] = timeIndexed(world, field, expected);
+                legacy[i] = timeLegacy(world, field.getId(), expected);
+            }
+        }
+        Arrays.sort(legacy);
+        Arrays.sort(indexed);
+        System.out.printf(Locale.ROOT, "FIELD_CANDIDATES tcp=%d selected=%d legacy_visits=%d indexed_visits=%d "
+                + "legacy_p50_us=%.3f legacy_p99_us=%.3f indexed_p50_us=%.3f indexed_p99_us=%.3f%n",
+                population, affected, population * 2, affected,
+                legacy[750] / 1000d, legacy[1484] / 1000d, indexed[750] / 1000d, indexed[1484] / 1000d);
+    }
+
+    private static l1j.server.server.model.map.L1V1Map fieldTerrain(int id) {
+        final byte[][] tiles = new byte[80][80];
+        for (byte[] row : tiles) Arrays.fill(row, (byte)3);
+        return new l1j.server.server.model.map.L1V1Map(id, tiles, 32_000, 32_000,
+                false, true, true, true, true, true, true, true, true, true, true, false);
+    }
+
+    private static long legacyCandidates(l1j.server.server.model.CWorld world, int map) {
+        long sum = 0;
+        for (int scan = 0; scan < 2; scan++) {
+            for (var player : world.getAllPlayers()) {
+                if (player.getMapId() == map) sum += player.getId();
+            }
+        }
+        return sum / 2;
+    }
+
+    private static long indexedCandidates(l1j.server.server.model.CWorld world,
+            l1j.server.server.model.map.L1Map map) {
+        long sum = 0;
+        for (var player : world.getVisiblePlayers(map)) sum += player.getId();
+        return sum;
+    }
+
+    private static long timeLegacy(l1j.server.server.model.CWorld world, int map, long expected) {
+        final long start = System.nanoTime();
+        final long actual = legacyCandidates(world, map);
+        final long elapsed = System.nanoTime() - start;
+        check(actual == expected, "legacy selector");
+        return elapsed;
+    }
+
+    private static long timeIndexed(l1j.server.server.model.CWorld world,
+            l1j.server.server.model.map.L1Map map, long expected) {
+        final long start = System.nanoTime();
+        final long actual = indexedCandidates(world, map);
+        final long elapsed = System.nanoTime() - start;
+        check(actual == expected, "indexed selector");
+        return elapsed;
     }
 
     private void seed() throws Exception {
@@ -295,6 +394,7 @@ public final class CacheDCioPopulationLoad {
                 outage(executor, clients);
             } else {
                 phase(executor, clients, "all_actors", population, 1, 2800, false);
+                if (Boolean.getBoolean("rkern.population.fieldCandidates")) profileFieldCandidates();
                 phase(executor, clients, "steady", active, 3, 1600, false);
                 phase(executor, clients, "burst", active, 1, 160, true);
                 phase(executor, clients, "recover", active, 2, 1800, false);

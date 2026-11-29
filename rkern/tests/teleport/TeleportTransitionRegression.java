@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -43,6 +44,9 @@ import l1j.server.server.model.character.companion.basic.friendship.CompanionFri
 import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.item.function.TeleportItemPayment;
+import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.event.CFieldCycle;
+import l1j.server.server.model.world.event.TimePeriodInfo;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1V1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -139,6 +143,7 @@ public final class TeleportTransitionRegression {
             await(() -> pc.getCreatureController().actor() == pc, "CIO character registration");
             actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
             itemPaymentCases(pc, player, home);
+            fieldCloseReloadCase(pc, old, player, home, destination);
             reconnectCase(server, pc, player, home);
             player.close();
             oldViewer.close();
@@ -148,6 +153,7 @@ public final class TeleportTransitionRegression {
             check(CSessionLifecycle.awaitDrained(7, TimeUnit.SECONDS) && cache.flushAll(5_000), "socket cleanup");
             population.assertDrained(server);
         } finally {
+            CEventManager.getInstance().Stop();
             world.removeClan(clan);
             npcs.shutdown();
             CSessionLifecycle.stopAccepting();
@@ -156,6 +162,55 @@ public final class TeleportTransitionRegression {
             check(cio.awaitTermination(5, TimeUnit.SECONDS) && drained && cache.shutdown(5_000), "runtime shutdown");
         }
         System.out.println("PASS teleport wire order, old/new viewers, same/cross-map occupancy, buff, followers and refusal");
+    }
+
+    private void fieldCloseReloadCase(L1PcInstance player, L1PcInstance spectator, Peer wire,
+            L1Map home, L1Map fieldMap) throws Exception {
+        final var manager = CEventManager.getInstance();
+        final var constructor = CFieldCycle.class.getDeclaredConstructor(
+                String.class, short[].class, String.class, List.class);
+        final var tick = CFieldCycle.class.getDeclaredMethod("DoTickAction", long.class);
+        constructor.setAccessible(true);
+        tick.setAccessible(true);
+        final var now = java.time.ZonedDateTime.now(java.time.ZoneOffset.ofHours(9));
+        final var begin = now.minusMinutes(2).withNano(0);
+        final var maps = new short[] {(short) fieldMap.getId()};
+        final String name = "field-reload-regression";
+        final var period = new TimePeriodInfo(127, begin.toLocalTime(), 600_000L, null, null);
+        final var open = constructor.newInstance(name, maps, "field fixture", List.of(period));
+        final var closed = constructor.newInstance(name, maps, "field fixture",
+                List.of(new TimePeriodInfo(127, now.minusHours(2).toLocalTime(), 60_000L, null, null)));
+        check(manager.Reload(open), "register field fixture");
+        manager.Init();
+        await(open::IsOpen, "field opened before reload fixture");
+
+        final var blocked = new CountDownLatch(1);
+        final var release = new CountDownLatch(1);
+        try {
+            wire.frames.clear();
+            on(player, () -> check(player.TeleportImmediately(X + 17, Y + 17, fieldMap.getId(), false),
+                    "move fixture into scheduled field"));
+            wire.expect(map(fieldMap.getId()), "field fixture starts in the scheduled map");
+            wire.frames.clear();
+            check(cio.completeOnShard(player.getNetConnection().affinityShard(), () -> {
+                blocked.countDown();
+                try {
+                    check(release.await(5, TimeUnit.SECONDS), "field fixture releases owner");
+                } catch (InterruptedException failure) { Thread.currentThread().interrupt(); }
+            }, failure -> {}), "pause fixture owner");
+            check(blocked.await(3, TimeUnit.SECONDS), "fixture owner paused");
+
+            tick.invoke(open, begin.toInstant().toEpochMilli() + period.durationMs());
+            check(!open.IsOpen(), "field closes before the scheduled move");
+            check(manager.Reload(closed) && manager.GetEvent(name) == closed, "reload closed field");
+            check(player.getMap() == fieldMap, "field return is waiting for the session owner");
+        } finally { release.countDown(); }
+        try {
+            wire.expect(map(home.getId()), "queued field return survives a hot reload of the closed field");
+            check(player.getMap() == home && spectator.getMap() == home,
+                    "field return completes and leaves the other map's player alone");
+        } finally { manager.ReloadAll(name, List.of(), () -> {}); }
+        System.out.println("PASS field close, pending owner callback, and closed configuration reload");
     }
 
     private void reconnectCase(CIOServer server, L1PcInstance previous, Peer player, L1Map home) throws Exception {
@@ -529,9 +584,10 @@ public final class TeleportTransitionRegression {
         var field = L1WorldMap.class.getDeclaredField("_maps");
         field.setAccessible(true);
         var maps = (Map<Integer, L1Map>) field.get(L1WorldMap.getInstance());
-        var tiles = new byte[80][80];
+        boolean home = id == HOME;
+        var tiles = new byte[home ? 512 : 80][home ? 260 : 80];
         for (byte[] row : tiles) Arrays.fill(row, (byte) 3);
-        var map = new L1V1Map(id, tiles, x - 20, y - 20,
+        var map = new L1V1Map(id, tiles, x - 20, y - (home ? 220 : 20),
                 false, true, true, true, true, true, true, true, true, true, true, false);
         maps.put(id, map);
         return map;

@@ -20,6 +20,7 @@ import l1j.server.server.model.world.CWorldWork;
 public final class EventManagerRegression {
     public static void main(String[] args) throws Exception {
         verifyWindows();
+        verifyFieldOpeningIdentity();
         if (args.length > 0) verifyDatabaseReload(args[0]);
         verifyDispatch();
         System.out.println("PASS event windows, generation cancellation, dispatch isolation, and shutdown");
@@ -42,6 +43,25 @@ public final class EventManagerRegression {
         var dst = new TimePeriodInfo(1, LocalTime.of(2, 30), 3_600_000L, null, null);
         long spring = ms("2026-03-08T07:30:00Z");
         check(dst.windowAt(spring, ZoneId.of("America/New_York")).contains(spring), "DST gap advances in local time");
+    }
+
+    private static void verifyFieldOpeningIdentity() {
+        final long sunday = ms("2026-11-29T14:30:00Z");
+        final long midnight = ms("2026-11-29T15:00:00Z");
+        final var first = new TimePeriodInfo(1, LocalTime.of(23, 30), 3_600_000L, null, null);
+        final var adjacent = new TimePeriodInfo(2, LocalTime.MIDNIGHT, 3_600_000L, null, null);
+        final var separate = new TimePeriodInfo(2, LocalTime.of(2, 0), 3_600_000L, null, null);
+        final var field = new CFieldCycle("field-generation-fixture", new short[0], "fixture",
+                List.of(first, adjacent, separate));
+        field.DoTickAction(sunday);
+        final Object original = field.openTokenAt(sunday);
+        check(original != null, "first interval admits players");
+        field.DoTickAction(midnight + 3_000_000L);
+        check(field.openTokenAt(midnight + 3_000_000L) == original,
+                "delayed timer across overlapping windows retains the admission token");
+        field.DoTickAction(midnight + 7_200_000L);
+        final Object reopened = field.openTokenAt(midnight + 7_200_000L);
+        check(reopened != null && reopened != original, "missed closure invalidates the previous opening");
     }
 
     private static void verifyDatabaseReload(String url) throws Exception {
@@ -96,7 +116,7 @@ public final class EventManagerRegression {
 
     private static void verifyDispatch() throws Exception {
         var manager = CEventManager.getInstance();
-        final var fired = new CountDownLatch(2);
+        final var fired = new CountDownLatch(3);
         final var unexpected = new AtomicInteger();
         manager.Reload(new CEventTimer("replace", CEvent.Type.ET_WORLD, 300, 0, unexpected::incrementAndGet));
         manager.Reload(new CEventTimer("replace", CEvent.Type.ET_WORLD, 15, 0, fired::countDown));
@@ -104,10 +124,36 @@ public final class EventManagerRegression {
         check(manager.SetEventEnable("disabled", false), "disable before initialization");
         manager.Reload(new CEventTimer("failure", CEvent.Type.ET_WORLD, 0, 0,
                 () -> { throw new IllegalStateException("expected event fixture failure"); }));
+        final var initAttempts = new AtomicInteger();
+        manager.Reload(new CEvent("init-retry", CEvent.Type.ET_WORLD, false) {
+            @Override protected long Init(long now) {
+                if (initAttempts.getAndIncrement() == 0) throw new IllegalStateException("expected initial failure");
+                return now;
+            }
+
+            @Override protected long DoTickAction(long now) {
+                fired.countDown();
+                return DONE;
+            }
+        });
         manager.Reload(new CEventTimer("independent", CEvent.Type.ET_ANNOUNCE, 5, 0, fired::countDown));
         try {
+            final var old = new CountDownLatch(1);
+            final var oldEvent = new CEventTimer("publication", CEvent.Type.ET_WORLD, 400, 0, old::countDown);
+            manager.ReloadAll("publication-source", List.of(oldEvent), () -> {});
             manager.Init();
-            check(fired.await(5, TimeUnit.SECONDS), "one-shot events ran on existing world service");
+            try {
+                manager.ReloadAll("publication-source", List.of(new CEventTimer("publication",
+                        CEvent.Type.ET_WORLD, 1, 0, unexpected::incrementAndGet)),
+                        () -> { throw new IllegalStateException("fixture rejected publication"); });
+                throw new AssertionError("publication failure must propagate");
+            } catch (IllegalStateException expected) {
+                check(expected.getMessage().equals("fixture rejected publication"), "expected publication failure");
+            }
+            check(manager.GetEvent("publication") == oldEvent && old.await(3, TimeUnit.SECONDS),
+                    "failed publication preserves the original event and its due callback");
+            check(fired.await(5, TimeUnit.SECONDS) && initAttempts.get() == 2,
+                    "independent events fire while a failed event retries initialization");
             Thread.sleep(350);
             check(unexpected.get() == 0, "replacement and disable fence the old callbacks");
             manager.Stop();

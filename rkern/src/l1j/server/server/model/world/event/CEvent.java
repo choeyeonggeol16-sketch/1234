@@ -37,7 +37,7 @@ public abstract class CEvent {
     /** Executed on the existing bounded world worker. */
     protected abstract long DoTickAction(long now);
 
-    /** Transfer only domain state that remains valid for the replacement definition. */
+    /** Copy valid domain state into the replacement, leaving the published definition intact. */
     protected void Reload(CEvent previous) {}
 
     /** Release the event's own admission state. World shutdown drains actors separately. */

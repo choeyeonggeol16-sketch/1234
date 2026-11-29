@@ -74,13 +74,26 @@ public final class CEventManager {
             if (next.putIfAbsent(id, new Registration(source, definition)) != null)
                 throw new IllegalArgumentException("Duplicate event id " + id);
         }
-        // Serialize retirement against an already admitted domain callback.
-        for (Registration previous : old.values()) {
-            final Registration replacement = next.get(previous.event.GetEventId());
-            previous.replaceWith(replacement);
+        // Quiesce the old generation before taking its state. If staging or
+        // publication fails, restore its existing deadlines without reinitializing it.
+        final Map<String, Registration> staged = Collections.unmodifiableMap(next);
+        boolean published = false;
+        try {
+            for (Registration previous : old.values()) previous.suspend();
+            for (Registration previous : old.values()) {
+                previous.copyTo(next.get(previous.event.GetEventId()));
+            }
+            publish.run();
+            events = staged;
+            published = true;
+        } finally {
+            if (!published) {
+                for (Registration previous : old.values()) previous.resume();
+            }
         }
-        publish.run();
-        events = Collections.unmodifiableMap(next);
+        for (Registration previous : old.values()) {
+            previous.retire(next.get(previous.event.GetEventId()));
+        }
         if (running) {
             for (Registration registration : next.values()) {
                 if (registration.source.equals(source)) registration.start();
@@ -116,6 +129,8 @@ public final class CEventManager {
         private final String source;
         private final CEvent event;
         private boolean enabled;
+        private boolean initialized;
+        private boolean suspended;
         private boolean retired;
         private long deadline = CEvent.DONE;
         private long generation;
@@ -128,7 +143,17 @@ public final class CEventManager {
         }
 
         synchronized void start() {
-            if (running && enabled && !retired) arm(event.Init(event.now()));
+            if (!running || !enabled || suspended || retired || initialized) return;
+            final long first;
+            try {
+                first = event.Init(event.now());
+            } catch (RuntimeException | LinkageError failure) {
+                LOG.log(Level.WARNING, "Event initialization failed: " + event.GetEventId(), failure);
+                arm(event.now() + RETRY_MS);
+                return;
+            }
+            initialized = true;
+            arm(first);
         }
 
         synchronized void setEnabled(boolean value) {
@@ -137,33 +162,54 @@ public final class CEventManager {
             if (value) start();
             else {
                 cancel();
+                initialized = false;
                 stopDomain();
             }
         }
 
-        synchronized void replaceWith(Registration replacement) {
+        synchronized void suspend() {
+            suspended = true;
             cancel();
-            retired = true;
-            if (replacement != null && replacement.event.getClass() == event.getClass()) {
+        }
+
+        synchronized void resume() {
+            if (!suspended) return;
+            suspended = false;
+            arm(deadline);
+        }
+
+        synchronized void copyTo(Registration replacement) {
+            if (compatible(replacement)) {
+                if (replacement.event == event) throw new IllegalArgumentException("Event definition reused: "
+                        + event.GetEventId());
                 replacement.enabled = enabled && replacement.enabled;
                 replacement.event.Reload(event);
-            } else stopDomain();
+            }
+        }
+
+        synchronized void retire(Registration replacement) {
+            retired = true;
+            if (!compatible(replacement)) stopDomain();
+        }
+
+        private boolean compatible(Registration replacement) {
+            return replacement != null && replacement.event.getClass() == event.getClass();
         }
 
         synchronized void clockAdjusted() {
-            if (!running || !enabled || retired || deadline == CEvent.DONE) return;
+            if (!running || !enabled || suspended || retired || !initialized || deadline == CEvent.DONE) return;
             cancel();
             arm(event.now());
         }
 
         synchronized void retry() {
-            if (!running || !enabled || retired || timer != null || !refused.remove(this)) return;
+            if (!running || !enabled || suspended || retired || timer != null || !refused.remove(this)) return;
             arm(deadline);
         }
 
         private void arm(long target) {
             deadline = target;
-            if (!running || !enabled || retired || event.IsAllDone(target)) return;
+            if (!running || !enabled || suspended || retired || event.IsAllDone(target)) return;
             final long token = ++generation;
             final long delay = Math.max(1L, target - event.now());
             timer = CWorldWork.schedule(() -> TimerExpired(token), delay);
@@ -171,11 +217,15 @@ public final class CEventManager {
         }
 
         private synchronized void TimerExpired(long token) {
-            if (!running || !enabled || retired || generation != token) return;
+            if (!running || !enabled || suspended || retired || generation != token) return;
             timer = null;
             final long now = event.now();
             if (!event.InMyTick(now, deadline)) {
                 arm(deadline);
+                return;
+            }
+            if (!initialized) {
+                start();
                 return;
             }
             try {
