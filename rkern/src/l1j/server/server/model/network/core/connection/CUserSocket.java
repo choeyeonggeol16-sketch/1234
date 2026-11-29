@@ -1747,6 +1747,7 @@ public final class CUserSocket extends CSocket {
             drainSocketCallbacksAcquired();
         }
         if (resumeRead && _closed == 0) kickRead();
+        if (admitted && CSelectorStageProbe.COUNT_WRITES) CSelectorStageProbe.recordDirectTail();
         return admitted;
     }
 

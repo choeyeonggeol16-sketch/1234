@@ -54,7 +54,7 @@ def classpath(classes, deps):
     return os.pathsep.join((str(classes), *jars, str(ROOT / 'src')))
 
 
-def compile_java(cp, classes, reuse, source_root=ROOT):
+def compile_java(cp, classes, reuse, source_root=ROOT, *, bounded_replies=False):
     compiler = [shutil.which('javac')] if shutil.which('javac') else [
         'java', '--module', 'jdk.compiler/com.sun.tools.javac.Main']
     with tempfile.TemporaryDirectory(prefix='rkern-bench-fixtures-') as temp:
@@ -70,6 +70,8 @@ def compile_java(cp, classes, reuse, source_root=ROOT):
                               .replace('gPacketTableFromClient', 'HANDLERS'), encoding='utf-8')
             benchmark = legacy
         fixtures = [(HERE.parent / 'jproring_selector_transport_20261120/SelectorTransportTest.java'), benchmark]
+        if bounded_replies:
+            fixtures.append(HERE / 'BoundedGameReply.java')
         sources = fixtures if reuse else [*sorted((source_root / 'src').rglob('*.java')), *fixtures]
         arguments = Path(temp) / 'sources.txt'
         arguments.write_text(''.join(f'"{path.as_posix()}"\n' for path in sources), encoding='utf-8')
@@ -143,7 +145,7 @@ def wait_for_end(client_output, server, server_output, writer, started, measure_
 
 
 def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_dequeue=False, shared_iocp=False,
-            packet_worker_mode=None, profile_stages=False, coalesce_turn_write=False):
+            packet_worker_mode=None, profile_stages=False, coalesce_turn_write=False, variant='current'):
     clients, window, owners, payload, kind = WORK[load]
     active = clients // 5 if load == 'mix5000' else clients
     pace_ms = 40 if load == 'mix5000' and not args.fixed_rate else 0
@@ -161,6 +163,13 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
             server_flags.append('-Drkern.bench.selectorWaitAudit=true')
     if coalesce_turn_write:
         server_flags.append('-Drkern.bench.selectorCoalesceTurnWrite=true')
+    if variant == 'selector-read-first':
+        server_flags.append('-Drkern.bench.selectorReadFirst=true')
+    if args.compare_bounded_replies:
+        server_flags.append('-Drkern.bench.selectorWriteCalls=true')
+        if variant == 'selector-bounded-reply':
+            server_flags.append('-Drkern.bench.boundedReply=true')
+    measure_stages = profile_stages or args.compare_bounded_replies
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
     if single_dequeue:
@@ -212,10 +221,10 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                             raise RuntimeError(f'expected {clients} live sockets, sampled {sockets}')
                     send(client, '')
                     client_output.expect('MEASURE', args.warmup_ms / 1000 + 10)
-                    send(server, 'SAMPLE_BEGIN' if profile_stages else 'SAMPLE')
+                    send(server, 'SAMPLE_BEGIN' if measure_stages else 'SAMPLE')
                     before = list(map(int, server_output.expect('SAMPLE ').split()[1:]))
                     wait_for_end(client_output, server, server_output, resources, started, args.measure_ms, clients)
-                    send(server, 'SAMPLE_END' if profile_stages else 'SAMPLE')
+                    send(server, 'SAMPLE_END' if measure_stages else 'SAMPLE')
                     after = list(map(int, server_output.expect('SAMPLE ').split()[1:]))
                     if resources is not None:
                         sockets, *_ = sample_resources(server, server_output, resources, started, 'end')
@@ -229,7 +238,6 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                                 or int(counts['offered']) != sum(int(counts[name]) for name in
                                                                 ('attempted', 'missed_window', 'missed_schedule'))):
                             raise RuntimeError(f'invalid fixed-rate results: {line}')
-                        variant = 'selector-turn-write' if coalesce_turn_write else 'selector'
                         print(server_name, variant, line, flush=True)
                     metrics = client_output.expect('RESULT ').split()[1:]
                     if client.wait(timeout=5) != 0:
@@ -250,7 +258,7 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
             print(server_name, server_output.expect('DRAINED '), flush=True)
             if server.wait(timeout=8) != 0:
                 raise RuntimeError('server shutdown failed')
-            if iocp or packet_worker_mode is not None or profile_stages:
+            if iocp or packet_worker_mode is not None or measure_stages:
                 log = (logs / (server_name + '-server.log')).read_text(errors='replace')
             if profile_stages:
                 stage_rows = re.findall(r'^SELECTOR_STAGE (\w+) ((?:\d+ ){5}\d+)$', log, re.MULTILINE)
@@ -261,7 +269,18 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                     count, *times = map(int, fields.split())
                     if count == 0 or times != sorted(times):
                         raise RuntimeError(f'invalid Selector stage timings: {stage} {fields}')
-                    print(server_name, 'SELECTOR_STAGE', stage, fields, flush=True)
+                    suffix = (variant,) if args.profile_read_first else ()
+                    print(server_name, 'SELECTOR_STAGE', stage, fields, *suffix, flush=True)
+                if args.profile_read_first:
+                    group = re.search(r'^SELECTOR_READ_GROUPS (\d+) (\d+) (\d+)$', log, re.MULTILINE)
+                    if not group:
+                        raise RuntimeError('missing Selector read-group counts')
+                    groups, reads, writes = map(int, group.groups())
+                    if not groups <= reads <= groups * 4 or writes > reads:
+                        raise RuntimeError(f'invalid Selector read-group counts: {group.group(0)}')
+                    if (variant == 'selector-read-first') != (groups > 0 and writes > 0):
+                        raise RuntimeError(f'unexpected Selector read-group counts for {variant}: {group.group(0)}')
+                    print(server_name, variant, group.group(0), flush=True)
                 if args.audit_selector_waits:
                     waits = [tuple(map(int, row.split())) for row in
                              re.findall(r'^SELECTOR_READ_WAIT ((?:\d+ ){11}\d+)$', log, re.MULTILINE)]
@@ -274,6 +293,14 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                         raise RuntimeError(f'invalid Selector owner read-wait audit: {waits}')
                     for row in waits:
                         print(server_name, 'SELECTOR_READ_WAIT', *row, flush=True)
+            if args.compare_bounded_replies:
+                counts = re.search(r'^SELECTOR_SEND_COUNTS (\d+) (\d+) (\d+) (\d+) (\d+)$', log, re.MULTILINE)
+                if not counts:
+                    raise RuntimeError('missing Selector send counts')
+                writes, gathers, zeros, outgoing, tails = map(int, counts.groups())
+                if writes <= zeros or writes < gathers or outgoing == 0:
+                    raise RuntimeError(f'invalid Selector send counts: {counts.group(0)}')
+                print(server_name, variant, counts.group(0), flush=True)
             if iocp:
                 api = 'GetQueuedCompletionStatus' if single_dequeue else 'GetQueuedCompletionStatusEx'
                 port_mode = 'shared IOCP' if shared_iocp else 'IOCP'
@@ -345,6 +372,10 @@ def main():
                             help='run paired Selector trials with stage sampling off and on')
     comparison.add_argument('--compare-selector-turn-write', action='store_true',
                             help='compare the Selector with and without same-turn write scheduling')
+    comparison.add_argument('--compare-selector-read-first', action='store_true',
+                            help='compare immediate writes and short read-first groups')
+    comparison.add_argument('--compare-bounded-replies', action='store_true',
+                            help='compare identical replies with and without a direct-tail size bound')
     parser.add_argument('--classes', type=Path, help='reuse a previously compiled full source tree')
     parser.add_argument('--deps', type=Path, default=Path(tempfile.gettempdir()) / 'rkern-game-ab-deps')
     parser.add_argument('--output', type=Path, required=True)
@@ -359,6 +390,8 @@ def main():
     parser.add_argument('--sample-resources', action='store_true')
     parser.add_argument('--audit-selector-waits', action='store_true',
                         help='attribute sampled read waits to Selector owner phases')
+    parser.add_argument('--profile-read-first', action='store_true',
+                        help='sample both read-first comparison variants')
     parser.add_argument('--fixed-rate', type=int, default=0, help='schedule this many requests per second')
     parser.add_argument('--fixed-burst', type=int, default=1, help='frames per scheduled client write')
     args = parser.parse_args()
@@ -368,12 +401,16 @@ def main():
     iocp_comparison = args.compare_iocp or args.compare_iocp_api or args.compare_iocp_all or game_worker_comparison
     if iocp_comparison and (os.name != 'nt' or args.baseline_root):
         parser.error('an IOCP comparison requires Windows and a single source revision')
-    if (args.compare_selector_stages or args.compare_selector_turn_write) and args.baseline_root:
+    if (args.compare_selector_stages or args.compare_selector_turn_write or args.compare_selector_read_first
+            or args.compare_bounded_replies) and args.baseline_root:
         parser.error('the Selector experiment compares a single source revision')
     if args.audit_selector_waits and not args.compare_selector_stages:
         parser.error('--audit-selector-waits requires --compare-selector-stages')
-    if args.fixed_rate and not args.compare_selector_turn_write:
-        parser.error('--fixed-rate requires --compare-selector-turn-write')
+    if args.profile_read_first and not args.compare_selector_read_first:
+        parser.error('--profile-read-first requires --compare-selector-read-first')
+    if args.fixed_rate and not (args.compare_selector_turn_write or args.compare_selector_read_first
+                                or args.compare_bounded_replies):
+        parser.error('--fixed-rate requires a Selector A/B comparison')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     logs = output / 'logs'
@@ -399,7 +436,7 @@ def main():
         classes = args.classes.resolve() if args.classes else work / 'classes'
         classes.mkdir(exist_ok=True)
         cp = classpath(classes, args.deps.resolve())
-        compile_java(cp, classes, args.classes)
+        compile_java(cp, classes, args.classes, bounded_replies=args.compare_bounded_replies)
         socket_class = classes / 'l1j/server/server/model/network/core/connection/CUserSocket.class'
         server_class = (classes / 'l1j/server/Server.class').read_bytes()
         if args.profile_writes and b'networkWriteSnapshot' not in server_class:
@@ -422,6 +459,10 @@ def main():
             targets = {'selector': cp, 'selector-stages': cp}
         if args.compare_selector_turn_write:
             targets = {'selector': cp, 'selector-turn-write': cp}
+        if args.compare_selector_read_first:
+            targets = {'selector': cp, 'selector-read-first': cp}
+        if args.compare_bounded_replies:
+            targets = {'selector': cp, 'selector-bounded-reply': cp}
         if args.baseline_root:
             baseline_root = args.baseline_root.resolve()
             baseline_classes = work / 'baseline'
@@ -453,8 +494,8 @@ def main():
                                           shared_iocp=variant.startswith('ffm-iocp-shared'),
                                           packet_worker_mode=(variant == 'ffm-iocp-shared-game')
                                           if game_worker_comparison else None,
-                                          profile_stages=variant == 'selector-stages',
-                                          coalesce_turn_write=variant == 'selector-turn-write')
+                                          profile_stages=variant == 'selector-stages' or args.profile_read_first,
+                                          coalesce_turn_write=variant == 'selector-turn-write', variant=variant)
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             failures.append(dict(workload=load, trial=i + 1, mode=mode, variant=variant, error=str(error)))
                             print('FAILED', variant, load, i + 1, mode, error, flush=True)

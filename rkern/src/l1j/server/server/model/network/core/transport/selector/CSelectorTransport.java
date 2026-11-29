@@ -95,6 +95,9 @@ public final class CSelectorTransport implements AutoCloseable {
     private static final int READY_BUDGET = 256;
     private static final long OWNER_PHASE_NANOS = 500_000;
     private static final boolean COALESCE_TURN_WRITE = Boolean.getBoolean("rkern.bench.selectorCoalesceTurnWrite");
+    private static final boolean READ_FIRST = Boolean.getBoolean("rkern.bench.selectorReadFirst");
+    private static final int READ_FIRST_LIMIT = 4;
+    private static final long READ_FIRST_NANOS = 40_000L;
     private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(5);
     private static final System.Logger LOG = System.getLogger(CSelectorTransport.class.getName());
 
@@ -459,6 +462,7 @@ public final class CSelectorTransport implements AutoCloseable {
                 writeArmedSample = 0L;
             }
             long bytes = singleWrite != null ? channel.write(singleWrite) : channel.write(gather, writeOffset, writeCount);
+            if (CSelectorStageProbe.COUNT_WRITES) CSelectorStageProbe.recordWrite(gather != null, bytes);
             if (drainReason != null) {
                 // After the drain starts, the provider owns the remainder of the last request.
                 // Its completion callback cannot register another WRITE to send a partial tail.
@@ -556,9 +560,17 @@ public final class CSelectorTransport implements AutoCloseable {
         }
 
         private void turn() {
+            turn(false);
+        }
+
+        private boolean readReadyForGroup() {
+            return (readyOps & SelectionKey.OP_READ) != 0 && readTarget != null && canRead();
+        }
+
+        private boolean turn(boolean deferWrite) {
             int operations = readyOps;
             readyOps = 0;
-            if (closed) return;
+            if (closed) return false;
             try {
                 if (nativePeer != null) {
                     if (canRead() && readTarget != null && !nativePeer.read.busy) nativePeer.read(readTarget);
@@ -567,7 +579,7 @@ public final class CSelectorTransport implements AutoCloseable {
                         recordWrite(0);
                     }
                     finishTurn();
-                    return;
+                    return false;
                 }
                 if ((operations & SelectionKey.OP_WRITE) != 0) writeBlocked = false;
                 if (canRead() && (operations & SelectionKey.OP_READ) != 0) {
@@ -580,8 +592,22 @@ public final class CSelectorTransport implements AutoCloseable {
                 }
                 if (CSelectorStageProbe.ENABLED) readReadySample = 0L;
                 if (CSelectorReadWaitAudit.ENABLED) readWaitStamp = null;
-                if (!closed && !writeBlocked && hasRawWrite()) rawFlush();
-                finishTurn();
+                if (deferWrite && !closed && !writeBlocked && hasRawWrite()) return true;
+                flushAndFinishTurn();
+            } catch (IOException | RuntimeException e) {
+                terminate(CloseReason.IO_ERROR);
+            }
+            return false;
+        }
+
+        private void flushAndFinishTurn() throws IOException {
+            if (!closed && !writeBlocked && hasRawWrite()) rawFlush();
+            finishTurn();
+        }
+
+        private void finishGroupedWrite() {
+            try {
+                flushAndFinishTurn();
             } catch (IOException | RuntimeException e) {
                 terminate(CloseReason.IO_ERROR);
             }
@@ -844,6 +870,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private Connection first;
         private Connection last;
         private Connection activeTurn;
+        private final Connection[] groupedWrites = READ_FIRST ? new Connection[READ_FIRST_LIMIT] : null;
         private volatile int deadlineDepth;
         private volatile int stalledDepth;
         private long lastCallbackLog;
@@ -1154,15 +1181,46 @@ public final class CSelectorTransport implements AutoCloseable {
             if (first != null) {
                 if (readWaitAudit != null) readWaitAudit.switchTo(CSelectorReadWaitAudit.Phase.READY);
                 long readyDeadline = System.nanoTime() + OWNER_PHASE_NANOS;
-                for (int i = 0; i < READY_BUDGET && !stopping && first != null; i++) {
-                    Connection connection = first;
-                    unlink(connection);
-                    runConnectionTurn(connection);
+                for (int handled = 0; handled < READY_BUDGET && !stopping && first != null;) {
+                    int before = handled;
+                    if (READ_FIRST && iocp == null && READY_BUDGET - handled >= 2
+                            && first.readReadyForGroup() && first.next != null && first.next.readReadyForGroup()) {
+                        handled += runReadFirstGroup(READY_BUDGET - handled, readyDeadline);
+                    } else {
+                        Connection connection = first;
+                        unlink(connection);
+                        runConnectionTurn(connection);
+                        handled++;
+                    }
                     networkProgress = true;
-                    if ((i & 7) == 7 && System.nanoTime() - readyDeadline >= 0) break;
+                    if ((before >>> 3) != (handled >>> 3) && System.nanoTime() - readyDeadline >= 0) break;
                 }
             }
             return networkProgress;
+        }
+
+        private int runReadFirstGroup(int available, long readyDeadline) {
+            int handled = 0;
+            int deferred = 0;
+            int limit = Math.min(available, READ_FIRST_LIMIT);
+            long deadline = Math.min(readyDeadline, System.nanoTime() + READ_FIRST_NANOS);
+            try {
+                do {
+                    Connection connection = first;
+                    unlink(connection);
+                    if (connection.turn(true)) groupedWrites[deferred++] = connection;
+                    handled++;
+                } while (handled < limit && !stopping && first != null && first.readReadyForGroup()
+                        && System.nanoTime() - deadline < 0);
+            } finally {
+                for (int i = 0; i < deferred; i++) {
+                    Connection connection = groupedWrites[i];
+                    groupedWrites[i] = null;
+                    connection.finishGroupedWrite();
+                }
+            }
+            if (CSelectorStageProbe.ENABLED) CSelectorStageProbe.recordReadGroup(handled, deferred);
+            return handled;
         }
 
         private void runConnectionTurn(Connection connection) {

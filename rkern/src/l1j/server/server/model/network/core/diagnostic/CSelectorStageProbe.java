@@ -9,6 +9,7 @@ public final class CSelectorStageProbe {
     public enum Stage { READ_READY_WAIT, PACKET_HANDLER, WRITE_ARMED_WAIT }
 
     public static final boolean ENABLED = Boolean.getBoolean("rkern.bench.selectorStages");
+    public static final boolean COUNT_WRITES = Boolean.getBoolean("rkern.bench.selectorWriteCalls");
     private static final int SAMPLE_RATE = 32;
     private static final int BUCKET_BITS = 5;
     private static final int BUCKETS = (Long.SIZE - BUCKET_BITS) << BUCKET_BITS;
@@ -46,6 +47,27 @@ public final class CSelectorStageProbe {
         return true;
     }
 
+    public static void recordWrite(boolean gather, long bytes) {
+        if (!measuring) return;
+        ThreadSamples samples = LOCAL.get();
+        samples.writes++;
+        if (gather) samples.gathers++;
+        if (bytes == 0) samples.zeroWrites++;
+        samples.bytes += bytes;
+    }
+
+    public static void recordDirectTail() {
+        if (measuring) LOCAL.get().directTails++;
+    }
+
+    public static void recordReadGroup(int reads, int writes) {
+        if (!measuring) return;
+        ThreadSamples samples = LOCAL.get();
+        samples.readGroups++;
+        samples.groupedReads += reads;
+        samples.deferredWrites += writes;
+    }
+
     /** Read the owner-local histograms after all CIO owners have stopped. */
     public static void printReport(PrintStream output) {
         for (Stage stage : Stage.values()) {
@@ -65,6 +87,20 @@ public final class CSelectorStageProbe {
                     percentile(merged, count, 990, max), percentile(merged, count, 999, max), max);
         }
         if (CSelectorReadWaitAudit.ENABLED) CSelectorReadWaitAudit.printReport(output);
+        long writes = 0, gathers = 0, zeros = 0, bytes = 0, tails = 0;
+        long groups = 0, reads = 0, deferred = 0;
+        for (ThreadSamples sample : THREADS) {
+            writes += sample.writes;
+            gathers += sample.gathers;
+            zeros += sample.zeroWrites;
+            bytes += sample.bytes;
+            tails += sample.directTails;
+            groups += sample.readGroups;
+            reads += sample.groupedReads;
+            deferred += sample.deferredWrites;
+        }
+        if (COUNT_WRITES) output.printf("SELECTOR_SEND_COUNTS %d %d %d %d %d%n", writes, gathers, zeros, bytes, tails);
+        if (ENABLED) output.printf("SELECTOR_READ_GROUPS %d %d %d%n", groups, reads, deferred);
     }
 
     private static long percentile(long[] buckets, long count, int permille, long max) {
@@ -84,5 +120,7 @@ public final class CSelectorStageProbe {
         final SplittableRandom random = new SplittableRandom();
         final long[][] buckets = new long[Stage.values().length][BUCKETS];
         final long[] max = new long[buckets.length];
+        long writes, gathers, zeroWrites, bytes, directTails;
+        long readGroups, groupedReads, deferredWrites;
     }
 }

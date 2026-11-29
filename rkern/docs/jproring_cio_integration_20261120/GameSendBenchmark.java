@@ -74,13 +74,22 @@ public final class GameSendBenchmark {
         var rejected = new AtomicInteger();
         // The same fixture also compiles against earlier source revisions.
         Class<?> stageProbe = Boolean.getBoolean("rkern.bench.selectorStages")
+                || Boolean.getBoolean("rkern.bench.selectorWriteCalls")
                 ? Class.forName("l1j.server.server.model.network.core.diagnostic.CSelectorStageProbe") : null;
+        var boundedReply = Boolean.getBoolean("rkern.bench.boundedReply")
+                ? Class.forName("BoundedGameReply").asSubclass(Reply.class).getDeclaredConstructor(int.class, long[].class)
+                : null;
         boolean observeWorkers = Boolean.getBoolean("rkern.bench.packetWorkerStats");
         var workerCalls = new ConcurrentHashMap<String, long[]>();
         var locals = ThreadLocal.withInitial(() -> {
             long[] calls = observeWorkers ? new long[owners] : null;
             if (calls != null) workerCalls.put(Thread.currentThread().getName(), calls);
-            return new Reply(payload, calls);
+            if (boundedReply == null) return new Reply(payload, calls);
+            try {
+                return boundedReply.newInstance(payload, calls);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException("Bounded reply fixture could not initialize", error);
+            }
         });
         var old = UserPacketCallbackMap.gPacketTableFromClient[REQUEST];
         UserPacketCallbackMap.gPacketTableFromClient[REQUEST] = (request, client) -> {
@@ -580,7 +589,7 @@ public final class GameSendBenchmark {
         Arrays.fill(data, 5, data.length, (byte) sequence);
     }
 
-    private static final class Reply extends IPacketWriter<CUserSocket> {
+    static class Reply extends IPacketWriter<CUserSocket> {
         final byte[] body;
         final long[] workerCalls;
         Reply(int payload, long[] workerCalls) {
