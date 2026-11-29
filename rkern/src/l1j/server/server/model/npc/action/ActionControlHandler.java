@@ -7,7 +7,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Board;
+import l1j.server.server.model.world.community.CCommunity;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -225,7 +225,7 @@ public class ActionControlHandler {
 
     private void openBoardUI(L1PcInstance pc, int npcId) {
         L1NpcInstance board = CWorld.getInstance().findNpcByNpcId(npcId);
-        if (board != null) SC_Board.send(pc, board);
+        if (board != null) CCommunity.RequestBBSOpenRemote(pc, board);
     }
 
     private void soundAndBroadcast(L1PcInstance pc, int soundId) {

@@ -559,8 +559,8 @@ public class CacheDQueueFencesRegression {
         rejected(() -> cache.submitDbJobOrdered(primary, affectedExecutions::incrementAndGet));
         rejected(() -> cache.submitWarehouseLoginJob(unrelated + 1, unrelated + 2, extra,
                 affectedExecutions::incrementAndGet));
-        rejected(() -> CacheD.beginMailEconomyMove(unrelated + 1, secondary, new int[0]));
-        rejected(() -> CacheD.beginMailEconomyMove(unrelated + 1, unrelated + 2, new int[] {extra}));
+        rejected(() -> CacheD.beginOrderedEconomyMove(unrelated + 1, secondary, new int[0]));
+        rejected(() -> CacheD.beginOrderedEconomyMove(unrelated + 1, unrelated + 2, new int[] {extra}));
         AtomicInteger unrelatedExecutions = new AtomicInteger();
         cache.submitDbJobOrdered(unrelated, unrelatedExecutions::incrementAndGet);
         check(cache.flushDbOwner(unrelated, 1000) && unrelatedExecutions.get() == 1,
@@ -606,7 +606,7 @@ public class CacheDQueueFencesRegression {
         rejected(() -> cache.submitDbJobOrdered(linked, blockedExecutions::incrementAndGet));
         rejected(() -> cache.submitWarehouseLoginJob(independent + 1, independent + 2, tail,
                 blockedExecutions::incrementAndGet));
-        rejected(() -> CacheD.beginMailEconomyMove(independent + 1, linked, new int[0]));
+        rejected(() -> CacheD.beginOrderedEconomyMove(independent + 1, linked, new int[0]));
         CountDownLatch independentWrite = new CountDownLatch(1);
         cache.submitDbJobOrdered(independent, independentWrite::countDown);
         check(cache.flushDbOwner(independent, 1000) && independentWrite.getCount() == 0,

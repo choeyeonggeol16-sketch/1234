@@ -149,12 +149,10 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
                 Objects.requireNonNull(recipientKeys, "recipientKeys"), false);
     }
 
-    /** Mail recipients are ordered DB resources, not inventory participants.
-     * Independent senders may queue writes to the same mailbox.
-     */
-    public static L1InventoryTransaction beginMail(L1PcInstance sender, int mailboxKey, int[] recipients) {
-        return new L1InventoryTransaction(sender, null, mailboxKey, false,
-                Objects.requireNonNull(recipients, "recipients"), true);
+    /** Queue receipts for shared DB resources while keeping the character inventory reserved. */
+    public static L1InventoryTransaction beginOrderedResource(L1PcInstance pc, int resourceKey, int... additionalKeys) {
+        return new L1InventoryTransaction(pc, null, resourceKey, false,
+                Objects.requireNonNull(additionalKeys, "additionalKeys"), true);
     }
     public static L1InventoryTransaction begin(L1PcInstance first, L1PcInstance second) {
         if (second == null || first == second) throw new IllegalArgumentException("Distinct participants required");
@@ -202,12 +200,12 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
         this(first, second, resourceKey, trade, recipientKeys, false);
     }
     private L1InventoryTransaction(L1PcInstance first, L1PcInstance second, int resourceKey,
-            boolean trade, int[] recipientKeys, boolean mail) {
+            boolean trade, int[] recipientKeys, boolean orderedResource) {
         primary = Objects.requireNonNull(first);
         owners = new InventoryTransactionOwners(first, second, trade);
         try {
-            move = mail
-                    ? CacheD.beginMailEconomyMove(first.getId(), resourceKey, recipientKeys)
+            move = orderedResource
+                    ? CacheD.beginOrderedEconomyMove(first.getId(), resourceKey, recipientKeys)
                     : recipientKeys == null
                             ? CacheD.beginEconomyMove(first.getId(), resourceKey)
                             : CacheD.beginEconomyMove(first.getId(), resourceKey, recipientKeys);

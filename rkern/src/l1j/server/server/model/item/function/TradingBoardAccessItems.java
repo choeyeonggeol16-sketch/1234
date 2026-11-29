@@ -1,22 +1,12 @@
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER_OF_EVA;
-import l1j.server.Config;
-import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.L1Clan;
+
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_Board;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.world.community.CCommunity;
 
 final class TradingBoardAccessItems {
     private TradingBoardAccessItems() {}
@@ -30,7 +20,7 @@ final class TradingBoardAccessItems {
 		                    .findNpcByNpcId(4200015);
 
 		    if (boardNpc != null) {
-		        SC_Board.send(pc, boardNpc);
+		        CCommunity.RequestBBSOpenRemote(pc, boardNpc);
 		    }
 
 		    break;
@@ -47,7 +37,7 @@ final class TradingBoardAccessItems {
 		                    .findNpcByNpcId(4200022);
 
 		    if (boardNpc != null) {
-		        SC_Board.send(pc, boardNpc);
+		        CCommunity.RequestBBSOpenRemote(pc, boardNpc);
 		    }
 
 		    break;
@@ -60,7 +50,7 @@ final class TradingBoardAccessItems {
 		                    .findNpcByNpcId(4200015);
 
 		    if (boardNpc != null) {
-		        SC_Board.send(pc, boardNpc);
+		        CCommunity.RequestBBSOpenRemote(pc, boardNpc);
 		    }
 
 		    break;

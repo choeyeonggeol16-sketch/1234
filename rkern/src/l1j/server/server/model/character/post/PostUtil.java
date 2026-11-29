@@ -218,7 +218,7 @@ public final class PostUtil {
                 ? recipientLanes(letters,mailKey,sender.getId()) : null;
         // The fee and every recipient insert share ONE receipt and connection.
         // No live inventory, post delay or success notification changes here.
-        try (L1InventoryTransaction tx=L1InventoryTransaction.beginMail(sender,mailKey,
+        try (L1InventoryTransaction tx=L1InventoryTransaction.beginOrderedResource(sender,mailKey,
                 recipients == null ? NO_RECIPIENT_LANES : recipients)) {
             if (!tx.debit(L1ItemId.ADENA,price)) {
                 SC_ServerMessage.send(sender,189,"");

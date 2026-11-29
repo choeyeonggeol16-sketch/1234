@@ -40,6 +40,7 @@ import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.character.post.CPostInfoForUser;
+import l1j.server.server.model.world.community.CCommunity;
 import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
 import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
@@ -7080,6 +7081,15 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 				|| hasSkillEffect(L1SkillId.RANK_BUFF_11_INT);
 	}
 
+    private CCommunity.BoardSession communitySession;
+
+    public CCommunity.BoardSession GetCommunitySession() {
+        final int stamp = getSessionStamp();
+        if (communitySession == null || !communitySession.BelongsTo(stamp))
+            communitySession = new CCommunity.BoardSession(stamp);
+        return communitySession;
+    }
+
     private volatile CPostInfoForUser postInfo;
 
     public CPostInfoForUser GetPostInfo() {
@@ -7546,6 +7556,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	@Override
 	public void dispose() {
         postInfo = null;
+        communitySession = null;
 		if (_petlist != null) {
 			_petlist.clear();
 			_petlist = null;

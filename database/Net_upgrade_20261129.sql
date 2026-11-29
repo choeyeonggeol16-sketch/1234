@@ -605,4 +605,16 @@ PREPARE rkern_remove_legacy_map FROM @rkern_remove_legacy_map;
 EXECUTE rkern_remove_legacy_map;
 DEALLOCATE PREPARE rkern_remove_legacy_map;
 
+-- ===== 18. Net_board_post_sequence.sql =====
+-- Apply after board_posts has been created. Run with board writers stopped.
+CREATE TABLE IF NOT EXISTS `board_post_sequence` (
+  `board_id` smallint unsigned NOT NULL,
+  `last_id` int NOT NULL,
+  PRIMARY KEY (`board_id`)
+) ENGINE=InnoDB;
+
+INSERT INTO `board_post_sequence` (`board_id`, `last_id`)
+SELECT `board_id`, GREATEST(MAX(`id`), 0) FROM `board_posts` GROUP BY `board_id`
+ON DUPLICATE KEY UPDATE `last_id`=GREATEST(`last_id`, VALUES(`last_id`));
+
 -- End of consolidated upgrade.

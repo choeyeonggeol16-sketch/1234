@@ -335,11 +335,11 @@ public final class CacheD {
         }
 
         /** Mailbox lanes only order SQL; unlike the sender's item owner, they
-         * never supply an inventory preimage. Queue behind pending mailbox
-         * work instead of rejecting an unrelated sender's mail transaction.
+         * never supply an inventory preimage. Queue behind pending resource
+         * work instead of rejecting an unrelated character's transaction.
          */
         private WarehouseMove(int characterId, int warehouseKey, boolean economy,
-                int[] additional, boolean queueBehindMailboxWork) {
+                int[] additional, boolean queueBehindResourceWork) {
             this.economy = economy;
             this.characterId = characterId;
             this.warehouseKey = warehouseKey;
@@ -350,11 +350,11 @@ public final class CacheD {
                 int id = extraOwnerIds[i];
                 if (id <= 0 || id == characterId || id == warehouseKey)
                     throw new IllegalArgumentException("Repeated economy owner");
-                if (queueBehindMailboxWork) {
-                    // Clan recipient keys are sorted and unique at admission.
+                if (queueBehindResourceWork) {
+                    // Ordered resource keys are sorted and unique at admission.
                     // Validate in O(n), not O(n^2), on the game-owner thread.
                     if (i > 0 && id <= extraOwnerIds[i - 1])
-                        throw new IllegalArgumentException("Unsorted or repeated mail owner");
+                        throw new IllegalArgumentException("Unsorted or repeated economy resource");
                 } else {
                     for (int j = 0; j < i; j++) if (id == extraOwnerIds[j])
                         throw new IllegalArgumentException("Repeated economy owner");
@@ -371,12 +371,12 @@ public final class CacheD {
                 // until the preceding owner's SQL transaction has finished.
                 // This also quarantines owners after an uncertain COMMIT.
                 if (cache.dbJobsByOwner.get(characterId) != 0
-                        || (!queueBehindMailboxWork && cache.dbJobsByOwner.get(warehouseKey) != 0))
+                        || (!queueBehindResourceWork && cache.dbJobsByOwner.get(warehouseKey) != 0))
                     throw new RejectedExecutionException("Prior warehouse DB write not yet committed");
                 cache.rejectBlockedOwner(characterId);
                 cache.rejectBlockedOwner(warehouseKey);
                 for (int owner : extraOwnerIds) cache.rejectBlockedOwner(owner);
-                if (!queueBehindMailboxWork) {
+                if (!queueBehindResourceWork) {
                     for (int owner : extraOwnerIds)
                         if (cache.dbJobsByOwner.get(owner) != 0)
                             throw new RejectedExecutionException("Prior party DB write not yet committed");
@@ -731,17 +731,13 @@ public final class CacheD {
         return scope;
     }
 
-    /** Mail-only economy receipt: keep the sender's item preimage admission
-     * strict; FIFO-queue the recipient mailbox lanes regardless of prior jobs.
-     * A quarantined earlier transaction closes admission for that mailbox.
-     */
-    public static WarehouseMove beginMailEconomyMove(int senderId, int mailboxKey, int[] otherMailboxKeys) {
-        if (senderId <= 0 || mailboxKey <= 0 || senderId == mailboxKey
-                || otherMailboxKeys == null)
-            throw new IllegalArgumentException("Mail owner lanes");
+    /** Reserve the character's inventory strictly and queue shared DB resources in FIFO order. */
+    public static WarehouseMove beginOrderedEconomyMove(int ownerId, int resourceKey, int[] additionalKeys) {
+        if (ownerId <= 0 || resourceKey <= 0 || ownerId == resourceKey || additionalKeys == null)
+            throw new IllegalArgumentException("Economy resource lanes");
         if (TRADE_CONTEXT.get() != null || WAREHOUSE_MOVE_CONTEXT.get() != null)
             throw new IllegalStateException("Nested CacheD persistence scope");
-        WarehouseMove scope = new WarehouseMove(senderId, mailboxKey, true, otherMailboxKeys, true);
+        WarehouseMove scope = new WarehouseMove(ownerId, resourceKey, true, additionalKeys, true);
         WAREHOUSE_MOVE_CONTEXT.set(scope);
         return scope;
     }
