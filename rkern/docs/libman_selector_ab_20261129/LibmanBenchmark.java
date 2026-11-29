@@ -182,10 +182,17 @@ public final class LibmanBenchmark {
     }
 
     static Server open(String variant, int owners, int sendBuffer, Fixture fixture) throws IOException {
+        int batch = switch (variant) {
+            case "leader-follower-batch-1" -> 1;
+            case "leader-follower-batch-4" -> 4;
+            case "leader-follower-batch-8" -> 8;
+            case "leader-follower-batch-16" -> 16;
+            default -> 0;
+        };
         if (variant.equals("leader-follower") || variant.equals("leader-follower-wake-on-wait")
-                || variant.equals("leader-follower-dispatch")) {
+                || variant.equals("leader-follower-dispatch") || batch != 0) {
             LibmanSelector transport = new LibmanSelector(LOOPBACK, fixture.capacity, owners, sendBuffer, fixture,
-                    !variant.equals("leader-follower"), variant.equals("leader-follower-dispatch"));
+                    !variant.equals("leader-follower"), variant.equals("leader-follower-dispatch") || batch != 0, batch);
             return new Server() {
                 public int port() throws IOException { return transport.port(); }
                 public int sockets() { return transport.sockets(); }

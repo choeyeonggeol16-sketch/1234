@@ -22,7 +22,7 @@ public final class LibmanRegression {
         for (String variant : variants) {
             long polled = 0;
             for (int restart = 0; restart < 3; restart++) polled += verify(variant, restart == 0);
-            if (variant.equals("leader-follower-dispatch"))
+            if (variant.equals("leader-follower-dispatch") || variant.startsWith("leader-follower-batch-"))
                 check(polled > 0, "follower did not run posted work during a leader poll");
             System.out.println("PASS " + variant + " encrypted FIFO, fragments, pipelined slow reader, "
                     + "half-close, 128 resets and 3 listener starts, shutdown leases=0");

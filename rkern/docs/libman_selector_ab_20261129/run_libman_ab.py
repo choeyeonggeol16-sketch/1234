@@ -38,6 +38,7 @@ DISPATCHER_STATS = ('follower_jobs', 'leader_jobs', 'jobs_while_polling', 'follo
 POSTED = ('follower_jobs', 'jobs_while_polling', 'continuation_jobs', 'cleanup_jobs', 'leader_jobs')
 TIMINGS = ('ready_queue_p99_ns', 'posted_queue_p99_ns', 'max_poll_gap_ns',
            'election_wait_ns', 'leader_role_ns')
+BATCH_STATS = ('batches', 'items_claimed', 'max_batch', 'budget_yields', 'ready_jobs')
 
 
 class Lines:
@@ -207,6 +208,7 @@ def measure(cp, runtime, args, trial, variant):
         workers = {}
         dispatcher = {}
         timings = {}
+        batch_stats = {}
         if variant.startswith('leader-follower'):
             for _ in range(args.owners):
                 _, name, *counts = server.expect('WORKER ').split()
@@ -216,7 +218,8 @@ def measure(cp, runtime, args, trial, variant):
                 raise RuntimeError(f'selector roles did not rotate: {workers}')
             if args.audit and not any(w['read_overlapping_write'] for w in workers.values()):
                 raise RuntimeError(f'no read proceeded during a different worker write: {workers}')
-        if variant == 'leader-follower-dispatch':
+        is_batch = variant.startswith('leader-follower-batch-')
+        if variant == 'leader-follower-dispatch' or is_batch:
             for _ in range(args.owners):
                 _, name, *counts = server.expect('DISPATCHER ').split()
                 dispatcher[name] = dict(zip(DISPATCHER_STATS, map(int, counts), strict=True))
@@ -228,6 +231,14 @@ def measure(cp, runtime, args, trial, variant):
                 timings[name] = dict(zip(TIMINGS, map(int, values), strict=True))
             if set(timings) != set(workers):
                 raise RuntimeError(f'incomplete worker timing stats: {timings}')
+        if is_batch:
+            batch_limit = int(variant.rsplit('-', 1)[1])
+            for _ in range(args.owners):
+                _, name, *values = server.expect('BATCH ').split()
+                batch_stats[name] = dict(zip(BATCH_STATS, map(int, values), strict=True))
+            if set(batch_stats) != set(workers) or not all(
+                    0 < w['max_batch'] <= batch_limit and w['ready_jobs'] > 0 for w in batch_stats.values()):
+                raise RuntimeError(f'wrong batch size or missing ready work: {batch_stats}')
         if server.process.wait(timeout=12):
             raise RuntimeError('server stopped with a nonzero exit status')
 
@@ -251,6 +262,7 @@ def measure(cp, runtime, args, trial, variant):
                 server_rss_bytes=rss, direct_bytes=end_pool[2], heap_bytes=end_pool[3], callbacks=callbacks,
                 read_completions=read_done, write_completions=write_done, offers=offers, workers=workers,
                 reconnects=reconnects, dispatcher=dispatcher, measured_posted_work=posted, timings=timings,
+                batch_stats=batch_stats,
                 drained_sockets=0, drained_leases=0)
 
 
@@ -269,6 +281,7 @@ def main():
     parser.add_argument('--audit', action='store_true')
     parser.add_argument('--compare-wakeups', action='store_true')
     parser.add_argument('--compare-dispatcher', action='store_true')
+    parser.add_argument('--compare-batches', action='store_true')
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
     if min(args.pairs, args.trial_start, args.warmup_ms, args.measure_ms, args.owners, args.cpus) < 1:
@@ -281,9 +294,13 @@ def main():
                java=subprocess.run(['java', '-version'], capture_output=True, text=True, check=True).stderr)
     (args.output / 'environment.json').write_text(json.dumps(env, indent=2) + '\n')
     print('ENV', json.dumps(env), flush=True)
-    variants = (*VARIANTS, 'leader-follower-wake-on-wait') if args.compare_wakeups or args.compare_dispatcher else VARIANTS
-    if args.compare_dispatcher:
+    variants = VARIANTS
+    if args.compare_wakeups or args.compare_dispatcher or args.compare_batches:
+        variants = (*variants, 'leader-follower-wake-on-wait')
+    if args.compare_dispatcher or args.compare_batches:
         variants = (*variants, 'leader-follower-dispatch')
+    if args.compare_batches:
+        variants = (*variants, *(f'leader-follower-batch-{size}' for size in (1, 4, 8, 16)))
     with tempfile.TemporaryDirectory(prefix='rkern-libman-') as directory:
         work = Path(directory)
         classes = args.classes.resolve() if args.classes else work / 'classes'
