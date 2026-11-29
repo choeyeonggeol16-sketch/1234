@@ -156,24 +156,28 @@ public final class GameSendBenchmark {
                 CIOThreadCallback scheduler = CIOThreadCallback.getInstance();
                 scheduler.shutdown();
                 if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) throw new AssertionError("CIO shutdown");
-                stopSessionWorkers();
+                stopFixtureWorkers();
             }
         }
     }
 
-    private static void stopSessionWorkers() throws ReflectiveOperationException {
-        Class<?> lifecycle;
-        try {
-            lifecycle = Class.forName("l1j.server.server.model.network.core.session.CSessionLifecycle");
-        } catch (ClassNotFoundException historicalRevision) {
+    private static void stopFixtureWorkers() throws ReflectiveOperationException {
+        if (!drainOwnedWork("l1j.server.server.model.network.core.session.CSessionLifecycle")) {
             var poolType = Class.forName("l1j.server.server.ThreadPool");
             poolType.getMethod("shutdown").invoke(poolType.getMethod("getInstance").invoke(null));
-            return;
         }
-        lifecycle.getMethod("stopAccepting").invoke(null);
-        boolean drained = (boolean) lifecycle.getMethod("awaitDrained", long.class, TimeUnit.class)
+        drainOwnedWork("l1j.server.server.model.world.CWorldWork");
+    }
+
+    private static boolean drainOwnedWork(String name) throws ReflectiveOperationException {
+        Class<?> owner;
+        try { owner = Class.forName(name); }
+        catch (ClassNotFoundException historicalRevision) { return false; }
+        owner.getMethod("stopAccepting").invoke(null);
+        boolean drained = (boolean) owner.getMethod("awaitDrained", long.class, TimeUnit.class)
                 .invoke(null, 5L, TimeUnit.SECONDS);
-        if (!drained) throw new AssertionError("session cleanup did not drain");
+        if (!drained) throw new AssertionError(name + " did not drain");
+        return true;
     }
 
     private static boolean poolDrained(Method snapshot) throws ReflectiveOperationException {
