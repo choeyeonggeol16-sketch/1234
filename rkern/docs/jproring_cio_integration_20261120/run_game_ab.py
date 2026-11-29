@@ -180,7 +180,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
             port = server_output.expect('READY ').split()[1]
             if resources is not None:
                 sample_resources(server, server_output, resources, started, 'idle')
-            client_command = [*base, 'GameSendBenchmark', 'client', port, str(clients), str(window),
+            client_command = [*base, '-Drkern.bench.holdConnections=true', 'GameSendBenchmark', 'client', port,
+                              str(clients), str(window),
                               str(payload), str(args.warmup_ms), str(args.measure_ms), str(active), str(pace_ms)]
             with subprocess.Popen(client_command, cwd=runtime, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=client_log, bufsize=0) as client:
@@ -203,6 +204,11 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                     wait_for_end(client_output, server, server_output, resources, started, args.measure_ms, clients)
                     send(server, 'SAMPLE')
                     after = list(map(int, server_output.expect('SAMPLE ').split()[1:]))
+                    if resources is not None:
+                        sockets, *_ = sample_resources(server, server_output, resources, started, 'end')
+                        if sockets != clients:
+                            raise RuntimeError(f'expected {clients} live sockets at measurement end, sampled {sockets}')
+                    send(client, '')
                     metrics = client_output.expect('RESULT ').split()[1:]
                     if client.wait(timeout=5) != 0:
                         raise RuntimeError('client failed')

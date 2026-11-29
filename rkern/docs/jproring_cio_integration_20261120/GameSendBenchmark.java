@@ -201,6 +201,7 @@ public final class GameSendBenchmark {
     private static void drive(int port, int clients, int window, int payload, int warmupMillis, int measureMillis,
             int activeClients, int paceMillis)
             throws Exception {
+        final boolean holdConnections = Boolean.getBoolean("rkern.bench.holdConnections");
         var ready = new CountDownLatch(clients);
         var go = new CountDownLatch(1);
         var finished = new CountDownLatch(1);
@@ -258,6 +259,8 @@ public final class GameSendBenchmark {
                             }
                             if (paceMillis != 0) Thread.sleep(paceMillis);
                         }
+                        // Teardown starts after the controller samples the server at the measurement boundary.
+                        if (holdConnections) finished.await();
                         return Arrays.copyOf(measured, count);
                     }
                 }));
@@ -275,6 +278,8 @@ public final class GameSendBenchmark {
                 System.out.println("MEASURE");
                 waitUntil(begin.get() + measure);
                 System.out.println("END");
+                if (holdConnections && System.in.read() != '\n')
+                    throw new AssertionError("expected measurement acknowledgement");
                 finished.countDown();
                 var all = new ArrayList<long[]>();
                 int count = 0;
