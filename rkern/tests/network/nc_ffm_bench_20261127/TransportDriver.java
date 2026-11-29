@@ -123,6 +123,9 @@ public final class TransportDriver {
                 long completed = System.nanoTime();
                 if (sentAt[i] >= begin && completed <= end) replies.add(completed - sentAt[i]);
             }
+            // A loopback peer can keep running without blocking its virtual thread.
+            // Give other ready peers a turn before this peer sends another window.
+            Thread.yield();
         }
         return replies;
     }

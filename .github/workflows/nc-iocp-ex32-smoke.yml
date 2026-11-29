@@ -18,8 +18,12 @@ jobs:
           - case: correctness
           - case: saturation-window8
             window: 8
+            warmup: 3500
+            measure: 5500
           - case: saturation-window32
             window: 32
+            warmup: 5000
+            measure: 10000
           - case: single-16k
             rate: 16000
             driver: PacedDriver
@@ -80,7 +84,7 @@ jobs:
       - name: Measure saturation throughput and process CPU
         if: matrix.window
         run: |
-          python run_bench.py --output ex32-results --connections 5000 --window ${{ matrix.window }} --require-cpu --backends SelectorCore WinIocpCore WinIocpEx32Core
+          python run_bench.py --output ex32-results --connections 5000 --window ${{ matrix.window }} --warmup ${{ matrix.warmup }} --measure ${{ matrix.measure }} --require-cpu --backends SelectorCore WinIocpCore WinIocpEx32Core
           exit $LASTEXITCODE
       - name: Measure process CPU at the same offered load
         if: matrix.rate

@@ -97,7 +97,8 @@ def run_case(a, row):
         if client.proc.wait(timeout=10):
             raise RuntimeError("client failed, see log")
         if int(row["measured_clients"]) != n or int(row["samples"]) <= 0:
-            raise ValueError("not every connected client completed measured work")
+            raise ValueError(f"only {row['measured_clients']}/{n} peers completed "
+                             f"{row['samples']} measured replies")
         server.proc.stdin.write("STOP\n")
         server.proc.stdin.flush()
         report = server.line(20).split()
