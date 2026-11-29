@@ -51,7 +51,7 @@ import l1j.server.server.utils.StatContext;
  */
 public final class StatResetRegression {
     private static final String[] TABLES = {
-        "accounts", "characters", "cached_transaction_receipts", "character_items", "character_warehouse",
+        "accounts", "characters", "character_items", "character_warehouse",
         "clan_warehouse", "character_elf_warehouse", "character_special_warehouse",
         "character_supplementary_service", "character_quests", "character_level_gifts", "mapids", "skills", "etcitem", "weapon", "armor",
         "tb_mjexpampsystem", "castle", "tb_dungeon_time_information"
@@ -239,7 +239,7 @@ public final class StatResetRegression {
                 on(peer.socket, () -> require(pc.rst != null && pc.getReturnStat() != 0
                         && pc.getAc() == oldAc && Arrays.equals(stats(pc), BEFORE),
                         "closed SQL row preserves current AC and all six stats"));
-                require(readPendingReturnStat(peer) != 0 && receiptCount(peer) == 0,
+                require(readPendingReturnStat(peer) != 0,
                         "reset marker still durable and no receipt published before commit");
                 verifyNoCompletion(capture(peer, () -> CS_ReturnStatus.handle(peer.socket, 3, 0, 0, accepted)),
                         "duplicate while SQL owns completion");
@@ -293,8 +293,8 @@ public final class StatResetRegression {
                             && pc.getAc() == oldAc && Arrays.equals(stats(pc), BEFORE),
                             "confirmed SQL failure preserves stage, AC and live stats")));
                     verifyNoCompletion(failed, "rejected direct reset");
-                    require(readPendingReturnStat(peer) != 0 && receiptCount(peer) == 0,
-                            "SQL rollback keeps reset marker and leaves no claimed receipt");
+                    require(readPendingReturnStat(peer) != 0,
+                            "SQL rollback keeps the reset marker");
                 } finally {
                     ddl.execute("DROP TRIGGER reject_fixture_reset");
                 }
@@ -338,7 +338,6 @@ public final class StatResetRegression {
                         "durable Ac column, DEX/level and vitals agree with the already-visible owner");
             }
         }
-        require(receiptCount(peer) == 1, "exactly one durable reset receipt");
         var restored = new MySqlCharacterStorage().loadCharacter(peer.pc.getName());
         require(restored != null && Arrays.equals(stats(restored), expected)
                 && restored.getAc() == peer.pc.getAc() && restored.GetBasePDefend() == peer.pc.GetBasePDefend()
@@ -388,18 +387,6 @@ public final class StatResetRegression {
             ps.setInt(1, peer.pc.getId());
             try (var row = ps.executeQuery()) {
                 require(row.next(), "current reset row present");
-                return row.getInt(1);
-            }
-        }
-    }
-
-    private int receiptCount(Peer peer) throws Exception {
-        try (var con = data.getConnection(); var ps = con.prepareStatement(
-                "SELECT COUNT(*) FROM cached_transaction_receipts WHERE owner_a=? OR owner_b=?")) {
-            ps.setInt(1, peer.pc.getId());
-            ps.setInt(2, peer.pc.getId());
-            try (var row = ps.executeQuery()) {
-                require(row.next(), "fixture receipt count");
                 return row.getInt(1);
             }
         }

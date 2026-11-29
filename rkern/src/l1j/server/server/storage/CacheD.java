@@ -403,7 +403,7 @@ public final class CacheD {
                     markCommitConfirmed();
                     try {
                         // Change the cached ownership index only AFTER a confirmed
-                        // durable COMMIT (including receipt-confirmed ACK loss).
+                        // durable COMMIT.
                         // Failure must never advertise an uncommitted owner.
                         synchronized (cache.lock) {
                             for (Map.Entry<Integer, Integer> e : finalOwners.entrySet()) {
@@ -1165,13 +1165,13 @@ public final class CacheD {
 
     private CacheD() {
         // Record the exact maintenance job before the workers can run it.
-        // Receipt admission stays closed until the DB worker verifies the schema.
+        // Transaction admission stays closed until the DB worker verifies the schema.
         transactionSchemaProbe = submitDbJobInternal(0, 0, () -> {
             try {
                 CTransaction.verifySchema();
                 transactionStoreReady = true;
             } catch (SQLException e) {
-                throw new IllegalStateException("CacheD receipt schema not ready", e);
+                throw new IllegalStateException("CacheD transaction schema not ready", e);
             }
         }, true, false);
         for (int i = 0; i < WORKER_COUNT; i++) {
@@ -1608,12 +1608,16 @@ public final class CacheD {
         return actions;
     }
 
+    private void quarantineOwners(int firstOwner, int secondOwner) {
+        if (quarantinedOwnerIds == null) quarantinedOwnerIds = new IntOpenHashSet();
+        if (firstOwner > 0) quarantinedOwnerIds.add(firstOwner);
+        if (secondOwner > 0) quarantinedOwnerIds.add(secondOwner);
+    }
+
     private String quarantineDbJob(DbJob state, SQLException failure) {
         lastFailure = failure;
         state.outcomeUnknown = true;
-        if (quarantinedOwnerIds == null) quarantinedOwnerIds = new IntOpenHashSet();
-        if (state.ownerId > 0) quarantinedOwnerIds.add(state.ownerId);
-        if (state.secondaryOwnerId > 0) quarantinedOwnerIds.add(state.secondaryOwnerId);
+        quarantineOwners(state.ownerId, state.secondaryOwnerId);
         for (int owner : state.extraOwnerIds) quarantinedOwnerIds.add(owner);
         // Quarantine keeps owner lanes, not the cancelled receipt payload or
         // its captured character, inventory and world objects.
@@ -2088,8 +2092,10 @@ public final class CacheD {
             final int resolvedOwner = delete ? currentOwner : ownerId;
             final int previousOwner = delete ? 0 : currentOwner;
             checkItemOwner(resolvedOwner);
+            rejectBlockedOwner(resolvedOwner);
             if (previousOwner > 0 && previousOwner != resolvedOwner) {
                 checkItemOwner(previousOwner);
+                rejectBlockedOwner(previousOwner);
             }
             final ItemSnapshot snapshot = delete ? ItemSnapshot.captureId(item, resolvedOwner)
                     : ItemSnapshot.capture(item, ownerId);
@@ -2102,6 +2108,7 @@ public final class CacheD {
                     throw new RejectedExecutionException("Mail item receiver ownership unavailable: " + id);
                 mailReceiver = item._cha.getName();
                 mailboxKey = PostUtil.mailboxOrderKey(mailReceiver);
+                rejectBlockedOwner(mailboxKey);
             } else {
                 mailReceiver = null;
                 mailboxKey = 0;
@@ -2457,7 +2464,7 @@ public final class CacheD {
                     if (command.delete && command.mailboxKey != 0) {
                         // Physical letter and its mailbox row commit atomically.
                         // The same ItemCommand reserves both character and mailbox
-                        // FIFO lanes; failure retries the SAME durable receipt.
+                        // FIFO lanes; only a confirmed rollback may be retried.
                         CTransaction.persistEconomy(command.auxiliaryReceiptId,
                                 command.ownerId, command.mailboxKey,
                                 new CTransaction.Mutation[]{
@@ -2590,9 +2597,18 @@ public final class CacheD {
                         else completeOwnerRelease(state.ownerId);
                         if (state.previousOwnerId > 0 && state.previousOwnerId != state.ownerId)
                             completeOwnerRelease(state.previousOwnerId);
+                    } else if (hasUnknownTransactionOutcome(failure)) {
+                        // A linked letter deletion can have reached COMMIT.
+                        // Keep both owner lanes blocked and never repeat it.
+                        lastFailure = failure;
+                        quarantineOwners(state.ownerId, state.mailboxKey);
+                        state.queued = true;
+                        state.urgent = false;
+                        ready.addFirst(state);
+                        diagnostic = "CacheD item transaction unresolved; quarantined owners "
+                                + state.ownerId + "/" + state.mailboxKey + ", item=" + itemSnapshot.id;
                     } else {
-                        // Never acknowledge a failed insert/delete. Retry it
-                        // ahead of later requests for the same item/owner.
+                        // Keep a failed insert/delete ahead of the same item and owner.
                         diagnostic = retry(state, failure, "item command=" + itemSnapshot.id);
                     }
                 }

@@ -2913,18 +2913,6 @@ CREATE TABLE `buyeritem` (
 /*!40000 ALTER TABLE `buyeritem` ENABLE KEYS */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `cached_transaction_receipts` (
-  `tx_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `kind` varchar(16) NOT NULL,
-  `owner_a` int(11) NOT NULL,
-  `owner_b` int(11) NOT NULL,
-  `committed_at` timestamp(6) NOT NULL DEFAULT current_timestamp(6),
-  PRIMARY KEY (`tx_id`),
-  KEY `idx_receipt_owner` (`owner_a`,`committed_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=euckr COLLATE=euckr_korean_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `castle` (
   `castle_id` int(11) NOT NULL DEFAULT 0,
   `name` varchar(45) NOT NULL DEFAULT '',

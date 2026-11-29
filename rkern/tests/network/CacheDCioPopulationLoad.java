@@ -828,10 +828,6 @@ public final class CacheDCioPopulationLoad {
         var pending = new java.util.HashSet<>(receiptIds);
         check(pending.size() == receiptIds.size(), "distinct receipt IDs");
         try (var con = db.getConnection(); var sql = con.createStatement()) {
-            try (var rows = sql.executeQuery("SELECT tx_id FROM cached_transaction_receipts")) {
-                while (rows.next()) check(pending.remove(rows.getString(1)), "one exact durable receipt");
-                check(pending.isEmpty(), "all exact durable receipts");
-            }
             try (var rows = sql.executeQuery("SELECT owner_id,balance FROM bench_population_balance ORDER BY owner_id")) {
                 for (int i = 0; i < population; i++) check(rows.next() && rows.getInt(1) == CioSyntheticPopulation.actorId(i)
                         && rows.getInt(2) == INITIAL_BALANCE - receiptCounts.get(i), "source balance");

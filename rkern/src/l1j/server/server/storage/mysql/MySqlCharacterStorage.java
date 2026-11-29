@@ -317,7 +317,7 @@ public class MySqlCharacterStorage implements CharacterStorage {
                     characterId,CacheD.accountOrderKey(accountName),
                     new l1j.server.server.storage.cached.CTransaction.Mutation[]{con->{
                 l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(con,
-                    "cached_transaction_receipts","characters","character_items","character_buddys","character_buff",
+                    "characters","character_items","character_buddys","character_buff",
                     "character_config","character_quests","character_level_gifts","character_skills","passive_user_info","character_teleport");
                 try(PreparedStatement ps=con.prepareStatement("SELECT objid FROM characters WHERE account_name=? AND char_name=? FOR UPDATE")) {
                     ps.setString(1,accountName);ps.setString(2,charName);

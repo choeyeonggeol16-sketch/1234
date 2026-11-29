@@ -30,9 +30,6 @@ public final class DungeonResetStorageRegression {
                         + "PRIMARY KEY(owner_info,timer_id)) ENGINE=InnoDB");
                 execute(admin, "CREATE TABLE tb_dungeon_time_char_information "
                         + "(owner_info INT, timer_id INT, remain_seconds INT, PRIMARY KEY(owner_info,timer_id)) ENGINE=InnoDB");
-                execute(admin, "CREATE TABLE cached_transaction_receipts "
-                        + "(tx_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, kind VARCHAR(16) NOT NULL, "
-                        + "owner_a INT NOT NULL, owner_b INT NOT NULL) ENGINE=InnoDB");
                 execute(admin, "INSERT INTO tb_dungeon_time_account_information VALUES ('fixture',4,28)");
                 execute(admin, "INSERT INTO tb_dungeon_time_char_information VALUES (91,7,44)");
                 execute(admin, "INSERT INTO tb_index_stamp VALUES (1,'2026-11-25 23:59:00')");

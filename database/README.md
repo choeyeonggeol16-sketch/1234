@@ -12,6 +12,12 @@ mysql --default-character-set=utf8mb4 net < database/Net.sql
 
 공개 설치본에는 게임 스키마와 설정 데이터가 들어 있습니다. 계정, 캐릭터, IP, 거래, 플레이 기록은 제외했습니다. 별도 MariaDB 11.4 빈 DB에서 전체 설치를 검증했습니다. 기존 운영 DB에는 백업 후 통합 업그레이드 SQL 또는 아래 개별 마이그레이션 절차를 사용하세요.
 
+## 기존 CacheD 영수증 테이블 제거
+
+신규 설치본에는 영수증 테이블이 없습니다. 기존 DB에서 정리할 경우 서버와 DB 쓰기 프로그램을 중지하고 백업한 뒤, 대상 Net DB에 [제거 SQL](Net_remove_cached_transaction_receipts.sql)을 적용합니다. 제거 SQL은 현재 게임 일·월에 이미 완료한 마을 정산을 기존 `tb_index_stamp`에 반영한 뒤 영수증 테이블을 삭제합니다. 이전 서버로 복구할 때는 백업에서 영수증 테이블도 복원합니다.
+
+거래·창고·우편·보상의 변경은 각각 기존 InnoDB 커밋으로 확정합니다. COMMIT 또는 ROLLBACK 응답이 유실되면 CacheD는 결과를 미확정으로 기록하고 관련 처리 순서를 격리합니다. 운영자는 DB 상태를 확인하고 서버를 재시작해 확정된 상태를 다시 불러옵니다.
+
 ## 커뮤니티 게시판 글 번호
 
 기존 `board_posts` DB에는 [글 번호 마이그레이션](Net_board_post_sequence.sql)을 적용합니다. 게시판에 쓰는 프로그램을 중지한 상태에서 실행합니다. DB에 있는 최대 번호부터 게시판별 마지막 번호를 보관하며 다시 실행해도 마지막 번호가 줄어들지 않습니다. 전체 설치본과 통합 업그레이드에는 이 SQL이 포함되어 있습니다.
@@ -26,7 +32,7 @@ mysql --default-character-set=utf8mb4 net < database/Net.sql
 
 ## 2026-11-27 마을 정산
 
-마을 정산은 `town`, `characters`, `cached_transaction_receipts`의 InnoDB 트랜잭션을 사용합니다. 기존 Net DB에는 [거래 테이블 엔진 변환](Net_transaction_engines.sql)을 적용하고 [마을 공헌도 조회 인덱스](Net_town_lookup_index.sql)를 추가합니다.
+마을 정산은 `town`과 `characters`의 InnoDB 트랜잭션을 사용합니다. 기존 Net DB에는 [거래 테이블 엔진 변환](Net_transaction_engines.sql)을 적용하고 [마을 공헌도 조회 인덱스](Net_town_lookup_index.sql)를 추가합니다.
 
 ## 2026-11-26 Net 업데이트
 
@@ -43,7 +49,7 @@ mysql --default-character-set=utf8mb4 net < database/Net.sql
 ## 이전 원본으로 새 DB 설치
 
 1. 빈 DB를 만든 뒤 `net_69_SRC_optimized_clean_install_20261031.sql`을 가져옵니다. 이 덤프에는 `DROP TABLE`이 들어 있습니다. 대상 DB가 비어 있는지 확인하세요.
-2. [CacheD 저장 스키마](CacheD_storage_schema_migration.sql)를 적용합니다. 캐릭터 HP·MP 성장 이력, 각 창고의 장비 품질, 패키지 창고의 축복·아이템 레벨을 저장할 열을 추가합니다. 이 버전의 덤프에는 거래 영수증, 경매 미정산금, 레벨 보상 테이블과 필요한 InnoDB 엔진이 들어 있습니다.
+2. [CacheD 저장 스키마](CacheD_storage_schema_migration.sql)를 적용합니다. 캐릭터 HP·MP 성장 이력, 각 창고의 장비 품질, 패키지 창고의 축복·아이템 레벨을 저장할 열을 추가합니다. 이 버전의 덤프에는 경매 미정산금, 레벨 보상 테이블과 필요한 InnoDB 엔진이 들어 있습니다.
 
 ```sh
 mysql --default-character-set=utf8mb4 net < net_69_SRC_optimized_clean_install_20261031.sql
@@ -54,9 +60,9 @@ mysql --default-character-set=utf8mb4 net < database/CacheD_storage_schema_migra
 
 서버를 내리고 백업한 뒤 테스트 DB에서 다음 순서로 실행합니다.
 
-1. 이전 경제 스키마 적용 이력이 없다면 [거래 영수증](CacheD_transaction_receipts_migration.sql), [경매 미정산금](CacheD_economy_credit_migration.sql), [경제 테이블 InnoDB 변환](CacheD_economy_tables_migration.sql)을 순서대로 적용합니다. InnoDB 변환은 테이블을 재빌드할 수 있으므로 이미 적용한 경우 건너뜁니다.
+1. 이전 경제 스키마 적용 이력이 없다면 [경매 미정산금](CacheD_economy_credit_migration.sql), [경제 테이블 InnoDB 변환](CacheD_economy_tables_migration.sql)을 순서대로 적용합니다. InnoDB 변환은 테이블을 재빌드할 수 있으므로 이미 적용한 경우 건너뜁니다.
 2. [CacheD 저장 스키마](CacheD_storage_schema_migration.sql)를 적용합니다. `rkern/sql/character_hp_mp_growth.sql`을 이전에 적용했어도 다시 실행할 수 있습니다. 빠져 있는 `character_level_gifts`는 기존 팩과 같은 복합 기본 키로 생성됩니다.
-3. 거래 영수증, 아이템, 여섯 창고, 퀘스트·레벨 보상 테이블이 모두 InnoDB인지 확인합니다. `character_quests`와 `character_level_gifts`에는 각각 전체 `(char_id, quest_id)`, `(char_id, gift_level)` 고유 키가 필요합니다. 기존 테이블의 엔진이나 고유 키를 바꿀 때는 데이터를 검토해 별도로 조정하세요.
+3. 아이템, 여섯 창고, 퀘스트·레벨 보상과 마을 정산 날짜를 저장하는 `tb_index_stamp`가 모두 InnoDB인지 확인합니다. `character_quests`와 `character_level_gifts`에는 각각 전체 `(char_id, quest_id)`, `(char_id, gift_level)` 고유 키가 필요합니다. 기존 테이블의 엔진이나 고유 키를 바꿀 때는 데이터를 검토해 별도로 조정하세요.
 4. 필요하면 [CacheD 소유자 조회 인덱스](CacheD_owner_lookup_indexes.sql)를 적용합니다. 기존 DB에서 인덱스를 만드는 시간은 테이블 크기에 따라 달라집니다.
 
 테스트 DB에서 [CacheD 저장 스키마](CacheD_storage_schema_migration.sql)를 두 번 실행해 에러 없이 반복 적용되는지 확인하세요. 캐릭터 로딩과 아이템 보관을 확인한 뒤 운영 DB에 적용합니다. 이 변경은 운영 DB에 적용되지 않았습니다.

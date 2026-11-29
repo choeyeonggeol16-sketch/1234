@@ -15,7 +15,7 @@ import l1j.server.server.storage.cached.CAccount;
 public final class CacheDAccountIdentityRegression {
     private static final String LOGIN = "cached_identity";
     private static final String[] TABLES = {
-        "accounts", "cached_transaction_receipts", "character_items", "character_warehouse",
+        "accounts", "character_items", "character_warehouse",
         "clan_warehouse", "character_elf_warehouse", "character_special_warehouse",
         "character_supplementary_service", "characters", "character_quests", "character_level_gifts"
     };

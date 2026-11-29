@@ -42,7 +42,7 @@ import l1j.server.server.templates.L1EtcItem;
  * schema name. Copies table definitions only; all writes use a fresh scratch schema. */
 public final class WarehouseDisconnectRegression {
     private static final String[] TABLES = {
-        "cached_transaction_receipts", "character_items", "character_warehouse",
+        "character_items", "character_warehouse",
         "clan_warehouse", "character_elf_warehouse", "character_special_warehouse",
         "character_supplementary_service", "characters", "character_quests",
         "character_level_gifts", "mapids"
@@ -159,7 +159,6 @@ public final class WarehouseDisconnectRegression {
                 String to = withdraw ? "character_items" : "character_warehouse";
                 String from = withdraw ? "character_warehouse" : "character_items";
                 String where = " WHERE id BETWEEN " + ids[0] + " AND " + ids[size - 1];
-                int receipts = count("cached_transaction_receipts", "");
                 var effects = new AtomicInteger();
 
                 // Hold only the original session monitor. JDBC can commit, but
@@ -187,8 +186,7 @@ public final class WarehouseDisconnectRegression {
                 check(!pc.loggedOutWithGate, "logout began with a reserved item transfer");
                 check(!pc.loggedOutWithContinuation, "logout began with a running receipt effect");
                 check(cache.flushAll(4000), "CacheD did not drain after logout: " + cache.lastFailure());
-                check(count(from, where) == 0 && count(to, where) == size
-                        && count("cached_transaction_receipts", "") == receipts + 1, "exact durable rows after logout");
+                check(count(from, where) == 0 && count(to, where) == size, "exact durable rows after logout");
                 for (int id : ids) {
                     check((house.GetByServerID(id) != null) != withdraw
                             && (inventory.GetByServerID(id) != null) == withdraw, "game and SQL agree");
@@ -214,7 +212,6 @@ public final class WarehouseDisconnectRegression {
             L1ItemInstance item = new L1ItemInstance(template, 100);
             item.setId(FIRST_ID + 480);
             CUserInventory inventory = pc.getInventory();
-            int receipts = count("cached_transaction_receipts", "");
             AtomicInteger effects = new AtomicInteger();
             try {
                 MySqlCharactersItemStorage.storeSnapshot(ItemSnapshot.capture(item, pc.getId()));
@@ -254,8 +251,7 @@ public final class WarehouseDisconnectRegression {
                     allowReplay.countDown();
                 }
                 check(pc.loggedOut.await(4, TimeUnit.SECONDS) && cache.flushAll(4000), "debit logout drained");
-                check(effects.get() == 1 && item.getCount() == 93 && count("character_items", where) == 1
-                        && count("cached_transaction_receipts", "") == receipts + 1, "one debit and one effect");
+                check(effects.get() == 1 && item.getCount() == 93 && count("character_items", where) == 1, "one debit and one effect");
             } finally {
                 socket.close();
                 CWorld.getInstance().removeObject(item);
@@ -269,7 +265,6 @@ public final class WarehouseDisconnectRegression {
             CUserSocket socket = accepted(server, peer);
             Pc pc = publish(socket, 5, "emptyitems");
             try {
-                int receipts = count("cached_transaction_receipts", "");
                 int items = count("character_items", "");
                 var applied = new CountDownLatch(1);
                 try (var tx = L1InventoryTransaction.begin(pc, FIRST_ID + 490)) {
@@ -283,8 +278,7 @@ public final class WarehouseDisconnectRegression {
                 }
                 check(applied.await(4, TimeUnit.SECONDS) && CacheD.getInstance().flushAll(4000),
                         "auxiliary receipt with no item rows completed");
-                check(count("cached_transaction_receipts", "") == receipts + 1
-                        && count("character_items", "") == items, "empty preimage set");
+                check(count("character_items", "") == items, "empty preimage set");
             } finally {
                 socket.close();
                 CWorld.getInstance().removeObject(pc);

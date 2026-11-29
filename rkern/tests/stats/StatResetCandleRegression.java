@@ -47,7 +47,7 @@ import l1j.server.server.templates.L1EtcItem;
  */
 public final class StatResetCandleRegression {
     private static final String[] TABLES = {
-        "accounts", "characters", "cached_transaction_receipts", "character_items", "character_warehouse",
+        "accounts", "characters", "character_items", "character_warehouse",
         "clan_warehouse", "character_elf_warehouse", "character_special_warehouse",
         "character_supplementary_service", "character_quests", "character_level_gifts", "mapids", "skills",
         "tb_mjraid_creator_items", "companion_class", "companion_friend_ship_bonus", "companion_buff",
@@ -66,7 +66,7 @@ public final class StatResetCandleRegression {
         @Override public void close() throws java.io.IOException { wire.close(); }
     }
 
-    private record Stored(int exp, int marker, int count, int receipts) { }
+    private record Stored(int exp, int marker, int count) { }
 
     public static void main(String[] args) throws Exception {
         if (args.length != 3 || !args[2].matches("[A-Za-z0-9_]+"))
@@ -125,13 +125,13 @@ public final class StatResetCandleRegression {
                 verifyRollback(failed);
                 verifyDurableBeforeOwnerReplay(direct);
                 checkOpen(direct, false);
-                checkStored(direct, 1, 1, true);
+                checkStored(direct, 1, true);
                 on(direct.socket, () -> StatReset.useCandle(direct.pc, direct.candle));
                 require(cache.flushAll(5_000), "repeat drain");
-                checkStored(direct, 1, 1, true);
+                checkStored(direct, 1, true);
                 on(npc.socket, () -> StatReset.useNpcCandle(npc.pc));
                 checkOpen(npc, true);
-                checkStored(npc, 1, 2, true);
+                checkStored(npc, 1, true);
             }
             server.close();
             actors.assertDrained(server);
@@ -148,7 +148,7 @@ public final class StatResetCandleRegression {
     private void verifyDenied(Peer peer) throws Exception {
         on(peer.socket, () -> click(peer));
         require(cache.flushAll(5_000), "level rejection drained");
-        checkStored(peer, 2, 0, false);
+        checkStored(peer, 2, false);
         on(peer.socket, () -> {
             level(peer.pc, 54);
             StatReset.useNpcCandle(peer.pc);
@@ -160,7 +160,7 @@ public final class StatResetCandleRegression {
         });
         require(cache.flushAll(5_000), "policy rejections drained");
         var stored = stored(peer);
-        require(stored.marker == 0 && stored.count == 2 && stored.receipts == 0,
+        require(stored.marker == 0 && stored.count == 2,
                 "NPC level, unsafe map and de-level guard preserve candle and marker");
     }
 
@@ -172,7 +172,7 @@ public final class StatResetCandleRegression {
             try {
                 on(peer.socket, () -> click(peer));
                 require(cache.flushAll(5_000), "failed transaction released its durable reservation");
-                checkStored(peer, 2, 0, false);
+                checkStored(peer, 2, false);
                 on(peer.socket, () -> require(peer.pc.getReturnStat() == 0 && peer.candle.getCount() == 2
                         && !peer.pc.get_teleport() && peer.pc.getMapId() == 1,
                         "rollback publishes neither item debit nor reset"));
@@ -208,7 +208,7 @@ public final class StatResetCandleRegression {
                 if (durable.marker == peer.pc.getExp() && durable.count == 1) break;
                 Thread.sleep(5);
             } while (System.nanoTime() < until);
-            require(durable.marker == peer.pc.getExp() && durable.count == 1 && durable.receipts == 1,
+            require(durable.marker == peer.pc.getExp() && durable.count == 1,
                     "durable reset can be recovered before the CIO replays live state: " + durable);
             require(peer.pc.getReturnStat() == 0 && peer.candle.getCount() == 2,
                     "no live mutation before the original owner receives replay");
@@ -239,20 +239,20 @@ public final class StatResetCandleRegression {
         });
     }
 
-    private void checkStored(Peer peer, int count, int receipts, boolean pending) throws Exception {
+    private void checkStored(Peer peer, int count, boolean pending) throws Exception {
         Stored value = stored(peer);
         require(value.exp == peer.pc.getExp() && value.marker == (pending ? value.exp : 0)
-                && value.count == count && value.receipts == receipts, "coherent SQL character/candle: " + value);
+                && value.count == count, "coherent SQL character/candle: " + value);
     }
 
     private Stored stored(Peer peer) throws Exception {
         try (var con = db.getConnection(); var ps = con.prepareStatement(
-                "SELECT c.Exp,c.ReturnStat,i.count,(SELECT COUNT(*) FROM cached_transaction_receipts) "
+                "SELECT c.Exp,c.ReturnStat,i.count "
                         + "FROM characters c JOIN character_items i ON c.objid=i.char_id WHERE i.id=?")) {
             ps.setInt(1, peer.candle.getId());
             try (var row = ps.executeQuery()) {
                 require(row.next(), "synthetic character and item rows exist");
-                return new Stored(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4));
+                return new Stored(row.getInt(1), row.getInt(2), row.getInt(3));
             }
         }
     }

@@ -47,7 +47,6 @@ public final class CacheDAdmissionReserveRegression {
                 }
                 ddl.executeUpdate("CREATE TABLE characters (objid INT PRIMARY KEY) ENGINE=InnoDB");
                 ddl.executeUpdate("CREATE TABLE character_items (id INT PRIMARY KEY, char_id INT, item_id INT, count INT) ENGINE=InnoDB");
-                ddl.executeUpdate("CREATE TABLE cached_transaction_receipts (tx_id CHAR(36) PRIMARY KEY,kind VARCHAR(16),owner_a INT,owner_b INT) ENGINE=InnoDB");
                 ddl.executeUpdate("CREATE TABLE character_pending_credits (credit_id CHAR(36) PRIMARY KEY, char_id INT, amount INT, reason VARCHAR(40)) ENGINE=InnoDB");
                 ddl.executeUpdate("INSERT INTO characters VALUES (" + OWNER + ")");
                 ddl.executeUpdate("INSERT INTO character_items VALUES (111," + OWNER + ",40308,10)");

@@ -1,7 +1,10 @@
 package l1j.server.server.model.world.residence;
 
+import java.lang.reflect.InvocationTargetException;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import com.zaxxer.hikari.HikariConfig;
@@ -12,6 +15,7 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.storage.CacheD;
 
 public final class ResidenceSettlementStorageRegression {
@@ -40,6 +44,7 @@ public final class ResidenceSettlementStorageRegression {
                     try {
                         check(cache.flushAll(5_000), "CacheD startup");
                         exercise(sql, cache);
+                        exerciseTownBoundaries(sql);
                     } finally {
                         try { check(cache.shutdown(5_000), "CacheD shutdown"); }
                         finally {
@@ -54,6 +59,7 @@ public final class ResidenceSettlementStorageRegression {
             }
         }
         System.out.println("PASS residence foreclosure, no-bid relist, rollback, winner ownership and one seller credit");
+        System.out.println("PASS town daily/monthly boundaries, atomic rollback and duplicate settlement");
     }
 
     private static void createFixture(Statement sql) throws Exception {
@@ -61,10 +67,18 @@ public final class ResidenceSettlementStorageRegression {
                 "character_special_warehouse", "character_supplementary_service", "character_items", "mapids"}) {
             sql.executeUpdate("CREATE TABLE " + table + "(id INT PRIMARY KEY) ENGINE=InnoDB");
         }
-        sql.executeUpdate("CREATE TABLE characters (objid INT PRIMARY KEY) ENGINE=InnoDB");
+        sql.executeUpdate("""
+                CREATE TABLE characters (objid INT PRIMARY KEY,char_name VARCHAR(45),HomeTownID INT,
+                  Contribution INT,Pay INT) ENGINE=InnoDB
+                """);
+        sql.executeUpdate("CREATE TABLE tb_index_stamp (idx INT PRIMARY KEY,stamp DATETIME) ENGINE=InnoDB");
+        sql.executeUpdate("""
+                CREATE TABLE town (town_id INT PRIMARY KEY,name VARCHAR(45),leader_id INT,leader_name VARCHAR(45),
+                  tax_rate INT,tax_rate_reserved INT,sales_money_yesterday BIGINT,sales_money BIGINT,
+                  town_tax BIGINT,town_fix_tax BIGINT) ENGINE=InnoDB
+                """);
         sql.executeUpdate("CREATE TABLE character_quests (char_id INT,quest_id INT,PRIMARY KEY(char_id,quest_id)) ENGINE=InnoDB");
         sql.executeUpdate("CREATE TABLE character_level_gifts (char_id INT,gift_level INT,PRIMARY KEY(char_id,gift_level)) ENGINE=InnoDB");
-        sql.executeUpdate("CREATE TABLE cached_transaction_receipts (tx_id CHAR(36) PRIMARY KEY,kind VARCHAR(16),owner_a INT,owner_b INT) ENGINE=InnoDB");
         sql.executeUpdate("CREATE TABLE character_pending_credits (credit_id CHAR(36) PRIMARY KEY,char_id INT,amount INT,reason VARCHAR(40)) ENGINE=InnoDB");
         sql.executeUpdate("CREATE TABLE clan_data (clan_id INT PRIMARY KEY,leader_id INT,hashouse INT) ENGINE=InnoDB");
         sql.executeUpdate("""
@@ -90,6 +104,49 @@ public final class ResidenceSettlementStorageRegression {
                   (104,'Settlement',2,NOW()-INTERVAL 5 MINUTE,200000,'fixture','Seller',841,'Buyer',842)
                 """);
         sql.executeUpdate("INSERT INTO clan_data VALUES (1,801,101),(2,842,0),(3,841,104)");
+    }
+
+    private static void exerciseTownBoundaries(Statement sql) throws Exception {
+        final var settlement = CResidenceSettlement.getInstance();
+        final var settle = CResidenceSettlement.class.getDeclaredMethod("settle", LocalDate.class, boolean.class);
+        settle.setAccessible(true);
+        final var day = LocalDate.of(1976, 8, 24);
+        final var monthDay = day.plusDays(1);
+
+        for (int id = 1; id <= 10; id++) {
+            sql.executeUpdate("INSERT INTO town VALUES (" + id + ",'Town',0,NULL,7,9,10,250,0,1000)");
+        }
+        sql.executeUpdate("INSERT INTO characters VALUES (851,'Resident',1,20,0)");
+        settle.invoke(settlement, day, false);
+        check(query(sql, "SELECT sales_money_yesterday FROM town WHERE town_id=1") == 250, "daily sales roll over");
+        sql.executeUpdate("UPDATE town SET sales_money=125 WHERE town_id=1");
+        check(settle.invoke(settlement, day, false) == null
+                && query(sql, "SELECT sales_money FROM town WHERE town_id=1") == 125,
+                "duplicate daily close leaves new sales intact");
+
+        sql.executeUpdate("DELETE FROM town WHERE town_id=10");
+        try {
+            settle.invoke(settlement, monthDay, true);
+            throw new AssertionError("Missing town should roll back settlement");
+        } catch (InvocationTargetException failure) {
+            if (!(failure.getCause() instanceof SQLException)) throw failure;
+        }
+        check(query(sql, "SELECT COUNT(*) FROM tb_index_stamp WHERE idx=3") == 0
+                && query(sql, "SELECT DAY(stamp) FROM tb_index_stamp WHERE idx=2") == 24
+                && query(sql, "SELECT Pay FROM characters WHERE objid=851") == 0,
+                "failed settlement rolls back both stamps and payout");
+
+        sql.executeUpdate("INSERT INTO town VALUES (10,'Town',0,NULL,7,9,10,250,0,1000)");
+        settle.invoke(settlement, monthDay, true);
+        final long pay = query(sql, "SELECT Pay FROM characters WHERE objid=851");
+        check(pay > 0 && query(sql, "SELECT Contribution FROM characters WHERE objid=851") == 0
+                && query(sql, "SELECT DAY(stamp) FROM tb_index_stamp WHERE idx=3") == 1,
+                "monthly settlement pays and advances month boundary");
+        sql.executeUpdate("UPDATE characters SET Contribution=5 WHERE objid=851");
+        check(settle.invoke(settlement, monthDay.plusDays(1), true) == null
+                && query(sql, "SELECT Pay FROM characters WHERE objid=851") == pay
+                && query(sql, "SELECT Contribution FROM characters WHERE objid=851") == 5,
+                "duplicate month preserves payout and new contribution");
     }
 
     private static void exercise(Statement sql, CacheD cache) throws Exception {
@@ -123,7 +180,7 @@ public final class ResidenceSettlementStorageRegression {
                 && query(sql, "SELECT COUNT(*) FROM character_pending_credits") == 0,
                 "missing seller rolls every mutation back");
 
-        sql.executeUpdate("INSERT INTO characters VALUES (841)");
+        sql.executeUpdate("INSERT INTO characters (objid) VALUES (841)");
         L1AuctionTransaction.expire(board, expiry);
         check(cache.flushAll(5_000), "retry replay");
         L1AuctionTransaction.expire(board, expiry);

@@ -58,13 +58,13 @@ public final class CacheDNetMixedLoad {
     static final int ITEMS_PER_OWNER = 16;
     static final int KEYS_PER_OWNER = 4;
     static final String[] KIND = {"receipt_disjoint", "receipt_conflict", "account", "character", "login_read", "inventory_read"};
-    static final Set<String> EXPECTED_RECEIPTS = new HashSet<>();
+    static final Set<String> EXPECTED_TRANSACTIONS = new HashSet<>();
     static final MySqlCharactersItemStorage ITEM_STORAGE = new MySqlCharactersItemStorage();
     static String encodedGrowth;
     static int readerCount;
     static int readOrdinal;
     static final String[] TABLES = {
-        "cached_transaction_receipts", "accounts", "characters", "character_items", "character_warehouse",
+        "accounts", "characters", "character_items", "character_warehouse",
         "clan_warehouse", "character_elf_warehouse", "character_special_warehouse", "character_supplementary_service",
         "character_quests", "character_level_gifts", "character_pending_credits", "item_key_boss", "etcitem", "weapon", "armor"
     };
@@ -184,8 +184,8 @@ public final class CacheDNetMixedLoad {
             long deadlocks = globalStatus("Innodb_deadlocks") - deadlocksBefore;
             require(deadlocks == 0, "no added InnoDB deadlocks");
             require(ManagementFactory.getThreadMXBean().findDeadlockedThreads() == null, "no JVM deadlock");
-            System.out.printf("CHECKS exact_receipts=%d pending_db=%d pending_accounts=%d pending_characters=%d pending_items=%d innodb_deadlocks=%d jvm_deadlocks=0%n",
-                    EXPECTED_RECEIPTS.size(), cache.pendingDbJobs(), cache.pendingAccounts(), cache.pendingCharacters(), cache.pendingItems(), deadlocks);
+            System.out.printf("CHECKS exact_transfers=%d pending_db=%d pending_accounts=%d pending_characters=%d pending_items=%d innodb_deadlocks=%d jvm_deadlocks=0%n",
+                    EXPECTED_TRANSACTIONS.size(), cache.pendingDbJobs(), cache.pendingAccounts(), cache.pendingCharacters(), cache.pendingItems(), deadlocks);
             System.out.printf("DB_WORK selects=%d updates=%d commits=%d set_options=%d row_lock_waits=%d row_lock_wait_ms=%d%n",
                     readsDone, updatesDone, commitsDone, optionsDone, waitsDone, waitMillis);
         } finally {
@@ -292,6 +292,7 @@ public final class CacheDNetMixedLoad {
             workerAt = new long[count], mutationAt = new long[count], mutationDoneAt = new long[count],
             durableAt = new long[count], completedAt = new long[count];
         final int[] types = new int[count];
+        final int[] lastTransferByOwner = new int[OWNERS];
         int maxPending = 0;
         int maxCacheD = 0;
         int rejected = 0;
@@ -335,7 +336,7 @@ public final class CacheDNetMixedLoad {
                         --expected[x];
                         ++expected[y];
                         final String tx = new UUID(blockSql ? 49 : 17, 1L+i).toString();
-                        require(EXPECTED_RECEIPTS.add(tx), "receipt identifier unique");
+                        require(EXPECTED_TRANSACTIONS.add(tx), "transaction identifier unique");
                         cache.submitDbJobOrdered(BASE+x, BASE+y, () -> {
                             final long serviceStart = workerAt[ordinal] = System.nanoTime();
                             try {
@@ -350,6 +351,11 @@ public final class CacheDNetMixedLoad {
                                     }
                                 });
                                 durableAt[ordinal] = System.nanoTime();
+                                final int sequence = ordinal + 1;
+                                require(lastTransferByOwner[x] < sequence && lastTransferByOwner[y] < sequence,
+                                        "acknowledged transfers commit in owner FIFO order");
+                                lastTransferByOwner[x] = sequence;
+                                lastTransferByOwner[y] = sequence;
                             } catch (Throwable e) {
                                 failed.incrementAndGet();
                                 failure.compareAndSet(null, e);
@@ -546,7 +552,8 @@ public final class CacheDNetMixedLoad {
                             && (int) field(ready, "count") == 0, "ready FIFO has no retained node");
             for (String name : new String[] {"owners","itemsById"})
                 require(((java.util.Map<?,?>) field(ready, name)).isEmpty(), "ready lane index drained: " + name);
-            require(((java.util.Map<?,?>) field(cache, "itemOwners")).isEmpty(), "synthetic logout released item owner index");
+            require(((java.util.Map<?,?>) field(field(cache, "warehouse"), "itemOwners")).isEmpty(),
+                    "synthetic logout released item owner index");
             for (String name : new String[] {"readyJobs","readyOther","sleeping"})
                 require(((java.util.Collection<?>) field(ready, name)).isEmpty(), "candidate index drained: " + name);
         }
@@ -560,25 +567,15 @@ public final class CacheDNetMixedLoad {
     }
 
     static void verifyDurableState() throws SQLException {
-        long receiptCount = 0;
+        long transferCount = 0;
         for (int i = 0; i < 1025; ++i) {
-            if (i == 0 || (i & 1) != 0) receiptCount += FIRST_BALANCE - expected[i];
+            if (i == 0 || (i & 1) != 0) transferCount += FIRST_BALANCE - expected[i];
         }
-        require(receiptCount == EXPECTED_RECEIPTS.size(), "expected debit counts and exact receipt IDs agree");
-        Set<String> remaining = new HashSet<>(EXPECTED_RECEIPTS);
-        try (var c = db.getConnection(); var s = c.createStatement();
-             var rows = s.executeQuery("SELECT tx_id FROM cached_transaction_receipts")) {
-            while (rows.next()) require(remaining.remove(rows.getString(1)), "unknown or duplicate persisted receipt");
-        }
-        require(remaining.isEmpty(), "every exact receipt durable once");
-        require(scalar("SELECT COUNT(*) FROM (SELECT tx_id, LAG(tx_id) OVER "
-                + "(PARTITION BY owner_a ORDER BY committed_at,tx_id) AS prior_receipt "
-                + "FROM cached_transaction_receipts) ordered_receipts WHERE prior_receipt > tx_id") == 0,
-                "same-owner receipts committed in admission order");
+        require(transferCount == EXPECTED_TRANSACTIONS.size(), "expected debit counts match admitted transfers");
         try (var c = db.getConnection(); var s = c.createStatement();
              var r = s.executeQuery("SELECT owner_id,balance FROM bench_owner_state ORDER BY owner_id")) {
             for (int x=0; x<OWNERS; x++) {
-                require(r.next() && r.getInt(1) == BASE+x && r.getInt(2) == expected[x], "receipt balance per owner");
+                require(r.next() && r.getInt(1) == BASE+x && r.getInt(2) == expected[x], "transfer balance per owner");
             }
             require(!r.next(), "no extra owner row");
         }

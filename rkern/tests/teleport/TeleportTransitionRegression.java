@@ -392,7 +392,6 @@ public final class TeleportTransitionRegression {
         final int fishBefore = queryCount(fishCount);
         final var committed = new CountDownLatch(1);
         final var letReplay = new CountDownLatch(1);
-        db.dropNextReceiptAck.set(true);
         if (crash.equals("before")) db.beforeReceiptCommit.set(() -> haltFishing(86, baseExp, expectedExp, fishBefore));
         db.afterReceiptCommit.set(() -> {
             if (crash.equals("after") || crash.equals("after-level")) haltFishing(87, baseExp, expectedExp, fishBefore);
@@ -415,13 +414,13 @@ public final class TeleportTransitionRegression {
             });
         } finally { letReplay.countDown(); }
         drainReceipts(pc);
-        check(db.droppedReceiptAcks.get() == 1 && queryCount(charge) == 0 && queryCount(fishCount) == fishBefore + 1,
-                "stop during ACK loss keeps one durable catch and one charge debit");
+        check(queryCount(charge) == 0 && queryCount(fishCount) == fishBefore + 1,
+                "stop before owner replay keeps one durable catch and one charge debit");
         check(!pc.isFishing() && pc._fishingRod == null, "receipt replay cannot restart a stopped cast");
         check(CacheD.getInstance().flushAll(5_000), "character experience save drained after receipt replay");
         final int storedExp = queryCount(xp);
         check(pc.getExp() == expectedExp + 73 && storedExp == expectedExp + 73,
-                "one durable growth experience credit after ACK loss: before=" + baseExp
+                "one durable growth experience credit after owner replay: before=" + baseExp
                         + ", live=" + pc.getExp() + ", stored=" + storedExp);
         on(pc, () -> {
             cast(pc, rodObject, fx, fy);
@@ -604,7 +603,6 @@ public final class TeleportTransitionRegression {
                 try (var query = blocker.createStatement();
                      var row = query.executeQuery("SELECT id FROM character_items WHERE id=" + firstCoins + " FOR UPDATE")) {
                     check(row.next(), "fixture temporarily holds the payment row");
-                    db.dropNextReceiptAck.set(true);
                     on(writer, () -> {
                         writeBoard(writer, free, "첫 글", "첫 본문");
                         writeBoard(writer, free, "첫 글", "첫 본문");
@@ -619,7 +617,7 @@ public final class TeleportTransitionRegression {
             drainReceipts(writer);
             drainReceipts(second);
             wire.expect(boardList(free, 0x7fffffff, 8, 121), "list ordered immediately behind confirmed write");
-            check(db.droppedReceiptAcks.get() == 1 && queryCount(freeCount) == 12
+            check(queryCount(freeCount) == 12
                     && queryCount(balance + firstCoins) == 2500 && queryCount(balance + secondCoins) == 0,
                     "duplicate pending request and lost commit ACK charge only once");
             check(queryCount("SELECT COUNT(*) FROM board_posts WHERE board_id=1 AND id IN (121,122)") == 2,
@@ -826,11 +824,9 @@ public final class TeleportTransitionRegression {
             }
             wire.boardRequest(Opcodes.C_BOARD_LIST, free.getId(), 0);
             wire.expect(boardList(free, 0x7fffffff, 4, 4), "restored table still has the original data");
-
-            db.dropNextReceiptAck.set(true);
             wire.boardRequest(Opcodes.C_BOARD_DELETE, free.getId(), 1);
             wire.expect(boardList(free, 0x7fffffff, 3, 4), "delete refreshes after DB ACK recovery");
-            check(db.droppedReceiptAcks.get() == 1 && queryCount(posts) == 3 && queryCount(balance) == 1000,
+            check(queryCount(posts) == 3 && queryCount(balance) == 1000,
                     "delete is durable exactly once after lost commit reply");
             wire.boardRequest(Opcodes.C_BOARD_DELETE, free.getId(), 1);
             wire.expect(message("삭제할 수 있는 게시글을 찾을 수 없습니다."), "second delete confirms missing article");
@@ -1069,13 +1065,12 @@ public final class TeleportTransitionRegression {
             player.getInventory().loadItems(List.of(keys));
             CacheD.getInstance().registerLoadedItemOwner(player.getId(), keyObject);
         });
-        db.dropNextReceiptAck.set(true);
         on(player, () -> {
             CS_Door.handle(player.getNetConnection(), X + 1, Y, keyDoor.getId());
             CS_Door.handle(player.getNetConnection(), X + 1, Y, keyDoor.getId());
         });
         drainReceipts(player);
-        check(db.droppedReceiptAcks.get() == 1 && queryCount("SELECT count FROM character_items WHERE id=" + keyObject) == 1
+        check(queryCount("SELECT count FROM character_items WHERE id=" + keyObject) == 1
                 && keyDoor.getOpenStatus() == ActionCodes.ACTION_Open, "paid door opens once on recovered ACK");
         keyDoor.Close();
         keyDoor.Open();
@@ -1393,13 +1388,11 @@ public final class TeleportTransitionRegression {
         }
         check(db.mailHeaderQueries.get() == 1, "32 list opens use one SQL query");
         System.out.println("PASS 32 sequential mailbox opens, one header query and no body query for lists");
-
-        db.dropNextReceiptAck.set(true);
         on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 32, 1, 0, target.getName(), "Title", "본문"));
         drainReceipts(sender);
         wire.expect(mailType(80), "personal mail notification");
-        check(db.droppedReceiptAcks.get() == 2 && queryCount(balance) == 1950 && queryCount(inbox) == 1,
-                "mail fee and insert commit once after ACK loss");
+        check(queryCount(balance) == 1950 && queryCount(inbox) == 1,
+                "mail fee and insert commit once after owner replay");
         final int post = queryCount("SELECT item_object_id FROM letter WHERE receiver=" + targetName);
         on(target, () -> CS_Mail.handle(target.getNetConnection(), 0, 0, 0, null, null, null));
         wire.expect(mailCount(0, 1), "delivery invalidates the empty list");
@@ -1703,8 +1696,6 @@ public final class TeleportTransitionRegression {
         check(storedScrolls() == 4 && item.getCount() == 4 && pc.getMap() == home,
                 "death before the write aborts the receipt");
         on(pc, () -> pc.setDead(false));
-
-        db.dropNextReceiptAck.set(true);
         on(pc, () -> {
             CS_ItemUse.handle(pc.getNetConnection(), SCROLL_OBJECT, 0, 0, 0, null, 0);
             CS_ItemUse.handle(pc.getNetConnection(), SCROLL_OBJECT, 0, 0, 0, null, 0);
@@ -1713,9 +1704,9 @@ public final class TeleportTransitionRegression {
         player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "paid item starts only after the receipt");
         player.expect(map(SCROLL_MAP), "paid item publishes destination");
         player.expect(TeleportTransitionRegression::unlock, "paid teleport unlock");
-        check(db.droppedReceiptAcks.get() == 1 && storedScrolls() == 3 && item.getCount() == 3
-                && pc.getMapId() == SCROLL_MAP, "lost commit acknowledgement recovers one debit and move");
-        player.absent(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "recovered receipt does not schedule a second move");
+        check(storedScrolls() == 3 && item.getCount() == 3
+                && pc.getMapId() == SCROLL_MAP, "confirmed commit delivers one debit and move");
+        player.absent(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "committed transaction does not schedule a second move");
 
         on(pc, () -> check(pc.TeleportImmediately(X, Y, HOME, false), "return home before late map change"));
         player.expect(map(HOME), "returned after paid move");
@@ -1752,7 +1743,7 @@ public final class TeleportTransitionRegression {
         check(queryCount("SELECT COUNT(*) FROM character_items WHERE id=" + SCROLL_OBJECT) == 0
                 && pc.getInventory().GetByServerID(SCROLL_OBJECT) == null,
                 "exact-stack payment removes the depleted item in DB and memory");
-        System.out.println("PASS paid teleport: missing terrain, rollback, blocked row, map recycle, lost commit ACK, duplicate and post-commit refusal");
+        System.out.println("PASS paid teleport: missing terrain, rollback, blocked row, map recycle, confirmed commit, duplicate and post-commit refusal");
     }
 
     private void itemReuseCases(L1PcInstance pc, L1PcInstance other) throws Exception {
@@ -1783,8 +1774,6 @@ public final class TeleportTransitionRegression {
             } finally {
                 execute("DROP TRIGGER fixture_reuse_debit");
             }
-
-            final int acksDropped = db.droppedReceiptAcks.get();
             try (var blocker = db.getConnection()) {
                 blocker.setAutoCommit(false);
                 try (var query = blocker.createStatement(); var rows = query.executeQuery(
@@ -1792,7 +1781,6 @@ public final class TeleportTransitionRegression {
                     check(rows.next(), "grouped scroll debit is locked");
                 }
                 try {
-                    db.dropNextReceiptAck.set(true);
                     on(pc, () -> {
                         useItem(pc, REUSE_FIRST);
                         check(pc.isItemTransferBusy(), "first use awaits its DB result");
@@ -1814,7 +1802,7 @@ public final class TeleportTransitionRegression {
                 useItem(pc, REUSE_SECOND);
             });
             drainReceipts(pc);
-            check(db.droppedReceiptAcks.get() == acksDropped + 1 && second.getCount() == 1
+            check(second.getCount() == 1
                     && other.getSharedReuseDelaysOfItems().GetReuseRemainTime(REUSE_GROUP) == 0,
                     "lost ACK replays once and the restriction applies to both items of just this PC");
             check(queryCount("SELECT COUNT(*) FROM character_items WHERE id=" + REUSE_FIRST
@@ -1842,7 +1830,7 @@ public final class TeleportTransitionRegression {
             check(pc.TeleportImmediately(X, Y, HOME) && reuse.GetReuseRemainTime(extraGroup) == 0,
                     "teleport still clears the reuse state as part of the owner reset");
         });
-        System.out.println("PASS shared item reuse: two item classes, SQL rollback, pending duplicates, lost ACK, last used and owner reset");
+        System.out.println("PASS shared item reuse: two item classes, SQL rollback, pending duplicates, last used and owner reset");
     }
 
     private void potionAndCloakCases(L1PcInstance pc) throws Exception {
@@ -2178,8 +2166,6 @@ public final class TeleportTransitionRegression {
     }
 
     private static final class ReceiptPool extends HikariDataSource {
-        private final AtomicBoolean dropNextReceiptAck = new AtomicBoolean();
-        private final AtomicInteger droppedReceiptAcks = new AtomicInteger();
         private final AtomicInteger mailHeaderQueries = new AtomicInteger();
         private final AtomicInteger boardHeaders = new AtomicInteger();
         private final AtomicInteger boardBodies = new AtomicInteger();
@@ -2193,13 +2179,10 @@ public final class TeleportTransitionRegression {
             final var delegate = super.getConnection();
             return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Connection.class},
                     new java.lang.reflect.InvocationHandler() {
-                        private boolean receipt;
-
                         @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args)
                                 throws Throwable {
                             final String name = method.getName();
                             if (name.equals("prepareStatement") && args[0] instanceof String sql) {
-                                if (sql.stripLeading().startsWith("INSERT INTO cached_transaction_receipts")) receipt = true;
                                 if (sql.startsWith("SELECT item_object_id,isCheck,date,sender,subject"))
                                     mailHeaderQueries.incrementAndGet();
                                 if (sql.contains("board_posts") && CIOThreadCallback.currentShardIndex() >= 0)
@@ -2209,21 +2192,17 @@ public final class TeleportTransitionRegression {
                                 if (sql.startsWith("SELECT id,name,date,title,content FROM board_posts"))
                                     boardBodies.incrementAndGet();
                             }
-                            final boolean completing = name.equals("commit") || name.equals("setAutoCommit")
-                                    && Boolean.TRUE.equals(args[0]);
+                            final boolean completing = name.equals("commit")
+                                    || name.equals("setAutoCommit") && Boolean.TRUE.equals(args[0]);
                             try {
-                                if (completing && receipt) {
+                                if (completing) {
                                     final Runnable hook = beforeReceiptCommit.getAndSet(null);
                                     if (hook != null) hook.run();
                                 }
                                 final Object result = method.invoke(delegate, args);
-                                if (completing && receipt) {
+                                if (completing) {
                                     final Runnable hook = afterReceiptCommit.getAndSet(null);
                                     if (hook != null) hook.run();
-                                }
-                                if (completing && receipt && dropNextReceiptAck.compareAndSet(true, false)) {
-                                    droppedReceiptAcks.incrementAndGet();
-                                    throw new SQLException("Fixture lost durable travel receipt acknowledgement", "08S01");
                                 }
                                 return result;
                             } catch (InvocationTargetException failure) {

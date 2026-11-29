@@ -2,13 +2,17 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import java.io.DataInputStream;
 import java.lang.management.ManagementFactory;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,11 +22,16 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
 import l1j.server.server.model.inventory.CTrade;
@@ -44,6 +53,7 @@ import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.templates.L1EtcItem;
 
 /** Run in a fresh working directory with isolated JDBC URL, user and reference schema.
  * Compile with SelectorTransportTest and CioSyntheticPopulation. Include rkern/src
@@ -51,7 +61,7 @@ import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
  */
 public final class DirectTradeIntegrationRegression {
     private static final String[] TABLES = {
-        "accounts", "characters", "character_items", "cached_transaction_receipts", "character_teleport",
+        "accounts", "characters", "character_items", "character_teleport",
         "character_warehouse", "character_elf_warehouse", "character_special_warehouse",
         "character_supplementary_service", "character_package_warehouse", "clan_warehouse", "clan_data",
         "character_quests", "character_level_gifts", "character_pending_credits", "item_key_boss",
@@ -61,6 +71,8 @@ public final class DirectTradeIntegrationRegression {
     private static final int FIRST_OBJECT = 30_000_001;
     private static final int[] INITIAL = {10, 2, 3, 15};
     private static HikariDataSource db;
+    private static final AtomicBoolean DROP_COMMIT = new AtomicBoolean();
+    private static final AtomicInteger DROPPED = new AtomicInteger();
 
     public static void main(String[] args) throws Exception {
         if (args.length != 3 || !args[2].matches("[A-Za-z0-9_]+"))
@@ -91,7 +103,25 @@ public final class DirectTradeIntegrationRegression {
                 config.setPassword(password);
                 config.setCatalog(schema);
                 config.setMaximumPoolSize(6);
-                try (var source = new HikariDataSource(config)) {
+                try (var source = new HikariDataSource(config) {
+                    @Override public Connection getConnection() throws SQLException {
+                        Connection delegate = super.getConnection();
+                        return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+                                new Class<?>[] {Connection.class}, (proxy, method, argv) -> {
+                                    try {
+                                        final Object result = method.invoke(delegate, argv);
+                                        final String call = method.getName();
+                                        final boolean commit = call.equals("commit")
+                                                || call.equals("setAutoCommit") && Boolean.TRUE.equals(argv[0]);
+                                        if (commit && DROP_COMMIT.compareAndSet(true, false)) {
+                                            DROPPED.incrementAndGet();
+                                            throw new SQLException("Fixture lost the trade COMMIT response", "08S01");
+                                        }
+                                        return result;
+                                    } catch (InvocationTargetException failure) { throw failure.getCause(); }
+                                });
+                    }
+                }) {
                     db = source;
                     var pool = DatabaseFactory.class.getDeclaredField("DATABASE_POOL");
                     pool.setAccessible(true);
@@ -139,6 +169,9 @@ public final class DirectTradeIntegrationRegression {
 
     private static void exercise() throws Exception {
         CacheD cache = CacheD.getInstance();
+        final boolean tradeAmbiguity = Boolean.getBoolean("rkern.test.loseTradeCommit");
+        final boolean letterAmbiguity = Boolean.getBoolean("rkern.test.loseLinkedLetterCommit");
+        final boolean ambiguity = tradeAmbiguity || letterAmbiguity;
         check(cache.flushAll(5000), "initial persistence drain");
         long deadlocks = deadlocks();
         CPacketFilter.getInstance().load();
@@ -153,7 +186,7 @@ public final class DirectTradeIntegrationRegression {
         try (var server = new CIOServer(address, 8, shards, 8, buffers, scheduler, config)) {
             try (var first = new Peer(server, actors, map, 0); var second = new Peer(server, actors, map, 1)) {
                 check(first.session.affinityShard() != second.session.affinityShard(), "opposed player owners");
-                verifyCounts(first, second, 0, INITIAL);
+                verifyCounts(first, second, INITIAL);
 
                 CTrade canceled = open(first, second);
                 var timeoutField = CTrade.class.getDeclaredField("timeout");
@@ -170,7 +203,7 @@ public final class DirectTradeIntegrationRegression {
                 check(timeout.isCancelled() && timeoutField.get(canceled) == null
                         && first.onOwner(() -> index.getInt(timeout)).get(5, TimeUnit.SECONDS) == -1,
                         "cancel removes the distant deadline immediately");
-                verifyCounts(first, second, 0, INITIAL);
+                verifyCounts(first, second, INITIAL);
 
                 CTrade sequential = open(first, second);
                 offer(first, second, 0, 1);
@@ -178,10 +211,10 @@ public final class DirectTradeIntegrationRegression {
                 offer(second, first, 1, 5);
                 first.action(() -> CS_TradeAccept.handle(first.session));
                 check(sequential.IsStarted() && !sequential.IsResolving(), "one confirmation keeps exchange open");
-                verifyCounts(first, second, 0, INITIAL);
+                verifyCounts(first, second, INITIAL);
                 second.action(() -> CS_TradeAccept.handle(second.session));
                 terminal(first, second, sequential, 0);
-                verifyCounts(first, second, 1, 6, 7, 7, 10);
+                verifyCounts(first, second, 6, 7, 7, 10);
 
                 CTrade concurrent = open(first, second);
                 offer(first, second, 1, 2);
@@ -192,7 +225,7 @@ public final class DirectTradeIntegrationRegression {
                 confirmA.get(5, TimeUnit.SECONDS);
                 confirmB.get(5, TimeUnit.SECONDS);
                 terminal(first, second, concurrent, 0);
-                verifyCounts(first, second, 2, 7, 5, 6, 12);
+                verifyCounts(first, second, 7, 5, 6, 12);
 
                 CTrade relocated = open(first, second);
                 offer(first, second, 0, 1);
@@ -203,7 +236,9 @@ public final class DirectTradeIntegrationRegression {
                     finally { second.pc.setMap(map); }
                 });
                 terminal(first, second, relocated, 1);
-                verifyCounts(first, second, 2, 7, 5, 6, 12);
+                verifyCounts(first, second, 7, 5, 6, 12);
+                if (tradeAmbiguity) verifyAmbiguousCommit(first, second, cache);
+                else if (letterAmbiguity) verifyAmbiguousLetter(first, second, cache);
                 for (Peer peer : new Peer[] {first, second}) {
                     for (int slot = 0; slot < 2; slot++)
                         CWorld.getInstance().removeObject(peer.pc.getInventory().GetByServerID(objectId(peer.seat, slot)));
@@ -212,16 +247,79 @@ public final class DirectTradeIntegrationRegression {
             server.close(12, TimeUnit.SECONDS);
             check(server.awaitTermination(Duration.ofSeconds(5)), "listener closed");
             for (long[] bucket : server.poolSnapshot()) check(bucket[2] == 0, "network lease released");
-            actors.assertDrained(server);
+            if (!ambiguity) actors.assertDrained(server);
             check(deadlocks() == deadlocks, "no SQL deadlock");
         } finally {
-            boolean drained = cache.drainBeforeOwnerShutdown(8000);
+            boolean drained = cache.drainBeforeOwnerShutdown(ambiguity ? 100 : 8000);
             CSessionLifecycle.stopAccepting();
             scheduler.shutdown();
             check(CSessionLifecycle.awaitDrained(5, TimeUnit.SECONDS), "release worker drained");
             check(scheduler.awaitTermination(8, TimeUnit.SECONDS), "CIO owners closed");
-            check(drained && cache.shutdown(5000), "CacheD stopped");
+            if (ambiguity) check(!drained, "unresolved transaction holds its two owner lanes");
+            else check(drained && cache.shutdown(5000), "CacheD stopped");
         }
+    }
+
+    private static void verifyAmbiguousCommit(Peer first, Peer second, CacheD cache) throws Exception {
+        CTrade trade = open(first, second);
+        offer(first, second, 0, 2);
+        first.action(() -> CS_TradeAccept.handle(first.session));
+        DROP_COMMIT.set(true);
+        second.action(() -> CS_TradeAccept.handle(second.session));
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!(cache.isOwnerPersistenceQuarantined(first.pc.getId())
+                && cache.isOwnerPersistenceQuarantined(second.pc.getId())) && System.nanoTime() < until) Thread.sleep(5);
+        check(DROPPED.get() == 1 && trade.IsEnded()
+                && cache.isOwnerPersistenceQuarantined(first.pc.getId())
+                && cache.isOwnerPersistenceQuarantined(second.pc.getId()),
+                "lost COMMIT response quarantines both trade owners");
+        check(!cache.flushAll(300), "no replay or early release of the unknown transaction");
+        verifySql(5, 5, 8, 12);
+        for (Peer peer : new Peer[] {first, second}) {
+            try {
+                cache.submitDbJobOrdered(peer.pc.getId(), () -> {});
+                throw new AssertionError("quarantined trade owner accepted a later write");
+            } catch (RejectedExecutionException expected) { }
+        }
+        System.out.println("PASS lost trade COMMIT response fences both owners and commits item changes exactly once");
+    }
+
+    private static void verifyAmbiguousLetter(Peer first, Peer second, CacheD cache) throws Exception {
+        final int id = FIRST_OBJECT + 100;
+        final int ownerId = first.pc.getId();
+        final int mailbox = PostUtil.mailboxOrderKey(first.pc.getName());
+        try (var con = db.getConnection();
+                var item = con.prepareStatement("INSERT INTO character_items(id,item_id,char_id,count) VALUES(?,49016,?,1)");
+                var post = con.prepareStatement("INSERT INTO letter(item_object_id,receiver) VALUES(?,?)")) {
+            item.setInt(1, id);
+            item.setInt(2, ownerId);
+            check(item.executeUpdate() == 1, "physical letter item seeded");
+            post.setInt(1, id);
+            post.setString(2, first.pc.getName());
+            check(post.executeUpdate() == 1, "linked mailbox row seeded");
+        }
+        var template = new L1EtcItem();
+        template.setItemId(49016);
+        var letter = new L1ItemInstance(template, 1);
+        letter.setId(id);
+        letter._cha = first.pc;
+        cache.registerLoadedItemOwner(ownerId, id);
+        DROP_COMMIT.set(true);
+        cache.deleteItem(letter);
+
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!(cache.isOwnerPersistenceQuarantined(ownerId)
+                && cache.isOwnerPersistenceQuarantined(mailbox)) && System.nanoTime() < until) Thread.sleep(5);
+        check(DROPPED.get() == 1 && cache.isOwnerPersistenceQuarantined(ownerId)
+                && cache.isOwnerPersistenceQuarantined(mailbox)
+                && !cache.isOwnerPersistenceQuarantined(second.pc.getId()), "letter failure fences its owner and mailbox only");
+        check(!cache.flushAll(350), "linked deletion never reaches its ordinary retry deadline");
+        try (var con = db.getConnection(); var sql = con.createStatement();
+                var rows = sql.executeQuery("SELECT (SELECT COUNT(*) FROM character_items WHERE id=" + id
+                        + ")+(SELECT COUNT(*) FROM letter WHERE item_object_id=" + id + ")")) {
+            check(rows.next() && rows.getInt(1) == 0, "both linked rows are durably deleted once");
+        }
+        System.out.println("PASS uncertain linked letter deletion holds both lanes without automatic retry");
     }
 
     private static L1V1Map tradeMap() {
@@ -267,7 +365,7 @@ public final class DirectTradeIntegrationRegression {
                 && !first.pc.isItemTransferBusy() && !second.pc.isItemTransferBusy(), "no active trade or item gate remains");
     }
 
-    private static void verifyCounts(Peer first, Peer second, int receipts, int... amounts) throws Exception {
+    private static void verifyCounts(Peer first, Peer second, int... amounts) throws Exception {
         var memory = new ArrayList<Integer>();
         for (Peer peer : new Peer[] {first, second}) {
             for (int slot = 0; slot < 2; slot++)
@@ -276,6 +374,10 @@ public final class DirectTradeIntegrationRegression {
         check(memory.equals(Arrays.stream(amounts).boxed().toList()), "live inventory quantities " + memory);
         check(amounts[0] + amounts[2] == INITIAL[0] + INITIAL[2]
                 && amounts[1] + amounts[3] == INITIAL[1] + INITIAL[3], "each item class conserved");
+        verifySql(amounts);
+    }
+
+    private static void verifySql(int... amounts) throws Exception {
         try (var con = db.getConnection(); var query = con.createStatement()) {
             try (var rows = query.executeQuery("SELECT id,char_id,item_id,count FROM character_items ORDER BY id")) {
                 for (int i = 0; i < amounts.length; i++) {
@@ -286,16 +388,7 @@ public final class DirectTradeIntegrationRegression {
                 }
                 check(!rows.next(), "no extra durable inventory rows");
             }
-            try (var rows = query.executeQuery("SELECT kind,owner_a,owner_b FROM cached_transaction_receipts")) {
-                int count = 0;
-                while (rows.next()) {
-                    check("ECONOMY".equals(rows.getString(1))
-                            && Math.min(rows.getInt(2), rows.getInt(3)) == first.pc.getId()
-                            && Math.max(rows.getInt(2), rows.getInt(3)) == second.pc.getId(), "receipt identifies the exchange");
-                    count++;
-                }
-                check(count == receipts, "exact trade receipt count " + count);
-            }
+
         }
     }
 

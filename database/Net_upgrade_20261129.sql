@@ -8,34 +8,19 @@
 -- removals. Check dependencies and preserve historical data in a backup first.
 -- Do not run individual scripts again after applying this consolidated alternative.
 -- A complete dump containing account/character data is not published here.
--- Components below are verbatim SQL from the pinned source revision.
+-- Components below include the SQL from the pinned source revision.
 
 SET NAMES utf8mb4;
 
--- ===== 01. CacheD_transaction_receipts_migration.sql (blob dee2ffd07699f845995c6d9b6d0dbd01fa7c6a43) =====
--- Run on a TEST DATABASE first, then deploy to the game DB during maintenance.
--- InnoDB is mandatory: receipt and all affected item tables MUST be transactional.
-CREATE TABLE IF NOT EXISTS cached_transaction_receipts (
-    tx_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-    kind VARCHAR(16) NOT NULL,
-    owner_a INT NOT NULL,
-    owner_b INT NOT NULL,
-    committed_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    PRIMARY KEY (tx_id),
-    KEY idx_receipt_owner (owner_a, committed_at)
-) ENGINE=InnoDB;
-
--- Every table named below must exist and use ENGINE=InnoDB.
--- Inspect the output; migrate a non-InnoDB table separately with a tested backup.
+-- ===== 01. Verify storage engines for CacheD transactions =====
 SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES
  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN
- ('cached_transaction_receipts', 'character_items', 'character_warehouse',
-  'clan_warehouse', 'character_elf_warehouse',
+ ('character_items', 'character_warehouse', 'clan_warehouse', 'character_elf_warehouse',
   'character_special_warehouse', 'character_supplementary_service');
 
 -- ===== 02. CacheD_economy_credit_migration.sql (blob a3fea220a6c8ccf70bd781f420070f2b3e7ce6b3) =====
 -- Apply on the validation database before enabling durable auction refunds.
--- All tables participating in an economy receipt must use InnoDB.
+-- All tables participating in an economy transaction must use InnoDB.
 -- Missing/nontransactional ledger causes the payer transaction to fail before
 -- any fee or item change. Never truncate this table to clear an error.
 CREATE TABLE IF NOT EXISTS character_pending_credits (
@@ -50,13 +35,12 @@ CREATE TABLE IF NOT EXISTS character_pending_credits (
 ) ENGINE=InnoDB;
 
 -- ===== 03. CacheD_economy_tables_migration.sql (blob 259842a46cbdf1493ed8b1e36c538f59e296be78) =====
--- New economy receipts also update these existing game tables. Apply to the
+-- Economy transactions also update these existing game tables. Apply to the
 -- validation database before enabling this source revision; missing tables
 -- mean the complete original schema has not been installed.
 -- ALTER TABLE rebuilds tables and implicitly commits on MySQL. This is not a
 -- runtime install script and the server never silently converts production DBs.
--- Keep the earlier CacheD_transaction_receipts_migration.sql and apply the new
--- CacheD_economy_credit_migration.sql too. Preserve all pending credit rows.
+-- Apply CacheD_economy_credit_migration.sql too. Preserve all pending credit rows.
 ALTER TABLE accounts ENGINE=InnoDB;
 ALTER TABLE characters ENGINE=InnoDB;
 ALTER TABLE character_items ENGINE=InnoDB;

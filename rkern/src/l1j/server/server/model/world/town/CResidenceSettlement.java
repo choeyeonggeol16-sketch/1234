@@ -2,19 +2,17 @@ package l1j.server.server.model.world.town;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.TownTable;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -24,6 +22,8 @@ import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.world.index.StampIndex;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
@@ -45,7 +45,7 @@ public final class CResidenceSettlement implements CTimeListener {
     private long clockGeneration;
     private int lastMonth = Integer.MIN_VALUE;
     private int lastDay = Integer.MIN_VALUE;
-    private static volatile int uncertainMonth = Integer.MIN_VALUE;
+    private static volatile boolean settlementUncertain;
     private CDateTime pendingDay;
     private boolean pendingMonthly;
 
@@ -55,7 +55,7 @@ public final class CResidenceSettlement implements CTimeListener {
     public static long period() { return period; }
     public static boolean isSettling() { return settling || isSettlementUncertain(); }
 
-    public static boolean isSettlementUncertain() { return uncertainMonth != Integer.MIN_VALUE; }
+    public static boolean isSettlementUncertain() { return settlementUncertain; }
 
     public static boolean isTown(int id) { return id >= FIRST_TOWN && id <= LAST_TOWN; }
     public static boolean isTracked(int id) { return id == -1 || isTown(id); }
@@ -133,7 +133,7 @@ public final class CResidenceSettlement implements CTimeListener {
     }
 
     private boolean request(CDateTime time, boolean monthly) {
-        if (clock == null || scheduled || alreadyProcessed(time, monthly)) return false;
+        if (clock == null || scheduled || isSettlementUncertain() || alreadyProcessed(time, monthly)) return false;
         long generation = clockGeneration;
         scheduled = true;
         try {
@@ -153,7 +153,9 @@ public final class CResidenceSettlement implements CTimeListener {
             synchronized (this) {
                 if (clock == null || generation != clockGeneration) return;
             }
-            Map<Integer, L1Town> result = settle(month, day, monthly);
+            var date = LocalDate.of(time.get(Calendar.YEAR), time.get(Calendar.MONTH) + 1,
+                    time.get(Calendar.DAY_OF_MONTH));
+            Map<Integer, L1Town> result = settle(date, monthly);
             synchronized (this) {
                 lastDay = day;
                 if (monthly) lastMonth = month;
@@ -165,6 +167,8 @@ public final class CResidenceSettlement implements CTimeListener {
                     LOG.log(Level.WARNING, "Town leader notification failed after settlement", failure);
                 }
             }
+        } catch (CTransaction.OutcomeUnknownException failure) {
+            throw new IllegalStateException("Town settlement outcome is unresolved", failure);
         } catch (SQLException | RuntimeException failure) {
             synchronized (this) {
                 if (clock != null && generation == clockGeneration && (monthly || pendingDay == null)) {
@@ -180,19 +184,22 @@ public final class CResidenceSettlement implements CTimeListener {
         }
     }
 
-    private Map<Integer, L1Town> settle(int month, int day, boolean monthly) throws SQLException {
+    private Map<Integer, L1Town> settle(LocalDate date, boolean monthly) throws SQLException {
         if (monthly) {
             settling = true;
             PERSISTENCE.writeLock().lock();
         }
         try {
             var result = new ObjectWrapper<Map<Integer, L1Town>>();
-            String receiptKey = monthly ? "town-month:" + month : "town-day:" + day;
-            String receiptId = UUID.nameUUIDFromBytes(receiptKey.getBytes(StandardCharsets.UTF_8)).toString();
-            CTransaction.persistEconomy(receiptId, DB_LANE, 0, new CTransaction.Mutation[]{con -> {
-                if (monthly) settleMonth(con);
+            CTransaction.persistEconomy(GameRandom.receiptId(), DB_LANE, 0, new CTransaction.Mutation[]{con -> {
+                CTransaction.requireTransactionalTables(con, "town", "tb_index_stamp");
+                if (monthly) {
+                    if (!advanceStamp(con, StampIndex.SIDX_TOWN_MONTHLY_SETTLEMENT, date.withDayOfMonth(1))) return;
+                    advanceStamp(con, StampIndex.SIDX_TOWN_DAILY_CLOSE, date);
+                    settleMonth(con);
+                }
                 else {
-                    CTransaction.requireTransactionalTables(con, "town");
+                    if (!advanceStamp(con, StampIndex.SIDX_TOWN_DAILY_CLOSE, date)) return;
                     try (var ps = con.prepareStatement(
                             "UPDATE town SET tax_rate=tax_rate_reserved,sales_money_yesterday=sales_money,sales_money=0")) {
                         ps.executeUpdate();
@@ -200,26 +207,35 @@ public final class CResidenceSettlement implements CTimeListener {
                 }
                 result.value = TownTable.read(con, false);
             }});
-            if (monthly && result.value == null && uncertainMonth == month) {
-                try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-                    result.value = TownTable.read(con, false);
-                }
-            }
-            if (result.value == null) return null; // An earlier process already committed this receipt.
-            if (monthly) {
-                period++;
-                uncertainMonth = Integer.MIN_VALUE;
-            }
+            if (result.value == null) return null;
+            if (monthly) period++;
             TownTable.getInstance().publish(result.value);
             return result.value;
         } catch (CTransaction.OutcomeUnknownException failure) {
-            if (monthly) uncertainMonth = month;
+            settlementUncertain = true;
             throw failure;
         } finally {
             if (monthly) {
                 settling = false;
                 PERSISTENCE.writeLock().unlock();
             }
+        }
+    }
+
+    /** Lock and advance one scheduled boundary in the same transaction as the settlement. */
+    private static boolean advanceStamp(Connection con, StampIndex index, LocalDate date) throws SQLException {
+        try (var insert = con.prepareStatement(
+                "INSERT INTO tb_index_stamp (idx) VALUES (?) ON DUPLICATE KEY UPDATE idx=idx")) {
+            insert.setInt(1, index.to_int());
+            insert.executeUpdate();
+        }
+        try (var update = con.prepareStatement(
+                "UPDATE tb_index_stamp SET stamp=? WHERE idx=? AND (stamp IS NULL OR stamp<?)")) {
+            var boundary = date.atStartOfDay();
+            update.setObject(1, boundary);
+            update.setInt(2, index.to_int());
+            update.setObject(3, boundary);
+            return update.executeUpdate() == 1;
         }
     }
 

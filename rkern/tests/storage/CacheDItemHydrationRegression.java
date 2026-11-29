@@ -15,7 +15,7 @@ import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
 /** Real JDBC hydration in a disposable schema. The reference schema supplies only empty table shapes. */
 public final class CacheDItemHydrationRegression {
     private static final String[] TABLES = {
-        "cached_transaction_receipts", "character_items", "character_warehouse", "clan_warehouse",
+        "character_items", "character_warehouse", "clan_warehouse",
         "character_elf_warehouse", "character_special_warehouse", "character_supplementary_service",
         "characters", "character_quests", "character_level_gifts", "etcitem", "weapon", "armor"
     };
@@ -43,7 +43,8 @@ public final class CacheDItemHydrationRegression {
     private static void exercise(Statement sql, String schema, String reference, CacheD cache) throws Exception {
         final var storage = new MySqlCharactersItemStorage();
         final Object lock = field(CacheD.class, "lock").get(cache);
-        final var owners = (Int2IntOpenHashMap) field(CacheD.class, "itemOwners").get(cache);
+        final Object warehouse = field(CacheD.class, "warehouse").get(cache);
+        final var owners = (Int2IntOpenHashMap) field(warehouse.getClass(), "itemOwners").get(warehouse);
         sql.executeUpdate("INSERT INTO etcitem(item_id,name,name_id,item_type,use_type,material) VALUES "
                 + "(40001,'Fixture item','fixture_item','questitem','none','none'),"
                 + "(80500,'Fixture key','fixture_key','questitem','none','none')");

@@ -26,7 +26,7 @@ import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
 public final class CharacterStatStorageRegression {
     private static final int OWNER = 117731;
     private static final String NAME = "StatStorageFixture";
-    private static final String[] TABLES = {"cached_transaction_receipts", "character_items",
+    private static final String[] TABLES = {"character_items",
             "character_warehouse", "clan_warehouse", "character_elf_warehouse",
             "character_special_warehouse", "character_supplementary_service", "characters",
             "character_quests", "character_level_gifts", "mapids"};
@@ -63,7 +63,7 @@ public final class CharacterStatStorageRegression {
                 ddl.execute("DROP DATABASE " + schema);
             }
         }
-        System.out.println("PASS six elixir receipts, rollback, abrupt pre-replay exit, duplicate replay, stale snapshots and login vitals");
+        System.out.println("PASS six elixir investments, rollback, abrupt pre-replay exit, stale snapshots and login vitals");
     }
 
     private static HikariDataSource install(String url, String user, String schema) throws Exception {
@@ -125,7 +125,6 @@ public final class CharacterStatStorageRegression {
         try {
             check(child.waitFor(20, TimeUnit.SECONDS) && child.exitValue() == 91, "child exited after DB commit");
         } finally { child.destroyForcibly(); }
-        consume(tx, Stat.STR, 16, 0);
         var fresh = storage.loadCharacter(NAME);
         check(Stat.STR.value(fresh) == 17 && fresh.getElixirStats() == 1 && scalar(admin, "SELECT units FROM consumables") == 5,
                 "fresh actor loads durable result once after process exit");
@@ -173,8 +172,7 @@ public final class CharacterStatStorageRegression {
                 new int[]{10,11,12,13,14,15}), "all originals survived every full save");
         for (Stat stat : Stat.values()) check(stat.value(end) == 17 + stat.ordinal(), "six pure values");
         check(end.getBonusStats() == 3 && end.getElixirStats() == 6 && end.getLevel() == 80
-                && scalar(admin, "SELECT units FROM consumables") == 0
-                && scalar(admin, "SELECT COUNT(*) FROM cached_transaction_receipts") == 6, "final conservation");
+                && scalar(admin, "SELECT units FROM consumables") == 0, "final conservation");
         // The gate, stale snapshot and reload assertions for ordinary investment
         // now run in CreatureStatWireRegression durable and CharacterStatDurabilityRegression.
         check(cache.shutdown(5_000L), "DB worker shutdown");

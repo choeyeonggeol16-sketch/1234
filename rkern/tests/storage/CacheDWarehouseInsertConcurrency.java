@@ -98,7 +98,7 @@ public final class CacheDWarehouseInsertConcurrency {
     private void withdraw(int sourceId, int destinationId, int owner, CyclicBarrier gate) throws SQLException {
         try (Connection con = openTransaction()) {
             try {
-                execute(con, "INSERT INTO cached_transaction_receipts VALUES (" + owner + ")");
+                execute(con, "INSERT INTO fixture_warehouse_batch VALUES (" + owner + ")");
                 execute(con, "UPDATE character_warehouse SET count=count-2 WHERE id=" + sourceId);
                 final Connection insert = gate == null ? con : waitBeforeInsert(con, gate);
                 CTransaction.writeCharacterMoveRow(insert, snapshot(destinationId, owner, 2), true, 0);
@@ -120,7 +120,7 @@ public final class CacheDWarehouseInsertConcurrency {
         }
         if (query(con, "SELECT count FROM character_warehouse WHERE id=10") != 3
                 || query(con, "SELECT char_id FROM character_items WHERE id=100") != 900
-                || query(con, "SELECT COUNT(*) FROM cached_transaction_receipts") != 2
+                || query(con, "SELECT COUNT(*) FROM fixture_warehouse_batch") != 2
                 || query(con, "SELECT SUM(count) FROM character_items")
                     + query(con, "SELECT SUM(count) FROM character_warehouse") != 14)
             throw new AssertionError("Concurrent transfer or duplicate rollback changed the item/receipt totals");
@@ -257,7 +257,7 @@ public final class CacheDWarehouseInsertConcurrency {
                         ) ENGINE=InnoDB
                         """);
                 execute(admin, "CREATE TABLE character_warehouse (id INT PRIMARY KEY, count INT) ENGINE=InnoDB");
-                execute(admin, "CREATE TABLE cached_transaction_receipts (fixture_owner INT PRIMARY KEY) ENGINE=InnoDB");
+                execute(admin, "CREATE TABLE fixture_warehouse_batch (fixture_owner INT PRIMARY KEY) ENGINE=InnoDB");
                 execute(admin, "INSERT INTO character_warehouse VALUES (10,5),(11,7)");
                 execute(admin, "INSERT INTO character_items(id,item_id,char_id,count) VALUES "
                         + "(100," + ITEM_ID + ",900,1),(1000," + ITEM_ID + ",900,1)");

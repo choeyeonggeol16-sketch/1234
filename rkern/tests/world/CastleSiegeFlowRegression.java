@@ -489,8 +489,6 @@ public final class CastleSiegeFlowRegression {
             sql.executeUpdate("CREATE TABLE clan_data (clan_id INT PRIMARY KEY, hascastle INT) ENGINE=InnoDB");
             sql.executeUpdate("CREATE TABLE castle (castle_id INT PRIMARY KEY,name VARCHAR(45),war_time DATETIME,"
                     + "tax_rate INT,public_money INT) ENGINE=InnoDB");
-            sql.executeUpdate("CREATE TABLE cached_transaction_receipts (tx_id CHAR(36) PRIMARY KEY,kind VARCHAR(16),"
-                    + "owner_a INT,owner_b INT) ENGINE=InnoDB");
             sql.executeUpdate("CREATE TABLE character_quests (char_id INT,quest_id INT,PRIMARY KEY(char_id,quest_id)) ENGINE=InnoDB");
             sql.executeUpdate("CREATE TABLE character_level_gifts (char_id INT,gift_level INT,"
                     + "PRIMARY KEY(char_id,gift_level)) ENGINE=InnoDB");

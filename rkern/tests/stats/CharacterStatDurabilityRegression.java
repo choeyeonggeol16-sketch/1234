@@ -35,7 +35,6 @@ import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.storage.mysql.MySqlCharacterStorage;
 import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
 
@@ -49,7 +48,7 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
     private static final long RESET_BASE = 13L | 9L << 8 | 11L << 16 | 9L << 24 | 11L << 32 | 13L << 40;
     private static final String PASSWORD = System.getenv().getOrDefault("RKERN_STORAGE_TEST_PASSWORD", "");
     private static final String[] TABLES = {
-        "accounts", "characters", "cached_transaction_receipts", "character_items", "character_warehouse",
+        "accounts", "characters", "character_items", "character_warehouse",
         "character_elf_warehouse", "clan_warehouse", "character_special_warehouse",
         "character_supplementary_service", "character_quests", "character_level_gifts", "mapids"
     };
@@ -136,12 +135,7 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
         check(row(admin, 0).equals(new Row(18,17,13,1,0,EXP)), "investment committed before abrupt exit");
         check(row(admin, 1).equals(new Row(14,13,9,1,0,EXP)), "reset committed before abrupt exit");
         for (int seat = 0; seat < 2; seat++) {
-            final int owner = CioSyntheticPopulation.actorId(seat);
-            final String receipt = receipt(admin, seat);
-            check(receipt != null, "single durable receipt");
-            CTransaction.persistEconomy(receipt, owner, 0, new CTransaction.Mutation[] { con -> {
-                throw new AssertionError("duplicate receipt reapplied a stat mutation");
-            }});
+            final Row committed = row(admin, seat);
             try (var peer = connect(seat)) {
                 final boolean investment = seat == 0;
                 on(peer.socket(), () -> {
@@ -152,7 +146,7 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
                     return null;
                 });
                 await(peer);
-                check(receipt.equals(receipt(admin, seat)), "stale retry adds no receipt");
+                check(row(admin, seat).equals(committed), "stale retry preserves the committed stat row");
             }
         }
     }
@@ -175,14 +169,14 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
                 checkLiveBefore(peer.pc(), beforeLive);
                 return null;
             });
-            check(receipt(admin, seat) == null && row(admin, seat).equals(before) && storedAc(admin, seat) == beforeAc,
+            check(row(admin, seat).equals(before) && storedAc(admin, seat) == beforeAc,
                     "admission rejection leaves durable state");
             ddl.execute("CREATE TRIGGER fixture_reject_stat BEFORE UPDATE ON characters FOR EACH ROW "
                     + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='injected stat SQL rejection'");
             try {
                 attempt(peer, investment);
                 await(peer);
-                check(receipt(admin, seat) == null && row(admin, seat).equals(before) && storedAc(admin, seat) == beforeAc,
+                check(row(admin, seat).equals(before) && storedAc(admin, seat) == beforeAc,
                         "confirmed rollback includes receipt row and character values");
                 on(peer.socket(), () -> {
                     checkLiveBefore(peer.pc(), beforeLive);
@@ -194,7 +188,7 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
             attempt(peer, investment);
             await(peer);
             final Row after = investment ? new Row(17,17,14,1,0,EXP) : new Row(14,13,9,1,0,EXP);
-            check(row(admin, seat).equals(after) && receipt(admin, seat) != null
+            check(row(admin, seat).equals(after)
                     && storedAc(admin, seat) == peer.pc().getAc(), "successful retry commits derived AC and stats once");
             on(peer.socket(), () -> {
                 checkLiveBefore(peer.pc(), after);
@@ -359,16 +353,6 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
         }
     }
 
-    private static String receipt(Connection con, int seat) throws SQLException {
-        try (var sql = con.createStatement(); var rows = sql.executeQuery(
-                "SELECT tx_id FROM cached_transaction_receipts WHERE owner_a=" + CioSyntheticPopulation.actorId(seat))) {
-            if (!rows.next()) return null;
-            final String id = rows.getString(1);
-            check(!rows.next(), "only one receipt for fixture stat mutation");
-            return id;
-        }
-    }
-
     private static void runChild(String jdbc, String user, String schema, int seat) throws Exception {
         var args = new ArrayList<>(Arrays.asList(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "--enable-preview", "-XX:ActiveProcessorCount=2", "-Xmx256m"));
@@ -404,18 +388,17 @@ public final class CharacterStatDurabilityRegression implements AutoCloseable {
     private static Connection haltOnStatCommit(Connection db) {
         return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
                 new java.lang.reflect.InvocationHandler() {
-                    private boolean receipt, characterWrite;
+                    private boolean characterWrite;
                     @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) throws Throwable {
                         final String call = method.getName();
                         if (call.equals("prepareStatement")) {
                             final String sql = ((String) args[0]).stripLeading().toLowerCase(Locale.ROOT);
-                            if (sql.startsWith("insert into cached_transaction_receipts")) receipt = true;
                             if (sql.startsWith("update characters set ")) characterWrite = true;
                         }
                         try {
                             final Object answer = method.invoke(db, args);
-                            if ((call.equals("commit") || call.equals("setAutoCommit") && Boolean.TRUE.equals(args[0]))
-                                    && receipt && characterWrite)
+                            if (characterWrite && (call.equals("commit")
+                                    || call.equals("setAutoCommit") && Boolean.TRUE.equals(args[0])))
                                 Runtime.getRuntime().halt(CRASH_AFTER_COMMIT);
                             return answer;
                         } catch (InvocationTargetException failure) {

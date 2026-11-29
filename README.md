@@ -486,11 +486,11 @@ v3 기준 네트워크 수신 파일 1개를 49줄 줄였습니다. 전체 컴�
 
 원본 net.sql을 가져온 DB를 백업하고 서버를 내린 뒤 다음 순서로 실행합니다. 계정·캐릭터·아이템 데이터를 초기화하지 않습니다.
 
-1. [거래 영수증 테이블](database/CacheD_transaction_receipts_migration.sql)
+1. [v3 전용 거래 영수증 테이블](https://github.com/choeyeonggeol16-sketch/1234/blob/765724707590d2d1b4ca3029a2b088e82f388e46/database/CacheD_transaction_receipts_migration.sql)
 2. [경매 미지급 정산금 테이블](database/CacheD_economy_credit_migration.sql)
 3. [관련 테이블 InnoDB 변환](database/CacheD_economy_tables_migration.sql)
 
-SQL 3개는 v3 소스 ZIP의 database/에도 들어 있습니다. 새 DB라면 먼저 net DB를 만들고 사용자가 가진 원본 net.sql을 임포트해야 합니다. 이 SQL 3개는 기존 게임 DB 보완용입니다.
+SQL 3개는 v3 소스 ZIP의 database/에도 들어 있습니다. 현재 버전의 설치와 업데이트는 [최신 DB 안내](database/README.md)를 참고하세요.
 
 ## 이번 수정
 

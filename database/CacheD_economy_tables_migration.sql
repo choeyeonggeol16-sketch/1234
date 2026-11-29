@@ -1,10 +1,9 @@
--- New economy receipts also update these existing game tables. Apply to the
+-- Economy transactions also update these existing game tables. Apply to the
 -- validation database before enabling this source revision; missing tables
 -- mean the complete original schema has not been installed.
 -- ALTER TABLE rebuilds tables and implicitly commits on MySQL. This is not a
 -- runtime install script and the server never silently converts production DBs.
--- Keep the earlier CacheD_transaction_receipts_migration.sql and apply the new
--- CacheD_economy_credit_migration.sql too. Preserve all pending credit rows.
+-- Apply CacheD_economy_credit_migration.sql too. Preserve all pending credit rows.
 ALTER TABLE accounts ENGINE=InnoDB;
 ALTER TABLE characters ENGINE=InnoDB;
 ALTER TABLE character_items ENGINE=InnoDB;

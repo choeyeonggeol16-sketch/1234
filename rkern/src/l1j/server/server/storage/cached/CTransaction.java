@@ -28,7 +28,7 @@ public final class CTransaction {
 
     /**
      * The driver cannot prove whether COMMIT took effect (or ROLLBACK succeeded).
-     * Never replay such a transaction without a durable transaction receipt.
+     * CacheD must fence the owners and must never replay an uncertain transaction.
      */
     public static final class OutcomeUnknownException extends SQLException {
         private static final long serialVersionUID = 1L;
@@ -37,13 +37,7 @@ public final class CTransaction {
         }
     }
 
-    private static final class ReceiptIdentityCollision extends SQLException {
-        private static final long serialVersionUID = 1L;
-
-        ReceiptIdentityCollision(String txId) { super("CacheD receipt identity collision: " + txId); }
-    }
-
-    private static void logReceipt(Level level, String message, Throwable failure) {
+    private static void logTransaction(Level level, String message, Throwable failure) {
         try { LOG.log(level, message, failure); }
         catch (RuntimeException ignored) { /* A logging handler cannot change the transaction outcome. */ }
     }
@@ -53,109 +47,8 @@ public final class CTransaction {
         void apply(Connection connection) throws SQLException;
     }
 
-    /**
-     * Exactly one JDBC transaction for both character_items and warehouse
-     * tables. The caller has already snapshotted each source and destination.
-     * COMMIT ambiguity is deliberately NOT retried by CacheD's FIFO workers.
-     */
-    // A receipt is committed with the item mutations, never in a second SQL transaction.
-    // The schema is deployed separately; a missing receipt table fails CLOSED.
-    private static boolean hasReceipt(Connection con, String txId, String kind,
-                                      int firstOwner, int secondOwner, boolean readCurrent)
-            throws SQLException {
-        boolean confirmed = false;
-        try (PreparedStatement ps = con.prepareStatement(
-                "SELECT kind,owner_a,owner_b FROM cached_transaction_receipts WHERE tx_id=?"
-                        + (readCurrent ? " LOCK IN SHARE MODE" : ""))) {
-            ps.setString(1, txId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return false;
-                if (!kind.equals(rs.getString(1)) || firstOwner != rs.getInt(2)
-                        || secondOwner != rs.getInt(3)) {
-                    throw new ReceiptIdentityCollision(txId);
-                }
-                confirmed = true;
-            }
-        } catch (SQLException | RuntimeException cleanup) {
-            if (!confirmed) throw cleanup;
-            logReceipt(Level.WARNING, "Confirmed receipt read cleanup failed: " + txId, cleanup);
-        }
-        return true;
-    }
-
-    private static void insertReceipt(Connection con, String txId, String kind,
-                                      int firstOwner, int secondOwner) throws SQLException {
-        // Guard the receipt engine and claim the unique ID in one statement.
-        // No gameplay operation executes if the receipt cannot join its commit.
-        try (PreparedStatement ps = con.prepareStatement("""
-                INSERT INTO cached_transaction_receipts (tx_id,kind,owner_a,owner_b)
-                SELECT ?,?,?,? FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='cached_transaction_receipts'
-                  AND ENGINE='InnoDB'
-                """)) {
-            ps.setString(1, txId);
-            ps.setString(2, kind);
-            ps.setInt(3, firstOwner);
-            ps.setInt(4, secondOwner);
-            if (ps.executeUpdate() != 1)
-                throw new SQLException("InnoDB transaction receipt was not inserted: " + txId);
-        }
-    }
-
-    private static boolean claimReceipt(Connection con, String txId, String kind,
-                                        int firstOwner, int secondOwner) throws SQLException {
-        // SELECT FOR UPDATE on a missing unique key locks its gap. Two
-        // unrelated receipts in the same gap could then deadlock on INSERT.
-        try {
-            insertReceipt(con, txId, kind, firstOwner, secondOwner);
-            return true;
-        } catch (SQLException failure) {
-            // INSERT has resolved the unique-key conflict. A shared current
-            // read verifies the committed owner without a lock upgrade or a
-            // stale repeatable-read snapshot.
-            if (failure.getErrorCode() == 1062) {
-                try {
-                    if (hasReceipt(con, txId, kind, firstOwner, secondOwner, true)) return false;
-                } catch (ReceiptIdentityCollision collision) {
-                    throw collision;
-                } catch (SQLException | RuntimeException readFailure) {
-                    // Our INSERT lost. Rolling back this attempt cannot undo an
-                    // earlier receipt whose identity we could not finish reading.
-                    readFailure.addSuppressed(failure);
-                    throw new OutcomeUnknownException("Duplicate receipt identity unreadable: " + txId, readFailure);
-                }
-            }
-            throw failure;
-        }
-    }
-
-    /** An ambiguous COMMIT can be ACKed only when its durable receipt exists.
-     * An absent receipt is NOT proof of rollback if the first connection is in doubt.
-     */
-    private static boolean resolveConfirmedCommit(String txId, String kind,
-                                                   int firstOwner, int secondOwner,
-                                                   OutcomeUnknownException uncertain) {
-        boolean confirmed = false;
-        try (Connection verify = DatabaseFactory.getInstance().getConnection()) {
-            confirmed = hasReceipt(verify, txId, kind, firstOwner, secondOwner, false);
-        } catch (SQLException | RuntimeException verificationFailure) {
-            if (confirmed) {
-                // Closing the verification connection cannot undo a receipt
-                // that was already read from committed storage.
-                logReceipt(Level.WARNING, "Confirmed receipt connection close failed", verificationFailure);
-            } else uncertain.addSuppressed(verificationFailure);
-        }
-        if (confirmed) {
-            logReceipt(Level.WARNING, "Recovered confirmed CacheD COMMIT using receipt " + txId, null);
-            return true;
-        }
-        logReceipt(Level.SEVERE, "CacheD transaction result unresolved, owner frozen; receipt=" + txId,
-                uncertain);
-        return false;
-    }
-
     private static final String[] TRANSACTION_TABLES = {
-            "cached_transaction_receipts", "character_items", "character_warehouse",
+            "character_items", "character_warehouse",
             "clan_warehouse", "character_elf_warehouse",
             "character_special_warehouse", "character_supplementary_service",
             "characters", "character_quests", "character_level_gifts"
@@ -167,9 +60,7 @@ public final class CTransaction {
     public static void verifySchema() throws SQLException {
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             requireTransactionalTables(con, TRANSACTION_TABLES);
-            // An InnoDB table alone is not enough: without these UNIQUE keys,
-            // a duplicate receipt or quest flag can defeat idempotent replay.
-            requireUniqueIndex(con, "cached_transaction_receipts", "tx_id", null);
+            // These unique domain keys prevent duplicate quest and level gift awards.
             requireUniqueIndex(con, "character_quests", "char_id", "quest_id");
             requireUniqueIndex(con, "character_level_gifts", "char_id", "gift_level");
         }
@@ -211,15 +102,15 @@ public final class CTransaction {
                                             Mutation[] operations) throws SQLException {
         if (operations == null || operations.length < 2)
             throw new SQLException("Incomplete warehouse movement");
-        persistAtomic(txId, "WAREHOUSE", firstOwner, secondOwner, operations);
+        persistAtomic(txId, firstOwner, secondOwner, operations);
     }
 
-    /** Same receipt engine for inventory plus authoritative auxiliary rows. */
+    /** Atomic inventory settlement including its authoritative auxiliary rows. */
     public static void persistEconomy(String txId, int firstOwner, int secondOwner,
                                       Mutation[] operations) throws SQLException {
         if (operations == null || operations.length == 0)
             throw new SQLException("Empty economy transaction");
-        persistAtomic(txId, "ECONOMY", firstOwner, secondOwner, operations);
+        persistAtomic(txId, firstOwner, secondOwner, operations);
     }
 
     public static void requireTransactionalTables(Connection con, String... tables) throws SQLException {
@@ -350,43 +241,20 @@ public final class CTransaction {
             String boundary, Throwable failure) {
         try { DatabaseFactory.discardConnection(con); }
         catch (SQLException | RuntimeException | Error discard) { failure.addSuppressed(discard); }
-        return new OutcomeUnknownException(boundary + " uncertain receipt=" + txId, failure);
+        return new OutcomeUnknownException(boundary + " outcome unknown, transaction=" + txId, failure);
     }
 
-    private static void persistAtomic(String txId, String kind, int firstOwner, int secondOwner,
-                                      Mutation[] operations) throws SQLException {
+    private static void persistAtomic(String txId, int firstOwner, int secondOwner, Mutation[] operations)
+            throws SQLException {
         if (txId == null || txId.length() != 36)
-            throw new SQLException("Invalid durable transaction ID");
+            throw new SQLException("Invalid transaction identifier");
         boolean committed = false;
-        boolean commitAttempted = false;
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-            final boolean autoCommit = con.getAutoCommit();
-            if (autoCommit) con.setAutoCommit(false);
+            final boolean restoreAutoCommit = con.getAutoCommit();
+            if (restoreAutoCommit) con.setAutoCommit(false);
             try {
-                if (!claimReceipt(con, txId, kind, firstOwner, secondOwner)) {
-                    // The matching durable receipt proves the original commit.
-                    // The current connection owns only the receipt read lock.
-                    committed = true;
-                    try {
-                        con.rollback();
-                        if (autoCommit) con.setAutoCommit(true);
-                    } catch (SQLException | RuntimeException cleanup) {
-                        // Do not restore auto-commit after a failed rollback.
-                        // Connection close/pool cleanup owns this read-only scope.
-                        logReceipt(Level.WARNING, "Confirmed receipt connection cleanup failed", cleanup);
-                    }
-                    return;
-                }
                 for (Mutation operation : operations) operation.apply(con);
-                commitAttempted = true;
-                // JDBC commits the active transaction when auto-commit changes
-                // from false to true. This also restores the pooled connection.
-                if (autoCommit) con.setAutoCommit(true);
-                else con.commit();
-                committed = true;
             } catch (SQLException | RuntimeException | Error failure) {
-                if (commitAttempted)
-                    throw abandonTransaction(con, txId, "COMMIT response", failure);
                 try { con.rollback(); }
                 catch (SQLException | RuntimeException | Error rollback) {
                     failure.addSuppressed(rollback);
@@ -394,14 +262,23 @@ public final class CTransaction {
                 }
                 throw failure;
             }
+            try {
+                // JDBC commits when auto-commit changes from false to true.
+                if (restoreAutoCommit) con.setAutoCommit(true);
+                else con.commit();
+                committed = true;
+            } catch (SQLException | RuntimeException | Error failure) {
+                // The absence of a COMMIT reply cannot prove a rollback. Drop
+                // the JDBC session and let CacheD fence both owners on ambiguity.
+                throw abandonTransaction(con, txId, "COMMIT response", failure);
+            }
         } catch (OutcomeUnknownException uncertain) {
-            // ROLLBACK failures are never presumed safe. An existing receipt
-            // still proves COMMIT, but a missing one keeps the owner quarantined.
-            if (resolveConfirmedCommit(txId, kind, firstOwner, secondOwner, uncertain)) return;
+            logTransaction(Level.SEVERE, "CacheD transaction result unresolved: " + txId
+                    + ", owners=" + firstOwner + "/" + secondOwner, uncertain);
             throw uncertain;
         } catch (SQLException | RuntimeException failure) {
             if (!committed) throw failure;
-            logReceipt(Level.WARNING, "Committed connection close failed", failure);
+            logTransaction(Level.WARNING, "Committed connection cleanup failed: " + txId, failure);
         }
     }
 
@@ -500,7 +377,7 @@ public final class CTransaction {
     public static void persist(String txId, ItemSnapshot[] writes, int[] deletes,
                                int firstOwner, int secondOwner) throws SQLException {
         // Lock/verify the complete trade batch on the same JDBC transaction.
-        persistAtomic(txId, "TRADE", firstOwner, secondOwner, new Mutation[] { con -> {
+        persistAtomic(txId, firstOwner, secondOwner, new Mutation[] { con -> {
             final int[] priorOwners = lockAndVerify(con, writes, deletes, firstOwner, secondOwner);
             for (int i = 0; i < writes.length; i++) {
                 if (priorOwners[i] == 0)

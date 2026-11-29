@@ -1,7 +1,9 @@
 package l1j.server.server.model.world.index;
 
 public enum StampIndex {
-	SIDX_DUNGEON_TIME_TRUNCATE(1);
+	SIDX_DUNGEON_TIME_TRUNCATE(1),
+	SIDX_TOWN_DAILY_CLOSE(2),
+	SIDX_TOWN_MONTHLY_SETTLEMENT(3);
 	
 	private int _val;
 	StampIndex(int val){

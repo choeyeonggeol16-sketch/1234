@@ -61,7 +61,7 @@ public final class PrivateShopSettlementRegression {
     private static final int SALE_STACK = 1200020, ORDER_STACK_A = 1200021, ORDER_STACK_B = 1200022,
             CUSTOMER_ORDER_STACK = 1200023;
     private static final String[] TABLES = {
-        "cached_transaction_receipts", "accounts", "characters", "character_items", "character_shop", "character_quests",
+        "accounts", "characters", "character_items", "character_shop", "character_quests",
         "character_level_gifts", "character_teleport", "character_warehouse", "character_elf_warehouse",
         "character_special_warehouse", "character_package_warehouse", "character_supplementary_service",
         "clan_data", "clan_warehouse", "companion_instance", "companion_class", "letter", "mapids",
@@ -259,7 +259,7 @@ public final class PrivateShopSettlementRegression {
                 "customer sale listing matches the packet writer and DB");
         purchase(customer, shop, 0, 3).get(5, TimeUnit.SECONDS);
         flush();
-        require(receipts() == 1 && listingCount(shopId, SALE_STACK) == 7, "first partial buy persisted");
+        require(listingCount(shopId, SALE_STACK) == 7, "first partial buy persisted");
         amounts(shop, 1021, 7, 10);
         amounts(customer, 179, 3, 8);
 
@@ -274,7 +274,7 @@ public final class PrivateShopSettlementRegression {
         on(customer.socket, () -> CS_Result.handle(customer.socket, shopId, 1, 2, 1,
                 sellRow(CUSTOMER_ORDER_STACK, 2, 0), rest)).get(5, TimeUnit.SECONDS);
         flush();
-        require(receipts() == 2 && listingCount(shopId, ORDER_STACK_A) == 4
+        require(listingCount(shopId, ORDER_STACK_A) == 4
                 && listingCount(shopId, ORDER_STACK_B) == 1, "two different orders independently decrement");
         amounts(shop, 987, 7, 15);
         amounts(customer, 213, 3, 3);
@@ -283,7 +283,7 @@ public final class PrivateShopSettlementRegression {
         on(customer.socket, () -> CS_Result.handle(customer.socket, shopId, 1, 1, 1,
                 sellRow(CUSTOMER_ORDER_STACK, 1, 1), null)).get(5, TimeUnit.SECONDS);
         flush();
-        require(receipts() == 3 && listingCount(shopId, ORDER_STACK_B) == 0, "last unit deletes fulfilled order");
+        require(listingCount(shopId, ORDER_STACK_B) == 0, "last unit deletes fulfilled order");
         amounts(shop, 979, 7, 16);
         amounts(customer, 221, 3, 2);
 
@@ -292,7 +292,7 @@ public final class PrivateShopSettlementRegression {
         require(buyOrders.size() == 1, "one unfilled order remains");
         purchase(customer, shop, 0, 1).get(5, TimeUnit.SECONDS);
         flush();
-        require(receipts() == 3 && customer.socket.getPlayerShopView() == buyOrders,
+        require(customer.socket.getPlayerShopView() == buyOrders,
                 "delayed sale-side request preserves newer order-side view");
         assertView(customer, shop, 0);
         var restrictions = NoTradable.getInstance();
@@ -301,7 +301,7 @@ public final class PrivateShopSettlementRegression {
             require(restrictions.isNoTradable(SALE), "fixture restriction persisted");
             purchase(customer, shop, 0, 1).get(5, TimeUnit.SECONDS);
             flush();
-            require(receipts() == 3 && listingCount(shopId, SALE_STACK) == 7,
+            require(listingCount(shopId, SALE_STACK) == 7,
                     "new operator restriction blocks the once-visible trade");
             amounts(shop, 979, 7, 16);
             amounts(customer, 221, 3, 2);
@@ -330,14 +330,14 @@ public final class PrivateShopSettlementRegression {
                         "start cannot relist during a pending inventory receipt");
                 CompletableFuture.allOf(purchase(other, shop, 0, 4),
                         on(shop.socket, () -> CS_PersonalShop.handle(shop.socket, 1, null))).get(5, TimeUnit.SECONDS);
-                require(shop.pc.isPrivateShop() && receipts() == 3 && listingCount(shopId, SALE_STACK) == 7,
+                require(shop.pc.isPrivateShop() && listingCount(shopId, SALE_STACK) == 7,
                         "pending purchase cannot be overtaken by other purchase or close");
             } finally {
                 hold.rollback();
             }
         }
         flush();
-        require(receipts() == 4 && listingCount(shopId, SALE_STACK) == 3, "only one purchaser consumed stock");
+        require(listingCount(shopId, SALE_STACK) == 3, "only one purchaser consumed stock");
         amounts(shop, 1007, 3, 16);
         amounts(customer, 193, 7, 2);
         amounts(other, 200, 0, 0);
@@ -349,11 +349,11 @@ public final class PrivateShopSettlementRegression {
             if (shop.pc.getNetConnection() == null && shop.socket.getActiveChar() == null) retireOfflineShop(shop);
         }
         on(customer.socket, () -> CS_QueryPersonalShop.handle(customer.socket, 1, shopId)).get(5, TimeUnit.SECONDS);
-        require(customer.socket.getPlayerShopView() == null && receipts() == 6,
-                "query after offline retirement releases viewer state and keeps six durable receipts");
+        require(customer.socket.getPlayerShopView() == null,
+                "query after offline retirement releases viewer state");
         System.out.println("PASS private shop START ACTION: encrypted start and movement, active skill and in-flight receipt refusal, "
                 + "partial buy, same-stack multi-order, single sell, stale view, restrictions, "
-                + "competing buyers and close, reopen, offline sale and retirement, 6 exact receipts, reload and conservation");
+                + "competing buyers and close, reopen, offline sale and retirement, reload and conservation");
     }
 
     private void verifyReopen(Peer shop, Peer other) throws Exception {
@@ -383,7 +383,7 @@ public final class PrivateShopSettlementRegression {
         require(!priorView.matches(shop.pc, false), "previous sale view does not match reopened shop");
         purchase(other, shop, 0, 1).get(5, TimeUnit.SECONDS);
         flush();
-        require(receipts() == 4 && listingCount(shopId, SALE_STACK) == 2
+        require(listingCount(shopId, SALE_STACK) == 2
                 && other.socket.getPlayerShopView() == null,
                 "a prior list cannot debit the reopened shop");
         amounts(other, 200, 0, 0);
@@ -393,7 +393,7 @@ public final class PrivateShopSettlementRegression {
         require(freshView.price(0) == 11 && freshView.count(0) == 2, "fresh sale view matches replacement");
         purchase(other, shop, 0, 1).get(5, TimeUnit.SECONDS);
         flush();
-        require(receipts() == 5 && listingCount(shopId, SALE_STACK) == 1, "fresh quote settles at new price");
+        require(listingCount(shopId, SALE_STACK) == 1, "fresh quote settles at new price");
         amounts(shop, 1018, 2, 16);
         amounts(other, 189, 1, 0);
 
@@ -427,7 +427,7 @@ public final class PrivateShopSettlementRegression {
         on(customer.socket, () -> CS_Result.handle(customer.socket, shopId, 1, 1, 1,
                 sellRow(CUSTOMER_ORDER_STACK, 1, 0), null)).get(5, TimeUnit.SECONDS);
         flush();
-        require(receipts() == 6 && listingCount(shopId, ORDER_STACK_A) == 1,
+        require(listingCount(shopId, ORDER_STACK_A) == 1,
                 "a normal customer can sell to a detached merchant");
         amounts(shop, 1009, 2, 17);
         amounts(customer, 202, 7, 1);
@@ -607,7 +607,6 @@ public final class PrivateShopSettlementRegression {
         return scalar("SELECT COALESCE(SUM(count),0) FROM character_shop WHERE objid=" + shopId + " AND item_objid=" + itemId);
     }
 
-    private int receipts() throws Exception { return scalar("SELECT COUNT(*) FROM cached_transaction_receipts"); }
 
     private int scalar(String query) throws Exception {
         try (var con = db.getConnection(); var sql = con.createStatement(); var row = sql.executeQuery(query)) {
