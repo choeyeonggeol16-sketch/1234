@@ -85,7 +85,13 @@ def main():
                              generator=args.driver,rate=args.rate,warmup_ms=2500,measure_ms=5000)
                     trial(args,row)
                     pair.append(row)
-                    print(rep,attempt,backend,row["status"],row.get("rtt_p99_us",row.get("error")),flush=True)
+                    if row["status"] == "ok":
+                        print(f"{rep} {attempt} {backend} ok completed_rps={row['completed_rps']} "
+                              f"rtt_p99_us={row['rtt_p99_us']} schedule_p99_us={row['schedule_p99_us']} "
+                              f"sender_lag_p99_us={row['sender_lag_p99_us']} dropped={row['dropped']}",
+                              flush=True)
+                    else:
+                        print(rep,attempt,backend,row["status"],row["error"],flush=True)
                 good=all(r["status"]=="ok" for r in pair)
                 for row in pair:
                     writer.writerow(dict(row,paired=int(good)))

@@ -1,6 +1,7 @@
 import java.io.DataInputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.concurrent.CyclicBarrier;
@@ -98,9 +99,20 @@ public class CoreFrameCheck {
             }
             System.out.println("LIVE " + clients);
             if (System.in.read() < 0) throw new AssertionError("driver ended before server shutdown");
-            for (var s : live)
-                if (s.getInputStream().read() != -1) throw new AssertionError("trailing bytes on server shutdown");
-            System.out.println("PASS cohorts=8 reconnects=512 reset=256 halfClose=256 shutdownWithLiveSockets=64 frames=8256");
+            int forcedResets = 0;
+            for (var s : live) {
+                try {
+                    if (s.getInputStream().read() != -1) throw new AssertionError("trailing bytes on server shutdown");
+                } catch (SocketException e) {
+                    // Closing a Windows socket with a pending receive can reset its peer.
+                    if (!"Connection reset".equals(e.getMessage())) throw e;
+                    forcedResets++;
+                }
+            }
+            System.out.printf("PASS cohorts=%d reconnects=%d reset=%d halfClose=%d "
+                            + "shutdownWithLiveSockets=%d shutdownEof=%d shutdownResets=%d frames=%d%n",
+                    rounds, rounds * clients, rounds * clients / 2, rounds * clients / 2,
+                    clients, clients - forcedResets, forcedResets, rounds * clients * 16 + clients);
         } finally {
             for (var socket : live) socket.close();
         }
