@@ -58,24 +58,30 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output",required=True,type=Path)
     ap.add_argument("--rate",type=int,default=80000)
+    ap.add_argument("--clients",type=int,default=5000)
+    ap.add_argument("--reps",type=int,default=3)
     ap.add_argument("--driver",choices=["PacedDriver","BatchedPacedDriver"],default="PacedDriver")
+    ap.add_argument("--backends",nargs="+",
+                    choices=["SelectorCore","SharedSelectorCore","WinIocpCore","WinIocpEx32Core","NcFfmCore"])
     args=ap.parse_args()
     if args.rate <= 0 or args.rate % 16 != 0:
         ap.error("rate must be positive and divisible by 16")
+    if args.clients < 1 or args.reps < 1:
+        ap.error("clients and reps must be positive")
 
     args.output.mkdir(exist_ok=False,parents=True)
     native = "WinIocpCore" if platform.system() == "Windows" else "NcFfmCore"
+    implementations = args.backends or ["SharedSelectorCore",native]
     with (args.output / "results.csv").open("w",newline="",encoding="utf-8") as stream:
         writer=csv.DictWriter(stream, FIELDS)
         writer.writeheader()
-        for rep in range(1,4):
+        for rep in range(1,args.reps+1):
             for attempt in (1,2):
                 pair=[]
-                backends=["SharedSelectorCore",native]
-                if (rep+attempt)%2:
-                    backends.reverse()
+                first = (rep + attempt - 2) % len(implementations)
+                backends = implementations[first:] + implementations[:first]
                 for order,backend in enumerate(backends,1):
-                    row=dict(rep=rep,attempt=attempt,order=order,backend=backend,clients=5000,
+                    row=dict(rep=rep,attempt=attempt,order=order,backend=backend,clients=args.clients,
                              generator=args.driver,rate=args.rate,warmup_ms=2500,measure_ms=5000)
                     trial(args,row)
                     pair.append(row)

@@ -1,4 +1,4 @@
-name: Windows IOCP Ex32 smoke test
+name: Windows IOCP Ex32 validation and comparison
 on:
   push:
     branches:
@@ -10,26 +10,73 @@ permissions:
 jobs:
   ex32:
     runs-on: windows-2025
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: correctness
+          - case: single-16k
+            rate: 16000
+            driver: PacedDriver
+          - case: batched-80k
+            rate: 80000
+            driver: BatchedPacedDriver
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
+      PYTHONUNBUFFERED: '1'
     defaults:
       run:
         shell: pwsh
         working-directory: rkern/tests/network/nc_ffm_bench_20261127
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
           sparse-checkout: rkern/tests/network/nc_ffm_bench_20261127
-      - uses: actions/setup-java@v4
+      - name: Check out the current RKern Selector revision
+        uses: actions/checkout@v5
+        with:
+          ref: ead7a586ed6c9b3bf439529ee6b7fd1b9b545479
+          path: current-selector
+          persist-credentials: false
+          sparse-checkout: /rkern/src/l1j/server/server/model/network/core/transport/selector/CSelectorTransport.java
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - name: Compile and run native IOCP smoke test on Windows x64
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compile the same protocol and the three Windows transports
         run: |
           java -version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force classes | Out-Null
-          javac --release 21 --enable-preview -d classes CoreProtocol.java WinIocpCore.java WinIocpEx32Smoke.java
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          java --enable-preview --enable-native-access=ALL-UNNAMED '-Djava.net.preferIPv4Stack=true' -cp classes WinIocpEx32Smoke
+          $selector = '../../../../current-selector/rkern/src/l1j/server/server/model/network/core/transport/selector/CSelectorTransport.java'
+          $fixtures = @('CoreProtocol.java', 'CoreFrameCheck.java', 'SelectorCore.java', 'PacedDriver.java', 'BatchedPacedDriver.java', 'WinIocpCore.java', 'WinIocpEx32Core.java', 'WinIocpEx32Smoke.java')
+          javac --release 21 --enable-preview -d classes $selector @fixtures
           exit $LASTEXITCODE
+      - name: Check native ABI usage, framing, reconnect and multiworker shutdown
+        if: matrix.case == 'correctness'
+        run: |
+          java --enable-preview --enable-native-access=ALL-UNNAMED -cp classes WinIocpEx32Smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python check.py SelectorCore WinIocpCore WinIocpEx32Core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python check_ex32.py
+          exit $LASTEXITCODE
+      - name: Expand loopback port range and run a paired 5,000-client comparison
+        if: matrix.case != 'correctness'
+        run: |
+          netsh interface ipv4 set dynamicport tcp start=12000 num=53000
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python fixed_load.py --output ex32-results --clients 5000 --rate ${{ matrix.rate }} --driver ${{ matrix.driver }} --backends SelectorCore WinIocpCore WinIocpEx32Core
+          exit $LASTEXITCODE
+      - name: Upload latency samples and per-worker logs
+        if: always() && matrix.case != 'correctness'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ex32-${{ matrix.case }}
+          path: rkern/tests/network/nc_ffm_bench_20261127/ex32-results

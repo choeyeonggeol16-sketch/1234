@@ -30,6 +30,7 @@ final class WinIocpCore {
     private static final long INVALID_SOCKET = -1;
     private static final int WSA_IO_PENDING = 997, WSA_EWOULDBLOCK = 10035;
     private static final int WAIT_TIMEOUT = 258;
+    private static final int MAX_COMPLETIONS = 32, COMPLETION_ENTRY_BYTES = 32;
     private static final int FIONBIO = 0x8004667e, POLLRDNORM = 0x0100;
     private static final int FRAME = CoreProtocol.FRAME_BYTES;
     private static final int BATCH = 8, BATCH_BYTES = BATCH * FRAME;
@@ -39,6 +40,7 @@ final class WinIocpCore {
 
     private final Native api;
     private final int capacity;
+    private final boolean batchCompletions;
     private final MemorySegment port, buffers;
     private final long listener;
     private final int localPort;
@@ -53,9 +55,11 @@ final class WinIocpCore {
     private volatile boolean stopping, stopWorkers;
     private boolean drained;
 
-    private WinIocpCore(Native api, Arena memory, int capacity, int workerCount) throws Throwable {
+    private WinIocpCore(Native api, Arena memory, int capacity, int workerCount, boolean batchCompletions)
+            throws Throwable {
         this.api = api;
         this.capacity = capacity;
+        this.batchCompletions = batchCompletions;
         sessions = new AtomicReferenceArray<>(capacity);
         freeSlots = new ArrayBlockingQueue<>(capacity);
         for (int i = 0; i < capacity; i++) freeSlots.add(i);
@@ -96,7 +100,8 @@ final class WinIocpCore {
             port = createdPort;
         }
         acceptor = daemon("WinIOCP-Accept", this::accept);
-        for (int i = 0; i < workers.length; i++) workers[i] = daemon("WinIOCP-Completion-" + i, this::work);
+        for (int i = 0; i < workers.length; i++)
+            workers[i] = daemon("WinIOCP-Completion-" + i, batchCompletions ? this::workBatched : this::work);
     }
 
     private static Thread daemon(String name, Runnable run) {
@@ -185,13 +190,7 @@ final class WinIocpCore {
                     if (ok == 0 && api.winError(error) == WAIT_TIMEOUT) continue;
                     throw nativeError("GetQueuedCompletionStatus", api.winError(error));
                 }
-                final long slot = key.get(JAVA_LONG, 0);
-                if (slot <= 0 || slot > capacity)
-                    throw new IllegalStateException("Invalid IOCP completion key: " + slot);
-                final Session session = sessions.get((int) slot - 1);
-                if (session == null)
-                    throw new IllegalStateException("Completion for a released IOCP slot: " + slot);
-                if (session.complete(error, overlappedAddress, bytes.get(JAVA_INT, 0),
+                if (sessionFor(key.get(JAVA_LONG, 0)).complete(error, overlappedAddress, bytes.get(JAVA_INT, 0),
                         ok != 0 ? 0 : api.winError(error))) writes++;
                 else reads++;
             }
@@ -200,6 +199,51 @@ final class WinIocpCore {
         } finally {
             System.err.printf("%s read=%d write=%d%n", Thread.currentThread().getName(), reads, writes);
         }
+    }
+
+    private void workBatched() {
+        long reads = 0, writes = 0, batches = 0, multiEntryBatches = 0;
+        int maxBatch = 0;
+        try (Arena local = Arena.ofConfined()) {
+            final MemorySegment error = local.allocate(api.state);
+            final MemorySegment entries = local.allocate(MAX_COMPLETIONS * COMPLETION_ENTRY_BYTES, 8);
+            final MemorySegment count = local.allocate(JAVA_INT);
+            while (!stopWorkers) {
+                final int ok = (int) api.completeEx.invokeExact(error, port, entries, MAX_COMPLETIONS, count, 250, 0);
+                if (ok == 0) {
+                    if (api.winError(error) == WAIT_TIMEOUT) continue;
+                    throw nativeError("GetQueuedCompletionStatusEx", api.winError(error));
+                }
+                final int size = count.get(JAVA_INT, 0);
+                if (size < 1 || size > MAX_COMPLETIONS)
+                    throw new IllegalStateException("Invalid IOCP batch size: " + size);
+                batches++;
+                if (size > 1) multiEntryBatches++;
+                maxBatch = Math.max(maxBatch, size);
+                for (int i = 0; i < size; i++) {
+                    final long offset = (long) i * COMPLETION_ENTRY_BYTES;
+                    final long key = entries.get(JAVA_LONG, offset);
+                    final long operation = entries.get(ADDRESS, offset + 8).address();
+                    final int bytes = entries.get(JAVA_INT, offset + 24);
+                    if (sessionFor(key).completeBatched(error, operation, bytes)) writes++;
+                    else reads++;
+                }
+            }
+        } catch (Throwable problem) {
+            fail(problem);
+        } finally {
+            System.err.printf("%s read=%d write=%d batches=%d multiEntryBatches=%d maxBatch=%d%n",
+                    Thread.currentThread().getName(), reads, writes, batches, multiEntryBatches, maxBatch);
+        }
+    }
+
+    private Session sessionFor(long slot) {
+        if (slot <= 0 || slot > capacity)
+            throw new IllegalStateException("Invalid IOCP completion key: " + slot);
+        final Session session = sessions.get((int) slot - 1);
+        if (session == null)
+            throw new IllegalStateException("Completion for a released IOCP slot: " + slot);
+        return session;
     }
 
     private void fail(Throwable problem) {
@@ -222,13 +266,18 @@ final class WinIocpCore {
             }
             outstanding.awaitAdvanceInterruptibly(outstanding.arriveAndDeregister(), 15, TimeUnit.SECONDS);
             stopWorkers = true;
-            for (Thread ignored : workers)
-                if ((int) api.wake.invokeExact(error, port, 0, 0L, NULL) == 0)
-                    throw nativeError("PostQueuedCompletionStatus", api.winError(error));
+            // Batched workers poll to a deadline so one worker cannot consume another worker's wake.
+            if (!batchCompletions) {
+                for (Thread ignored : workers)
+                    if ((int) api.wake.invokeExact(error, port, 0, 0L, NULL) == 0)
+                        throw nativeError("PostQueuedCompletionStatus", api.winError(error));
+            }
             for (Thread worker : workers) {
                 worker.join(2_000);
                 if (worker.isAlive()) throw new IllegalStateException("IOCP completion worker did not stop");
             }
+            if (accepted.get() != closed.get() || freeSlots.size() != capacity)
+                throw new IllegalStateException("IOCP sessions did not return all slots");
         }
         drained = true;
     }
@@ -322,9 +371,23 @@ final class WinIocpCore {
         }
 
         synchronized boolean complete(MemorySegment error, long operation, int bytes, int status) throws Throwable {
+            return complete(error, operation, bytes, status, false);
+        }
+
+        synchronized boolean completeBatched(MemorySegment error, long operation, int bytes) throws Throwable {
+            return complete(error, operation, bytes, 0, true);
+        }
+
+        private boolean complete(MemorySegment error, long operation, int bytes, int status, boolean readNativeStatus)
+                throws Throwable {
             final boolean write = operation == writeOvl.address();
             if (write ? !writePending : operation != readOvl.address() || !readPending)
                 throw new IllegalStateException("Unexpected overlapped completion for socket " + index);
+            if (readNativeStatus) {
+                // Read OVERLAPPED.Internal while the slot is still pending and under its session monitor.
+                final int ntStatus = (int) (write ? writeOvl : readOvl).get(JAVA_LONG, 0);
+                if (ntStatus != 0) status = (int) api.statusToWinError.invokeExact(ntStatus);
+            }
             if (write) writePending = false;
             else readPending = false;
             try {
@@ -415,6 +478,10 @@ final class WinIocpCore {
     }
 
     public static void main(String[] args) throws Throwable {
+        run(args, false);
+    }
+
+    static void run(String[] args, boolean batchCompletions) throws Throwable {
         final String arch = System.getProperty("os.arch");
         if (!System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows")
                 || !("amd64".equalsIgnoreCase(arch) || "x86_64".equalsIgnoreCase(arch)))
@@ -436,7 +503,7 @@ final class WinIocpCore {
                 if (status != 0) throw nativeError("WSAStartup 2.2", status);
             }
             winsockStarted = true;
-            server = new WinIocpCore(api, memory, capacity, workers);
+            server = new WinIocpCore(api, memory, capacity, workers, batchCompletions);
             try {
                 server.start();
                 System.out.println("READY " + server.localPort);
@@ -473,11 +540,12 @@ final class WinIocpCore {
         private final long winOffset = state.byteOffset(MemoryLayout.PathElement.groupElement("GetLastError"));
 
         final MethodHandle startup, cleanup, socket, bind, getsockname, listen, ioctl, poll, accept, setsockopt,
-                recv, send, closeSocket, iocp, complete, wake, closeHandle;
+                recv, send, closeSocket, iocp, complete, completeEx, statusToWinError, wake, closeHandle;
 
         Native(Arena lifetime) {
             final SymbolLookup ws = SymbolLookup.libraryLookup("Ws2_32.dll", lifetime);
             final SymbolLookup k32 = SymbolLookup.libraryLookup("Kernel32.dll", lifetime);
+            final SymbolLookup nt = SymbolLookup.libraryLookup("ntdll.dll", lifetime);
             startup = link(ws, "WSAStartup", JAVA_INT, JAVA_INT, ADDRESS);
             cleanup = link(ws, "WSACleanup", JAVA_INT);
             socket = captured(ws, "WSASocketW", WSA_ERROR, JAVA_LONG, JAVA_INT, JAVA_INT, JAVA_INT,
@@ -498,6 +566,9 @@ final class WinIocpCore {
             iocp = captured(k32, "CreateIoCompletionPort", WIN_ERROR, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT);
             complete = captured(k32, "GetQueuedCompletionStatus", WIN_ERROR, JAVA_INT,
                     ADDRESS, ADDRESS, ADDRESS, ADDRESS, JAVA_INT);
+            completeEx = captured(k32, "GetQueuedCompletionStatusEx", WIN_ERROR, JAVA_INT,
+                    ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT);
+            statusToWinError = link(nt, "RtlNtStatusToDosError", JAVA_INT, JAVA_INT);
             wake = captured(k32, "PostQueuedCompletionStatus", WIN_ERROR, JAVA_INT,
                     ADDRESS, JAVA_INT, JAVA_LONG, ADDRESS);
             closeHandle = link(k32, "CloseHandle", JAVA_INT, ADDRESS);

@@ -49,7 +49,7 @@ public final class WinIocpEx32Smoke {
     private final MemorySegment flags = arena.allocate(JAVA_INT);
     private final MemorySegment length = arena.allocate(JAVA_INT);
     private final MemorySegment listenerOption = arena.allocate(JAVA_LONG);
-    private final MethodHandle getEx, wsaIoctl;
+    private final MethodHandle wsaIoctl;
     private final Map<Long, Submission> outstanding = new HashMap<>();
     private final ArrayDeque<Completion> ready = new ArrayDeque<>();
     private MemorySegment port;
@@ -61,10 +61,7 @@ public final class WinIocpEx32Smoke {
     private record Completion(long key, long pointer, int bytes, int status) {}
 
     private WinIocpEx32Smoke() {
-        var k32 = SymbolLookup.libraryLookup("Kernel32.dll", arena);
         var winsock = SymbolLookup.libraryLookup("Ws2_32.dll", arena);
-        getEx = captured(k32, "GetQueuedCompletionStatusEx", "GetLastError",
-                ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT);
         wsaIoctl = captured(winsock, "WSAIoctl", "WSAGetLastError",
                 JAVA_LONG, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     }
@@ -311,7 +308,7 @@ public final class WinIocpEx32Smoke {
     }
 
     private int poll(int timeout) throws Throwable {
-        int result = (int) getEx.invokeExact(error, port, entries, BATCH, count, timeout, 0);
+        int result = (int) api.completeEx.invokeExact(error, port, entries, BATCH, count, timeout, 0);
         if (result == 0) {
             int code = api.winError(error);
             check(code == WAIT_TIMEOUT, "GetQueuedCompletionStatusEx failed: " + code);
