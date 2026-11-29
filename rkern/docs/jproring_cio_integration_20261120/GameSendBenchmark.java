@@ -69,6 +69,9 @@ public final class GameSendBenchmark {
         CPacketFilter.getInstance().load();
         var sessions = ConcurrentHashMap.<CUserSocket>newKeySet();
         var rejected = new AtomicInteger();
+        // The same fixture also compiles against earlier source revisions.
+        Class<?> stageProbe = Boolean.getBoolean("rkern.bench.selectorStages")
+                ? Class.forName("l1j.server.server.model.network.core.diagnostic.CSelectorStageProbe") : null;
         boolean observeWorkers = Boolean.getBoolean("rkern.bench.packetWorkerStats");
         var workerCalls = new ConcurrentHashMap<String, long[]>();
         var locals = ThreadLocal.withInitial(() -> {
@@ -134,7 +137,12 @@ public final class GameSendBenchmark {
                             ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed());
                     continue;
                 }
-                if (!command.equals("SAMPLE")) throw new IllegalArgumentException(command);
+                if (stageProbe != null && command.equals("SAMPLE_BEGIN"))
+                    stageProbe.getMethod("begin").invoke(null);
+                else if (stageProbe != null && command.equals("SAMPLE_END"))
+                    stageProbe.getMethod("end").invoke(null);
+                else if (!command.equals("SAMPLE"))
+                    throw new IllegalArgumentException(command);
                 long[] writes = writeSnapshot == null ? new long[3] : (long[]) writeSnapshot.invoke(null);
                 long[] packing = new long[4];
                 if (packingSnapshot != null && Boolean.getBoolean("rkern.network.measureWrites")) {
@@ -163,6 +171,7 @@ public final class GameSendBenchmark {
                 CIOThreadCallback scheduler = CIOThreadCallback.getInstance();
                 scheduler.shutdown();
                 if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) throw new AssertionError("CIO shutdown");
+                if (stageProbe != null) stageProbe.getMethod("printReport", PrintStream.class).invoke(null, System.err);
                 workerCalls.forEach((name, calls) -> System.err.println(
                         "RKern packet worker=" + name + " shardCalls=" + Arrays.toString(calls)));
                 stopFixtureWorkers();

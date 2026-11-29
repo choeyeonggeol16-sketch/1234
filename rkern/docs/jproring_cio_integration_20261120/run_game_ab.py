@@ -143,7 +143,7 @@ def wait_for_end(client_output, server, server_output, writer, started, measure_
 
 
 def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_dequeue=False, shared_iocp=False,
-            packet_worker_mode=None):
+            packet_worker_mode=None, profile_stages=False):
     clients, window, owners, payload, kind = WORK[load]
     active = clients // 5 if load == 'mix5000' else clients
     pace_ms = 40 if load == 'mix5000' else 0
@@ -155,6 +155,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                     f'-Drkern.network.sharedPacketWorkers={str(bool(packet_worker_mode)).lower()}']
     if packet_worker_mode is not None:
         server_flags.append('-Drkern.bench.packetWorkerStats=true')
+    if profile_stages:
+        server_flags.append('-Drkern.bench.selectorStages=true')
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
     if single_dequeue:
@@ -202,10 +204,10 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                             raise RuntimeError(f'expected {clients} live sockets, sampled {sockets}')
                     send(client, '')
                     client_output.expect('MEASURE', args.warmup_ms / 1000 + 10)
-                    send(server, 'SAMPLE')
+                    send(server, 'SAMPLE_BEGIN' if profile_stages else 'SAMPLE')
                     before = list(map(int, server_output.expect('SAMPLE ').split()[1:]))
                     wait_for_end(client_output, server, server_output, resources, started, args.measure_ms, clients)
-                    send(server, 'SAMPLE')
+                    send(server, 'SAMPLE_END' if profile_stages else 'SAMPLE')
                     after = list(map(int, server_output.expect('SAMPLE ').split()[1:]))
                     if resources is not None:
                         sockets, *_ = sample_resources(server, server_output, resources, started, 'end')
@@ -231,8 +233,18 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
             print(server_name, server_output.expect('DRAINED '), flush=True)
             if server.wait(timeout=8) != 0:
                 raise RuntimeError('server shutdown failed')
-            if iocp or packet_worker_mode is not None:
+            if iocp or packet_worker_mode is not None or profile_stages:
                 log = (logs / (server_name + '-server.log')).read_text(errors='replace')
+            if profile_stages:
+                stage_rows = re.findall(r'^SELECTOR_STAGE (\w+) ((?:\d+ ){5}\d+)$', log, re.MULTILINE)
+                expected_stages = {'READ_READY_WAIT', 'PACKET_HANDLER', 'WRITE_ARMED_WAIT'}
+                if len(stage_rows) != len(expected_stages) or {stage for stage, _ in stage_rows} != expected_stages:
+                    raise RuntimeError(f'missing Selector stage timings: {stage_rows}')
+                for stage, fields in stage_rows:
+                    count, *times = map(int, fields.split())
+                    if count == 0 or times != sorted(times):
+                        raise RuntimeError(f'invalid Selector stage timings: {stage} {fields}')
+                    print(server_name, 'SELECTOR_STAGE', stage, fields, flush=True)
             if iocp:
                 api = 'GetQueuedCompletionStatus' if single_dequeue else 'GetQueuedCompletionStatusEx'
                 port_mode = 'shared IOCP' if shared_iocp else 'IOCP'
@@ -300,6 +312,8 @@ def main():
                             help='compare shared Ex32 with fixed or shared game packet workers')
     comparison.add_argument('--compare-shared-iocp-controls', action='store_true',
                             help='compare both shared Ex32 game-worker modes with Selector and fixed GQCS')
+    comparison.add_argument('--compare-selector-stages', action='store_true',
+                            help='run paired Selector trials with stage sampling off and on')
     parser.add_argument('--classes', type=Path, help='reuse a previously compiled full source tree')
     parser.add_argument('--deps', type=Path, default=Path(tempfile.gettempdir()) / 'rkern-game-ab-deps')
     parser.add_argument('--output', type=Path, required=True)
@@ -319,6 +333,8 @@ def main():
     iocp_comparison = args.compare_iocp or args.compare_iocp_api or args.compare_iocp_all or game_worker_comparison
     if iocp_comparison and (os.name != 'nt' or args.baseline_root):
         parser.error('an IOCP comparison requires Windows and a single source revision')
+    if args.compare_selector_stages and args.baseline_root:
+        parser.error('Selector stage sampling compares a single source revision')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     logs = output / 'logs'
@@ -358,6 +374,8 @@ def main():
             targets = {'ffm-iocp-shared': cp, 'ffm-iocp-shared-game': cp}
         if args.compare_shared_iocp_controls:
             targets = {'selector': cp, 'ffm-iocp-gqcs': cp, **targets}
+        if args.compare_selector_stages:
+            targets = {'selector': cp, 'selector-stages': cp}
         if args.baseline_root:
             baseline_root = args.baseline_root.resolve()
             baseline_classes = work / 'baseline'
@@ -388,7 +406,8 @@ def main():
                                           single_dequeue=variant == 'ffm-iocp-gqcs',
                                           shared_iocp=variant.startswith('ffm-iocp-shared'),
                                           packet_worker_mode=(variant == 'ffm-iocp-shared-game')
-                                          if game_worker_comparison else None)
+                                          if game_worker_comparison else None,
+                                          profile_stages=variant == 'selector-stages')
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             failures.append(dict(workload=load, trial=i + 1, mode=mode, variant=variant, error=str(error)))
                             print('FAILED', variant, load, i + 1, mode, error, flush=True)

@@ -24,6 +24,7 @@ import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedPacketFormat;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.diagnostic.CSelectorStageProbe;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.core.session.DominationHybrid;
@@ -2398,7 +2399,7 @@ public final class CUserSocket extends CSocket {
         // Only the current socket READ pump can set this flag. A full buffer
         // owns the SEND burst and its finally always flushes it.
         if (_readPassBurstActive) {
-            callback.execute(decoded, this);
+            executePacketHandler(callback, decoded);
             // With large responses, READ pressure may stop the pass after a
             // single request. Submit its already accepted output immediately;
             // do not make that request wait for the outer frame-loop epilogue.
@@ -2415,7 +2416,7 @@ public final class CUserSocket extends CSocket {
         }
         ++burst.depth;
         try {
-            callback.execute(decoded, this);
+            executePacketHandler(callback, decoded);
             // The ordinary single-frame path exits the scope below. Its
             // finally performs the one mandatory flush, including on throw.
             // Nested dispatch must still flush immediately even while the
@@ -2423,6 +2424,16 @@ public final class CUserSocket extends CSocket {
             if (burst.depth != 1) burst.flush();
         } finally {
             if (--burst.depth == 0) burst.flush();
+        }
+    }
+
+    private void executePacketHandler(UserPacketCallbackMap.PacketFunc callback, Disassemble decoded) {
+        long started = CSelectorStageProbe.ENABLED ? CSelectorStageProbe.startSample() : 0L;
+        try {
+            callback.execute(decoded, this);
+        } finally {
+            if (started != 0L)
+                CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.PACKET_HANDLER, started);
         }
     }
 

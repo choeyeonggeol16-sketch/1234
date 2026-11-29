@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
+import l1j.server.server.model.network.core.diagnostic.CSelectorStageProbe;
 
 /** Bounded TCP transport. Each connection has one logical owner for its entire lifetime. */
 public final class CSelectorTransport implements AutoCloseable {
@@ -294,6 +295,8 @@ public final class CSelectorTransport implements AutoCloseable {
         private volatile boolean closed;
         private boolean linked;
         private int readyOps;
+        private long readReadySample;
+        private long writeArmedSample;
         private long stallDeadline;
         private long scheduledDeadline;
         private int stallIndex = -1;
@@ -425,6 +428,8 @@ public final class CSelectorTransport implements AutoCloseable {
             writeOffset = offset;
             writeCount = count;
             writeCompletion = completion;
+            if (CSelectorStageProbe.ENABLED && nativePeer == null)
+                writeArmedSample = CSelectorStageProbe.startSample();
             if (!writeBlocked) owner.schedule(this);
             return true;
         }
@@ -445,6 +450,10 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private long writeRawReady() throws IOException {
             if (!hasRawWrite()) return 0;
+            if (CSelectorStageProbe.ENABLED && writeArmedSample != 0L) {
+                CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.WRITE_ARMED_WAIT, writeArmedSample);
+                writeArmedSample = 0L;
+            }
             long bytes = singleWrite != null ? channel.write(singleWrite) : channel.write(gather, writeOffset, writeCount);
             if (drainReason != null) {
                 // After the drain starts, the provider owns the remainder of the last request.
@@ -557,8 +566,12 @@ public final class CSelectorTransport implements AutoCloseable {
                     return;
                 }
                 if ((operations & SelectionKey.OP_WRITE) != 0) writeBlocked = false;
-                if (canRead() && (operations & SelectionKey.OP_READ) != 0 && readRawReady() < 0)
-                    beginDrain(CloseReason.REMOTE_EOF);
+                if (canRead() && (operations & SelectionKey.OP_READ) != 0) {
+                    if (CSelectorStageProbe.ENABLED && readTarget != null)
+                        CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.READ_READY_WAIT, readReadySample);
+                    if (readRawReady() < 0) beginDrain(CloseReason.REMOTE_EOF);
+                }
+                if (CSelectorStageProbe.ENABLED) readReadySample = 0L;
                 if (!closed && !writeBlocked && hasRawWrite()) rawFlush();
                 finishTurn();
             } catch (IOException | RuntimeException e) {
@@ -1167,6 +1180,9 @@ public final class CSelectorTransport implements AutoCloseable {
                 acceptReady = true;
             } else if (ready != 0) {
                 Connection connection = (Connection) key.attachment();
+                if (CSelectorStageProbe.ENABLED && (ready & SelectionKey.OP_READ) != 0
+                        && (connection.readyOps & SelectionKey.OP_READ) == 0)
+                    connection.readReadySample = CSelectorStageProbe.startSample();
                 connection.readyOps |= ready;
                 schedule(connection);
             }

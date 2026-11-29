@@ -1,0 +1,86 @@
+package l1j.server.server.model.network.core.diagnostic;
+
+import java.io.PrintStream;
+import java.util.SplittableRandom;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/** Sampled timings for a single benchmark measurement window. */
+public final class CSelectorStageProbe {
+    public enum Stage { READ_READY_WAIT, PACKET_HANDLER, WRITE_ARMED_WAIT }
+
+    public static final boolean ENABLED = Boolean.getBoolean("rkern.bench.selectorStages");
+    private static final int SAMPLE_RATE = 32;
+    private static final int BUCKET_BITS = 5;
+    private static final int BUCKETS = (Long.SIZE - BUCKET_BITS) << BUCKET_BITS;
+    private static final ConcurrentLinkedQueue<ThreadSamples> THREADS = new ConcurrentLinkedQueue<>();
+    private static final ThreadLocal<ThreadSamples> LOCAL = ThreadLocal.withInitial(() -> {
+        ThreadSamples samples = new ThreadSamples();
+        THREADS.add(samples);
+        return samples;
+    });
+    private static volatile boolean measuring;
+
+    private CSelectorStageProbe() {}
+
+    public static void begin() {
+        measuring = true;
+    }
+
+    public static void end() {
+        measuring = false;
+    }
+
+    public static long startSample() {
+        return measuring && LOCAL.get().random.nextInt(SAMPLE_RATE) == 0 ? System.nanoTime() : 0L;
+    }
+
+    public static void finishSample(Stage stage, long started) {
+        if (started == 0L || !measuring) return;
+        long nanos = System.nanoTime() - started;
+        int shift = Math.max(0, Long.SIZE - 1 - Long.numberOfLeadingZeros(nanos) - BUCKET_BITS);
+        int bucket = (shift << BUCKET_BITS) + (int) (nanos >>> shift);
+        ThreadSamples samples = LOCAL.get();
+        int index = stage.ordinal();
+        samples.buckets[index][bucket]++;
+        samples.max[index] = Math.max(nanos, samples.max[index]);
+    }
+
+    /** Read the owner-local histograms after all CIO owners have stopped. */
+    public static void printReport(PrintStream output) {
+        for (Stage stage : Stage.values()) {
+            long[] merged = new long[BUCKETS];
+            long count = 0L;
+            long max = 0L;
+            for (ThreadSamples sample : THREADS) {
+                for (int i = 0; i < BUCKETS; i++) {
+                    long n = sample.buckets[stage.ordinal()][i];
+                    merged[i] += n;
+                    count += n;
+                }
+                max = Math.max(max, sample.max[stage.ordinal()]);
+            }
+            output.printf("SELECTOR_STAGE %s %d %d %d %d %d %d%n", stage, count,
+                    percentile(merged, count, 500, max), percentile(merged, count, 950, max),
+                    percentile(merged, count, 990, max), percentile(merged, count, 999, max), max);
+        }
+    }
+
+    private static long percentile(long[] buckets, long count, int permille, long max) {
+        long rank = (count * permille + 999) / 1000;
+        for (int bucket = 0; bucket < buckets.length; bucket++) {
+            rank -= buckets[bucket];
+            if (rank <= 0) {
+                int shift = Math.max(0, (bucket >>> BUCKET_BITS) - 1);
+                long upper = (((long) bucket - (shift << BUCKET_BITS) + 1) << shift) - 1;
+                return Math.min(upper, max);
+            }
+        }
+        throw new IllegalStateException("Invalid histogram count");
+    }
+
+    private static final class ThreadSamples {
+        final SplittableRandom random = new SplittableRandom();
+        final long[][] buckets = new long[Stage.values().length][BUCKETS];
+        final long[] max = new long[buckets.length];
+    }
+}
