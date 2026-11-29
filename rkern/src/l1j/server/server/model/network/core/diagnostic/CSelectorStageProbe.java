@@ -34,8 +34,8 @@ public final class CSelectorStageProbe {
         return measuring && LOCAL.get().random.nextInt(SAMPLE_RATE) == 0 ? System.nanoTime() : 0L;
     }
 
-    public static void finishSample(Stage stage, long started) {
-        if (started == 0L || !measuring) return;
+    public static boolean finishSample(Stage stage, long started) {
+        if (started == 0L || !measuring) return false;
         long nanos = System.nanoTime() - started;
         int shift = Math.max(0, Long.SIZE - 1 - Long.numberOfLeadingZeros(nanos) - BUCKET_BITS);
         int bucket = (shift << BUCKET_BITS) + (int) (nanos >>> shift);
@@ -43,6 +43,7 @@ public final class CSelectorStageProbe {
         int index = stage.ordinal();
         samples.buckets[index][bucket]++;
         samples.max[index] = Math.max(nanos, samples.max[index]);
+        return true;
     }
 
     /** Read the owner-local histograms after all CIO owners have stopped. */
@@ -63,6 +64,7 @@ public final class CSelectorStageProbe {
                     percentile(merged, count, 500, max), percentile(merged, count, 950, max),
                     percentile(merged, count, 990, max), percentile(merged, count, 999, max), max);
         }
+        if (CSelectorReadWaitAudit.ENABLED) CSelectorReadWaitAudit.printReport(output);
     }
 
     private static long percentile(long[] buckets, long count, int permille, long max) {

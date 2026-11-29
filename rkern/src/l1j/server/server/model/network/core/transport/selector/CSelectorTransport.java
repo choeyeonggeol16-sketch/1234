@@ -24,6 +24,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
+import l1j.server.server.model.network.core.diagnostic.CSelectorReadWaitAudit;
 import l1j.server.server.model.network.core.diagnostic.CSelectorStageProbe;
 
 /** Bounded TCP transport. Each connection has one logical owner for its entire lifetime. */
@@ -296,6 +297,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private boolean linked;
         private int readyOps;
         private long readReadySample;
+        private CSelectorReadWaitAudit.Stamp readWaitStamp;
         private long writeArmedSample;
         private long stallDeadline;
         private long scheduledDeadline;
@@ -567,11 +569,15 @@ public final class CSelectorTransport implements AutoCloseable {
                 }
                 if ((operations & SelectionKey.OP_WRITE) != 0) writeBlocked = false;
                 if (canRead() && (operations & SelectionKey.OP_READ) != 0) {
-                    if (CSelectorStageProbe.ENABLED && readTarget != null)
-                        CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.READ_READY_WAIT, readReadySample);
+                    if (CSelectorStageProbe.ENABLED && readTarget != null) {
+                        if (CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.READ_READY_WAIT, readReadySample)
+                                && readWaitStamp != null)
+                            owner.readWaitAudit.finish(readWaitStamp);
+                    }
                     if (readRawReady() < 0) beginDrain(CloseReason.REMOTE_EOF);
                 }
                 if (CSelectorStageProbe.ENABLED) readReadySample = 0L;
+                if (CSelectorReadWaitAudit.ENABLED) readWaitStamp = null;
                 if (!closed && !writeBlocked && hasRawWrite()) rawFlush();
                 finishTurn();
             } catch (IOException | RuntimeException e) {
@@ -818,6 +824,7 @@ public final class CSelectorTransport implements AutoCloseable {
         private boolean scopedNetworkProgress;
         private final Selector selector;
         private final CIOCP.Port iocp;
+        private final CSelectorReadWaitAudit readWaitAudit;
         private final HashSet<Connection> nativeConnections;
         private final AtomicInteger admitted = new AtomicInteger();
         // Targets are a Connection with a command or a SocketChannel awaiting registration.
@@ -845,6 +852,7 @@ public final class CSelectorTransport implements AutoCloseable {
             if (!hosted) thread = Thread.ofPlatform().name("jproring-selector-" + index).unstarted(this);
             selector = nativeIo == null ? Selector.open() : null;
             iocp = nativeIo == null ? null : nativeIo.openPort(index);
+            readWaitAudit = CSelectorReadWaitAudit.ENABLED && selector != null ? new CSelectorReadWaitAudit(index) : null;
             nativeConnections = iocp == null ? null : new HashSet<>();
         }
 
@@ -1117,6 +1125,15 @@ public final class CSelectorTransport implements AutoCloseable {
         }
 
         private boolean work() throws IOException {
+            if (readWaitAudit != null) readWaitAudit.switchTo(CSelectorReadWaitAudit.Phase.CONTROL);
+            try {
+                return workReadyAndControl();
+            } finally {
+                if (readWaitAudit != null) readWaitAudit.switchTo(CSelectorReadWaitAudit.Phase.OTHER);
+            }
+        }
+
+        private boolean workReadyAndControl() throws IOException {
             boolean networkProgress = false;
             long now = System.nanoTime();
             drainExpired(now);
@@ -1132,6 +1149,7 @@ public final class CSelectorTransport implements AutoCloseable {
             }
             if (iocp != null) networkProgress |= drainNative(false);
             if (first != null) {
+                if (readWaitAudit != null) readWaitAudit.switchTo(CSelectorReadWaitAudit.Phase.READY);
                 long readyDeadline = System.nanoTime() + OWNER_PHASE_NANOS;
                 for (int i = 0; i < READY_BUDGET && !stopping && first != null; i++) {
                     Connection connection = first;
@@ -1164,13 +1182,23 @@ public final class CSelectorTransport implements AutoCloseable {
                 if (waitMillis < 0 || deadlineMillis < waitMillis) waitMillis = deadlineMillis;
             }
             if (iocp != null) iocp.poll(waitMillis < 0 ? 1000 : (int) Math.min(1000, waitMillis));
-            else if (waitMillis < 0) selector.select(collector);
-            else selector.select(collector, waitMillis);
+            else pollSelector(waitMillis);
         }
 
         private void selectNow() throws IOException {
             if (iocp != null) iocp.poll(0);
-            else selector.selectNow(collector);
+            else pollSelector(0);
+        }
+
+        private void pollSelector(long waitMillis) throws IOException {
+            if (readWaitAudit != null) readWaitAudit.switchTo(CSelectorReadWaitAudit.Phase.POLL);
+            try {
+                if (waitMillis == 0) selector.selectNow(collector);
+                else if (waitMillis < 0) selector.select(collector);
+                else selector.select(collector, waitMillis);
+            } finally {
+                if (readWaitAudit != null) readWaitAudit.switchTo(CSelectorReadWaitAudit.Phase.OTHER);
+            }
         }
 
         private void collect(SelectionKey key) {
@@ -1181,8 +1209,11 @@ public final class CSelectorTransport implements AutoCloseable {
             } else if (ready != 0) {
                 Connection connection = (Connection) key.attachment();
                 if (CSelectorStageProbe.ENABLED && (ready & SelectionKey.OP_READ) != 0
-                        && (connection.readyOps & SelectionKey.OP_READ) == 0)
+                        && (connection.readyOps & SelectionKey.OP_READ) == 0) {
                     connection.readReadySample = CSelectorStageProbe.startSample();
+                    if (readWaitAudit != null && connection.readReadySample != 0L)
+                        connection.readWaitStamp = readWaitAudit.start(connection.readReadySample);
+                }
                 connection.readyOps |= ready;
                 schedule(connection);
             }

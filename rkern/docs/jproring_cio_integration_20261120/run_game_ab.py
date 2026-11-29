@@ -157,6 +157,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
         server_flags.append('-Drkern.bench.packetWorkerStats=true')
     if profile_stages:
         server_flags.append('-Drkern.bench.selectorStages=true')
+        if args.audit_selector_waits:
+            server_flags.append('-Drkern.bench.selectorWaitAudit=true')
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
     if single_dequeue:
@@ -245,6 +247,18 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                     if count == 0 or times != sorted(times):
                         raise RuntimeError(f'invalid Selector stage timings: {stage} {fields}')
                     print(server_name, 'SELECTOR_STAGE', stage, fields, flush=True)
+                if args.audit_selector_waits:
+                    waits = [tuple(map(int, row.split())) for row in
+                             re.findall(r'^SELECTOR_READ_WAIT ((?:\d+ ){11}\d+)$', log, re.MULTILINE)]
+                    expected_bands = {(owner, lower) for owner in range(owners)
+                                      for lower in (0, 25_000, 250_000, 5_000_000)}
+                    ready_count = int(dict(stage_rows)['READ_READY_WAIT'].split()[0])
+                    if (len(waits) != len(expected_bands) or {row[:2] for row in waits} != expected_bands
+                            or sum(row[2] for row in waits) != ready_count
+                            or any(row[3] != sum(row[4:8]) or row[2] < row[8] for row in waits)):
+                        raise RuntimeError(f'invalid Selector owner read-wait audit: {waits}')
+                    for row in waits:
+                        print(server_name, 'SELECTOR_READ_WAIT', *row, flush=True)
             if iocp:
                 api = 'GetQueuedCompletionStatus' if single_dequeue else 'GetQueuedCompletionStatusEx'
                 port_mode = 'shared IOCP' if shared_iocp else 'IOCP'
@@ -326,6 +340,8 @@ def main():
     parser.add_argument('--jfr', action='store_true')
     parser.add_argument('--profile-writes', action='store_true')
     parser.add_argument('--sample-resources', action='store_true')
+    parser.add_argument('--audit-selector-waits', action='store_true',
+                        help='attribute sampled read waits to Selector owner phases')
     args = parser.parse_args()
     if min(args.trials, args.trial_start, args.warmup_ms, args.measure_ms) < 1:
         parser.error('counts and intervals must be positive')
@@ -335,6 +351,8 @@ def main():
         parser.error('an IOCP comparison requires Windows and a single source revision')
     if args.compare_selector_stages and args.baseline_root:
         parser.error('Selector stage sampling compares a single source revision')
+    if args.audit_selector_waits and not args.compare_selector_stages:
+        parser.error('--audit-selector-waits requires --compare-selector-stages')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     logs = output / 'logs'
