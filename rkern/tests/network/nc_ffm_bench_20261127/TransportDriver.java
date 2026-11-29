@@ -2,7 +2,6 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -26,8 +25,8 @@ public final class TransportDriver {
         int window = Integer.parseInt(args[5]);
         var server = ProcessHandle.of(Long.parseLong(args[6])).orElse(null);
         if (clients < 1 || warmup < 1 || measure < 1 || payloadBytes != CoreProtocol.PAYLOAD_BYTES
-                || window < 1 || window > 8)
-            throw new IllegalArgumentException("Require fixed 256-byte payload and window 1–8");
+                || window < 1 || window > 32)
+            throw new IllegalArgumentException("Require fixed 256-byte payload and window 1–32");
         // Pace the handshakes independently of warmup and measurement. A small
         // number of concurrent connects fits both servers' accept backlog.
         var connecting = new Semaphore(Math.min(64, clients));
@@ -66,10 +65,10 @@ public final class TransportDriver {
             startTime.set(began);
             start.countDown();
             waitUntil(began + warmup);
-            final long startCpu = cpuNanos(server);
+            final var startCpu = BenchmarkCpu.sample(server);
             System.out.println("MEASURING " + clients);
             waitUntil(began + warmup + measure);
-            final long endCpu = cpuNanos(server);
+            final var endCpu = BenchmarkCpu.sample(server);
 
             var replies = new Samples();
             int measuredClients = 0;
@@ -82,18 +81,16 @@ public final class TransportDriver {
             if (replies.size == 0)
                 throw new IOException("No completed echo samples in the measurement interval");
             double rate = replies.size * 1e9 / measure;
-            String cpuNsPerOperation = startCpu < 0 || endCpu < startCpu ? "NA"
-                    : String.format(Locale.ROOT, "%.3f", (endCpu - startCpu) / (double) replies.size);
+            long serverNanos = BenchmarkCpu.serverNanos(startCpu, endCpu);
+            String cpuNsPerOperation = serverNanos < 0 ? "NA"
+                    : String.format(Locale.ROOT, "%.3f", serverNanos / (double) replies.size);
             System.out.printf(Locale.ROOT, "RESULT %d %d %.3f %.3f %s %s%n",
                     replies.size, measuredClients, rate, rate / clients, replies.quantiles(), cpuNsPerOperation);
+            BenchmarkCpu.report(startCpu, endCpu);
         } finally {
             start.countDown();
             workers.shutdownNow();
         }
-    }
-
-    private static long cpuNanos(ProcessHandle server) {
-        return server == null ? -1L : server.info().totalCpuDuration().map(Duration::toNanos).orElse(-1L);
     }
 
     private static void waitUntil(long deadline) throws InterruptedException {

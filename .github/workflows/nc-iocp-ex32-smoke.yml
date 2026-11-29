@@ -1,4 +1,4 @@
-name: Windows IOCP Ex32 validation and comparison
+name: Windows IOCP Ex32 throughput and CPU comparison
 on:
   push:
     branches:
@@ -16,6 +16,10 @@ jobs:
       matrix:
         include:
           - case: correctness
+          - case: saturation-window8
+            window: 8
+          - case: saturation-window32
+            window: 32
           - case: single-16k
             rate: 16000
             driver: PacedDriver
@@ -25,6 +29,7 @@ jobs:
     env:
       JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
       PYTHONUNBUFFERED: '1'
+      RKERN_SELECTOR_REVISION: ead7a586ed6c9b3bf439529ee6b7fd1b9b545479
     defaults:
       run:
         shell: pwsh
@@ -37,7 +42,7 @@ jobs:
       - name: Check out the current RKern Selector revision
         uses: actions/checkout@v5
         with:
-          ref: ead7a586ed6c9b3bf439529ee6b7fd1b9b545479
+          ref: ${{ env.RKERN_SELECTOR_REVISION }}
           path: current-selector
           persist-credentials: false
           sparse-checkout: /rkern/src/l1j/server/server/model/network/core/transport/selector/CSelectorTransport.java
@@ -55,7 +60,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force classes | Out-Null
           $selector = '../../../../current-selector/rkern/src/l1j/server/server/model/network/core/transport/selector/CSelectorTransport.java'
-          $fixtures = @('CoreProtocol.java', 'CoreFrameCheck.java', 'SelectorCore.java', 'PacedDriver.java', 'BatchedPacedDriver.java', 'WinIocpCore.java', 'WinIocpEx32Core.java', 'WinIocpEx32Smoke.java')
+          $fixtures = @('CoreProtocol.java', 'CoreFrameCheck.java', 'SelectorCore.java', 'BenchmarkCpu.java', 'TransportDriver.java', 'PacedDriver.java', 'BatchedPacedDriver.java', 'WinIocpCore.java', 'WinIocpEx32Core.java', 'WinIocpEx32Smoke.java')
           javac --release 21 --enable-preview -d classes $selector @fixtures
           exit $LASTEXITCODE
       - name: Check native ABI usage, framing, reconnect and multiworker shutdown
@@ -67,14 +72,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python check_ex32.py
           exit $LASTEXITCODE
-      - name: Expand loopback port range and run a paired 5,000-client comparison
+      - name: Expand the transient runner loopback port range
         if: matrix.case != 'correctness'
         run: |
           netsh interface ipv4 set dynamicport tcp start=12000 num=53000
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python fixed_load.py --output ex32-results --clients 5000 --rate ${{ matrix.rate }} --driver ${{ matrix.driver }} --backends SelectorCore WinIocpCore WinIocpEx32Core
           exit $LASTEXITCODE
-      - name: Upload latency samples and per-worker logs
+      - name: Measure saturation throughput and process CPU
+        if: matrix.window
+        run: |
+          python run_bench.py --output ex32-results --connections 5000 --window ${{ matrix.window }} --require-cpu --backends SelectorCore WinIocpCore WinIocpEx32Core
+          exit $LASTEXITCODE
+      - name: Measure process CPU at the same offered load
+        if: matrix.rate
+        run: |
+          python fixed_load.py --output ex32-results --clients 5000 --rate ${{ matrix.rate }} --driver ${{ matrix.driver }} --cpu --backends SelectorCore WinIocpCore WinIocpEx32Core
+          exit $LASTEXITCODE
+      - name: Upload throughput, CPU and per-worker logs
         if: always() && matrix.case != 'correctness'
         uses: actions/upload-artifact@v4
         with:

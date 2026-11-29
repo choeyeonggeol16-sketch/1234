@@ -8,6 +8,7 @@ import java.nio.channels.SocketChannel;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 /** Fixed, open-loop round-robin offers on persistent TCP peers. */
 public final class PacedDriver {
@@ -72,6 +73,7 @@ public final class PacedDriver {
     private final Peer[] peers;
     private final int rate, batchSize, warmupCount, scheduledCount, warmupBatches, scheduledBatches;
     private final long warmupNanos, measureNanos;
+    private final ProcessHandle measuredServer;
     private final long[] plannedLatency, roundTrip, sendLag;
     private final byte[] singleReply = new byte[CoreProtocol.FRAME_BYTES];
     private final ByteBuffer unexpected = ByteBuffer.allocate(1);
@@ -80,12 +82,14 @@ public final class PacedDriver {
     private int pending, waiting, peakPending, peakWaiting;
     private int pendingAtEnd = -1, unscheduledAtEnd;
     private long began, measureStart, measureEnd, finishedAt;
+    private BenchmarkCpu.Sample startCpu, endCpu;
 
-    private PacedDriver(int clients, int warmupMs, int measureMs, int rate, int batchSize) {
+    private PacedDriver(int clients, int warmupMs, int measureMs, int rate, int batchSize, ProcessHandle measuredServer) {
         if (clients < 1 || warmupMs < 1 || measureMs < 1 || rate < 1 || batchSize < 1 || WINDOW % batchSize != 0)
             throw new IllegalArgumentException("positive clients, times and rate with compatible batch size required");
         this.rate = rate;
         this.batchSize = batchSize;
+        this.measuredServer = measuredServer;
         peers = new Peer[clients];
         warmupNanos = TimeUnit.MILLISECONDS.toNanos(warmupMs);
         measureNanos = TimeUnit.MILLISECONDS.toNanos(measureMs);
@@ -238,7 +242,10 @@ public final class PacedDriver {
         long pollAt = began;
         while (offered < total || pending != 0) {
             long now = System.nanoTime();
+            if (measuredServer != null && startCpu == null && now >= measureStart)
+                startCpu = BenchmarkCpu.sample(measuredServer);
             if (now >= measureEnd && pendingAtEnd < 0) {
+                if (measuredServer != null) endCpu = BenchmarkCpu.sample(measuredServer);
                 pendingAtEnd = pending;
                 unscheduledAtEnd = Math.max(0, scheduledCount - Math.max(0, offered - warmupBatches) * batchSize);
             }
@@ -271,6 +278,12 @@ public final class PacedDriver {
             }
         }
         finishedAt = System.nanoTime();
+        if (measuredServer != null && endCpu == null) {
+            long remaining;
+            while ((remaining = measureEnd - System.nanoTime()) > 0)
+                LockSupport.parkNanos(remaining);
+            endCpu = BenchmarkCpu.sample(measuredServer);
+        }
     }
 
     private static double p99Us(long[] values, int count) {
@@ -296,6 +309,7 @@ public final class PacedDriver {
                 scheduledCount, measuredClients, timelyRate, p99Us(plannedLatency, samples), p99Us(roundTrip, samples),
                 p99Us(sendLag, samples), samples, completedInWindow, drops, peakPending, peakWaiting,
                 Math.max(0, pendingAtEnd), unscheduledAtEnd, drainNanos / 1e6, drainedRate);
+        if (measuredServer != null) BenchmarkCpu.report(startCpu, endCpu);
     }
 
     private void run(InetSocketAddress address) throws IOException {
@@ -315,10 +329,11 @@ public final class PacedDriver {
     }
 
     static void runMode(String[] args, int batchSize) throws IOException {
-        if (args.length != 5)
-            throw new IllegalArgumentException("Usage: <port> <clients> <warmupMs> <measureMs> <aggregateRate>");
+        if (args.length != 5 && args.length != 6)
+            throw new IllegalArgumentException("Usage: <port> <clients> <warmupMs> <measureMs> <aggregateRate> [serverPid]");
         var address = new InetSocketAddress("127.0.0.1", Integer.parseInt(args[0]));
+        var server = args.length == 6 ? ProcessHandle.of(Long.parseLong(args[5])).orElseThrow() : null;
         new PacedDriver(Integer.parseInt(args[1]), Integer.parseInt(args[2]),
-                Integer.parseInt(args[3]), Integer.parseInt(args[4]), batchSize).run(address);
+                Integer.parseInt(args[3]), Integer.parseInt(args[4]), batchSize, server).run(address);
     }
 }
