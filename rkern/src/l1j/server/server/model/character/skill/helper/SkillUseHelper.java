@@ -13,7 +13,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 
@@ -472,7 +472,7 @@ public final class SkillUseHelper {
 			}
 		}
 
-		L1WorldTraps.getInstance().onDetection(pc);
+		CWorldTrapDB.getInstance().OnDetected(pc);
 	}
 	public static void detection(L1PcInstance pc, boolean detectAll) {
 		if (pc == null) return;

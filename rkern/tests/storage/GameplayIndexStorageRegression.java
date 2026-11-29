@@ -11,7 +11,6 @@ import java.util.concurrent.TimeUnit;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CharacterTable;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.datatables.SpamTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.cs.packet.CS_Craft;
 import l1j.server.server.storage.CacheD;
@@ -93,7 +92,6 @@ public final class GameplayIndexStorageRegression {
         var pc = new L1PcInstance();
         pc.setId(1);
         pc.setName("Invoker");
-        var lists = SpamTable.getInstance().getExcludeTable(1);
         var handle = CS_Craft.class.getDeclaredMethod("handleExclude", L1PcInstance.class, int.class, int.class, String.class);
         handle.setAccessible(true);
         handle.invoke(null, pc, 1, 0, "iNVOKER");
@@ -104,16 +102,23 @@ public final class GameplayIndexStorageRegression {
                 + "FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture blocked write'");
         handle.invoke(null, pc, 1, 0, "rENAMED");
         awaitDbFailure("fixture blocked write");
-        check(!lists.contains(0, "Renamed") && number(db, "SELECT COUNT(*) FROM character_exclude") == 0,
+        check(!pc.IsInBlockList(L1ExcludingList.CHAT, 2, "rEnAmEd") && number(db, "SELECT COUNT(*) FROM character_exclude") == 0,
                 "pending block is not published");
         sql(db, "DROP TRIGGER reject_block");
         awaitOwner(1);
-        check(lists.contains(0, "Renamed") && number(db, "SELECT exclude_id FROM character_exclude") == 2,
+        check(pc.IsInBlockList(L1ExcludingList.CHAT, 2, "rEnAmEd") && number(db, "SELECT exclude_id FROM character_exclude") == 2,
                 "canonical block after commit");
-        handle.invoke(null, pc, 1, 0, "renamed");
+        sql(db, "UPDATE characters SET char_name='SecondRename' WHERE objid=2");
+        CharacterTable.getInstance().loadAllCharName();
+        check(pc.IsInBlockList(L1ExcludingList.CHAT, 2, "SecondRename")
+                && !pc.IsInBlockList(L1ExcludingList.LETTER, 2, "SecondRename"), "stable block ID and categories");
+        check("SecondRename".equals(pc.getBlockList().getExcludeList(L1ExcludingList.CHAT)[0]),
+                "list packet uses the renamed character's canonical name");
+        handle.invoke(null, pc, 1, 0, "sEcOnDrEnAmE");
         awaitOwner(1);
-        check(!lists.contains(0, "Renamed") && number(db, "SELECT COUNT(*) FROM character_exclude") == 0,
-                "case-insensitive toggle deletes the same row");
+        check(!pc.IsInBlockList(L1ExcludingList.CHAT, 2, "SecondRename")
+                && number(db, "SELECT COUNT(*) FROM character_exclude") == 0,
+                "renamed character can be unblocked by its current name");
     }
 
     private static void verifyBlessings(Connection db) throws Exception {

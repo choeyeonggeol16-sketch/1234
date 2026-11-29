@@ -5,8 +5,10 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.character.fishing.CFishingController;
+
 import static l1j.server.server.model.item.function.FishingUseRules.*;
-import static l1j.server.server.model.item.function.FishingRodSession.doStartFishing;
+import static l1j.server.server.model.character.fishing.CFishingDB.hasCharge;
 
 final class FishingIslandRodUse {
     private FishingIslandRodUse() {}
@@ -15,7 +17,7 @@ final class FishingIslandRodUse {
     public static void clickItem(L1PcInstance pc, int itemId, int fishX, int fishY, L1ItemInstance item, int itemObjectId) {
         if (pc == null || item == null) return;
 
-        if (!preCheckCommon(pc)) return;
+        if (!CFishingController.CheckFishingCondition(pc)) return;
 
         if (pc.getMapId() != MAP_TALKING_ISLAND) {
             SC_ServerMessage.send(pc, 1138);
@@ -36,7 +38,7 @@ final class FishingIslandRodUse {
             return;
         }
 
-        if (requiresCharge(itemId) && safeCharge(item) <= 0) return;
+        if (!hasCharge(item)) return;
 
         if (!checkInventory(pc)) return;
 
@@ -46,6 +48,6 @@ final class FishingIslandRodUse {
             return;
         }
 
-        doStartFishing(pc, fishX, fishY, itemObjectId);
+        CFishingController.getInstance().StartFishing(pc, fishX, fishY, itemObjectId);
     }
 }

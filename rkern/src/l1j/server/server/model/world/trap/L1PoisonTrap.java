@@ -8,23 +8,23 @@ import l1j.server.server.model.character.effect.poison.DamagePoison;
 import l1j.server.server.model.character.effect.poison.ParalysisPoison;
 import l1j.server.server.model.character.effect.poison.SilencePoison;
 
-public class L1PoisonTrap extends L1Trap {
+public class L1PoisonTrap extends CTrap {
 	private final String _type;
 	private final int _delay;
 	private final int _time;
 	private final int _damage;
 
-	public L1PoisonTrap(TrapStorage storage) {
-		super(storage);
+	public L1PoisonTrap(CWorldTrapInfo info) {
+		super(info);
 
-		_type = storage.getString("poisonType");
-		_delay = storage.getInt("poisonDelay");
-		_time = storage.getInt("poisonTime");
-		_damage = storage.getInt("poisonDamage");
+		_type = info.poisonType();
+		_delay = info.poisonDelay();
+		_time = info.poisonTime();
+		_damage = info.poisonDamage();
 	}
 
 	@Override
-	public void onTrod(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
 		sendEffect(trapObj);
 
 		if (_type.equals("d")) {

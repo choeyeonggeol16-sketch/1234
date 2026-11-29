@@ -39,7 +39,7 @@ kind_start=controller.index("    private static final int EXEC_PRIVATE_STORE")
 action_kind=controller[kind_start:controller.index("\n",kind_start)]
 action_entries="\n".join(extract(controller, name) for name in (
     "public boolean StartPrivateStore(", "public boolean ClosePrivateStore(",
-    "private boolean submitPrivateStore(", "void OnPrivateStoreOpened("))
+    "private boolean submitPrivateStore(", "void OnPrivateStoreOpened(", "private void stopActions("))
 action_dispatch=controller[controller.index("        case EXEC_PRIVATE_STORE: {"):
                            controller.index("        case EXEC_TIMER:", controller.index("        case EXEC_PRIVATE_STORE: {"))]
 movement_policy=controller[controller.index("        final L1PcInstance pc = actor;",
@@ -265,9 +265,12 @@ public class PrivateStoreTest {
             pc.sprite=10;
         }
     }
-    static class FishingTimeController {
-        static FishingTimeController getInstance(){return new FishingTimeController();}
-        void removeMember(L1PcInstance pc){}
+    static class CFishingController {
+        static CFishingController getInstance(){return new CFishingController();}
+        void CancelFishing(L1PcInstance pc,int notice,boolean forceIcon){
+            pc.setFishing(false);
+            if(notice!=0)SC_ServerMessage.send(pc,notice);
+        }
     }
     static class SC_ServerMessage {static void send(L1PcInstance pc,int id,String... s){pc.notices++;}}
     static class SC_SystemMessage {static void send(L1PcInstance pc,String s){pc.notices++;}}

@@ -62,7 +62,7 @@ import l1j.server.server.utils.Dice;
  *  1590:파프리온
  */
 
-public class L1PetRaceTrap extends L1Trap {
+public class L1PetRaceTrap extends CTrap {
 	private final Dice _dice;
 	private final int _base;
 	private final int _diceCount;
@@ -96,20 +96,20 @@ public class L1PetRaceTrap extends L1Trap {
 		return false;
 	}
 	
-	public L1PetRaceTrap(TrapStorage storage) {
-		super(storage);
+	public L1PetRaceTrap(CWorldTrapInfo info) {
+		super(info);
 
-		_dice = new Dice(storage.getInt("dice"));
-		_base = storage.getInt("base");
-		_diceCount = storage.getInt("diceCount");
-		_type = storage.getString("poisonType");
-		_delay = storage.getInt("poisonDelay");
-		_time = storage.getInt("poisonTime");
-		_damage = storage.getInt("poisonDamage");
+		_dice = new Dice(info.dice());
+		_base = info.base();
+		_diceCount = info.diceCount();
+		_type = info.poisonType();
+		_delay = info.poisonDelay();
+		_time = info.poisonTime();
+		_damage = info.poisonDamage();
 	}
 
 	@Override
-	public void onTrod(L1PcInstance c, L1Object trapObj) {
+	public void Activate(L1PcInstance c, L1Object trapObj) {
 		sendEffect(trapObj);
 
 		if(_type.equals("a")){

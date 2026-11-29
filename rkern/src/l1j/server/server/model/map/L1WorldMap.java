@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import l1j.server.MapReader;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 
 public class L1WorldMap {
 	private static final class Holder {
@@ -97,7 +97,7 @@ public class L1WorldMap {
             retireOccupancy(expected);
             zoneIds.remove(id);
         }
-        L1WorldTraps.retireTerrain(expected);
+        CWorldTrapDB.retireTerrain(expected);
         return true;
     }
 
@@ -126,7 +126,7 @@ public class L1WorldMap {
             previous = _maps.put(id, map);
             if (previous != map) retireOccupancy(previous);
         }
-        if (previous != null && previous != map) L1WorldTraps.retireTerrain(previous);
+        if (previous != null && previous != map) CWorldTrapDB.retireTerrain(previous);
     }
 
     public void removeMap(int mapId) {
@@ -136,7 +136,7 @@ public class L1WorldMap {
             previous = _maps.remove(mapId);
             retireOccupancy(previous);
         }
-        if (previous != null) L1WorldTraps.retireTerrain(previous);
+        if (previous != null) CWorldTrapDB.retireTerrain(previous);
     }
 
     private static void retireOccupancy(L1Map map) {

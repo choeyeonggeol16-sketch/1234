@@ -24,18 +24,18 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 
-public abstract class L1Trap {
+public abstract class CTrap {
 	protected final int _id;
 	protected final int _gfxId;
 	protected final boolean _isDetectionable;
 
-	public L1Trap(TrapStorage storage) {
-		_id = storage.getInt("id");
-		_gfxId = storage.getInt("gfxId");
-		_isDetectionable = storage.getBoolean("isDetectionable");
+	public CTrap(CWorldTrapInfo info) {
+		_id = info.id();
+		_gfxId = info.gfxId();
+		_isDetectionable = info.detectable();
 	}
 
-	public L1Trap(int id, int gfxId, boolean detectionable) {
+	public CTrap(int id, int gfxId, boolean detectionable) {
 		_id = id;
 		_gfxId = gfxId;
 		_isDetectionable = detectionable;
@@ -66,25 +66,12 @@ public abstract class L1Trap {
 						(int) (effect >> 16) & 0xffff, (int) effect & 0xffff));
 	}
 
-	public abstract void onTrod(L1PcInstance trodFrom, L1Object trapObj);
+	public abstract void Activate(L1PcInstance trodFrom, L1Object trapObj);
 
-	public void onDetection(L1PcInstance caster, L1Object trapObj) {
+	public void OnDetected(L1PcInstance caster, L1Object trapObj) {
 		if (_isDetectionable) {
 			sendEffect(trapObj);
 		}
 	}
 
-	public static L1Trap newNull() {
-		return new L1NullTrap();
-	}
-}
-
-class L1NullTrap extends L1Trap {
-	public L1NullTrap() {
-		super(0, 0, false);
-	}
-
-	@Override
-	public void onTrod(L1PcInstance trodFrom, L1Object trapObj) {
-	}
 }

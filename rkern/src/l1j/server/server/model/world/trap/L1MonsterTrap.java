@@ -32,18 +32,18 @@ import l1j.server.server.model.map.L1Map;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.types.Point;
 
-public class L1MonsterTrap extends L1Trap {
+public class L1MonsterTrap extends CTrap {
 
 	private final int _npcId;
 	private final int _count;
 
 	private L1Npc _npcTemp = null; 
 
-	public L1MonsterTrap(TrapStorage storage) {
-		super(storage);
+	public L1MonsterTrap(CWorldTrapInfo info) {
+		super(info);
 
-		_npcId = storage.getInt("monsterNpcId");
-		_count = storage.getInt("monsterCount");
+		_npcId = info.monsterNpcId();
+		_count = info.monsterCount();
 	}
 
 	private void addListIfPassable(List<Point> list, L1Map map, Point pt) {
@@ -87,7 +87,7 @@ public class L1MonsterTrap extends L1Trap {
 	}
 
 	@Override
-	public void onTrod(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
 		sendEffect(trapObj);
 
 		List<Point> points = getSpawnablePoints(trapObj.getLocation(), 5);

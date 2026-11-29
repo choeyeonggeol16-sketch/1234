@@ -18,27 +18,25 @@
  */
 package l1j.server.server.model.world.trap;
 
-import l1j.server.server.model.L1Location;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.Instance.L1PcInstance;
 
-public class L1TeleportTrap extends L1Trap {
-	private final L1Location _loc;
+public class L1TeleportTrap extends CTrap {
+	private final int x, y, mapId;
 
-	public L1TeleportTrap(TrapStorage storage) {
-		super(storage);
+	public L1TeleportTrap(CWorldTrapInfo info) {
+		super(info);
 
-		int x = storage.getInt("teleportX");
-		int y = storage.getInt("teleportY");
-		int mapId = storage.getInt("teleportMapId");
-		_loc = new L1Location(x, y, mapId);
+		x = info.teleportX();
+		y = info.teleportY();
+		mapId = info.teleportMapId();
 	}
 
 	@Override
-	public void onTrod(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
 		sendEffect(trapObj);
 
-		trodFrom.TeleportToLocation(_loc.getX(), _loc.getY(), _loc.getMapId(), 5, 169, true, false);
+		trodFrom.TeleportToLocation(x, y, mapId, 5, 169, true, false);
 	}
 
 }

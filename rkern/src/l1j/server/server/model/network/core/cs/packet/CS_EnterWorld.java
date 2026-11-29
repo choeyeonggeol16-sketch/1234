@@ -25,7 +25,6 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.datatables.SpamTable;
 import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
 import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
 import l1j.server.server.model.DungeonRandom;
@@ -170,7 +169,7 @@ public final class CS_EnterWorld {
         int[] skills;
         int[] acquiredSkills;
         List<BuffInfo> buffs;
-        List<ExcludeRow> excludes;
+        List<L1ExcludingList.Entry> excludes;
         boolean unreadMail;
         int[] slotItems;
         int[] passiveIds;
@@ -185,15 +184,6 @@ public final class CS_EnterWorld {
         ArrayList<BookmarkSlot> templateOrbBookmarks;
         SC_CharacterConfig.Snapshot characterConfig;
         boolean blocked;
-    }
-
-    private static final class ExcludeRow {
-        final int type;
-        final String name;
-        ExcludeRow(int type, String name) {
-            this.type = type;
-            this.name = name;
-        }
     }
 
     public static void doEnterWorld(String charName, CUserSocket client) {
@@ -721,7 +711,7 @@ public final class CS_EnterWorld {
     private static void postEnterProcess(L1PcInstance pc, CUserSocket client, EnterData data) {
     	
         if (data.excludes != null)
-            applyExcludeList(SpamTable.getInstance().getExcludeTable(pc.getId()), data.excludes);
+            if (data.excludes != null) data.excludes.forEach(pc::AddBlockList);
 
         serchSummon(pc);
         CCastleSiegeManager.getInstance().viewNowCastleWarState(pc);
@@ -1197,26 +1187,19 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	}
 
 
-    private static List<ExcludeRow> readExcludeList(Connection con, int charId) throws SQLException {
-        final ArrayList<ExcludeRow> rows = new ArrayList<>();
+    private static List<L1ExcludingList.Entry> readExcludeList(Connection con, int charId) throws SQLException {
+        final ArrayList<L1ExcludingList.Entry> rows = new ArrayList<>();
         try (PreparedStatement pstm = con.prepareStatement(
-                     "SELECT type, exclude_name FROM character_exclude WHERE char_id = ?")) {
+                     "SELECT type, exclude_id, exclude_name FROM character_exclude WHERE char_id = ?")) {
             pstm.setInt(1, charId);
             try (ResultSet rs = pstm.executeQuery()) {
-                while (rs.next()) rows.add(new ExcludeRow(rs.getInt("type"), rs.getString("exclude_name")));
+                while (rs.next()) rows.add(new L1ExcludingList.Entry(rs.getInt("type"),
+                        rs.getInt("exclude_id"), rs.getString("exclude_name")));
             }
         }
         return rows;
     }
 
-    private static void applyExcludeList(L1ExcludingList exList, List<ExcludeRow> rows) {
-        if (exList == null || rows == null) return;
-        synchronized (exList) {
-            exList.clearNameLists();
-            for (ExcludeRow row : rows)
-                if (!exList.contains(row.type, row.name)) exList.add(row.type, row.name);
-        }
-    }
     private static int[] readLateralSnapshot(int characterId) throws SQLException {
         final int[] values = new int[3];
         try (Connection con = DatabaseFactory.getInstance().getConnection();

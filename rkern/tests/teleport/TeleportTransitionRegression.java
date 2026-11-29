@@ -42,8 +42,10 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.L1ExcludingList;
 import l1j.server.server.model.Instance.L1BoardInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -51,6 +53,9 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.character.post.PostUtil;
+import l1j.server.server.model.character.companion.basic.huntingground.CompanionHuntingGround;
+import l1j.server.server.model.character.fishing.CFishingDB;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
 import l1j.server.server.model.character.companion.basic.category.CompanionCategoryInfo;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
@@ -80,11 +85,14 @@ import l1j.server.server.model.network.core.cs.packet.CS_BoardWrite;
 import l1j.server.server.model.network.core.cs.packet.CS_Door;
 import l1j.server.server.model.network.core.cs.packet.CS_ItemUse;
 import l1j.server.server.model.network.core.cs.packet.CS_Mail;
+import l1j.server.server.model.network.core.cs.packet.CS_Throw;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.storage.CacheD;
@@ -110,8 +118,9 @@ public final class TeleportTransitionRegression {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1 || args.length > 2
-                || (args.length == 2 && !List.of("door-post", "community", "community-restart", "community-deep").contains(args[1])))
-            throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL and optional door-post, community, community-restart or community-deep mode");
+                || (args.length == 2 && !List.of("door-post", "community", "community-restart", "community-deep", "trap-fishing-block").contains(args[1])))
+            throw new IllegalArgumentException("Expected isolated Net.sql JDBC URL and optional door-post, community, community-restart community-deep or trap-fishing-block mode");
+        Config.TIME_ZONE = "Asia/Seoul";
         Config.CACHE_MAP_FILES = true;
         Config.PC_RECOGNIZE_RANGE = 20;
         Config.MAX_ONLINE_USERS = 16;
@@ -180,6 +189,9 @@ public final class TeleportTransitionRegression {
                 chestRace(pc, old, home);
                 postCases(pc, old, next, oldViewer, clan);
                 postRaces(server, pc, old, next, oldViewer, home);
+            } else if (mode.equals("trap-fishing-block")) {
+                trapReloadCases(pc);
+                fishingCases(pc);
             } else if (mode.equals("community")) {
                 communityCases(server, pc, old, next, player, newViewer, home);
             } else if (mode.equals("community-restart")) {
@@ -203,6 +215,7 @@ public final class TeleportTransitionRegression {
             population.assertDrained(server);
         } finally {
             CEventManager.getInstance().Stop();
+            if (mode.equals("trap-fishing-block")) CWorldWork.stopAccepting();
             world.removeClan(clan);
             npcs.shutdown();
             CSessionLifecycle.stopAccepting();
@@ -211,12 +224,242 @@ public final class TeleportTransitionRegression {
             check(cio.awaitTermination(5, TimeUnit.SECONDS) && drained && cache.shutdown(5_000), "runtime shutdown");
         }
         System.out.println(switch (mode) {
+            case "trap-fishing-block" -> "PASS stock trap reload, rollback, same-generation cooldown, fishing casts and receipt replay";
             case "door-post" -> "PASS door reload, collision, timers and key receipt; mail wire, cache, limits and atomic receipts";
             case "community" -> "PASS community storage, permissions, wire, admission and session lifecycle";
             case "community-restart" -> "PASS community article number persists across server restart";
             case "community-deep" -> "PASS community encrypted requests, wire edges, DB failures, special views, AppCenter and reconnect";
             default -> "PASS teleport wire order, old/new viewers, same/cross-map occupancy, buff, followers and refusal";
         });
+    }
+
+    private void trapReloadCases(L1PcInstance pc) throws Exception {
+        var worldMap = L1WorldMap.getInstance();
+        try (var con = db.getConnection(); var statement = con.createStatement();
+                var rows = statement.executeQuery("SELECT mapid,startX,endX,startY,endY FROM mapids WHERE mapid IN "
+                        + "(SELECT mapId FROM spawnlist_trap) OR mapid IN "
+                        + "(SELECT teleportMapId FROM trap WHERE type='L1TeleportTrap')")) {
+            while (rows.next()) {
+                final int mapId = rows.getInt(1), x = rows.getInt(2), y = rows.getInt(4);
+                byte[][] tiles = new byte[rows.getInt(3) - x + 1][rows.getInt(5) - y + 1];
+                for (byte[] row : tiles) Arrays.fill(row, (byte) 3);
+                worldMap.addMap(new L1V1Map(mapId, tiles, x, y,
+                        false, true, true, true, true, true, true, true, true, true, true, false));
+            }
+        }
+        execute("INSERT INTO spawnlist_trap(id,trapId,mapId,locX,locY,count,span) VALUES(900000,1,4,"
+                + X + "," + Y + ",1,60000)");
+        try {
+            check(CWorldTrapDB.Reload(), "all stock trap definitions and placements plus fixture load");
+            final var traps = CWorldTrapDB.getInstance();
+            final var trap = world.getClusterGrid().findArmedTrapAt(pc.getMap(), X, Y);
+            check(trap != null && trap.isEnable(), "fixture trap on the player's tile");
+            on(pc, () -> {
+                pc.setMaxHp(100);
+                pc.setCurrentHp(100);
+                traps.onPlayerMoved(pc);
+            });
+            final int hp = pc.getCurrentHp();
+            check(!trap.isEnable() && hp < 100, "existing damage effect applied once");
+            on(pc, () -> traps.onPlayerMoved(pc));
+            check(pc.getCurrentHp() == hp, "cooldown blocks immediate duplicate effect");
+            check(CWorldTrapDB.Reload() && CWorldTrapDB.getInstance() == traps && !trap.isEnable(),
+                    "unchanged SQL preserves trap identity and its cooldown");
+
+            execute("UPDATE trap SET type='UnknownFixtureTrap' WHERE id=1");
+            check(!CWorldTrapDB.Reload() && CWorldTrapDB.getInstance() == traps && !trap.isEnable(),
+                    "invalid definition preserves old generation");
+            execute("UPDATE trap SET type='L1DamageTrap' WHERE id=1");
+            execute("UPDATE spawnlist_trap SET trapId=999999 WHERE id=900000");
+            check(!CWorldTrapDB.Reload() && CWorldTrapDB.getInstance() == traps, "orphan placement rejects entire reload");
+            execute("UPDATE spawnlist_trap SET trapId=1 WHERE id=900000");
+            execute("RENAME TABLE spawnlist_trap TO fixture_trap_spawns");
+            try {
+                check(!CWorldTrapDB.Reload() && CWorldTrapDB.getInstance() == traps, "SQL error keeps old traps");
+            } finally { execute("RENAME TABLE fixture_trap_spawns TO spawnlist_trap"); }
+
+            execute("UPDATE spawnlist_trap SET locX=" + (X + 4) + " WHERE id=900000");
+            check(CWorldTrapDB.Reload() && CWorldTrapDB.getInstance() != traps && !trap.isPublishedIn(pc.getMap()),
+                    "valid replacement retires the old generation");
+            check(world.getClusterGrid().findArmedTrapAt(pc.getMap(), X + 4, Y) != null, "new tile is armed");
+        } finally {
+            execute("UPDATE trap SET type='L1DamageTrap' WHERE id=1");
+            execute("DELETE FROM spawnlist_trap WHERE id=900000");
+            check(CWorldTrapDB.Reload(), "remove the test placement");
+        }
+    }
+
+    private void fishingCases(L1PcInstance pc) throws Exception {
+        final int fx = 32750, fy = 32810;
+        byte[][] tiles = new byte[40][40];
+        for (byte[] row : tiles) Arrays.fill(row, (byte) 3);
+        tiles[20][20] = 28;
+        final var pond = new L1V1Map(5490, tiles, fx - 20, fy - 20,
+                false, true, true, true, true, true, true, true, true, true, true, false);
+        L1WorldMap.getInstance().addMap(pond);
+        Config.ALT_FISHEVENT = false;
+        Config.FISH_TIME1 = 0;
+        Config.FISH_TIME2 = 10;
+        Config.FISH_COMS = false;
+        Config.FISH_EXP1 = 500;
+        Config.RATE_XP = 1;
+        Config.RATE_WEIGHT_LIMIT = 1;
+        Config.LIMITLEVEL = 99;
+        Config.LV56_EXP = 1;
+        ExpTable.expPenaltyReLoad();
+        l1j.server.server.GameServerSetting.getInstance().set_maxLevel(99);
+        check(CFishingDB.ReloadExperience(), "stock fishing experience definitions");
+        CompanionHuntingGround.do_load();
+        final int fishingLevel = 56;
+        final int baseExp = ExpTable.getExpByLevel(fishingLevel);
+        final int expectedExp = baseExp + (int) (Config.FISH_EXP1 * ExpTable.getPenaltyRate(fishingLevel));
+        execute("INSERT INTO characters(account_name,objid,char_name,Clanname,notes,ReturnStat,level,Exp) VALUES ('"
+                + pc.getAccountName() + "'," + pc.getId() + ",'" + pc.getName() + "','','',0," + fishingLevel + "," + baseExp
+                + ") ON DUPLICATE KEY UPDATE level=" + fishingLevel + ",Exp=" + baseExp);
+        on(pc, () -> {
+            pc.setLevel(fishingLevel);
+            pc.setExp(baseExp);
+        });
+        final int rodObject = 91_220_701, unlimitedObject = 91_220_702;
+        execute("DELETE FROM character_items WHERE char_id=" + pc.getId());
+        final var rod = storeItem(pc, 600229, rodObject, 1);
+        final var unlimited = storeItem(pc, 4200293, unlimitedObject, 1);
+        rod.setChargeCount(1);
+        unlimited.setChargeCount(0);
+        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(rod, pc.getId()));
+        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(unlimited, pc.getId()));
+        loadReceiptItem(pc, rod);
+        loadReceiptItem(pc, unlimited);
+
+        on(pc, () -> {
+            check(pc.TeleportImmediately(fx - 2, fy, pond.getId()), "reach fishing pond");
+            cast(pc, rodObject, fx, fy);
+            check(!pc.isFishing() && pc._fishingRod == null, "zero duration is rejected");
+            cast(pc, unlimitedObject, fx, fy);
+            check(pc.isFishing(), "unlimited rod accepts zero charge through item dispatch");
+            long oldGeneration = pc.getFishingGeneration();
+            long oldDeadline = pc.getFishingTime();
+            CS_Throw.handle(pc.getNetConnection());
+            check(!pc.isFishing() && !pc.isFishingReady() && pc._fishingRod == null && pc.getFishingTime() == 0,
+                    "throw stop cleans rod, timer and ready state");
+            cast(pc, unlimitedObject, fx, fy);
+            pc.setFishingTime(oldDeadline);
+            check(pc.isFishing() && pc.getFishingGeneration() != oldGeneration,
+                    "same rod and deadline have distinct generations after rapid restart");
+            pc.offFishing();
+        });
+
+        final int baitObject = 91_220_703;
+        loadReceiptItem(pc, storeItem(pc, 41295, baitObject, 2));
+        final int[][] rods = {{41293, 240}, {41294, 80}, {41305, 80}, {41306, 80},
+                {9991, 80}, {87058, 90}, {87059, 90}, {4100293, 10}};
+        for (int i = rods.length - 1; i >= 0; i--) {
+            int itemId = rods[i][0], objectId = 91_220_710 + i, seconds = rods[i][1];
+            var fixtureRod = storeItem(pc, itemId, objectId, 1);
+            fixtureRod.setChargeCount(itemId == 41293 ? 0 : 1);
+            loadReceiptItem(pc, fixtureRod);
+            on(pc, () -> {
+                cast(pc, objectId, fx, fy);
+                long remaining = pc.getFishingTime() - CFishingController.nowMillis();
+                check(pc.isFishing() && pc._fishingRod == fixtureRod
+                        && remaining <= seconds * 1000L && remaining > seconds * 1000L - 1000,
+                        "configured cast time for rod " + itemId + ", active=" + pc.isFishing()
+                                + ", remaining=" + remaining + ", charge=" + fixtureRod.getChargeCount()
+                                + ", owns=" + (pc.getInventory().GetByServerID(objectId) == fixtureRod)
+                                + ", checks=" + CFishingController.CheckFishingCondition(pc)
+                                + ", busy=" + pc.isItemTransferBusy() + ", teleport=" + pc.get_teleport()
+                                + ", weight=" + pc.getInventory().getWeight100() + ", map=" + pc.getMapId());
+                if (itemId == 41293) {
+                    pc.setFishingTime(CFishingController.nowMillis() - 2000);
+                    CFishingController.getInstance().TimerExpired(pc, CFishingController.nowMillis());
+                }
+                pc.offFishing();
+            });
+        }
+        drainReceipts(pc);
+        check(queryCount("SELECT count FROM character_items WHERE id=" + baitObject) == 1,
+                "normal rod consumes exactly one bait in its receipt");
+
+        Config.FISH_TIME1 = 1;
+        final String fishCount = "SELECT COALESCE(SUM(count),0) FROM character_items WHERE char_id=" + pc.getId()
+                + " AND item_id IN (41296,41297,41298)";
+        final String charge = "SELECT charge_count FROM character_items WHERE id=" + rodObject;
+        final int fishBefore = queryCount(fishCount);
+        final var committed = new CountDownLatch(1);
+        final var letReplay = new CountDownLatch(1);
+        db.dropNextReceiptAck.set(true);
+        db.afterReceiptCommit.set(() -> {
+            committed.countDown();
+            try { check(letReplay.await(5, TimeUnit.SECONDS), "release fishing acknowledgement"); }
+            catch (InterruptedException failure) { throw new AssertionError(failure); }
+        });
+        try {
+            on(pc, () -> {
+                cast(pc, rodObject, fx, fy);
+                check(pc.isFishing() && pc._fishingRod == rod, "normal item cast registers the owner timer");
+            });
+            check(committed.await(7, TimeUnit.SECONDS), "fishing timer committed baitless charged reward");
+            on(pc, () -> CS_Throw.handle(pc.getNetConnection()));
+        } finally { letReplay.countDown(); }
+        drainReceipts(pc);
+        check(db.droppedReceiptAcks.get() == 1 && queryCount(charge) == 0 && queryCount(fishCount) == fishBefore + 1,
+                "stop during ACK loss keeps one durable catch and one charge debit");
+        check(!pc.isFishing() && pc._fishingRod == null, "receipt replay cannot restart a stopped cast");
+        check(CacheD.getInstance().flushAll(5_000), "character experience save drained after receipt replay");
+        final int storedExp = queryCount("SELECT Exp FROM characters WHERE objid=" + pc.getId());
+        check(pc.getExp() == expectedExp && storedExp == expectedExp,
+                "one durable growth experience credit after ACK loss: before=" + baseExp
+                        + ", live=" + pc.getExp() + ", stored=" + storedExp);
+        on(pc, () -> {
+            cast(pc, rodObject, fx, fy);
+            check(!pc.isFishing(), "spent charge rod cannot start");
+        });
+
+        Config.FISH_TIME2 = 1;
+        on(pc, () -> cast(pc, unlimitedObject, fx, fy));
+        await(() -> {
+            try { return queryCount(fishCount) >= fishBefore + 2; }
+            catch (SQLException failure) { throw new AssertionError(failure); }
+        }, "unlimited rod pays through the same receipt");
+        on(pc, pc::offFishing);
+        drainReceipts(pc);
+        check(queryCount("SELECT COUNT(*) FROM character_items WHERE id=" + unlimitedObject + " AND charge_count=0") == 1,
+                "unlimited zero charge rod is never exchanged");
+
+        final int exchangeObject = 91_220_730;
+        var exchange = storeItem(pc, 600229, exchangeObject, 1);
+        exchange.setChargeCount(1);
+        MySqlCharactersItemStorage.storeSnapshot(MySqlCharactersItemStorage.ItemSnapshot.capture(exchange, pc.getId()));
+        loadReceiptItem(pc, exchange);
+        final String replacementCount = "SELECT COUNT(*) FROM character_items WHERE char_id=" + pc.getId() + " AND item_id=41293";
+        final int replacements = queryCount(replacementCount);
+        Config.FISH_EXP1 = 0;
+        on(pc, () -> {
+            cast(pc, exchangeObject, fx, fy);
+            check(pc.isFishing(), "charged growth rod is ready for exchange test");
+            pc.setFishingTime(CFishingController.nowMillis() - 2000);
+            CFishingController.getInstance().TimerExpired(pc, CFishingController.nowMillis());
+        });
+        drainReceipts(pc);
+        on(pc, () -> {
+            check(pc.isFishing() && exchange.getChargeCount() == 0, "last charge gives a catch before exchange");
+            pc.setFishingTime(CFishingController.nowMillis() - 2000);
+            CFishingController.getInstance().TimerExpired(pc, CFishingController.nowMillis());
+        });
+        drainReceipts(pc);
+        check(!pc.isFishing() && queryCount("SELECT COUNT(*) FROM character_items WHERE id=" + exchangeObject) == 0
+                && queryCount(replacementCount) == replacements + 1, "spent rod is replaced exactly once");
+
+        on(pc, () -> {
+            cast(pc, unlimitedObject, fx, fy);
+            check(pc.isFishing(), "unlimited rod can cast again after exchange");
+            check(pc.TeleportImmediately(X, Y, HOME) && !pc.isFishing() && pc._fishingRod == null,
+                    "map transition cancels the cast before it can pay out");
+        });
+    }
+
+    private static void cast(L1PcInstance pc, int objectId, int x, int y) {
+        CS_ItemUse.handle(pc.getNetConnection(), objectId, (y << 16) | x, 0, 0, null, 0);
     }
 
     private void communityCases(CIOServer server, L1PcInstance writer, L1PcInstance second, L1PcInstance remote,
@@ -1013,6 +1256,13 @@ public final class TeleportTransitionRegression {
         wire.close();
         await(() -> target.isLogoutComplete() && world.findObject(target.getId()) == null, "mail recipient goes offline");
         target.dispose();
+        execute("INSERT INTO character_exclude(char_id,type,exclude_id,exclude_name) VALUES (" + target.getId()
+                + ",1,0,'" + sender.getName().toUpperCase(java.util.Locale.ROOT) + "')");
+        on(sender, () -> sendMail(sender, target.getName(), "blocked while offline"));
+        drainReceipts(sender);
+        check(queryCount(balance) == chargesBeforeFailure && queryCount(inbox) == 29,
+                "case-folded legacy letter block works offline without charging a fee");
+        execute("UPDATE character_exclude SET type=0 WHERE char_id=" + target.getId());
         on(sender, () -> sendMail(sender, target.getName(), "while offline"));
         drainReceipts(sender);
         check(queryCount(balance) == chargesBeforeFailure - 50 && queryCount(inbox) == 30,
@@ -1023,6 +1273,7 @@ public final class TeleportTransitionRegression {
             on(current, () -> CS_Mail.handle(current.getNetConnection(), 0, 0, 0, null, null, null));
             rejoined.expect(mailCount(0, 30), "new session sees mail delivered offline");
         }
+        execute("DELETE FROM character_exclude WHERE char_id=" + target.getId());
         System.out.println("PASS mail capacity races, save limit, SQL rollback, burst cache and offline delivery/reconnect");
     }
 
@@ -1099,19 +1350,28 @@ public final class TeleportTransitionRegression {
         wire.expect(mailType(50), "delete receipt wire");
         wire.expect(mailCount(2, 0), "saved folder sees delete");
 
+        var letterBlock = new L1ExcludingList.Entry(L1ExcludingList.LETTER, sender.getId(), sender.getName());
+        on(target, () -> target.AddBlockList(letterBlock));
+        on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 32, 1, 0, target.getName(), "Blocked", "Body"));
+        drainReceipts(sender);
+        check(queryCount(balance) == 1950 && queryCount(inbox) == 0,
+                "online letter block rejects private mail before the receipt");
+        on(target, () -> target.DeleteBlockList(target.getBlockList(), letterBlock));
+
         execute("INSERT INTO character_exclude(char_id,type,exclude_id,exclude_name) VALUES (" + other.getId()
-                + ",0," + sender.getId() + ",'" + sender.getName() + "')");
+                + ",1," + sender.getId() + ",'" + sender.getName() + "')");
         on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 33, 1, 0, clan.getClanName(), "Clan", "Body"));
         drainReceipts(sender);
         check(queryCount(balance) == 1950 && queryCount(inbox) == 0,
-                "persisted block rolls back the clan batch and fee");
-        execute("DELETE FROM character_exclude WHERE char_id=" + other.getId());
+                "persisted letter block rolls back the clan batch and fee");
+        execute("UPDATE character_exclude SET type=0 WHERE char_id=" + other.getId());
         on(sender, () -> CS_Mail.handle(sender.getNetConnection(), 33, 1, 0, clan.getClanName(), "Clan", "Body"));
         drainReceipts(sender);
         wire.expect(mailType(81), "clan mail notification");
         check(queryCount(balance) == 950 && queryCount(inbox + " AND template_id=1") == 1
                 && queryCount("SELECT COUNT(*) FROM letter WHERE template_id=1 AND receiver='" + other.getName() + "'") == 1,
-                "one fee delivers to all eligible clan members");
+                "chat block permits clan mail and one fee delivers to all eligible members");
+        execute("DELETE FROM character_exclude WHERE char_id=" + other.getId());
         execute("INSERT INTO letter(item_object_id,code,sender,receiver,date,template_id,subject,content,isCheck) "
                 + "SELECT 91220300+seq,1,'Fixture'," + targetName
                 + ",CURRENT_TIMESTAMP,0,REPEAT('문',200),REPEAT('편',2000),0 FROM seq_1_to_40");

@@ -14,7 +14,7 @@ import gnu.trove.procedure.TLongProcedure;
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TrapInstance;
+import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.broadcast.CTLMFilter;
@@ -871,7 +871,7 @@ public final class LocalWorldMap {
     }
 
     /** Trap movement needs one tile and one stable priority, without an AOI result allocation. */
-    public L1TrapInstance findArmedTrapAt(L1Map map, int x, int y) {
+    public CWorldTrap findArmedTrapAt(L1Map map, int x, int y) {
         if (map == null || !isSanePosition(map.getId(), x, y)) return null;
         final long key = packedKey(map.getId(), toCell(x), toCell(y));
         final long position = packPosition(map.getId(), x, y);
@@ -880,9 +880,9 @@ public final class LocalWorldMap {
         try {
             final CellBucket cell = stripe.cells.get(key);
             if (cell == null) return null;
-            L1TrapInstance first = null;
+            CWorldTrap first = null;
             for (int i = 0; i < cell._objectCount; i++) {
-                if (cell._objects[i] instanceof L1TrapInstance trap && trap.isTriggerable()
+                if (cell._objects[i] instanceof CWorldTrap trap && trap.isTriggerable()
                         && trap.isEnable() && publishedTerrain(trap) == map && publishedPosition(trap) == position
                         && (first == null || Integer.compareUnsigned(trap.getId(), first.getId()) < 0)) {
                     first = trap;

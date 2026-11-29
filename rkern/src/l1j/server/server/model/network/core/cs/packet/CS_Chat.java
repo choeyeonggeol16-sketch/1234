@@ -3,9 +3,9 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.Config;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
-import l1j.server.server.datatables.SpamTable;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1ExcludingList;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -98,7 +98,7 @@ public final class CS_Chat {
         final SC_NewChat.ChatData cp = SC_NewChat.prepare(sender, 4, 12, chatText, "");
         final SC_NewChat.ChatData cp2 = SC_NewChat.prepare(sender, 4, 3, chatText, "");
         final String senderName = sender.getName();
-        final SpamTable spam = SpamTable.getInstance();
+
         final var firstWriter = SC_NewChat.nativeWriter(cp);
         final var secondWriter = SC_NewChat.nativeWriter(cp2);
         // A frame too large for the L1 16-bit wire length was not deliverable
@@ -112,7 +112,7 @@ public final class CS_Chat {
             for (L1PcInstance listener : CWorld.getInstance().getAllPlayers()) {
                 if (listener == null) continue;
 
-                if (!spam.excludesChat(listener.getId(), senderName)) {
+                if (!listener.IsInBlockList(L1ExcludingList.CHAT, sender.getId(), senderName)) {
                     // Keep the original recipient-major FIFO order: first 12, then 3.
                     CSharedBroadcast.sendRecipientBestEffort(first, listener);
                     CSharedBroadcast.sendRecipientBestEffort(second, listener);

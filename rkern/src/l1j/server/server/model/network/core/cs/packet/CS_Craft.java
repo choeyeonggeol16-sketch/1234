@@ -17,7 +17,6 @@ import l1j.server.server.datatables.CFriendsDb;
 import l1j.server.server.datatables.CharacterTable;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
-import l1j.server.server.datatables.SpamTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CFriends;
@@ -26,6 +25,7 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.rank.L1ClanRanking;
 import l1j.server.server.model.rank.L1ClanRanking.RankData;
 import l1j.server.server.model.L1ExcludingList;
+import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.inventory.CUserInventory;
@@ -375,64 +375,69 @@ public final class CS_Craft {
 		SC_CHAR_STAT.sendCreate(client, client, ctx);
 	}
 
-	private static void handleExclude(L1PcInstance pc, int type, int subType, String charName) {
-		if (pc == null) {
-			return;
-		}
+    private static void handleExclude(L1PcInstance pc, int type, int subType, String charName) {
+        if (pc == null) return;
+        if (type == 0) {
+            final L1ExcludingList list = pc.getBlockList();
+            for (int category = L1ExcludingList.CHAT; category <= L1ExcludingList.LETTER; category++) {
+                SC_PacketBox.send(pc, SC_PacketBox.SHOW_LIST_EXCLUDE,
+                        list == null ? null : list.getExcludeList(category), category);
+            }
+            return;
+        }
+        if ((subType != L1ExcludingList.CHAT && subType != L1ExcludingList.LETTER)
+                || charName == null || charName.isEmpty()) return;
+        if (charName.equalsIgnoreCase(pc.getName())) {
+            SC_SystemMessage.send(pc, "자기 자신은 차단할 수 없습니다.");
+            return;
+        }
 
-		final L1ExcludingList exList = SpamTable.getInstance().getExcludeTable(pc.getId());
-
-		if (type == 0) {
-			SC_PacketBox.send(pc, SC_PacketBox.SHOW_LIST_EXCLUDE, exList.getExcludeList(0), 0);
-			SC_PacketBox.send(pc, SC_PacketBox.SHOW_LIST_EXCLUDE, exList.getExcludeList(1), 1);
-			return;
-		}
-
-		if (charName == null || charName.isEmpty()) {
-			return;
-		}
-
-		if (charName.equalsIgnoreCase(pc.getName())) {
-			SC_SystemMessage.send(pc, "자기 자신은 차단할 수 없습니다.");
-			return;
-		}
-
-		if (subType != 0 && subType != 1) return;
-		synchronized (exList) {
-			final String existing = exList.matchingName(subType, charName);
-			final L1CharName target = existing == null
-					? CharacterTable.getInstance().getUniqueCharNameIgnoringCase(charName) : null;
-			if (existing == null && (target == null || target.getId() == pc.getId())) return;
-			if (!exList.beginChange()) return;
-			final int stamp = pc.getSessionStamp(), ownerId = pc.getId();
-			final var socket = new java.lang.ref.WeakReference<>(pc.getNetConnection());
-			try {
-				CacheD.getInstance().submitDbJobRetryOrdered(ownerId, () -> {
-					writeExclude(ownerId, subType, existing, target);
-					synchronized (exList) {
-						if (existing != null) exList.remove(subType, existing);
-						else exList.add(subType, target.getName());
-						exList.finishChange();
-					}
-					final CUserSocket session = socket.get();
-					if (session == null) return;
-					try {
-						l1j.server.server.model.network.thread.CIOThreadCallback.getInstance().completeSession(session, () -> {
-							final L1PcInstance recipient = session.getActiveChar();
-							if (recipient == null || recipient.getId() != ownerId || recipient.getSessionStamp() != stamp) return;
-							SC_PacketBox.send(recipient, existing == null ? SC_PacketBox.ADD_EXCLUDE : SC_PacketBox.REM_EXCLUDE,
-									subType, existing == null ? target.getName() : existing);
-						});
-					} catch (RuntimeException failure) {
-						_log.log(java.util.logging.Level.FINE, "Exclude notification unavailable", failure);
-					}
-				});
-			} catch (RuntimeException refused) {
-				exList.finishChange();
-				_log.log(java.util.logging.Level.WARNING, "Character exclude save not admitted", refused);
-			}
-		}
-	}
+        final CharacterTable names = CharacterTable.getInstance();
+        final L1CharName exact = names.getCharName(charName);
+        final L1CharName target = exact == null ? names.getUniqueCharNameIgnoringCase(charName) : exact;
+        if (target == null && pc.getBlockList() == null) return;
+        final L1ExcludingList list = pc.blockListForUpdate();
+        synchronized (list) {
+            final var existing = list.find(subType, target == null ? 0 : target.getId(), charName);
+            if (existing == null && (target == null || target.getId() == pc.getId()
+                    || list.size(subType) >= L1ExcludingList.WIRE_LIMIT)) return;
+            if (!list.beginChange()) return;
+            final boolean add = existing == null;
+            final var entry = add ? new L1ExcludingList.Entry(subType, target.getId(), target.getName()) : existing;
+            final int stamp = pc.getSessionStamp(), ownerId = pc.getId();
+            final var actor = new java.lang.ref.WeakReference<>(pc);
+            final var socket = new java.lang.ref.WeakReference<>(pc.getNetConnection());
+            try {
+                CacheD.getInstance().submitDbJobRetryOrdered(ownerId, PostUtil.mailboxOrderKey(pc.getName()), () -> {
+                    writeExclude(ownerId, entry, add);
+                    synchronized (list) {
+                        final L1PcInstance owner = actor.get();
+                        if (owner != null) {
+                            if (add) owner.AddBlockList(list, entry);
+                            else owner.DeleteBlockList(list, entry);
+                        }
+                        list.finishChange();
+                    }
+                    final CUserSocket session = socket.get();
+                    if (session == null) return;
+                    try {
+                        l1j.server.server.model.network.thread.CIOThreadCallback.getInstance().completeSession(session, () -> {
+                            final L1PcInstance recipient = session.getActiveChar();
+                            if (recipient == null || recipient.getId() != ownerId
+                                    || recipient.getSessionStamp() != stamp || recipient.getBlockList() != list) return;
+                            SC_PacketBox.send(recipient, add ? SC_PacketBox.ADD_EXCLUDE : SC_PacketBox.REM_EXCLUDE,
+                                    subType, entry.displayName());
+                        });
+                    } catch (RuntimeException failure) {
+                        _log.log(java.util.logging.Level.FINE, "Exclude notification unavailable", failure);
+                    }
+                });
+            } catch (RuntimeException refused) {
+                list.finishChange();
+                _log.log(java.util.logging.Level.WARNING, "Character exclude save not admitted", refused);
+            }
+        }
+    }
 
 	private static void handleChat(L1PcInstance pc, CUserSocket client, int chatType, String message, String targetName) {
 		try {
@@ -488,7 +493,7 @@ public final class CS_Craft {
 			return;
 		}
 
-		if (SpamTable.getInstance().excludesChat(whisperTo.getId(), whisperFrom.getName())) {
+		if (whisperTo.IsInBlockList(L1ExcludingList.CHAT, whisperFrom.getId(), whisperFrom.getName())) {
 			SC_ServerMessage.send(whisperFrom, 117, whisperTo.getName());
 			return;
 		}
@@ -556,7 +561,7 @@ public final class CS_Craft {
 			final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(sChatPacket);
 			try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 			        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				if (!SpamTable.getInstance().excludesChat(pc.getId(), pc.getName())) {
+				if (!pc.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
 					CSharedBroadcast.sendRecipientBestEffort(chatShared, pc);
 				}
 
@@ -575,7 +580,7 @@ public final class CS_Craft {
 						}
 					}
 
-					if (!SpamTable.getInstance().excludesChat(listener.getId(), pc.getName())) {
+					if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
 						CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 					}
 				}
@@ -610,7 +615,7 @@ public final class CS_Craft {
 					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 						for (L1PcInstance listener : clan.getOnlineClanMember()) {
-							if (!SpamTable.getInstance().excludesChat(listener.getId(), pc.getName())) {
+							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
 								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 							}
 						}
@@ -630,7 +635,7 @@ public final class CS_Craft {
 				try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 				        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 					for (L1PcInstance listener : party.getList()) {
-						if (!SpamTable.getInstance().excludesChat(listener.getId(), pc.getName())) {
+						if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
 							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 						}
 					}
@@ -657,7 +662,7 @@ public final class CS_Craft {
 					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 						for (L1PcInstance listener : clan.getOnlineClanMember()) {
 							final int listenerRank = listener.getClanRank();
-							if (!SpamTable.getInstance().excludesChat(listener.getId(), pc.getName()) && (listenerRank == L1Clan.군주 || listenerRank == L1Clan.수호)) {
+							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName()) && (listenerRank == L1Clan.군주 || listenerRank == L1Clan.수호)) {
 								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 							}
 						}
@@ -677,7 +682,7 @@ public final class CS_Craft {
 				try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 				        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 					for (L1PcInstance listener : party.getMembers()) {
-						if (!SpamTable.getInstance().excludesChat(listener.getId(), pc.getName())) {
+						if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
 							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 						}
 					}
@@ -697,7 +702,7 @@ public final class CS_Craft {
 					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 						for (L1PcInstance listener : clan.getOnlineClanMember()) {
-							if (!SpamTable.getInstance().excludesChat(listener.getId(), pc.getName())) {
+							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
 								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 							}
 						}
@@ -816,11 +821,11 @@ public final class CS_Craft {
 			final CSharedBroadcast.NativeWireWriter chatWire = (chatType == 3 || chatType == 12)
 			        ? SC_NewChat.nativeWriter(SC_NewChat.prepare(pc, 4, chatType, text, "")) : null;
 			if (chatWire != null) {
-				final SpamTable spam = SpamTable.getInstance();
+
 				final String senderName = pc.getName();
 				try (var chatShared = new CAsyncSendConstBuffer(chatWire, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 					for (L1PcInstance listener : CWorld.getInstance().getAllPlayers()) {
-						if (listener == null || spam.excludesChat(listener.getId(), senderName)) continue;
+						if (listener == null || listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), senderName)) continue;
 						if (chatType == 12 ? listener.isShowTradeChat() : listener.isShowWorldChat())
 							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 					}
@@ -850,23 +855,20 @@ public final class CS_Craft {
 		}
 	}
 
-    private static void writeExclude(int ownerId, int type, String existing, L1CharName target) {
-        String sql = existing == null
+    private static void writeExclude(int ownerId, L1ExcludingList.Entry entry, boolean add) {
+        String sql = add
                 ? "INSERT INTO character_exclude (char_id,type,exclude_id,exclude_name) VALUES (?,?,?,?) "
                         + "ON DUPLICATE KEY UPDATE exclude_name=VALUES(exclude_name)"
-                : "DELETE FROM character_exclude WHERE char_id=? AND type=? AND BINARY exclude_name=?";
+                : "DELETE FROM character_exclude WHERE char_id=? AND type=? AND exclude_id=?";
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, ownerId);
-            ps.setInt(2, type);
-            if (existing == null) {
-                ps.setInt(3, target.getId());
-                ps.setString(4, target.getName());
-            } else ps.setString(3, existing);
+            ps.setInt(2, entry.type());
+            ps.setInt(3, entry.id());
+            if (add) ps.setString(4, entry.name());
             ps.executeUpdate();
         } catch (SQLException failure) {
             throw new IllegalStateException("Character exclude save failed: " + ownerId, failure);
         }
     }
-
 }

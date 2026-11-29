@@ -92,7 +92,7 @@ import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.character.combat.statistics.KdaLoadManager;
 import l1j.server.server.model.character.companion.CompanionLoader;
 import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
-import l1j.server.server.model.character.experience.fishing.FishingExpInfo;
+import l1j.server.server.model.character.fishing.CFishingDB;
 import l1j.server.server.model.character.scheduler.CInventoryExpiry;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.item.L1TreasureBox;
@@ -115,7 +115,7 @@ import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.rank.loader.RankLoadManager;
 import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
-import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeLoadManager;
 import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
@@ -172,7 +172,7 @@ public class GameServer {
 		L1WorldMap.getInstance();
 		CSpriteTimingTable.getInstance().load();
 
-		FishingExpInfo.do_load();
+		CFishingDB.ReloadExperience();
 		GameUtils.load();
 		
 		CraftProbability.getInstance();
@@ -229,7 +229,7 @@ public class GameServer {
 		ShopTable.getInstance();
 		NPCTalkDataTable.getInstance();
 		CWorld.getInstance();
-		L1WorldTraps.getInstance();
+		CWorldTrapDB.getInstance();
 		Dungeon.getInstance();
 		NpcSpawnTable.getInstance();
 		IpTable.getInstance();

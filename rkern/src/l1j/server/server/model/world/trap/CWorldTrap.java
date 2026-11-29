@@ -16,7 +16,7 @@
  *
  * http://www.gnu.org/copyleft/gpl.html
  */
-package l1j.server.server.model.Instance;
+package l1j.server.server.model.world.trap;
 
 import java.util.Collections;
 import java.util.Set;
@@ -28,30 +28,29 @@ import l1j.server.server.model.L1Object;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.world.trap.L1Trap;
+import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_Trap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.types.Point;
 
-public class L1TrapInstance extends L1Object {
+public class CWorldTrap extends L1Object {
 	/**
 	 * 
 	 */
 	private static final long serialVersionUID = 1L;
-	private final L1Trap _trap;
+	private final CTrap _trap;
 	private final Point _baseLoc = new Point();
 	private final Point _rndPt = new Point();
 	private final int _span;
 	private volatile boolean _isEnable = true;
 	private final String _nameForView;
-	private final boolean _base;
 
 	// A persistent trap must not retain a disconnected character or its inventory.
 	private final Set<L1PcInstance> _knownPlayers =
 			Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
 
-	public L1TrapInstance(int id, L1Trap trap, L1Location loc, Point rndPt,
+	public CWorldTrap(int id, CTrap trap, L1Location loc, Point rndPt,
 			int span) {
 		setId(id);
 		_trap = trap;
@@ -60,19 +59,17 @@ public class L1TrapInstance extends L1Object {
 		_rndPt.set(rndPt);
 		_span = span;
 		_nameForView = "trap";
-		_base = false;
 
 		long tile = randomTile();
 		if (tile != -1L) getLocation().set((int) (tile >>> 32), (int) tile);
 	}
 
-	public L1TrapInstance(int id, L1Location loc) {
+	public CWorldTrap(int id, L1Location loc) {
 		setId(id);
-		_trap = L1Trap.newNull();
+		_trap = null;
 		getLocation().set(loc);
 		_span = 0;
 		_nameForView = "trap base";
-		_base = true;
 	}
 
 	private long randomTile() {
@@ -125,23 +122,23 @@ public class L1TrapInstance extends L1Object {
 	}
 
 	public boolean isTriggerable() {
-		return !_base;
+		return _trap != null;
 	}
 
 	public boolean isDetectionable() {
-		return _trap.isDetectionable();
+		return _trap != null && _trap.isDetectionable();
 	}
 
 	public int getSpan() {
 		return _span;
 	}
 
-	public void onTrod(L1PcInstance trodFrom) {
-		_trap.onTrod(trodFrom, this);
+	void Activate(L1PcInstance trodFrom) {
+		_trap.Activate(trodFrom, this);
 	}
 
-	public void onDetection(L1PcInstance caster) {
-		_trap.onDetection(caster, this);
+	void OnDetected(L1PcInstance caster) {
+		_trap.OnDetected(caster, this);
 	}
 
 	@Override

@@ -5,7 +5,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.Controller.FishingTimeController;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -70,8 +70,8 @@ public final class CCharacterTeleport {
             pc.getCreatureController().Disappear();
             pc.ApplyTeleportClanBuff(pc.getMapId());
             if (immediateEffect) {
-                if (pc.isFishing() || FishingTimeController.getInstance().isMember(pc))
-                    FishingTimeController.getInstance().endFishing(pc);
+                if (pc.isFishing())
+                    CFishingController.getInstance().EndFishing(pc);
                 long sound = SC_SkillSound.pack(pc.getId(), 169);
                 SC_SkillSound.sendPacked(pc, sound);
                 try (var shared = new CAsyncSendConstBuffer(SC_SkillSound.nativeWriter(pc.getId(), 169),
@@ -166,11 +166,8 @@ public final class CCharacterTeleport {
         if (pc.isReserveGhost()) pc.endGhost();
 
         // 낚시 종료 처리
-        if (pc.isFishing() || pc.getMapId() == 5490) {
-            pc.setFishing(false);
-            FishingTimeController.getInstance().removeMember(pc);
-            SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
-        }
+        if (pc.isFishing()) CFishingController.getInstance().CancelFishing(pc, 0, false);
+        else if (pc.getMapId() == 5490) SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
 
         updateRulerIcon(pc);
     }

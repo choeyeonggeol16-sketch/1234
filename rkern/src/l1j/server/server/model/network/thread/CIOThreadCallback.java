@@ -18,7 +18,7 @@ import l1j.server.Config;
 import l1j.server.server.Account;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.storage.CCharacterSaveService;
-import l1j.server.server.Controller.FishingTimeController;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.Instance.L1ClanJoinInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.L1Object;
@@ -941,7 +941,7 @@ public final class CIOThreadCallback {
 		}
 
 		final long delayMs =
-				FishingTimeController.nextDelayMs(pc, System.currentTimeMillis());
+				CFishingController.nextDelayMs(pc, CFishingController.nowMillis());
 
 		if (delayMs <= 0L) {
 			return null;
@@ -951,7 +951,7 @@ public final class CIOThreadCallback {
 		final FishingTask task =
 				new FishingTask(pc, h, shard);
 
-        if (!enqueuePcWheelSchedule(shard, pc, delayMs, task, h, SlotKind.FISHING)) return null;
+        if (!enqueuePcWheelSchedule(shard, pc, delayMs, task, h, SlotKind.FISHING) || h.isCancelled()) return null;
         return h;
 	}
 
@@ -1391,6 +1391,7 @@ public final class CIOThreadCallback {
 		final L1PcInstance actor;
 		final int pcId;
         final int sessionStamp;
+        final long generation;
 		final TaskHandle h;
 		final CIOThread owner;
 
@@ -1402,6 +1403,7 @@ public final class CIOThreadCallback {
 			this.actor = actor;
 			this.pcId = actor.getId();
             this.sessionStamp = actor.getSessionStamp();
+            this.generation = actor.getFishingGeneration();
 			this.h = h;
 			this.owner = owner;
 		}
@@ -1413,18 +1415,17 @@ public final class CIOThreadCallback {
 
         @Override public void runOnController(L1PcInstance pc) {
             if (h.isCancelled() || pc != actor || pc.getSessionStamp() != sessionStamp
-                    || !pc.isFishing()) {
+                    || !pc.isFishing() || pc.getFishingGeneration() != generation) {
                 h.cancel(); finishPcWheelTask(owner, this, 5, 0L); return;
             }
             long nextDelay = -1L;
             try {
-                nextDelay = FishingTimeController.getInstance().processFromCio(pc,
-                        System.currentTimeMillis());
+                nextDelay = CFishingController.getInstance().TimerExpired(pc, CFishingController.nowMillis());
             } catch (Throwable t) {
                 LOGGER.log(Level.WARNING, "Fishing tick failed", t);
                 if (pc.isFishing()) nextDelay = 1000L;
             } finally {
-                if (!pc.isFishing() || nextDelay <= 0L) h.cancel();
+                if (!pc.isFishing() || pc.getFishingGeneration() != generation || nextDelay <= 0L) h.cancel();
                 finishPcWheelTask(owner, this, 5, h.isCancelled() ? 0L : nextDelay);
             }
         }
@@ -2287,7 +2288,7 @@ public final class CIOThreadCallback {
 			if (st == null
 					|| !st.alive
 					|| st.fishingHandle != task.h
-					|| !task.actor.isFishing()) {
+					|| !task.actor.isFishing() || task.actor.getFishingGeneration() != task.generation) {
 
 				task.h.cancel();
 				return;

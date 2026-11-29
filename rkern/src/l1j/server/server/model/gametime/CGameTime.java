@@ -12,7 +12,7 @@ import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.event.CEventManager;
 
@@ -185,7 +185,7 @@ public final class CGameTime {
             LOG.log(Level.WARNING, "Instant zone cleanup tick failed", failure);
         }
         try {
-            L1WorldTraps.retryRespawns();
+            CWorldTrapDB.retryRespawns();
         } catch (RuntimeException | LinkageError failure) {
             LOG.log(Level.WARNING, "Trap timer retry failed", failure);
         }

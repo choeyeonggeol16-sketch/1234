@@ -27,7 +27,8 @@ import l1j.server.Config;
 import l1j.server.server.model.world.town.CTownMembership;
 import l1j.server.server.Account;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.Controller.FishingTimeController;
+import l1j.server.server.model.character.fishing.CFishingController;
+import l1j.server.server.model.L1ExcludingList;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.world.CWorldWork;
@@ -727,7 +728,7 @@ public class L1PcInstance extends L1Character {
 	private boolean _isReserveGhost = false;
 	private boolean _isShowTradeChat = true;
 	private boolean _isCanWhisper = true;
-	private boolean _isFishing = false;
+	private volatile boolean _isFishing;
 	private boolean _isFishingReady = false;
 	private boolean _isSupporting = false;
 	private boolean _isShowWorldChat = true;
@@ -947,7 +948,8 @@ public class L1PcInstance extends L1Character {
 	private final CTownMembership townMembership = new CTownMembership();
 	private int _food;
 	private int _partnerId;
-	private long _fishingTime = 0;
+	private long _fishingTime;
+	private long fishingGeneration;
 	private int _dessertId = 0;
 	private int _callClanId;
 	private int _callClanHeading;
@@ -2265,7 +2267,7 @@ public class L1PcInstance extends L1Character {
 
 		try {
 			if (isFishing()) {
-				FishingTimeController.getInstance().endFishing(this);
+				CFishingController.getInstance().EndFishing(this);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -5765,7 +5767,12 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return _isFishingReady;
 	}
 
+	public long getFishingGeneration() {
+		return fishingGeneration;
+	}
+
 	public void setFishing(boolean flag) {
+		if (_isFishing != flag) fishingGeneration++;
 		_isFishing = flag;
 		if (!flag) {
 			_fishingRod = null;
@@ -6801,21 +6808,9 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		SC_ChangeShape.broadcast(this, getId(), poly, getCurrentWeapon());
 	}
 
-	public void offFishing() {
-		if (isFishing()) {
-			setFishing(false);
-			try {
-				// Cancel before optional packet output can fail.
-				FishingTimeController.getInstance().removeMember(this);
-				SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));
-				SC_CharVisualUpdate.broadcastPacked(this, SC_CharVisualUpdate.pack(this));
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-		} else if (_fishingRod != null) {
-			_fishingRod = null;
-		}
-	}
+    public void offFishing() {
+        CFishingController.getInstance().CancelFishing(this, 0, false);
+    }
 
     private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<L1PcInstance, SC_ATTENDANCE_USER_DATA_EXTEND>
             ATTENDANCE_DATA = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
@@ -7082,6 +7077,35 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	}
 
     private CCommunity.BoardSession communitySession;
+
+    private volatile L1ExcludingList blockList;
+
+    public L1ExcludingList getBlockList() {
+        return blockList;
+    }
+
+    public synchronized L1ExcludingList blockListForUpdate() {
+        if (blockList == null) blockList = new L1ExcludingList();
+        return blockList;
+    }
+
+    public void AddBlockList(L1ExcludingList.Entry entry) {
+        blockListForUpdate().add(entry);
+    }
+
+    public void AddBlockList(L1ExcludingList expected, L1ExcludingList.Entry entry) {
+        if (blockList == expected) expected.add(entry);
+    }
+
+    public void DeleteBlockList(L1ExcludingList expected, L1ExcludingList.Entry entry) {
+        if (blockList == expected) expected.remove(entry);
+    }
+
+    public boolean IsInBlockList(int type, int id, String name) {
+        L1ExcludingList list = blockList;
+        return list != null && list.find(type, id, name) != null;
+    }
+
 
     public CCommunity.BoardSession GetCommunitySession() {
         final int stamp = getSessionStamp();
@@ -7555,6 +7579,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	@Override
 	public void dispose() {
+        blockList = null;
+        setFishing(false);
         postInfo = null;
         communitySession = null;
 		if (_petlist != null) {
@@ -7574,7 +7600,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			_followerlist = null;
 		}
 		sharedReuseDelaysOfItems.RemoveReuseDelayAll();
-		_fishingRod = null;
 		_fishingitem = null;
 
 		try {

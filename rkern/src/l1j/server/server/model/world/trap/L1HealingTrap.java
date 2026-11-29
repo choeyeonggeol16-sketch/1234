@@ -22,21 +22,21 @@ import l1j.server.server.model.L1Object;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.utils.Dice;
 
-public class L1HealingTrap extends L1Trap {
+public class L1HealingTrap extends CTrap {
 	private final Dice _dice;
 	private final int _base;
 	private final int _diceCount;
 
-	public L1HealingTrap(TrapStorage storage) {
-		super(storage);
+	public L1HealingTrap(CWorldTrapInfo info) {
+		super(info);
 
-		_dice = new Dice(storage.getInt("dice"));
-		_base = storage.getInt("base");
-		_diceCount = storage.getInt("diceCount");
+		_dice = new Dice(info.dice());
+		_base = info.base();
+		_diceCount = info.diceCount();
 	}
 
 	@Override
-	public void onTrod(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
 		sendEffect(trapObj);
 
 		int pt = _dice.roll(_diceCount) + _base;

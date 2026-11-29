@@ -1,118 +1,81 @@
 package l1j.server.server.model;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Arrays;
 
-public class L1ExcludingList {
-	private final int _charId;
+import l1j.server.server.datatables.CharacterTable;
 
-	public final HashMap<Integer, String> _excludes = new HashMap<Integer, String>();
+/** Session-owned block list. Only committed changes are published to packet readers. */
+public final class L1ExcludingList {
+    public static final int CHAT = 0;
+    public static final int LETTER = 1;
+    public static final int WIRE_LIMIT = 255;
+    private static final Entry[] EMPTY = new Entry[0];
+    private static final String[] NO_NAMES = new String[0];
 
-	private final ArrayList<String> _nameList_Chat = new ArrayList<>();
-	private final ArrayList<String> _nameList_Letter = new ArrayList<>();
+    public record Entry(int type, int id, String name) {
+        public String displayName() {
+            if (id == 0) return name;
+            final var current = CharacterTable.getInstance().getCharNameById(id);
+            return current == null ? name : current.getName();
+        }
+    }
 
-	private boolean changePending;
+    private volatile Entry[] entries = EMPTY;
+    private boolean changePending;
 
-	public synchronized boolean beginChange() {
-		if (changePending) return false;
-		changePending = true;
-		return true;
-	}
+    public synchronized boolean beginChange() {
+        if (changePending) return false;
+        changePending = true;
+        return true;
+    }
 
-	public synchronized void finishChange() { changePending = false; }
+    public synchronized void finishChange() {
+        changePending = false;
+    }
 
-	public synchronized String matchingName(int type, String name) {
-		final var rows = type == 0 ? _nameList_Chat : _nameList_Letter;
-		for (String current : rows) if (current.equalsIgnoreCase(name)) return current;
-		return null;
-	}
+    public Entry find(int type, int id, String name) {
+        for (Entry entry : entries) {
+            if (entry.type() == type && (id > 0 && entry.id() > 0
+                    ? id == entry.id() : entry.name().equalsIgnoreCase(name))) return entry;
+        }
+        return null;
+    }
 
-	public synchronized void clearNameLists() {
-		_nameList_Chat.clear();
-		_nameList_Letter.clear();
-	}
+    public int size(int type) {
+        int count = 0;
+        for (Entry entry : entries) if (entry.type() == type) count++;
+        return count;
+    }
 
-	public synchronized String[] getExcludeList(int type) {
-		switch (type) {
-		case 0:
-			return _nameList_Chat.toArray(new String[_nameList_Chat.size()]);
-		case 1:
-			return _nameList_Letter.toArray(new String[_nameList_Letter.size()]);
-		}
-		return null;
-	}
+    public String[] getExcludeList(int type) {
+        Entry[] snapshot = entries;
+        if (snapshot.length == 0) return NO_NAMES;
+        String[] names = new String[Math.min(snapshot.length, WIRE_LIMIT)];
+        int count = 0;
+        for (Entry entry : snapshot) {
+            if (entry.type() != type) continue;
+            names[count++] = entry.displayName();
+            if (count == names.length) break;
+        }
+        return count == names.length ? names : Arrays.copyOf(names, count);
+    }
 
-	public synchronized void add(int type, String name) {
-		switch (type) {
-		case 0:
-			_nameList_Chat.add(name);
-			break;
-		case 1:
-			_nameList_Letter.add(name);
-			break;
-		}
-	}
+    public synchronized void add(Entry entry) {
+        if (entry.type() != CHAT && entry.type() != LETTER || entry.name() == null || entry.name().isEmpty()) return;
+        if (find(entry.type(), entry.id(), entry.name()) != null) return;
+        Entry[] copy = Arrays.copyOf(entries, entries.length + 1);
+        copy[copy.length - 1] = entry;
+        entries = copy;
+    }
 
-	public synchronized void remove(int type, String name) {
-		switch (type) {
-		case 0:
-			_nameList_Chat.remove(name);
-			break;
-		case 1:
-			_nameList_Letter.remove(name);
-			break;
-		}
-	}
-
-	public synchronized boolean contains(int type, String name) {
-		switch (type) {
-		case 0:
-			return _nameList_Chat.contains(name);
-		case 1:
-			return _nameList_Letter.contains(name);
-		}
-		return false;
-	}
-
-	public L1ExcludingList(int charId) {
-		_charId = charId;
-	}
-
-	public int getCharId() {
-		return _charId;
-	}
-
-	public boolean remove(int objId) {
-		String result = _excludes.remove(objId);
-		return (result != null ? true : false);
-	}
-
-	public boolean remove(String name) {
-		int id = 0;
-		for (Map.Entry<Integer, String> exclude : _excludes.entrySet()) {
-			if (name.equalsIgnoreCase(exclude.getValue())) {
-				id = exclude.getKey();
-				break;
-			}
-		}
-		if (id == 0) {
-			return false;
-		}
-		_excludes.remove(id);
-		return true;
-	}
-
-	public boolean contains(String name) {
-		for (String each : _excludes.values()) {
-			if (each.equalsIgnoreCase(name)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	public int size() {
-		return _excludes.size();
-	}
+    public synchronized void remove(Entry entry) {
+        Entry[] snapshot = entries;
+        for (int i = 0; i < snapshot.length; i++) {
+            if (!entry.equals(snapshot[i])) continue;
+            Entry[] copy = Arrays.copyOf(snapshot, snapshot.length - 1);
+            System.arraycopy(snapshot, i + 1, copy, i, snapshot.length - i - 1);
+            entries = copy;
+            return;
+        }
+    }
 }

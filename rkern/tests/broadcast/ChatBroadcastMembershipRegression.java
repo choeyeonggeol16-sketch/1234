@@ -1,12 +1,10 @@
 package l1j.server.server.model;
 
-import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import l1j.server.Config;
-import l1j.server.server.datatables.SpamTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 public final class ChatBroadcastMembershipRegression {
@@ -52,21 +50,21 @@ public final class ChatBroadcastMembershipRegression {
         }
     }
 
-    private static void readOnlyMuteChecksDoNotRetainEntries() throws Exception {
-        final var table = SpamTable.getInstance();
-        final var field = SpamTable.class.getDeclaredField("_excludes");
-        field.setAccessible(true);
-        final var entries = (Map<?, ?>) field.get(table);
-        final int previousSize = entries.size();
+    private static void readOnlyMuteChecksDoNotRetainEntries() {
+        final var pc = player(1);
         for (int id = 10_000; id < 15_000; id++) {
-            require(!table.excludesChat(id, "sender"), "unknown recipient has no mute entries");
+            require(!pc.IsInBlockList(L1ExcludingList.CHAT, id, "sender"), "empty recipient has no mute entries");
         }
-        require(entries.size() == previousSize, "audience checks retain no empty cache entries");
-        final var list = table.getExcludeTable(1);
-        list.add(0, "sender");
-        require(table.excludesChat(1, "sender"), "chat mute is observed");
-        list.remove(0, "sender");
-        require(!table.excludesChat(1, "sender"), "removed chat mute stops filtering");
+        require(pc.getBlockList() == null, "audience checks allocate no empty list");
+        pc.AddBlockList(new L1ExcludingList.Entry(L1ExcludingList.CHAT, 0, "Sender"));
+        final var letter = new L1ExcludingList.Entry(L1ExcludingList.LETTER, 22, "BeforeRename");
+        pc.AddBlockList(letter);
+        require(pc.IsInBlockList(L1ExcludingList.CHAT, 5, "sENder"), "legacy case-folded chat mute");
+        require(!pc.IsInBlockList(L1ExcludingList.LETTER, 5, "sender"), "chat mute does not affect mail");
+        require(pc.IsInBlockList(L1ExcludingList.LETTER, 22, "NewName"), "stable ID survives rename");
+        require(!pc.IsInBlockList(L1ExcludingList.LETTER, 23, "BeforeRename"), "renamed name can be reused");
+        pc.DeleteBlockList(pc.getBlockList(), letter);
+        require(!pc.IsInBlockList(L1ExcludingList.LETTER, 22, "NewName"), "delete the stable ID");
     }
 
     private static L1PcInstance player(int id) {

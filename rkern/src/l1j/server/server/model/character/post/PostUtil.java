@@ -16,7 +16,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.SpamTable;
+import l1j.server.server.model.L1ExcludingList;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1Clan.ClanMember;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
@@ -157,7 +157,7 @@ public final class PostUtil {
     private static boolean blocked(L1PcInstance sender,String receiver) {
         L1PcInstance target=CWorld.getInstance().getPlayer(receiver);
         if (target==null) return false;
-        if (SpamTable.getInstance().excludesChat(target.getId(), sender.getName())) {
+        if (target.IsInBlockList(L1ExcludingList.LETTER, sender.getId(), sender.getName())) {
             SC_SystemMessage.send(sender,target.getName()+"가 당신을 차단하여 편지를 보낼 수 없습니다.");
             return true;
         }
@@ -227,10 +227,11 @@ public final class PostUtil {
             tx.requireTables("letter","characters");
             final List<CPost> prepared = List.copyOf(letters);
             final boolean gm = sender.isGm();
+            final int senderId = sender.getId();
             tx.sql(con -> {
                 if (clanId != 0 && !gm && sender.getClanid() != clanId)
                     throw new SQLException("Sender no longer belongs to this clan", "45000");
-                insertLetters(con, prepared, true);
+                insertLetters(con, prepared, senderId);
             });
             tx.onDurableCommit(() -> {
                 for (CPost post : prepared) Invalidate(post.receiver());
@@ -405,7 +406,7 @@ public final class PostUtil {
         }
     }
 
-    static void insertLetters(Connection con, List<CPost> letters, boolean enforceExclusion) throws SQLException {
+    static void insertLetters(Connection con, List<CPost> letters, int senderId) throws SQLException {
         if (letters == null || letters.isEmpty()) throw new SQLException("Empty mail batch");
         final List<CPost> ordered;
         if (letters.size() == 1) {
@@ -416,8 +417,9 @@ public final class PostUtil {
         }
         try (PreparedStatement recipient = con.prepareStatement(LOCK_RECIPIENT);
              PreparedStatement count = con.prepareStatement(COUNT_MAIL);
-             PreparedStatement exclusion = !enforceExclusion ? null : con.prepareStatement(
-                     "SELECT 1 FROM character_exclude WHERE char_id=? AND type=0 AND exclude_name=? LIMIT 1");
+             PreparedStatement exclusion = senderId == 0 ? null : con.prepareStatement(
+                     "SELECT exclude_id, exclude_name FROM character_exclude WHERE char_id=? AND type=? "
+                     + "AND exclude_id IN (0,?)");
              PreparedStatement insert = con.prepareStatement("INSERT INTO letter "
                      + "(item_object_id,code,sender,receiver,date,template_id,subject,content,isCheck) "
                      + "VALUES (?,?,?,?,?,?,?,?,0)")) {
@@ -426,7 +428,7 @@ public final class PostUtil {
                 if (letter.receiver().equalsIgnoreCase(previous)) throw new SQLException("Duplicate mail recipient");
                 previous = letter.receiver();
                 final int recipientId = lockRecipient(recipient, letter.receiver());
-                if (exclusion != null && isPersistentlyBlocked(exclusion, recipientId, letter.sender()))
+                if (exclusion != null && isPersistentlyBlocked(exclusion, recipientId, senderId, letter.sender()))
                     throw new SQLException("Mail recipient blocks the sender", "45000");
                 int limit = letter.type() == 0 ? 40 : letter.type() == 1 ? 80 : 10;
                 if (count(count, letter.receiver(), letter.type()) >= limit)
@@ -436,10 +438,17 @@ public final class PostUtil {
         }
     }
 
-    private static boolean isPersistentlyBlocked(PreparedStatement ps, int recipient, String sender) throws SQLException {
+    private static boolean isPersistentlyBlocked(PreparedStatement ps, int recipient, int senderId,
+            String sender) throws SQLException {
         ps.setInt(1, recipient);
-        ps.setString(2, sender);
-        try (ResultSet rows = ps.executeQuery()) { return rows.next(); }
+        ps.setInt(2, L1ExcludingList.LETTER);
+        ps.setInt(3, senderId);
+        try (ResultSet rows = ps.executeQuery()) {
+            while (rows.next()) {
+                if (rows.getInt(1) == senderId || sender.equalsIgnoreCase(rows.getString(2))) return true;
+            }
+            return false;
+        }
     }
 
     private static void insert(PreparedStatement ps, CPost letter) throws SQLException {
@@ -467,7 +476,7 @@ public final class PostUtil {
             try {
                 CTransaction.persistWarehouseMove(receipt,mailboxKey,0,
                         new CTransaction.Mutation[]{PostUtil::assertTransactional,
-                            con -> insertLetters(con, List.of(letter), false)});
+                            con -> insertLetters(con, List.of(letter), 0)});
                 Invalidate(letter.receiver());
                 if (afterCommit!=null && owner!=null) {
                     CIOThreadCallback.getInstance().completeWarehouseMove(owner,stamp,()->{

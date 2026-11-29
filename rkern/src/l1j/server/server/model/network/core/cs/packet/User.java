@@ -6,9 +6,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.Controller.FishingTimeController;
+import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -717,23 +716,7 @@ public final class User {
     // =========================================================
 
     private static void stopFishing(L1PcInstance pc) {
-
-        try {
-            pc.setFishing(false);
-            pc.setFishingTime(0);
-            pc.setFishingReady(false);
-
-            final long visual = SC_CharVisualUpdate.pack(pc);
-
-            SC_CharVisualUpdate.sendPacked(pc, visual);
-            SC_CharVisualUpdate.broadcastPacked(pc, visual);
-
-            FishingTimeController.getInstance().removeMember(pc);
-
-            SC_ServerMessage.send(pc, 2120);
-
-        } catch (Exception ignored) {
-        }
+        CFishingController.getInstance().CancelFishing(pc, 2120, false);
     }
 
     private static void sendNotTradable(L1PcInstance pc, L1ItemInstance item) {

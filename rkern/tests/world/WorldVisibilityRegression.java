@@ -17,16 +17,17 @@ import l1j.server.TextMapReader;
 import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TrapInstance;
+import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1V1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.world.trap.L1Trap;
-import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.trap.CTrap;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.task.COwnedWork;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.types.Point;
@@ -58,21 +59,21 @@ public final class WorldVisibilityRegression {
         final L1Map reused = map(3130);
         final var hits = new AtomicInteger();
         final var detected = new AtomicInteger();
-        final var template = new L1Trap(1, 0, true) {
-            @Override public void onTrod(L1PcInstance pc, L1Object trap) { hits.incrementAndGet(); }
-            @Override public void onDetection(L1PcInstance pc, L1Object trap) { detected.incrementAndGet(); }
+        final var template = new CTrap(1, 0, true) {
+            @Override public void Activate(L1PcInstance pc, L1Object trap) { hits.incrementAndGet(); }
+            @Override public void OnDetected(L1PcInstance pc, L1Object trap) { detected.incrementAndGet(); }
         };
-        final var ctor = L1WorldTraps.class.getDeclaredConstructor();
+        final var ctor = CWorldTrapDB.class.getDeclaredConstructor();
         ctor.setAccessible(true);
         final var manager = ctor.newInstance();
-        final Field slot = field(L1WorldTraps.class, "instance");
+        final Field slot = field(CWorldTrapDB.class, "instance");
         final Object previousManager = slot.get(null);
         slot.set(null, manager);
         try (var fixture = new WorldFixture(terrain)) {
             final var tile = new L1Location(100, 100, terrain);
-            final var high = new L1TrapInstance(57003, template, tile, new Point(), 60_000);
-            final var low = new L1TrapInstance(57002, template, tile, new Point(), 60_000);
-            final var base = new L1TrapInstance(57001, tile);
+            final var high = new CWorldTrap(57003, template, tile, new Point(), 60_000);
+            final var low = new CWorldTrap(57002, template, tile, new Point(), 60_000);
+            final var base = new CWorldTrap(57001, tile);
             manager.addTrap(high);
             manager.addTrap(base);
             manager.addTrap(low);
@@ -102,17 +103,47 @@ public final class WorldVisibilityRegression {
             int permits = 0;
             while (worker.reserveTimer()) permits++;
             try {
-                manager.onDetection(first);
-                manager.onDetection(first);
+                manager.OnDetected(first);
+                manager.OnDetected(first);
                 check(detected.get() == 1 && !low.isEnable(),
                         "detection from an empty tile claims once even if its timer is refused");
-                check(field(L1WorldTraps.class, "rejected").get(manager) != null, "refused respawn retained");
+                check(field(CWorldTrapDB.class, "rejected").get(manager) != null, "refused respawn retained");
             } finally {
                 while (permits-- > 0) worker.releaseTimer();
             }
-            L1WorldTraps.retryRespawns();
-            check(field(L1WorldTraps.class, "rejected").get(manager) == null && !low.isEnable(),
+            CWorldTrapDB.retryRespawns();
+            check(field(CWorldTrapDB.class, "rejected").get(manager) == null && !low.isEnable(),
                     "maintenance re-admits the cooldown without an extra trigger");
+
+            final var cooldowns = (Map<?, ?>) field(CWorldTrapDB.class, "traps").get(manager);
+            final var cooldown = cooldowns.get(low);
+            final var timerField = field(cooldown.getClass(), "timer");
+            final var refused = (CServerTimer) timerField.get(cooldown);
+            final var discard = CServerTimer.class.getDeclaredMethod("discard");
+            discard.setAccessible(true);
+            discard.invoke(refused);
+            check(refused.isCancelled() && field(CWorldTrapDB.class, "rejected").get(manager) != null,
+                    "an already admitted timer discarded by the wheel is retried");
+            CWorldTrapDB.retryRespawns();
+            check(timerField.get(cooldown) != refused && timerField.get(cooldown) != null,
+                    "maintenance replaces one discarded timer");
+
+            final var relocations = new AtomicInteger();
+            final var flaky = new CWorldTrap(57006, template, tile, new Point(), 1) {
+                @Override public boolean resetPublishedLocation() {
+                    return relocations.incrementAndGet() > 1 && super.resetPublishedLocation();
+                }
+            };
+            manager.addTrap(flaky);
+            manager.onPlayerMoved(first);
+            waitFor(() -> relocations.get() == 1, "failed relocation attempted");
+            waitFor(() -> field(CWorldTrapDB.class, "rejected").get(manager) != null,
+                    "failed relocation was queued");
+            CWorldTrapDB.retryRespawns();
+            waitFor(flaky::isEnable, "transient relocation failure rearms trap");
+            check(relocations.get() == 2 && grid.findArmedTrapAt(terrain, 100, 100) == flaky,
+                    "relocation retry has one live tile publication");
+            manager.removeTrap(flaky);
 
             L1WorldMap.getInstance().addMap(reused);
             manager.resetAllTraps();
@@ -122,6 +153,17 @@ public final class WorldVisibilityRegression {
         } finally {
             slot.set(null, previousManager);
         }
+    }
+
+    @FunctionalInterface
+    private interface Condition {
+        boolean get() throws Exception;
+    }
+
+    private static void waitFor(Condition condition, String message) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!condition.get() && System.nanoTime() - deadline < 0) Thread.sleep(5);
+        check(condition.get(), message);
     }
 
     private static void radiusScreenAndGenerations() {

@@ -128,14 +128,14 @@ import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 
-import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 import java.lang.reflect.Constructor;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 
 import l1j.server.server.model.L1Question;
 import l1j.server.server.templates.L1ItemSetItem;
-import l1j.server.server.model.Instance.L1TrapInstance;
+import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.acquire.CSkillMaster;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
@@ -176,7 +176,7 @@ import l1j.server.server.model.character.action.listener.ActionListenerLoader;
 import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
 import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
-import l1j.server.server.model.character.experience.fishing.FishingExpInfo;
+import l1j.server.server.model.character.fishing.CFishingDB;
 import l1j.server.server.model.item.proc.ItemSkillModelLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidCompensatorLoader;
 import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
@@ -4573,11 +4573,13 @@ for (L1PcInstance target : targets) {
 	  }
 
 	private static void BuilderCmd_reload_trap(L1PcInstance pc, String cmdName, String arg) {
-		L1WorldTraps.reloadTraps();
+		if (!CWorldWork.tryExecute(() -> SC_SystemMessage.send(pc, CWorldTrapDB.Reload()
+				? "트랩을 다시 불러왔습니다." : "트랩을 불러오지 못했습니다. 기존 배치를 유지합니다.")))
+			SC_SystemMessage.send(pc, "작업량이 많습니다. 잠시 후 다시 시도해 주세요.");
 	}
 
 	private static void BuilderCmd_reset_trap(L1PcInstance pc, String cmdName, String arg) {
-		L1WorldTraps.getInstance(). resetAllTraps();
+		CWorldTrapDB.getInstance(). resetAllTraps();
 		SC_SystemMessage.send(pc, "트랩을 재배치했습니다");
 	}
 
@@ -4830,7 +4832,7 @@ for (L1PcInstance tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 			pc.removeSkillEffect(L1SkillId.GMSTATUS_SHOWTRAPS);
 
 			for (L1Object obj : pc.getKnownObjects()) {
-				if (obj instanceof L1TrapInstance) {
+				if (obj instanceof CWorldTrap) {
 					pc.removeKnownObject(obj);
 					SC_RemoveObject.send(
 							pc.getNetConnection(),
@@ -6125,8 +6127,10 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				NoDropItem.getInstance().reload();;
 				gm.sendPackets("nodropitem 테이블이 리로드 되었습니다.");	
 		}else if(arg.equalsIgnoreCase("낚시경험치")){
-			FishingExpInfo.do_load();
-			gm.sendPackets("fishing_exp_info 테이블이 리로드 되었습니다.");
+			if (!CWorldWork.tryExecute(() -> gm.sendPackets(CFishingDB.ReloadExperience()
+					? "fishing_exp_info 테이블이 리로드 되었습니다."
+					: "낚시 경험치 리로드에 실패했습니다. 기존 값을 유지합니다.")))
+				gm.sendPackets("작업량이 많습니다. 잠시 후 다시 시도해 주세요.");
 		}else if(arg.equalsIgnoreCase("변신레벨")){
 			gm.sendPackets(CSpriteLevelBoundary.reload() ? "spr_boundary 테이블을 리로드했습니다."
 					: "spr_boundary 리로드 실패. 이전 값을 유지합니다.");

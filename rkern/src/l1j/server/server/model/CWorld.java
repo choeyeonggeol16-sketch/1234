@@ -17,7 +17,7 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1NpcShopInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TrapInstance;
+import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.animation.NpcSpeedData;
@@ -518,7 +518,7 @@ public final class CWorld {
     }
 
     /** Respawn a hidden, map-only trap on the same published terrain. */
-    public boolean relocateTrap(L1TrapInstance trap, int x, int y) {
+    public boolean relocateTrap(CWorldTrap trap, int x, int y) {
         synchronized (trap) {
             final L1Map map = trap.getMap();
             synchronized (objectFactory.slotLock(trap.getId())) {

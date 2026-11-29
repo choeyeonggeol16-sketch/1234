@@ -21,19 +21,19 @@ import l1j.server.server.model.L1Object;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillUse;
 
-public class L1SkillTrap extends L1Trap {
+public class L1SkillTrap extends CTrap {
 	private final int _skillId;
 	private final int _skillTimeSeconds;
 
-	public L1SkillTrap(TrapStorage storage) {
-		super(storage);
+	public L1SkillTrap(CWorldTrapInfo info) {
+		super(info);
 
-		_skillId = storage.getInt("skillId");
-		_skillTimeSeconds = storage.getInt("skillTimeSeconds");
+		_skillId = info.skillId();
+		_skillTimeSeconds = info.skillTimeSeconds();
 	}
 
 	@Override
-	public void onTrod(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
 		sendEffect(trapObj);
 
 		L1SkillUse.cast(
