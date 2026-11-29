@@ -127,7 +127,8 @@ public final class CSelectorTransport implements AutoCloseable {
         owners = new Owner[config.owners()];
         terminated = new CountDownLatch(owners.length);
         nativeIo = host != null && Boolean.getBoolean("rkern.network.ffmIocp")
-                ? new CIOCP(Boolean.getBoolean("rkern.network.ffmIocpSingle")) : null;
+                ? new CIOCP(owners.length, Boolean.getBoolean("rkern.network.ffmIocpSingle"),
+                        Boolean.getBoolean("rkern.network.ffmIocpShared")) : null;
         nativePorts = nativeIo == null ? null : new AtomicInteger(owners.length);
         listener = nativeIo == null ? ServerSocketChannel.open() : null;
         CIOCP.Listener created = null;
@@ -164,8 +165,8 @@ public final class CSelectorTransport implements AutoCloseable {
                 }
             }
             if (nativeIo != null)
-                LOG.log(System.Logger.Level.INFO, "Windows FFM IOCP active on {0} CIO owners ({1})",
-                        owners.length, nativeIo.dequeueApi());
+                LOG.log(System.Logger.Level.INFO, "Windows FFM {0} active on {1} CIO owners ({2})",
+                        nativeIo.shared() ? "shared IOCP" : "IOCP", owners.length, nativeIo.dequeueApi());
         } catch (IOException | RuntimeException | Error startupFailure) {
             if (nativeIo != null) {
                 abortNativeStart(created, startupFailure);
@@ -830,7 +831,7 @@ public final class CSelectorTransport implements AutoCloseable {
             this.hosted = hosted;
             if (!hosted) thread = Thread.ofPlatform().name("jproring-selector-" + index).unstarted(this);
             selector = nativeIo == null ? Selector.open() : null;
-            iocp = nativeIo == null ? null : nativeIo.openPort();
+            iocp = nativeIo == null ? null : nativeIo.openPort(index);
             nativeConnections = iocp == null ? null : new HashSet<>();
         }
 
@@ -1265,7 +1266,10 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private boolean drainNative(boolean shutdown) throws IOException {
             boolean progress = false;
-            for (CIOCP.Operation op; (op = iocp.take()) != null;) {
+            // In shared mode another worker can add to the queue during this turn.
+            for (int i = 0; i < CIOCP.MAX_BATCH; i++) {
+                CIOCP.Operation op = iocp.take();
+                if (op == null) break;
                 progress = true;
                 if (op.kind == CIOCP.Kind.ACCEPT) {
                     var accepted = nativeListener.accept(op);

@@ -1,8 +1,8 @@
-name: RKern fixed Selector vs basic IOCP vs Ex32 on Windows
+name: RKern Selector and three IOCP modes on Windows
 
 on:
   push:
-    branches: [rkern/actual-cio-iocp-basic-20261129]
+    branches: [rkern/actual-cio-four-way-20261129]
 
 permissions:
   contents: read
@@ -14,7 +14,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        workload: [wire-regression, load1024, mix5000]
+        include:
+          - workload: wire-regression
+          - workload: load1024
+            trial_start: 1
+          - workload: load1024
+            trial_start: 3
+          - workload: mix5000
+            trial_start: 1
+          - workload: mix5000
+            trial_start: 3
     env:
       JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
       PYTHONUNBUFFERED: '1'
@@ -45,14 +54,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           javac --release 21 --enable-preview -encoding UTF-8 -cp $cp -d $classes.FullName SelectorCioIntegrationTest.java CIOBufferPoolAffinityTest.java
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($mode in @('selector','gqcs','ex32')) {
+          foreach ($mode in @('selector','gqcs','ex32','ex32-shared')) {
             $testDir = New-Item -ItemType Directory -Path (Join-Path $runtime.FullName $mode)
             Push-Location $testDir.FullName
             try {
               $iocp = if ($mode -eq 'selector') { 'false' } else { 'true' }
               $single = if ($mode -eq 'gqcs') { 'true' } else { 'false' }
+              $shared = if ($mode -eq 'ex32-shared') { 'true' } else { 'false' }
               Write-Host "Testing $mode"
-              java --enable-preview --enable-native-access=ALL-UNNAMED -XX:MaxDirectMemorySize=64m "-Drkern.network.ffmIocp=$iocp" "-Drkern.network.ffmIocpSingle=$single" '-Drkern.network.sharedPacketWorkers=false' '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
+              java --enable-preview --enable-native-access=ALL-UNNAMED -XX:MaxDirectMemorySize=64m "-Drkern.network.ffmIocp=$iocp" "-Drkern.network.ffmIocpSingle=$single" "-Drkern.network.ffmIocpShared=$shared" '-Drkern.network.sharedPacketWorkers=false' '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             } finally { Pop-Location }
           }
@@ -66,10 +76,10 @@ jobs:
           netsh interface ipv4 set dynamicport tcp start=12000 num=53000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $output = Join-Path $env:RUNNER_TEMP 'actual-cio-results'
-          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trials 3 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-iocp-api
+          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trial-start ${{ matrix.trial_start }} --trials 2 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-iocp-all
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always() && matrix.workload != 'wire-regression'
         with:
-          name: actual-cio-${{ matrix.workload }}
+          name: actual-cio-${{ matrix.workload }}-${{ matrix.trial_start }}
           path: ${{ runner.temp }}/actual-cio-results
