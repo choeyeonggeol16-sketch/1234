@@ -298,6 +298,8 @@ def main():
                             help='compare Selector, fixed GQCS, fixed Ex32 and shared Ex32')
     comparison.add_argument('--compare-shared-iocp-game', action='store_true',
                             help='compare shared Ex32 with fixed or shared game packet workers')
+    comparison.add_argument('--compare-shared-iocp-controls', action='store_true',
+                            help='compare both shared Ex32 game-worker modes with Selector and fixed GQCS')
     parser.add_argument('--classes', type=Path, help='reuse a previously compiled full source tree')
     parser.add_argument('--deps', type=Path, default=Path(tempfile.gettempdir()) / 'rkern-game-ab-deps')
     parser.add_argument('--output', type=Path, required=True)
@@ -313,7 +315,9 @@ def main():
     args = parser.parse_args()
     if min(args.trials, args.trial_start, args.warmup_ms, args.measure_ms) < 1:
         parser.error('counts and intervals must be positive')
-    if (args.compare_iocp or args.compare_iocp_api or args.compare_iocp_all or args.compare_shared_iocp_game) and (os.name != 'nt' or args.baseline_root):
+    game_worker_comparison = args.compare_shared_iocp_game or args.compare_shared_iocp_controls
+    iocp_comparison = args.compare_iocp or args.compare_iocp_api or args.compare_iocp_all or game_worker_comparison
+    if iocp_comparison and (os.name != 'nt' or args.baseline_root):
         parser.error('an IOCP comparison requires Windows and a single source revision')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -350,8 +354,10 @@ def main():
             targets = {'selector': cp, 'ffm-iocp-gqcs': cp, 'ffm-iocp': cp}
         if args.compare_iocp_all:
             targets['ffm-iocp-shared'] = cp
-        if args.compare_shared_iocp_game:
+        if game_worker_comparison:
             targets = {'ffm-iocp-shared': cp, 'ffm-iocp-shared-game': cp}
+        if args.compare_shared_iocp_controls:
+            targets = {'selector': cp, 'ffm-iocp-gqcs': cp, **targets}
         if args.baseline_root:
             baseline_root = args.baseline_root.resolve()
             baseline_classes = work / 'baseline'
@@ -364,7 +370,7 @@ def main():
         modes = args.mode or (list(MODES) if candidates_available else ['off'])
         if not candidates_available and any(mode != 'off' for mode in modes):
             parser.error('candidate modes are available at benchmark baseline 02b0d4e')
-        environment.update(modes=modes, candidates_available=candidates_available)
+        environment.update(modes=modes, variants=list(targets), candidates_available=candidates_available)
         (output / 'environment.json').write_text(json.dumps(environment, indent=2) + '\n')
         with (output / 'results.csv').open('w', newline='') as file:
             writer = csv.writer(file, lineterminator="\n")
@@ -382,7 +388,7 @@ def main():
                                           single_dequeue=variant == 'ffm-iocp-gqcs',
                                           shared_iocp=variant.startswith('ffm-iocp-shared'),
                                           packet_worker_mode=(variant == 'ffm-iocp-shared-game')
-                                          if args.compare_shared_iocp_game else None)
+                                          if game_worker_comparison else None)
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             failures.append(dict(workload=load, trial=i + 1, mode=mode, variant=variant, error=str(error)))
                             print('FAILED', variant, load, i + 1, mode, error, flush=True)

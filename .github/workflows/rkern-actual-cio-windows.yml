@@ -1,4 +1,4 @@
-name: RKern shared Ex32 with fixed or shared game workers on Windows
+name: RKern Selector, basic IOCP and shared Ex32 on Windows
 
 on:
   push:
@@ -55,16 +55,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           javac --release 21 --enable-preview -encoding UTF-8 -cp $cp -d $classes.FullName SelectorCioIntegrationTest.java CIOBufferPoolAffinityTest.java ../../tests/network/SharedPacketWorkerLoad.java
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $nativeFlags = @('--enable-preview','--enable-native-access=ALL-UNNAMED','-XX:ActiveProcessorCount=2','-XX:MaxDirectMemorySize=64m','-Drkern.network.ffmIocp=true','-Drkern.network.ffmIocpShared=true')
-          foreach ($mode in @('fixed-game','shared-game')) {
+          $nativeFlags = @('--enable-preview','--enable-native-access=ALL-UNNAMED','-XX:ActiveProcessorCount=2','-XX:MaxDirectMemorySize=64m')
+          foreach ($mode in @('selector','gqcs','fixed-game','shared-game')) {
             $testDir = New-Item -ItemType Directory -Path (Join-Path $runtime.FullName $mode)
             Push-Location $testDir.FullName
             try {
+              $iocp = if ($mode -eq 'selector') { 'false' } else { 'true' }
+              $single = if ($mode -eq 'gqcs') { 'true' } else { 'false' }
+              $sharedIo = if ($mode -in @('fixed-game','shared-game')) { 'true' } else { 'false' }
               $sharedGame = if ($mode -eq 'shared-game') { 'true' } else { 'false' }
+              $modeFlags = @(
+                "-Drkern.network.ffmIocp=$iocp"
+                "-Drkern.network.ffmIocpSingle=$single"
+                "-Drkern.network.ffmIocpShared=$sharedIo"
+                "-Drkern.network.sharedPacketWorkers=$sharedGame"
+              )
               Write-Host "Testing $mode"
-              java @nativeFlags "-Drkern.network.sharedPacketWorkers=$sharedGame" '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
+              java @nativeFlags @modeFlags '-Drkern.test.listenerRestarts=12' '-Drkern.test.resetReconnects=128' -cp $cp SelectorCioIntegrationTest
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              java @nativeFlags "-Drkern.network.sharedPacketWorkers=$sharedGame" '-Drkern.packetLoad.smoke=true' '-Drkern.packetLoad.lanes=2' -cp $cp SharedPacketWorkerLoad uniform
+              java @nativeFlags @modeFlags '-Drkern.packetLoad.smoke=true' '-Drkern.packetLoad.lanes=2' -cp $cp SharedPacketWorkerLoad uniform
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             } finally { Pop-Location }
           }
@@ -78,7 +87,7 @@ jobs:
           netsh interface ipv4 set dynamicport tcp start=12000 num=53000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $output = Join-Path $env:RUNNER_TEMP 'actual-cio-results'
-          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trial-start ${{ matrix.trial_start }} --trials 2 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-shared-iocp-game
+          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trial-start ${{ matrix.trial_start }} --trials 2 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-shared-iocp-controls
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always() && matrix.workload != 'wire-regression'
