@@ -25,7 +25,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.npc.spawn.boss.CNpcRespawnStore.Entry;
-import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.event.CEvent;
+import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.event.CEventTimer;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.shared.GameRandom;
 
@@ -50,31 +52,32 @@ public final class CBossNpcMaker {
     }, (callback, delay) -> CWorldWork.scheduleRequiredOnWorldClock(callback, delay)::cancel,
             CBossNpcMaker::spawnForCalendar, CBossNpcMaker::notifySchedule);
 
-    private static CServerTimer recoveryTimer;
+    private static boolean started;
     private CBossNpcMaker() {}
 
     public static synchronized void start() {
-        if (recoveryTimer != null) return;
-        recoveryTimer = CWorldWork.scheduleWithFixedDelay(TIMER::repairUnarmed, 60_000L, 60_000L);
-        if (recoveryTimer == null) throw new IllegalStateException("Boss timer service unavailable");
-        try { loadSchedule(); }
-        catch (SQLException | RuntimeException e) {
-            recoveryTimer.cancel();
-            recoveryTimer = null;
+        if (started) return;
+        try {
+            loadSchedule();
+            if (!CEventManager.getInstance().Reload(new CEventTimer("boss-calendar-recovery", CEvent.Type.ET_SPAWN,
+                    60_000L, 60_000L, TIMER::repairUnarmed)))
+                throw new IllegalStateException("Boss timer service unavailable");
+            started = true;
+        } catch (SQLException | RuntimeException e) {
+            TIMER.stop();
             throw new IllegalStateException("Cannot start the boss calendar", e);
         }
     }
 
     public static synchronized void stop() {
-        if (recoveryTimer != null) recoveryTimer.cancel();
-        recoveryTimer = null;
+        started = false;
         TIMER.stop();
         CBossNpcMakerDB.closeInvitations();
         BOSS_EVENTS.clear();
     }
 
     public static synchronized boolean reload() {
-        if (recoveryTimer == null) return false;
+        if (!started) return false;
         try {
             loadSchedule();
             return true;

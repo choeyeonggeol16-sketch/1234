@@ -21,14 +21,11 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightLoader;
 import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.Server;
-import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.DominanceTimeController;
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
-import l1j.server.server.model.world.residence.CWorldAgitTimer;
 import l1j.server.server.task.COwnedWork;
 import l1j.server.server.model.CClanBlessing;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.Controller.BugRaceController;
-import l1j.server.server.model.world.transport.ShipTimeController;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.AccessoryEnchantInformationTable;
@@ -71,7 +68,6 @@ import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.datatables.UBSpawnTable;
-import l1j.server.server.datatables.UBTable;
 import l1j.server.server.datatables.UserProtectMonsterTable;
 import l1j.server.server.datatables.WeaponAddDamage;
 import l1j.server.server.datatables.WeaponEnchantInformationTable;
@@ -83,7 +79,6 @@ import l1j.server.server.model.Getback;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.rank.L1ClanRanking;
 import l1j.server.server.model.world.residence.L1HouseLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
@@ -100,7 +95,6 @@ import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
 import l1j.server.server.model.character.experience.fishing.FishingExpInfo;
 import l1j.server.server.model.character.scheduler.CInventoryExpiry;
 import l1j.server.server.model.gametime.CGameTime;
-import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.model.item.L1TreasureBox;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
@@ -118,7 +112,6 @@ import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
-import l1j.server.server.model.shop.NpcShopManager;
 import l1j.server.server.model.rank.loader.RankLoadManager;
 import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
@@ -133,11 +126,10 @@ import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupp
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALCHEMY_DESIGN_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.task.automation.ServerMacroLoader;
-import l1j.server.server.task.calendar.DateSchedulerLoader;
+import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.event.CWorldEvents;
 import l1j.server.server.utils.GameUtils;
 import l1j.server.server.model.world.announcement.Announcements;
-import l1j.server.server.model.world.announcement.CAnnounceTimer;
 
 public class GameServer {
 	private static GameServer _instance;
@@ -293,7 +285,6 @@ public class GameServer {
 
 		BQSLoadManager.getInstance().run();
 
-		DateSchedulerLoader.getInstance().run();
 		ActionListenerLoader.getInstance();
 		ActionListenerLinkageLoader.getInstance();
 
@@ -328,24 +319,10 @@ public class GameServer {
 		CNPCServer.getInstance().start();
 		System.out.println("엔피시 서버 연결이 완료되었습니다.");
 
-		BugRaceController.getInstance().start();
-		ShipTimeController.getInstance().start();
-		L1ClanRanking.getInstance().start();
-		ServerMacroLoader.getInstance().start();
-		DominanceTimeController.getInstance();
-		CBossNpcMaker.start();
-		CWorldAgitTimer.start();
-		DogFightLoader.getInstance().startAutomaticReservation();
-		CClanBlessing.getInstance().start();
-		CInventoryExpiry.getInstance().start();
-		if (Config.Use_Show_Announcecycle) {
-			CAnnounceTimer.getInstance().reload();
-		}
-		UBTable.getInstance().getUb(1).start();
-		if (Config.AUTO_GM_SHOP) {
-			NpcShopManager.getInstance().start();
-		}
-        CResidenceSettlement.getInstance().start(CGameTime.getInstance());
+        CClanBlessing.getInstance().start();
+        CInventoryExpiry.getInstance().start();
+        CWorldEvents.Load();
+		CEventManager.getInstance().Init();
 		CGameTime.start();
 	}
 
@@ -568,20 +545,12 @@ public class GameServer {
 	    Throwable fatal = null;
 	    try {
 	        Server.stopNewConnections();
+	        CEventManager.getInstance().Stop();
 	        PlaySupportWindow.stopIndependent();
-	        CAnnounceTimer.getInstance().stop();
-	        CWorldAgitTimer.stop();
 	        DogFightLoader.getInstance().stopTimers();
-	        UBTable.getInstance().getAllUb().forEach(battle -> battle.stop());
 	        CBossNpcMaker.stop();
-	        DominanceTimeController.stop();
 	        CClanBlessing.getInstance().stop();
-	        ShipTimeController.getInstance().stop();
-	        L1ClanRanking.getInstance().stop();
-	        ServerMacroLoader.release();
-	        NpcShopManager.getInstance().cancelRefill();
 	        AppCenterService.stop();
-            CResidenceSettlement.getInstance().stop();
 	        L1CompanionInstance.do_store_companions();
 
             // The native transport is joined while CIO shard owners are still

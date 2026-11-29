@@ -179,8 +179,7 @@ import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader
 import l1j.server.server.model.character.experience.fishing.FishingExpInfo;
 import l1j.server.server.model.item.proc.ItemSkillModelLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidCompensatorLoader;
-import l1j.server.server.task.automation.ServerMacroLoader;
-import l1j.server.server.task.calendar.MinuteScheduler;
+import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
 import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.datatables.AccessoryEnchantInformationTable;
 import l1j.server.server.datatables.AdenShopTable;
@@ -6176,10 +6175,14 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			DesignatedTeleportLoader.reload();
 			gm.sendPackets("tb_designate_teleport_scroll 테이블이 리로드되었습니다.");
 		} else if(arg.equalsIgnoreCase("액션리스너")){
-			MinuteScheduler.getInstance().clear_action_listener();
-			ActionListenerLoader.getInstance().updateNpcActionListener();
-			ActionListenerLinkageLoader.reload();
-			gm.sendPackets("액션 리스너가 리로드 되었습니다.");
+            final var session = gm.getNetConnection();
+            if (!CWorldWork.tryExecute(() -> {
+                final boolean success = ActionListenerLoader.getInstance().updateNpcActionListener();
+                if (success) ActionListenerLinkageLoader.reload();
+                CIOThreadCallback.getInstance().completeSession(session, () -> gm.sendPackets(success
+                        ? "액션 리스너가 리로드 되었습니다."
+                        : "액션 리스너 리로드에 실패했습니다. 기존 설정을 유지합니다."));
+            })) gm.sendPackets("액션 리스너 리로드를 시작하지 못했습니다.");
 		} else if(arg.equalsIgnoreCase("자동공지")){
 			gm.sendPackets(CAnnounceTimer.getInstance().reload()
 					? "Announcecycle이 리로드 되었습니다."
@@ -6207,8 +6210,13 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			ItemSkillModelLoader.reload();
 			gm.sendPackets("tb_itemskill_model 테이블이 리로드 되었습니다.");
 		} else if(arg.equalsIgnoreCase("매크로")){
-			ServerMacroLoader.reload();			
-			gm.sendPackets("tb_ServerMacro 테이블이 리로드 되었습니다.");
+            final var session = gm.getNetConnection();
+            if (!CWorldWork.tryExecute(() -> {
+                final boolean success = CReservationAnnounceTimer.Reload();
+                CIOThreadCallback.getInstance().completeSession(session, () -> gm.sendPackets(success
+                        ? "tb_ServerMacro 테이블이 리로드 되었습니다."
+                        : "서버 공지 리로드에 실패했습니다. 기존 설정을 유지합니다."));
+            })) gm.sendPackets("서버 공지 리로드를 시작하지 못했습니다.");
 		} else if(arg.equalsIgnoreCase("아인증폭")){
 			ExpAmplifierLoader.reload();
 			gm.sendPackets("ExpAmplifierLoader 테이블이 리로드 되었습니다.");

@@ -4,7 +4,6 @@ import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -29,10 +28,9 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.MessengerInstance;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.gametime.CDateTime;
-import l1j.server.server.model.gametime.CGameTime;
-import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
+import l1j.server.server.model.world.event.CEvent;
+import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CBuySell;
@@ -45,7 +43,7 @@ import l1j.server.server.templates.L1RaceTicket;
 import l1j.server.server.templates.L1Racer;
 import l1j.server.server.templates.L1ShopItem;
 
-public class BugRaceController implements Runnable, CTimeListener {
+public class BugRaceController implements Runnable {
 	private static final Logger LOG = Logger.getLogger(BugRaceController.class.getName());
 	private static BugRaceController _instance;
     private final BugRacePersistence persistence = new BugRacePersistence();
@@ -54,18 +52,21 @@ public class BugRaceController implements Runnable, CTimeListener {
     private volatile long nextRunAtMs;
     private volatile int clockEpoch;
     // Published as a single snapshot. Rejected racer timers are retried by
-    // the already registered CGameTime tick, never by a new worker.
+    // the registered world event, on the existing instance work service.
     private volatile RunBug[] activeRunners = new RunBug[5];
 
-    // CGameTime is already started before the race controller in GameServer.
-    // The clock only dispatches: game, SQL and packet work remains off its thread.
     public synchronized void start() {
         if (clockRegistered) return;
         clockRegistered = true;
         ++clockEpoch;
         nextRunAtMs = 0L;
-        CGameTime.addRealListener(this, Calendar.SECOND);
-        onSecondChanged(null);
+        if (!CEventManager.getInstance().Reload(new CEvent("bug-race", CEvent.Type.ET_MATCH, true) {
+            @Override protected long DoTickAction(long now) {
+                signalTick();
+                if (tickInFlight.get() || !persistence.canStartRace()) return now + 1_000L;
+                return Math.max(now + 1L, nextRunAtMs);
+            }
+        })) clockRegistered = false;
     }
 
     public synchronized void stop() {
@@ -73,10 +74,9 @@ public class BugRaceController implements Runnable, CTimeListener {
         clockRegistered = false;
         ++clockEpoch;
         activeRunners = new RunBug[5];
-        CGameTime.removeRealListener(this, Calendar.SECOND);
     }
 
-    @Override public void onSecondChanged(CDateTime time) {
+    private void signalTick() {
         if (!clockRegistered) return;
         // Do not run movement on the clock: only re-admit an already existing
         // runner whose previous one-shot schedule was rejected.

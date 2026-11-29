@@ -18,8 +18,9 @@ import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.event.CEvent;
+import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.event.CEventTimer;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1NpcShopInstance;
 import l1j.server.server.model.CWorld;
@@ -59,8 +60,8 @@ public class NpcShopManager {
     private final ArrayList<L1NpcInstance> _spawned = new ArrayList<>();
     // 가시성: 스케줄 스레드(read)와 GM 커맨드 스레드(write)가 공유
     private volatile boolean _power = false;
-    // 리필 스케줄 핸들 — stop 시 취소 (켬/끔 반복 시 스케줄 누적 방지)
-    private CServerTimer _refillTask;
+    private static final String REFILL_EVENT = "npc-shop-refill";
+    private final Object lifecycleLock = new Object();
     // 템플릿 없는 아이템 경고 스팸 방지 (reload 시 초기화)
     private final Set<Integer> _warnedItems = ConcurrentHashMap.newKeySet();
 
@@ -149,54 +150,39 @@ public class NpcShopManager {
 
     // ═══════════════════ 가동/중지 ═══════════════════
 
-    public synchronized void start() {
-        if (_power) {
-            return; 
-        }
-        _power = true;
-        reload();
-        spawnAll();
-        scheduleRefill();
-     //   _log.info("[NpcShop] 운영자 상점 가동: NPC " + _spawned.size() + "개");
-    }
-
-    public synchronized void stop() {
-        if (!_power) {
-            return; 
-        }
-        _power = false;
-
-        cancelRefill();
-
-  //      int count = _spawned.size();
-        for (L1NpcInstance npc : _spawned) {
-            try {
-                DynamicShopStorage.deleteProcess(npc);
-            } catch (RuntimeException failure) {
-                _log.log(Level.WARNING, "[NpcShop] NPC 시장 정보 정리 실패", failure);
+    public void start() {
+        synchronized (lifecycleLock) {
+            synchronized (this) {
+                if (_power) return;
+                _power = true;
+                reload();
+                spawnAll();
             }
-            try {
-                npc.deleteMe();
-            } catch (RuntimeException failure) {
-                _log.log(Level.WARNING, "[NpcShop] NPC 제거 실패", failure);
-            }
+            CEventManager.getInstance().Reload(new CEventTimer(REFILL_EVENT, CEvent.Type.ET_MAINTENANCE,
+                    3_600_000L, 3_600_000L, this::refillAll));
         }
-        _spawned.clear();
-  //      _log.info("[NpcShop] 운영자 상점 중지: NPC " + count + "개 제거 완료");
     }
 
-    /** 리필 스케줄 등록 — 기존 핸들이 있으면 먼저 취소  */
-    private synchronized void scheduleRefill() {
-        cancelRefill();
-        _refillTask = CWorldWork.scheduleAtFixedRate(this::refillAll, 3600000L, 3600000L);
-    }
-
-    public synchronized void cancelRefill() {
-        if (_refillTask != null) {
-            try {
-                _refillTask.cancel();
-            } catch (Exception ignore) {}
-            _refillTask = null;
+    public void stop() {
+        synchronized (lifecycleLock) {
+            synchronized (this) {
+                if (!_power) return;
+                _power = false;
+                for (L1NpcInstance npc : _spawned) {
+                    try {
+                        DynamicShopStorage.deleteProcess(npc);
+                    } catch (RuntimeException failure) {
+                        _log.log(Level.WARNING, "[NpcShop] NPC 시장 정보 정리 실패", failure);
+                    }
+                    try {
+                        npc.deleteMe();
+                    } catch (RuntimeException failure) {
+                        _log.log(Level.WARNING, "[NpcShop] NPC 제거 실패", failure);
+                    }
+                }
+                _spawned.clear();
+            }
+            CEventManager.getInstance().ReloadAll(REFILL_EVENT, List.of(), () -> {});
         }
     }
 

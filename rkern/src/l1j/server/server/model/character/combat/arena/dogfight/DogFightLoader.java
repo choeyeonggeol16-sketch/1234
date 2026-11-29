@@ -7,7 +7,10 @@ import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
 import l1j.server.server.model.character.combat.arena.dogfight.skills.DogFightSkill;
-import l1j.server.server.model.network.thread.CServerTimer;
+import java.util.concurrent.RejectedExecutionException;
+import l1j.server.server.model.world.event.CEvent;
+import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.event.CEventTimer;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.MessengerInstance;
@@ -22,7 +25,8 @@ public class DogFightLoader {
 	}
 
 	private volatile DogFightGameManager m_current_manager;
-	private CServerTimer autoStart;
+    private static final String RESERVATION = "dogfight-auto-reservation";
+    private volatile boolean autoStart;
 	private DogFightLoader(){
 		DogFightSettings.do_load();
 		DogFightGameInfo.do_load();
@@ -34,21 +38,23 @@ public class DogFightLoader {
 			((MessengerInstance)messenger).set_current_message(DogFightSettings.MESSENGER_SELL_CLOSING_MESSAGE);
 	}
 	
-    public synchronized void startAutomaticReservation() {
-        if (DogFightSettings.IS_ON_RUN && autoStart == null) {
-            autoStart = CInstanceWork.scheduleRequired(this::startReservedMatches, 30_000L);
-        }
+    public void startAutomaticReservation() {
+        if (!DogFightSettings.IS_ON_RUN || autoStart) return;
+        autoStart = true;
+        if (!CEventManager.getInstance().Reload(new CEventTimer(RESERVATION, CEvent.Type.ET_MATCH, 30_000L, 0L, () -> {
+            if (!CInstanceWork.tryExecute(this::startReservedMatches))
+                throw new RejectedExecutionException("Dogfight reservation admission unavailable");
+        }))) autoStart = false;
     }
 
     private synchronized void startReservedMatches() {
-        if (autoStart != null && !is_reservation_game()) {
+        if (autoStart && !is_reservation_game()) {
             do_reservation_game(DogFightSettings.IS_ON_GAMES, -1);
         }
     }
 
     public synchronized void stopTimers() {
-        if (autoStart != null) autoStart.cancel();
-        autoStart = null;
+        autoStart = false;
         if (m_current_manager != null) m_current_manager.stopTimers();
     }
 

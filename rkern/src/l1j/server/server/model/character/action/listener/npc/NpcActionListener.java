@@ -204,6 +204,11 @@ public class NpcActionListener implements ActionListener{
 		return _result_actions[result_index.toInt()];
 	}
 	
+    protected String consumeAndAct(L1PcInstance pc, int itemId, int amount) {
+        return pc.getInventory().DeleteItemInInventory(itemId, amount)
+                ? result_success(pc) : result_short_item(pc);
+    }
+
 	@Override
 	public final boolean eqauls_action(String action){
 		return get_action_name().equalsIgnoreCase(action);
@@ -226,8 +231,8 @@ public class NpcActionListener implements ActionListener{
 		
 		int need_item_id = get_need_item_id();
 		int need_item_amount = get_need_item_amount();
-		if(need_item_id > 0 && need_item_amount > 0 && !pc.getInventory().DeleteItemInInventory(need_item_id, need_item_amount))
-			return result_short_item(pc);
+		if (need_item_id > 0 && need_item_amount > 0)
+			return consumeAndAct(pc, need_item_id, need_item_amount);
 		else if(need_item_id > 0 && need_item_amount == -1){
 			L1ItemInstance item = pc.getInventory().GetFirstItemByClassID(need_item_id);
 			if(item == null){

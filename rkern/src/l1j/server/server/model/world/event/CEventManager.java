@@ -1,0 +1,204 @@
+package l1j.server.server.model.world.event;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.CWorldWork;
+
+/** Registry and deadline dispatch using the existing CIO wheel and world work admission. */
+public final class CEventManager {
+    private static final Logger LOG = Logger.getLogger(CEventManager.class.getName());
+    private static final long RETRY_MS = 1_000L;
+    private static final CEventManager INSTANCE = new CEventManager();
+
+    private final Set<Registration> refused = ConcurrentHashMap.newKeySet();
+    private volatile Map<String, Registration> events = Map.of();
+    private volatile boolean running;
+    private boolean stopped;
+
+    private CEventManager() {}
+
+    public static CEventManager getInstance() { return INSTANCE; }
+
+    public synchronized void Init() {
+        if (running || stopped) return;
+        running = true;
+        for (Registration registration : events.values()) registration.start();
+    }
+
+    public CEvent GetEvent(String id) {
+        final Registration registration = events.get(id);
+        return registration == null ? null : registration.event;
+    }
+
+    public List<CEvent> GetEvents(CEvent.Type type) {
+        return events.values().stream().map(registration -> registration.event)
+                .filter(event -> event.GetEventType() == type).toList();
+    }
+
+    public synchronized boolean SetEventEnable(String id, boolean enabled) {
+        final Registration registration = events.get(id);
+        if (registration == null || stopped) return false;
+        registration.setEnabled(enabled);
+        return true;
+    }
+
+    public synchronized boolean Reload(CEvent event) {
+        return ReloadAll(event.GetEventId(), List.of(event), () -> {});
+    }
+
+    /**
+     * Replace one source's complete validated definition set. The loader publishes
+     * its corresponding immutable NPC/config view before any replacement timer runs.
+     */
+    public synchronized boolean ReloadAll(String source, Collection<? extends CEvent> definitions,
+            Runnable publish) {
+        if (stopped) return false;
+        final Map<String, Registration> old = new HashMap<>();
+        final Map<String, Registration> next = new LinkedHashMap<>();
+        events.forEach((id, existing) -> {
+            if (existing.source.equals(source)) old.put(id, existing);
+            else next.put(id, existing);
+        });
+        for (CEvent definition : definitions) {
+            final String id = definition.GetEventId();
+            if (next.putIfAbsent(id, new Registration(source, definition)) != null)
+                throw new IllegalArgumentException("Duplicate event id " + id);
+        }
+        // Serialize retirement against an already admitted domain callback.
+        for (Registration previous : old.values()) {
+            final Registration replacement = next.get(previous.event.GetEventId());
+            previous.replaceWith(replacement);
+        }
+        publish.run();
+        events = Collections.unmodifiableMap(next);
+        if (running) {
+            for (Registration registration : next.values()) {
+                if (registration.source.equals(source)) registration.start();
+            }
+        }
+        return true;
+    }
+
+    public synchronized void Stop() {
+        if (stopped) return;
+        stopped = true;
+        running = false;
+        for (Registration registration : events.values()) registration.setEnabled(false);
+        events = Map.of();
+        refused.clear();
+    }
+
+    /** Called by the existing wall clock only on a real clock adjustment. */
+    public void OnWallClockAdjusted() {
+        if (!running) return;
+        for (Registration registration : events.values()) {
+            if (registration.event.usesWallClock()) registration.clockAdjusted();
+        }
+    }
+
+    /** The existing clock retries rejected wheel admission only while a slot needs it. */
+    public void RetryTimers() {
+        if (!running || refused.isEmpty()) return;
+        for (Registration registration : refused) registration.retry();
+    }
+
+    private final class Registration {
+        private final String source;
+        private final CEvent event;
+        private boolean enabled;
+        private boolean retired;
+        private long deadline = CEvent.DONE;
+        private long generation;
+        private CServerTimer timer;
+
+        Registration(String source, CEvent event) {
+            this.source = source;
+            this.event = event;
+            this.enabled = event.ShouldBeRegistered();
+        }
+
+        synchronized void start() {
+            if (running && enabled && !retired) arm(event.Init(event.now()));
+        }
+
+        synchronized void setEnabled(boolean value) {
+            if (enabled == value) return;
+            enabled = value;
+            if (value) start();
+            else {
+                cancel();
+                stopDomain();
+            }
+        }
+
+        synchronized void replaceWith(Registration replacement) {
+            cancel();
+            retired = true;
+            if (replacement != null && replacement.event.getClass() == event.getClass()) {
+                replacement.enabled = enabled && replacement.enabled;
+                replacement.event.Reload(event);
+            } else stopDomain();
+        }
+
+        synchronized void clockAdjusted() {
+            if (!running || !enabled || retired || deadline == CEvent.DONE) return;
+            cancel();
+            arm(event.now());
+        }
+
+        synchronized void retry() {
+            if (!running || !enabled || retired || timer != null || !refused.remove(this)) return;
+            arm(deadline);
+        }
+
+        private void arm(long target) {
+            deadline = target;
+            if (!running || !enabled || retired || event.IsAllDone(target)) return;
+            final long token = ++generation;
+            final long delay = Math.max(1L, target - event.now());
+            timer = CWorldWork.schedule(() -> TimerExpired(token), delay);
+            if (timer == null) refused.add(this);
+        }
+
+        private synchronized void TimerExpired(long token) {
+            if (!running || !enabled || retired || generation != token) return;
+            timer = null;
+            final long now = event.now();
+            if (!event.InMyTick(now, deadline)) {
+                arm(deadline);
+                return;
+            }
+            try {
+                arm(event.DoTickAction(now));
+            } catch (RuntimeException | LinkageError failure) {
+                LOG.log(Level.WARNING, "Event failed: " + event.GetEventId(), failure);
+                arm(event.now() + RETRY_MS);
+            }
+        }
+
+        private void cancel() {
+            ++generation;
+            if (timer != null) timer.cancel();
+            timer = null;
+            refused.remove(this);
+        }
+
+        private void stopDomain() {
+            try {
+                event.Stop();
+            } catch (RuntimeException | LinkageError failure) {
+                LOG.log(Level.WARNING, "Event shutdown failed: " + event.GetEventId(), failure);
+            }
+        }
+    }
+}

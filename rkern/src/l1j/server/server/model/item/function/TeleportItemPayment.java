@@ -101,6 +101,56 @@ public final class TeleportItemPayment {
         }
     }
 
+    public static boolean chargeFieldEntry(L1PcInstance pc, int itemId, int count,
+            L1PcInstance.PaidTeleport request, java.util.function.BooleanSupplier fieldOpen, Runnable arrived) {
+        if (!fieldOpen.getAsBoolean()) return false;
+        final var inputs = pc.getInventory().GetUnequippedItemListByClassID(itemId);
+        if (!hasCost(inputs, count)) return false;
+        try {
+            for (L1ItemInstance input : inputs) {
+                if (input.getRecordingColumns() != 0)
+                    pc.getInventory().saveItem(input, CUserInventory.COL_SAVE_ALL);
+            }
+            try (var tx = L1InventoryTransaction.begin(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
+                if (!tx.debit(itemId, count)) return false;
+                tx.checkBeforeItemWrites(connection -> {
+                    if (!fieldOpen.getAsBoolean() || !pc.CanPayForTeleport(request))
+                        throw new SQLException("Field entry closed or destination changed before the debit");
+                });
+                tx.onFailure(() -> ItemTransactionActions.failureNotice(pc, "사냥터 입장 비용을 차감하지 못했습니다."));
+                tx.commitAfterInventoryRelease(() -> {
+                    if (pc.CompletePreparedTeleport(request)) {
+                        arrived.run();
+                    } else {
+                        refundFieldEntry(pc, itemId, count);
+                    }
+                });
+                return true;
+            }
+        } catch (RuntimeException failure) {
+            CreatureItemActions.ITEM_USE2_LOG.log(Level.WARNING, "Could not admit paid field entry: " + pc.getId(), failure);
+            return false;
+        }
+    }
+
+    private static void refundFieldEntry(L1PcInstance pc, int itemId, int count) {
+        final Runnable lost = () -> {
+            CreatureItemActions.ITEM_USE2_LOG.warning("Could not return field entry cost for character "
+                    + pc.getId() + ": item " + itemId + " quantity " + count);
+            ItemTransactionActions.failureNotice(pc, "사냥터 이동이 취소되었으나 비용을 반환하지 못했습니다.");
+        };
+        try (var refund = L1InventoryTransaction.begin(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
+            if (refund.grant(itemId, count) == null) {
+                lost.run();
+                return;
+            }
+            refund.onFailure(lost);
+            refund.commit(() -> ItemTransactionActions.failureNotice(pc, "이동이 취소되어 입장 비용을 반환했습니다."));
+        } catch (RuntimeException failure) {
+            lost.run();
+        }
+    }
+
     public static boolean hasPortalCost(L1PcInstance pc, int itemId, int count) {
         return hasCost(pc.getInventory().GetUnequippedItemListByClassID(itemId), count);
     }

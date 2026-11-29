@@ -90,15 +90,7 @@ public final class Config {
 	public static int seadunshippass;
 	
 	//로테던전
-	public static int 잊섬오픈;
-	public static int 거무오픈;
-	public static int 라스타오픈;
-	public static int 지배오픈;
-	public static int 풍둥오픈;
-	public static int 오설오픈;
-	public static int 화둥오픈;
-	public static int 용계오픈;
-	public static int 테베오픈;
+
 	public static int 배알림;
 	public static int 하이네낚시;
 	public static int 네쥬던전초기화;
@@ -2252,16 +2244,8 @@ public final class Config {
 			랭킹아이템9등 = Integer.parseInt(altSettings.getProperty("Rankkingno9", "400254"));
 			랭킹아이템10등 = Integer.parseInt(altSettings.getProperty("Rankkingno10", "400254"));
 			랭킹아이템순위 = Integer.parseInt(altSettings.getProperty("Rankking", "400254"));
-			
-			잊섬오픈 = Integer.parseInt(altSettings.getProperty("rodun01", "0"));
-			거무오픈 = Integer.parseInt(altSettings.getProperty("rodun02", "0"));
-			라스타오픈 = Integer.parseInt(altSettings.getProperty("rodun03", "0"));
-			지배오픈 = Integer.parseInt(altSettings.getProperty("rodun04", "0"));
-			풍둥오픈 = Integer.parseInt(altSettings.getProperty("rodun05", "0"));
-			오설오픈 = Integer.parseInt(altSettings.getProperty("rodun06", "0"));
-			화둥오픈 = Integer.parseInt(altSettings.getProperty("rodun07", "0"));
-			용계오픈 = Integer.parseInt(altSettings.getProperty("rodun08", "0"));
-			테베오픈 = Integer.parseInt(altSettings.getProperty("rodun09", "0"));
+
+			l1j.server.server.model.world.event.CFieldCycleSystem.LoadInitialOpen(altSettings);
 			배알림 = Integer.parseInt(altSettings.getProperty("neigeship", "0"));
 			하이네낚시 = Integer.parseInt(altSettings.getProperty("neshenie", "0"));
 			네쥬던전초기화 = Integer.parseInt(altSettings.getProperty("nedungeon", "0"));

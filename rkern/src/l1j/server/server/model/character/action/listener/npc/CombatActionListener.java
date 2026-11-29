@@ -9,6 +9,7 @@ import l1j.server.server.model.character.action.listener.ActionListener;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.templates.L1Item;
+import l1j.server.server.model.world.event.CEventMatch;
 
 public class CombatActionListener extends NpcActionListener{
 	public static CombatActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException{
@@ -24,6 +25,13 @@ public class CombatActionListener extends NpcActionListener{
 	}
 	
 	private CombatObserver _combat_observer;
+    private CEventMatch eventMatch;
+
+    public void setEventMatch(CEventMatch match) { eventMatch = match; }
+    public boolean hasEventMatch() { return eventMatch != null; }
+
+    @Override
+    public boolean is_opened() { return eventMatch == null ? super.is_opened() : eventMatch.GetObserver() != null; }
 	private CombatEGameType _g_type;
 	private CombatActionListener(){}
 	
@@ -85,12 +93,13 @@ public class CombatActionListener extends NpcActionListener{
 	
 	@Override
 	public String result_success(L1PcInstance pc){
-		if(_combat_observer == null || _combat_observer.is_closed() || _g_type.equals(CombatEGameType.NONE))
+		final CombatObserver observer = get_combat_observer();
+		if(observer == null || observer.is_closed() || _g_type.equals(CombatEGameType.NONE))
 			return result_un_opened(pc);
-		if(_combat_observer.is_running() || _combat_observer.is_disposing())
+		if(observer.is_running() || observer.is_disposing())
 			return result_already(pc);
 		
-		_combat_observer.enter(pc);
+		observer.enter(pc);
 		return super.result_success(pc);
 	}
 	
@@ -100,7 +109,7 @@ public class CombatActionListener extends NpcActionListener{
 	}
 	
 	public CombatObserver get_combat_observer(){
-		return _combat_observer;
+		return eventMatch == null ? _combat_observer : eventMatch.GetObserver();
 	}
 	
 	public CombatActionListener set_g_type(CombatEGameType g_type){

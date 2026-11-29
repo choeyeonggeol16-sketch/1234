@@ -1,10 +1,6 @@
 package l1j.server.server.model.rank;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.Timestamp;
-import java.util.Calendar;
 import java.util.HashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -12,12 +8,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.world.event.CEvent;
+import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.gametime.CGameTime;
-import l1j.server.server.model.network.thread.CServerTimer;
-import l1j.server.server.utils.SQLUtil;
 
-public class L1ClanRanking implements Runnable {
+public class L1ClanRanking  {
 	
 	private static final Logger _log = Logger.getLogger(L1ClanRanking.class.getName());
 
@@ -27,68 +22,40 @@ public class L1ClanRanking implements Runnable {
 		return _instance;
 	}
 
-	private volatile boolean _isStart;
-	private CServerTimer _updateFuture;
-	private final AtomicBoolean _updateQueued = new AtomicBoolean();
-	
-	private int _currentTime;
-	private int _clanRank = 0;
-	
-	private HashMap<Integer, RankData> _curankData = new HashMap<Integer, RankData>();
-	private HashMap<String, Integer> _parankData = new HashMap<String, Integer>();	
-		
-	public synchronized void start() {
-		if (_isStart) return;
-		// Run on the existing scheduler once per minute, not a forever-sleeping
-		// task occupying one of the bounded instant workers.
-		_isStart = true;
-		final CServerTimer future = CServerTimer.fixedRateSignal(this::submitUpdate, 1L, 60_000L);
-		if (future == null) {
-			_isStart = false;
-			_log.warning("Clan ranking periodic update admission rejected");
-			return;
-		}
-		_updateFuture = future;
-	}
+    private static final String EVENT_ID = "clan-ranking";
+    private static final long HOUR = 3_600_000L;
+    private final AtomicBoolean updateQueued = new AtomicBoolean();
+    private volatile long updatedHour = Long.MIN_VALUE;
+    private volatile RankData[] rankings = new RankData[0];
 
-	public synchronized void stop() {
-		_isStart = false;
-		if (_updateFuture != null) _updateFuture.cancel();
-		_updateFuture = null;
-	}
+    public void start() {
+        CEventManager.getInstance().Reload(new CEvent(EVENT_ID, CEvent.Type.ET_MAINTENANCE, true) {
+            @Override protected long DoTickAction(long now) {
+                final long hour = Math.floorDiv(now, HOUR);
+                if (hour <= updatedHour) return (hour + 1) * HOUR;
+                submitUpdate(hour);
+                // Wait for a positive SQL confirmation before retiring this due hour.
+                return now + 60_000L;
+            }
+        });
+    }
 
-	private void submitUpdate() {
-		if (!_isStart || !_updateQueued.compareAndSet(false, true)) return;
-		try {
-			CacheD.getInstance().submitDbJob(() -> {
-				try { run(); }
-				finally { _updateQueued.set(false); }
-			});
-		} catch (RejectedExecutionException rejected) {
-			_updateQueued.set(false);
-			_log.log(Level.WARNING, "Clan ranking update rejected; retry next minute", rejected);
-		}
-	}
-
-	@Override
-	public void run() {
-		if (!_isStart) return;
-		try {
-			if (isChangeTime()) {
-				clanchange();
-				_currentTime = (int) (System.currentTimeMillis() / 1000);
-			}
-		} catch (Exception error) {
-			_log.log(Level.WARNING, "Clan ranking update failed", error);
-		}
-	}
-
-	private boolean isChangeTime() {
-		if (_currentTime == 0) {
-			return true;
-		}
-		return CGameTime.getDateTime().get(Calendar.MINUTE) == 0;
-	}
+    private void submitUpdate(long hour) {
+        if (!updateQueued.compareAndSet(false, true)) return;
+        try {
+            CacheD.getInstance().submitDbJob(() -> {
+                try {
+                    if (CEventManager.getInstance().GetEvent(EVENT_ID) != null && clanchange())
+                        updatedHour = Math.max(updatedHour, hour);
+                } finally {
+                    updateQueued.set(false);
+                }
+            });
+        } catch (RejectedExecutionException failure) {
+            updateQueued.set(false);
+            _log.log(Level.WARNING, "Clan ranking update rejected", failure);
+        }
+    }
 
 	public void gmcommand() {
 		try {
@@ -98,91 +65,36 @@ public class L1ClanRanking implements Runnable {
 		}
 	}
 	
-	private void clanchange() {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-			clearAllDatas();
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT clan_id, clan_name, ranktime, rankdate FROM clan_data WHERE ranktime > 0 ORDER BY ranktime");
-			rs = pstm.executeQuery();
+    private synchronized boolean clanchange() {
+        final var previous = new HashMap<String, Integer>();
+        for (RankData entry : rankings) previous.put(entry.getClanName(), entry.getCurrentR());
+        final var next = new java.util.ArrayList<RankData>();
+        try (var con = DatabaseFactory.getInstance().getConnection();
+                var query = con.prepareStatement("SELECT clan_id, clan_name, ranktime, rankdate "
+                        + "FROM clan_data WHERE ranktime > 0 ORDER BY ranktime, clan_id LIMIT 200");
+                var rows = query.executeQuery()) {
+            while (rows.next()) {
+                final String name = rows.getString("clan_name");
+                next.add(new RankData(next.size() + 1, previous.getOrDefault(name, 0), rows.getInt("clan_id"),
+                        name, rows.getInt("ranktime"), rows.getTimestamp("rankdate")));
+            }
+            rankings = next.toArray(RankData[]::new);
+            return true;
+        } catch (Exception failure) {
+            _log.log(Level.WARNING, "Clan ranking load failed", failure);
+            return false;
+        }
+    }
 
-			while (rs.next()) {
-				int claniD = rs.getInt("clan_id");
-				String clannamE =rs.getString("clan_name");
-				int timE = rs.getInt("ranktime");
-				Timestamp datA = rs.getTimestamp("rankdate");
-				addRankerData(claniD, clannamE, timE, datA);
-			}
-		} catch (Exception e) {
-			_log.log(Level.WARNING, "", e);
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-	}
+    public RankData[] getRankerDatas() { return rankings.clone(); }
 
-	private int getCurrentRank() {
-		return _clanRank;
-	}
-	
-	private int getNextRank() {
-		return ++_clanRank;
-	}
-	
-	private int getMaxRank() {
-		return 200;
-	}
-	
-	private int getOldRank(String name) {
-		if (_parankData.containsKey(name)) {
-			return _parankData.get(name);
-		}
-		return 0;
-	}
+    public RankData getClanRankerData(String name) {
+        for (RankData entry : rankings) {
+            if (entry.getClanName().equals(name)) return entry;
+        }
+        return null;
+    }
 
-
-	private void addRankerData(int clanId, String name, int time, Timestamp data) {
-		int currentRank = getCurrentRank();
-		int maxRank = getMaxRank();
-		if (currentRank < maxRank) {
-			int oldRank = getOldRank(name);
-			int nextRank = getNextRank();
-			_curankData.put(nextRank, new RankData(nextRank, oldRank, clanId, name, time, data));
-		}
-	}
-	
-
-	public RankData[] getRankerDatas() {		
-		return _curankData.values().toArray(new RankData[_curankData.values().size()]);		
-	}
-
-
-	private void clearAllDatas() {
-		_parankData.clear();	
-		_parankData.putAll(new HashMap<String, Integer>());
-		for (RankData data : getRankerDatas()) {
-			_parankData.put(data.getClanName(), data.getCurrentR());
-		}	
-		_curankData.clear();	
-		_curankData.putAll(new HashMap<Integer, RankData>());
-		_clanRank = 0;		
-	}
-	
-	public RankData getClanRankerData(String name) {
-		RankData[] datas = getRankerDatas();
-		if (datas != null) {
-			for (RankData data : datas) {
-				if (data.getClanName().equals(name)) {
-					return data;
-				}
-			}
-		}
-		return null;
-	}
-	
 	public class RankData {
 		private int _currentR;
 		private int _pastR;

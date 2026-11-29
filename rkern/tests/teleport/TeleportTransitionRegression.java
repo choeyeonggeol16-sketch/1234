@@ -195,6 +195,17 @@ public final class TeleportTransitionRegression {
                 "missing terrain never debits");
 
         final var firstTerrain = installMap(SCROLL_MAP, 32734, 32841);
+        final var fieldChecks = new AtomicInteger();
+        on(pc, () -> {
+            final var entry = pc.PreparePaidTeleport(32734, 32841, SCROLL_MAP, false);
+            check(entry != null && l1j.server.server.model.item.function.TeleportItemPayment.chargeFieldEntry(
+                    pc, SCROLL, 1, entry, () -> fieldChecks.getAndIncrement() == 0,
+                    () -> { throw new AssertionError("closed field admitted a player"); }), "field entry queued while open");
+        });
+        drainReceipts(pc);
+        player.absent(map(SCROLL_MAP), "field closed before its DB debit");
+        check(fieldChecks.get() == 2 && storedScrolls() == 4 && item.getCount() == 4 && pc.getMap() == home,
+                "field closing at charge time preserves location and item");
         execute("CREATE TRIGGER fixture_teleport_debit BEFORE UPDATE ON character_items FOR EACH ROW "
                 + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture rejects travel scroll debit'");
         try {

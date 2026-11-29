@@ -6326,6 +6326,16 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
         final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
         final L1Map map = L1WorldMap.getInstance().findMap(mapId);
         if (!CCharacterTeleport.isDestination(this, x, y, map)) return false;
+        return teleportImmediately(x, y, map, zone, effect);
+    }
+
+    /** Uses the map and session selected before an admission receipt. */
+    public synchronized boolean CompletePreparedTeleport(PaidTeleport request) {
+        return CanPayForTeleport(request) && teleportImmediately(request.x(), request.y(),
+                request.destination(), request.zone(), true);
+    }
+
+    private boolean teleportImmediately(int x, int y, L1Map map, CInstantZone<?> zone, boolean effect) {
         // Forced transfers (dungeon expiry, evacuation, GM) supersede the pending client move.
         pendingFollowerTeleports = 0;
         final int epoch = ++teleportTimerEpoch;

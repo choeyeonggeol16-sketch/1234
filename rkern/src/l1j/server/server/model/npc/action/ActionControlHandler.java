@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import l1j.server.Config;
+import l1j.server.server.model.world.event.CFieldCycleSystem;
 import l1j.server.server.model.item.teleport.NeigeTower;
 import l1j.server.server.model.L1NeigeSaveChar;
 import l1j.server.server.model.SeasonRewardHandler;
@@ -126,13 +127,13 @@ public class ActionControlHandler {
         });
 
         // --- Config 기반 특수 던전 ---
-        _actionMap.put("neiger01", pc -> configTele(pc, Config.잊섬오픈, 32785, 32762, 1710, "잊혀진 섬", 3));
-        _actionMap.put("neiger02", pc -> configTele(pc, Config.거무오픈, 32769, 32877, 624, "고대인의 무덤", 2));
-        _actionMap.put("neiger05", pc -> configTele(pc, Config.풍둥오픈, 34150, 32793, 15410, "풍룡의 둥지", 3));
-        _actionMap.put("neiger06", pc -> configTele(pc, Config.오설오픈, 34139, 32190, 15420, "오렌 설벽", 3));
-        _actionMap.put("neiger07", pc -> configTele(pc, Config.화둥오픈, 33664, 32400, 15440, "화룡의 둥지", 3));
-        _actionMap.put("neiger08", pc -> configTele(pc, Config.용계오픈, 33332, 32445, 15430, "용의 계곡", 3));
-        _actionMap.put("neiger09", pc -> configTele(pc, Config.테베오픈, 32692, 32893, 10502, "테베라스", 3));
+        _actionMap.put("neiger01", pc -> configTele(pc, 70086, 32785, 32762, 1710, "잊혀진 섬", 3));
+        _actionMap.put("neiger02", pc -> configTele(pc, 77103, 32769, 32877, 624, "고대인의 무덤", 2));
+        _actionMap.put("neiger05", pc -> configTele(pc, 7320177, 34150, 32793, 15410, "풍룡의 둥지", 3));
+        _actionMap.put("neiger06", pc -> configTele(pc, 7320179, 34139, 32190, 15420, "오렌 설벽", 3));
+        _actionMap.put("neiger07", pc -> configTele(pc, 7320183, 33664, 32400, 15440, "화룡의 둥지", 3));
+        _actionMap.put("neiger08", pc -> configTele(pc, 7320190, 33332, 32445, 15430, "용의 계곡", 3));
+        _actionMap.put("neiger09", pc -> configTele(pc, 50000020, 32692, 32893, 10502, "테베라스", 3));
 
         // --- 기타 메뉴 및 게시판 ---
         _actionMap.put("neigeguide", pc -> { openBoardUI(pc, 4200015); return false; });
@@ -212,13 +213,14 @@ public class ActionControlHandler {
         return false;
     }
 
-    private boolean configTele(L1PcInstance pc, int config, int x, int y, int map, String name, int range) {
-        if (config == 1) {
-            return rndTele(pc, x, y, map, range);
+    private boolean configTele(L1PcInstance pc, int timedNpc, int x, int y, int map, String name, int range) {
+        if (CFieldCycleSystem.IsOpen(timedNpc)) {
+            CFieldCycleSystem.Enter(pc, timedNpc, x + GameRandom.nextInt(range),
+                    y + GameRandom.nextInt(range), map);
         } else {
             pc.sendPackets(name + "은(는) 현재 준비 중입니다.");
-            return false;
         }
+        return false;
     }
 
     private void openBoardUI(L1PcInstance pc, int npcId) {
@@ -251,8 +253,8 @@ public class ActionControlHandler {
         for (String t : timeTable[day]) res.add("   [" + t + "]");
 
         // 오픈 여부 
-        int[] configs = {Config.잊섬오픈, Config.라스타오픈, Config.풍둥오픈, Config.오설오픈, Config.화둥오픈, Config.용계오픈, Config.테베오픈, Config.지배오픈, Config.거무오픈};
-        for (int c : configs) res.add(c == 1 ? "401" : "399");
+        int[] fieldNpcIds = {70086, 77108, 7320177, 7320179, 7320183, 7320190, 50000020, 7320148, 77103};
+        for (int npcId : fieldNpcIds) res.add(CFieldCycleSystem.IsOpen(npcId) ? "401" : "399");
 
         SC_NPCTalkReturn.sendList(pc, pc.getId(), "neigetele2", res);
         return true;

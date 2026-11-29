@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.action.listener.ActionListener;
 import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.world.event.CFieldCycle;
+import l1j.server.server.model.item.function.TeleportItemPayment;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
@@ -38,7 +40,50 @@ public class TeleporterActionListener extends NpcActionListener{
 	private int _teleport_y;
 	private short[] _teleport_map_id;
 	private int _range;
-	private ArrayList<GamePoint> passables;
+    private record LandingPoints(L1Map map, java.util.List<GamePoint> positions) {}
+    private volatile LandingPoints landingPoints;
+    private CFieldCycle fieldCycle;
+
+    public void setFieldCycle(CFieldCycle cycle) { fieldCycle = cycle; }
+    public boolean hasFieldCycle() { return fieldCycle != null; }
+
+    @Override
+    public boolean is_opened() { return fieldCycle == null ? super.is_opened() : fieldCycle.IsOpen(); }
+
+    @Override
+    protected String consumeAndAct(L1PcInstance pc, int itemId, int amount) {
+        if (fieldCycle == null) return super.consumeAndAct(pc, itemId, amount);
+        if (!TeleportItemPayment.hasPortalCost(pc, itemId, amount)) return result_short_item(pc);
+        return enterField(pc, itemId, amount);
+    }
+
+    private String enterField(L1PcInstance pc, int itemId, int amount) {
+        final Object token = fieldCycle.OpenToken();
+        if (!fieldCycle.Accepts(token)) return result_un_opened(pc);
+        final L1Map map = L1WorldMap.getInstance().findMap(get_teleport_map_id()[0]);
+        if (map == null) return result_un_opened(pc);
+        final var points = passablePoints(map);
+        if (points.isEmpty()) return result_un_opened(pc);
+        final var location = points.get(GameRandom.next(points.size()));
+        final int x = location.x;
+        final int y = location.y;
+        final var request = pc.PreparePaidTeleport(x, y, map.getId(), false);
+        if (request == null) return result_un_opened(pc);
+        final Runnable arrived = () -> {
+            if (map.getId() == 5490) pc.CancelTransform();
+            fieldCycle.OnArrival(pc, map, token);
+        };
+        if (amount > 0) {
+            if (!TeleportItemPayment.chargeFieldEntry(pc, itemId, amount, request,
+                    () -> fieldCycle.Accepts(token), arrived)) return result_un_opened(pc);
+        } else {
+            if (!fieldCycle.Accepts(token) || !pc.CompletePreparedTeleport(request))
+                return result_un_opened(pc);
+            arrived.run();
+        }
+        return super.result_success(pc);
+    }
+
 	protected TeleporterActionListener(){}
 	
 	@Override
@@ -157,8 +202,10 @@ public class TeleporterActionListener extends NpcActionListener{
 	
 	@Override
 	public String result_success(L1PcInstance pc){
-		makePassableMap();
-		GamePoint pt = passables.get(GameRandom.next(passables.size()));
+		if (fieldCycle != null) return enterField(pc, 0, 0);
+        final var points = passablePoints(L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]));
+        if (points.isEmpty()) return result_un_opened(pc);
+        GamePoint pt = points.get(GameRandom.next(points.size()));
 		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
 		if(pt.mapId == 5490) {
 			pc.CancelTransform();
@@ -173,32 +220,34 @@ public class TeleporterActionListener extends NpcActionListener{
 		return super.result_success(pc);
 	}
 	
-	public void makePassableMap(){
-		if(passables == null){
-			L1Map map = L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]);
-			passables = new ArrayList<GamePoint>(get_range() * get_range());
-			int r = get_range();
-			int minX = get_teleport_x() - r;
-			int maxX = get_teleport_x() + r;
-			int minY = get_teleport_y() - r;
-			int maxY = get_teleport_y() + r;
-			for(int x = maxX; x>=minX; --x){
-				for(int y = maxY; y>=minY; --y){
-					if(GamePoint.isValidPosition(map, x, y)){
-						GamePoint pt = GamePoint.newInstance();
-						pt.x = x;
-						pt.y = y;
-						pt.mapId = (short)map.getId();
-						passables.add(pt);
-					}
-				}
-			}
-		}
-	}
-	
+    public void makePassableMap() {
+        passablePoints(L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]));
+    }
+
+    private java.util.List<GamePoint> passablePoints(L1Map map) {
+        final LandingPoints existing = landingPoints;
+        if (existing != null && existing.map() == map) return existing.positions();
+        final int range = Math.max(0, get_range());
+        final var points = new ArrayList<GamePoint>();
+        for (int x = get_teleport_x() + range; x >= get_teleport_x() - range; --x) {
+            for (int y = get_teleport_y() + range; y >= get_teleport_y() - range; --y) {
+                if (!GamePoint.isValidPosition(map, x, y)) continue;
+                final var point = GamePoint.newInstance();
+                point.x = x;
+                point.y = y;
+                point.mapId = (short) map.getId();
+                points.add(point);
+            }
+        }
+        final var ready = java.util.List.copyOf(points);
+        landingPoints = new LandingPoints(map, ready);
+        return ready;
+    }
+
 	public boolean simple_teleport(L1PcInstance pc){
-		makePassableMap();
-		GamePoint pt = passables.get(GameRandom.next(passables.size()));
+        final var points = passablePoints(L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]));
+        if (points.isEmpty()) return false;
+        GamePoint pt = points.get(GameRandom.next(points.size()));
 		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
 		return true;
 		/*

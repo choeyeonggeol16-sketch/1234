@@ -13,6 +13,7 @@ import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.trap.L1WorldTraps;
+import l1j.server.server.model.world.event.CEventManager;
 
 /** Owns the game timeline and dispatches game and real calendar boundaries. */
 public final class CGameTime {
@@ -82,6 +83,10 @@ public final class CGameTime {
         return CDateTime.kstCalendarAt(System.currentTimeMillis());
     }
 
+    public static long millisForGameSeconds(int seconds) {
+        return ((long) seconds + SECONDS_PER_STEP - 1L) / SECONDS_PER_STEP * STEP_MS;
+    }
+
     public static CGameTime getInstance() { return instance; }
 
     public static synchronized void prepare() {
@@ -148,7 +153,10 @@ public final class CGameTime {
             long correction = wall - previousWallMillis - TimeUnit.NANOSECONDS.toMillis(now - previousWallNanos);
             previousWallMillis = wall;
             previousWallNanos = now;
-            if (Math.abs(correction) >= 1_000L) NpcChatTable.onWallClockAdjusted();
+            if (Math.abs(correction) >= 1_000L) {
+                NpcChatTable.onWallClockAdjusted();
+                CEventManager.getInstance().OnWallClockAdjusted();
+            }
             long real = Math.floorDiv(wall, 1000);
             long beforeGame = previousGame;
             long beforeReal = previousReal;
@@ -168,6 +176,7 @@ public final class CGameTime {
     }
 
     private static void maintainWorld() {
+        CEventManager.getInstance().RetryTimers();
         try {
             CInstantZoneManager.reapWorld();
         } catch (RuntimeException | LinkageError failure) {
