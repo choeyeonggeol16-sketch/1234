@@ -18,7 +18,8 @@ public final class LibmanRegression {
     private static final int PAYLOAD = 4096;
 
     public static void main(String[] args) throws Exception {
-        for (String variant : new String[] {"fixed", "leader-follower"}) {
+        String[] variants = args.length == 0 ? new String[] {"fixed", "leader-follower"} : args;
+        for (String variant : variants) {
             for (int restart = 0; restart < 3; restart++) verify(variant, restart == 0);
             System.out.println("PASS " + variant + " encrypted FIFO, fragments, pipelined slow reader, "
                     + "half-close, 128 resets and 3 listener starts, shutdown leases=0");

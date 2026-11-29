@@ -153,7 +153,7 @@ def measure(cp, runtime, args, trial, variant):
         if server.expect('DRAINED ', 10) != 'DRAINED 0 0':
             raise RuntimeError('server did not drain')
         workers = {}
-        if variant == 'leader-follower':
+        if variant.startswith('leader-follower'):
             for _ in range(args.owners):
                 _, name, *counts = server.expect('WORKER ').split()
                 workers[name] = dict(zip(STATS, map(int, counts), strict=True))
@@ -195,6 +195,7 @@ def main():
     parser.add_argument('--owners', type=int, default=2)
     parser.add_argument('--cpus', type=int, default=2)
     parser.add_argument('--audit', action='store_true')
+    parser.add_argument('--compare-wakeups', action='store_true')
     parser.add_argument('--verify-only', action='store_true')
     args = parser.parse_args()
     if min(args.pairs, args.trial_start, args.warmup_ms, args.measure_ms, args.owners, args.cpus) < 1:
@@ -207,6 +208,7 @@ def main():
                java=subprocess.run(['java', '-version'], capture_output=True, text=True, check=True).stderr)
     (args.output / 'environment.json').write_text(json.dumps(env, indent=2) + '\n')
     print('ENV', json.dumps(env), flush=True)
+    variants = (*VARIANTS, 'leader-follower-wake-on-wait') if args.compare_wakeups else VARIANTS
     with tempfile.TemporaryDirectory(prefix='rkern-libman-') as directory:
         work = Path(directory)
         classes = args.classes.resolve() if args.classes else work / 'classes'
@@ -215,12 +217,17 @@ def main():
         compile_fixtures(cp, classes, args.classes is not None)
         if args.verify_only:
             return subprocess.run(['java', '--enable-preview', '-XX:ActiveProcessorCount=4',
-                                   '-Drkern.bench.libmanAudit=true', '-cp', cp, 'LibmanRegression'],
+                                   '-Drkern.bench.libmanAudit=true', '-cp', cp, 'LibmanRegression', *variants],
                                   cwd=work, timeout=100).returncode
         failures = 0
         with (args.output / 'results.jsonl').open('w') as out:
             for trial in range(args.trial_start, args.trial_start + args.pairs):
-                for variant in VARIANTS if trial % 2 else VARIANTS[::-1]:
+                if len(variants) == 2:
+                    order = variants if trial % 2 else variants[::-1]
+                else:
+                    offset = (trial - 1) % len(variants)
+                    order = variants[offset:] + variants[:offset]
+                for variant in order:
                     with tempfile.TemporaryDirectory(dir=work) as runtime:
                         try:
                             row = measure(cp, Path(runtime), args, trial, variant)

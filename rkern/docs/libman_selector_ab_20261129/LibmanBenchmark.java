@@ -181,8 +181,9 @@ public final class LibmanBenchmark {
     }
 
     static Server open(String variant, int owners, int sendBuffer, Fixture fixture) throws IOException {
-        if (variant.equals("leader-follower")) {
-            LibmanSelector transport = new LibmanSelector(LOOPBACK, fixture.capacity, owners, sendBuffer, fixture);
+        if (variant.equals("leader-follower") || variant.equals("leader-follower-wake-on-wait")) {
+            LibmanSelector transport = new LibmanSelector(LOOPBACK, fixture.capacity, owners, sendBuffer, fixture,
+                    variant.equals("leader-follower-wake-on-wait"));
             return new Server() {
                 public int port() throws IOException { return transport.port(); }
                 public int sockets() { return transport.sockets(); }

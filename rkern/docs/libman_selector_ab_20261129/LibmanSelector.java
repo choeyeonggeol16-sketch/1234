@@ -31,6 +31,7 @@ final class LibmanSelector implements AutoCloseable {
     private final Selector selector = Selector.open();
     private final ServerSocketChannel listener;
     private final LibmanBenchmark.Fixture fixture;
+    private final boolean wakeOnlyWhenWaiting;
     private final int capacity, sendBuffer;
     private final Worker[] workers;
     private final Consumer<SelectionKey> collect = this::collect;
@@ -38,13 +39,15 @@ final class LibmanSelector implements AutoCloseable {
     private boolean closed;
     private Peer first, last, returnedFirst, returnedLast;
     private boolean acceptReady;
+    private boolean waitingInSelect; // guarded by returns
     private int dispatches;
 
     LibmanSelector(InetSocketAddress address, int capacity, int owners, int sendBuffer,
-            LibmanBenchmark.Fixture fixture) throws IOException {
+            LibmanBenchmark.Fixture fixture, boolean wakeOnlyWhenWaiting) throws IOException {
         this.capacity = capacity;
         this.sendBuffer = sendBuffer;
         this.fixture = fixture;
+        this.wakeOnlyWhenWaiting = wakeOnlyWhenWaiting;
         ServerSocketChannel open = null;
         try {
             open = ServerSocketChannel.open();
@@ -128,18 +131,37 @@ final class LibmanSelector implements AutoCloseable {
                 dispatches++;
                 return peer;
             }
-            worker.selects++;
             dispatches = 0;
             if (first != null) {
+                worker.selects++;
                 selector.selectNow(collect);
             } else if (stalls.isEmpty()) {
-                selector.select(collect);
+                waitForSelect(worker, 0);
             } else {
                 long delay = stalls.peek().stall - System.nanoTime();
-                if (delay > 0) selector.select(collect, 1 + (delay - 1) / 1_000_000);
+                if (delay > 0) waitForSelect(worker, 1 + (delay - 1) / 1_000_000);
             }
         }
         return null;
+    }
+
+    private void waitForSelect(Worker worker, long delayMs) throws IOException {
+        if (wakeOnlyWhenWaiting) {
+            synchronized (returns) {
+                // The publisher sees the wait marker or leaves a return for the leader to consume.
+                if (returnedFirst != null || stopping) return;
+                waitingInSelect = true;
+            }
+        }
+        try {
+            worker.selects++;
+            if (delayMs == 0) selector.select(collect);
+            else selector.select(collect, delayMs);
+        } finally {
+            if (wakeOnlyWhenWaiting) {
+                synchronized (returns) { waitingInSelect = false; }
+            }
+        }
     }
 
     private void collect(SelectionKey key) {
@@ -188,8 +210,9 @@ final class LibmanSelector implements AutoCloseable {
         boolean wake;
         synchronized (returns) {
             peer.completedGeneration = generation;
-            wake = returnedLast == null;
-            if (wake) returnedFirst = peer;
+            boolean empty = returnedLast == null;
+            wake = empty && (!wakeOnlyWhenWaiting || waitingInSelect);
+            if (empty) returnedFirst = peer;
             else returnedLast.returnNext = peer;
             returnedLast = peer;
         }
