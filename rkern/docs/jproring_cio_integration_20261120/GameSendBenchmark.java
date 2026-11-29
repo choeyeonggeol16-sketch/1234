@@ -156,9 +156,24 @@ public final class GameSendBenchmark {
                 CIOThreadCallback scheduler = CIOThreadCallback.getInstance();
                 scheduler.shutdown();
                 if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) throw new AssertionError("CIO shutdown");
-                l1j.server.server.ThreadPool.getInstance().shutdown();
+                stopSessionWorkers();
             }
         }
+    }
+
+    private static void stopSessionWorkers() throws ReflectiveOperationException {
+        Class<?> lifecycle;
+        try {
+            lifecycle = Class.forName("l1j.server.server.model.network.core.session.CSessionLifecycle");
+        } catch (ClassNotFoundException historicalRevision) {
+            var poolType = Class.forName("l1j.server.server.ThreadPool");
+            poolType.getMethod("shutdown").invoke(poolType.getMethod("getInstance").invoke(null));
+            return;
+        }
+        lifecycle.getMethod("stopAccepting").invoke(null);
+        boolean drained = (boolean) lifecycle.getMethod("awaitDrained", long.class, TimeUnit.class)
+                .invoke(null, 5L, TimeUnit.SECONDS);
+        if (!drained) throw new AssertionError("session cleanup did not drain");
     }
 
     private static boolean poolDrained(Method snapshot) throws ReflectiveOperationException {
