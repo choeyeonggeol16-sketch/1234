@@ -2,6 +2,7 @@
 """Run the real game listener and cipher client in separate JDK 21 processes."""
 import argparse
 import csv
+from datetime import datetime
 import json
 import os
 import platform
@@ -159,6 +160,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
         server_flags.append('-Drkern.bench.selectorStages=true')
         if args.audit_selector_waits:
             server_flags.append('-Drkern.bench.selectorWaitAudit=true')
+        if args.breakdown_selector_turns:
+            server_flags.append('-Drkern.bench.selectorReadyWork=true')
     if iocp:
         server_flags.extend(('--enable-native-access=ALL-UNNAMED', '-Drkern.network.ffmIocp=true'))
     if single_dequeue:
@@ -170,7 +173,10 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
         server_flags.append(f'-XX:StartFlightRecording=filename={logs / (server_name + ".jfr")},settings=profile,dumponexit=true')
     if args.profile_writes:
         server_flags.append('-Drkern.network.measureWrites=true')
-    server_command = [*base, '-Xlog:gc,safepoint:file=server-gc.log',
+    gc_flags = '-Xlog:gc,safepoint:file=server-gc.log'
+    if profile_stages and args.breakdown_selector_turns:
+        gc_flags += ':time,level,tags'
+    server_command = [*base, gc_flags,
                       *server_flags, 'GameSendBenchmark', 'server', str(clients), str(owners), str(payload), kind]
     with tempfile.TemporaryDirectory(dir=location) as runtime, \
             (logs / (server_name + '-server.log')).open('w') as server_log, \
@@ -259,6 +265,8 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                         raise RuntimeError(f'invalid Selector owner read-wait audit: {waits}')
                     for row in waits:
                         print(server_name, 'SELECTOR_READ_WAIT', *row, flush=True)
+                    if args.breakdown_selector_turns:
+                        print_turn_breakdown(server_name, log, Path(runtime) / 'server-gc.log', waits)
             if iocp:
                 api = 'GetQueuedCompletionStatus' if single_dequeue else 'GetQueuedCompletionStatusEx'
                 port_mode = 'shared IOCP' if shared_iocp else 'IOCP'
@@ -312,6 +320,26 @@ def measure(cp, location, args, trial, load, mode, logs, *, iocp=False, single_d
                 shutil.copyfile(gc_log, logs / (server_name + '-gc.log'))
 
 
+def print_turn_breakdown(name, log, gc_log, waits):
+    work = [tuple(map(int, row.split())) for row in
+            re.findall(r'^SELECTOR_READY_WORK ((?:\d+ ){11}\d+)$', log, re.MULTILINE)]
+    basic = {row[:2]: row[2:4] for row in waits}
+    if len(work) != len(basic) or {row[:2]: (row[2], sum(row[3:])) for row in work} != basic:
+        raise RuntimeError(f'invalid ready-work attribution: {work}')
+    for row in work:
+        print(name, 'SELECTOR_READY_WORK', *row, flush=True)
+    pauses = []
+    for end, duration in re.findall(r'^\[([^]]+)]\[info]\[safepoint\s*].*Total:\s*(\d+) ns',
+                                    gc_log.read_text(errors='replace'), re.MULTILINE):
+        end_ns = round(datetime.fromisoformat(end).timestamp() * 1_000_000_000)
+        pauses.append((end_ns - int(duration), end_ns))
+    for row in re.findall(r'^SELECTOR_LONG_WAIT ((?:\d+ ){2}\d+)$', log, re.MULTILINE):
+        owner, wall, finished_ms = map(int, row.split())
+        end = finished_ms * 1_000_000
+        overlap = sum(max(0, min(end, pause_end) - max(end - wall, start)) for start, pause_end in pauses)
+        print(name, 'SELECTOR_LONG_WAIT', owner, wall, overlap, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--baseline-root', type=Path, help='compile a second checkout for paired comparisons')
@@ -342,6 +370,8 @@ def main():
     parser.add_argument('--sample-resources', action='store_true')
     parser.add_argument('--audit-selector-waits', action='store_true',
                         help='attribute sampled read waits to Selector owner phases')
+    parser.add_argument('--breakdown-selector-turns', action='store_true',
+                        help='split ready socket work and correlate long waits with JVM safepoints')
     args = parser.parse_args()
     if min(args.trials, args.trial_start, args.warmup_ms, args.measure_ms) < 1:
         parser.error('counts and intervals must be positive')
@@ -353,6 +383,8 @@ def main():
         parser.error('Selector stage sampling compares a single source revision')
     if args.audit_selector_waits and not args.compare_selector_stages:
         parser.error('--audit-selector-waits requires --compare-selector-stages')
+    if args.breakdown_selector_turns and not args.audit_selector_waits:
+        parser.error('--breakdown-selector-turns requires --audit-selector-waits')
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     logs = output / 'logs'

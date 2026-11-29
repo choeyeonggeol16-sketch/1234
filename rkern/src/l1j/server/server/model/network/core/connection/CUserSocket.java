@@ -24,6 +24,7 @@ import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedPacketFormat;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.diagnostic.CSelectorReadyWorkProfile;
 import l1j.server.server.model.network.core.diagnostic.CSelectorStageProbe;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
@@ -2429,9 +2430,12 @@ public final class CUserSocket extends CSocket {
 
     private void executePacketHandler(UserPacketCallbackMap.PacketFunc callback, Disassemble decoded) {
         long started = CSelectorStageProbe.ENABLED ? CSelectorStageProbe.startSample() : 0L;
+        var previous = CSelectorReadyWorkProfile.ENABLED
+                ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.HANDLER) : null;
         try {
             callback.execute(decoded, this);
         } finally {
+            if (previous != null) CSelectorReadyWorkProfile.exit(previous);
             if (started != 0L)
                 CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.PACKET_HANDLER, started);
         }

@@ -67,7 +67,7 @@ jobs:
           netsh interface ipv4 set dynamicport tcp start=12000 num=53000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $output = Join-Path $env:RUNNER_TEMP 'selector-stage-results'
-          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trial-start ${{ matrix.trial_start }} --trials 2 --warmup-ms 5000 --measure-ms 10000 --sample-resources --compare-selector-stages --audit-selector-waits
+          python docs/jproring_cio_integration_20261120/run_game_ab.py --output $output --workload ${{ matrix.workload }} --mode off --trial-start ${{ matrix.trial_start }} --trials 2 --warmup-ms 5000 --measure-ms 15000 --sample-resources --compare-selector-stages --audit-selector-waits --breakdown-selector-turns
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         if: always() && matrix.workload != 'wire-regression'

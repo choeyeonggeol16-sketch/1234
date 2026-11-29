@@ -14,7 +14,7 @@ public final class CSelectorReadWaitAudit {
     private static final ConcurrentLinkedQueue<CSelectorReadWaitAudit> OWNERS = new ConcurrentLinkedQueue<>();
     private static final long[] LOWER_NS = {0L, 25_000L, 250_000L, 5_000_000L};
 
-    public record Stamp(long started, long poll, long control, long ready, long cpu) {}
+    public record Stamp(long started, long poll, long control, long ready, long cpu, long[] detail) {}
 
     private static final class Waits {
         long count, wall, poll, control, ready, max;
@@ -24,6 +24,8 @@ public final class CSelectorReadWaitAudit {
     private final int index;
     private final long[] accumulated = new long[Phase.values().length];
     private final Waits[] waits = new Waits[LOWER_NS.length];
+    private final CSelectorReadyWorkProfile work = CSelectorReadyWorkProfile.ENABLED
+            ? new CSelectorReadyWorkProfile(LOWER_NS.length) : null;
     private Phase phase = Phase.OTHER;
     private long changed = System.nanoTime();
 
@@ -46,7 +48,7 @@ public final class CSelectorReadWaitAudit {
 
     public Stamp start(long now) {
         return new Stamp(now, elapsedIn(Phase.POLL, now), elapsedIn(Phase.CONTROL, now),
-                elapsedIn(Phase.READY, now), currentCpu());
+                elapsedIn(Phase.READY, now), currentCpu(), work == null ? null : work.start(now));
     }
 
     public void finish(Stamp stamp) {
@@ -61,12 +63,17 @@ public final class CSelectorReadWaitAudit {
         result.control += elapsedIn(Phase.CONTROL, now) - stamp.control();
         result.ready += elapsedIn(Phase.READY, now) - stamp.ready();
         result.max = Math.max(wall, result.max);
+        if (work != null) work.finish(stamp.detail(), now, wall, bin);
         long cpu = currentCpu();
         if (stamp.cpu() >= 0L && cpu >= stamp.cpu()) {
             result.cpuKnown++;
             result.cpuWall += wall;
             result.cpuTime += cpu - stamp.cpu();
         }
+    }
+
+    public void cancel() {
+        if (work != null) work.cancel();
     }
 
     private static long currentCpu() {
@@ -83,6 +90,7 @@ public final class CSelectorReadWaitAudit {
                         owner.index, LOWER_NS[i], a.count, a.wall, a.poll, a.control, a.ready, other,
                         a.cpuKnown, a.cpuWall, a.cpuTime, a.max);
             }
+            if (owner.work != null) owner.work.printReport(output, owner.index, LOWER_NS);
         }
     }
 }

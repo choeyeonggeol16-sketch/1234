@@ -25,6 +25,7 @@ import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
 import l1j.server.server.model.network.core.diagnostic.CSelectorReadWaitAudit;
+import l1j.server.server.model.network.core.diagnostic.CSelectorReadyWorkProfile;
 import l1j.server.server.model.network.core.diagnostic.CSelectorStageProbe;
 
 /** Bounded TCP transport. Each connection has one logical owner for its entire lifetime. */
@@ -445,8 +446,23 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private int readRawReady() throws IOException {
             if (readTarget == null) return 0;
-            int bytes = channel.read(readTarget);
-            if (bytes != 0) completeRead(bytes);
+            int bytes;
+            var previous = CSelectorReadyWorkProfile.ENABLED
+                    ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.SOCKET_READ) : null;
+            try {
+                bytes = channel.read(readTarget);
+            } finally {
+                if (previous != null) CSelectorReadyWorkProfile.exit(previous);
+            }
+            if (bytes != 0) {
+                previous = CSelectorReadyWorkProfile.ENABLED
+                        ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.READ_COMPLETE) : null;
+                try {
+                    completeRead(bytes);
+                } finally {
+                    if (previous != null) CSelectorReadyWorkProfile.exit(previous);
+                }
+            }
             return bytes;
         }
 
@@ -456,14 +472,31 @@ public final class CSelectorTransport implements AutoCloseable {
                 CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.WRITE_ARMED_WAIT, writeArmedSample);
                 writeArmedSample = 0L;
             }
-            long bytes = singleWrite != null ? channel.write(singleWrite) : channel.write(gather, writeOffset, writeCount);
+            long bytes;
+            var previous = CSelectorReadyWorkProfile.ENABLED
+                    ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.SOCKET_WRITE) : null;
+            try {
+                bytes = singleWrite != null ? channel.write(singleWrite) : channel.write(gather, writeOffset, writeCount);
+            } finally {
+                if (previous != null) CSelectorReadyWorkProfile.exit(previous);
+            }
             if (drainReason != null) {
                 // After the drain starts, the provider owns the remainder of the last request.
                 // Its completion callback cannot register another WRITE to send a partial tail.
                 drainBytes += bytes;
-                if (!hasWriteRemaining()) completeWrite(drainBytes);
-            } else if (bytes != 0) completeWrite(bytes);
+                if (!hasWriteRemaining()) completeSelectorWrite(drainBytes);
+            } else if (bytes != 0) completeSelectorWrite(bytes);
             return bytes;
+        }
+
+        private void completeSelectorWrite(long bytes) {
+            var previous = CSelectorReadyWorkProfile.ENABLED
+                    ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.WRITE_COMPLETE) : null;
+            try {
+                completeWrite(bytes);
+            } finally {
+                if (previous != null) CSelectorReadyWorkProfile.exit(previous);
+            }
         }
 
         private boolean hasWriteRemaining() {
@@ -571,13 +604,15 @@ public final class CSelectorTransport implements AutoCloseable {
                 if (canRead() && (operations & SelectionKey.OP_READ) != 0) {
                     if (CSelectorStageProbe.ENABLED && readTarget != null) {
                         if (CSelectorStageProbe.finishSample(CSelectorStageProbe.Stage.READ_READY_WAIT, readReadySample)
-                                && readWaitStamp != null)
+                                && readWaitStamp != null) {
                             owner.readWaitAudit.finish(readWaitStamp);
+                            readWaitStamp = null;
+                        }
                     }
                     if (readRawReady() < 0) beginDrain(CloseReason.REMOTE_EOF);
                 }
                 if (CSelectorStageProbe.ENABLED) readReadySample = 0L;
-                if (CSelectorReadWaitAudit.ENABLED) readWaitStamp = null;
+                if (CSelectorReadWaitAudit.ENABLED) cancelReadWait();
                 if (!closed && !writeBlocked && hasRawWrite()) rawFlush();
                 finishTurn();
             } catch (IOException | RuntimeException e) {
@@ -692,6 +727,7 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private void terminate(CloseReason reason) {
             if (closed) return;
+            if (CSelectorReadWaitAudit.ENABLED) cancelReadWait();
             closed = true;
             owner.unlink(this);
             clearStall();
@@ -711,6 +747,12 @@ public final class CSelectorTransport implements AutoCloseable {
             try { channel.close(); }
             catch (IOException closeError) { failure.compareAndSet(null, closeError); }
             finally { notifyTerminated(reason); }
+        }
+
+        private void cancelReadWait() {
+            if (readWaitStamp == null) return;
+            owner.readWaitAudit.cancel();
+            readWaitStamp = null;
         }
 
         private void releaseNativePeer() {
@@ -1150,13 +1192,19 @@ public final class CSelectorTransport implements AutoCloseable {
             if (iocp != null) networkProgress |= drainNative(false);
             if (first != null) {
                 if (readWaitAudit != null) readWaitAudit.switchTo(CSelectorReadWaitAudit.Phase.READY);
-                long readyDeadline = System.nanoTime() + OWNER_PHASE_NANOS;
-                for (int i = 0; i < READY_BUDGET && !stopping && first != null; i++) {
-                    Connection connection = first;
-                    unlink(connection);
-                    connection.turn();
-                    networkProgress = true;
-                    if ((i & 7) == 7 && System.nanoTime() - readyDeadline >= 0) break;
+                var previous = CSelectorReadyWorkProfile.ENABLED
+                        ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.READY_OTHER) : null;
+                try {
+                    long readyDeadline = System.nanoTime() + OWNER_PHASE_NANOS;
+                    for (int i = 0; i < READY_BUDGET && !stopping && first != null; i++) {
+                        Connection connection = first;
+                        unlink(connection);
+                        connection.turn();
+                        networkProgress = true;
+                        if ((i & 7) == 7 && System.nanoTime() - readyDeadline >= 0) break;
+                    }
+                } finally {
+                    if (previous != null) CSelectorReadyWorkProfile.exit(previous);
                 }
             }
             return networkProgress;

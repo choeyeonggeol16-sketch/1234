@@ -9,6 +9,7 @@ import l1j.server.server.model.network.buffer.Disassemble;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.codec.SocketSecureKey;
 import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.diagnostic.CSelectorReadyWorkProfile;
 import l1j.server.server.model.network.core.transport.selector.CSelectorTransport.Connection;
 
 /** Packet framing and ordered cipher state of the existing socket.
@@ -404,7 +405,7 @@ public abstract class CSocket extends CIOSocket {
         try {
             final Disassemble decoded = state.buffer;
             decoded.resetTrusted(wire, bodyStart, bodyLength);
-            if (decrypt(decoded, 0, bodyLength)) {
+            if (decryptFrame(decoded, bodyLength)) {
                 int bytes = bodyLength - 4;
                 decoded.limit(bytes);
                 return dispatchPlaintext(decoded);
@@ -416,6 +417,16 @@ public abstract class CSocket extends CIOSocket {
         } finally {
             state.buffer.clear();
             state.active = false;
+        }
+    }
+
+    private boolean decryptFrame(Disassemble decoded, int length) {
+        var previous = CSelectorReadyWorkProfile.ENABLED
+                ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.DECRYPT) : null;
+        try {
+            return decrypt(decoded, 0, length);
+        } finally {
+            if (previous != null) CSelectorReadyWorkProfile.exit(previous);
         }
     }
 
@@ -865,10 +876,7 @@ public abstract class CSocket extends CIOSocket {
                 final ByteBuffer bytes = lease.buffer();
                 if (!lease._writePrepared) {
                     preparedAny = true;
-                    if (lease._packedFrames ? !preparePackedEncryption(lease)
-                            : !encrypt(lease.writer(),
-                                    CIOBufferPool.HEADER_BYTES,
-                                    lease.wireLength() - CIOBufferPool.HEADER_BYTES)) {
+                    if (!encryptWriteLease(lease)) {
                         completeGather(false);
                         return;
                     }
@@ -961,6 +969,18 @@ public abstract class CSocket extends CIOSocket {
         try { onSendProgress(); } catch (Throwable failure) { close(); }
     }
 
+    private boolean encryptWriteLease(CIOBufferEx lease) {
+        var previous = CSelectorReadyWorkProfile.ENABLED
+                ? CSelectorReadyWorkProfile.enter(CSelectorReadyWorkProfile.Phase.ENCRYPT) : null;
+        try {
+            return lease._packedFrames ? preparePackedEncryption(lease)
+                    : encrypt(lease.writer(), CIOBufferPool.HEADER_BYTES,
+                            lease.wireLength() - CIOBufferPool.HEADER_BYTES);
+        } finally {
+            if (previous != null) CSelectorReadyWorkProfile.exit(previous);
+        }
+    }
+
     final void postWrite(CIOBufferEx lease) {
         if (_closed != 0) {
             lease._ioPending = false;
@@ -971,11 +991,7 @@ public abstract class CSocket extends CIOSocket {
             final ByteBuffer bytes = lease.buffer();
             final boolean preparing = !lease._writePrepared;
             if (preparing) {
-                final Assemble writer = lease.writer();
-                if (lease._packedFrames ? !preparePackedEncryption(lease)
-                        : !encrypt(writer,
-                                CIOBufferPool.HEADER_BYTES,
-                                lease.wireLength() - CIOBufferPool.HEADER_BYTES)) {
+                if (!encryptWriteLease(lease)) {
                     lease._ioPending = false;
                     completeWrite(lease, false);
                     return;
