@@ -42,7 +42,7 @@ class Lines:
 
     def read(self):
         for line in self.process.stdout:
-            self.lines.put(line.strip())
+            self.lines.put(line.decode('utf-8', errors='replace').strip())
         self.lines.put(None)
 
     def expect(self, prefix, timeout=10):
@@ -55,14 +55,14 @@ class Lines:
         return line
 
     def send(self, line=''):
-        self.process.stdin.write(line + '\n')
+        self.process.stdin.write(line.encode('utf-8') + b'\n')
         self.process.stdin.flush()
 
 
 @contextmanager
 def launch(command, runtime, log):
     with subprocess.Popen(command, cwd=runtime, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-                          encoding='utf-8', errors='replace', bufsize=1) as process:
+                          bufsize=0) as process:
         try:
             yield Lines(process)
         finally:
@@ -227,6 +227,11 @@ def main():
                         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                             row = dict(profile=args.profile, variant=variant, trial=trial, error=str(error))
                             failures += 1
+                            stem = f'{args.profile}-{trial}-{variant}'
+                            for side in ('client', 'server'):
+                                log = args.output / (stem + f'.{side}.log')
+                                if log.exists():
+                                    print(*log.read_text(errors='replace').splitlines()[-8:], sep='\n', flush=True)
                     data = json.dumps(row, allow_nan=False)
                     out.write(data + '\n')
                     out.flush()
