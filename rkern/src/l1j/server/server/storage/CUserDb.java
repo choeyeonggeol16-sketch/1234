@@ -747,6 +747,7 @@ public final class CUserDb {
                 }
                 CSkillAcquireStorage.deleteAll(con, characterId);
                 CSkillAcquireStorage.deleteAllPassives(con, characterId);
+                CUser.DeleteSlots(con, characterId);
                 String[] queries = {
                         "DELETE FROM character_buddys WHERE char_id = ?",
                         "DELETE FROM character_buff WHERE char_obj_id = ?",
@@ -755,7 +756,6 @@ public final class CUserDb {
                         "DELETE FROM character_quests WHERE char_id = ?",
                         "DELETE FROM character_level_gifts WHERE char_id = ?",
                         "DELETE FROM character_teleport WHERE char_id = ?",
-                        "DELETE FROM character_slot_items WHERE char_id = ?",
                         "DELETE FROM characters WHERE objid = ?"
                     };
                     for (String sql : queries) {

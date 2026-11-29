@@ -80,7 +80,8 @@ public final class CharacterPersistenceRegression {
                     try {
                         exercise(admin, mode);
                     } finally {
-                        boolean expectedDrain = !mode.equals("account-unknown") && !mode.equals("create-unknown");
+                        boolean expectedDrain = !mode.equals("account-unknown") && !mode.equals("create-unknown")
+                                && !mode.equals("slot-unknown");
                         check(CacheD.getInstance().shutdown(expectedDrain ? 5000 : 100) == expectedDrain,
                                 "shutdown reflects open or quarantined lanes");
                         factory.set(null, null);
@@ -166,6 +167,30 @@ public final class CharacterPersistenceRegression {
         check(CDB.SaveCharacterSlotInfo(current) && cache.flushDbOwner(ID, 5000), "slot save committed");
         check(java.util.Arrays.equals(CUser.LoadSlots(ID), new int[]{0, 101, 1, 202}), "slot IDs reload");
 
+        try (var sql = admin.createStatement()) {
+            sql.execute("CREATE TRIGGER slot_failure BEFORE INSERT ON character_slot_items FOR EACH ROW "
+                    + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture rejected slot insert'");
+            try {
+                CUser.SaveSlots(ID, new int[]{303}, 1);
+                throw new AssertionError("slot replacement unexpectedly committed");
+            } catch (SQLException expected) {
+                check(java.util.Arrays.equals(CUser.LoadSlots(ID), new int[]{0, 101, 1, 202}),
+                        "slot insertion failure rolls back the preceding deletes");
+            } finally {
+                sql.execute("DROP TRIGGER slot_failure");
+            }
+        }
+        if (mode.equals("slot-unknown")) {
+            current.clearSlotChange();
+            current.addSlotItem(1, 303, false);
+            LOSE_COMMIT.set(true);
+            check(CDB.SaveCharacterSlotInfo(current) && !cache.flushDbOwner(ID, 5000),
+                    "unknown slot commit keeps the owner lane fenced");
+            check(cache.isOwnerPersistenceQuarantined(ID) && !LOSE_COMMIT.get()
+                    && java.util.Arrays.equals(CUser.LoadSlots(ID), new int[]{1, 303}),
+                    "lost slot acknowledgement leaves one committed replacement");
+            return;
+        }
         if (mode.equals("rename-reconnect")) {
             renamedLoginWhileReadIsStillFinishing(admin, cache, users, current.getCacheDSessionEpoch());
             return;

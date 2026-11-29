@@ -80,12 +80,14 @@ public final class CUser extends CPendingState {
     public static void SaveSlots(int charId, int[] ids, int firstSlotCount) throws SQLException {
         CTransaction.persistEconomy(l1j.server.server.shared.GameRandom.receiptId(), charId, 0,
                 new CTransaction.Mutation[] {con -> {
-                    CTransaction.requireTransactionalTables(con, "character_slot_items");
-                    try (var delete = con.prepareStatement(
-                            "DELETE FROM character_slot_items WHERE char_id=?")) {
-                        delete.setInt(1, charId);
-                        delete.executeUpdate();
+                    CTransaction.requireTransactionalTables(con, "characters", "character_slot_items");
+                    try (var owner = con.prepareStatement("SELECT objid FROM characters WHERE objid=? FOR UPDATE")) {
+                        owner.setInt(1, charId);
+                        try (var row = owner.executeQuery()) {
+                            if (!row.next()) throw new SQLException("Character slot owner missing: " + charId);
+                        }
                     }
+                    DeleteSlots(con, charId);
                     if (ids.length == 0) return;
                     try (var insert = con.prepareStatement(
                             "INSERT INTO character_slot_items (item_objid,char_id,slot_number) VALUES (?,?,?)")) {
@@ -98,6 +100,27 @@ public final class CUser extends CPendingState {
                         insert.executeBatch();
                     }
                 }});
+    }
+
+    /** Caller holds the character row lock. Delete only existing primary keys:
+     * a range DELETE on an empty owner can block another owner's INSERT. */
+    public static void DeleteSlots(Connection con, int charId) throws SQLException {
+        try (var find = con.prepareStatement("SELECT id FROM character_slot_items WHERE char_id=?");
+             var delete = con.prepareStatement("DELETE FROM character_slot_items WHERE id=? AND char_id=?")) {
+            find.setInt(1, charId);
+            delete.setInt(2, charId);
+            boolean found;
+            try (var rows = find.executeQuery()) {
+                found = rows.next();
+                if (found) {
+                    do {
+                        delete.setInt(1, rows.getInt(1));
+                        delete.addBatch();
+                    } while (rows.next());
+                }
+            }
+            if (found) delete.executeBatch();
+        }
     }
 
     public static final class CharacterSnapshot {
