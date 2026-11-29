@@ -4,7 +4,6 @@ import java.sql.Timestamp;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1ItemDelay;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.item.NpcReissuedItemPolicy;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -55,7 +54,7 @@ final class ResolventSettlement {
             tx.commitAfterInventoryRelease(() -> {
                 if (evaporated) SC_ServerMessage.send(pc, 158, targetName);
                 else if (crystal != null) SC_ServerMessage.send(pc, 403, crystal.getLogName());
-                L1ItemDelay.onItemUse(pc, solvent);
+                pc.getSharedReuseDelaysOfItems().UseDelayShareItem(solvent);
             });
         } catch (IllegalStateException failure) {
             SC_SystemMessage.send(pc, "아이템 처리가 진행 중이거나 용해 결과를 소지할 수 없습니다.");

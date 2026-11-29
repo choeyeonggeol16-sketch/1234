@@ -136,8 +136,7 @@ public final class PotionEffects {
             SC_ServerMessage.send(pc, 79);
             return true;
         }
-        healingPotion.use(pc, item);
-        return false;
+        return !healingPotion.use(pc, item);
     }
 
     private static boolean useExperiencePotion(L1PcInstance pc, L1ItemInstance item, int itemId) {

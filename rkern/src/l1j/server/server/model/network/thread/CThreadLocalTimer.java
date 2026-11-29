@@ -26,7 +26,6 @@ public final class CThreadLocalTimer {
 	private static final byte KIND_ITEM = 2;
 	private static final byte KIND_NPC_MAKER = 3;
 	private static final byte KIND_CHARACTER_SKILL = 5;
-	private static final byte KIND_PC_ITEM_DELAY = 6;
 	private static final byte KIND_NPC_TIMER = 7;
     private static final byte KIND_PC_TELEPORT = 8;
 
@@ -243,22 +242,6 @@ public final class CThreadLocalTimer {
         publish(node);
     }
 
-	synchronized void schedulePcItemDelay(
-			long delayMs,
-			long smartId,
-			int delayId,
-			int generation) {
-
-		final Node node =
-				obtainNode(delayMs);
-
-		node.kind = KIND_PC_ITEM_DELAY;
-		node.l0 = smartId;
-		node.p0 = delayId;
-		node.p1 = generation;
-        publish(node);
-    }
-
 	synchronized void scheduleNpcTimer(
 			long delayMs,
 			long smartId,
@@ -433,17 +416,6 @@ public final class CThreadLocalTimer {
                 final CCreatureController controller = pc.getCreatureController();
                 return controller != null && controller.actor() == pc
                         && !controller.AddExecutableTeleport(pc, node.p0, node.p1);
-            }
-            return false;
-        }
-
-		case KIND_PC_ITEM_DELAY: {
-            final Object obj = CWorld.getInstance().findObjectBySmartId(node.l0);
-			if (obj instanceof L1PcInstance pc
-                    && CIOThreadCallback.getInstance().shardOf(pc) == owner) {
-                final CCreatureController controller = pc.getCreatureController();
-                return controller != null && controller.actor() == pc
-                        && !controller.AddExecutableItemDelay(pc, node.p0, node.p1);
             }
             return false;
         }

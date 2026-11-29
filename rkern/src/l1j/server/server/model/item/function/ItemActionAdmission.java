@@ -15,19 +15,10 @@ final class ItemActionAdmission {
     static boolean canUse(L1PcInstance pc, L1ItemInstance item) {
         if(pc.getCurrentHp()<=0) return false;
         final int itemId=item.getItem().getItemId();
-        int delay_id = 0;
-        if (item.getItem().getType2() == 0) {
-            if (item.getItem() instanceof L1EtcItem) {
-                delay_id = ((L1EtcItem) item.getItem()).get_delayid();
-            }
+        if (item.getItem() instanceof L1EtcItem etc && etc.getType2() == 0 && etc.get_delayid() > 0
+                && pc.getSharedReuseDelaysOfItems().GetReuseRemainTime(etc.get_delayid()) > 0) {
+            return false;
         }
-        if (delay_id != 0) {
-            if (pc.hasItemDelay(delay_id)) {
-                return false;
-            }
-        }
-
-
 
         if (itemId >= 8000000 && itemId <= 9000000) {
             return false;

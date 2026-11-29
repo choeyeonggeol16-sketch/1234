@@ -4,7 +4,6 @@ import l1j.server.server.datatables.CObjectDB;
 import java.sql.Timestamp;
 import l1j.server.Config;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.L1ItemDelay;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -74,7 +73,7 @@ final class ClanRaidTransactions {
                 L1SpawnUtil.spawn2(portalX, portalY, portalMapId,
                         portalNpcId, 0, RAID_PORTAL_LIFETIME_MS, 0);
                 ClanRaidNpcSpawn.spawn(bossX, bossY, bossMapId, 0, bossId, 0, 1);
-                L1ItemDelay.onItemUse(pc, item);
+                pc.getSharedReuseDelaysOfItems().UseDelayShareItem(item);
                 SC_SystemMessage.send(pc, "개방한 균열은 10분간 유지됩니다.");
             });
         } catch (IllegalStateException failure) {

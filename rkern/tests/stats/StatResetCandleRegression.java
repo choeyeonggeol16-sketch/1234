@@ -174,7 +174,8 @@ public final class StatResetCandleRegression {
                 require(cache.flushAll(5_000), "failed transaction released its durable reservation");
                 checkStored(peer, 2, 0, false);
                 on(peer.socket, () -> require(peer.pc.getReturnStat() == 0 && peer.candle.getCount() == 2
-                        && peer.pc.get_teleport_map() == 0, "rollback publishes neither item debit nor reset"));
+                        && !peer.pc.get_teleport() && peer.pc.getMapId() == 1,
+                        "rollback publishes neither item debit nor reset"));
             } finally {
                 sql.execute("DROP TRIGGER fixture_fail_marker");
             }

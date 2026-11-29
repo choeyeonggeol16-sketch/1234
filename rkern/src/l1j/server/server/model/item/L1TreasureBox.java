@@ -21,7 +21,6 @@ import javax.xml.bind.annotation.XmlRootElement;
 import l1j.server.Config;
 import java.util.ArrayList;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.L1ItemDelay;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1EtcItem;
@@ -324,7 +323,7 @@ public class L1TreasureBox {
                 }
                 try { SC_SkillSound.send(pc,pc.getId(),470); }
                 catch(RuntimeException e){_log.log(Level.WARNING,"Treasure sound failed",e);}
-                try { L1ItemDelay.onItemUse(pc,source); }
+                try { pc.getSharedReuseDelaysOfItems().UseDelayShareItem(source); }
                 catch(RuntimeException e){_log.log(Level.WARNING,"Treasure item delay failed",e);}
                 if(afterCommitted!=null) {
                     try { afterCommitted.run(); }

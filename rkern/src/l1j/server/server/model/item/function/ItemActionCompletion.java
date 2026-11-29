@@ -3,7 +3,6 @@ package l1j.server.server.model.item.function;
 import java.sql.Timestamp;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1ItemDelay;
 import l1j.server.server.model.inventory.CUserInventory;
 
 /** Legacy normal-return charge, last-used and item-delay tail. Early exits never call this. */
@@ -47,7 +46,7 @@ final class ItemActionCompletion {
                 notifyItemState(pc, live, CUserInventory.COL_DELAY_EFFECT);
             }
         }
-        L1ItemDelay.onItemUse(pc, input);
+        pc.getSharedReuseDelaysOfItems().UseDelayShareItem(input);
     }
 
     static void finish(ItemActionContext use) {
@@ -93,6 +92,6 @@ final class ItemActionCompletion {
                 notifyItemState(pc, item, CUserInventory.COL_DELAY_EFFECT);
             }
         }
-        L1ItemDelay.onItemUse(pc, item);
+        pc.getSharedReuseDelaysOfItems().UseDelayShareItem(item);
     }
 }

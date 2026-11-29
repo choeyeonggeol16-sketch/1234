@@ -25,6 +25,7 @@ import java.util.function.Predicate;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
@@ -42,7 +43,9 @@ import l1j.server.server.model.character.companion.basic.category.CompanionCateg
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.character.companion.basic.friendship.CompanionFriendShipBonus;
 import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
+import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.item.function.L1HealingPotion;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CFieldCycle;
@@ -62,6 +65,7 @@ import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.templates.L1EtcItem;
 import l1j.server.server.templates.L1Npc;
 
 /** Fresh Net.sql, real CIO owners and three encrypted loopback clients. */
@@ -69,6 +73,8 @@ public final class TeleportTransitionRegression {
     private static final int X = 33000, Y = 33000, HOME = 4, DESTINATION = 7, CLAN = 880777;
     private static final int SCROLL_MAP = 63, SCROLL = 3000354, SCROLL_OBJECT = 91_220_101;
     private static final int ADENA = 40308, ADENA_FIRST = 91_220_102, ADENA_SECOND = 91_220_103;
+    private static final int REUSE_FIRST = 91_220_104, REUSE_SECOND = 91_220_105, REUSE_GROUP = 5;
+    private static final int POTION_OBJECT = 91_220_106, CLOAK_OBJECT = 91_220_107;
     private final CWorld world = CWorld.getInstance();
     private final CIOThreadCallback cio = CIOThreadCallback.getInstance();
     private final CNPCServer npcs = CNPCServer.getInstance();
@@ -143,6 +149,8 @@ public final class TeleportTransitionRegression {
             await(() -> pc.getCreatureController().actor() == pc, "CIO character registration");
             actionCases(pc, old, next, player, oldViewer, newViewer, home, destination);
             itemPaymentCases(pc, player, home);
+            itemReuseCases(pc, old);
+            potionAndCloakCases(pc);
             fieldCloseReloadCase(pc, old, player, home, destination);
             reconnectCase(server, pc, player, home);
             player.close();
@@ -216,14 +224,24 @@ public final class TeleportTransitionRegression {
     private void reconnectCase(CIOServer server, L1PcInstance previous, Peer player, L1Map home) throws Exception {
         final long previousIdentity = world.smartIdOf(previous);
         final L1Map source = previous.getMap();
-        on(previous, () -> previous.TeleportToLocation(X, Y, DESTINATION, 0, 169, false, false));
+        on(previous, () -> {
+            check(previous.getSharedReuseDelaysOfItems().UseDelayShareItem(REUSE_GROUP, 60_000),
+                    "old session has an active reuse group");
+            previous.TeleportToLocation(X, Y, DESTINATION, 0, 169, false, false);
+        });
         player.expect(p -> opcode(p) == Opcodes.S_REQUEST_SUMMON, "old session armed a delayed move");
         player.close();
         await(() -> previous.isLogoutComplete() && world.smartIdOf(previous) == 0L, "old session retires");
+        // The synthetic actor implements its own logout and skips production disposal.
+        previous.dispose();
+        check(previous.getSharedReuseDelaysOfItems().GetReuseRemainTime(REUSE_GROUP) == 0,
+                "production disposal clears reuse groups");
         try (var rejoined = new Peer(server.localAddress())) {
             final var current = bind(server, rejoined, 0, home, X, Y);
             check(world.smartIdOf(current) != previousIdentity && current.getId() == previous.getId(),
                     "reconnected player receives a new world identity");
+            check(current.getSharedReuseDelaysOfItems().GetReuseRemainTime(REUSE_GROUP) == 0,
+                    "reuse groups do not carry into the next session");
             rejoined.absent(map(DESTINATION), "old timer cannot publish map to the reconnected player");
             check(previous.getMap() == source && current.getMap() == home && !current.get_teleport(),
                     "disconnect cancels pending movement across object id reuse");
@@ -361,6 +379,137 @@ public final class TeleportTransitionRegression {
                 && pc.getInventory().GetByServerID(SCROLL_OBJECT) == null,
                 "exact-stack payment removes the depleted item in DB and memory");
         System.out.println("PASS paid teleport: missing terrain, rollback, blocked row, map recycle, lost commit ACK, duplicate and post-commit refusal");
+    }
+
+    private void itemReuseCases(L1PcInstance pc, L1PcInstance other) throws Exception {
+        final var first = storeItem(pc, 40879, REUSE_FIRST, 2);
+        final var second = storeItem(pc, 40860, REUSE_SECOND, 1);
+        final var reuse = pc.getSharedReuseDelaysOfItems();
+        final var firstTemplate = (L1EtcItem) first.getItem();
+        check(firstTemplate.get_delayid() == REUSE_GROUP && second.getItem().get_delayid() == REUSE_GROUP,
+                "two actual item classes share a group");
+        on(pc, () -> {
+            pc.setMaxHp(100);
+            pc.setCurrentHp(100);
+            final var items = List.of(first, second);
+            pc.getInventory().loadItems(items);
+            for (var item : items) CacheD.getInstance().registerLoadedItemOwner(pc.getId(), item.getId());
+        });
+        // Also exercise the wall-clock last-used path without changing shipped item data.
+        final int originalDelayEffect = firstTemplate.get_delayEffect();
+        firstTemplate.set_delayEffect(60);
+        try {
+            execute("CREATE TRIGGER fixture_reuse_debit BEFORE UPDATE ON character_items FOR EACH ROW "
+                    + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture rejects grouped scroll debit'");
+            try {
+                on(pc, () -> useItem(pc, REUSE_FIRST));
+                drainReceipts(pc);
+                check(first.getCount() == 2 && first.getLastUsed() == null
+                        && reuse.GetReuseRemainTime(REUSE_GROUP) == 0, "rollback leaves item, timestamp and group ready");
+            } finally {
+                execute("DROP TRIGGER fixture_reuse_debit");
+            }
+
+            final int acksDropped = db.droppedReceiptAcks.get();
+            try (var blocker = db.getConnection()) {
+                blocker.setAutoCommit(false);
+                try (var query = blocker.createStatement(); var rows = query.executeQuery(
+                        "SELECT id FROM character_items WHERE id=" + REUSE_FIRST + " FOR UPDATE")) {
+                    check(rows.next(), "grouped scroll debit is locked");
+                }
+                try {
+                    db.dropNextReceiptAck.set(true);
+                    on(pc, () -> {
+                        useItem(pc, REUSE_FIRST);
+                        check(pc.isItemTransferBusy(), "first use awaits its DB result");
+                        useItem(pc, REUSE_FIRST);
+                        useItem(pc, REUSE_SECOND);
+                        check(first.getCount() == 2 && second.getCount() == 1
+                                && reuse.GetReuseRemainTime(REUSE_GROUP) == 0,
+                                "pending receipt blocks both clicks before the cooldown starts");
+                    });
+                } finally {
+                    blocker.rollback();
+                }
+            }
+            drainReceipts(pc);
+            on(pc, () -> {
+                check(first.getCount() == 1 && first.getLastUsed() != null
+                        && reuse.GetReuseRemainTime(REUSE_GROUP) > 0,
+                        "commit replay publishes one debit, persistent last use and shared cooldown");
+                useItem(pc, REUSE_SECOND);
+            });
+            drainReceipts(pc);
+            check(db.droppedReceiptAcks.get() == acksDropped + 1 && second.getCount() == 1
+                    && other.getSharedReuseDelaysOfItems().GetReuseRemainTime(REUSE_GROUP) == 0,
+                    "lost ACK replays once and the restriction applies to both items of just this PC");
+            check(queryCount("SELECT COUNT(*) FROM character_items WHERE id=" + REUSE_FIRST
+                    + " AND count=1 AND last_used IS NOT NULL") == 1, "last-use field remains persisted");
+        } finally {
+            firstTemplate.set_delayEffect(originalDelayEffect);
+        }
+        await(() -> reuse.GetReuseRemainTime(REUSE_GROUP) == 0, "shared group expires");
+        on(pc, () -> useItem(pc, REUSE_SECOND));
+        drainReceipts(pc);
+        check(pc.getInventory().GetByServerID(REUSE_SECOND) == null, "second item works after expiry");
+        await(() -> reuse.GetReuseRemainTime(REUSE_GROUP) == 0, "last unit's group expires");
+        on(pc, () -> {
+            final int extraGroup = 7;
+            check(reuse.UseDelayShareItem(extraGroup, 30_000), "start a long group for lifecycle checks");
+            pc.setDead(true);
+            useItem(pc, REUSE_FIRST);
+            check(!pc.isItemTransferBusy() && reuse.GetReuseRemainTime(extraGroup) > 0 && first.getCount() == 1,
+                    "dead player cannot use items and existing group stays active");
+            pc.setDead(false);
+            final int previousClass = pc.getClassId();
+            pc.setClassId(L1PcInstance.CLASSID_ELF_MALE);
+            check(reuse.GetReuseRemainTime(extraGroup) > 0, "class change preserves the active group");
+            pc.setClassId(previousClass);
+            check(pc.TeleportImmediately(X, Y, HOME) && reuse.GetReuseRemainTime(extraGroup) == 0,
+                    "teleport still clears the reuse state as part of the owner reset");
+        });
+        System.out.println("PASS shared item reuse: two item classes, SQL rollback, pending duplicates, lost ACK, last used and owner reset");
+    }
+
+    private void potionAndCloakCases(L1PcInstance pc) throws Exception {
+        final var potion = storeItem(pc, 40010, POTION_OBJECT, 1);
+        final var cloak = storeItem(pc, 20077, CLOAK_OBJECT, 1);
+        final var potionTable = L1HealingPotion.class.getDeclaredField("_dataMap");
+        potionTable.setAccessible(true);
+        final Object oldTable = potionTable.get(null);
+        final var table = new Int2ObjectOpenHashMap<L1HealingPotion>();
+        table.put(potion.getItemId(), new L1HealingPotion());
+        potionTable.set(null, table);
+        try {
+            on(pc, () -> {
+                final var items = List.of(potion, cloak);
+                pc.getInventory().loadItems(items);
+                for (var item : items) CacheD.getInstance().registerLoadedItemOwner(pc.getId(), item.getId());
+                pc.setSkillEffect(L1SkillId.DECAY_POTION, 10_000);
+                check(pc.hasSkillEffect(L1SkillId.DECAY_POTION), "potion-blocking effect active");
+                useItem(pc, POTION_OBJECT);
+                check(potion.getCount() == 1
+                        && pc.getSharedReuseDelaysOfItems().GetReuseRemainTime(potion.getItem().get_delayid()) == 0,
+                        "rejected healing potion has no item debit or cooldown");
+                pc.killSkillEffectTimer(L1SkillId.DECAY_POTION);
+
+                pc.setSkillEffect(L1SkillId.DESPERADO, 10_000);
+                check(pc.hasSkillEffect(L1SkillId.DESPERADO), "invisibility-blocking effect active");
+                useItem(pc, CLOAK_OBJECT);
+                check(cloak.isEquipped() && !pc.isInvisble() && pc.isInvisDelay(), "cloak still sets its invisibility delay");
+                useItem(pc, CLOAK_OBJECT);
+                pc.killSkillEffectTimer(L1SkillId.DESPERADO);
+                pc.clearInvisDelay();
+            });
+        } finally {
+            potionTable.set(null, oldTable);
+        }
+        drainReceipts(pc);
+        System.out.println("PASS healing potion refusal and equipped cloak invisibility delay");
+    }
+
+    private static void useItem(L1PcInstance pc, int objectId) {
+        CS_ItemUse.handle(pc.getNetConnection(), objectId, 0, 0, 0, null, 0);
     }
 
     private static L1ItemInstance storeItem(L1PcInstance pc, int itemId, int objectId, int count) throws SQLException {

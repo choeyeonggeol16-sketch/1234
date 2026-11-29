@@ -3,7 +3,6 @@ package l1j.server.server.model.item.function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.L1ItemDelay;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_ItemUse;
@@ -44,10 +43,12 @@ final class ItemActionService {
             if (ItemActionPreparation.stopsDispatch(pc, item, itemId)) return;
         } else {
             // Equipment does not require targeting, a decoded context or
-            // delayed-consumable timestamp persistence. Preserve the existing
-            // dispatcher handling and the same successful-use tail.
+            // delayed-consumable timestamp persistence.
             ItemActionDispatcher.useEquipment(pc, item, type2);
-            L1ItemDelay.onItemUse(pc, item);
+            if (type2 == 2 && (itemId == 20077 || itemId == 20062 || itemId == 120077)
+                    && item.isEquipped() && !pc.isInvisble()) {
+                pc.beginInvisTimer();
+            }
             return;
         }
         final ItemActionContext use = new ItemActionContext(

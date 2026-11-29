@@ -83,6 +83,7 @@ import l1j.server.server.model.character.effect.PcPassiveEffects;
 import l1j.server.server.model.character.effect.PcPotentialEffects;
 import l1j.server.server.model.character.effect.PcWantedEffects;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifier;
+import l1j.server.server.model.character.itemreuse.SharedReuseDelaysOfItems;
 import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.character.scheduler.CInventoryExpiry;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -7550,7 +7551,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			_followerlist.clear();
 			_followerlist = null;
 		}
-		_creatureController.ClearItemDelays();
+		sharedReuseDelaysOfItems.RemoveReuseDelayAll();
 		_fishingRod = null;
 		_fishingitem = null;
 
@@ -7563,18 +7564,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		}
 	}
 	
-	public boolean addItemDelay(int delayId, int delayTime) {
-	    return _creatureController.AddItemDelay(delayId, delayTime);
-	}
-
-	public void removeItemDelay(int delayId) {
-	    _creatureController.RemoveItemDelay(delayId);
-	}
-
-	public boolean hasItemDelay(int delayId) {
-	    return _creatureController.HasItemDelay(delayId);
-	}
-
 	private L1SmallIntMap<L1NpcInstance> ensurePetList() {
 	    L1SmallIntMap<L1NpcInstance> list = _petlist;
 
@@ -8269,6 +8258,12 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	    _trueTargetId = 0;
 	}
 	
+	private final SharedReuseDelaysOfItems sharedReuseDelaysOfItems = new SharedReuseDelaysOfItems();
+
+	public SharedReuseDelaysOfItems getSharedReuseDelaysOfItems() {
+		return sharedReuseDelaysOfItems;
+	}
+
 	private final CCreatureController _creatureController;
 	public CCreatureController getCreatureController() {
 		return _creatureController;

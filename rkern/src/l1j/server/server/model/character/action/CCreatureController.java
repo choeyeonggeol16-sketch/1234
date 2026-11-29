@@ -60,7 +60,6 @@ public final class CCreatureController {
     private static final int EXEC_SKILL_EFFECT = 5;
     private static final int EXEC_SKILL_HEARTBEAT = 6;
     private static final int EXEC_TELEPORT = 7;
-    private static final int EXEC_ITEM_DELAY = 8;
     private static final int EXEC_SIGHT = 9;
     private static final int EXEC_WHEEL_PC = 10;
     private static final int EXEC_REGEN_RESET = 11;
@@ -277,15 +276,6 @@ public final class CCreatureController {
         if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
         return executeOrPublish(EXEC_REGEN_RESET, 0, 0, 0, 0, 0,
                 0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
-    }
-
-    /** Item cooldown expiration changes controller-local state in FIFO order. */
-    public boolean AddExecutableItemDelay(L1PcInstance pc, int delayId, int generation) {
-        final int epoch = actorEpoch;
-        final int session = pc.getSessionStamp();
-        if (actor != pc || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        return executeOrPublish(EXEC_ITEM_DELAY, 0, delayId, generation, 0, 0,
-                0L, 0L, 0, null, null, session, epoch);
     }
 
     /** Teleport completion is ordered with the PC's in-flight game actions. */
@@ -617,9 +607,6 @@ public final class CCreatureController {
             }
             break;
         }
-        case EXEC_ITEM_DELAY:
-            ItemDelayExpired(a0, a1);
-            break;
         case EXEC_TELEPORT: {
             final L1PcInstance pc = actor;
             if (pc != null) pc.OnTeleport(a1, a0);
@@ -700,19 +687,6 @@ public final class CCreatureController {
     private int resumeAutoTargetId;
     private int resumeAutoX;
     private int resumeAutoY;
-
-    /*
-     * PC-owned item reuse delay.
-     *
-     * Normal cardinality is tiny, so keep primitive flat arrays rather than
-     * Map<Integer, Timer>. No boxing, no Node, no per-use Runnable object.
-     */
-    private static final int[] EMPTY_INT_ARRAY = new int[0];
-
-    private int[] itemDelayIds = EMPTY_INT_ARRAY;
-    private int[] itemDelayGenerations = EMPTY_INT_ARRAY;
-    private int itemDelayCount;
-    private int itemDelayGenerationSeed;
 
     private final CMoveAction moveAction;
     private final CAttackAction attackAction;
@@ -1096,142 +1070,6 @@ public final class CCreatureController {
         }
     }
 
-    public boolean AddItemDelay(int delayId, long delayMs) {
-        if (actor == null || delayId <= 0 || delayMs <= 0L) {
-            return false;
-        }
-
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                return false;
-            }
-        }
-
-        ensureItemDelayCapacity(count + 1);
-
-        int generation = ++itemDelayGenerationSeed;
-        if (generation == 0) {
-            generation = ++itemDelayGenerationSeed;
-        }
-
-        itemDelayIds[count] = delayId;
-        itemDelayGenerations[count] = generation;
-        itemDelayCount = count + 1;
-
-        if (!CIOThreadCallback.getInstance().schedulePcItemDelay(
-                actor,
-                delayId,
-                generation,
-                delayMs)) {
-
-            removeItemDelayAt(count);
-            return false;
-        }
-
-        return true;
-    }
-
-    public boolean HasItemDelay(int delayId) {
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public void RemoveItemDelay(int delayId) {
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                removeItemDelayAt(i);
-                return;
-            }
-        }
-    }
-
-    public void ItemDelayExpired(int delayId, int generation) {
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-        final int[] generations = itemDelayGenerations;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                if (generations[i] == generation) {
-                    removeItemDelayAt(i);
-                }
-                return;
-            }
-        }
-    }
-
-    public void ClearItemDelays() {
-        final int count = itemDelayCount;
-
-        for (int i = 0; i < count; i++) {
-            itemDelayIds[i] = 0;
-            itemDelayGenerations[i] = 0;
-        }
-
-        itemDelayCount = 0;
-
-        ++itemDelayGenerationSeed;
-        if (itemDelayGenerationSeed == 0) {
-            ++itemDelayGenerationSeed;
-        }
-
-        if (itemDelayIds.length > 8) {
-            itemDelayIds = EMPTY_INT_ARRAY;
-            itemDelayGenerations = EMPTY_INT_ARRAY;
-        }
-    }
-
-    private void ensureItemDelayCapacity(int needed) {
-        final int current = itemDelayIds.length;
-        if (needed <= current) {
-            return;
-        }
-
-        int next = current == 0 ? 2 : current << 1;
-        if (next < needed) {
-            next = needed;
-        }
-
-        final int[] nextIds = new int[next];
-        final int[] nextGenerations = new int[next];
-
-        System.arraycopy(itemDelayIds, 0, nextIds, 0, itemDelayCount);
-        System.arraycopy(itemDelayGenerations, 0, nextGenerations, 0, itemDelayCount);
-
-        itemDelayIds = nextIds;
-        itemDelayGenerations = nextGenerations;
-    }
-
-    private void removeItemDelayAt(int index) {
-        final int last = itemDelayCount - 1;
-        if (last < 0 || index < 0 || index > last) {
-            return;
-        }
-
-        if (index != last) {
-            itemDelayIds[index] = itemDelayIds[last];
-            itemDelayGenerations[index] = itemDelayGenerations[last];
-        }
-
-        itemDelayIds[last] = 0;
-        itemDelayGenerations[last] = 0;
-        itemDelayCount = last;
-    }
-
     public void TimerExpired(int id, int generation) {
         if (id != TIMER_ACTION || generation != timerGeneration) {
             return;
@@ -1351,7 +1189,8 @@ public final class CCreatureController {
     private void resetDirect() {
         ++timerGeneration;
         timerArmed = false;
-        ClearItemDelays();
+        final L1PcInstance pc = actor;
+        if (pc != null) pc.getSharedReuseDelaysOfItems().RemoveReuseDelayAll();
         ClearAutoResume();
 
         final CNewAction current = actionOf(currentType);

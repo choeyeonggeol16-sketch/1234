@@ -1030,7 +1030,6 @@ public final class CIOThreadCallback {
 		static final int ITEM_TIMER = 13;
 		static final int NPC_MAKER_TIMER = 14;
 		static final int CHARACTER_SKILL_HEARTBEAT = 16;
-		static final int PC_ITEM_DELAY_TIMER = 17;
 		static final int NPC_TIMER = 18;
 		static final int PC_TELEPORT_TIMER = 20;
         static final int PC_TIMER_COMPLETE = 21;
@@ -1786,19 +1785,6 @@ public final class CIOThreadCallback {
                 break;
             }
 
-			case TimerOp.PC_ITEM_DELAY_TIMER: {
-				final long smartId =
-						((long) p0 << 32)
-								| (pcId & 0xffffffffL);
-
-				onPcItemDelayTimerSchedule(
-						delayMs,
-						smartId,
-						p1,
-						p2);
-				break;
-			}
-
 			case TimerOp.NPC_TIMER: {
 				final long smartId =
 						((long) p0 << 32)
@@ -1913,26 +1899,6 @@ public final class CIOThreadCallback {
 					timerId,
 					generation,
 					expectedSession);
-		}
-
-		void onPcItemDelayTimerSchedule(
-				long delayMs,
-				long smartId,
-				int delayId,
-				int generation) {
-
-			if (smartId == 0L
-					|| delayId <= 0
-					|| generation == 0
-					|| delayMs <= 0L) {
-				return;
-			}
-
-			threadLocalTimer.schedulePcItemDelay(
-					delayMs,
-					smartId,
-					delayId,
-					generation);
 		}
 
 		void onNpcTimerSchedule(
@@ -2654,68 +2620,6 @@ public final class CIOThreadCallback {
 		}
 	}
 	
-	/**
-	 * Timer registration executes directly under the existing CThreadLocalTimer shard lock.
-	 */
-	/**
-	 * PC-owned item delay timer.
-	 *
-	 * Timer admission is directly serialized by the CThreadLocalTimer; no owner FIFO. Wheel node에는 PC reference 대신
-	 * smartId + delayId + generation primitive만 저장한다.
-	 */
-	public boolean schedulePcItemDelay(
-			L1PcInstance pc,
-			int delayId,
-			int generation,
-			long delayMs) {
-
-		if (pc == null
-				|| delayId <= 0
-				|| generation == 0
-				|| delayMs <= 0L) {
-			return false;
-		}
-
-		final long smartId =
-				CWorld.getInstance().smartIdOf(pc);
-
-		if (smartId == 0L) {
-			return false;
-		}
-
-		final CIOThread owner = shardOf(pc);
-		if (owner == null) {
-			return false;
-		}
-
-		final int expectedSession = pc.getSessionStamp();
-		if (currentShardIndex() == owner.idx) {
-			if (pc.getSessionStamp() != expectedSession
-					|| CWorld.getInstance().smartIdOf(pc) != smartId) return false;
-			owner.onPcItemDelayTimerSchedule(
-					delayMs,
-					smartId,
-					delayId,
-					generation);
-			return true;
-		}
-
-		if (pc.getSessionStamp() != expectedSession || shardOf(pc) != owner
-				|| CWorld.getInstance().smartIdOf(pc) != smartId) return false;
-
-		return owner.admitTimer(
-				TimerOp.PC_ITEM_DELAY_TIMER,
-				(int) smartId,
-				delayMs,
-				(int) (smartId >>> 32),
-				delayId,
-				generation,
-				null,
-				null,
-				null);
-	}
-
-
     /** Existing CThreadLocalTimer owns deferred teleport completion, through direct shard dispatch. */
     public boolean schedulePcTeleport(L1PcInstance pc, long delayMs, int expectedEpoch) {
         if (pc == null || delayMs <= 0L) return false;
