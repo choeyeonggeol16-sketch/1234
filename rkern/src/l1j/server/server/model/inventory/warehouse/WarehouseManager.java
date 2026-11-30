@@ -1,6 +1,7 @@
 package l1j.server.server.model.inventory.warehouse;
 
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -21,7 +22,8 @@ public class WarehouseManager {
     static boolean currentSession(L1PcInstance pc, CUserSocket session, int stamp, long lease) {
         return session != null && session.ownsReadyGameSession() && session.isCurrentCharacter(pc)
                 && pc.getSessionStamp() == stamp && !pc.isLogoutStarted()
-                && pc.getWarehouseCacheLease() == lease;
+                && pc.getWarehouseCacheLease() == lease
+                && CWorld.getInstance().findObject(pc.getId()) == pc;
     }
 
     /**
@@ -54,6 +56,9 @@ public class WarehouseManager {
                     }
                 } catch (Exception failure) {
                     LOG.log(java.util.logging.Level.WARNING, "Warehouse load failed: " + warehouse.getName(), failure);
+                } catch (Error fatal) {
+                    warehouse.finishLazyLoad(ticket);
+                    throw fatal;
                 }
                 final boolean ready = installed;
                 try {
@@ -69,12 +74,18 @@ public class WarehouseManager {
                 } catch (RuntimeException failure) {
                     warehouse.finishLazyLoad(ticket);
                     LOG.log(java.util.logging.Level.WARNING, "Warehouse completion rejected", failure);
+                } catch (Error fatal) {
+                    warehouse.finishLazyLoad(ticket);
+                    throw fatal;
                 }
             });
         } catch (RuntimeException failure) {
             warehouse.finishLazyLoad(ticket);
             LOG.log(java.util.logging.Level.WARNING, "Warehouse DB request rejected", failure);
             SC_SystemMessage.send(pc, "창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
+        } catch (Error fatal) {
+            warehouse.finishLazyLoad(ticket);
+            throw fatal;
         }
         return false;
     }

@@ -66,7 +66,7 @@ public final class CWareHouseRequest {
             default -> null;
         };
         if (warehouse == null) return;
-        if (!clan && !warehouse.ItemsLoaded()) {
+        if (!clan && !warehouse.ItemsLoaded(pc.getWarehouseCacheLease())) {
             // The L1 deposit client can send selection without asking for a list.
             // Keep the cold request's exact payload and reject a stale dialogue.
             final int generation = client.WarehouseViewGeneration();

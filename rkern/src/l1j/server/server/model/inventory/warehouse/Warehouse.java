@@ -77,6 +77,10 @@ public abstract class Warehouse extends L1Object {
         return !retired && itemsLoaded && pendingLoad == 0L;
     }
 
+    public final boolean ItemsLoaded(long lease) {
+        return lease > 0L && cacheSessionLease == lease && ItemsLoaded();
+    }
+
     protected final void assertWarehouseLoaded() {
         assertWarehouseActive();
         if (!ItemsLoaded()) throw new IllegalStateException("Warehouse items not loaded: " + getName());
@@ -97,12 +101,16 @@ public abstract class Warehouse extends L1Object {
 
     // Existing warehouse monitor protects the cold admission, never JDBC.
     // 1 = already loaded, 0 = another request owns it, -1 = stale, 2 = admitted.
-    final synchronized int beginLazyLoad(long lease, long ticket) {
-        if (retired || lease <= 0L || cacheSessionLease != lease || ticket <= 0L) return -1;
+    final int beginLazyLoad(long lease, long ticket) {
+        // Do not wait for an already publishing warehouse on a repeated click.
         if (pendingLoad != 0L) return 0;
-        if (itemsLoaded) return 1;
-        pendingLoad = ticket;
-        return 2;
+        synchronized (this) {
+            if (retired || lease <= 0L || cacheSessionLease != lease || ticket <= 0L) return -1;
+            if (pendingLoad != 0L) return 0;
+            if (itemsLoaded) return 1;
+            pendingLoad = ticket;
+            return 2;
+        }
     }
 
     final boolean isLazyLoadCurrent(long lease, long ticket) {

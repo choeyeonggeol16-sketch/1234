@@ -3076,6 +3076,11 @@ public final class CUserSocket extends CSocket {
     public synchronized int BeginWarehouseView(L1PcInstance pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId) {
         if (!IsWarehouseActor(pc)) return 0;
+        // A duplicate click on an in-flight personal list must not invalidate
+        // the only admitted lazy load. Pledge leases retain their old path.
+        if (kind != 5 && warehouseViewKind == -kind && warehouseViewObjectId == objectId
+                && CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId))
+            return warehouseViewGeneration;
         ClearWarehouseView();
         if (!CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return 0;
         warehouseViewObjectId = objectId;
