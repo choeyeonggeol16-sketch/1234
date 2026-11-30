@@ -16,7 +16,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
-import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.templates.L1Skills;
@@ -37,6 +37,78 @@ public class infomation extends javax.swing.JFrame {
         this.setLocation(300, 300);
 		this.setResizable(false);
 		this.setVisible(true);
+        requestPrivateWarehouseView();
+    }
+
+    // The administrator is a read-only observer, not a player warehouse view.
+    private void requestPrivateWarehouseView() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(this::requestPrivateWarehouseView);
+            return;
+        }
+        if (!isShowing()) return;
+        final javax.swing.table.TableModel model = jTable3.getModel();
+        final int tab = jTabbedPane1.indexOfComponent(jScrollPane3);
+        if (tab < 0) return;
+        final String owner = pc.getAccountName();
+        final int rowLimit = model.getRowCount();
+        jTabbedPane1.setTitleAt(tab, "창고(조회중)");
+        try {
+            // Same account FIFO as the warehouse SQL writes. No player session,
+            // warehouse lease, item registration or CIO callback is required.
+            CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey(owner), () -> {
+                try {
+                    completePrivateWarehouseView(model, readPrivateWarehouseRows(owner, rowLimit), null);
+                } catch (Exception failure) {
+                    completePrivateWarehouseView(model, null, failure);
+                }
+            });
+        } catch (RuntimeException failure) {
+            completePrivateWarehouseView(model, null, failure);
+        }
+    }
+
+    private static Object[][] readPrivateWarehouseRows(String owner, int rowLimit) throws java.sql.SQLException {
+        final Object[][] rows = new Object[rowLimit][4];
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+                PreparedStatement query = con.prepareStatement(
+                        "SELECT item_id,item_name,enchantlvl,count,bless FROM character_warehouse "
+                        + "WHERE account_name=? ORDER BY id LIMIT ?")) {
+            query.setString(1, owner);
+            query.setInt(2, rowLimit);
+            try (ResultSet result = query.executeQuery()) {
+                for (int row = 0; row < rowLimit && result.next(); row++) {
+                    final var template = CObjectDB.GetItem(result.getInt(1));
+                    rows[row][0] = template == null ? result.getString(2) : template.getName();
+                    rows[row][1] = result.getInt(3);
+                    rows[row][2] = (template == null ? result.getInt(5) : template.getBless()) == 0;
+                    rows[row][3] = result.getInt(4);
+                }
+            }
+        }
+        return rows;
+    }
+
+    private void completePrivateWarehouseView(javax.swing.table.TableModel model, Object[][] rows, Exception failure) {
+        if (failure != null) {
+            java.util.logging.Logger.getLogger(infomation.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Administrator warehouse inspection failed", failure);
+        }
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (!isShowing() || jTable3.getModel() != model) return;
+            final int tab = jTabbedPane1.indexOfComponent(jScrollPane3);
+            if (tab < 0) return;
+            if (rows == null) {
+                jTabbedPane1.setTitleAt(tab, "창고(실패)");
+                jTabbedPane1.setToolTipTextAt(tab, "창고 조회 실패. 창을 다시 열어 주세요.");
+                return;
+            }
+            for (int row = 0; row < Math.min(rows.length, model.getRowCount()); row++) {
+                for (int col = 0; col < 4; col++) model.setValueAt(rows[row][col], row, col);
+            }
+            jTabbedPane1.setTitleAt(tab, "창고");
+            jTabbedPane1.setToolTipTextAt(tab, null);
+        });
     }
 
     /** This method is called from within the constructor to
@@ -630,20 +702,7 @@ public class infomation extends javax.swing.JFrame {
         jTable2.getColumnModel().getColumn(3).setResizable(false);
 
         jTabbedPane1.addTab("아이템", jScrollPane2); 		
-		Object[][] layta2 = new 	Object[180][4];
-		int pp = -1;		
-		PrivateWarehouse warehouse = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
-		if(warehouse == null)	return;
-	
-        if (warehouse.ItemsLoaded()) {
-            for (L1ItemInstance itemm : warehouse.GetItemsSnapshot()) {
-                if (++pp >= layta2.length) break;
-                layta2[pp][0] = itemm.getName();
-                layta2[pp][1] = itemm.getEnchantLevel();
-                layta2[pp][2] = itemm.getItem().getBless() == 0;
-                layta2[pp][3] = itemm.getCount();
-            }
-        }
+        Object[][] layta2 = new Object[180][4];
 
     jTable3.setModel(new javax.swing.table.DefaultTableModel(layta2,           
         new String [] {
@@ -674,21 +733,6 @@ public class infomation extends javax.swing.JFrame {
         jTable3.getColumnModel().getColumn(3).setResizable(false);
 
         jTabbedPane1.addTab("창고", jScrollPane3);
-        if (!warehouse.ItemsLoaded()) {
-            final javax.swing.table.TableModel model = jTable3.getModel();
-            final Runnable display = () -> javax.swing.SwingUtilities.invokeLater(() -> {
-                if (jTable3.getModel() != model || !warehouse.ItemsLoaded()) return;
-                int row = 0;
-                for (L1ItemInstance item : warehouse.GetItemsSnapshot()) {
-                    if (row >= model.getRowCount()) break;
-                    model.setValueAt(item.getName(), row, 0);
-                    model.setValueAt(item.getEnchantLevel(), row, 1);
-                    model.setValueAt(item.getItem().getBless() == 0, row, 2);
-                    model.setValueAt(item.getCount(), row++, 3);
-                }
-            });
-            if (WarehouseManager.RequestLoadItems(pc, warehouse, display)) display.run();
-        }
 
         javax.swing.GroupLayout jInternalFrame1Layout = new javax.swing.GroupLayout(jInternalFrame1.getContentPane());
         jInternalFrame1.getContentPane().setLayout(jInternalFrame1Layout);
