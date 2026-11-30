@@ -104,27 +104,63 @@ public class UserMonsterBookDB {
         }
     }
 
-    public static void stageOrdinaryReward(L1InventoryTransaction tx, int characterId,
-            int criteriaId, int achievementId, int level) {
+    public static void stageOrdinaryReward(L1InventoryTransaction tx, UserMonsterBook book,
+            int characterId, int criteriaId, int achievementId, int level) {
+        // Detached bytes, not live card/deck references, cross the CIO/DB boundary.
+        // Do not enqueue a separate snapshot before reserving the receipt.
+        final byte[] preimage = book.save();
         tx.requireTables("tb_mbook_characterinfo");
-        tx.sql(con -> ApplyOrdinaryReward(con, characterId, criteriaId, achievementId, level));
+        tx.sql(con -> ApplyOrdinaryReward(con, characterId, criteriaId, achievementId, level, preimage));
     }
 
     static void ApplyOrdinaryReward(Connection con, int characterId,
-            int criteriaId, int achievementId, int level) throws SQLException {
+            int criteriaId, int achievementId, int level, byte[] preimage) throws SQLException {
         if (characterId <= 0 || criteriaId <= 0 || level < 0 || level >= 3
                 || achievementId != MonsterBookManager.criteriaIdToAchievementId(criteriaId, level + 1))
             throw new SQLException("Invalid ordinary Monster Book claim");
+        final UserMonsterBook incoming = UserMonsterBook.load(preimage);
+        final UserCard progress = incoming.get_progress(criteriaId);
+        final var achievement = incoming.get_achievement(achievementId);
+        if (!incoming.has_object_id() || incoming.get_object_id() != characterId
+                || progress == null || progress.get_progress() == null
+                || progress.get_current_ahcievement_level() != level
+                || achievement == null || achievement.get_get_reward())
+            throw new SQLException("Invalid live Monster Book claim preimage: " + achievementId);
+
+        if (level == 0) {
+            // Establish a missing first-claim row inside this very transaction.
+            // An existing row is never overwritten by this INSERT. Establish the
+            // primary key before locking it, as in ordinary snapshot persistence.
+            try (PreparedStatement ps = con.prepareStatement(INSERT_SNAPSHOT)) {
+                ps.setInt(1, characterId);
+                ps.setBytes(2, preimage);
+                ps.executeUpdate();
+            }
+        }
         final UserMonsterBook saved = lockSnapshot(con, characterId);
         if (saved == null || !saved.has_object_id() || saved.get_object_id() != characterId)
             throw new SQLException("Monster Book claim owner changed: " + characterId);
-        final UserCard progress = saved.get_progress(criteriaId);
-        final var achievement = saved.get_achievement(achievementId);
-        if (progress == null || progress.get_current_ahcievement_level() != level
-                || achievement == null || achievement.get_get_reward())
+        final UserCard prior = saved.get_progress(criteriaId);
+        final var priorAchievement = saved.get_achievement(achievementId);
+        // A missing/older quantity or completion bit can be supplied by the
+        // authoritative reserved User, but a durable stage cannot be rewound.
+        // Higher stages require the preceding reward to have committed already.
+        if ((prior == null ? level != 0
+                : prior.get_progress() == null || prior.get_current_ahcievement_level() != level
+                    || prior.getCurrentQuantity() > progress.getCurrentQuantity())
+                || (priorAchievement != null && priorAchievement.get_get_reward()))
             throw new SQLException("Monster Book achievement is not claimable: " + achievementId);
-        achievement.set_get_reward(true);
+
+        // Merge only this card and its completion. Do not replace unrelated
+        // ordinary cards or a newer/rewarded weekly deck from the durable blob.
         progress.increase_current_achievement_level();
+        saved.add_progresses(progress);
+        if (priorAchievement == null) {
+            achievement.set_get_reward(true);
+            saved.add_achievements(achievement);
+        } else {
+            priorAchievement.set_get_reward(true);
+        }
         if (updateSnapshot(con, characterId, saved.save()) != 1)
             throw new SQLException("Monster Book claim was not persisted: " + characterId);
     }

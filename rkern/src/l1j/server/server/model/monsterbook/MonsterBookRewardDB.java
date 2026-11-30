@@ -124,7 +124,7 @@ public class MonsterBookRewardDB {
                     }
                 }
                 if (experience != null) stageExperience(tx, characterId, experience);
-                UserMonsterBookDB.stageOrdinaryReward(tx, characterId, criteriaId, achievementId, level);
+                UserMonsterBookDB.stageOrdinaryReward(tx, book, characterId, criteriaId, achievementId, level);
                 tx.onFailure(() -> {
                     book.CancelReward(achievementId);
                     reply(pc, achievementId, eResultCode.REQUEST_REWARD_FAIL);

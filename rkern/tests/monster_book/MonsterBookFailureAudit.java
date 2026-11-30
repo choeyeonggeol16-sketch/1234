@@ -114,12 +114,18 @@ public final class MonsterBookFailureAudit {
         var cancel=method(UserMonsterBook.class,"CancelReward",int.class);
         var complete=method(UserMonsterBook.class,"CompleteReward",L1PcInstance.class,int.class,int.class,int.class);
         var card=MonsterBookScript.getInstance().GetCard(CRITERIA);
+        check(CacheD.getInstance().flushDbOwner(OWNER,15000),"prior refusal drained");
+        final int writesBeforeReserve=MonsterBookPersistenceRegression.attempts.get();
         check(begin.invoke(book,pc,card,ACHIEVEMENT)==null,"valid live claim reserves");
         check(begin.invoke(book,pc,card,ACHIEVEMENT)!=null,"competing request cannot reserve");
         failure(book::resetProgress,"GM reset cannot invalidate in-flight ordinary reward");
-        check(CacheD.getInstance().flushDbOwner(OWNER,15000),"preimage ahead of receipt");
+        check(CacheD.getInstance().flushDbOwner(OWNER,15000),"reservation alone has no queued SQL");
+        check(MonsterBookPersistenceRegression.attempts.get()==writesBeforeReserve,
+                "reward reservation must not enqueue its own blocking snapshot");
         UserMonsterBookDB.UpdateMonsterBookToDB(book,false);
         check(CacheD.getInstance().flushDbOwner(OWNER,15000),"no stale pending save");
+        check(MonsterBookPersistenceRegression.attempts.get()==writesBeforeReserve,
+                "pending reward still fences asynchronous snapshots");
         call(cancel,book,ACHIEVEMENT);
         check(begin.invoke(book,pc,card,ACHIEVEMENT)==null,"confirmed rollback permits retry");
         call(complete,book,pc,CRITERIA,ACHIEVEMENT,1);
@@ -132,7 +138,8 @@ public final class MonsterBookFailureAudit {
     }
 
     static void verifyOrdinarySql(Connection admin)throws Exception{
-        var apply=method(UserMonsterBookDB.class,"ApplyOrdinaryReward",Connection.class,int.class,int.class,int.class,int.class);
+        var apply=method(UserMonsterBookDB.class,"ApplyOrdinaryReward",Connection.class,int.class,int.class,int.class,int.class,byte[].class);
+        final byte[] claimPreimage=book(OWNER).save();
         var exp=method(MonsterBookRewardDB.class,"ApplyExperience",Connection.class,int.class,int.class,int.class,int.class);
         try(var ps=admin.prepareStatement("INSERT INTO tb_mbook_characterinfo VALUES (?,?)")){
             ps.setInt(1,OWNER);ps.setBytes(2,book(OWNER).save());ps.executeUpdate();
@@ -141,7 +148,7 @@ public final class MonsterBookFailureAudit {
         CTransaction.Mutation[] operations={
             con->CTransaction.requireTransactionalTables(con,"tb_mbook_characterinfo","characters","character_items"),
             con->call(exp,null,con,OWNER,1,100,200),
-            con->call(apply,null,con,OWNER,CRITERIA,ACHIEVEMENT,1),
+            con->call(apply,null,con,OWNER,CRITERIA,ACHIEVEMENT,1,claimPreimage),
             con->sql(con,"INSERT INTO character_items VALUES (1,"+OWNER+",40001,5)")
         };
         sql(admin,"CREATE TRIGGER reject_item BEFORE INSERT ON character_items FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture item failure'");
@@ -162,12 +169,36 @@ public final class MonsterBookFailureAudit {
         boolean duplicate=false;
         try{CTransaction.persistEconomy(UUID.randomUUID().toString(),OWNER,1,new CTransaction.Mutation[]{
             con->sql(con,"UPDATE characters SET Exp=Exp+100"),
-            con->call(apply,null,con,OWNER,CRITERIA,ACHIEVEMENT,1),
+            con->call(apply,null,con,OWNER,CRITERIA,ACHIEVEMENT,1,claimPreimage),
             con->sql(con,"UPDATE character_items SET count=count+5")
         });}catch(SQLException e){duplicate=true;}
         check(duplicate&&value(admin,"SELECT Exp FROM characters")==200&&value(admin,"SELECT SUM(count) FROM character_items")==5,
                 "duplicate durable claim rolls back other writes");
-        System.out.println("PASS real InnoDB ordinary reward atomic rollback, successful commit, duplicate rejection");
+        // No previously persisted completion (or even row) is required for
+        // a first claim, but creation must roll back with the whole receipt.
+        final int freshId=OWNER+1;
+        var fresh=UserMonsterBook.newInstance();fresh.set_object_id(freshId);
+        var first=UserCard.newInstance();first.set_current_ahcievement_level(0);
+        first.set_progress(CriteriaProgress.newInstance(CRITERIA));first.get_progress().set_quantity(10);
+        fresh.add_progresses(first);
+        fresh.add_achievements(CompletedAchievement.newInstance(ACHIEVEMENT-1));
+        final byte[] firstPreimage=fresh.save();
+        final CTransaction.Mutation firstClaim=con->call(apply,null,con,freshId,CRITERIA,ACHIEVEMENT-1,0,firstPreimage);
+        boolean firstRejected=false;
+        try{CTransaction.persistEconomy(UUID.randomUUID().toString(),freshId,1,
+                new CTransaction.Mutation[]{firstClaim,con->{throw new SQLException("first claim rollback");}});}
+        catch(SQLException expected){firstRejected=true;}
+        check(firstRejected&&value(admin,"SELECT COUNT(*) FROM tb_mbook_characterinfo WHERE character_id="+freshId)==0,
+                "first claim materialization rolls back atomically");
+        CTransaction.persistEconomy(UUID.randomUUID().toString(),freshId,1,new CTransaction.Mutation[]{firstClaim});
+        var firstSaved=UserMonsterBookDB.readSnapshot(freshId);
+        check(firstSaved.get_progress(CRITERIA).get_current_ahcievement_level()==1
+                &&firstSaved.get_achievement(ACHIEVEMENT-1).get_get_reward(),"first claim creates and advances missing row");
+        boolean firstDuplicate=false;
+        try{CTransaction.persistEconomy(UUID.randomUUID().toString(),freshId,1,new CTransaction.Mutation[]{firstClaim});}
+        catch(SQLException expected){firstDuplicate=true;}
+        check(firstDuplicate,"stale first-claim preimage cannot overwrite durable reward");
+        System.out.println("PASS real InnoDB ordinary reward atomic rollback, successful commit, duplicate rejection and first-row materialization");
     }
     static void verifyWeeklySql(Connection admin)throws Exception{
         sql(admin,"INSERT INTO tb_mbook_wq_startup VALUES (1,'2026-01-01 09:00:00')");

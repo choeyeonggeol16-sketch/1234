@@ -175,11 +175,23 @@ public final class MonsterBookLiveReceiptRegression {
                 check(left>=21590&&left<=21600,"six-hour first-stage buff "+left);
                 claim(FIRST);state(1,2,3,expectedExp,true,FIRST);
                 System.out.println("PASS real session ordinary reward stage 1: rollback, bad template, duplicate request, 6h buff");
+                final byte[] stageOneSnapshot=UserMonsterBookDB.readSnapshot(OWNER).save();
                 kills(2);
                 state(1,4,3,expectedExp,false,FIRST+1);
                 sql("CREATE TRIGGER reject_mbook_stack BEFORE UPDATE ON character_items FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='live stack failure'");
                 try{claim(FIRST+1);state(1,4,3,expectedExp,false,FIRST+1);}
                 finally{sql("DROP TRIGGER reject_mbook_stack");}
+                // Model a completion whose asynchronous snapshot was not yet
+                // admitted: the live owner has completed stage two, SQL has
+                // only the stage-one snapshot. The reward receipt must include
+                // that completion without a separate self-blocking DB job.
+                try(var con=db.getConnection();var ps=con.prepareStatement(
+                        "UPDATE tb_mbook_characterinfo SET character_data=? WHERE character_id=?")){
+                    ps.setBytes(1,stageOneSnapshot);ps.setInt(2,OWNER);
+                    check(ps.executeUpdate()==1,"install older durable completion fixture");
+                }
+                check(UserMonsterBookDB.readSnapshot(OWNER).get_achievement(FIRST+1)==null,
+                        "second completion exists only in live owner");
                 claim(FIRST+1);
                 expectedExp+=(int)(EXP[1]*ExpTable.getPenaltyRate(LEVEL));
                 state(2,4,8,expectedExp,true,FIRST+1);
@@ -189,7 +201,7 @@ public final class MonsterBookLiveReceiptRegression {
                 state(3,6,15,expectedExp,true,FIRST+2);
                 claim(FIRST+2);state(3,6,15,expectedExp,true,FIRST+2);
                 kills(2);state(3,6,15,expectedExp,true,FIRST+2);
-                System.out.println("PASS real session ordinary stages 2/3, stack rollback, cumulative progression, penalty and duplicate rejection");
+                System.out.println("PASS real session ordinary stages 2/3, stack rollback, unsaved completion, cumulative progression, penalty and duplicate rejection");
                 // Retire and reload the actual durable book while keeping the
                 // synthetic transport actor. This tests book persistence, not full login.
                 on(()->UserMonsterBookDB.out(pc));

@@ -322,9 +322,9 @@ public class UserMonsterBook {
         if (achievement == null) return eResultCode.REQUEST_REWARD_FAIL_NOT_COMPLETED;
         if (achievement.get_get_reward())
             return eResultCode.REQUEST_REWARD_FAIL_ALREADY_GET_REWARD;
-        // The receipt verifies the durable preimage. Put this snapshot ahead
-        // of its existing CacheD owner FIFO, even if completion was not saved yet.
-        UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
+        // Reserve only. A separate ordered snapshot here races the receipt's
+        // own CacheD admission (which rejects an outstanding character DB job).
+        // The receipt itself materializes an unsaved completion atomically.
         m_PendingAchievementId = achievementId;
         return null;
     }
