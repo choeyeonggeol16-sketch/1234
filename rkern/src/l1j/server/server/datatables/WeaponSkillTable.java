@@ -48,7 +48,6 @@ public class WeaponSkillTable {
 	}
 
 	private WeaponSkillTable() {
-//		PerformanceTimer timer = new PerformanceTimer();
 //		System.out.print("■ 무기이펙트 데이터 .......................... ");		
 		loadWeaponSkill();
 //		System.out.println("■ 로딩 정상 완료 " + timer.get() + " ms");	

@@ -40,7 +40,7 @@ public class L1CardMyPast {
         }
 
         // 리스트를 무작위로 섞음
-        shufflePrefix(eligibleCards, eligibleCount, 4);
+        GameRandom.shufflePrefix(eligibleCards, eligibleCount, 4);
 
         //  기존 선택 정보 초기화 및 새로운 카드 4장 세팅
         acc.setInfo_card_a(eligibleCards[0]);
@@ -53,14 +53,4 @@ public class L1CardMyPast {
     }
 
 
-    // Select an unbiased, uniformly ordered prefix with no List, boxing, or temporary shuffle copy.
-    // Partial Fisher-Yates: all ordered pairs/quads have equal probability.
-    private static void shufflePrefix(int[] cards, int length, int selected) {
-        for (int i = 0; i < selected; i++) {
-            int j = i + GameRandom.nextInt(length - i);
-            int tmp = cards[i];
-            cards[i] = cards[j];
-            cards[j] = tmp;
-        }
-    }
 }

@@ -9,7 +9,6 @@ import l1j.server.Config;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightAttackHandler;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
-import l1j.server.server.model.world.instance.dungeon.minigame.L1Gambling3;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.datatables.WeaponAddDamage;
 import l1j.server.server.model.*;
@@ -433,20 +432,9 @@ public final class CAttackAction extends CNewAction {
             return false;
         }
 
-        final int mid = owner.getMapId();
         final int ox = owner.getX();
         final int oy = owner.getY();
 
-        if (target instanceof L1NpcInstance npc) {
-            if (ox == 33515
-                    && oy == 32851
-                    && mid == 4
-                    && npc.getNpcId() == 300027) {
-
-                new L1Gambling3().dealerTrade(owner);
-            }
-        }
-        
         final CSpriteTiming sInfo = target.getCurrentSprite();
 
         final int range = owner.getAttackRang();

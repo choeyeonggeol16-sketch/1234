@@ -69,28 +69,7 @@ public class L1PcInstance {
     private static final Object SHARED_MAP=new Object();
     public volatile int stamp=1, x=10, y=10, map=4;
     public volatile Object mapInstance=SHARED_MAP;
-    public volatile boolean dead, ghost, shop, logout, changeItem, teleport, offlineShop, autoClanJoin;
-    public boolean getIsChangeItem(){return changeItem;}
-    public boolean getIsChangeItem1(){return false;}
-    public boolean getIsChangeItem2(){return false;}
-    public boolean getIsChangeItem3(){return false;}
-    public boolean getIsChangeItem4(){return false;}
-    public boolean getIsChangeItem5(){return false;}
-    public boolean getIsChangeItem6(){return false;}
-    public boolean getIsChangeItem7(){return false;}
-    public boolean getIsChangeItem8(){return false;}
-    public boolean getIsChangeItem9(){return false;}
-    public boolean getIsChangeItem10(){return false;}
-    public boolean getIsChangeItem11(){return false;}
-    public boolean getIsChangeItem12(){return false;}
-    public boolean getIsChangeItem13(){return false;}
-    public boolean getIsChangeItem14(){return false;}
-    public boolean getIsChangeItem15(){return false;}
-    public boolean getIsChangeItem16(){return false;}
-    public boolean getIsChangeItem17(){return false;}
-    public boolean getIsChangeItem18(){return false;}
-    public boolean getIsChangeItem19(){return false;}
-    public boolean getIsChangeItem20(){return false;}
+    public volatile boolean dead, ghost, shop, logout, teleport, offlineShop, autoClanJoin;
     public boolean equipmentExchangeOpen;
     public String account;
     public final CUserSocket socket=new CUserSocket();
@@ -370,19 +349,19 @@ public class TradeLifecycleTest {
         a=pc();b=pc();t=open(a,b);v=item(a,9);t.RequestAddItems(a,v.id,2);t.PressDone(a);
         b.teleport=true;t.PressDone(b);retired(t,a,b);
         check(v.count==9&&L1InventoryTransaction.pending==null,"pending teleport blocks final confirmation");
-        a=pc();b=pc();a.changeItem=true;check(!MGR.CreateTrade(a,b),"pending item change blocks request");
-        check(a.GetTrade()==null&&b.GetTrade()==null,"pending change request cleanup");
-        a=pc();b=pc();t=request(a,b);b.changeItem=true;t.Request(b,t.GetID(),1);retired(t,a,b);
-        check(b.socket.starts==0,"pending change blocks acceptance");
-        a=pc();b=pc();t=open(a,b);v=item(a,9);b.changeItem=true;t.RequestAddItems(a,v.id,2);retired(t,a,b);
-        check(v.count==9&&a.socket.adds==0,"pending change blocks item addition");
+        a=pc();b=pc();a.equipmentExchangeOpen=true;check(!MGR.CreateTrade(a,b),"equipment exchange blocks request");
+        check(a.GetTrade()==null&&b.GetTrade()==null,"blocked trade request cleanup");
+        a=pc();b=pc();t=request(a,b);b.equipmentExchangeOpen=true;t.Request(b,t.GetID(),1);retired(t,a,b);
+        check(b.socket.starts==0,"equipment exchange blocks acceptance");
+        a=pc();b=pc();t=open(a,b);v=item(a,9);b.equipmentExchangeOpen=true;t.RequestAddItems(a,v.id,2);retired(t,a,b);
+        check(v.count==9&&a.socket.adds==0,"equipment exchange blocks item addition");
         a=pc();b=pc();t=open(a,b);v=item(a,9);t.RequestAddItems(a,v.id,2);t.PressDone(a);
-        b.changeItem=true;int beforePendingChange=L1InventoryTransaction.submitted;t.PressDone(b);retired(t,a,b);
-        check(v.count==9&&L1InventoryTransaction.submitted==beforePendingChange,"pending change blocks final confirmation");
+        b.equipmentExchangeOpen=true;int beforeExchange=L1InventoryTransaction.submitted;t.PressDone(b);retired(t,a,b);
+        check(v.count==9&&L1InventoryTransaction.submitted==beforeExchange,"equipment exchange blocks final confirmation");
         a=pc();b=pc();t=open(a,b);v=item(a,9);t.RequestAddItems(a,v.id,2);
-        final L1PcInstance pendingChange=b;L1InventoryTransaction.planHook=()->pendingChange.changeItem=true;
+        final L1PcInstance exchangeParticipant=b;L1InventoryTransaction.planHook=()->exchangeParticipant.equipmentExchangeOpen=true;
         try{t.PressDone(a);t.PressDone(b);}finally{L1InventoryTransaction.planHook=null;}
-        retired(t,a,b);check(v.count==9&&L1InventoryTransaction.pending==null,"pending change during planning");
+        retired(t,a,b);check(v.count==9&&L1InventoryTransaction.pending==null,"equipment exchange opens during planning");
         a=pc();b=pc();t=open(a,b);v=item(a,9);t.RequestAddItems(a,v.id,2);
         t.RejectPickup(a);retired(t,a,b);
         check(a.socket.result==1&&b.socket.result==1&&a.socket.messages==1&&v.count==9,"pickup cancels both, no ownership mutation");

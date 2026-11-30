@@ -29,6 +29,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.world.instance.CInstanceEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.cleanup.MapCleaner;
@@ -42,6 +44,7 @@ import l1j.server.server.model.world.instance.raid.compensator.ItemCompensator;
 import l1j.server.server.model.world.instance.raid.loader.RaidBossSkillLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidCompensatorLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.world.instance.raid.loader.RaidSpawnLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidUserTimeStore;
 import l1j.server.server.model.world.instance.raid.spawn.RaidNpcSpawn;
@@ -381,10 +384,24 @@ public abstract class RaidObject implements Runnable{
 	}
 	
 	// 스폰 지정
-	protected abstract void setNormalSpawn(RaidNpcSpawn spawn);	// normal spawn 주로 npc가 사용될듯.
-	protected abstract void setRectSpawn(RaidNpcSpawn spawn);		// rect spawn 지정된 영역에서 지정된 마리 만큼 랜덤으로 스폰.
-	protected abstract void setCircleSpawn(RaidNpcSpawn spawn);	// circle spawn 원형 라인으로 오브젝트를 생성함. 발라카스 레이드 때문,
-	protected abstract void setBossSpawn(RaidNpcSpawn spawn);		// boss spawn 용레이드는 바로 스폰되지 않으나, spawn 객체를 전달받을 필요성도 있고, 용레이드 이외의 클래스에서도 사용할 수 있게. 
+	protected void setNormalSpawn(RaidNpcSpawn spawn) {
+		_npcList.add(spawn.spawn(getCopyMapId()));
+	}
+
+	protected void setRectSpawn(RaidNpcSpawn spawn) {
+		var npcs = spawn.spawnRectangle(getCopyMapId());
+		if (npcs != null) _npcList.addAll(npcs);
+	}
+
+	protected void setCircleSpawn(RaidNpcSpawn spawn) {
+		var npcs = spawn.spawnCircle(getCopyMapId());
+		if (npcs != null) _npcList.addAll(npcs);
+	}
+
+	protected void setBossSpawn(RaidNpcSpawn spawn) {
+		_bossSpawn = spawn;
+	}
+
 	protected void setPortalSpawn(RaidNpcSpawn spawn){			// portal spawn은 공용으로 자주 사용될 것이므로 abstract가 아니다.
 		_portal = (L1RaidPortalInstance)spawn.spawn(_owner.getMapId(), _owner.getX(), _owner.getY());
 		_portal.setRaidObject(this);
@@ -397,7 +414,86 @@ public abstract class RaidObject implements Runnable{
 	
 	// 레이드 진행
 	protected abstract void readyRaid();							// 레이드를 준비 상태로 만든다.
-	protected abstract void runRaid();								// 레이드를 진행 상태로 만든다.
+
+    protected final void prepareBossPhase(int[] startMessages, String lastMessage) {
+        try {
+            final int copyMapId = getCopyMapId();
+            boolean reachedBossArea = false;
+            while (!reachedBossArea && _state == RS_READY && !CInstanceEvents.isStopping()) {
+                Thread.sleep(500);
+                for (L1PcInstance player : _users) {
+                    if (player == null) continue;
+                    if (player.getMapId() != copyMapId) {
+                        delUser(player);
+                        continue;
+                    }
+                    if (_bossSpawn.isInArea(player)) {
+                        reachedBossArea = true;
+                        break;
+                    }
+                }
+            }
+
+            if (_state != RS_READY || CInstanceEvents.isStopping()) return;
+            for (int index = 0; index <= startMessages.length; index++) {
+                Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
+                try (var shared = new CAsyncSendConstBuffer(
+                        index < startMessages.length ? SC_ServerMessage.nativeWriter(startMessages[index])
+                                : SC_SystemMessage.nativeWriter(lastMessage),
+                        Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+                    for (L1PcInstance player : _users) {
+                        if (player != null && player.getMapId() == copyMapId)
+                            CSharedBroadcast.sendRecipient(shared, player);
+                    }
+                }
+            }
+            if (_state != RS_READY || CInstanceEvents.isStopping()) return;
+            if (_bossSpawn != null) _boss = _bossSpawn.spawnBoss(getCopyMapId());
+            enterCombatPhase();
+        } catch (InterruptedException stopping) {
+            Thread.currentThread().interrupt();
+        } catch (Exception failure) {
+            failure.printStackTrace();
+        }
+    }
+
+    protected void runRaid() {
+        try {
+            final double hpPerPercent = _boss.getMaxHp() / 100D;
+            final int skillCount = _skills == null ? 0 : _skills.size();
+            final int comboCount = _combos == null ? 0 : _combos.size();
+            int ticks = 0;
+            while (_state == RS_START && !CInstanceEvents.isStopping()) {
+                Thread.sleep(RaidLoadManager.MRS_THREAD_CLOCK);
+                if (_state != RS_START || CInstanceEvents.isStopping()) return;
+                if (!isInRaid()) {
+                    requestReset();
+                    return;
+                }
+                if (_boss == null) continue;
+                if (_boss.isDead()) {
+                    successRaid();
+                    waitClose();
+                    closeRaid();
+                    return;
+                }
+                if (comboCount != 0 && (++ticks % RaidLoadManager.MRS_CB_COUNT) == 0) {
+                    final RaidBossCombo combo = _combos.get(GameRandom.nextInt(comboCount));
+                    if ((int) (hpPerPercent * combo.getPhase()) > _boss.getCurrentHp()) {
+                        combo.action(_boss, _users);
+                        continue;
+                    }
+                }
+                if (skillCount != 0 && GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_USE_RATE) {
+                    _skills.get(GameRandom.nextInt(skillCount)).action(_boss, _users);
+                }
+            }
+        } catch (InterruptedException stopping) {
+            Thread.currentThread().interrupt();
+        } catch (Exception failure) {
+            failure.printStackTrace();
+        }
+    }
     protected final void closeRaid() {
         final CInstantZone<RaidObject> room;
         synchronized (_lock) {

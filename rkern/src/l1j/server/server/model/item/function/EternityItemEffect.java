@@ -6,6 +6,7 @@ import static l1j.server.server.model.item.function.CombatSupportItems.Start1;
 import static l1j.server.server.model.item.function.CombatSupportItems.액션;
 import static l1j.server.server.model.item.function.CombatSupportItems.액션1;
 import static l1j.server.server.model.item.function.CreatureItemActions.*;
+import static l1j.server.server.model.item.proc.model.ItemSkillModel.calcMrDefense;
 
 
 import l1j.server.Config;
@@ -241,57 +242,5 @@ final class EternityItemEffect {
             pc.sendPackets("\\aH조건에 맞지 않아 사용할 수 없는 스킬입니다.");
             pc.sendPackets("\\aH조건:마법사      레벨: 85 이상");
         }
-    }
-
-    public static double calcMrDefense(int MagicResistance, double dmg) {
-        double cc = 0;
-        if (MagicResistance <= 19) {
-            cc = 0.05;
-        } else if (MagicResistance <= 29) {
-            cc = 0.07;
-        } else if (MagicResistance <= 39) {
-            cc = 0.1;
-        } else if (MagicResistance <= 49) {
-            cc = 0.12;
-        } else if (MagicResistance <= 59) {
-            cc = 0.17;
-        } else if (MagicResistance <= 69) {
-            cc = 0.2;
-        } else if (MagicResistance <= 79) {
-            cc = 0.22;
-        } else if (MagicResistance <= 89) {
-            cc = 0.25;
-        } else if (MagicResistance <= 99) {
-            cc = 0.27;
-        } else if (MagicResistance <= 110) {
-            cc = 0.31;
-        } else if (MagicResistance <= 120) {
-            cc = 0.32;
-        } else if (MagicResistance <= 130) {
-            cc = 0.34;
-        } else if (MagicResistance <= 140) {
-            cc = 0.36;
-        } else if (MagicResistance <= 150) {
-            cc = 0.38;
-        } else if (MagicResistance <= 160) {
-            cc = 0.4;
-        } else if (MagicResistance <= 170) {
-            cc = 0.42;
-        } else if (MagicResistance <= 180) {
-            cc = 0.44;
-        } else if (MagicResistance <= 190) {
-            cc = 0.46;
-        } else if (MagicResistance <= 200) {
-            cc = 0.48;
-        } else if (MagicResistance <= 220) {
-            cc = 0.49;
-        } else {
-            cc = 0.51;
-        }
-        dmg -= dmg * cc;
-        if (dmg < 0) {
-            dmg = 0;
-        }
-        return dmg;
     }
 }

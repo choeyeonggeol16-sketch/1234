@@ -308,7 +308,6 @@ public final class TeleportTransitionRegression {
         Config.LV56_EXP = 1;
         Config.LV57_EXP = 1;
         ExpTable.expPenaltyReLoad();
-        l1j.server.server.GameServerSetting.getInstance().set_maxLevel(99);
         check(CFishingDB.ReloadExperience(), "stock fishing experience definitions");
         CompanionHuntingGround.do_load();
         final int fishingLevel = 56;

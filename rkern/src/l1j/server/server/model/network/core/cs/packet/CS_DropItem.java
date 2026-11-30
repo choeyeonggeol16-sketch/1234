@@ -14,6 +14,7 @@ import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.logd.CLogD.ItemActionType;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.templates.L1Item;
@@ -218,7 +219,7 @@ public final class CS_DropItem {
             return false;
         }
 
-        if (hasActiveChangeItem(pc)) {
+        if (CEquipmentExchange.isOpen(pc)) {
             pc.sendPackets(
                     "변경권을 사용중이거나, 취소하셨으므로 리스후에 해당 행동이 가능합니다.");
             return false;
@@ -354,30 +355,6 @@ public final class CS_DropItem {
         }
 
         return false;
-    }
-
-    private static boolean hasActiveChangeItem(L1PcInstance pc) {
-        return l1j.server.server.model.shop.CEquipmentExchange.isOpen(pc) || pc.getIsChangeItem()
-                || pc.getIsChangeItem1()
-                || pc.getIsChangeItem2()
-                || pc.getIsChangeItem3()
-                || pc.getIsChangeItem4()
-                || pc.getIsChangeItem5()
-                || pc.getIsChangeItem6()
-                || pc.getIsChangeItem7()
-                || pc.getIsChangeItem8()
-                || pc.getIsChangeItem9()
-                || pc.getIsChangeItem10()
-                || pc.getIsChangeItem11()
-                || pc.getIsChangeItem12()
-                || pc.getIsChangeItem13()
-                || pc.getIsChangeItem14()
-                || pc.getIsChangeItem15()
-                || pc.getIsChangeItem16()
-                || pc.getIsChangeItem17()
-                || pc.getIsChangeItem18()
-                || pc.getIsChangeItem19()
-                || pc.getIsChangeItem20();
     }
 
     // =========================================================

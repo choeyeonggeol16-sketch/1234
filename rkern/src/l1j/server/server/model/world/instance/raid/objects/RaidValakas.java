@@ -65,30 +65,6 @@ public class RaidValakas extends RaidObject{
 		}
 	}
 	
-	@Override
-	protected void setNormalSpawn(RaidNpcSpawn spawn) {
-		_npcList.add(spawn.spawn(getCopyMapId()));
-	}
-
-	@Override
-	protected void setRectSpawn(RaidNpcSpawn spawn) {
-		ArrayList<L1NpcInstance> list = spawn.spawnRectangle(getCopyMapId());
-		if(list != null)
-			_npcList.addAll(list);
-	}
-
-	@Override
-	protected void setCircleSpawn(RaidNpcSpawn spawn) {
-		ArrayList<L1NpcInstance> list = spawn.spawnCircle(getCopyMapId());
-		if(list != null)
-			_npcList.addAll(list);
-	}
-
-	@Override
-	protected void setBossSpawn(RaidNpcSpawn spawn) {
-		_bossSpawn = spawn;
-	}
-	
     private final java.util.Set<L1PcInstance> productMembers = new java.util.HashSet<>();
 
     private void clearProductFlags() {

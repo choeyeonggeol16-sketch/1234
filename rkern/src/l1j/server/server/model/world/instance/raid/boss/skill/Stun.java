@@ -1,7 +1,5 @@
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
-import java.util.ArrayList;
-
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -11,87 +9,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.shared.GameRandom;
 /** shock stun. **/
-public class Stun extends RaidBossSkill{
+public class Stun extends TargetedRaidBossSkill{
     @Override
     public String toString(){
         return Stun.class.getName();
     }
 
     @Override
-    public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
-        if(own == null || pcs == null || pcs.size() <= 0 || own.isParalyzed())
-            return;
-
-        if(!own.tryBeginCast())
-            return;
-
-        L1PcInstance 	pc		= null;
-        int 			size 	= pcs.size();
-        try{
-            own.setParalyzed(true);
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            if((_type & BSRTYPE_ONCE) > 0){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(isSkillSet(own, pc))
-                    processAction(own, pc);
-            }else{
-                for(int i=0; i<size; i++){
-                    pc = pcs.get(i);
-
-                    if(!isSkillSet(own, pc))
-                        continue;
-
-                    processAction(own, pc);
-                }
-            }
-            sleepAction(own, _actid);
-        }catch(Exception e){
-            e.printStackTrace();
-        }finally{
-            own.setParalyzed(false);
-            own.endCast();
-        }
-    }
-
-    @Override
-    public void actionNoDelay(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
-        if(own == null || pcs == null || pcs.size() <= 0)
-            return;
-
-        if(!own.tryBeginCast())
-            return;
-
-        L1PcInstance 	pc		= null;
-        int 			size 	= pcs.size();
-        try{
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            if((_type & BSRTYPE_ONCE) > 0){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(isSkillSet(own, pc))
-                    processAction(own, pc);
-            }else{
-                for(int i=0; i<size; i++){
-                    pc = pcs.get(i);
-
-                    if(!isSkillSet(own, pc))
-                        continue;
-
-                    processAction(own, pc);
-                }
-            }
-            sleepAction(own, _actid);
-        }catch(Exception e){
-            e.printStackTrace();
-        }finally{
-            own.endCast();
-        }
-    }
-
-    private void processAction(L1NpcInstance own, L1PcInstance pc){
+    protected void processAction(L1NpcInstance own, L1PcInstance pc){
     	
         int time = calcStunTime();
         pc.setSkillEffect(L1SkillId.SHOCK_STUN, time);

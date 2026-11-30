@@ -133,7 +133,7 @@ public class CollectionSystemLoader {
 	private ArrayDeque<CollectionItem> createItemQ(ResultSet rs) throws SQLException{
 		ArrayDeque<CollectionItem> 	itemQ 	= null;
 		CollectionItem				item	= null;
-		int 					rows	= calcRows(rs);
+		int 					rows	= SQLUtil.calcRows(rs);
 		if(rows > 0){
 			itemQ = new ArrayDeque<CollectionItem>(rows);
 			while(rs.next()){
@@ -326,14 +326,6 @@ public class CollectionSystemLoader {
         }
     }
 
-	private int calcRows(ResultSet rs) throws SQLException{
-		rs.last();
-		int r = rs.getRow();
-		rs.beforeFirst();
-		return r;
-	}
-	
-	
 	class PckCreator implements Runnable{
 		private final CollectionObject obj;
 		PckCreator(CollectionObject obj){

@@ -44,7 +44,6 @@ public class L1MerchantInstance extends L1NpcInstance {
 			FULL_HEAL
 	};
 
-	// private GameServerSetting _GameServerSetting;
 	private int clanid = 0;
 
 	private String clanname;

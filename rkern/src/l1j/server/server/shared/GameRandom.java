@@ -56,6 +56,16 @@ public final class GameRandom {
         Collections.shuffle(values, ThreadLocalRandom.current());
     }
 
+    /** Select an unbiased ordered prefix from the populated part of an array. */
+    public static void shufflePrefix(int[] values, int length, int selected) {
+        for (int index = 0; index < selected; index++) {
+            int drawn = index + nextInt(length - index);
+            int value = values[index];
+            values[index] = values[drawn];
+            values[drawn] = value;
+        }
+    }
+
     public static int next(int bound) {
         return nextInt(bound);
     }

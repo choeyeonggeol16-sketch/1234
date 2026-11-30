@@ -173,7 +173,6 @@ public class L1TreasureBox {
 	}
 
 	public static boolean load() {
-		// PerformanceTimer timer = new PerformanceTimer();
 		// System.out.print("■ 트래져박스 데이터 .......................... ");
 		try {
 			JAXBContext context = JAXBContext.newInstance(L1TreasureBox.TreasureBoxList.class);

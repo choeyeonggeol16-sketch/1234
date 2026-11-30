@@ -24,6 +24,19 @@ import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 import l1j.server.server.shared.GameRandom;
 public class GameUtils {
+    /** Eight-way heading from the signs of a movement delta, or -1 for no movement. */
+    public static int headingFromDelta(int dx, int dy) {
+        if (dx == 0 && dy < 0) return 0;
+        if (dx > 0 && dy < 0) return 1;
+        if (dx > 0 && dy == 0) return 2;
+        if (dx > 0 && dy > 0) return 3;
+        if (dx == 0 && dy > 0) return 4;
+        if (dx < 0 && dy > 0) return 5;
+        if (dx < 0 && dy == 0) return 6;
+        if (dx < 0 && dy < 0) return 7;
+        return -1;
+    }
+
 	public static boolean isNullOrEmpty(String s){
 		return s == null || s.equals("") || s.length() <= 0;
 	}

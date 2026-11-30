@@ -45,13 +45,6 @@ public class WeaponEnchantList {
 		return _instance;
 	}
 
-	/*private WeaponEnchantList() {
-		PerformanceTimer timer = new PerformanceTimer();
-		System.out.print("■ 무기인첸트 데이터 .......................... ");
-		weaponEnchantList();
-		System.out.println("■ 로딩 정상 완료 " + timer.get() + " ms");
-	}*/
-
 	public void weaponEnchantList() {
 		Connection con = null;
 		PreparedStatement pstm = null;

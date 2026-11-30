@@ -9,6 +9,7 @@ import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.npc.ai.AstarProvider;
+import l1j.server.server.utils.GameUtils;
 
 public final class SetMoving {
 
@@ -1720,24 +1721,9 @@ public final class SetMoving {
             ny += stepY;
         }
 
-        return headingFromStep(
+        return GameUtils.headingFromDelta(
                 nx - startX,
                 ny - startY);
-    }
-
-    private static int headingFromStep(
-            final int dx,
-            final int dy) {
-
-        if (dx == 0 && dy < 0) return 0;
-        if (dx > 0 && dy < 0) return 1;
-        if (dx > 0 && dy == 0) return 2;
-        if (dx > 0 && dy > 0) return 3;
-        if (dx == 0 && dy > 0) return 4;
-        if (dx < 0 && dy > 0) return 5;
-        if (dx < 0 && dy == 0) return 6;
-        if (dx < 0 && dy < 0) return 7;
-        return -1;
     }
 
     private static int segmentRemainingMs(

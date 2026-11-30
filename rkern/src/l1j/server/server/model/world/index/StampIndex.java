@@ -1,5 +1,8 @@
 package l1j.server.server.model.world.index;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+
 public enum StampIndex {
 	SIDX_DUNGEON_TIME_TRUNCATE(1),
 	SIDX_TOWN_DAILY_CLOSE(2),
@@ -12,6 +15,14 @@ public enum StampIndex {
 	
 	public int to_int(){
 		return _val;
+	}
+
+	public void ensureRow(Connection connection) throws SQLException {
+		try (var insert = connection.prepareStatement(
+				"INSERT INTO tb_index_stamp (idx) VALUES (?) ON DUPLICATE KEY UPDATE idx=idx")) {
+			insert.setInt(1, _val);
+			insert.executeUpdate();
+		}
 	}
 	
 	public boolean equals(StampIndex stamp){

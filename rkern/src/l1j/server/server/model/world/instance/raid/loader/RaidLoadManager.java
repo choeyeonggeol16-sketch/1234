@@ -184,7 +184,6 @@ public class RaidLoadManager {
 			sb.append("[Space reLoad Completed.]");			
 			break;
 		case 8:
-			//RaidBossSprLoader.reload();
 			sb.append("[Actions reLoad Completed.]");			
 			break;
 		case 9:
@@ -258,7 +257,6 @@ public class RaidLoadManager {
 		RaidSpawnLoader.getInstance();
 		RaidBossSkillLoader.getInstance();
 		RaidSpace.getInstance();
-		//RaidBossSprLoader.getInstance();
 	}
 	
 	/** 리로드 **/
@@ -270,7 +268,6 @@ public class RaidLoadManager {
 		RaidBossSkillLoader.reload();
 		RaidSpawnLoader.reload();
 		RaidSpace.reload();
-		//RaidBossSprLoader.reload();
 	}
 	
 	/** 자원을 해제한다. **/
@@ -281,7 +278,6 @@ public class RaidLoadManager {
 		RaidCompensatorLoader.release();
 		RaidBossSkillLoader.release();
 		RaidSpawnLoader.release();
-		//RaidBossSprLoader.release();
 	}
 	
 	/** mrs is server Raid System. **/

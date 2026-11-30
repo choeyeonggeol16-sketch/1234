@@ -57,7 +57,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 

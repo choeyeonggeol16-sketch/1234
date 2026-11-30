@@ -1312,7 +1312,7 @@ public final class Config {
 	public static int DRAGONKNIGHT_ADD_DAMAGEPC;
 	public static int BLACKWIZARD_ADD_DAMAGEPC;
 	public static int 전사_ADD_DAMAGEPC;
-	public static int LIMITLEVEL;
+	public static volatile int LIMITLEVEL;
 	public static int NEWDMG;
 	
 	public static int 기사활;

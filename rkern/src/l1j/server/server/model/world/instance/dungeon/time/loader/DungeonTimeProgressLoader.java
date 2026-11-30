@@ -62,12 +62,9 @@ public class DungeonTimeProgressLoader {
     }
 
     private static long resetIfDue(Connection con, Timestamp boundary) throws SQLException {
-        final int stamp = StampIndex.SIDX_DUNGEON_TIME_TRUNCATE.to_int();
-        try (PreparedStatement insert = con.prepareStatement(
-                "INSERT INTO tb_index_stamp (idx) VALUES (?) ON DUPLICATE KEY UPDATE idx=idx")) {
-            insert.setInt(1, stamp);
-            insert.executeUpdate();
-        }
+        final StampIndex index = StampIndex.SIDX_DUNGEON_TIME_TRUNCATE;
+        final int stamp = index.to_int();
+        index.ensureRow(con);
         try (PreparedStatement lock = con.prepareStatement("SELECT stamp FROM tb_index_stamp WHERE idx=? FOR UPDATE")) {
             lock.setInt(1, stamp);
             try (ResultSet rows = lock.executeQuery()) {

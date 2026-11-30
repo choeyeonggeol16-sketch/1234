@@ -10,6 +10,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.skill.L1BuffUtil;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -660,9 +661,7 @@ public final class SkillUseHelper {
 	}
 	
 	public static void cancelAbsoluteBarrier(L1PcInstance pc) {
-		if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
-			pc.removeSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
-		}
+		L1BuffUtil.cancelBarrier(pc);
 	}
 
 	public static void cancelMoebius(L1PcInstance pc) {

@@ -1,6 +1,5 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.world.instance.dungeon.minigame.L1Gambling;
 import l1j.server.server.datatables.NpcActionTable;
 import l1j.server.server.model.Instance.L1AuctionBoardInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -254,12 +253,6 @@ final class NpcTalkHandler {
             action.dispatch("", pc, obj, EMPTY_BYTES, 0);
 
             return;
-        }
-
-        if (npcId == 400064) {
-
-            new L1Gambling()
-                    .dealerTrade(pc);
         }
 
         /*

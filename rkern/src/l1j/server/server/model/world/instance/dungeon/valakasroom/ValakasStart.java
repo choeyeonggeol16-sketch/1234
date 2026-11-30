@@ -185,13 +185,10 @@ public class ValakasStart {
     void enter(L1PcInstance entrant) {
         if (pc != entrant) return;
         zone.enter(() -> {
-            boolean wasInValakas = entrant.isInValakas;
             try {
                 zone.start(this::runRaid, this::cleanup, 2000L);
-                entrant.isInValakas = true;
                 entrant.TeleportToLocation(32624, 33059, mapId(), 5, 169, true, false);
             } catch (RuntimeException failure) {
-                entrant.isInValakas = wasInValakas;
                 endRaid();
                 throw failure;
             }

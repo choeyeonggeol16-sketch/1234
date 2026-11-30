@@ -119,7 +119,6 @@ public class L1HealingPotion {
 	}
 
 	private static boolean loadXml(Int2ObjectMap<L1HealingPotion> dataMap) {
-		// PerformanceTimer timer = new PerformanceTimer();
 		// System.out.print("■ 물약회복량 데이터 .......................... ");
 		try {
 			JAXBContext context = JAXBContext.newInstance(L1HealingPotion.ItemEffectList.class);

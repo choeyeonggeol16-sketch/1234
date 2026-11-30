@@ -6,8 +6,6 @@ import java.sql.SQLException;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.world.instance.dungeon.minigame.L1Gambling;
-import l1j.server.server.model.world.instance.dungeon.minigame.L1Gambling3;
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
@@ -547,10 +545,6 @@ public final class CS_Craft {
 				}
 			}
 
-			if (handleGambling(pc, chatText)) {
-				return;
-			}
-
 			if (pc.is_combat_field()) {
 				return;
 			}
@@ -734,59 +728,6 @@ public final class CS_Craft {
 
 		UserCommands.getInstance().handleCommands(pc, tcmd);
 		return true;
-	}
-
-	private static boolean handleGambling(L1PcInstance pc, String chatText) {
-		if (pc.isGambling() && pc.getGamblingMoney() == 0) {
-			new L1Gambling().placeBet(pc, chatText);
-			return true;
-		}
-
-		if (pc.isGambling3() && pc.getGamblingMoney3() == 0) {
-			new L1Gambling3().placeBet(pc, chatText);
-			return true;
-		}
-
-		if (pc.isGambling()) {
-            // No gambling object is needed for an ordinary chat message.
-            final L1Gambling gam = new L1Gambling();
-			int type = -1;
-			if (chatText.startsWith("홀")) type = 1;
-			else if (chatText.startsWith("짝")) type = 2;
-			else if (chatText.startsWith("1")) type = 3;
-			else if (chatText.startsWith("2")) type = 4;
-			else if (chatText.startsWith("3")) type = 5;
-			else if (chatText.startsWith("4")) type = 6;
-			else if (chatText.startsWith("5")) type = 7;
-			else if (chatText.startsWith("6")) type = 8;
-
-			if (type != -1) {
-				gam.Gambling2(pc, chatText, type);
-				return true;
-			}
-		}
-
-		if (pc.isGambling3()) {
-			final L1Gambling3 gam3 = new L1Gambling3();
-			int type3 = -1;
-
-			if (chatText.startsWith("오크전사")) type3 = 1;
-			else if (chatText.startsWith("스파토이")) type3 = 2;
-			else if (chatText.startsWith("멧돼지")) type3 = 3;
-			else if (chatText.startsWith("슬라임")) type3 = 4;
-			else if (chatText.startsWith("해골")) type3 = 5;
-			else if (chatText.startsWith("늑대인간")) type3 = 6;
-			else if (chatText.startsWith("버그베어")) type3 = 7;
-			else if (chatText.startsWith("장로")) type3 = 8;
-			else if (chatText.startsWith("괴물눈")) type3 = 9;
-
-			if (type3 != -1) {
-				gam3.Gambling3(pc, chatText, type3);
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	private static void chatWorld(L1PcInstance pc, int chatType, String text) {

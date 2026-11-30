@@ -89,6 +89,7 @@ import l1j.server.server.model.character.experience.amplifier.ExpAmplifier;
 import l1j.server.server.model.character.itemreuse.SharedReuseDelaysOfItems;
 import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.character.scheduler.CInventoryExpiry;
+import l1j.server.server.model.character.skill.L1BuffUtil;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -386,17 +387,6 @@ public class L1PcInstance extends L1Character {
 		return _linMeff;
 	}
 
-	/** 레이드 Y_N **/
-	private boolean _raid = false;
-
-	public void setRaidGame(boolean flag) {
-		this._raid = flag;
-	}
-
-	public boolean getRaidGame() {
-		return _raid;
-	}
-
 	// 계정 정로 로드시 필요..
 	public Account getAccount() {
 		if (_netConnection == null){
@@ -568,7 +558,6 @@ public class L1PcInstance extends L1Character {
 	public boolean _is특정보스투 = false;
 	/** 화룡의 안식처 **/
 	public volatile boolean isInValakasBoss = false;
-	public boolean isInValakas = false;
 	private boolean _ghost = false;
 	private boolean _isReserveGhost = false;
 	private boolean _isShowTradeChat = true;
@@ -796,27 +785,6 @@ public class L1PcInstance extends L1Character {
 	private int _dessertId = 0;
 	private int _callClanId;
 	private int _callClanHeading;
-	private boolean isChangeItem5;
-	private boolean isChangeItem1;
-	private boolean isChangeItem2;
-	private boolean isChangeItem3;
-	private boolean isChangeItem4;
-	private boolean isChangeItem6;
-	private boolean isChangeItem7;
-	private boolean isChangeItem8;
-	private boolean isChangeItem9;
-	private boolean isChangeItem10;
-	private boolean isChangeItem11;
-	private boolean isChangeItem12;
-	private boolean isChangeItem13;
-	private boolean isChangeItem14;
-	private boolean isChangeItem15;
-	private boolean isChangeItem16;
-	private boolean isChangeItem17;
-	private boolean isChangeItem18;
-	private boolean isChangeItem19;
-	private boolean isChangeItem20;
-	private boolean isChangeItem;
 	private int _currentWeapon; // 로봇 관련
 	private final L1Karma _karma = new L1Karma();
 	private int characterReceiptRevision;
@@ -949,17 +917,6 @@ public class L1PcInstance extends L1Character {
 	public int[] PiersItemId = new int[19];
 	public int[] PiersEnchant = new int[19];
 
-	private boolean _isBosMon = false;
-	private boolean _isBosMon1 = false;
-	private boolean _isElrzabe = false;
-	private boolean _isSandWarm = false;
-	private boolean _is드레이크 = false;
-	private boolean _is제로스 = false;
-	private boolean _is발라카스 = false;
-	private boolean _is파푸리온 = false;
-	private boolean _is린드비오르 = false;
-	private boolean _is안타라스 = false;
-
 	private boolean _magicitem = false;
 	private int _magicitemid;
 
@@ -989,111 +946,6 @@ public class L1PcInstance extends L1Character {
 		_quest = new CQuestSystem(this);
 		_equipment = new CUserEquipment(this);
 		_pinkNameTime = new AtomicInteger(0);
-		isChangeItem5 = false;
-		isChangeItem1 = false;
-		isChangeItem2 = false;
-		isChangeItem3 = false;
-		isChangeItem4 = false;
-		isChangeItem6 = false;
-		isChangeItem7 = false;
-		isChangeItem8 = false;
-		isChangeItem9 = false;
-		isChangeItem10 = false;
-		isChangeItem11 = false;
-		isChangeItem12 = false;
-		isChangeItem13 = false;
-		isChangeItem14 = false;
-		isChangeItem15 = false;
-		isChangeItem16 = false;
-		isChangeItem17 = false;
-		isChangeItem18 = false;
-		isChangeItem19 = false;
-		isChangeItem20 = false;
-		isChangeItem = false;
-	}
-
-	public boolean getIsChangeItem5() {
-		return isChangeItem5;
-	}
-
-	public boolean getIsChangeItem1() {
-		return isChangeItem1;
-	}
-
-	public boolean getIsChangeItem2() {
-		return isChangeItem2;
-	}
-
-	public boolean getIsChangeItem3() {
-		return isChangeItem3;
-	}
-
-	public boolean getIsChangeItem4() {
-		return isChangeItem4;
-	}
-
-	public boolean getIsChangeItem6() {
-		return isChangeItem6;
-	}
-
-	public boolean getIsChangeItem7() {
-		return isChangeItem7;
-	}
-
-	public boolean getIsChangeItem8() {
-		return isChangeItem8;
-	}
-
-	public boolean getIsChangeItem9() {
-		return isChangeItem9;
-	}
-
-	public boolean getIsChangeItem10() {
-		return isChangeItem10;
-	}
-
-	public boolean getIsChangeItem11() {
-		return isChangeItem11;
-	}
-
-	public boolean getIsChangeItem12() {
-		return isChangeItem12;
-	}
-
-	public boolean getIsChangeItem13() {
-		return isChangeItem13;
-	}
-
-	public boolean getIsChangeItem14() {
-		return isChangeItem14;
-	}
-
-	public boolean getIsChangeItem15() {
-		return isChangeItem15;
-	}
-
-	public boolean getIsChangeItem16() {
-		return isChangeItem16;
-	}
-
-	public boolean getIsChangeItem17() {
-		return isChangeItem17;
-	}
-
-	public boolean getIsChangeItem18() {
-		return isChangeItem18;
-	}
-
-	public boolean getIsChangeItem19() {
-		return isChangeItem19;
-	}
-
-	public boolean getIsChangeItem20() {
-		return isChangeItem20;
-	}
-
-	public boolean getIsChangeItem() {
-		return isChangeItem;
 	}
 
 	public long get_lastPasswordChangeTime() {
@@ -1152,87 +1004,6 @@ public class L1PcInstance extends L1Character {
 
 	public boolean is특정보스투() {
 		return _is특정보스투;
-	}
-
-	public void setBosMon(boolean flag) {
-		_isBosMon = flag;
-	}
-
-	public boolean isBosMon() {
-		return _isBosMon;
-	}
-
-	public void setBosMon1(boolean flag) {
-		_isBosMon1 = flag;
-	}
-
-	public boolean isBosMon1() {
-		return _isBosMon1;
-	}
-
-	public void setElrzabe(boolean flag) {
-		_isElrzabe = flag;
-	}
-
-	public boolean isElrzabe() {
-		return _isElrzabe;
-	}
-
-	public void setSandWarm(boolean flag) {
-		_isSandWarm = flag;
-	}
-
-	public boolean isSandWarm() {
-		return _isSandWarm;
-	}
-
-	public void set드레이크(boolean flag) {
-		_is드레이크 = flag;
-	}
-
-	public boolean is드레이크() {
-		return _is드레이크;
-	}
-
-	public void set제로스(boolean flag) {
-		_is제로스 = flag;
-	}
-
-	public boolean is제로스() {
-		return _is제로스;
-	}
-
-
-	public void set발라카스(boolean flag) {
-		_is발라카스 = flag;
-	}
-
-	public boolean is발라카스() {
-		return _is발라카스;
-	}
-
-	public void set파푸리온(boolean flag) {
-		_is파푸리온 = flag;
-	}
-
-	public boolean is파푸리온() {
-		return _is파푸리온;
-	}
-
-	public void set린드비오르(boolean flag) {
-		_is린드비오르 = flag;
-	}
-
-	public boolean is린드비오르() {
-		return _is린드비오르;
-	}
-
-	public void set안타라스(boolean flag) {
-		_is안타라스 = flag;
-	}
-
-	public boolean is안타라스() {
-		return _is안타라스;
 	}
 
 	public long getNpcActionTime() {
@@ -2311,7 +2082,6 @@ public class L1PcInstance extends L1Character {
 		this.SurvivalGauge = SurvivalGauge;
 	}
 
-	public int[] DragonPortalLoc = new int[3];// 드래곤 포탈
 
 
 	public void sendPackets(CServerPacket sp, boolean clear) {
@@ -4723,9 +4493,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	}
 
 	public void cancelAbsoluteBarrier() { // 아브소르트바리아의 해제
-		if (hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
-			removeSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
-		}
+		L1BuffUtil.cancelBarrier(this);
 	}
 
 	public void cancelMoebius() {
@@ -5129,47 +4897,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public void setAccessoryHeal(int i) {
 		_accessoryHeal = i;
-	}
-
-	private boolean _isGambling = false;
-
-	public boolean isGambling() {
-		return _isGambling;
-	}
-
-	public void setGambling(boolean flag) {
-		_isGambling = flag;
-	}
-
-	private int _gamblingmoney = 0;
-
-	public int getGamblingMoney() {
-		return _gamblingmoney;
-	}
-
-	public void setGamblingMoney(int i) {
-		_gamblingmoney = i;
-	}
-
-	// 소막
-	private boolean _isGambling3 = false;
-
-	public boolean isGambling3() {
-		return _isGambling3;
-	}
-
-	public void setGambling3(boolean flag) {
-		_isGambling3 = flag;
-	}
-
-	private int _gamblingmoney3 = 0;
-
-	public int getGamblingMoney3() {
-		return _gamblingmoney3;
-	}
-
-	public void setGamblingMoney3(int i) {
-		_gamblingmoney3 = i;
 	}
 
 	private int monsterkill = 0;

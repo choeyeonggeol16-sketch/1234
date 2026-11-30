@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.GameServerSetting;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -59,12 +58,13 @@ public class CalcExp {
 	public static void AddExp(L1PcInstance pc, int exp) {
 		if (pc == null) return;
 		if (Config.STANDBY_SERVER) return;
-		if (pc.getLevel() > GameServerSetting.getInstance().get_maxLevel()) return;
+		final int maxLevel = Config.LIMITLEVEL;
+		if (pc.getLevel() > maxLevel) return;
 		if (pc.isDead()) return;
 		if (exp <= 0) return;
 
 		final int add_exp = exp;
-		final int max = ExpTable.getExpByLevel(GameServerSetting.getInstance().get_maxLevel() + 1);
+		final int max = ExpTable.getExpByLevel(maxLevel + 1);
         if ((long) max <= (long) pc.getExp() + add_exp) {
             pc.setExp(max - 1);
             pc.onChangeExp();

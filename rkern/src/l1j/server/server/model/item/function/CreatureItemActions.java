@@ -13,13 +13,13 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.skill.L1BuffUtil;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.character.skill.L1SkillId.ABSOLUTE_BARRIER;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
 /** Compatibility entry and shared legacy effect helpers. */
@@ -48,11 +48,9 @@ static boolean createNewItem2(L1PcInstance pc, int item_id, int count, int Encha
         return ItemCreationItems.createNewItem2(pc, item_id, count, EnchantLevel);
     }
 
-public static void cancelAbsoluteBarrier(L1PcInstance pc) {
-    if (pc.hasSkillEffect(ABSOLUTE_BARRIER)) {
-        pc.removeSkillEffect(ABSOLUTE_BARRIER);
+    public static void cancelAbsoluteBarrier(L1PcInstance pc) {
+        L1BuffUtil.cancelBarrier(pc);
     }
-}
 
 
 

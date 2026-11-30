@@ -22,6 +22,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_Trade;
 import l1j.server.server.model.network.core.sc.packet.SC_TradeAddItem;
 import l1j.server.server.model.network.core.sc.packet.SC_TradeStatus;
 import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.logd.CLogD;
 
 /** One active exchange owns both lists and both confirmation bits.
@@ -65,28 +66,7 @@ public final class CTrade {
     /** OFF rechecks pending item operations on both participants before opening trade.
      * Preserve the existing L1 change-ticket restrictions at every lifecycle boundary. */
     public static boolean HasPendingTradeBlocker(L1PcInstance pc) {
-
-        return l1j.server.server.model.shop.CEquipmentExchange.isOpen(pc) || pc.getIsChangeItem()
-                || pc.getIsChangeItem1()
-                || pc.getIsChangeItem2()
-                || pc.getIsChangeItem3()
-                || pc.getIsChangeItem4()
-                || pc.getIsChangeItem5()
-                || pc.getIsChangeItem6()
-                || pc.getIsChangeItem7()
-                || pc.getIsChangeItem8()
-                || pc.getIsChangeItem9()
-                || pc.getIsChangeItem10()
-                || pc.getIsChangeItem11()
-                || pc.getIsChangeItem12()
-                || pc.getIsChangeItem13()
-                || pc.getIsChangeItem14()
-                || pc.getIsChangeItem15()
-                || pc.getIsChangeItem16()
-                || pc.getIsChangeItem17()
-                || pc.getIsChangeItem18()
-                || pc.getIsChangeItem19()
-                || pc.getIsChangeItem20();
+        return CEquipmentExchange.isOpen(pc);
     }
 
     static boolean IsParticipantEligible(L1PcInstance pc) {

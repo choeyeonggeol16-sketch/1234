@@ -363,59 +363,6 @@ public class L1MonsterInstance extends L1NpcInstance {
 				}
 				
 				/** 1대라도 치면 해당 아이템드랍 **/
-				if (getNpcTemplate().get_npcId() == 707017 || getNpcTemplate().get_npcId() == 45617
-						|| getNpcTemplate().get_npcId() == 707022 || getNpcTemplate().get_npcId() == 707023
-						|| getNpcTemplate().get_npcId() == 707024 || getNpcTemplate().get_npcId() == 707025
-						|| getNpcTemplate().get_npcId() == 5134 || getNpcTemplate().get_npcId() == 5047) {
-					if (!player.isBosMon()) {
-						player.setBosMon(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 707026) { // 에이션트가디언
-					if (!player.isBosMon1()) {
-						player.setBosMon1(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 5136) { // 에르자베
-					if (!player.isElrzabe()) {
-						player.setElrzabe(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 5135) { // 샌드웜
-					if (!player.isSandWarm()) {
-						player.setSandWarm(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 45529) { // 드레이크
-					if (!player.is드레이크()) {
-						player.set드레이크(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 7000093) { // 제로스
-					if (!player.is제로스()) {
-						player.set제로스(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 45684) { // 발라카스
-					if (!player.is발라카스()) {
-						player.set발라카스(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 900040) { // 파푸리온
-					if (!player.is파푸리온()) {
-						player.set파푸리온(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 5100) { // 린드비오르
-					if (!player.is린드비오르()) {
-						player.set린드비오르(true);
-					}
-				}
-				if (getNpcTemplate().get_npcId() == 900013) { // 안타라스
-					if (!player.is안타라스()) {
-						player.set안타라스(true);
-					}
-				}
 				 int npcId = getNpcTemplate().get_npcId();
 			        int[] bossIds = TYUtil.GetIntTokenizeIntArray(Config.BossAreaDropBossIds);
 			        for (int i = 0; i < bossIds.length; i++) {

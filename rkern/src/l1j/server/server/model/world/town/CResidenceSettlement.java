@@ -226,11 +226,7 @@ public final class CResidenceSettlement implements CTimeListener {
 
     /** Lock and advance one scheduled boundary in the same transaction as the settlement. */
     private static boolean advanceStamp(Connection con, StampIndex index, LocalDate date) throws SQLException {
-        try (var insert = con.prepareStatement(
-                "INSERT INTO tb_index_stamp (idx) VALUES (?) ON DUPLICATE KEY UPDATE idx=idx")) {
-            insert.setInt(1, index.to_int());
-            insert.executeUpdate();
-        }
+        index.ensureRow(con);
         try (var update = con.prepareStatement(
                 "UPDATE tb_index_stamp SET stamp=? WHERE idx=? AND (stamp IS NULL OR stamp<?)")) {
             var boundary = date.atStartOfDay();

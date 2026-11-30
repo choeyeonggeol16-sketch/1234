@@ -396,9 +396,6 @@ public final class CCharacterTeleport {
             }
             pc.isInFantasy = false;
         }
-        if (pc.isInValakas && !isIndunMap(pc.getMap().getBaseMapId())) {
-            pc.isInValakas = false;
-        }
         if (pc.isInValakasBoss && pc.getMap().getBaseMapId() != 2600) {
             pc.isInValakasBoss = false;
         }

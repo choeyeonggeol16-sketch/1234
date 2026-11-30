@@ -18,6 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.Craft;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftInputItemSlotInfo;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftInputList;
@@ -70,10 +71,7 @@ public final class CS_CRAFT_MAKE_REQ {
                 eCraftMakeReqResultType.RP_ERROR_INVALID_INPUT.sendCachedMessage(pc);
                 return;
             }
-            if (l1j.server.server.model.shop.CEquipmentExchange.isOpen(pc) || pc.getIsChangeItem1() || pc.getIsChangeItem2() || pc.getIsChangeItem3() || pc.getIsChangeItem4() || pc.getIsChangeItem5()
-                    || pc.getIsChangeItem6() || pc.getIsChangeItem7() || pc.getIsChangeItem8() || pc.getIsChangeItem9() || pc.getIsChangeItem10()
-                    || pc.getIsChangeItem11() || pc.getIsChangeItem12() || pc.getIsChangeItem13() || pc.getIsChangeItem14() || pc.getIsChangeItem15()
-                    || pc.getIsChangeItem16() || pc.getIsChangeItem17() || pc.getIsChangeItem18() || pc.getIsChangeItem19() || pc.getIsChangeItem20()) {
+            if (CEquipmentExchange.isOpen(pc)) {
                 SC_ChatPacket.sendDirect(pc, pc, "현재 상태에서는 제작할 수 없는 상태입니다.");
                 return;
             }

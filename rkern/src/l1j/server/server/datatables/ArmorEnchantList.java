@@ -49,13 +49,6 @@ public class ArmorEnchantList {
 		return _instance;
 	}
 
-/*	private ArmorEnchantList() {
-		PerformanceTimer timer = new PerformanceTimer();
-		System.out.print("■ 방어인첸트 데이터 .......................... ");		
-		armorEnchantList();
-		System.out.println("■ 로딩 정상 완료 " + timer.get() + " ms");			
-	}*/
-
 	public void armorEnchantList() {
 		Connection con = null;
 		PreparedStatement pstm = null;

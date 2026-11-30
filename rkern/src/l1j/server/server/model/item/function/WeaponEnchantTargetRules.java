@@ -4,7 +4,6 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 /** Weapon enchant pipeline: original Phase 10 branch, with unchanged decision order. */
@@ -18,14 +17,6 @@ final class WeaponEnchantTargetRules {
         L1ItemInstance targetItem = use.targetItem();
         int itemId = use.itemId();
         // BEGIN_ORIGINAL_WEAPONENCHANTTARGETRULES
-                            if (pc.getIsChangeItem5() == true ||pc.getIsChangeItem1() == true|| pc.getIsChangeItem2() == true|| pc.getIsChangeItem3() == true|| pc.getIsChangeItem4() == true ||
-                                    pc.getIsChangeItem6() == true ||pc.getIsChangeItem7() == true|| pc.getIsChangeItem8() == true|| pc.getIsChangeItem9() == true|| pc.getIsChangeItem10() == true ||
-                                    pc.getIsChangeItem11() == true|| pc.getIsChangeItem12() == true|| pc.getIsChangeItem13() == true|| pc.getIsChangeItem14() == true|| pc.getIsChangeItem15() == true ||
-                                    pc.getIsChangeItem16() == true|| pc.getIsChangeItem17() == true|| pc.getIsChangeItem18() == true|| pc.getIsChangeItem19() == true|| pc.getIsChangeItem20() == true
-                                    ) {
-                                SC_ChatPacket.sendDirect(pc, pc, "\\f3아이템변경 취소로 인해 리스후에 행동이 가능합니다.");
-                                return ItemActionResult.STOP;
-                            }
                             if (targetItem == null || targetItem.isEquipped()) {
                                 SC_ServerMessage.send(pc, 4302);
                                 return ItemActionResult.STOP;

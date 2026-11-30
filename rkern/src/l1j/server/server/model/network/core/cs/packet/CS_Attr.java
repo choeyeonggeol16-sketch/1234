@@ -4,13 +4,11 @@ import l1j.server.server.model.character.transform.TransformType;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.Collection;
 import java.util.List;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
 import l1j.server.server.datatables.CFriendsDb;
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -46,7 +44,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_Resurrection;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_Trade;
 import l1j.server.server.model.npc.spawn.boss.BossTeleportInvites;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
@@ -54,7 +51,6 @@ import l1j.server.server.model.world.siege.WarFactory;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
-import l1j.server.server.templates.L1Npc;
 public final class CS_Attr {
 
 	public static final int MSGCODE_622_BOSS 				= 1;
@@ -337,15 +333,6 @@ public final class CS_Attr {
             CTrade trade = pc.GetTrade();
             if (trade != null) {
                 trade.Request(pc, msgIdx, c);
-            } else if (msgIdx == 0 && c == 1) {
-                // Preserve the legacy NPC-only dialog, not a stale player reply.
-                int npcId = 0;
-                if (pc.getMapId() == 4 && pc.getY() == 32851) {
-                    if (pc.getX() == 33507) npcId = 400064;
-                    else if (pc.getX() == 33515) npcId = 300027;
-                }
-                L1Npc npc = npcId == 0 ? null : CObjectDB.GetNPC(npcId);
-                if (npc != null) SC_Trade.send(pc, npc.get_name());
             }
             break;
         }
@@ -424,9 +411,7 @@ public final class CS_Attr {
 					buddyTable.EstablishFriendship(target2.getId(), pc.getId(), name2);
 					SC_SystemMessage.send(target2, pc.getName() + "님이 친구 등록 되었습니다.");
 					SC_SystemMessage.send(pc, target2.getName() + "님에게 친구 등록이 되었습니다.");
-				} else if (pc.getRaidGame()) {
-					pc.setRaidGame(false);
-				} 
+				}
 			}
 			break;
 		case 630:
@@ -527,27 +512,7 @@ public final class CS_Attr {
 		case 2923:
 			if (c == 0) {
 				SC_ChatPacket.sendDirect(pc, pc, "드래곤 포탈 입장이 취소되었습니다.");
-			} else if (c == 1) {
-				if (pc.DragonPortalLoc[0] != 0) {
-					Collection<L1PcInstance> templist = CWorld.getInstance().getAllPlayers();
-					L1PcInstance[] list = templist.toArray(new L1PcInstance[templist.size()]);
-					int count = 0;
-					for (L1PcInstance player : list) {
-						if (player == null) continue;
-						if (player.getMapId() == pc.DragonPortalLoc[2]) {
-							count += 1;
-						}
-					}
-					if (count >= 32) {
-						SC_ServerMessage.send(pc, 1536);
-						return;
-					}
-					pc.TeleportToLocation(pc.DragonPortalLoc[0], pc.DragonPortalLoc[1], pc.DragonPortalLoc[2], 5, 169, true, false);
-				}
 			}
-			pc.DragonPortalLoc[0] = 0;
-			pc.DragonPortalLoc[1] = 0;
-			pc.DragonPortalLoc[2] = 0;
 			break;
 		case 479:
 			if (c == MSGCODE_YES) {

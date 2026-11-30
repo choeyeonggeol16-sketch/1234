@@ -3,6 +3,7 @@ package l1j.server.server.model.ai.core;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.utils.GameUtils;
 
 public final class PathFinder {
 
@@ -204,7 +205,7 @@ public final class PathFinder {
         int write = 1;
         bodyRouteQueue[0] = root;
 
-        final int favored = headingFromDelta(
+        final int favored = GameUtils.headingFromDelta(
                 Integer.compare(goalX, actor.getX()),
                 Integer.compare(goalY, actor.getY()));
         final int preferred = favored < 0 ? 0 : favored;
@@ -254,7 +255,7 @@ public final class PathFinder {
                     if (ox >= -1 && ox <= 1
                             && oy >= -1 && oy <= 1
                             && (ox | oy) != 0) {
-                        final int ringHeading = headingFromDelta(ox, oy);
+                        final int ringHeading = GameUtils.headingFromDelta(ox, oy);
                         if (ringHeading >= 0) {
                             remainingRingMask &= ~(1 << ringHeading);
                             if (remainingRingMask == 0) {
@@ -830,7 +831,7 @@ public final class PathFinder {
     }
 
     public int calcheading(int myX, int myY, int targetX, int targetY) {
-        return headingFromDelta(
+        return GameUtils.headingFromDelta(
                 Integer.compare(targetX, myX),
                 Integer.compare(targetY, myY));
     }
@@ -1179,22 +1180,7 @@ public final class PathFinder {
             return sx > 0 ? 2 : 6;
         }
 
-        return headingFromDelta(sx, sy);
-    }
-
-    private static int headingFromDelta(
-            final int dx,
-            final int dy) {
-
-        if (dx == 0 && dy < 0) return 0;
-        if (dx > 0 && dy < 0) return 1;
-        if (dx > 0 && dy == 0) return 2;
-        if (dx > 0 && dy > 0) return 3;
-        if (dx == 0 && dy > 0) return 4;
-        if (dx < 0 && dy > 0) return 5;
-        if (dx < 0 && dy == 0) return 6;
-        if (dx < 0 && dy < 0) return 7;
-        return -1;
+        return GameUtils.headingFromDelta(sx, sy);
     }
 
     private static String traceModeName(final int mode) {

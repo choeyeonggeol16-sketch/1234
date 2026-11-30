@@ -2,7 +2,6 @@ package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.withdrawPet;
 import static l1j.server.server.model.item.function.PotionEffects.useFruit;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 

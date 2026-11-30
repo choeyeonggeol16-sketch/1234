@@ -6,7 +6,6 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
-import l1j.server.server.GameServerSetting;
 import l1j.server.server.auth.captcha.Captcha;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.ExpTable;
@@ -267,14 +266,15 @@ public final class ExpGainCalculator {
             add_exp = clampToNextLevel(pc, add_exp);
 
             // 레벨 제한
-            if (level >= Config.LIMITLEVEL && !pc.isGm()) {
+            final int maxLevel = Config.LIMITLEVEL;
+            if (level >= maxLevel && !pc.isGm()) {
                 SC_SystemMessage.send(pc, "레벨제한으로 더이상 경험치 획득이 불가능합니다");
                 return 0;
             }
 
             // max level cap
-            if (level >= GameServerSetting.getInstance().get_maxLevel()) {
-                int maxexp = ExpTable.getExpByLevel(GameServerSetting.getInstance().get_maxLevel() + 1);
+            if (level >= maxLevel) {
+                int maxexp = ExpTable.getExpByLevel(maxLevel + 1);
                 if ((long) pc.getExp() + (long) add_exp >= (long) maxexp) return 0;
             }
 

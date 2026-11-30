@@ -8,7 +8,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.GameServerSetting;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.companion.CompanionSettings;
@@ -36,11 +35,12 @@ record FishingExperienceReward(int level, int before, int credit, List<Runnable>
             final int level = pc.getLevel();
             final int before = pc.getExp();
             final int configured = rod.directExp();
+            final int maxLevel = Config.LIMITLEVEL;
             final var effects = new ArrayList<Runnable>(3);
             final int calculated;
             if (growth) {
-                if (configured > 0 && (level < Config.LIMITLEVEL
-                        || before < ExpTable.getExpByLevel(Config.LIMITLEVEL + 1))) {
+                if (configured > 0 && (level < maxLevel
+                        || before < ExpTable.getExpByLevel(maxLevel + 1))) {
                     calculated = ExpGainCalculator.calcAddExpWithEffects(pc, configured, effects::add);
                     if (calculated > 0) {
                         final var companion = pc.get_companion();
@@ -53,11 +53,11 @@ record FishingExperienceReward(int level, int before, int credit, List<Runnable>
                 } else calculated = 0;
                 if (drop > 0 && getExperience(kind, Math.max(level, 2)) != null) {
                     if (Config.STANDBY_SERVER) effects.add(() -> standbyNotice(pc));
-                    else if (level >= Config.LIMITLEVEL)
+                    else if (level >= maxLevel)
                         effects.add(() -> SC_SystemMessage.send(pc, "더 이상 경험치를 획득 할 수 없습니다."));
                 }
             } else {
-                calculated = prepareAncient(pc, kind, before, Math.max(level, 2), effects);
+                calculated = prepareAncient(pc, kind, before, Math.max(level, 2), maxLevel, effects);
             }
             final int credit = (int) Math.max(0, Math.min((long) calculated, (long) ExpTable.MAX_EXP - before));
             if (credit == 0 && effects.isEmpty()) return NONE;
@@ -71,7 +71,7 @@ record FishingExperienceReward(int level, int before, int credit, List<Runnable>
         }
     }
 
-    private static int prepareAncient(L1PcInstance pc, byte kind, int before, int level, List<Runnable> effects) {
+    private static int prepareAncient(L1PcInstance pc, byte kind, int before, int level, int maxLevel, List<Runnable> effects) {
         final var data = getExperience(kind, level);
         if (data == null) return 0;
         if (Config.STANDBY_SERVER) {
@@ -94,7 +94,6 @@ record FishingExperienceReward(int level, int before, int credit, List<Runnable>
 
         if (pc.PC방_버프) exp *= 1.1D;
         exp = Math.max(1D, exp * data.multiplier());
-        final int maxLevel = GameServerSetting.getInstance().get_maxLevel();
         if (pc.getLevel() >= maxLevel && before + exp >= ExpTable.getExpByLevel(maxLevel + 1)) return 0;
         return (int) Math.min(exp, (long) ExpTable.getExpByLevel(level + 1) - before);
     }
