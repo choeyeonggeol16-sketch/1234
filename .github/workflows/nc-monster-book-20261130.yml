@@ -103,10 +103,20 @@ jobs:
           subprocess.run(["java","-ea","--enable-preview","-cp",cp,"MonsterBookFailureAudit",
               "jdbc:mysql://127.0.0.1:3306/rkern_mbook_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"],check=True,timeout=120)
           # Schema-only extraction: never import existing characters or account data.
-          tables = re.findall(rb"(?ims)^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`[^\r\n`]+`\s*\(.*?\)\s*ENGINE\s*=\s*[^;]+;", schema)
+          # Respect quoted COMMENT/default values and embedded semicolons.
+          # Never copy INSERT statements or execute mysql client metacommands.
+          create = re.compile(rb"(?im)^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`[^\r\n`]+`\s*\(")
+          tokens = re.compile(rb"""'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*"|`(?:``|[^`])*`|/\*[\s\S]*?\*/|--[ \t][^\r\n]*|#[^\r\n]*|;""")
+          tables = []
+          for match in create.finditer(schema):
+              terminator = next((token for token in tokens.finditer(schema, match.end()) if token.group() == b";"), None)
+              assert terminator is not None, match.group()
+              statement = schema[match.start():terminator.end()]
+              assert not create.search(statement, len(match.group())), "CREATE TABLE boundary mismatch"
+              tables.append(statement)
           assert len(tables) > 80, len(tables)
           ddl = b"CREATE DATABASE rkern_mbook_live DEFAULT CHARACTER SET utf8mb4;\nUSE rkern_mbook_live;\nSET FOREIGN_KEY_CHECKS=0;\nSET sql_mode='';\n" + b"\n".join(tables)
-          subprocess.run(["docker","exec","-i",os.environ["MYSQL_CONTAINER"],"mysql","-uroot","-prkern_fixture","--default-character-set=utf8mb4"],input=ddl,check=True,timeout=120)
+          subprocess.run(["docker","exec","-i",os.environ["MYSQL_CONTAINER"],"mysql","--binary-mode=1","-uroot","-prkern_fixture","--default-character-set=utf8mb4"],input=ddl,check=True,timeout=120)
           print("PASS schema-only Net.sql import",len(tables),"tables",flush=True)
           runtime = work / "live-fixture"
           runtime.mkdir(exist_ok=True)
