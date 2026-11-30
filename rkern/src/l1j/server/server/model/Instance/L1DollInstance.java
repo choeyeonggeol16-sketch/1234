@@ -281,14 +281,21 @@ public final class L1DollInstance extends L1Object implements CIOThreadCallback.
             return 180L + (getId() & 31);
         }
         final int dir = finder.calcheading(oldX, oldY, nx, ny);
-        synchronized (this) {
+        if (!activation.beginProjectionUpdate()) return 300L;
+        try {
             if (!isActive() || getMap() != map || getX() != oldX || getY() != oldY) return 300L;
             setHeading(dir);
-            if (!CWorld.getInstance().moveVisibleObject(this, nx, ny, map)) {
+            final CWorld world = CWorld.getInstance();
+            if (!world.moveVisibleObject(this, nx, ny, map)) {
                 clearGoal();
                 return 180L + (getId() & 31);
             }
-            CSharedBroadcast.sendMove(this, getId(), oldX, oldY, dir);
+            // CWorld has released its structural locks. Retirement may
+            // suppress this send, but cannot remove the projection mid-send.
+            if (isActive() && isPublishedIn(map) && world.findObject(getId()) == this)
+                CSharedBroadcast.sendMove(this, getId(), oldX, oldY, dir);
+        } finally {
+            finishProjectionUpdate();
         }
         final CSpriteTiming timing = CSpriteTimingTable.getInstance().get(npcTemplate.get_gfxid());
         return Math.max(100L, (long) timing.getDollWalkInterval(moveSpeed, braveSpeed));
@@ -303,27 +310,38 @@ public final class L1DollInstance extends L1Object implements CIOThreadCallback.
 
     /** Same wire identity, new spatial position; called on the PC owner. */
     public boolean relocate(int x, int y, L1Map destination, int direction) {
-        if (destination == null || !destination.isInMap(x, y)) return false;
-        final CWorld world = CWorld.getInstance();
-        final var viewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+        if (destination == null || !destination.isInMap(x, y)
+                || !activation.beginProjectionUpdate()) return false;
         try {
-            synchronized (this) {
+            if (!isActive()) return false;
+            final CWorld world = CWorld.getInstance();
+            final var viewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+            try {
                 if (!isActive()) return false;
                 clearGoal();
                 if (!world.relocateVisibleObject(this, x, y, destination)) return false;
                 setHeading(direction);
-            }
-            for (L1PcInstance viewer : viewers) viewer.outOfSight(this);
-            master.reconcileSight(this);
-            final var newViewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
-            try {
-                for (L1PcInstance viewer : newViewers) viewer.reconcileSight(this);
+                // Always retire the old sight after a successful relocation,
+                // even if a concurrent despawn has requested removal.
+                for (L1PcInstance viewer : viewers) viewer.outOfSight(this);
+                if (!isActive() || !isPublishedIn(destination)
+                        || world.findObject(getId()) != this) return true;
+                master.reconcileSight(this);
+                final var newViewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+                try {
+                    for (L1PcInstance viewer : newViewers) {
+                        if (!isActive()) break;
+                        viewer.reconcileSight(this);
+                    }
+                } finally {
+                    world.releaseVisiblePlayerFast(newViewers);
+                }
+                return true;
             } finally {
-                world.releaseVisiblePlayerFast(newViewers);
+                world.releaseVisiblePlayerFast(viewers);
             }
-            return true;
         } finally {
-            world.releaseVisiblePlayerFast(viewers);
+            finishProjectionUpdate();
         }
     }
 
@@ -401,13 +419,21 @@ public final class L1DollInstance extends L1Object implements CIOThreadCallback.
 		CDollHandler.despawn(this);
 	}
 
+    // Only the lifecycle cleanup owner or the final publisher can
+    // claim physical removal. Logical stat cleanup remains synchronous.
     void removeWorldProjection() {
+        if (activation.claimProjectionRemoval()) removeWorldProjectionNow();
+    }
+
+    private void finishProjectionUpdate() {
+        if (activation.finishProjectionUpdate()) removeWorldProjectionNow();
+    }
+
+    private void removeWorldProjectionNow() {
         final CWorld world = CWorld.getInstance();
         final var viewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
         try {
-            synchronized (this) {
-                world.leaveAndRemoveObject(this);
-            }
+            world.leaveAndRemoveObject(this);
             for (L1PcInstance viewer : viewers) viewer.outOfSight(this);
             master.outOfSight(this);
         } finally {
