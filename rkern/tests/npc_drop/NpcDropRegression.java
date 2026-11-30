@@ -128,7 +128,21 @@ public final class NpcDropRegression {
         check(d.GetItemDropCount()==2&&d.GetItemDrop(0).dropMin()==v&&d.GetItemDrop(1).dropMin()==v
             &&d.GetAdenaDrop().dropMin()==v,"mixed/incomplete definition");
     }
-    public static void main(String[] args)throws Exception {
+    public static void main(String[] args) {
+        try {
+            run();
+            // This is an isolated JVM, not GameServer startup/shutdown. Some
+            // existing world/skill classes start non-daemon workers; report them
+            // and terminate only after every regression assertion completed.
+            System.out.println("Fixture non-daemon threads: "+Thread.getAllStackTraces().keySet().stream()
+                .filter(t->t.isAlive()&&!t.isDaemon()&&t!=Thread.currentThread()).map(Thread::getName).sorted().toList());
+            System.exit(0);
+        } catch(Throwable failure) {
+            failure.printStackTrace();
+            System.exit(1);
+        }
+    }
+    static void run()throws Exception {
         System.setProperty("l1j.jdbc.trace","false");
         data=generation(3,0);
         field(DatabaseFactory.class,"DATABASE_POOL").set(null,new FakePool());
@@ -158,6 +172,11 @@ public final class NpcDropRegression {
         ItemDropStruct[] array={new ItemDropStruct(A,4,4,1000000)};
         DropDefinition immutable=new DropDefinition(array,null);array[0]=new ItemDropStruct(B,1,1,0);
         check(immutable.GetItemDrop(0).itemClassId()==A,"defensive array copy");
+        ItemDropStruct[] display=new ItemDropStruct[32];
+        for(int i=0;i<display.length;i++)display[i]=new ItemDropStruct(A+i,1,1,1000000);
+        DropDefinition large=new DropDefinition(display,null);
+        check(large.GetDisplayItemCount()==15&&large.GetItemDropCount()==32,"display truncation must not truncate actual drops");
+        for(int i=0;i<15;i++)check(large.GetDisplayItemClassId(i)==A+31-i,"display ordering");
         for(int failure=1;failure<=3;failure++){
             data=generation(9,failure);
             boolean rejected=false;try{CObjectDB.ReloadNPCDropData();}catch(IllegalStateException e){rejected=true;}
@@ -192,6 +211,17 @@ public final class NpcDropRegression {
         check(!death(ordinary,stale)&&inv.getItems().isEmpty(),"stale death rejected");
         check(death(ordinary,current)&&ordinary.is_storeDroped()&&amount(inv,A)==6&&amount(inv,B)==0&&amount(inv,ADENA)==9,"death reward exactly once");
         for(int i=0;i<100;i++)check(death(ordinary,current)&&amount(inv,A)==6&&amount(inv,ADENA)==9,"duplicate death retry");
+        // Submit competing first attempts for the same death job, not just retries.
+        Mob racing=new Mob(original);prepare(racing,false);Object racingJob=dying(racing,106);
+        var concurrent=Executors.newFixedThreadPool(8);
+        try {
+            CountDownLatch go=new CountDownLatch(1);
+            var calls=new ArrayList<Future<?>>();
+            for(int i=0;i<8;i++)calls.add(concurrent.submit(()->{go.await();for(int n=0;n<100;n++)check(death(racing,racingJob),"racing death attempt");return null;}));
+            go.countDown();for(var call:calls)call.get(20,TimeUnit.SECONDS);
+            check(amount(racing.getInventory(),A)==6&&amount(racing.getInventory(),ADENA)==9,"concurrent death generates exactly once");
+        }finally{concurrent.shutdownNow();}
+        racing.getInventory().clearItems();
         check(world.objectCount()==base+2,"two live reward objects");inv.clearItems();check(world.objectCount()==base,"cleanup");
         Mob live=new Mob(potion);check(prepare(live,false)&&live.is_storeDroped()&&amount(live.getInventory(),HEAL)==1,"potion generated alive");
         check(prepare(live,false)&&amount(live.getInventory(),HEAL)==1,"potion no duplicate");
@@ -217,11 +247,12 @@ public final class NpcDropRegression {
 
         Mob direct=new Mob(original);CInventory target=direct.getInventory();
         DropDefinition definition=new DropDefinition(new ItemDropStruct[]{
-            new ItemDropStruct(A,2,2,1000000),new ItemDropStruct(B,1,1,0),
-            new ItemDropStruct(UNKNOWN,1,1,1000000)},new ItemDropStruct(ADENA,2,2,1000000));
+            new ItemDropStruct(A,2,2,1000000),new ItemDropStruct(B,1,1,0)},new ItemDropStruct(ADENA,2,2,1000000));
         Config.RATE_DROP_ADENA=2;
         for(int i=0;i<1000;i++)direct.DropItemToInventory(target,definition);
         check(amount(target,A)==4000&&amount(target,B)==0&&target.getItems().size()==1&&world.objectCount()==base+1,"1000 merges and no detached objects");
+        direct.DropItemToInventory(target,new DropDefinition(new ItemDropStruct[]{new ItemDropStruct(UNKNOWN,1,1,1000000)},null));
+        check(world.objectCount()==base+1&&amount(target,UNKNOWN)==0,"unknown item does not create object");
         direct.DropItemAdenaToInventory(target,definition);check(amount(target,ADENA)==12,"adena multiplier");
         Config.RATE_DROP_ITEMS=0;direct.DropItemToInventory(target,definition);direct.DropItemAdenaToInventory(target,definition);
         check(amount(target,A)==4000&&amount(target,ADENA)==12,"zero item rate");
