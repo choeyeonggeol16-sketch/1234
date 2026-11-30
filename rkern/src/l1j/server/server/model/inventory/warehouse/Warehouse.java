@@ -100,16 +100,17 @@ public abstract class Warehouse extends L1Object {
     }
 
     // Existing warehouse monitor protects the cold admission, never JDBC.
-    // 1 = already loaded, 0 = another request owns it, -1 = stale, 2 = admitted.
-    final int beginLazyLoad(long lease, long ticket) {
-        // Do not wait for an already publishing warehouse on a repeated click.
-        if (pendingLoad != 0L) return 0;
+    // -1 = ready, 0 = stale, positive = the actual in-flight ticket.
+    // Equality with the candidate means this caller admitted the single SELECT.
+    final long beginLazyLoad(long lease, long ticket) {
+        final long pending = pendingLoad;
+        if (pending != 0L && isLazyLoadCurrent(lease, pending)) return pending;
         synchronized (this) {
-            if (retired || lease <= 0L || cacheSessionLease != lease || ticket <= 0L) return -1;
-            if (pendingLoad != 0L) return 0;
-            if (itemsLoaded) return 1;
+            if (retired || lease <= 0L || cacheSessionLease != lease || ticket <= 0L) return 0L;
+            if (pendingLoad != 0L) return pendingLoad;
+            if (itemsLoaded) return -1L;
             pendingLoad = ticket;
-            return 2;
+            return ticket;
         }
     }
 

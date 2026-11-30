@@ -28,7 +28,7 @@ public final class SC_RetrieveList {
         if (generation == 0 || !canView(pc)) return;
         PrivateWarehouse wh = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
         if (wh == null) return;
-        if (!wh.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, wh, () -> {
+        if (!wh.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, wh, generation, () -> {
             if (client.IsPendingWarehouseView(pc, objId, 3, generation)) sendPrivate(pc, objId, suppliedPassword);
         })) return;
         sendItems(client, pc, objId, wh.GetItemsSnapshot(), 3, suppliedPassword, generation);
@@ -41,7 +41,7 @@ public final class SC_RetrieveList {
         if (generation == 0 || !canView(pc)) return false;
         ElfWarehouse wh = WarehouseManager.getInstance().getElfWarehouse(pc.getAccountName());
         if (wh == null) return true;
-        if (!wh.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, wh, () -> {
+        if (!wh.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, wh, generation, () -> {
             if (client.IsPendingWarehouseView(pc, objId, 9, generation) && sendElf(pc, objId))
                 SC_NPCTalkReturn.send(pc, objId, "noitemret", (String[]) null);
         })) return false;
@@ -55,7 +55,7 @@ public final class SC_RetrieveList {
         if (generation == 0 || !canView(pc)) return false;
         L1DwarfForPackageInventory wh = pc.getDwarfForPackageInventory();
         if (wh == null) return true;
-        if (!wh.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, wh, () -> {
+        if (!wh.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, wh, generation, () -> {
             if (client.IsPendingWarehouseView(pc, objId, 10, generation) && sendPackage(pc, objId))
                 SC_NPCTalkReturn.send(pc, objId, "noitemret", (String[]) null);
         })) return false;

@@ -138,7 +138,7 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
         SupplementaryService whouse = WarehouseManager.getInstance().getSupplementaryService(pc.getAccountName());
-        if (!whouse.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, whouse, () -> {
+        if (!whouse.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, whouse, generation, () -> {
             if (client.IsPendingWarehouseView(pc, npc_object_id, 20, generation))
                 send_user_supplementary_service(pc, npc_object_id, adenShop);
         })) return;
@@ -173,7 +173,7 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
         PrivateWarehouse whouse = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
-        if (!whouse.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, whouse, () -> {
+        if (!whouse.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, whouse, generation, () -> {
             if (client.IsPendingWarehouseView(pc, npc_object_id, 3, generation))
                 send_user_warehouse_items(pc, npc_object_id);
         })) return;

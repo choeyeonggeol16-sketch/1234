@@ -2978,10 +2978,38 @@ public final class CUserSocket extends CSocket {
     private int warehouseViewPassword;
     private int warehouseViewSession;
     private int[] warehouseViewItemIds;
+    // One cold-only continuation for the current dialogue. Cancellation can
+    // run under a CIO shard monitor, so it must not acquire the session monitor.
+    private record WarehouseLoad(long ticket, Runnable resume) {}
+    private volatile WarehouseLoad warehouseLoad;
+    private static final AtomicReferenceFieldUpdater<CUserSocket, WarehouseLoad> WAREHOUSE_LOAD =
+            AtomicReferenceFieldUpdater.newUpdater(CUserSocket.class, WarehouseLoad.class, "warehouseLoad");
     private ClanWarehouse pledgeWarehouseView;
     private long pledgeWarehouseLease;
 
     public synchronized int WarehouseViewGeneration() { return warehouseViewGeneration; }
+
+    public synchronized void DeferWarehouseLoad(long ticket, int generation, Runnable resume) {
+        if (ticket <= 0L || generation == 0 || generation != warehouseViewGeneration || resume == null) return;
+        final WarehouseLoad pending = warehouseLoad;
+        if (pending != null && pending.ticket() == ticket) return;
+        warehouseLoad = new WarehouseLoad(ticket, resume);
+    }
+
+    public Runnable TakeWarehouseLoad(long ticket) {
+        if (ticket <= 0L) return null;
+        for (;;) {
+            final WarehouseLoad pending = warehouseLoad;
+            if (pending == null || pending.ticket() != ticket) return null;
+            if (WAREHOUSE_LOAD.compareAndSet(this, pending, null)) return pending.resume();
+        }
+    }
+
+    // A valid deposit selection supersedes any deferred list or deposit.
+    public synchronized void ConsumePendingWarehouseDeposit() {
+        if (warehouseLoad != null || warehouseViewKind == -2 || warehouseViewKind == -8)
+            ClearWarehouseView();
+    }
 
     public synchronized void ClearWarehouseView() {
         final ClanWarehouse vault = pledgeWarehouseView;
@@ -2995,6 +3023,7 @@ public final class CUserSocket extends CSocket {
         warehouseViewPassword = 0;
         warehouseViewSession = 0;
         warehouseViewItemIds = null;
+        warehouseLoad = null;
         if (vault != null) vault.ReleaseWarehouseUser(this, lease);
     }
 
@@ -3062,6 +3091,8 @@ public final class CUserSocket extends CSocket {
             int suppliedPassword, int expectedClanId) {
         if (!IsWarehouseViewTarget(pc, objectId, kind)) return false;
         return switch (kind) {
+            case 2 -> true;
+            case 8 -> pc.getLevel() >= 5 && pc.isElf();
             case 3 -> pc.getLevel() >= 5
                     && (getAccount().getGamePassword() == 0
                         || getAccount().getGamePassword() == suppliedPassword);
@@ -3084,7 +3115,7 @@ public final class CUserSocket extends CSocket {
         ClearWarehouseView();
         if (!CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return 0;
         warehouseViewObjectId = objectId;
-        warehouseViewKind = -kind; // pending list; never grants item access
+        warehouseViewKind = -kind; // pending list or cold deposit; never grants withdrawal access
         if (kind == 20) warehouseNpcTarget = 0L;
         return warehouseViewGeneration;
     }

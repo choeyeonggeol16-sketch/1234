@@ -66,15 +66,22 @@ public final class CWareHouseRequest {
             default -> null;
         };
         if (warehouse == null) return;
+        final boolean deposit = CWareHouseDeposit.IsDeposit(kind);
+        int pendingDeposit = 0;
         if (!clan && !warehouse.ItemsLoaded(pc.getWarehouseCacheLease())) {
-            // The L1 deposit client can send selection without asking for a list.
-            // Keep the cold request's exact payload and reject a stale dialogue.
-            final int generation = client.WarehouseViewGeneration();
+            // A local deposit selection has no server list. Bind its own
+            // pending view so a zero-count cancel or a new dialogue invalidates it.
+            final int generation = deposit
+                    ? client.BeginWarehouseView(pc, objectId, kind, 0, 0)
+                    : client.WarehouseViewGeneration();
+            if (generation == 0) return;
             final byte[] saved = rest == null ? null : rest.clone();
-            if (!WarehouseManager.RequestLoadItems(pc, warehouse, () -> {
-                if (client.WarehouseViewGeneration() == generation)
+            if (!WarehouseManager.RequestLoadItems(pc, warehouse, generation, () -> {
+                if (deposit ? client.IsPendingWarehouseView(pc, objectId, kind, generation)
+                        : client.WarehouseViewGeneration() == generation)
                     Request(client, pc, objectId, kind, size, first, saved);
             })) return;
+            if (deposit) pendingDeposit = generation;
         }
         if (kind == 5) {
             final ClanWarehouse vault = (ClanWarehouse) warehouse;
@@ -103,6 +110,10 @@ public final class CWareHouseRequest {
             // Recheck at admission, not only before loading the warehouse reference.
             if (!client.CanUseWarehouse(pc, objectId, kind) || !canMoveItems(pc)) return;
             if (clan && (pc.getClan() != membership || !((ClanWarehouse) warehouse).HasPledgeMember(pc))) return;
+            if (deposit) {
+                if (pendingDeposit != 0 && !client.IsPendingWarehouseView(pc, objectId, kind, pendingDeposit)) return;
+                client.ConsumePendingWarehouseDeposit();
+            }
             RequestItems(client, pc, kind, size, first, rest, warehouse);
         }
     }

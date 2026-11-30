@@ -28,23 +28,40 @@ public class WarehouseManager {
 
     /**
      * True: caller may continue immediately. False: either one cold request
-     * was admitted or this request was refused. No new executor/queue.
+     * was admitted, joined, or this request was refused. No new executor/queue.
      * SQL and publication share the existing character/warehouse DB lanes.
      */
-    public static boolean RequestLoadItems(L1PcInstance pc, Warehouse warehouse, Runnable onReady) {
+    public static boolean RequestLoadItems(L1PcInstance pc, Warehouse warehouse, int generation, Runnable onReady) {
         if (pc == null || warehouse == null || onReady == null) return false;
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
         final long lease = pc.getWarehouseCacheLease();
-        if (lease <= 0L || !currentSession(pc, session, stamp, lease)) return false;
-        if (warehouse.cacheSessionLease != lease) return false;
-        if (warehouse.ItemsLoaded()) return true;
-        final long ticket = nextSessionLease();
-        final int admitted = warehouse.beginLazyLoad(lease, ticket);
-        if (admitted == 1) return true;
-        if (admitted != 2) {
-            if (admitted == 0) SC_SystemMessage.send(pc, "창고 로딩 중입니다. 잠시 후 다시 이용해 주세요.");
-            return false;
+        if (session == null || lease <= 0L) return false;
+        final long ticket;
+        synchronized (session) {
+            if (!currentSession(pc, session, stamp, lease)
+                    || generation == 0 || session.WarehouseViewGeneration() != generation
+                    || warehouse.cacheSessionLease != lease) return false;
+            if (warehouse.ItemsLoaded(lease)) return true;
+            for (;;) {
+                final long candidate = nextSessionLease();
+                final long actual = warehouse.beginLazyLoad(lease, candidate);
+                if (actual == -1L) return true;
+                if (actual == 0L) return false;
+                // A new dialogue can join the existing SQL ticket. An identical
+                // pending request keeps its first payload, never a second transfer.
+                session.DeferWarehouseLoad(actual, generation, onReady);
+                // A cancelled CIO registration may finish the old ticket without
+                // the session monitor. Do not leave a continuation on that ticket.
+                if (!warehouse.isLazyLoadCurrent(lease, actual)) {
+                    session.TakeWarehouseLoad(actual);
+                    if (!currentSession(pc, session, stamp, lease)) return false;
+                    continue;
+                }
+                if (actual != candidate) return false;
+                ticket = actual;
+                break;
+            }
         }
         try {
             CacheD.getInstance().submitDbJobOrdered(pc.getId(), warehouse.transferOrderKey(), () -> {
@@ -57,37 +74,48 @@ public class WarehouseManager {
                 } catch (Exception failure) {
                     LOG.log(java.util.logging.Level.WARNING, "Warehouse load failed: " + warehouse.getName(), failure);
                 } catch (Error fatal) {
-                    warehouse.finishLazyLoad(ticket);
+                    cancelLazyLoad(session, warehouse, ticket);
                     throw fatal;
                 }
                 final boolean ready = installed;
                 try {
                     CIOThreadCallback.getInstance().completeSession(session, () -> {
-                        if (!warehouse.finishLazyLoad(ticket) || !currentSession(pc, session, stamp, lease)) return;
-                        if (ready && warehouse.cacheSessionLease == lease && warehouse.ItemsLoaded()) onReady.run();
+                        // completeSession already owns the session monitor.
+                        final boolean finished = warehouse.finishLazyLoad(ticket);
+                        final Runnable resume = session.TakeWarehouseLoad(ticket);
+                        if (!finished || resume == null || !currentSession(pc, session, stamp, lease)) return;
+                        if (ready && warehouse.ItemsLoaded(lease)) resume.run();
                         else SC_SystemMessage.send(pc, "창고를 불러오지 못했습니다. 다시 이용해 주세요.");
                     }, failure -> {
-                        warehouse.finishLazyLoad(ticket);
-                        if (failure != null)
+                        if (failure != null) {
+                            cancelLazyLoad(session, warehouse, ticket);
                             LOG.log(java.util.logging.Level.FINE, "Warehouse request completion cancelled", failure);
+                        }
                     });
                 } catch (RuntimeException failure) {
-                    warehouse.finishLazyLoad(ticket);
+                    cancelLazyLoad(session, warehouse, ticket);
                     LOG.log(java.util.logging.Level.WARNING, "Warehouse completion rejected", failure);
                 } catch (Error fatal) {
-                    warehouse.finishLazyLoad(ticket);
+                    cancelLazyLoad(session, warehouse, ticket);
                     throw fatal;
                 }
             });
         } catch (RuntimeException failure) {
-            warehouse.finishLazyLoad(ticket);
+            cancelLazyLoad(session, warehouse, ticket);
             LOG.log(java.util.logging.Level.WARNING, "Warehouse DB request rejected", failure);
             SC_SystemMessage.send(pc, "창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
         } catch (Error fatal) {
-            warehouse.finishLazyLoad(ticket);
+            cancelLazyLoad(session, warehouse, ticket);
             throw fatal;
         }
         return false;
+    }
+
+    private static void cancelLazyLoad(CUserSocket session, Warehouse warehouse, long ticket) {
+        warehouse.finishLazyLoad(ticket);
+        // Called even under the CIO shard monitor on registration rejection.
+        // TakeWarehouseLoad is CAS-only and cannot remove a different ticket.
+        session.TakeWarehouseLoad(ticket);
     }
 
     public PrivateWarehouse bindPrivateWarehouse(String name, long lease) {
