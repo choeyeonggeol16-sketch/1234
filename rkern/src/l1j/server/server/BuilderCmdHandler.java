@@ -190,7 +190,6 @@ import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.CraftProbability;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.item.drop.DropItemTable;
-import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.datatables.IncreaseEinhasadMap;
 import l1j.server.server.datatables.NpcMarkTable;
@@ -6184,7 +6183,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
         }
 		if (arg.equalsIgnoreCase("몹드랍")) {
 			try {
-                DropTable.reload();
+                CObjectDB.ReloadNPCDropData();
                 gm.sendPackets("droplist 테이블이 리로드 되었습니다.");
             } catch (RuntimeException failure) {
                 gm.sendPackets("droplist 리로드 실패: 이전 데이터 유지");

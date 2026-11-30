@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.item.drop.DropTable;
+import l1j.server.server.model.item.drop.DropTable.DropDefinition;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -24,11 +24,10 @@ public final class SC_Serchdrop2 {
     private SC_Serchdrop2() {}
 
     private static String loadDescription(int npcid) {
-        final DropTable table = DropTable.getInstance();
         final L1Npc npc = CObjectDB.GetNPC(npcid);
         final String npcName = npc != null && npc.get_name() != null ? npc.get_name() : "알 수 없음";
-        final DropTable.DropDefinition definition = npc == null
-                ? table.GetDropDefinition(npcid) : npc.GetDropData().GetSnapshot();
+        final DropDefinition definition = npc == null
+                ? CObjectDB.GetNPCDropDefinition(npcid) : npc.GetDropDefinition();
         final StringBuilder sb = new StringBuilder(256);
         sb.append("\r검색할 몹 : ").append(npcName).append("\n\n\r****** 드랍하는아이템 ******\n\n\r");
         for (int i = 0; i < 15; i++) {

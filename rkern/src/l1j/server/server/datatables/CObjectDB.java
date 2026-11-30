@@ -1,6 +1,7 @@
 package l1j.server.server.datatables;
 
 import l1j.server.server.model.item.EquipmentBaseOptions;
+import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.model.item.EtcItemBaseOptions;
 import l1j.server.server.model.item.EquipmentBaseOptions.Field;
 
@@ -108,6 +109,26 @@ public final class CObjectDB {
 
     public static NpcData LoadNPC() {
         return Npcs.current;
+    }
+
+    /** SQL-backed NPC drop definitions are part of object prototype loading.
+     * The table remains the physical SQL loader; live NPCs own generation. */
+    public static void LoadNPCDropData() {
+        DropTable.getInstance();
+    }
+
+    public static void ReloadNPCDropData() {
+        DropTable.reload();
+    }
+
+    public static DropTable.CNpcClassDropData BindNPCDropData(int classId) {
+        return DropTable.BindClassDropData(classId);
+    }
+
+    public static DropTable.DropDefinition GetNPCDropDefinition(int classId) {
+        final L1Npc npc = GetNPC(classId);
+        return npc != null ? npc.GetDropDefinition()
+                : DropTable.getInstance().GetDropDefinition(classId);
     }
 
     public static SetData LoadSetItem() {

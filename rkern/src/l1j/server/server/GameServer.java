@@ -41,7 +41,6 @@ import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.CraftProbability;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.item.drop.DropItemTable;
-import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.datatables.FurnitureSpawnTable;
 import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.model.world.residence.HouseTable;
@@ -224,7 +223,7 @@ public class GameServer {
 		CSkillDB.getInstance();
 		CTransformDB.getInstance();
 		CObjectDB.LoadItem().initRace();
-		DropTable.getInstance();
+		CObjectDB.LoadNPCDropData();
 		DropItemTable.getInstance();
 		ShopTable.getInstance();
 		NPCTalkDataTable.getInstance();

@@ -11,7 +11,7 @@ import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.item.drop.DropTable;
+import l1j.server.server.model.item.drop.DropTable.DropDefinition;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.BookQuest.BQSInformation;
 import l1j.server.server.model.BookQuest.Loader.BQSInformationLoader;
@@ -205,15 +205,14 @@ public class L1MonsterInstance extends L1NpcInstance {
         if (m_DropState != DROP_UNPREPARED) return true;
         final CInventory source = getInventory();
         if (source == null) return false;
-        final DropTable table = DropTable.getInstance();
         final L1Npc template = getNpcTemplate();
-        final DropTable.DropDefinition definition = template.GetDropData().GetSnapshot();
+        final DropDefinition definition = template.GetDropDefinition();
         final int id = template.get_npcId();
         if (definition.RequiresLiveInventory() || isPickupItem() || template.get_digestitem() > 0
                 || id == 45032 || id == 81069 || id == 45166 || id == 45167
                 || (transformed && isResurrect())) {
             m_DropState = DROP_PREPARED;
-            table.DropItemToInventory(this, source, definition);
+            DropItemToInventory(source, definition);
         } else {
             m_DropState = DROP_DEFERRED;
         }
@@ -227,9 +226,8 @@ public class L1MonsterInstance extends L1NpcInstance {
                 || isDeathProcessing() || _dropRemovalRequest != 0 || isResurrect()) return;
         final CInventory source = getInventory();
         if (source == null) return;
-        final DropTable table = DropTable.getInstance();
         m_DropState = DROP_PREPARED;
-        table.DropItemToInventory(this, source, getNpcTemplate().GetDropData().GetSnapshot());
+        DropItemToInventory(source, getNpcTemplate().GetDropDefinition());
     }
 
     /** Generate both reward lanes once on the existing death worker,
@@ -240,16 +238,15 @@ public class L1MonsterInstance extends L1NpcInstance {
         if (source == null) return false;
         if (job.dropPrepared) return true;
         job.dropPrepared = true;
-        final DropTable table = DropTable.getInstance();
-        final DropTable.DropDefinition definition = getNpcTemplate().GetDropData().GetSnapshot();
+        final DropDefinition definition = getNpcTemplate().GetDropDefinition();
         if (m_DropState != DROP_PREPARED) {
             m_DropState = DROP_PREPARED;
             if (!isResurrect()) {
-                table.DropItemToInventory(this, source, definition);
+                DropItemToInventory(source, definition);
                 source.shuffle();
             }
         }
-        table.DropItemAdenaToInventory(this, source, definition);
+        DropItemAdenaToInventory(source, definition);
         return true;
     }
 

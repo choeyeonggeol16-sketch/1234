@@ -64,12 +64,17 @@ public class L1Npc extends L1Object implements Cloneable {
     // Like CNPCClassConst, the template owns a stable shared class-level drop reference.
     private transient volatile DropTable.CNpcClassDropData m_DropData;
 
+    /** CNPCClassConst-equivalent immutable drop data for this prototype. */
+    public final DropTable.DropDefinition GetDropDefinition() {
+        return GetDropData().GetLoadedSnapshot();
+    }
+
     public final DropTable.CNpcClassDropData GetDropData() {
         final DropTable.CNpcClassDropData data = m_DropData;
         if (data != null && data.GetClassId() == _npcid) return data;
         synchronized (this) {
             if (m_DropData == null || m_DropData.GetClassId() != _npcid)
-                m_DropData = DropTable.BindClassDropData(_npcid);
+                m_DropData = CObjectDB.BindNPCDropData(_npcid);
             return m_DropData;
         }
     }
@@ -92,7 +97,7 @@ public class L1Npc extends L1Object implements Cloneable {
 	public synchronized void set_npcId(int i) {
         final int previous = _npcid;
         if (previous == i) return;
-        m_DropData = DropTable.BindClassDropData(i);
+        m_DropData = CObjectDB.BindNPCDropData(i);
         _npcid = i;
         CWorld.npcTemplateIdChanged(this, previous);
 	}

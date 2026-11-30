@@ -6,24 +6,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.npc.ai.CNpcItemUse;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Drop;
 import l1j.server.server.templates.L1Item;
 
@@ -31,8 +24,6 @@ import l1j.server.server.templates.L1Item;
  * stable reference, not this registry. The L1 independent probability model
  * and database schema are deliberately retained, not L2's multi-drop groups. */
 public final class DropTable {
-    private static final Logger LOG = Logger.getLogger(DropTable.class.getName());
-    private static final long MAX_STACKABLE = 2_000_000_000L;
     private static final DropTable INSTANCE = new DropTable();
 
     // Only template binding, legacy ID queries and reload touch this registry.
@@ -76,6 +67,13 @@ public final class DropTable {
         private CNpcClassDropData(int classId) { this.classId = classId; }
         public int GetClassId() { return classId; }
         public DropDefinition GetSnapshot() { return snapshot; }
+
+        /** Direct class reference on the runtime path. Startup normally loads
+         * before any monster is created; retain the legacy lazy-load fallback. */
+        public DropDefinition GetLoadedSnapshot() {
+            if (!INSTANCE.loaded) INSTANCE.EnsureLoaded();
+            return snapshot;
+        }
     }
 
     /** Complete immutable definition, published as one reference. */
@@ -109,6 +107,9 @@ public final class DropTable {
                 displayIds[i] = sorted[sorted.length - 1 - i];
         }
 
+        public int GetItemDropCount() { return items.length; }
+        public ItemDropStruct GetItemDrop(int index) { return items[index]; }
+        public ItemDropStruct GetAdenaDrop() { return adena; }
         public boolean RequiresLiveInventory() { return liveInventory; }
         public int GetDisplayItemCount() { return displayIds.length; }
         public int GetDisplayItemClassId(int index) { return displayIds[index]; }
@@ -192,81 +193,16 @@ public final class DropTable {
         return new L1Drop(npcId, row.itemClassId(), row.dropMin(), row.dropMax(), row.dropProb());
     }
 
-    // Existing public entry points for callers outside the death worker.
+    // ID-based legacy integrations delegate to the NPC generation owner.
+    // No probability or item-creation logic is implemented in this loader.
     public void setDrop(L1NpcInstance npc, CInventory inventory) {
         if (npc == null || inventory == null || npc.getNpcTemplate() == null) return;
-        DropItemToInventory(npc, inventory, npc.getNpcTemplate().GetDropData().GetSnapshot());
+        npc.DropItemToInventory(inventory, npc.getNpcTemplate().GetDropDefinition());
     }
 
     public void append_drop_adena(L1PcInstance lastAttacker, L1NpcInstance monster) {
         if (monster == null || monster.getNpcTemplate() == null) return;
-        DropItemAdenaToInventory(monster, monster.getInventory(), monster.getNpcTemplate().GetDropData().GetSnapshot());
+        monster.DropItemAdenaToInventory(monster.getInventory(), monster.getNpcTemplate().GetDropDefinition());
     }
 
-    public void DropItemAdenaToInventory(L1NpcInstance monster, CInventory inventory, DropDefinition definition) {
-        if (Config.STANDBY_SERVER || monster == null || inventory == null || definition == null
-                || definition.adena == null || monster.isResurrect()) return;
-        if (Config.RATE_DROP_ADENA <= 0 || Config.RATE_DROP_ITEMS <= 0) return;
-        final ItemDropStruct drop = definition.adena;
-        final double amount = DropItemTable.getInstance().getDropAmount(L1ItemId.ADENA);
-        final long min = (long) (drop.dropMin() * amount * Config.RATE_DROP_ADENA);
-        final long max = (long) (drop.dropMax() * amount * Config.RATE_DROP_ADENA);
-        final long count = RollAmount(min, max);
-        if (count > 0) StoreGeneratedItem(inventory, L1ItemId.ADENA, count);
-    }
-
-    public void DropItemToInventory(L1NpcInstance npc, CInventory inventory, DropDefinition definition) {
-        if (Config.STANDBY_SERVER || npc == null || inventory == null || definition == null
-                || definition.items.length == 0) return;
-        double droprate = Config.RATE_DROP_ITEMS;
-        double adenarate = Config.RATE_DROP_ADENA;
-        if (droprate < 0) droprate = 0;
-        if (adenarate < 0) adenarate = 0;
-        if (droprate <= 0 && adenarate <= 0) return;
-        final double mapRate = MapsTable.getInstance().getDropRate(npc.getMap().getBaseMapId());
-        for (ItemDropStruct drop : definition.items) {
-            final int itemId = drop.itemClassId();
-            if (adenarate == 0 && itemId == L1ItemId.ADENA) continue;
-            final int randomChance = GameRandom.nextInt(0x0f4240) + 1;
-            final double rateOfItem = DropItemTable.getInstance().getDropRate(itemId);
-            final double chance = drop.dropProb() * droprate * mapRate * rateOfItem;
-            if (droprate == 0 || chance < randomChance) continue;
-            final double amount = DropItemTable.getInstance().getDropAmount(itemId);
-            long min = (long) (drop.dropMin() * amount);
-            long max = (long) (drop.dropMax() * amount);
-            if (itemId == L1ItemId.ADENA) {
-                min = (long) (min * adenarate);
-                max = (long) (max * adenarate);
-            }
-            final long count = RollAmount(min, max);
-            if (count <= 0) continue;
-            if (CObjectDB.GetItem(itemId) == null) {
-                LOG.info("[DropTable] unknown itemId=" + itemId);
-                continue;
-            }
-            StoreGeneratedItem(inventory, itemId, count);
-        }
-    }
-
-    private static long RollAmount(long min, long max) {
-        long count = min;
-        final long add = max - min + 1;
-        if (add > 1) count += GameRandom.nextInt((int) Math.min(Integer.MAX_VALUE, add));
-        return Math.min(count, MAX_STACKABLE);
-    }
-
-    /** Retain the existing CreateOrAddItem path and roll semantics. A merged
-     * or rejected newly registered object must not remain in CWorld. */
-    private static void StoreGeneratedItem(CInventory inventory, int itemId, long count) {
-        final L1ItemInstance item = CObjectDB.CreateItem(itemId, false);
-        if (item == null) return;
-        item.setCount((int) count);
-        try {
-            inventory.CreateOrAddItem(item);
-        } catch (RuntimeException failure) {
-            LOG.log(Level.WARNING, "NPC drop insertion failed: " + itemId, failure);
-        } finally {
-            if (!inventory.HasItemInstance(item)) CWorld.getInstance().removeObject(item);
-        }
-    }
 }

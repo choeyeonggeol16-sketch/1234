@@ -11,7 +11,11 @@ import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import l1j.server.Config;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.item.drop.DropTable;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.drop.DropItemTable;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.model.item.drop.DropTable.DropDefinition;
 import l1j.server.server.datatables.AutoLoot;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.CParty;
@@ -1224,6 +1228,80 @@ public class L1NpcInstance extends L1Character {
 	}
 
 
+    private static final java.util.logging.Logger DROP_LOG =
+            java.util.logging.Logger.getLogger(L1NpcInstance.class.getName());
+    private static final long MAX_DROP_STACKABLE = 2_000_000_000L;
+
+    /** CNPC-style generation: read the captured class definition and populate the owned inventory. */
+    public final void DropItemAdenaToInventory(CInventory inventory, DropDefinition definition) {
+        if (Config.STANDBY_SERVER || inventory == null || definition == null
+                || definition.GetAdenaDrop() == null || isResurrect()) return;
+        if (Config.RATE_DROP_ADENA <= 0 || Config.RATE_DROP_ITEMS <= 0) return;
+        final ItemDropStruct drop = definition.GetAdenaDrop();
+        final double amount = DropItemTable.getInstance().getDropAmount(L1ItemId.ADENA);
+        final long min = (long) (drop.dropMin() * amount * Config.RATE_DROP_ADENA);
+        final long max = (long) (drop.dropMax() * amount * Config.RATE_DROP_ADENA);
+        final long count = RollAmount(min, max);
+        if (count > 0) StoreGeneratedItem(inventory, L1ItemId.ADENA, count);
+    }
+
+    public final void DropItemToInventory(CInventory inventory, DropDefinition definition) {
+        if (Config.STANDBY_SERVER || inventory == null || definition == null
+                || definition.GetItemDropCount() == 0) return;
+        double droprate = Config.RATE_DROP_ITEMS;
+        double adenarate = Config.RATE_DROP_ADENA;
+        if (droprate < 0) droprate = 0;
+        if (adenarate < 0) adenarate = 0;
+        if (droprate <= 0 && adenarate <= 0) return;
+        final double mapRate = MapsTable.getInstance().getDropRate(getMap().getBaseMapId());
+        final int dropCount = definition.GetItemDropCount();
+        for (int i = 0; i < dropCount; i++) {
+            final ItemDropStruct drop = definition.GetItemDrop(i);
+            final int itemId = drop.itemClassId();
+            if (adenarate == 0 && itemId == L1ItemId.ADENA) continue;
+            final int randomChance = GameRandom.nextInt(0x0f4240) + 1;
+            final double rateOfItem = DropItemTable.getInstance().getDropRate(itemId);
+            final double chance = drop.dropProb() * droprate * mapRate * rateOfItem;
+            if (droprate == 0 || chance < randomChance) continue;
+            final double amount = DropItemTable.getInstance().getDropAmount(itemId);
+            long min = (long) (drop.dropMin() * amount);
+            long max = (long) (drop.dropMax() * amount);
+            if (itemId == L1ItemId.ADENA) {
+                min = (long) (min * adenarate);
+                max = (long) (max * adenarate);
+            }
+            final long count = RollAmount(min, max);
+            if (count <= 0) continue;
+            if (CObjectDB.GetItem(itemId) == null) {
+                DROP_LOG.info("[NPC drop] unknown itemId=" + itemId);
+                continue;
+            }
+            StoreGeneratedItem(inventory, itemId, count);
+        }
+    }
+
+    private static long RollAmount(long min, long max) {
+        long count = min;
+        final long add = max - min + 1;
+        if (add > 1) count += GameRandom.nextInt((int) Math.min(Integer.MAX_VALUE, add));
+        return Math.min(count, MAX_DROP_STACKABLE);
+    }
+
+    /** Retain the existing CreateOrAddItem path and roll semantics. A merged
+     * or rejected newly registered object must not remain in CWorld. */
+    private static void StoreGeneratedItem(CInventory inventory, int itemId, long count) {
+        final L1ItemInstance item = CObjectDB.CreateItem(itemId, false);
+        if (item == null) return;
+        item.setCount((int) count);
+        try {
+            inventory.CreateOrAddItem(item);
+        } catch (RuntimeException failure) {
+            DROP_LOG.log(java.util.logging.Level.WARNING, "NPC drop insertion failed: " + itemId, failure);
+        } finally {
+            if (!inventory.HasItemInstance(item)) CWorld.getInstance().removeObject(item);
+        }
+    }
+
     public final void DropItemOnDying(CContributeData contribute, L1PcInstance lastAttacker,
             CParty admittedParty, L1PcInstance[] admittedMembers, L1Location origin) {
         if (Config.STANDBY_SERVER || lastAttacker == null || origin == null) return;
@@ -1235,7 +1313,7 @@ public class L1NpcInstance extends L1Character {
             // Monster death preparation owns both reward lanes. Other NPC types
             // retain the original adena entry point.
             if (!(this instanceof L1MonsterInstance))
-                DropTable.getInstance().append_drop_adena(lastAttacker, this);
+                DropItemAdenaToInventory(source, getNpcTemplate().GetDropDefinition());
             final List<L1ItemInstance> items = source.getItemSnapshot();
             if (items.isEmpty()) return;
             final boolean protectedDrop = contribute != null && contribute.HasGroundPriority();
