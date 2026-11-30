@@ -70,11 +70,17 @@ jobs:
           sources = sorted((root / "src").rglob("*.java"))
           args = work / "sources.txt"
           args.write_text("".join('"' + str(p) + '"\n' for p in sources), encoding="utf-8")
+          import re
+          schema = (root.parent / "database/Net.sql").read_bytes()
+          for table in (b"tb_mbook_characterinfo", b"tb_mbook_wq_startup", b"tb_mbook_wq_decks"):
+              pattern = rb"CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`?" + table + rb"`?\s*\(.*?\)\s*ENGINE\s*=\s*(\w+)"
+              match = re.search(pattern, schema, re.I | re.S)
+              print("MonsterBook schema:", table.decode(), match.group(1).decode() if match else "not found", flush=True)
           print("Production sources:", len(sources), flush=True)
           subprocess.run(["javac","-J-Xmx2g","-encoding","UTF-8","-source","21","-target","21","--enable-preview","-cp",cp,"-d",str(classes),"@"+str(args)],check=True,timeout=300)
           print("PASS Java 21 compile",flush=True)
-          regressions = [root / "tests/monster_book/MonsterBookBlobRegression.java", root / "tests/monster_book/MonsterBookOwnershipRegression.java", root / "tests/monster_book/MonsterBookPersistenceRegression.java"]
+          regressions = [root / "tests/monster_book/MonsterBookBlobRegression.java", root / "tests/monster_book/MonsterBookOwnershipRegression.java", root / "tests/monster_book/MonsterBookPersistenceRegression.java", root / "tests/monster_book/MonsterBookFailureAudit.java"]
           subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),*[str(p) for p in regressions]],check=True)
-          for name in ("MonsterBookBlobRegression", "MonsterBookOwnershipRegression", "MonsterBookPersistenceRegression"):
+          for name in ("MonsterBookBlobRegression", "MonsterBookOwnershipRegression", "MonsterBookPersistenceRegression", "MonsterBookFailureAudit"):
               subprocess.run(["java","-ea","--enable-preview","-cp",cp,name],check=True,timeout=120)
           PY
