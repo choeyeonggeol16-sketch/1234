@@ -1,6 +1,7 @@
 package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
@@ -35,6 +36,8 @@ public final class SkillEffectContainer {
 
 	private int size;
 	private int timedCount;
+	// Published under the same revision as the authoritative active IDs.
+	private int activeTriggerMask;
 
 	private int heartbeatGeneration;
 	private boolean heartbeatArmed;
@@ -255,7 +258,14 @@ public final class SkillEffectContainer {
 	}
 
 	public boolean contains(int skillId) {
-		return containsAny(skillId, skillId, skillId);
+        final int bit = CCreatureTrigger.GetBuffTriggerBit(skillId);
+        if (bit == 0) return containsAny(skillId, skillId, skillId);
+        for (;;) {
+            final int before = revision;
+            if ((before & 1) != 0) { Thread.onSpinWait(); continue; }
+            final boolean found = (activeTriggerMask & bit) != 0;
+            if (before == revision) return found;
+        }
 	}
 
 	public boolean containsAny(int first, int second, int third) {
@@ -418,6 +428,7 @@ public final class SkillEffectContainer {
 			remainingSeconds[size] = newRemaining;
 			nextTickAtMillis[size] = nextTick;
 			size++;
+			activeTriggerMask = CCreatureTrigger.PumpStart(activeTriggerMask, skillId);
 
 			if (newRemaining >= 0) {
 				timedCount++;
@@ -474,6 +485,7 @@ public final class SkillEffectContainer {
 		try {
 			size = 0;
 			timedCount = 0;
+			activeTriggerMask = 0;
 			invalidateHeartbeat();
 		} finally {
 			endWrite();
@@ -690,6 +702,8 @@ public final class SkillEffectContainer {
 	}
 
 	private void removeAt(int index) {
+		// Both explicit removal and timer expiry use this path before publishing the revision.
+		activeTriggerMask = CCreatureTrigger.PumpEnd(activeTriggerMask, skillIds[index]);
 		if (remainingSeconds[index] >= 0) {
 			timedCount--;
 		}

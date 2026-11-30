@@ -37,7 +37,7 @@ import l1j.server.server.model.character.combat.attack.L1WeaponAttrEnchantHelper
 import l1j.server.server.model.character.combat.attack.L1WeaponDurabilityHelper;
 import l1j.server.server.model.character.combat.attack.NpcStatusAttackHelper;
 import l1j.server.server.model.character.combat.attack.TargetSizeHelper;
-import l1j.server.server.model.character.combat.CCreatureDamageReaction;
+import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.mortalbody.MortalBodyProcEngine;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.animation.EActionCodes;
@@ -501,16 +501,16 @@ public final class CAttackAction extends CNewAction {
         if (type == AttackTargetDataType.PC_PC) {
             if (attack._weaponType2 == 17) {
                 // Keylink retains the magic reaction path.
-                if (CCreatureDamageReaction.onMagicDamage(attack._pc, attack._targetPc)) {
+                if (CCreatureTrigger.TriggerSkillByMagicDamage(attack._pc, attack._targetPc)) {
                     attack.set_hit(false);
                     return ATTACK_BROADCAST_ONLY;
                 }
-            } else if (CCreatureDamageReaction.onPhysicalHit(attack, attack._pc, attack._targetPc)) {
+            } else if (CCreatureTrigger.TriggerSkillByDamage(attack, attack._pc, attack._targetPc)) {
                 return ATTACK_HANDLED;
             }
             attack._pc.set_pet_target(attack._targetPc);
         } else if (type == AttackTargetDataType.NPC_PC || type == AttackTargetDataType.NPC_NPC) {
-            if (CCreatureDamageReaction.onPhysicalHit(attack, attack._npc, attack._target)) {
+            if (CCreatureTrigger.TriggerSkillByDamage(attack, attack._npc, attack._target)) {
                 return ATTACK_HANDLED;
             }
         }
@@ -627,7 +627,7 @@ public final class CAttackAction extends CNewAction {
                 }
                 // The same victim reaction boundary also applies to physical
                 // AoE, without sending a normal attack animation per secondary.
-                if (CCreatureDamageReaction.onPhysicalHit(attack, attacker, target,
+                if (CCreatureTrigger.TriggerSkillByDamage(attack, attacker, target,
                         primaryTarget)) {
                     if (primaryTarget && gfxId > 0) {
                         SC_SkillSound.broadcast(attacker, attacker.getId(), gfxId);

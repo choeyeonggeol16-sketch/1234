@@ -3,6 +3,7 @@ package l1j.server.server.model.character.combat;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.combat.counterbarrier.CounterBarrierProcEngine;
 import l1j.server.server.model.character.combat.inferno.InfernoProcEngine;
@@ -10,18 +11,37 @@ import l1j.server.server.model.character.combat.mortalbody.MortalBodyProcEngine;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 
-public final class CCreatureDamageReaction {
-    private CCreatureDamageReaction() {}
+public final class CCreatureTrigger {
+    private CCreatureTrigger() {}
+
+    /** Active buff trigger index; lifetime state remains owned by SkillEffectContainer. */
+    public static int GetBuffTriggerBit(int skillId) {
+        return switch (skillId) {
+            case L1SkillId.COUNTER_BARRIER -> 1;
+            case L1SkillId.MORTAL_BODY -> 2;
+            case L1SkillId.INFERNO -> 4;
+            default -> 0;
+        };
+    }
+
+    /** PumpStart and PumpEnd run in the existing CIO-owned effect mutation. */
+    public static int PumpStart(int activeMask, int skillId) {
+        return activeMask | GetBuffTriggerBit(skillId);
+    }
+
+    public static int PumpEnd(int activeMask, int skillId) {
+        return activeMask & ~GetBuffTriggerBit(skillId);
+    }
 
     /** Called exactly once after physical hit confirmation, before HP commit.
      * A true result means this dispatcher already finalized that hit. */
-    public static boolean onPhysicalHit(AttackTargetDataType hit, L1Character attacker,
+    public static boolean TriggerSkillByDamage(AttackTargetDataType hit, L1Character attacker,
                                         L1Character defender) {
-        return onPhysicalHit(hit, attacker, defender, true);
+        return TriggerSkillByDamage(hit, attacker, defender, true);
     }
 
     /** NPC physical AoE sends the ordinary attack animation only for its primary target. */
-    public static boolean onPhysicalHit(AttackTargetDataType hit, L1Character attacker,
+    public static boolean TriggerSkillByDamage(AttackTargetDataType hit, L1Character attacker,
                                         L1Character defender, boolean animateNormalAttack) {
         if (attacker == null || attacker == defender || !(defender instanceof L1PcInstance pc)
                 || pc.isDead()) return false;
@@ -69,7 +89,7 @@ public final class CCreatureDamageReaction {
     }
 
     /** Magic victim response: Titan Magic prevents the hit; Mortal Body does not. */
-    public static boolean onMagicDamage(L1Character attacker, L1PcInstance defender) {
+    public static boolean TriggerSkillByMagicDamage(L1Character attacker, L1PcInstance defender) {
         if (attacker == null || defender == null || defender.isDead()) return false;
         final AttackSkillChanceConfig.Settings chances = AttackSkillChanceConfig.get();
         if (TitanProcEngine.tryProc(attacker, defender, TitanProcEngine.Mode.MAGIC,

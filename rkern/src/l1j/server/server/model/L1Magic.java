@@ -11,7 +11,7 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.character.combat.CCreatureDamageReaction;
+import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -1547,7 +1547,7 @@ public class L1Magic {
             // incoming magic hit; Mortal Body reflects but does not cancel it.
             if (damage > 0 && !GameUtils.isUnbeatable(_targetPc)) {
                 final L1Character attacker = _pc != null ? _pc : _npc;
-                if (CCreatureDamageReaction.onMagicDamage(attacker, _targetPc)) {
+                if (CCreatureTrigger.TriggerSkillByMagicDamage(attacker, _targetPc)) {
                     return 0;
                 }
             }
