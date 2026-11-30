@@ -635,14 +635,15 @@ public class infomation extends javax.swing.JFrame {
 		PrivateWarehouse warehouse = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
 		if(warehouse == null)	return;
 	
-		for (Object itemObjectr : warehouse.getItems()) {
-			L1ItemInstance itemm = (L1ItemInstance) itemObjectr;	
-		layta2[++pp][0] = itemm.getName();
-		layta2[pp][1] = itemm.getEnchantLevel();
-		if(itemm.getItem().getBless() == 0){layta2[pp][2] = true;
-		}else{layta2[pp][2] = false;}			
-		layta2[pp][3] = itemm.getCount();
-	}
+        if (warehouse.ItemsLoaded()) {
+            for (L1ItemInstance itemm : warehouse.GetItemsSnapshot()) {
+                if (++pp >= layta2.length) break;
+                layta2[pp][0] = itemm.getName();
+                layta2[pp][1] = itemm.getEnchantLevel();
+                layta2[pp][2] = itemm.getItem().getBless() == 0;
+                layta2[pp][3] = itemm.getCount();
+            }
+        }
 
     jTable3.setModel(new javax.swing.table.DefaultTableModel(layta2,           
         new String [] {
@@ -673,6 +674,21 @@ public class infomation extends javax.swing.JFrame {
         jTable3.getColumnModel().getColumn(3).setResizable(false);
 
         jTabbedPane1.addTab("창고", jScrollPane3);
+        if (!warehouse.ItemsLoaded()) {
+            final javax.swing.table.TableModel model = jTable3.getModel();
+            final Runnable display = () -> javax.swing.SwingUtilities.invokeLater(() -> {
+                if (jTable3.getModel() != model || !warehouse.ItemsLoaded()) return;
+                int row = 0;
+                for (L1ItemInstance item : warehouse.GetItemsSnapshot()) {
+                    if (row >= model.getRowCount()) break;
+                    model.setValueAt(item.getName(), row, 0);
+                    model.setValueAt(item.getEnchantLevel(), row, 1);
+                    model.setValueAt(item.getItem().getBless() == 0, row, 2);
+                    model.setValueAt(item.getCount(), row++, 3);
+                }
+            });
+            if (WarehouseManager.RequestLoadItems(pc, warehouse, display)) display.run();
+        }
 
         javax.swing.GroupLayout jInternalFrame1Layout = new javax.swing.GroupLayout(jInternalFrame1.getContentPane());
         jInternalFrame1.getContentPane().setLayout(jInternalFrame1Layout);

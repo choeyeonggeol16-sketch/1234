@@ -38,12 +38,6 @@ import l1j.server.server.model.L1ExcludingList;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.inventory.warehouse.SupplementaryService;
-import l1j.server.server.model.inventory.warehouse.WarehouseManager;
-import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
-import l1j.server.server.model.inventory.warehouse.ElfWarehouse;
-import l1j.server.server.model.inventory.warehouse.SpecialWarehouse;
-import l1j.server.server.model.L1DwarfForPackageInventory;
 import l1j.server.server.model.character.combat.statistics.KdaLoader;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
 import l1j.server.server.model.character.login.skill.BuffRestoreRegistry;
@@ -162,7 +156,7 @@ public final class CS_EnterWorld {
         final LoginVitals vitals = new LoginVitals();
         L1PcInstance pc;
         ArrayList<L1ItemInstance> items;
-        List<List<L1ItemInstance>> warehouseItems;
+        boolean supplementaryItems;
         SC_ATTENDANCE_USER_DATA_EXTEND.LoginSnapshot attendance;
         int[] skills;
         int[] acquiredSkills;
@@ -340,7 +334,7 @@ public final class CS_EnterWorld {
             }
         }
         if (savedOrbs != null) CItemBookmark.loadSavedOrbSlots(savedOrbs);
-        data.warehouseItems = readWarehouseItems(data.pc.getAccountName(), data.pc.getName());
+        data.supplementaryItems = hasSupplementaryItems(data.pc.getAccountName());
         if (Config.USE_ATTENDANCE_SYSTEM && data.pc.getLevel() >= 50)
             data.attendance = SC_ATTENDANCE_USER_DATA_EXTEND.readLoginSnapshot(data.pc.getAccountName());
         readLoginSkillsAndInbox(data);
@@ -379,7 +373,7 @@ public final class CS_EnterWorld {
     }
 
     private static void discardEnterData(EnterData data) {
-        if (data != null) data.warehouseItems = null;
+        if (data != null) data.items = null;
     }
 
     private static void completeEnterWorld(String charName, CUserSocket client, Account account,
@@ -619,8 +613,7 @@ public final class CS_EnterWorld {
         CWorld.getInstance().addVisibleObject(pc);
         pc.startObjectAutoUpdate();
         clampHpMp(pc);
-        final List<L1ItemInstance> loadedEquipment = CDB.RestoreInventory(pc, data.items, data.warehouseItems);
-        data.warehouseItems = null;
+        final List<L1ItemInstance> loadedEquipment = CDB.RestoreInventory(pc, data.items);
         data.items = null;
         sendItemPacketChunked(pc);
         pc.RestoreEquippedItems(loadedEquipment);
@@ -839,7 +832,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
         applyLevelBuff(pc);
 
-        notifySupplementaryWarehouse(pc);
+        notifySupplementaryWarehouse(pc, data.supplementaryItems);
         pc.add_lateral_damage(data.lateralValues[0]);
         pc.add_lateral_reduction(data.lateralValues[1]);
         pc.add_lateral_magic_rate(data.lateralValues[2]);
@@ -986,10 +979,8 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         }
     }
 
-    private static void notifySupplementaryWarehouse(L1PcInstance pc) {
-        SupplementaryService warehouse = WarehouseManager.getInstance()
-                .getSupplementaryService(pc.getAccountName());
-        if (warehouse.getSize() > 0) {
+    private static void notifySupplementaryWarehouse(L1PcInstance pc, boolean hasItems) {
+        if (hasItems) {
             SC_SystemMessage.send(pc, "부가 아이템 창고 : 수령하지 않은 아이템이 있습니다. 부가 아이템 창고 확인.");
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "부가 아이템 창고 : 수령하지 않은 아이템이 있습니다.\\aA 부가 아이템 창고 확인.");
         }
@@ -1000,34 +991,13 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey(name), () -> Account.ban(name, reason));
     }
 
-    private static final String[] WAREHOUSE_LOGIN_SQL = {
-            "SELECT * FROM character_warehouse WHERE account_name = ?",
-            "SELECT * FROM character_elf_warehouse WHERE account_name = ?",
-            "SELECT * FROM character_package_warehouse WHERE account_name = ?",
-            "SELECT * FROM character_supplementary_service WHERE account_name = ?",
-            "SELECT * FROM character_special_warehouse WHERE char_name = ?"
-    };
-
-    private static List<List<L1ItemInstance>> readWarehouseItems(String accountName, String charName) throws SQLException {
-        final List<List<L1ItemInstance>> items = new ArrayList<>(WAREHOUSE_LOGIN_SQL.length);
-        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-            for (int i = 0; i < WAREHOUSE_LOGIN_SQL.length; i++) {
-                try (PreparedStatement ps = con.prepareStatement(WAREHOUSE_LOGIN_SQL[i])) {
-                    ps.setString(1, i == 4 ? charName : accountName);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        items.add(switch (i) {
-                            case 0 -> PrivateWarehouse.readDetachedSnapshot(rs);
-                            case 1 -> ElfWarehouse.readDetachedSnapshot(rs);
-                            case 2 -> L1DwarfForPackageInventory.readDetachedSnapshot(rs);
-                            case 3 -> SupplementaryService.readDetachedSnapshot(rs);
-                            case 4 -> SpecialWarehouse.readDetachedSnapshot(rs);
-                            default -> throw new AssertionError("Invalid warehouse index: " + i);
-                        });
-                    }
-                }
-            }
+    private static boolean hasSupplementaryItems(String accountName) throws SQLException {
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+                PreparedStatement query = con.prepareStatement(
+                        "SELECT 1 FROM character_supplementary_service WHERE account_name=? LIMIT 1")) {
+            query.setString(1, accountName);
+            try (ResultSet rows = query.executeQuery()) { return rows.next(); }
         }
-        return items;
     }
 
 	private static void safetyzone(L1PcInstance pc) {

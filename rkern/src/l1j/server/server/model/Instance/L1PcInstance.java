@@ -188,6 +188,8 @@ public class L1PcInstance extends L1Character {
         return warehouseCacheLease;
     }
 
+    public long getWarehouseCacheLease() { return warehouseCacheLease; }
+
     public void setCacheDSessionEpoch(long epoch) { cacheDSessionEpoch = epoch; }
     public long getCacheDSessionEpoch() { return cacheDSessionEpoch; }
 

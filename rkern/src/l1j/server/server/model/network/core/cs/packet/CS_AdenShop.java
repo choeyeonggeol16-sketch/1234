@@ -3,8 +3,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_AdenShop;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.warehouse.SupplementaryService;
-import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 
@@ -93,28 +91,8 @@ public final class CS_AdenShop {
         SC_AdenShop.send(pc, pc);
     }
 
-    private static void openSupplementaryWarehouse(
-            L1PcInstance pc) {
-
-        final SupplementaryService warehouse =
-                WarehouseManager
-                        .getInstance()
-                        .getSupplementaryService(
-                                pc.getAccountName());
-
-        final int size =
-                warehouse.getSize();
-
-        if (size > 0) {
-
-            SC_WAREHOUSE_ITEM_LIST_NOTI
-                    .send_user_supplementary_service(
-                            pc,
-                            pc.getId());
-
-        } else {
-
-            SC_ServerMessage.send(pc, 1625);
-        }
+    private static void openSupplementaryWarehouse(L1PcInstance pc) {
+        SC_WAREHOUSE_ITEM_LIST_NOTI.send_user_supplementary_service(pc, pc.getId(), true);
     }
+
 }

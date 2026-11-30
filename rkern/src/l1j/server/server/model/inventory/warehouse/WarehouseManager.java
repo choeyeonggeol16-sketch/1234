@@ -1,5 +1,11 @@
 package l1j.server.server.model.inventory.warehouse;
 
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.storage.CacheD;
+
 public class WarehouseManager {
     private static final java.util.concurrent.atomic.AtomicLong SESSION_LEASES =
             new java.util.concurrent.atomic.AtomicLong();
@@ -10,6 +16,67 @@ public class WarehouseManager {
         final long lease = SESSION_LEASES.incrementAndGet();
         if (lease <= 0L) throw new IllegalStateException("Warehouse session lease exhausted");
         return lease;
+    }
+
+    static boolean currentSession(L1PcInstance pc, CUserSocket session, int stamp, long lease) {
+        return session != null && session.ownsReadyGameSession() && session.isCurrentCharacter(pc)
+                && pc.getSessionStamp() == stamp && !pc.isLogoutStarted()
+                && pc.getWarehouseCacheLease() == lease;
+    }
+
+    /**
+     * True: caller may continue immediately. False: either one cold request
+     * was admitted or this request was refused. No new executor/queue.
+     * SQL and publication share the existing character/warehouse DB lanes.
+     */
+    public static boolean RequestLoadItems(L1PcInstance pc, Warehouse warehouse, Runnable onReady) {
+        if (pc == null || warehouse == null || onReady == null) return false;
+        final CUserSocket session = pc.getNetConnection();
+        final int stamp = pc.getSessionStamp();
+        final long lease = pc.getWarehouseCacheLease();
+        if (lease <= 0L || !currentSession(pc, session, stamp, lease)) return false;
+        if (warehouse.cacheSessionLease != lease) return false;
+        if (warehouse.ItemsLoaded()) return true;
+        final long ticket = nextSessionLease();
+        final int admitted = warehouse.beginLazyLoad(lease, ticket);
+        if (admitted == 1) return true;
+        if (admitted != 2) {
+            if (admitted == 0) SC_SystemMessage.send(pc, "창고 로딩 중입니다. 잠시 후 다시 이용해 주세요.");
+            return false;
+        }
+        try {
+            CacheD.getInstance().submitDbJobOrdered(pc.getId(), warehouse.transferOrderKey(), () -> {
+                boolean installed = false;
+                try {
+                    if (currentSession(pc, session, stamp, lease) && warehouse.isLazyLoadCurrent(lease, ticket)) {
+                        final var rows = warehouse.readLazySnapshot();
+                        installed = warehouse.installLazySnapshot(lease, ticket, pc, session, stamp, rows);
+                    }
+                } catch (Exception failure) {
+                    LOG.log(java.util.logging.Level.WARNING, "Warehouse load failed: " + warehouse.getName(), failure);
+                }
+                final boolean ready = installed;
+                try {
+                    CIOThreadCallback.getInstance().completeSession(session, () -> {
+                        if (!warehouse.finishLazyLoad(ticket) || !currentSession(pc, session, stamp, lease)) return;
+                        if (ready && warehouse.cacheSessionLease == lease && warehouse.ItemsLoaded()) onReady.run();
+                        else SC_SystemMessage.send(pc, "창고를 불러오지 못했습니다. 다시 이용해 주세요.");
+                    }, failure -> {
+                        warehouse.finishLazyLoad(ticket);
+                        if (failure != null)
+                            LOG.log(java.util.logging.Level.FINE, "Warehouse request completion cancelled", failure);
+                    });
+                } catch (RuntimeException failure) {
+                    warehouse.finishLazyLoad(ticket);
+                    LOG.log(java.util.logging.Level.WARNING, "Warehouse completion rejected", failure);
+                }
+            });
+        } catch (RuntimeException failure) {
+            warehouse.finishLazyLoad(ticket);
+            LOG.log(java.util.logging.Level.WARNING, "Warehouse DB request rejected", failure);
+            SC_SystemMessage.send(pc, "창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
+        }
+        return false;
     }
 
     public PrivateWarehouse bindPrivateWarehouse(String name, long lease) {

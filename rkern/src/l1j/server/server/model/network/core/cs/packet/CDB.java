@@ -126,31 +126,22 @@ public final class CDB {
         }
     }
 
-    public static List<L1ItemInstance> RestoreInventory(L1PcInstance pc, List<L1ItemInstance> loadedItems,
-                                  List<List<L1ItemInstance>> warehouseItems) {
+    public static List<L1ItemInstance> RestoreInventory(L1PcInstance pc, List<L1ItemInstance> loadedItems) {
         if (loadedItems == null) {
             throw new IllegalStateException("Missing character inventory snapshot: " + pc.getName());
         }
         final ArrayList<L1ItemInstance> loadedEquipment = new ArrayList<>(16);
-        if (warehouseItems == null || warehouseItems.size() != 5) {
-            throw new IllegalStateException("Missing warehouse snapshots: " + pc.getName());
-        }
         long warehouseLease = 0L;
         try {
-            for (List<L1ItemInstance> items : warehouseItems) {
-                if (items == null) throw new IllegalStateException("Incomplete warehouse snapshots: " + pc.getName());
-            }
             warehouseLease = pc.beginWarehouseCacheLease();
             pc.getInventory().loadItems(loadedItems, loadedEquipment);
             WarehouseManager manager = WarehouseManager.getInstance();
-            manager.bindPrivateWarehouse(pc.getAccountName(), warehouseLease).installLoadedSnapshot(warehouseItems.get(0));
-            manager.bindElfWarehouse(pc.getAccountName(), warehouseLease).installLoadedSnapshot(warehouseItems.get(1));
-            pc.getDwarfForPackageInventory().installLoadedSnapshot(warehouseItems.get(2));
-            manager.bindSupplementaryService(pc.getAccountName(), warehouseLease).installLoadedSnapshot(warehouseItems.get(3));
-            manager.bindSpecialWarehouse(pc.getName(), warehouseLease).installLoadedSnapshot(warehouseItems.get(4));
+            manager.bindPrivateWarehouse(pc.getAccountName(), warehouseLease).prepareLazySession(warehouseLease);
+            manager.bindElfWarehouse(pc.getAccountName(), warehouseLease).prepareLazySession(warehouseLease);
+            pc.getDwarfForPackageInventory().prepareLazySession(warehouseLease);
+            manager.bindSupplementaryService(pc.getAccountName(), warehouseLease).prepareLazySession(warehouseLease);
+            manager.bindSpecialWarehouse(pc.getName(), warehouseLease).prepareLazySession(warehouseLease);
             return loadedEquipment;
-        } catch (SQLException e) {
-            throw new IllegalStateException("Warehouse restore failed: " + pc.getName(), e);
         } finally {
             if (warehouseLease != 0L && pc.isLogoutStarted())
                 WarehouseManager.getInstance().releaseSessionWarehouses(

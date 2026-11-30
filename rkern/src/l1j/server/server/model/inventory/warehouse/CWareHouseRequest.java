@@ -66,6 +66,16 @@ public final class CWareHouseRequest {
             default -> null;
         };
         if (warehouse == null) return;
+        if (!clan && !warehouse.ItemsLoaded()) {
+            // The L1 deposit client can send selection without asking for a list.
+            // Keep the cold request's exact payload and reject a stale dialogue.
+            final int generation = client.WarehouseViewGeneration();
+            final byte[] saved = rest == null ? null : rest.clone();
+            if (!WarehouseManager.RequestLoadItems(pc, warehouse, () -> {
+                if (client.WarehouseViewGeneration() == generation)
+                    Request(client, pc, objectId, kind, size, first, saved);
+            })) return;
+        }
         if (kind == 5) {
             final ClanWarehouse vault = (ClanWarehouse) warehouse;
             // Same lock order as CacheD owner replay: session -> inventory -> vault.

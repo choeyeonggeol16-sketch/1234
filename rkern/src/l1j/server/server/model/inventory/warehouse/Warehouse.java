@@ -40,7 +40,10 @@ public abstract class Warehouse extends L1Object {
     // an old reference. No extra registry, worker, or per-operation allocation.
     private volatile boolean retired;
     // Protected by this warehouse's mutation monitor. Negative means release requested.
-    long cacheSessionLease;
+    volatile long cacheSessionLease;
+    private volatile boolean itemsLoaded;
+    // Nonzero until the original request has completed on its CIO owner.
+    private volatile long pendingLoad;
 
     protected final void assertWarehouseActive() {
         if (retired) throw new IllegalStateException("Warehouse reference retired: " + name);
@@ -52,6 +55,8 @@ public abstract class Warehouse extends L1Object {
     final void retireWarehouse() {
         assert Thread.holdsLock(this);
         assertWarehouseActive();
+        itemsLoaded = false;
+        pendingLoad = 0L;
         clearItemsLocked();
         retired = true;
     }
@@ -59,11 +64,92 @@ public abstract class Warehouse extends L1Object {
 	public Warehouse(String n) {
 		super();
 		name = n;
+        // New pledges start empty; existing pledge warehouses are still bootstrapped.
+        itemsLoaded = this instanceof ClanWarehouse;
 	}
 	
 	public String getName() {
 		return name;
 	}
+
+    /** An empty, successfully loaded warehouse is distinct from an unloaded one. */
+    public final boolean ItemsLoaded() {
+        return !retired && itemsLoaded && pendingLoad == 0L;
+    }
+
+    protected final void assertWarehouseLoaded() {
+        assertWarehouseActive();
+        if (!ItemsLoaded()) throw new IllegalStateException("Warehouse items not loaded: " + getName());
+    }
+
+    /** Preserve the existing session lease and reconnect refresh policy, without SELECT. */
+    public final synchronized void prepareLazySession(long lease) {
+        assertWarehouseActive();
+        if (lease <= 0L || (cacheSessionLease != 0L && cacheSessionLease != lease))
+            throw new IllegalStateException("Stale warehouse login lease");
+        if (CacheD.getInstance().hasPendingOwnerApply(transferOrderKey()))
+            throw new IllegalStateException("Warehouse login has pending writes: " + getName());
+        cacheSessionLease = lease;
+        itemsLoaded = false;
+        pendingLoad = 0L;
+        clearItemsLocked();
+    }
+
+    // Existing warehouse monitor protects the cold admission, never JDBC.
+    // 1 = already loaded, 0 = another request owns it, -1 = stale, 2 = admitted.
+    final synchronized int beginLazyLoad(long lease, long ticket) {
+        if (retired || lease <= 0L || cacheSessionLease != lease || ticket <= 0L) return -1;
+        if (pendingLoad != 0L) return 0;
+        if (itemsLoaded) return 1;
+        pendingLoad = ticket;
+        return 2;
+    }
+
+    final boolean isLazyLoadCurrent(long lease, long ticket) {
+        return !retired && lease > 0L && cacheSessionLease == lease
+                && ticket > 0L && pendingLoad == ticket;
+    }
+
+    final synchronized boolean finishLazyLoad(long ticket) {
+        if (ticket <= 0L || pendingLoad != ticket) return false;
+        pendingLoad = 0L;
+        return true;
+    }
+
+    /** Runs inside the existing ordered CacheD job before releasing its lane. */
+    final synchronized boolean installLazySnapshot(long lease, long ticket,
+            L1PcInstance pc, CUserSocket session, int stamp, List<L1ItemInstance> loaded) throws SQLException {
+        if (!isLazyLoadCurrent(lease, ticket)
+                || !WarehouseManager.currentSession(pc, session, stamp, lease)) return false;
+        installLoadedSnapshot(loaded);
+        return true;
+    }
+
+    /** Detached SQL; no warehouse/session monitor is held across the SELECT. */
+    final List<L1ItemInstance> readLazySnapshot() throws SQLException {
+        final int type;
+        if (this instanceof PrivateWarehouse) type = PRIVATE_ROWS;
+        else if (this instanceof ElfWarehouse) type = ELF_ROWS;
+        else if (this instanceof SpecialWarehouse) type = SPECIAL_ROWS;
+        else if (this instanceof SupplementaryService) type = SUPPLEMENT_ROWS;
+        else if (this instanceof L1DwarfForPackageInventory) type = PACKAGE_ROWS;
+        else throw new IllegalStateException("Unsupported lazy warehouse: " + getClass().getName());
+        final String sql = "SELECT * FROM " + ROW_TABLE[type] + " WHERE " + OWNER_COLUMN[type] + "=?";
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+                PreparedStatement query = con.prepareStatement(sql)) {
+            query.setString(1, getName());
+            try (ResultSet rows = query.executeQuery()) {
+                return switch (type) {
+                    case PRIVATE_ROWS -> PrivateWarehouse.readDetachedSnapshot(rows);
+                    case ELF_ROWS -> ElfWarehouse.readDetachedSnapshot(rows);
+                    case SPECIAL_ROWS -> SpecialWarehouse.readDetachedSnapshot(rows);
+                    case SUPPLEMENT_ROWS -> SupplementaryService.readDetachedSnapshot(rows);
+                    case PACKAGE_ROWS -> L1DwarfForPackageInventory.readDetachedSnapshot(rows);
+                    default -> throw new AssertionError("Invalid lazy warehouse type");
+                };
+            }
+        }
+    }
 
     // Keep the four existing CacheD SQL workers; no warehouse JDBC work runs
     // on the game/IO completion thread. All table names below are constants.
@@ -171,7 +257,7 @@ public abstract class Warehouse extends L1Object {
     }
 
     protected final void submitWarehouseInsert(int type, L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse item");
         }
@@ -181,7 +267,7 @@ public abstract class Warehouse extends L1Object {
     }
 
     protected final void submitWarehouseUpdate(int type, L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse quantity");
         }
@@ -216,7 +302,7 @@ public abstract class Warehouse extends L1Object {
     }
 
     protected final void submitWarehouseDelete(int type, L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         if (item == null || item.getId() <= 0) throw new IllegalArgumentException("Invalid warehouse item");
         final String owner = getName();
         final int id = item.getId();
@@ -455,6 +541,7 @@ public abstract class Warehouse extends L1Object {
             CWorld.getInstance().removeObject(previous);
         for (L1ItemInstance item : loaded)
             CWorld.getInstance().storeObject(item);
+        itemsLoaded = true;
     }
 
 	public abstract void loadItems(); 
@@ -464,10 +551,12 @@ public abstract class Warehouse extends L1Object {
 	protected abstract int getMax();
 	
 	public L1ItemInstance GetFirstItemByClassID(int id) {
+        assertWarehouseLoaded();
 		return _items.GetFirstItemByClassID(id);
 	}
 
     public final L1ItemInstance findCompatibleStack(L1ItemInstance incoming) {
+        assertWarehouseLoaded();
         return _items.GetMergeableStack(incoming, false);
     }
 
@@ -477,7 +566,7 @@ public abstract class Warehouse extends L1Object {
     }
 
 	public synchronized L1ItemInstance storeTradeItem(L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
 		if (item == null || item.getCount() <= 0 || CheckAddableToWarehouse(item, item.getCount()) != 0) {
 			return null;
 		}
@@ -946,11 +1035,12 @@ public abstract class Warehouse extends L1Object {
 	}
 
 	public L1ItemInstance GetByServerID(int objectId) {
+        assertWarehouseLoaded();
 		return _items.GetByServerID(objectId);
 	}
 	
 	public synchronized void removeItem(L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         if (item == null || !_items.Have(item)) return;
         // Preserve in-memory ownership if admission to CacheD is rejected.
         deleteItem(item);
@@ -958,13 +1048,13 @@ public abstract class Warehouse extends L1Object {
 	}
 
 	public List<L1ItemInstance> getItems() {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
 		return readOnlyItems;
 	}
 
     /** Reuse CItemList's immutable membership snapshot for warehouse list packets. */
     public final List<L1ItemInstance> GetItemsSnapshot() {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         return _items.snapshot();
     }
 
@@ -980,10 +1070,12 @@ public abstract class Warehouse extends L1Object {
     }
 
     public L1ItemInstance[] GetItemListByClassID(int id) {
+        assertWarehouseLoaded();
         return _items.GetItemListByClassID(id);
     }
 
 	public boolean HaveItemByClassId(int id, int count) {
+        assertWarehouseLoaded();
 		if (count < 0) return false;
 		if (count == 0) return true;
 		final L1Item template = CObjectDB.GetItem(id);
@@ -996,11 +1088,12 @@ public abstract class Warehouse extends L1Object {
 	}
 
 	public int getSize() {
+        assertWarehouseLoaded();
 		return _items.size();
 	}
 
 	public int CheckAddableToWarehouse(L1ItemInstance item, int count) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
 		if (item == null) 						return -1;
 		if (item.getCount() <= 0 || count <= 0) return -1;
 

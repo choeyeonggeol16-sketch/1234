@@ -125,16 +125,28 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
     // 2) 부가 창고
     // ============================================================
     public static void send_user_supplementary_service(L1PcInstance pc, int npc_object_id){
+        send_user_supplementary_service(pc, npc_object_id, false);
+    }
+
+    public static void send_user_supplementary_service(L1PcInstance pc, int npc_object_id, boolean adenShop){
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (client == null) return;
         final int generation = client.BeginWarehouseView(pc, npc_object_id, 20, 0, 0);
         if (generation == 0) return;
-        if (pc.getInventory().getSize() >= 180){
+        if (!adenShop && pc.getInventory().getSize() >= 180){
             SC_ServerMessage.send(pc, 263);
             return;
         }
         SupplementaryService whouse = WarehouseManager.getInstance().getSupplementaryService(pc.getAccountName());
-        if(whouse.getSize() <= 0){
+        if (!WarehouseManager.RequestLoadItems(pc, whouse, () -> {
+            if (client.IsPendingWarehouseView(pc, npc_object_id, 20, generation))
+                send_user_supplementary_service(pc, npc_object_id, adenShop);
+        })) return;
+        if (whouse.getSize() <= 0){
+            SC_ServerMessage.send(pc, adenShop ? 1625 : 263);
+            return;
+        }
+        if (pc.getInventory().getSize() >= 180){
             SC_ServerMessage.send(pc, 263);
             return;
         }
@@ -161,6 +173,10 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
         PrivateWarehouse whouse = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
+        if (!WarehouseManager.RequestLoadItems(pc, whouse, () -> {
+            if (client.IsPendingWarehouseView(pc, npc_object_id, 3, generation))
+                send_user_warehouse_items(pc, npc_object_id);
+        })) return;
         if(whouse.getSize() <= 0){
             SC_NPCTalkReturn.send(pc, npc_object_id, "noitemret", null);
             return;

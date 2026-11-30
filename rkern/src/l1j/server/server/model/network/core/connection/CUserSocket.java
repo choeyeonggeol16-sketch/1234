@@ -2981,6 +2981,8 @@ public final class CUserSocket extends CSocket {
     private ClanWarehouse pledgeWarehouseView;
     private long pledgeWarehouseLease;
 
+    public synchronized int WarehouseViewGeneration() { return warehouseViewGeneration; }
+
     public synchronized void ClearWarehouseView() {
         final ClanWarehouse vault = pledgeWarehouseView;
         final long lease = pledgeWarehouseLease;

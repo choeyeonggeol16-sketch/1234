@@ -27,7 +27,10 @@ public final class SC_RetrieveList {
         final int generation = client.BeginWarehouseView(pc, objId, 3, suppliedPassword, 0);
         if (generation == 0 || !canView(pc)) return;
         PrivateWarehouse wh = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
-        if (wh != null) sendItems(client, pc, objId, wh.GetItemsSnapshot(), 3, suppliedPassword, generation);
+        if (wh == null || !WarehouseManager.RequestLoadItems(pc, wh, () -> {
+            if (client.IsPendingWarehouseView(pc, objId, 3, generation)) sendPrivate(pc, objId, suppliedPassword);
+        })) return;
+        sendItems(client, pc, objId, wh.GetItemsSnapshot(), 3, suppliedPassword, generation);
     }
 
     public static boolean sendElf(L1PcInstance pc, int objId) {
@@ -36,7 +39,12 @@ public final class SC_RetrieveList {
         final int generation = client.BeginWarehouseView(pc, objId, 9, 0, 0);
         if (generation == 0 || !canView(pc)) return false;
         ElfWarehouse wh = WarehouseManager.getInstance().getElfWarehouse(pc.getAccountName());
-        return sendItems(client, pc, objId, wh == null ? null : wh.GetItemsSnapshot(), 9, 0, generation);
+        if (wh == null) return true;
+        if (!WarehouseManager.RequestLoadItems(pc, wh, () -> {
+            if (client.IsPendingWarehouseView(pc, objId, 9, generation) && sendElf(pc, objId))
+                SC_NPCTalkReturn.send(pc, objId, "noitemret", (String[]) null);
+        })) return false;
+        return sendItems(client, pc, objId, wh.GetItemsSnapshot(), 9, 0, generation);
     }
 
     public static boolean sendPackage(L1PcInstance pc, int objId) {
@@ -45,7 +53,12 @@ public final class SC_RetrieveList {
         final int generation = client.BeginWarehouseView(pc, objId, 10, 0, 0);
         if (generation == 0 || !canView(pc)) return false;
         L1DwarfForPackageInventory wh = pc.getDwarfForPackageInventory();
-        return sendItems(client, pc, objId, wh == null ? null : wh.GetItemsSnapshot(), 15, 0, generation);
+        if (wh == null) return true;
+        if (!WarehouseManager.RequestLoadItems(pc, wh, () -> {
+            if (client.IsPendingWarehouseView(pc, objId, 10, generation) && sendPackage(pc, objId))
+                SC_NPCTalkReturn.send(pc, objId, "noitemret", (String[]) null);
+        })) return false;
+        return sendItems(client, pc, objId, wh.GetItemsSnapshot(), 15, 0, generation);
     }
 
     private static boolean canView(L1PcInstance pc) {

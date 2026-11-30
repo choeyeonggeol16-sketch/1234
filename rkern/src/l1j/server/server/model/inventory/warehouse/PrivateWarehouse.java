@@ -260,7 +260,7 @@ public class PrivateWarehouse extends Warehouse {
 
     @Override
     public synchronized void insertItem(L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse item");
         }
@@ -272,7 +272,7 @@ public class PrivateWarehouse extends Warehouse {
 
     @Override
     public synchronized void updateItem(L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse item count");
         }
@@ -299,7 +299,7 @@ public class PrivateWarehouse extends Warehouse {
 
     @Override
     public synchronized void deleteItem(L1ItemInstance item) {
-        assertWarehouseActive();
+        assertWarehouseLoaded();
         if (item == null || GetByServerID(item.getId()) != item) {
             throw new IllegalArgumentException("Warehouse item is not owned by account=" + getName());
         }
