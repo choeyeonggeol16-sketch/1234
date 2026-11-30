@@ -66,7 +66,6 @@ import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.L1Racing;
 import l1j.server.server.model.L1ReturnStatTemp;
 import l1j.server.server.model.L1SmallIntMap;
-import l1j.server.server.model.L1StatReset;
 import l1j.server.server.model.L1TownLocation;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.inventory.CTradeManager;
@@ -134,7 +133,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -166,16 +164,13 @@ import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_IN
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceUserFlag;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoOutputStream;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.mysql.CharacterStatReceipt;
-import l1j.server.server.storage.sql.executors.Selector;
 import l1j.server.server.storage.sql.executors.Updator;
 import l1j.server.server.storage.sql.handler.Handler;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 import l1j.server.server.model.character.bookmark.CUserBookmark;
 import l1j.server.server.templates.BookmarkSlot;
 import l1j.server.server.utils.CPCParamDB;
@@ -218,18 +213,7 @@ public class L1PcInstance extends L1Character {
 	public boolean _ErzabeBox = false;
 	public boolean _SandwormBox = false;
 
-	public int 상인찾기Objid = 0;
 	public volatile int siegeZoneWarId;
-
-	private boolean _isMonsterHpBar = false;
-
-	public boolean isMonsterHpBar() {
-		return _isMonsterHpBar;
-	}
-
-	public void setMonsterHpBar(boolean flag) {
-		this._isMonsterHpBar = flag;
-	}
 
 
 	private boolean _isSM;
@@ -245,21 +229,8 @@ public class L1PcInstance extends L1Character {
 	/**디스 중첩 by Neige**/
 	private int _disNum = 0;
 
-	public synchronized int getDisNum() {
-		return _disNum;
-	}
-
 	public synchronized void setDisNum(int i) {
 		_disNum = i;
-	}
-	private L1StatReset _statReset;
-
-	public void setStatReset(L1StatReset sr) {
-		_statReset = sr;
-	}
-
-	public L1StatReset getStatReset() {
-		return _statReset;
 	}
 
 	public L1ReturnStatTemp rst = null;
@@ -357,17 +328,11 @@ public class L1PcInstance extends L1Character {
 	public static final int CLASSID_전사_MALE = 12490;
 	public static final int CLASSID_전사_FEMALE = 12494;
 	
-	private int boss_get_x;
-	private int boss_get_y;
 	
 	
 // 콤보시스템
 	public int getComboCount() {
 		return this.comboCount;
-	}
-
-	public void setComboCount(int comboCount) {
-		this.comboCount = comboCount;
 	}
 
 	public boolean PC방_버프 = false;
@@ -414,26 +379,12 @@ public class L1PcInstance extends L1Character {
 		}
 	}
 
-	private int noDelayTime = 0;
-
-	public int getNoDelayTime() {
-		return noDelayTime;
-	}
-
-	public void setNoDelayTime(int noDelayTime) {
-		this.noDelayTime = noDelayTime;
-	}
-
 
 	/**린엠 이펙트 켜고 끄기 Neige**/
 	private int _linMeff = 0;
 
 	public int getLinMeff() {
 		return _linMeff;
-	}
-
-	public void setLinMeff(int ii) {
-		_linMeff = ii;
 	}
 
 	/** 레이드 Y_N **/
@@ -445,96 +396,6 @@ public class L1PcInstance extends L1Character {
 
 	public boolean getRaidGame() {
 		return _raid;
-	}
-
-	private boolean _Mayo = false;
-
-	public void setMayo(boolean flag) {
-		this._Mayo = flag;
-	}
-
-	public boolean getMayo() {
-		return _Mayo;
-	}
-
-	private boolean _Necross = false;
-
-	public void setNecross(boolean flag) {
-		this._Necross = flag;
-	}
-
-	public boolean getNecross() {
-		return _Necross;
-	}
-
-	private boolean _Tebeboss = false;
-
-	public void setTebeboss(boolean flag) {
-		this._Tebeboss = flag;
-	}
-
-	public boolean getTebeboss() {
-		return _Tebeboss;
-	}
-
-	private boolean _Curch = false;
-
-	public void setCurch(boolean flag) {
-		this._Curch = flag;
-	}
-
-	public boolean getCurch() {
-		return _Curch;
-	}
-
-	private boolean _dtah = false;
-
-	public void setDeat(boolean flag) {
-		this._dtah = flag;
-	}
-
-	public boolean getDeat() {
-		return _dtah;
-	}
-
-	private boolean _trac = false;
-
-	public void setTrac(boolean flag) {
-		this._trac = flag;
-	}
-
-	public boolean getTrac() {
-		return _trac;
-	}
-
-	private boolean _girtas = false;
-
-	public void setGirtas(boolean flag) {
-		this._girtas = flag;
-	}
-
-	public boolean getGirtas() {
-		return _girtas;
-	}
-
-	public int getBossx() {
-		return boss_get_x;
-	}
-
-	public boolean isDesperado() {
-		return hasSkillEffect(L1SkillId.DESPERADO);
-	}
-
-	public void setBossx(final int i) {
-		boss_get_x = i;
-	}
-
-	public int getBossy() {
-		return boss_get_y;
-	}
-
-	public void setBossy(final int i) {
-		boss_get_y = i;
 	}
 
 	// 계정 정로 로드시 필요..
@@ -549,17 +410,6 @@ public class L1PcInstance extends L1Character {
 	public boolean 문장주시 = false;
 
 	public int _x;
-
-	// 성장의 낚시관련
-	private L1ItemInstance _fishingitem;
-
-	public L1ItemInstance getFishingItem() {
-		return _fishingitem;
-	}
-
-	public void setFishingItem(L1ItemInstance item) {
-		_fishingitem = item;
-	}
 
 	public int 상점변신 = 0;
 
@@ -696,7 +546,6 @@ public class L1PcInstance extends L1Character {
 	
 
 	private int _baseMagicDmg = 0; // 베이스 스탯에 의한 마법 대미지
-	private int _baseMagicDecreaseMp = 0; // 베이스 스탯에 의한 마법 대미지
 
 	private int _DmgupByArmor = 0; // 방어용 기구에 의한 근접무기 추타율
 	private int _bowDmgupByArmor = 0; // 방어용 기구에 의한 활의 추타율
@@ -706,8 +555,6 @@ public class L1PcInstance extends L1Character {
 	public int _fishingY = 0;
 	private int _clanid;
 	private int _redKnightClanId;
-	private int _redKnightDamage;
-	private int _redKnightKill;
 	private String clanname;
 	private int _clanRank;
 	private byte _sex;
@@ -724,7 +571,6 @@ public class L1PcInstance extends L1Character {
 	public volatile boolean isInValakasBoss = false;
 	public boolean isInValakas = false;
 	private boolean _ghost = false;
-	private boolean _ghostCanTalk = true;
 	private boolean _isReserveGhost = false;
 	private boolean _isShowTradeChat = true;
 	private boolean _isCanWhisper = true;
@@ -735,11 +581,9 @@ public class L1PcInstance extends L1Character {
 	private boolean _gm;
 	private boolean _monitor;
 	private boolean _gmInvis;
-	// private boolean _isTeleport = false;
 	private boolean _isDrink = false;
 	private boolean _isGres = false;
 	private boolean _isPinkName = false;
-	private boolean _isAutofish = false;
 	private boolean _banned;
 	private boolean _isAutoClanjoin = false;
 	private boolean _gresValid;
@@ -953,69 +797,27 @@ public class L1PcInstance extends L1Character {
 	private int _dessertId = 0;
 	private int _callClanId;
 	private int _callClanHeading;
-	public int changeNpcId5;
 	private boolean isChangeItem5;
-	private L1ItemInstance defaultItem5;
-	public int changeNpcId1;
 	private boolean isChangeItem1;
-	private L1ItemInstance defaultItem1;
-	public int changeNpcId2;
 	private boolean isChangeItem2;
-	private L1ItemInstance defaultItem2;
-	public int changeNpcId3;
 	private boolean isChangeItem3;
-	private L1ItemInstance defaultItem3;
-	public int changeNpcId4;
 	private boolean isChangeItem4;
-	private L1ItemInstance defaultItem4;
-	public int changeNpcId6;
 	private boolean isChangeItem6;
-	private L1ItemInstance defaultItem6;
-	public int changeNpcId7;
 	private boolean isChangeItem7;
-	private L1ItemInstance defaultItem7;
-	public int changeNpcId8;
 	private boolean isChangeItem8;
-	private L1ItemInstance defaultItem8;
-	public int changeNpcId9;
 	private boolean isChangeItem9;
-	private L1ItemInstance defaultItem9;
-	public int changeNpcId10;
 	private boolean isChangeItem10;
-	private L1ItemInstance defaultItem10;
-	public int changeNpcId11;
 	private boolean isChangeItem11;
-	private L1ItemInstance defaultItem11;
-	public int changeNpcId12;
 	private boolean isChangeItem12;
-	private L1ItemInstance defaultItem12;
-	public int changeNpcId13;
 	private boolean isChangeItem13;
-	private L1ItemInstance defaultItem13;
-	public int changeNpcId14;
 	private boolean isChangeItem14;
-	private L1ItemInstance defaultItem14;
-	public int changeNpcId15;
 	private boolean isChangeItem15;
-	private L1ItemInstance defaultItem15;
-	public int changeNpcId16;
 	private boolean isChangeItem16;
-	private L1ItemInstance defaultItem16;
-	public int changeNpcId17;
 	private boolean isChangeItem17;
-	private L1ItemInstance defaultItem17;
-	public int changeNpcId18;
 	private boolean isChangeItem18;
-	private L1ItemInstance defaultItem18;
-	public int changeNpcId19;
 	private boolean isChangeItem19;
-	private L1ItemInstance defaultItem19;
-	public int changeNpcId20;
 	private boolean isChangeItem20;
-	private L1ItemInstance defaultItem20;
 	private boolean isChangeItem;
-	public int changeNpcId;
-	private L1ItemInstance defaultItem;
 	private int _currentWeapon; // 로봇 관련
 	private final L1Karma _karma = new L1Karma();
 	private int characterReceiptRevision;
@@ -1024,7 +826,6 @@ public class L1PcInstance extends L1Character {
 
 	private L1ItemInstance _weapon;
 	private L1ItemInstance _secondweapon;
-	private L1ItemInstance _armor;
 	private volatile CParty _party;
 	private volatile L1ChatParty _chatParty;
 
@@ -1045,9 +846,6 @@ public class L1PcInstance extends L1Character {
 	private long _lastLocalTellTime;
 
 	private volatile boolean 무인상점 = false;
-
-	boolean isExpDrop;
-	boolean isItemDrop;
 
 
 	public BookmarkSlot[] getBookMarkArray() {
@@ -1146,34 +944,18 @@ public class L1PcInstance extends L1Character {
 	/** 혈맹버프 **/
 
 	// 생존의외침
-	public int _getLive = 0;
-
-	public int getLive() {
-		return _getLive;
-	}
-
-	public void addLive(int Live) {
-		_getLive += Live;
-	}
-
-	public void setLive(int Live) {
-		_getLive = Live;
-	}
 
 
 	// 피어스
 	public int[] PiersItemId = new int[19];
 	public int[] PiersEnchant = new int[19];
 
-	private boolean _텔대기 = false;
-	private boolean _isHomnam = false;
 	private boolean _isBosMon = false;
 	private boolean _isBosMon1 = false;
 	private boolean _isElrzabe = false;
 	private boolean _isSandWarm = false;
 	private boolean _is드레이크 = false;
 	private boolean _is제로스 = false;
-	private boolean _is기르타스 = false;
 	private boolean _is발라카스 = false;
 	private boolean _is파푸리온 = false;
 	private boolean _is린드비오르 = false;
@@ -1185,7 +967,6 @@ public class L1PcInstance extends L1Character {
 
 
 	public boolean 서버다운중 = false;
-	public boolean 바포방 = false;
 
 	private long _npcaction;
 
@@ -1209,393 +990,115 @@ public class L1PcInstance extends L1Character {
 		_quest = new CQuestSystem(this);
 		_equipment = new CUserEquipment(this);
 		_pinkNameTime = new AtomicInteger(0);
-		changeNpcId5 = 88001;
 		isChangeItem5 = false;
-		changeNpcId1 = 88002;
 		isChangeItem1 = false;
-		changeNpcId2 = 88003;
 		isChangeItem2 = false;
-		changeNpcId3 = 88004;
 		isChangeItem3 = false;
-		changeNpcId4 = 88005;
 		isChangeItem4 = false;
-		changeNpcId6 = 88006;
 		isChangeItem6 = false;
-		changeNpcId7 = 88007;
 		isChangeItem7 = false;
-		changeNpcId8 = 88008;
 		isChangeItem8 = false;
-		changeNpcId9 = 88009;
 		isChangeItem9 = false;
-		changeNpcId10 = 88010;
 		isChangeItem10 = false;
-		changeNpcId11 = 88011;
 		isChangeItem11 = false;
-		changeNpcId12 = 88012;
 		isChangeItem12 = false;
-		changeNpcId13 = 88013;
 		isChangeItem13 = false;
-		changeNpcId14 = 88014;
 		isChangeItem14 = false;
-		changeNpcId15 = 88015;
 		isChangeItem15 = false;
-		changeNpcId16 = 88016;
 		isChangeItem16 = false;
-		changeNpcId17 = 88017;
 		isChangeItem17 = false;
-		changeNpcId18 = 88018;
 		isChangeItem18 = false;
-		changeNpcId19 = 88019;
 		isChangeItem19 = false;
-		changeNpcId20 = 88020;
 		isChangeItem20 = false;
 		isChangeItem = false;
-		changeNpcId = 88021;
 	}
 
 	public boolean getIsChangeItem5() {
 		return isChangeItem5;
 	}
 
-	public void setIsChangeItem5(boolean a) {
-		isChangeItem5 = a;
-	}
-
-	public void setDefaultItem5(L1ItemInstance i) {
-		defaultItem5 = i;
-	}
-
-	public L1ItemInstance getDefaultItem5() {
-		return defaultItem5;
-
-	}
-
 	public boolean getIsChangeItem1() {
 		return isChangeItem1;
-	}
-
-	public void setIsChangeItem1(boolean a) {
-		isChangeItem1 = a;
-	}
-
-	public void setDefaultItem1(L1ItemInstance i) {
-		defaultItem1 = i;
-	}
-
-	public L1ItemInstance getDefaultItem1() {
-		return defaultItem1;
 	}
 
 	public boolean getIsChangeItem2() {
 		return isChangeItem2;
 	}
 
-	public void setIsChangeItem2(boolean a) {
-		isChangeItem2 = a;
-	}
-
-	public void setDefaultItem2(L1ItemInstance i) {
-		defaultItem2 = i;
-	}
-
-	public L1ItemInstance getDefaultItem2() {
-		return defaultItem2;
-	}
-
 	public boolean getIsChangeItem3() {
 		return isChangeItem3;
-	}
-
-	public void setIsChangeItem3(boolean a) {
-		isChangeItem3 = a;
-	}
-
-	public void setDefaultItem3(L1ItemInstance i) {
-		defaultItem3 = i;
-	}
-
-	public L1ItemInstance getDefaultItem3() {
-		return defaultItem3;
 	}
 
 	public boolean getIsChangeItem4() {
 		return isChangeItem4;
 	}
 
-	public void setIsChangeItem4(boolean a) {
-		isChangeItem4 = a;
-	}
-
-	public void setDefaultItem4(L1ItemInstance i) {
-		defaultItem4 = i;
-	}
-
-	public L1ItemInstance getDefaultItem4() {
-		return defaultItem4;
-	}
-
 	public boolean getIsChangeItem6() {
 		return isChangeItem6;
-	}
-
-	public void setIsChangeItem6(boolean a) {
-		isChangeItem6 = a;
-	}
-
-	public void setDefaultItem6(L1ItemInstance i) {
-		defaultItem6 = i;
-	}
-
-	public L1ItemInstance getDefaultItem6() {
-		return defaultItem6;
 	}
 
 	public boolean getIsChangeItem7() {
 		return isChangeItem7;
 	}
 
-	public void setIsChangeItem7(boolean a) {
-		isChangeItem7 = a;
-	}
-
-	public void setDefaultItem7(L1ItemInstance i) {
-		defaultItem7 = i;
-	}
-
-	public L1ItemInstance getDefaultItem7() {
-		return defaultItem7;
-	}
-
 	public boolean getIsChangeItem8() {
 		return isChangeItem8;
-	}
-
-	public void setIsChangeItem8(boolean a) {
-		isChangeItem8 = a;
-	}
-
-	public void setDefaultItem8(L1ItemInstance i) {
-		defaultItem8 = i;
-	}
-
-	public L1ItemInstance getDefaultItem8() {
-		return defaultItem8;
 	}
 
 	public boolean getIsChangeItem9() {
 		return isChangeItem9;
 	}
 
-	public void setIsChangeItem9(boolean a) {
-		isChangeItem9 = a;
-	}
-
-	public void setDefaultItem9(L1ItemInstance i) {
-		defaultItem9 = i;
-	}
-
-	public L1ItemInstance getDefaultItem9() {
-		return defaultItem9;
-	}
-
 	public boolean getIsChangeItem10() {
 		return isChangeItem10;
-	}
-
-	public void setIsChangeItem10(boolean a) {
-		isChangeItem10 = a;
-	}
-
-	public void setDefaultItem10(L1ItemInstance i) {
-		defaultItem10 = i;
-	}
-
-	public L1ItemInstance getDefaultItem10() {
-		return defaultItem10;
 	}
 
 	public boolean getIsChangeItem11() {
 		return isChangeItem11;
 	}
 
-	public void setIsChangeItem11(boolean a) {
-		isChangeItem11 = a;
-	}
-
-	public void setDefaultItem11(L1ItemInstance i) {
-		defaultItem11 = i;
-	}
-
-	public L1ItemInstance getDefaultItem11() {
-		return defaultItem11;
-	}
-
 	public boolean getIsChangeItem12() {
 		return isChangeItem12;
-	}
-
-	public void setIsChangeItem12(boolean a) {
-		isChangeItem12 = a;
-	}
-
-	public void setDefaultItem12(L1ItemInstance i) {
-		defaultItem12 = i;
-	}
-
-	public L1ItemInstance getDefaultItem12() {
-		return defaultItem12;
 	}
 
 	public boolean getIsChangeItem13() {
 		return isChangeItem13;
 	}
 
-	public void setIsChangeItem13(boolean a) {
-		isChangeItem13 = a;
-	}
-
-	public void setDefaultItem13(L1ItemInstance i) {
-		defaultItem13 = i;
-	}
-
-	public L1ItemInstance getDefaultItem13() {
-		return defaultItem13;
-	}
-
 	public boolean getIsChangeItem14() {
 		return isChangeItem14;
-	}
-
-	public void setIsChangeItem14(boolean a) {
-		isChangeItem14 = a;
-	}
-
-	public void setDefaultItem14(L1ItemInstance i) {
-		defaultItem14 = i;
-	}
-
-	public L1ItemInstance getDefaultItem14() {
-		return defaultItem14;
 	}
 
 	public boolean getIsChangeItem15() {
 		return isChangeItem15;
 	}
 
-	public void setIsChangeItem15(boolean a) {
-		isChangeItem15 = a;
-	}
-
-	public void setDefaultItem15(L1ItemInstance i) {
-		defaultItem15 = i;
-	}
-
-	public L1ItemInstance getDefaultItem15() {
-		return defaultItem15;
-	}
-
 	public boolean getIsChangeItem16() {
 		return isChangeItem16;
-	}
-
-	public void setIsChangeItem16(boolean a) {
-		isChangeItem16 = a;
-	}
-
-	public void setDefaultItem16(L1ItemInstance i) {
-		defaultItem16 = i;
-	}
-
-	public L1ItemInstance getDefaultItem16() {
-		return defaultItem16;
 	}
 
 	public boolean getIsChangeItem17() {
 		return isChangeItem17;
 	}
 
-	public void setIsChangeItem17(boolean a) {
-		isChangeItem17 = a;
-	}
-
-	public void setDefaultItem17(L1ItemInstance i) {
-		defaultItem17 = i;
-	}
-
-	public L1ItemInstance getDefaultItem17() {
-		return defaultItem17;
-	}
-
 	public boolean getIsChangeItem18() {
 		return isChangeItem18;
-	}
-
-	public void setIsChangeItem18(boolean a) {
-		isChangeItem18 = a;
-	}
-
-	public void setDefaultItem18(L1ItemInstance i) {
-		defaultItem18 = i;
-	}
-
-	public L1ItemInstance getDefaultItem18() {
-		return defaultItem18;
 	}
 
 	public boolean getIsChangeItem19() {
 		return isChangeItem19;
 	}
 
-	public void setIsChangeItem19(boolean a) {
-		isChangeItem19 = a;
-	}
-
-	public void setDefaultItem19(L1ItemInstance i) {
-		defaultItem19 = i;
-	}
-
-	public L1ItemInstance getDefaultItem19() {
-		return defaultItem19;
-	}
-
 	public boolean getIsChangeItem20() {
 		return isChangeItem20;
-	}
-
-	public void setIsChangeItem20(boolean a) {
-		isChangeItem20 = a;
-	}
-
-	public void setDefaultItem20(L1ItemInstance i) {
-		defaultItem20 = i;
-	}
-
-	public L1ItemInstance getDefaultItem20() {
-		return defaultItem20;
 	}
 
 	public boolean getIsChangeItem() {
 		return isChangeItem;
 	}
 
-	public void setIsChangeItem(boolean a) {
-		isChangeItem = a;
-	}
-
-	public void setDefaultItem(L1ItemInstance i) {
-		defaultItem3 = i;
-	}
-
-	public L1ItemInstance getDefaultItem() {
-		return defaultItem;
-	}
-
 	public long get_lastPasswordChangeTime() {
 		return _lastPasswordChangeTime;
-	}
-
-	public long get_lastLocalTellTime() {
-		return _lastLocalTellTime;
 	}
 
 	public void update_lastPasswordChangeTime() {
@@ -1636,14 +1139,6 @@ public class L1PcInstance extends L1Character {
 		return _pinkNameTime.getAndSet(timeValue);
 	}
 
-	public void setHomnam(boolean flag) {
-		_isHomnam = flag;
-	}
-
-	public boolean isHomnam() {
-		return _isHomnam;
-	}
-
 	public void set특정보스(boolean flag) {
 		_is특정보스 = flag;
 	}
@@ -1658,17 +1153,6 @@ public class L1PcInstance extends L1Character {
 
 	public boolean is특정보스투() {
 		return _is특정보스투;
-	}
-	
-	public boolean _is공성보상 = false; {
-	}
-
-	public void set공성보상(boolean flag) {
-		_is공성보상 = flag;
-	}
-
-	public boolean is공성보상() {
-		return _is공성보상;
 	}
 
 	public void setBosMon(boolean flag) {
@@ -1719,14 +1203,6 @@ public class L1PcInstance extends L1Character {
 		return _is제로스;
 	}
 
-
-	public void set기르타스(boolean flag) {
-		_is기르타스 = flag;
-	}
-
-	public boolean is기르타스() {
-		return _is기르타스;
-	}
 
 	public void set발라카스(boolean flag) {
 		_is발라카스 = flag;
@@ -1786,17 +1262,6 @@ public class L1PcInstance extends L1Character {
 
 	/** 피엠틱 컨트롤러 **/
 
-	public void 포커스3단() {
-		// The third stage has no independent duration or speed source.
-		// Do not publish its visual after the underlying FOCUS_WAVE expired.
-		if (!hasSkillEffect(L1SkillId.포커스3단)
-				|| !hasSkillEffect(L1SkillId.FOCUS_WAVE)) return;
-		inc_focus_wave_level();
-		SC_SkillSound.send(this, getId(), 16533);
-		SC_SkillSound.broadcast(this, getId(), 16533);
-		SC_SkillBrave.send(this, getId(), 12, Math.max(0, getSkillEffectTimeSec(L1SkillId.FOCUS_WAVE)));
-		SC_SkillBrave.broadcast(this, getId(), 12, 0);
-	}
 	public void 레벨버프() {
 		if (this.getLevel() == 90) {
 			this.addMaxHp(100);
@@ -1830,42 +1295,6 @@ public class L1PcInstance extends L1Character {
 	
 	}
 	
-	public void 저지먼트1() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트1)){
-			applySkillModifierFromOwner(L1SkillId.잠재력저지먼트1, 0);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3881, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트2() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트2)){
-			applySkillModifierFromOwner(L1SkillId.잠재력저지먼트2, 0);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3882, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트3() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트3)){
-			applySkillModifierFromOwner(L1SkillId.잠재력저지먼트3, 0);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3883, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트4() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트4)){
-			applySkillModifierFromOwner(L1SkillId.잠재력저지먼트4, 0);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3887, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트5() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트5)){
-			applySkillModifierFromOwner(L1SkillId.잠재력저지먼트5, 0);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3884, 8, true);
-			SC_SPMR.send(this);
-			
-		}
-	}
 
 	public void startObjectAutoUpdate() { 
 		nextSessionStamp();
@@ -2046,23 +1475,6 @@ public class L1PcInstance extends L1Character {
 	    }
 	}
 
-	public void broadcastRemoveAllKnownObjects() {
-		final List<L1Object> scannedObjects = borrowKnownObjects();
-        try {
-            for (int scanIndex = 0, scanSize = scannedObjects.size(); scanIndex < scanSize; scanIndex++) {
-                final L1Object known = scannedObjects.get(scanIndex);
-			if (known == null) {
-				continue;
-			}
-			SC_RemoveObject.send(
-					getNetConnection(),
-					known);
-		
-            }
-        } finally {
-            releaseKnownObjects(scannedObjects);
-        }
-	}
 	
 	private void sendVisualEffect() {
 		int poisonId = 0;
@@ -2133,7 +1545,6 @@ public class L1PcInstance extends L1Character {
 		if (isGm())// 원본
 			i = getMaxMp();
 
-		// i = getMaxMp();//MP소비안댐 테스트용삭제요망
 
 		super.setCurrentMp(i);
 		SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
@@ -2198,10 +1609,6 @@ public class L1PcInstance extends L1Character {
 		ValidateParameters(VB_PDEFEND);
 	}
 
-	public L1ClassFeature getClassFeature() {
-		return _classFeature;
-	}
-
 	@Override
 	public int getExp() {
 		return _exp;
@@ -2218,14 +1625,6 @@ public class L1PcInstance extends L1Character {
 
 	public synchronized void setReturnStat(int i) {
 		_returnstat = i;
-	}
-
-	private L1PcInstance getStat() {
-		return null;
-	}
-
-	public void reduceCurrentHp(double d, L1Character l1character) {
-		getStat().reduceCurrentHp(d, l1character);
 	}
 
 	private void notifyPlayersLogout(Collection<L1PcInstance> playersArray) {
@@ -2607,7 +2006,6 @@ public class L1PcInstance extends L1Character {
 			}
 		}
 
-		//try { disposeActionExecutor();} catch (Throwable ignore) {}
         
 	}
     /** Persist the attendance snapshot before handing the account to another PC. */
@@ -2734,10 +2132,6 @@ public class L1PcInstance extends L1Character {
 		_chatParty = cp;
 	}
 
-	public int getPartyID() {
-		return _partyID;
-	}
-
 	public void setPartyID(int partyID) {
 		_partyID = partyID;
 	}
@@ -2768,14 +2162,6 @@ public class L1PcInstance extends L1Character {
 		_tempID = tempID;
 	}
 
-	public boolean 텔대기() {
-		return _텔대기;
-	}
-
-	public void 텔대기(boolean flag) {
-		_텔대기 = flag;
-	}
-
 	public boolean isDrink() {
 		return _isDrink;
 	}
@@ -2803,16 +2189,6 @@ public class L1PcInstance extends L1Character {
 		return _isAutoClanjoin;
 	}
 
-	public void setAutoClanjoin(boolean flag) {
-		_isAutoClanjoin = flag;
-	}
-	public boolean isAutoFish() {
-		return _isAutofish;
-	}
-
-	public void setAutoFish(boolean flag) {
-		_isAutofish = flag;
-	}
     public PlayerPrivateStore.State privateStoreState() {
         final PlayerPrivateStore store = privateStore;
         return store == null ? PlayerPrivateStore.initialState() : store.snapshot();
@@ -2916,16 +2292,6 @@ public class L1PcInstance extends L1Character {
 		birthday = t;
 	}
 
-	private int _TelType = 0;
-
-	public int getTelType() {
-		return _TelType;
-	}
-
-	public void setTelType(int i) {
-		_TelType = i;
-	}
-
 	private int AinState = 0;
 
 	public int getAinState() {
@@ -2949,18 +2315,6 @@ public class L1PcInstance extends L1Character {
 	public int[] DragonPortalLoc = new int[3];// 드래곤 포탈
 
 
-	public void sendPackets(ProtoOutputStream stream, boolean isClear) {
-		if (getNetConnection() != null)
-			getNetConnection().sendPacket(stream, isClear);
-	}
-
-	public void sendPackets(CServerPacket[] sp, boolean clear) {
-		if (getNetConnection() != null) {
-			for (CServerPacket pck : sp)
-				getNetConnection().sendPacket(pck);
-		}
-	}
-
 	public void sendPackets(CServerPacket sp, boolean clear) {
 		try {
 			if (getNetConnection() != null) {
@@ -2969,49 +2323,6 @@ public class L1PcInstance extends L1Character {
 		} catch (Exception e) {
 		}
 	}
-	public void sendPackets(CServerPacket sp, boolean clear, int clanid) {
-		try {
-			if (getNetConnection() != null) {
-				if(this.getClanid() == clanid && this.getClanid() != 0){
-				getNetConnection().sendPacket(sp);
-				
-				}
-			}
-		} catch (Exception e) {
-		}
-	}
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    public void sendPackets(l1j.server.server.model.network.packet.IPacketWriter<CUserSocket>[] packets, boolean clear) {
-        if (packets == null) return;
-        for (int i = 0; i < packets.length; i++) {
-            sendPackets(packets[i], clear);
-        }
-    }
-
-    public void sendPackets(l1j.server.server.model.network.packet.IPacketWriter<CUserSocket> packet, boolean clear) {
-        if (packet == null) return;
-        final CUserSocket socket = getNetConnection();
-        if (socket == null || !socket.isConnected()) return;
-        socket.enqueuePacket(packet);
-    }
 
     public void sendPackets(String s) {
         SC_SystemMessage.send(this, s);
@@ -3421,15 +2732,6 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
         return (int) Math.floor(damage * Math.pow(2.0 / 3.0, magicStackCount));
     }
 
-
-	/**
-	 * CCreature::GotDamage-inspired victim-side application. All legacy armor, barrier,
-	 * combat-status, atomic HP, resurrection item and death side effects remain
-	 * here, executed by the target controller rather than the attacker thread.
-	 */
-    public void GotDamage(L1Character attacker, int damage) {
-        GotDamage(attacker, damage, false);
-    }
 
 	public void GotDamage(L1Character attacker, int damage, boolean applyMagicStack) {
         applyReceivedDamage(attacker, damage, applyMagicStack, false);
@@ -4076,20 +3378,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		addExp(exp);
 	}
 
-	public void resExpToTemple() {
-		int oldLevel = getLevel();
-		int needExp = ExpTable.getNeedExpNextLevel(oldLevel);
-		int exp = 0;
-		double ratio;
-        ratio = 0.025;
-
-		exp = (int) (needExp * ratio);
-		if (exp == 0)
-			return;
-
-		addExp(exp);
-	}
-
 	public void deathPenalty() {
 		int oldLevel = getLevel();
 		int needExp = ExpTable.getNeedExpNextLevel(oldLevel);
@@ -4116,11 +3404,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	}
 
 
-	public BookmarkSlot getBookMark(String name) { return userBookmark.FindSlot(name); }
-	public BookmarkSlot getBookMark(int id) { return userBookmark.FindById(id); }
 	public int getBookMarkSize() { return userBookmark.size(); }
 	public void addBookMark(BookmarkSlot book) { userBookmark.AppendCommittedSlot(book); }
-	public void removeBookMark(BookmarkSlot book) { userBookmark.RemoveCommittedSlot(book); }
 
 	public L1ItemInstance getWeapon() {
 		return _weapon;
@@ -4134,14 +3419,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return getEquipment().getWeaponSwap();
 	}
 
-	public L1ItemInstance getArmor() {
-		return _armor;
-	}
-
-	public void setArmor(L1ItemInstance armor) {
-		_armor = armor;
-	}
-
 	public L1ItemInstance getSecondWeapon() {
 		return _secondweapon;
 	}
@@ -4152,28 +3429,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public CQuestSystem getQuest() {
 		return _quest;
-	}
-
-	public String getClassName() {
-		if (isCrown()) {
-			return "군주";
-		} else if (isKnight()) {
-			return "기사";
-		} else if (isElf()) {
-			return "엘프";
-		} else if (isWizard()) {
-			return "마법사";
-		} else if (isDarkelf()) {
-			return "다크엘프";
-		} else if (isDragonknight()) {
-			return "용기사";
-		} else if (isBlackwizard()) {
-			return "환술사";
-		} else if (isWarrior()) {
-			return "전사";
-		}
-
-		return "직업명";
 	}
 
 	public int getClassNumber() {
@@ -4243,20 +3498,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		CWorld.playerKeysChanged(this);
 	}
 
-	public void setBaseMagicDmg(int i) {
-		_baseMagicDmg = i;
-	}
-
 	public int getBaseMagicDmg() {
 		return getBaseMagicDmgByLevelClass() + _baseMagicDmg;
-	}
-
-	public void setBaseMagicDecreaseMp(int i) {
-		_baseMagicDecreaseMp = i;
-	}
-
-	public int getBaseMagicDecreaseMp() {
-		return _baseMagicDecreaseMp;
 	}
 
 	public boolean submitSkillPumpStart(int skillId, int duration) {
@@ -4361,16 +3604,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     public void setContribution(int contribution) {
         townMembership.setContribution(contribution);
     }
-
-	private boolean _morning = false;
-
-	public void setMorning(boolean flag) {
-		this._morning = flag;
-	}
-
-	public boolean getMorning() {
-		return _morning;
-	}
 
 	public boolean isBanned() {
 		return _banned;
@@ -4643,13 +3876,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
         if (townMembership.townId() > 0) townMembership.earn(contribution);
     }
 
-	public static void remove_skills(L1PcInstance pc, Integer[] skills) {
-		for(Integer skillId : skills) {
-			if(pc.hasSkillEffect(skillId)) {
-				pc.removeSkillEffect(skillId);
-			}
-		}
-	}
 	
     // Level-gift completion is not a normal quest. Bit zero in the durable
     // ledger means this character's legacy quest flags have been reviewed once.
@@ -5092,14 +4318,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_ghost = flag;
 	}
 
-	public boolean isGhostCanTalk() {
-		return _ghostCanTalk;
-	}
-
-	public void setGhostCanTalk(boolean flag) {
-		_ghostCanTalk = flag;
-	}
-
 	public boolean isReserveGhost() {
 		return _isReserveGhost;
 	}
@@ -5108,13 +4326,9 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_isReserveGhost = flag;
 	}
 
-	public void beginGhost(int locx, int locy, short mapid, boolean canTalk) {
-		beginGhost(locx, locy, mapid, canTalk, 0);
-	}
-
 	private transient CIOThreadCallback.Handle _ghostHandle;
 	
-	public void beginGhost(int locx, int locy, short mapid, boolean canTalk, int sec) {
+	public void beginGhost(int locx, int locy, short mapid, int sec) {
 		if (isGhost()) {
 			return;
 		}
@@ -5122,7 +4336,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_ghostSaveLocY = getY();
 		_ghostSaveMapId = getMapId();
 		setGhost(true);
-		setGhostCanTalk(canTalk);
 		setReserveGhost(false);
 		this.TeleportToLocation(locx, locy, mapid, getHeading(), 169, true, false);
 		if (sec > 0) {
@@ -5140,7 +4353,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	        _ghostHandle = null;
 	    }   
 		setGhost(false);
-		setGhostCanTalk(true);
 		setReserveGhost(false);
 		this.TeleportToLocation(_ghostSaveLocX, _ghostSaveLocY, _ghostSaveMapId, _ghostSaveHeading, 169, true, false);
 	}
@@ -5235,26 +4447,12 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_lastPk = new Timestamp(System.currentTimeMillis());
 	}
 
-	public boolean isWanted() {
-		if (_lastPk == null) {
-			return false;
-		} else if (System.currentTimeMillis() - _lastPk.getTime() > 24 * 3600 * 1000) {
-			setLastPk(null);
-			return false;
-		}
-		return true;
-	}
-
 	public Timestamp getDeleteTime() {
 		return _deleteTime;
 	}
 
 	public void setDeleteTime(Timestamp time) {
 		_deleteTime = time;
-	}
-
-	public Timestamp getLastLoginTime() {
-		return _lastLoginTime;
 	}
 
 	public void setLastLoginTime(Timestamp time) {
@@ -5427,7 +4625,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			bonusS = 0;
 		}
 
-		//int calst = totalS - (bonusS + getElixirStats() + 75);
 		int calst = totalS - (bonusS + getElixirStats() + 150);
 
 		if (calst > 0 && !isGm()) {
@@ -5473,7 +4670,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			bonusS = 0;
 		}
 
-		//int calst = totalS - (bonusS + getElixirStats() + 75);
 		int calst = totalS - (bonusS + getElixirStats() + 150);
 
 		if (calst > 0 && !isGm()) {
@@ -5571,36 +4767,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_redKnightClanId = i;
 	}
 
-	public int getRedKnightDamage() {
-		return _redKnightDamage;
-	}
-
-	public void setRedKnightDamage(int i) {
-		_redKnightDamage = i;
-	}
-
-	public void addRedKnightDamage(int i) {
-		_redKnightDamage += i;
-	}
-
-	public int getRedKnightKill() {
-		return _redKnightKill;
-	}
-
-	public void setRedKnightKill(int i) {
-		_redKnightKill = i;
-	}
-
-	public void addRedKnightKill(int i) {
-		_redKnightKill += i;
-	}
-
 	private String _sealingPW; //
 
-
-	public String getSealingPW() {
-		return _sealingPW;
-	}
 
 	public void setSealingPW(String s) {
 		_sealingPW = s;
@@ -5614,15 +4782,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public int getSealScrollTime() {
 		return _sealScrollTime;
-	}
-	int _sealScrollTime2;
-
-	public void setSealScrollTime2(int sealScrollTime2) {
-		_sealScrollTime2 = sealScrollTime2;
-	}
-
-	public int getSealScrollTime2() {
-		return _sealScrollTime2;
 	}
 
 	int _sealScrollCount;
@@ -5688,10 +4847,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_gm = flag;
 	}
 
-	public boolean isMonitor() {
-		return _monitor;
-	}
-
 	public void setMonitor(boolean flag) {
 		_monitor = flag;
 	}
@@ -5703,16 +4858,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		if (pumpedBowRates != value) pumpedBowRates = value;
 	}
 
-	public int getBowDmgRate() {
-		return _bowDmgRate + (int) pumpedBowRates;
-	}
-
 	public void addBowDmgRate(int i) {
 		_bowDmgRate += i;
-	}
-
-	public int getDmgRate() {
-		return _DmgRate + (short) (pumpedRegenAndWeaponRates >>> 32);
 	}
 
 	public void addDmgRate(int i) {
@@ -5735,16 +4882,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_HitRate += i;
 	}
 
-	public int getDmgupByArmor() {
-		return _DmgupByArmor;
-	}
-
 	public void addDmgupByArmor(int i) {
 		_DmgupByArmor += i;
-	}
-
-	public int getBowDmgupByArmor() {
-		return _bowDmgupByArmor;
 	}
 
 	public void addBowDmgupByArmor(int i) {
@@ -5809,30 +4948,10 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_dessertId = i;
 	}
 
-	/** 패키지상점 **/
-	private int CashStep = 0;
-
-	public int getCashStep() {
-		return CashStep;
-	}
-
-	public void setCashStep(int cashStep) {
-		CashStep = cashStep;
-	}
-
-	/** 패키지상점 **/
-
 	/** 로봇 시작 **/
-	private int teleportTime = 0;
-	private int teleportTime2 = 0;
-	private int skillTime = 0;
-	private int skillTime2 = 0;
 	private long _quiztime = 0;
 	private long _quiztime2 = 0;
 	private long _quiztime3 = 0;
-	// private int currentTeleportCount = 0;
-	private int currentSkillCount = 0;
-	private int currentSkillCount2 = 0;
 
 	// 콤보시스템
 	private int comboCount;
@@ -5859,54 +4978,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public void setQuizTime3(long l) {
 		_quiztime3 = l;
-	}
-
-	public int getTeleportTime() {
-		return teleportTime;
-	}
-
-	public void setTeleportTime(int teleportTime) {
-		this.teleportTime = teleportTime;
-	}
-
-	public int getTeleportTime2() {
-		return teleportTime2;
-	}
-
-	public void setTeleportTime2(int teleportTime2) {
-		this.teleportTime2 = teleportTime2;
-	}
-
-	public int getSkillTime2() {
-		return skillTime2;
-	}
-
-	public void setSkillTime2(int skillTime2) {
-		this.skillTime2 = skillTime2;
-	}
-
-	public int getSkillTime() {
-		return skillTime;
-	}
-
-	public void setSkillTime(int skillTime) {
-		this.skillTime = skillTime;
-	}
-
-	public int getCurrentSkillCount() {
-		return currentSkillCount;
-	}
-
-	public void setCurrentSkillCount(int currentSkillCount) {
-		this.currentSkillCount = currentSkillCount;
-	}
-
-	public int getCurrentSkillCount2() {
-		return currentSkillCount2;
-	}
-
-	public void setCurrentSkillCount2(int currentSkillCount2) {
-		this.currentSkillCount2 = currentSkillCount2;
 	}
 
 	
@@ -5971,10 +5042,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return _callClanHeading;
 	}
 
-	public void setCallClanHeading(int i) {
-		_callClanHeading = i;
-	}
-
 	 /** 바포메트 시스템 **/
     private int _nbapoLevel;
     private int _obapoLevel;
@@ -5983,10 +5050,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     public int LawfulMR = 0;
     public int LawfulSP = 0;
     public int LawfulAT = 0;
-
-    public int getBapodmg() {
-        return _bapodmg;
-    }
 
     public void setBapodmg(int i) {
         _bapodmg = i;
@@ -6065,16 +5128,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	/** 장신구인첸트리뉴얼 **/
 	public int _accessoryHeal = 0;
 
-	public int getAccessoryHeal() {
-		return _accessoryHeal;
-	}
-
 	public void setAccessoryHeal(int i) {
 		_accessoryHeal = i;
-	}
-
-	public void addAccessoryHeal() {
-		_accessoryHeal += 1;
 	}
 
 	private boolean _isGambling = false;
@@ -6202,16 +5257,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		CWorld.getInstance().getInventory(getX(), getY(), getMapId()).CreateOrAddItem(drop);
 	}
 
-	public void movePlayerClanData(L1Clan move_clan) {
-		setClanid(move_clan.getClanId());
-		setClanname(move_clan.getClanName());
-		setTitle("");
-		setClanMemberNotes("");
-		setClanRank(L1Clan.수련);
-		save();
-		move_clan.addClanMember(getName(), getClanRank(), getLevel(), "", getId(), getType(), getOnlineStatus(), null);
-	}
-
     /** Apply only the already-committed membership state. No JDBC or packets. */
     public void ClearCommittedClanData() {
 		setClanid(0);
@@ -6299,24 +5344,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		FishingShopBuyTime_1 = fishingShopBuyTime_1;
 	}
 
-	private boolean createNewItem(L1PcInstance pc, int item_id, int count, int EnchantLevel, int AttEnchantLevel,
-			int Bless) {
-		L1ItemInstance item = CObjectDB.CreateItem(item_id);
-		if (item != null) {
-			item.setCount(count);
-			item.setEnchantLevel(EnchantLevel);
-			item.setAttrEnchantLevel(AttEnchantLevel);
-			item.setIdentified(true);
-			pc.getInventory().CreateOrAddItem(item);
-			item.setBless(Bless);
-			pc.getInventory().updateItem(item, CUserInventory.COL_BLESS);
-			pc.getInventory().saveItem(item, CUserInventory.COL_BLESS);
-			return true;
-		} else {
-			return false;
-		}
-	}
-
 	private int risingUp = 0;
 
 	public int getRisingUp() {
@@ -6367,10 +5394,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	private int _attackSpeed;
 
-	public int getAttackSpeed() {
-		return this._attackSpeed;
-	}
-
 	public void setAttackSpeed() {
 		int spriteId = getCurrentSpriteId();
 	    int level = getLevel();
@@ -6402,10 +5425,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return this._polyIdByEquip;
 	}
 
-	public void setPolyIdByEquip(int i) {
-		this._polyIdByEquip = i;
-	}
-
 	public boolean is시간제() {
 		return _equipment.hasTimedEquipment();
 	}
@@ -6419,36 +5438,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public void setBuffTime(long i) {
 		_buffTime = i;
-	}
-
-	private boolean _isOneTel = false;
-
-	public void setOneTel(boolean a) {
-		_isOneTel = a;
-	}
-
-	public boolean isOneTel() {
-		return _isOneTel;
-	}
-
-	private int _robotAIType;
-
-	public int getRobotAIType() {
-		return _robotAIType;
-	}
-
-	public void setRobotAIType(int i) {
-		_robotAIType = i;
-	}
-
-	private int _robotPattern = -1;
-
-	public int getRobotPattern() {
-		return _robotPattern;
-	}
-
-	public void setRobotPattern(int i) {
-		_robotPattern = i;
 	}
 
 
@@ -6520,10 +5509,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			return Config.IMMUNE_DMG7;
 	}
 
-	public int getLastImmuneLevel() {
-		return _lastImmuneLevel;
-	}
-
 	public void setLastImmuneLevel(int i) {
 		_lastImmuneLevel = i;
 	}
@@ -6559,10 +5544,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	}
 
 	private ExpAmplifier _expAmplifier;
-
-	public ExpAmplifier getExpAmplifier() {
-		return _expAmplifier;
-	}
 
 	public void setExpAmplifier(ExpAmplifier amp) {
 		if (_expAmplifier != null) {
@@ -6633,10 +5614,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return _isOutsideChat;
 	}
 
-	public void setOutSideChat(boolean b) {
-		_isOutsideChat = b;
-	}
-
 	private long _lastNpcClickMs = 0L;
 
 	public long getLastNpcClickMs() {
@@ -6647,15 +5624,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		_lastNpcClickMs = l;
 	}
 
-	private int _charLevelBonus;
-
-	public int getCharLevelBonus() {
-		return _charLevelBonus;
-	}
-
-	public void setCharLevelBonus(int i) {
-		_charLevelBonus = i;
-	}
 	/** Returns admission; the receipt owns live publication and the client reply. */
 	public boolean onStat(String statName) {
 		return onStat(getNetConnection(), getSessionStamp(), statName, null, null);
@@ -6788,10 +5756,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return _magicDodgeProb;
 	}
 
-	public void setMagicDodgeProbability(int i) {
-		_magicDodgeProb = i;
-	}
-
 	public void addMagicDodgeProbability(int i) {
 		_magicDodgeProb += i;
 
@@ -6848,10 +5812,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return _isOnTargetEffect;
 	}
 
-	public void setOnTargetEffect(boolean b) {
-		_isOnTargetEffect = b;
-	}
-
 	private Timestamp _lastTopBless;
 
 	public void setLastTopBless(Timestamp ts) {
@@ -6878,14 +5838,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public void set_instance_status(EPcStatus instance_status) {
 		_instance_status = instance_status;
-	}
-
-	public EPcStatus get_instance_status() {
-		return _instance_status;
-	}
-
-	public boolean is_none() {
-		return _instance_status.equals(EPcStatus.NONE);
 	}
 
 	public boolean is_world() {
@@ -6982,24 +5934,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return _lateral_magic_rate;
 	}
 
-	public void load_lateral_status() {
-		Selector.exec("select * from tb_lateral_status where character_id=?", new SelectorHandler() {
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, getId());
-			}
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while (rs.next()) {
-					add_lateral_damage(rs.getInt("lateral_damage"));
-					add_lateral_reduction(rs.getInt("lateral_reduction"));
-					add_lateral_magic_rate(rs.getInt("lateral_magic_rate"));
-				}
-			}
-		});
-	}
-
 	public void delete_lateral_status() {
 		set_lateral_damage(0);
 		set_lateral_reduction(0);
@@ -7031,10 +5965,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	}
 
 	private DungeonTimeUserInformation _dtInfo = DungeonTimeUserInformation.newInstance();
-
-	public DungeonTimeUserInformation get_dungeon_information() {
-		return _dtInfo;
-	}
 
 	public DungeonTimeProgress<?> get_progress(DungeonTimeInformation dtInfo) {
 		return _dtInfo.get_progress(dtInfo);
@@ -7207,10 +6137,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	private int _EnviroMentCount;
 
-	public int getEnviroMentCount() {
-		return _EnviroMentCount;
-	}
-
 	public void setEnviroMentCount(int i) {
 		_EnviroMentCount = i;
 	}
@@ -7238,11 +6164,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public int getEinhasadBlessper() {
 		return _EinhasadBlessper;
-	}
-
-	public void setEinhasadBlessper(int einhasadblessper) {
-		_EinhasadBlessper = einhasadblessper;
-		SC_REST_EXP_INFO_NOTI.send(this);
 	}
 
 	public void addEinhasadBlessper(int i) {
@@ -7279,7 +6200,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		}
 	}
 
-	private boolean _playsupport;
 	
 	public boolean 마스터;
 	
@@ -7293,13 +6213,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		this.changechaname = changechaname;
 	}
 
-	public boolean isPlaySupport() {
-		return _playsupport;
-	}
-
-	public void setPlaySupport(boolean flag) {
-		_playsupport = flag;
-	}
 	
 	public boolean 영웅합성확률증가 = false;
 	public boolean 전설합성확률증가 = false;
@@ -7492,14 +6405,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		isAutoHunt = flag;
 	}
 
-	private int _manaDrainCount = 0;
-	private int _lastTargetId = 0;
-
-	public int get_manaDrainCount() { return _manaDrainCount; }
-	public void set_manaDrainCount(int i) { _manaDrainCount = i; }
-
-	public int get_lastTargetId() { return _lastTargetId; }
-	public void set_lastTargetId(int i) { _lastTargetId = i; }
 	
 	private transient volatile int _sessionStamp = 0;
 	public int nextSessionStamp() {
@@ -7536,10 +6441,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	public int getDollHpRegenTick() { return _totalDollHpRegenTick; }
 	public int getDollMpRegenTick() { return _totalDollMpRegenTick; }
 
-	public void resetDollRegenTick() {
-	    _totalDollHpRegenTick = 0;
-	    _totalDollMpRegenTick = 0;
-	}
 	
 	private transient ExpBonusState _expBonusState;
 	public ExpBonusState expBonusState() {
@@ -7612,7 +6513,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			_followerlist = null;
 		}
 		sharedReuseDelaysOfItems.RemoveReuseDelayAll();
-		_fishingitem = null;
 
 		try {
 			super.dispose();
@@ -7636,25 +6536,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	        if (list == null) {
 	            list = new L1SmallIntMap<L1NpcInstance>(2);
 	            _petlist = list;
-	        }
-
-	        return list;
-	    }
-	}
-
-	private L1SmallIntMap<L1SupportInstance> ensureSupportList() {
-	    L1SmallIntMap<L1SupportInstance> list = _supportlist;
-
-	    if (list != null) {
-	        return list;
-	    }
-
-	    synchronized (this) {
-	        list = _supportlist;
-
-	        if (list == null) {
-	            list = new L1SmallIntMap<L1SupportInstance>(1);
-	            _supportlist = list;
 	        }
 
 	        return list;
@@ -7764,18 +6645,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	            : Collections.<Integer, L1DollInstance>emptyMap();
 	}
 
-	public void addSupport(L1SupportInstance support) {
-	    ensureSupportList().put(support.getId(), support);
-	}
-
-	public void removeSupport(L1SupportInstance support) {
-	    final L1SmallIntMap<L1SupportInstance> list = _supportlist;
-
-	    if (list != null) {
-	        list.remove(support.getId());
-	    }
-	}
-
 	public Map<Integer, L1SupportInstance> getSupportList() {
 	    final L1SmallIntMap<L1SupportInstance> list = _supportlist;
 
@@ -7843,11 +6712,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	public boolean fouIsFinished(int token) {
 	    return token != 0 && this.fouToken == token && fouHitsConsumed >= fouHitsTotal;
-	}
-
-	public int fouGetRemainCharges(int token) {
-	    if (token == 0 || fouToken != token) return 0;
-	    return fouRemainCharges;
 	}
 
 	public void fouClear() {

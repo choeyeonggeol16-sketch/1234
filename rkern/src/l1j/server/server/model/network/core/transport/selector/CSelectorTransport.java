@@ -18,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -53,6 +54,7 @@ public final class CSelectorTransport implements AutoCloseable {
         void onRawRead(int bytes);
         void onRawWrite(long bytes, boolean gather);
         void onRawDeadline();
+        default void prepareRawSingleWrite(ByteBuffer first) {}
     }
 
     /** Installed on existing owner threads by the game scheduler. */
@@ -91,8 +93,16 @@ public final class CSelectorTransport implements AutoCloseable {
     private static final int COMMAND_BUDGET = 64;
     private static final int READY_BUDGET = 256;
     private static final long OWNER_PHASE_NANOS = 500_000;
+    private static final boolean AUDIT_WRITES = Boolean.getBoolean("rkern.bench.javaLateGatherCounts");
+    private static final LongAdder RAW_WRITES = new LongAdder();
+    private static final LongAdder PROMOTED_WRITES = new LongAdder();
+    private static final LongAdder PROMOTED_PARTIAL_WRITES = new LongAdder();
     private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(5);
     private static final System.Logger LOG = System.getLogger(CSelectorTransport.class.getName());
+
+    public static long[] rawWriteAuditSnapshot() {
+        return new long[] {RAW_WRITES.sum(), PROMOTED_WRITES.sum(), PROMOTED_PARTIAL_WRITES.sum()};
+    }
 
     private final Config config;
     private final RawHandler handler;
@@ -382,7 +392,21 @@ public final class CSelectorTransport implements AutoCloseable {
 
         private long writeRawReady() throws IOException {
             if (!hasRawWrite()) return 0;
+            boolean promoted = false;
+            if (singleWrite != null && singleWrite.position() == 0 && writeCount == 0
+                    && writeCompletion == null && drainReason == null) {
+                rawEndpoint.prepareRawSingleWrite(singleWrite);
+                if (!hasRawWrite()) return 0;
+                promoted = gather != null;
+            }
             long bytes = singleWrite != null ? channel.write(singleWrite) : channel.write(gather, writeOffset, writeCount);
+            if (AUDIT_WRITES) {
+                RAW_WRITES.increment();
+                if (promoted) {
+                    PROMOTED_WRITES.increment();
+                    if (bytes > 0 && hasWriteRemaining()) PROMOTED_PARTIAL_WRITES.increment();
+                }
+            }
             if (drainReason != null) {
                 // After the drain starts, the provider owns the remainder of the last request.
                 // Its completion callback cannot register another WRITE to send a partial tail.
@@ -390,6 +414,17 @@ public final class CSelectorTransport implements AutoCloseable {
                 if (!hasWriteRemaining()) completeWrite(drainBytes);
             } else if (bytes != 0) completeWrite(bytes);
             return bytes;
+        }
+
+        /** Replaces the current, untouched raw descriptor on its owning Selector. */
+        public void promoteArmedSingleWrite(ByteBuffer[] buffers, int count) {
+            requireRawEndpoint();
+            if (singleWrite == null || singleWrite != buffers[0] || singleWrite.position() != 0
+                    || writeCount != 0 || writeCompletion != null || count < 2 || count > buffers.length)
+                throw new IllegalStateException("single WRITE descriptor changed");
+            gather = buffers;
+            singleWrite = null;
+            writeCount = count;
         }
 
         private boolean hasWriteRemaining() {

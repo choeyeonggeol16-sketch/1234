@@ -812,29 +812,7 @@ public abstract class CSocket extends CIOSocket {
             if (_writing != null && !_writing._ioPending) {
                 current = _writing;
                 cancelled = (_closed != 0);
-                if (!cancelled && _gatherCount == 0 && _queued != 0) {
-                    if (_gatherFrames == null) {
-                        _gatherFrames = new CIOBufferEx[GATHER_MAX_FRAMES];
-                        _gatherBuffers = new ByteBuffer[GATHER_MAX_FRAMES];
-                    }
-                    int totalBytes = current.wireLength();
-                    _gatherFrames[0] = current;
-                    _gatherCount = 1;
-                    while (_queued != 0 && _gatherCount < GATHER_MAX_FRAMES) {
-                        final CIOBufferEx candidate = _pending[_head];
-                        if (totalBytes + candidate.wireLength() > GATHER_MAX_BYTES)
-                            break;
-                        _pending[_head] = null;
-                        if (++_head == _pending.length) _head = 0;
-                        --_queued;
-                        _gatherFrames[_gatherCount++] = candidate;
-                        totalBytes += candidate.wireLength();
-                    }
-                    if (_gatherCount == 1) {
-                        _gatherFrames[0] = null;
-                        _gatherCount = 0;
-                    }
-                }
+                if (!cancelled && _gatherCount == 0) selectGatherLocked(current);
                 gather = _gatherCount > 1;
                 current._ioPending = true;
             }
@@ -852,6 +830,73 @@ public abstract class CSocket extends CIOSocket {
         }
     }
 
+
+    /** Select already-committed FIFO leases, with the state lock held. */
+    private void selectGatherLocked(CIOBufferEx current) {
+        if (_queued == 0 || current.wireLength() + _pending[_head].wireLength() > GATHER_MAX_BYTES) return;
+        if (_gatherFrames == null) {
+            _gatherFrames = new CIOBufferEx[GATHER_MAX_FRAMES];
+            _gatherBuffers = new ByteBuffer[GATHER_MAX_FRAMES];
+        }
+        int totalBytes = current.wireLength();
+        _gatherFrames[0] = current;
+        _gatherCount = 1;
+        while (_queued != 0 && _gatherCount < GATHER_MAX_FRAMES) {
+            final CIOBufferEx candidate = _pending[_head];
+            if (totalBytes + candidate.wireLength() > GATHER_MAX_BYTES) break;
+            _pending[_head] = null;
+            if (++_head == _pending.length) _head = 0;
+            --_queued;
+            _gatherFrames[_gatherCount++] = candidate;
+            totalBytes += candidate.wireLength();
+        }
+    }
+
+    @Override public final void prepareRawSingleWrite(ByteBuffer first) {
+        // The unlocked queue check can only miss a batching opportunity.
+        // Recheck the queue and the active lease under the usual ownership.
+        if (_queued == 0 || !SOCKET_DRAINING.compareAndSet(this, 0, 1)) return;
+        _socketOwner = Thread.currentThread();
+        try {
+            if (!_stateLock.tryLock()) return;
+            try {
+                final CIOBufferEx active = _writing;
+                if (_closed != 0 || _closing != 0 || _gatherCount != 0 || active == null
+                        || !active._ioPending || !active._writePrepared || active.buffer() != first) return;
+                selectGatherLocked(active);
+                if (_gatherCount == 0) return;
+                // Cancellation must see the gather even if encoding the tail fails.
+                _gatherBuffers[0] = first;
+                peer.promoteArmedSingleWrite(_gatherBuffers, _gatherCount);
+            } finally {
+                _stateLock.unlock();
+            }
+            if (!prepareGatherBuffers()) peer.abort();
+        } catch (Throwable failure) {
+            try { LOG.log(Level.WARNING, "[CIO WRITE] late gather failed remote=" + _remoteAddress, failure); }
+            finally { peer.abort(); }
+        } finally {
+            drainSocketCallbacksAcquired();
+        }
+    }
+
+    private boolean prepareGatherBuffers() {
+        for (int i = _gatherOffset; i < _gatherCount; i++) {
+            final CIOBufferEx lease = _gatherFrames[i];
+            final ByteBuffer bytes = lease.buffer();
+            if (!lease._writePrepared) {
+                if (lease._packedFrames ? !preparePackedEncryption(lease)
+                        : !encrypt(lease.writer(), CIOBufferPool.HEADER_BYTES,
+                                lease.wireLength() - CIOBufferPool.HEADER_BYTES)) return false;
+                bytes.limit(lease.wireLength());
+                bytes.position(0);
+                lease._writePrepared = true;
+            }
+            _gatherBuffers[i] = bytes;
+        }
+        return true;
+    }
+
     /** Ordered packet leases; native owns per-frame cipher and serialized SEND/WRITE. */
     final void postGather() {
         if (_closed != 0) {
@@ -859,25 +904,9 @@ public abstract class CSocket extends CIOSocket {
             return;
         }
         try {
-            boolean preparedAny = false;
-            for (int i = _gatherOffset; i < _gatherCount; i++) {
-                final CIOBufferEx lease = _gatherFrames[i];
-                final ByteBuffer bytes = lease.buffer();
-                if (!lease._writePrepared) {
-                    preparedAny = true;
-                    if (lease._packedFrames ? !preparePackedEncryption(lease)
-                            : !encrypt(lease.writer(),
-                                    CIOBufferPool.HEADER_BYTES,
-                                    lease.wireLength() - CIOBufferPool.HEADER_BYTES)) {
-                        completeGather(false);
-                        return;
-                    }
-                    bytes.limit(lease.wireLength());
-                    bytes.position(0);
-                    lease._writePrepared = true;
-
-                }
-                _gatherBuffers[i] = bytes;
+            if (!prepareGatherBuffers()) {
+                completeGather(false);
+                return;
             }
 
 

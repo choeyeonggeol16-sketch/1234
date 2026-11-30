@@ -138,15 +138,15 @@ public final class UserPacketCallbackMap {
 
     static {
         Arrays.fill(gPacketTableFromClient, DummyUserPacket);
-        gPacketTableFromClient[Opcodes.C_PLATE & 0xFF] = UserPacketCallbackMap::decodePlate;
+        gPacketTableFromClient[Opcodes.C_PLATE & 0xFF] = UserPacketCallbackMap::PlatePacket;
         DIRECT_OPCODE[Opcodes.C_PLATE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BUYABLE_SPELL & 0xFF] = UserPacketCallbackMap::decodeBuyableSpell;
+        gPacketTableFromClient[Opcodes.C_BUYABLE_SPELL & 0xFF] = UserPacketCallbackMap::BuyableSpellPacket;
         DIRECT_OPCODE[Opcodes.C_BUYABLE_SPELL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_HYPERTEXT_INPUT_RESULT & 0xFF] = UserPacketCallbackMap::decodeHypertextInputResult;
+        gPacketTableFromClient[Opcodes.C_HYPERTEXT_INPUT_RESULT & 0xFF] = UserPacketCallbackMap::HypertextInputResultPacket;
         DIRECT_OPCODE[Opcodes.C_HYPERTEXT_INPUT_RESULT & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_ADD_BUDDY & 0xFF] = UserPacketCallbackMap::decodeAddBuddy;
+        gPacketTableFromClient[Opcodes.C_ADD_BUDDY & 0xFF] = UserPacketCallbackMap::AddBuddyPacket;
         DIRECT_OPCODE[Opcodes.C_ADD_BUDDY & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_WITHDRAW & 0xFF] = UserPacketCallbackMap::decodeWithdraw;
+        gPacketTableFromClient[Opcodes.C_WITHDRAW & 0xFF] = UserPacketCallbackMap::WithdrawPacket;
         DIRECT_OPCODE[Opcodes.C_WITHDRAW & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_ACCEPT_XCHG & 0xFF] = (buffer, client) -> {
             handleAcceptXchg(client);
@@ -155,13 +155,13 @@ public final class UserPacketCallbackMap {
         DIRECT_OPCODE[Opcodes.C_ACCEPT_XCHG & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_HACTION & 0xFF] = UserPacketCallbackMap::HtmlCMDPacket;
         DIRECT_OPCODE[Opcodes.C_HACTION & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_EXCHANGEABLE_SPELL & 0xFF] = UserPacketCallbackMap::decodeExchangeableSpell;
+        gPacketTableFromClient[Opcodes.C_EXCHANGEABLE_SPELL & 0xFF] = UserPacketCallbackMap::ExchangeableSpellPacket;
         DIRECT_OPCODE[Opcodes.C_EXCHANGEABLE_SPELL & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_USE_SPELL & 0xFF] = UserPacketCallbackMap::MagicSkillUsePacket;
         DIRECT_OPCODE[Opcodes.C_USE_SPELL & 0xFF] = true;
         gPacketTableFromClient[Opcodes.C_ATTACK & 0xFF] = UserPacketCallbackMap::AttackPacket;
         DIRECT_OPCODE[Opcodes.C_ATTACK & 0xFF] = true;
-        gPacketTableFromClient[Opcodes.C_UPLOAD_EMBLEM & 0xFF] = UserPacketCallbackMap::decodeUploadEmblem;
+        gPacketTableFromClient[Opcodes.C_UPLOAD_EMBLEM & 0xFF] = UserPacketCallbackMap::UploadEmblemPacket;
         DIRECT_OPCODE[Opcodes.C_UPLOAD_EMBLEM & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_USE_ITEM & 0xFF] = UserPacketCallbackMap::UseItemPacket;
         DIRECT_OPCODE[Opcodes.C_USE_ITEM & 0xFF] = false;
@@ -170,9 +170,9 @@ public final class UserPacketCallbackMap {
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_LEAVE_PLEDGE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_RANK_CONTROL & 0xFF] = UserPacketCallbackMap::decodeRankControl;
+        gPacketTableFromClient[Opcodes.C_RANK_CONTROL & 0xFF] = UserPacketCallbackMap::RankControlPacket;
         DIRECT_OPCODE[Opcodes.C_RANK_CONTROL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BOOKMARK & 0xFF] = UserPacketCallbackMap::decodeBookmark;
+        gPacketTableFromClient[Opcodes.C_BOOKMARK & 0xFF] = UserPacketCallbackMap::BookmarkPacket;
         DIRECT_OPCODE[Opcodes.C_BOOKMARK & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_MOVE & 0xFF] = UserPacketCallbackMap::MoveToLocationPacket;
         DIRECT_OPCODE[Opcodes.C_MOVE & 0xFF] = true;
@@ -181,9 +181,9 @@ public final class UserPacketCallbackMap {
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_WHO_PLEDGE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_SLAVE_CONTROL & 0xFF] = UserPacketCallbackMap::decodeSlaveControl;
+        gPacketTableFromClient[Opcodes.C_SLAVE_CONTROL & 0xFF] = UserPacketCallbackMap::SlaveControlPacket;
         DIRECT_OPCODE[Opcodes.C_SLAVE_CONTROL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_SAVEIO & 0xFF] = UserPacketCallbackMap::decodeSaveIo;
+        gPacketTableFromClient[Opcodes.C_SAVEIO & 0xFF] = UserPacketCallbackMap::SaveIOPacket;
         DIRECT_OPCODE[Opcodes.C_SAVEIO & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_DROP & 0xFF] = UserPacketCallbackMap::DropItemPacket;
         DIRECT_OPCODE[Opcodes.C_DROP & 0xFF] = false;
@@ -192,13 +192,13 @@ public final class UserPacketCallbackMap {
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_ALIVE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_PERSONAL_SHOP & 0xFF] = UserPacketCallbackMap::decodePersonalShop;
+        gPacketTableFromClient[Opcodes.C_PERSONAL_SHOP & 0xFF] = UserPacketCallbackMap::PersonalShopPacket;
         DIRECT_OPCODE[Opcodes.C_PERSONAL_SHOP & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_DELETE_CHARACTER & 0xFF] = UserPacketCallbackMap::CharacterDeletePacket;
         DIRECT_OPCODE[Opcodes.C_DELETE_CHARACTER & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_SHUTDOWN & 0xFF] = UserPacketCallbackMap::decodePledgeContent;
+        gPacketTableFromClient[Opcodes.C_SHUTDOWN & 0xFF] = UserPacketCallbackMap::PledgeContentPacket;
         DIRECT_OPCODE[Opcodes.C_SHUTDOWN & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_WHO & 0xFF] = UserPacketCallbackMap::decodeWho;
+        gPacketTableFromClient[Opcodes.C_WHO & 0xFF] = UserPacketCallbackMap::WhoPacket;
         DIRECT_OPCODE[Opcodes.C_WHO & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_WHO_PARTY & 0xFF] = (buffer, client) -> {
             handleWhoParty(client);
@@ -210,16 +210,16 @@ public final class UserPacketCallbackMap {
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_RETURN_SUMMON & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_QUERY_PERSONAL_SHOP & 0xFF] = UserPacketCallbackMap::decodeQueryPersonalShop;
+        gPacketTableFromClient[Opcodes.C_QUERY_PERSONAL_SHOP & 0xFF] = UserPacketCallbackMap::QueryPersonalShopPacket;
         DIRECT_OPCODE[Opcodes.C_QUERY_PERSONAL_SHOP & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_EXTENDED_PROTOBUF & 0xFF] = UserPacketCallbackMap::decodeExtendedMultiplexed;
+        gPacketTableFromClient[Opcodes.C_EXTENDED_PROTOBUF & 0xFF] = UserPacketCallbackMap::ExtendedProtoPacket;
         DIRECT_OPCODE[Opcodes.C_EXTENDED_PROTOBUF & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_CANCEL_XCHG & 0xFF] = (buffer, client) -> {
             handleCancelXchg(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_CANCEL_XCHG & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_NPC_ITEM_CONTROL & 0xFF] = UserPacketCallbackMap::decodeNpcItemControl;
+        gPacketTableFromClient[Opcodes.C_NPC_ITEM_CONTROL & 0xFF] = UserPacketCallbackMap::NpcItemControlPacket;
         DIRECT_OPCODE[Opcodes.C_NPC_ITEM_CONTROL & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_LEAVE_PARTY & 0xFF] = (buffer, client) -> {
             handleLeaveParty(client);
@@ -228,11 +228,11 @@ public final class UserPacketCallbackMap {
         DIRECT_OPCODE[Opcodes.C_LEAVE_PARTY & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_ADD_XCHG & 0xFF] = UserPacketCallbackMap::TradeAddItemsPacket;
         DIRECT_OPCODE[Opcodes.C_ADD_XCHG & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_WAREHOUSE_CONTROL & 0xFF] = UserPacketCallbackMap::decodeWarehouseControl;
+        gPacketTableFromClient[Opcodes.C_WAREHOUSE_CONTROL & 0xFF] = UserPacketCallbackMap::WarehouseControlPacket;
         DIRECT_OPCODE[Opcodes.C_WAREHOUSE_CONTROL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_MARRIAGE & 0xFF] = UserPacketCallbackMap::decodeMarriage;
+        gPacketTableFromClient[Opcodes.C_MARRIAGE & 0xFF] = UserPacketCallbackMap::MarriagePacket;
         DIRECT_OPCODE[Opcodes.C_MARRIAGE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_CHANNEL & 0xFF] = UserPacketCallbackMap::decodeChannel;
+        gPacketTableFromClient[Opcodes.C_CHANNEL & 0xFF] = UserPacketCallbackMap::ChannelPacket;
         DIRECT_OPCODE[Opcodes.C_CHANNEL & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_GET & 0xFF] = UserPacketCallbackMap::GetItemPacket;
         DIRECT_OPCODE[Opcodes.C_GET & 0xFF] = true;
@@ -243,13 +243,13 @@ public final class UserPacketCallbackMap {
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_DEAD_RESTART & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_QUERY_CASTLE_SECURITY & 0xFF] = UserPacketCallbackMap::decodeQueryCastleSecurity;
+        gPacketTableFromClient[Opcodes.C_QUERY_CASTLE_SECURITY & 0xFF] = UserPacketCallbackMap::QueryCastleSecurityPacket;
         DIRECT_OPCODE[Opcodes.C_QUERY_CASTLE_SECURITY & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_GIVE & 0xFF] = UserPacketCallbackMap::decodeGiveItem;
+        gPacketTableFromClient[Opcodes.C_GIVE & 0xFF] = UserPacketCallbackMap::GiveItemPacket;
         DIRECT_OPCODE[Opcodes.C_GIVE & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_CHAT & 0xFF] = UserPacketCallbackMap::SayPacket2;
         DIRECT_OPCODE[Opcodes.C_CHAT & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_FIX & 0xFF] = UserPacketCallbackMap::decodeFix;
+        gPacketTableFromClient[Opcodes.C_FIX & 0xFF] = UserPacketCallbackMap::FixPacket;
         DIRECT_OPCODE[Opcodes.C_FIX & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_QUERY_BUDDY & 0xFF] = (buffer, client) -> {
             handleQueryBuddy(client);
@@ -258,16 +258,16 @@ public final class UserPacketCallbackMap {
         DIRECT_OPCODE[Opcodes.C_QUERY_BUDDY & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_FAR_ATTACK & 0xFF] = UserPacketCallbackMap::AttackPacket;
         DIRECT_OPCODE[Opcodes.C_FAR_ATTACK & 0xFF] = true;
-        gPacketTableFromClient[Opcodes.C_CHANGE_DIRECTION & 0xFF] = UserPacketCallbackMap::decodeChangeHeading;
+        gPacketTableFromClient[Opcodes.C_CHANGE_DIRECTION & 0xFF] = UserPacketCallbackMap::ChangeHeadingPacket;
         DIRECT_OPCODE[Opcodes.C_CHANGE_DIRECTION & 0xFF] = true;
-        gPacketTableFromClient[Opcodes.C_EXTENDED & 0xFF] = UserPacketCallbackMap::decodeExtended;
+        gPacketTableFromClient[Opcodes.C_EXTENDED & 0xFF] = UserPacketCallbackMap::ExtendedPacket;
         DIRECT_OPCODE[Opcodes.C_EXTENDED & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_READ_NEWS & 0xFF] = (buffer, client) -> {
             handleReadNews(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_READ_NEWS & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_OPEN & 0xFF] = UserPacketCallbackMap::decodeOpen;
+        gPacketTableFromClient[Opcodes.C_OPEN & 0xFF] = UserPacketCallbackMap::OpenPacket;
         DIRECT_OPCODE[Opcodes.C_OPEN & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_DUEL & 0xFF] = (buffer, client) -> {
             handleDuel(client);
@@ -291,103 +291,103 @@ public final class UserPacketCallbackMap {
         DIRECT_OPCODE[Opcodes.C_CHECK_PK & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_TITLE & 0xFF] = UserPacketCallbackMap::GiveNicknamePacket;
         DIRECT_OPCODE[Opcodes.C_TITLE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_DELETE_BOOKMARK & 0xFF] = UserPacketCallbackMap::decodeDeleteBookmark;
+        gPacketTableFromClient[Opcodes.C_DELETE_BOOKMARK & 0xFF] = UserPacketCallbackMap::DeleteBookmarkPacket;
         DIRECT_OPCODE[Opcodes.C_DELETE_BOOKMARK & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_QUIT & 0xFF] = (buffer, client) -> {
             handleQuit(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_QUIT & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BOARD_READ & 0xFF] = UserPacketCallbackMap::decodeBoardRead;
+        gPacketTableFromClient[Opcodes.C_BOARD_READ & 0xFF] = UserPacketCallbackMap::BoardReadPacket;
         DIRECT_OPCODE[Opcodes.C_BOARD_READ & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_EMBLEM & 0xFF] = UserPacketCallbackMap::decodeEmblem;
+        gPacketTableFromClient[Opcodes.C_EMBLEM & 0xFF] = UserPacketCallbackMap::EmblemPacket;
         DIRECT_OPCODE[Opcodes.C_EMBLEM & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_REMOVE_BUDDY & 0xFF] = UserPacketCallbackMap::FriendRemove;
         DIRECT_OPCODE[Opcodes.C_REMOVE_BUDDY & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_EXCHANGE_SPELL & 0xFF] = UserPacketCallbackMap::decodeExchangeSpell;
+        gPacketTableFromClient[Opcodes.C_EXCHANGE_SPELL & 0xFF] = UserPacketCallbackMap::ExchangeSpellPacket;
         DIRECT_OPCODE[Opcodes.C_EXCHANGE_SPELL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BANISH_PARTY & 0xFF] = UserPacketCallbackMap::decodeBanishParty;
+        gPacketTableFromClient[Opcodes.C_BANISH_PARTY & 0xFF] = UserPacketCallbackMap::BanishPartyPacket;
         DIRECT_OPCODE[Opcodes.C_BANISH_PARTY & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_LOGOUT & 0xFF] = (buffer, client) -> {
             handleLogout(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_LOGOUT & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_INVITE_PARTY_TARGET & 0xFF] = UserPacketCallbackMap::decodeInvitePartyTarget;
+        gPacketTableFromClient[Opcodes.C_INVITE_PARTY_TARGET & 0xFF] = UserPacketCallbackMap::InvitePartyTargetPacket;
         DIRECT_OPCODE[Opcodes.C_INVITE_PARTY_TARGET & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BOARD_DELETE & 0xFF] = UserPacketCallbackMap::decodeBoardDelete;
+        gPacketTableFromClient[Opcodes.C_BOARD_DELETE & 0xFF] = UserPacketCallbackMap::BoardDeletePacket;
         DIRECT_OPCODE[Opcodes.C_BOARD_DELETE & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_EXIT_GHOST & 0xFF] = (buffer, client) -> {
             handleExitGhost(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_EXIT_GHOST & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_CHECK_INVENTORY & 0xFF] = UserPacketCallbackMap::decodeCheckInventory;
+        gPacketTableFromClient[Opcodes.C_CHECK_INVENTORY & 0xFF] = UserPacketCallbackMap::CheckInventoryPacket;
         DIRECT_OPCODE[Opcodes.C_CHECK_INVENTORY & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_ENTER_PORTAL & 0xFF] = UserPacketCallbackMap::decodeEnterPortal;
+        gPacketTableFromClient[Opcodes.C_ENTER_PORTAL & 0xFF] = UserPacketCallbackMap::EnterPortalPacket;
         DIRECT_OPCODE[Opcodes.C_ENTER_PORTAL & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_THROW & 0xFF] = (buffer, client) -> {
             handleThrow(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_THROW & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_GOTO_PORTAL & 0xFF] = UserPacketCallbackMap::decodeEnterPortal;
+        gPacketTableFromClient[Opcodes.C_GOTO_PORTAL & 0xFF] = UserPacketCallbackMap::EnterPortalPacket;
         DIRECT_OPCODE[Opcodes.C_GOTO_PORTAL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_WAR & 0xFF] = UserPacketCallbackMap::decodeWar;
+        gPacketTableFromClient[Opcodes.C_WAR & 0xFF] = UserPacketCallbackMap::WarPacket;
         DIRECT_OPCODE[Opcodes.C_WAR & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BOARD_WRITE & 0xFF] = UserPacketCallbackMap::decodeBoardWrite;
+        gPacketTableFromClient[Opcodes.C_BOARD_WRITE & 0xFF] = UserPacketCallbackMap::BoardWritePacket;
         DIRECT_OPCODE[Opcodes.C_BOARD_WRITE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_VOICE_CHAT & 0xFF] = UserPacketCallbackMap::decodeReturnStatus;
+        gPacketTableFromClient[Opcodes.C_VOICE_CHAT & 0xFF] = UserPacketCallbackMap::ReturnStatusPacket;
         DIRECT_OPCODE[Opcodes.C_VOICE_CHAT & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_JOIN_PLEDGE & 0xFF] = (buffer, client) -> {
             handleJoinPledge(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_JOIN_PLEDGE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_TAX & 0xFF] = UserPacketCallbackMap::decodeTax;
+        gPacketTableFromClient[Opcodes.C_TAX & 0xFF] = UserPacketCallbackMap::TaxPacket;
         DIRECT_OPCODE[Opcodes.C_TAX & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BUY_SELL & 0xFF] = UserPacketCallbackMap::decodeBuySell;
+        gPacketTableFromClient[Opcodes.C_BUY_SELL & 0xFF] = UserPacketCallbackMap::BuySellPacket;
         DIRECT_OPCODE[Opcodes.C_BUY_SELL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_ONOFF & 0xFF] = UserPacketCallbackMap::decodeOnOff;
+        gPacketTableFromClient[Opcodes.C_ONOFF & 0xFF] = UserPacketCallbackMap::OnOffPacket;
         DIRECT_OPCODE[Opcodes.C_ONOFF & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_DEPOSIT & 0xFF] = UserPacketCallbackMap::decodeDeposit;
+        gPacketTableFromClient[Opcodes.C_DEPOSIT & 0xFF] = UserPacketCallbackMap::DepositPacket;
         DIRECT_OPCODE[Opcodes.C_DEPOSIT & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BOARD_LIST & 0xFF] = UserPacketCallbackMap::decodeBoardList;
+        gPacketTableFromClient[Opcodes.C_BOARD_LIST & 0xFF] = UserPacketCallbackMap::BoardListPacket;
         DIRECT_OPCODE[Opcodes.C_BOARD_LIST & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_MAIL & 0xFF] = UserPacketCallbackMap::decodeMail;
+        gPacketTableFromClient[Opcodes.C_MAIL & 0xFF] = UserPacketCallbackMap::MailPacket;
         DIRECT_OPCODE[Opcodes.C_MAIL & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_PLEDGE_WATCH & 0xFF] = UserPacketCallbackMap::decodePledgeWatch;
+        gPacketTableFromClient[Opcodes.C_PLEDGE_WATCH & 0xFF] = UserPacketCallbackMap::PledgeWatchPacket;
         DIRECT_OPCODE[Opcodes.C_PLEDGE_WATCH & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_RESTART & 0xFF] = (buffer, client) -> {
             handleCharSelect(client);
             return true;
         };
         DIRECT_OPCODE[Opcodes.C_RESTART & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_SUMMON & 0xFF] = UserPacketCallbackMap::decodeCallPlayer;
+        gPacketTableFromClient[Opcodes.C_SUMMON & 0xFF] = UserPacketCallbackMap::CallPlayerPacket;
         DIRECT_OPCODE[Opcodes.C_SUMMON & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_CHAT_PARTY_CONTROL & 0xFF] = UserPacketCallbackMap::decodeChatPartyControl;
+        gPacketTableFromClient[Opcodes.C_CHAT_PARTY_CONTROL & 0xFF] = UserPacketCallbackMap::ChatPartyControlPacket;
         DIRECT_OPCODE[Opcodes.C_CHAT_PARTY_CONTROL & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_LOGIN & 0xFF] = UserPacketCallbackMap::LoginPacket;
         DIRECT_OPCODE[Opcodes.C_LOGIN & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_ENTER_WORLD & 0xFF] = UserPacketCallbackMap::EnterWorldPacket;
         DIRECT_OPCODE[Opcodes.C_ENTER_WORLD & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_ATTACK_CONTINUE & 0xFF] = UserPacketCallbackMap::decodeAutoAttack;
+        gPacketTableFromClient[Opcodes.C_ATTACK_CONTINUE & 0xFF] = UserPacketCallbackMap::AutoAttackPacket;
         DIRECT_OPCODE[Opcodes.C_ATTACK_CONTINUE & 0xFF] = true;
-        gPacketTableFromClient[Opcodes.C_CREATE_PLEDGE & 0xFF] = UserPacketCallbackMap::decodeCreatePledge;
+        gPacketTableFromClient[Opcodes.C_CREATE_PLEDGE & 0xFF] = UserPacketCallbackMap::CreatePledgePacket;
         DIRECT_OPCODE[Opcodes.C_CREATE_PLEDGE & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BAN_MEMBER & 0xFF] = UserPacketCallbackMap::decodeBanMember;
+        gPacketTableFromClient[Opcodes.C_BAN_MEMBER & 0xFF] = UserPacketCallbackMap::BanMemberPacket;
         DIRECT_OPCODE[Opcodes.C_BAN_MEMBER & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_ACTION & 0xFF] = UserPacketCallbackMap::decodeExtraCommand;
+        gPacketTableFromClient[Opcodes.C_ACTION & 0xFF] = UserPacketCallbackMap::ExtraCommandPacket;
         DIRECT_OPCODE[Opcodes.C_ACTION & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_CHANGE_CASTLE_SECURITY & 0xFF] = UserPacketCallbackMap::decodeChangeCastleSecurity;
+        gPacketTableFromClient[Opcodes.C_CHANGE_CASTLE_SECURITY & 0xFF] = UserPacketCallbackMap::ChangeCastleSecurityPacket;
         DIRECT_OPCODE[Opcodes.C_CHANGE_CASTLE_SECURITY & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_ANSWER & 0xFF] = UserPacketCallbackMap::decodeAnswer;
+        gPacketTableFromClient[Opcodes.C_ANSWER & 0xFF] = UserPacketCallbackMap::AnswerPacket;
         DIRECT_OPCODE[Opcodes.C_ANSWER & 0xFF] = false;
         gPacketTableFromClient[Opcodes.C_DESTROY_ITEM & 0xFF] = UserPacketCallbackMap::DestroyItem;
         DIRECT_OPCODE[Opcodes.C_DESTROY_ITEM & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_DIALOG & 0xFF] = UserPacketCallbackMap::decodeNpcTalk;
+        gPacketTableFromClient[Opcodes.C_DIALOG & 0xFF] = UserPacketCallbackMap::NpcTalkPacket;
         DIRECT_OPCODE[Opcodes.C_DIALOG & 0xFF] = false;
-        gPacketTableFromClient[Opcodes.C_BUY_SPELL & 0xFF] = UserPacketCallbackMap::decodeBuySpell;
+        gPacketTableFromClient[Opcodes.C_BUY_SPELL & 0xFF] = UserPacketCallbackMap::BuySpellPacket;
         DIRECT_OPCODE[Opcodes.C_BUY_SPELL & 0xFF] = false;
     }
 
@@ -401,7 +401,7 @@ public final class UserPacketCallbackMap {
     // 문 / 상자 열기 (OPEN)
     // ------------------------------------------------------------------
 
-    static boolean decodeOpen(Disassemble buffer, CUserSocket client) {
+    static boolean OpenPacket(Disassemble buffer, CUserSocket client) {
 
         if (buffer.remaining() < 8) {
             return true;
@@ -469,7 +469,7 @@ public final class UserPacketCallbackMap {
     // 자동 공격 (AUTO ATTACK)
     // ------------------------------------------------------------------
 
-    static boolean decodeAutoAttack(Disassemble buffer, CUserSocket client) {
+    static boolean AutoAttackPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 4) {
             return true;
         }
@@ -591,7 +591,7 @@ public final class UserPacketCallbackMap {
     // 방향 전환 (CHANGE HEADING)
     // ------------------------------------------------------------------
 
-    static boolean decodeChangeHeading(Disassemble buffer, CUserSocket client) {
+    static boolean ChangeHeadingPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 1) {
             return true;
         }
@@ -692,7 +692,7 @@ public final class UserPacketCallbackMap {
         return new String(scratch, 0, length, MS949);
     }
 
-    static boolean decodeEnterPortal(Disassemble buffer, CUserSocket client) {
+    static boolean EnterPortalPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 4) {
             return true;
         }
@@ -703,7 +703,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeAnswer(Disassemble buffer, CUserSocket client) {
+    static boolean AnswerPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 2) {
             return true;
@@ -837,7 +837,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeChannel(Disassemble buffer, CUserSocket client) {
+    static boolean ChannelPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 1) {
             return true;
@@ -1110,7 +1110,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeGiveItem(Disassemble buffer, CUserSocket client) {
+    static boolean GiveItemPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 16) {
             return true;
         }
@@ -1124,7 +1124,7 @@ public final class UserPacketCallbackMap {
 
     private static final int EMBLEM_SIZE = 384;
 
-    static boolean decodeUploadEmblem(Disassemble buffer, CUserSocket client) {
+    static boolean UploadEmblemPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < EMBLEM_SIZE) {
             return true;
         }
@@ -1137,7 +1137,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBookmark(Disassemble buffer, CUserSocket client) {
+    static boolean BookmarkPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize <= 0) {
             return true;
@@ -1158,7 +1158,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeNpcTalk(Disassemble buffer, CUserSocket client) {
+    static boolean NpcTalkPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 4) {
             return true;
         }
@@ -1168,7 +1168,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeCreatePledge(Disassemble buffer, CUserSocket client) {
+    static boolean CreatePledgePacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize <= 0) {
             return true;
@@ -1202,7 +1202,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeReturnStatus(Disassemble buffer, CUserSocket client) {
+    static boolean ReturnStatusPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 1) {
             return true;
@@ -1248,7 +1248,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeWar(Disassemble buffer, CUserSocket client) {
+    static boolean WarPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 2) {
             return true;
@@ -1267,7 +1267,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeDeleteBookmark(Disassemble buffer, CUserSocket client) {
+    static boolean DeleteBookmarkPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize <= 0) {
             return true;
@@ -1288,7 +1288,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodePersonalShop(Disassemble buffer, CUserSocket client) {
+    static boolean PersonalShopPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 1) {
             return true;
@@ -1314,7 +1314,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeWho(Disassemble buffer, CUserSocket client) {
+    static boolean WhoPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         String targetName = null;
 
@@ -1336,7 +1336,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBuySpell(Disassemble buffer, CUserSocket client) {
+    static boolean BuySpellPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 2) {
             return true;
@@ -1374,7 +1374,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeExtraCommand(Disassemble buffer, CUserSocket client) {
+    static boolean ExtraCommandPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 1) {
             return true;
         }
@@ -1421,7 +1421,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeSaveIo(Disassemble buffer, CUserSocket client) {
+    static boolean SaveIOPacket(Disassemble buffer, CUserSocket client) {
         if (!Config.CHARACTER_CONFIG_IN_SERVER_SIDE) {
             return true;
         }
@@ -1515,7 +1515,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeChatPartyControl(Disassemble buffer, CUserSocket client) {
+    static boolean ChatPartyControlPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 1) {
             return true;
@@ -1605,7 +1605,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeMarriage(Disassemble buffer, CUserSocket client) {
+    static boolean MarriagePacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 1) {
             return true;
         }
@@ -1618,7 +1618,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeSlaveControl(Disassemble buffer, CUserSocket client) {
+    static boolean SlaveControlPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 9) {
             return true;
         }
@@ -1629,7 +1629,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeRankControl(Disassemble buffer, CUserSocket client) {
+    static boolean RankControlPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 2) {
             return true;
@@ -1656,7 +1656,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeHypertextInputResult(Disassemble buffer, CUserSocket client) {
+    static boolean HypertextInputResultPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 10 || !client.ownsReadyGameSession()) {
             return true;
@@ -1690,7 +1690,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBuySell(Disassemble buffer, CUserSocket client) {
+    static boolean BuySellPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 7) {
             return true;
@@ -1718,7 +1718,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeNpcItemControl(Disassemble buffer, CUserSocket client) {
+    static boolean NpcItemControlPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 6) {
             return true;
         }
@@ -1731,7 +1731,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeInvitePartyTarget(Disassemble buffer, CUserSocket client) {
+    static boolean InvitePartyTargetPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 1) {
             return true;
@@ -1769,7 +1769,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeCheckInventory(Disassemble buffer, CUserSocket client) {
+    static boolean CheckInventoryPacket(Disassemble buffer, CUserSocket client) {
         if (buffer.remaining() < 4) {
             return true;
         }
@@ -1780,7 +1780,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeOnOff(Disassemble buffer, CUserSocket client) {
+    static boolean OnOffPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int type = 0, button = 0;
 
@@ -1795,7 +1795,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeQueryCastleSecurity(Disassemble buffer, CUserSocket client) {
+    static boolean QueryCastleSecurityPacket(Disassemble buffer, CUserSocket client) {
         int objId = 0;
         if (buffer.remaining() >= 4) {
             objId = buffer.readInt(1);
@@ -1805,7 +1805,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeWarehouseControl(Disassemble buffer, CUserSocket client) {
+    static boolean WarehouseControlPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         if (payloadSize < 1) {
             return true;
@@ -1843,7 +1843,7 @@ public final class UserPacketCallbackMap {
         return (buffer.readByte(offset) & 0xFF) | ((buffer.readByte(offset + 1) & 0xFF) << 8) | ((buffer.readByte(offset + 2) & 0xFF) << 16);
     }
 
-    static boolean decodeEmblem(Disassemble buffer, CUserSocket client) {
+    static boolean EmblemPacket(Disassemble buffer, CUserSocket client) {
         int emblemId = 0;
         if (buffer.remaining() >= 4) {
             emblemId = buffer.readInt(1);
@@ -1853,7 +1853,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeQueryPersonalShop(Disassemble buffer, CUserSocket client) {
+    static boolean QueryPersonalShopPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int type = 0, objectId = 0;
 
@@ -1883,7 +1883,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeChangeCastleSecurity(Disassemble buffer, CUserSocket client) {
+    static boolean ChangeCastleSecurityPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int objId = 0, type = 0;
 
@@ -1915,7 +1915,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBanishParty(Disassemble buffer, CUserSocket client) {
+    static boolean BanishPartyPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         String memberName = null;
 
@@ -1932,7 +1932,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBoardDelete(Disassemble buffer, CUserSocket client) {
+    static boolean BoardDeletePacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int objId = 0, topicId = 0;
 
@@ -1947,7 +1947,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBoardWrite(Disassemble buffer, CUserSocket client) {
+    static boolean BoardWritePacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int id = 0;
         String title = null, content = null;
@@ -1976,7 +1976,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeTax(Disassemble buffer, CUserSocket client) {
+    static boolean TaxPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int taxRate = 0;
 
@@ -1988,7 +1988,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeDeposit(Disassemble buffer, CUserSocket client) {
+    static boolean DepositPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int targetId = 0, amount = 0;
 
@@ -2003,7 +2003,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBoardList(Disassemble buffer, CUserSocket client) {
+    static boolean BoardListPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int objId = 0, topicNumber = 0;
 
@@ -2018,7 +2018,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeMail(Disassemble buffer, CUserSocket client) {
+    static boolean MailPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int type = 0;
 
@@ -2194,7 +2194,7 @@ public final class UserPacketCallbackMap {
         return new String(temp, 0, length, EUC_KR);
     }
 
-    static boolean decodePledgeContent(Disassemble buffer, CUserSocket client) {
+    static boolean PledgeContentPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int data = 0;
         String content = null;
@@ -2218,7 +2218,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeCallPlayer(Disassemble buffer, CUserSocket client) {
+    static boolean CallPlayerPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         String name = null;
 
@@ -2237,7 +2237,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBanMember(Disassemble buffer, CUserSocket client) {
+    static boolean BanMemberPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         String targetName = null;
 
@@ -2256,7 +2256,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeExchangeableSpell(Disassemble buffer, CUserSocket client) {
+    static boolean ExchangeableSpellPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int value = 0;
 
@@ -2268,7 +2268,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeWithdraw(Disassemble buffer, CUserSocket client) {
+    static boolean WithdrawPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int drawAmount = 0;
 
@@ -2280,7 +2280,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeAddBuddy(Disassemble buffer, CUserSocket client) {
+    static boolean AddBuddyPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         String charName = null;
 
@@ -2299,7 +2299,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeBuyableSpell(Disassemble buffer, CUserSocket client) {
+    static boolean BuyableSpellPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int id = 0;
 
@@ -2311,7 +2311,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodePlate(Disassemble buffer, CUserSocket client) {
+    static boolean PlatePacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int objectId = 0;
 
@@ -2323,7 +2323,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeFix(Disassemble buffer, CUserSocket client) {
+    static boolean FixPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int itemObjectId = 0, npcObjectId = 0;
 
@@ -2338,7 +2338,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
 
-    static boolean decodeExtended(Disassemble buffer, CUserSocket client) {
+    static boolean ExtendedPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int type = 0;
 
@@ -2400,7 +2400,7 @@ public final class UserPacketCallbackMap {
     }
 
     
-    static boolean decodePledgeWatch(Disassemble buffer, CUserSocket client) {
+    static boolean PledgeWatchPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int data = 0;
         String targetClanName = null;
@@ -2424,7 +2424,7 @@ public final class UserPacketCallbackMap {
         return true;
     }
     
-    static boolean decodeBoardRead(Disassemble buffer, CUserSocket client) {
+    static boolean BoardReadPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
         int objId = 0;
         int topicNumber = 0;
@@ -2476,7 +2476,7 @@ public final class UserPacketCallbackMap {
     
     
     
-    static boolean decodeExchangeSpell(Disassemble buffer, CUserSocket client) {
+    static boolean ExchangeSpellPacket(Disassemble buffer, CUserSocket client) {
         int payloadSize = buffer.remaining();
         if (payloadSize < 2) return true;
         int count = buffer.readShort(1) & 0xFFFF;
@@ -2539,7 +2539,7 @@ public final class UserPacketCallbackMap {
         }
     }
     
-    private static boolean decodeCraft(Disassemble buffer, CUserSocket client, int type, int payloadSize) {
+    private static boolean CraftPacket(Disassemble buffer, CUserSocket client, int type, int payloadSize) {
         final int limit = 1 + payloadSize;
 
         /*
@@ -2853,7 +2853,7 @@ public final class UserPacketCallbackMap {
         return ((long) current << 32) | (value & 0xFFFFFFFFL);
     }
     
-    static boolean decodeExtendedMultiplexed(Disassemble buffer, CUserSocket client) {
+    static boolean ExtendedProtoPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
 
         if (payloadSize < 2) {
@@ -2873,10 +2873,10 @@ public final class UserPacketCallbackMap {
         final int craftType = buffer.readByte(1) & 0xFF;
 
         if (isCraftType(craftType)) {
-            return decodeCraft(buffer, client,  craftType, payloadSize);
+            return CraftPacket(buffer, client,  craftType, payloadSize);
         }
 
-        return decodeActionUi(buffer, client,  msgId, payloadSize);
+        return ActionUiPacket(buffer, client,  msgId, payloadSize);
     }
     
     private static final int ACTION_CS_PING_ACK = 0x03E9;
@@ -2898,7 +2898,7 @@ public final class UserPacketCallbackMap {
     private static final byte[] EMPTY_BYTES = new byte[0];
     private static final char[] HEX = "0123456789ABCDEF".toCharArray();
     
-    private static boolean decodeActionUi(Disassemble buffer, CUserSocket client, int type, int payloadSize) {
+    private static boolean ActionUiPacket(Disassemble buffer, CUserSocket client, int type, int payloadSize) {
         final int limit = 1 + payloadSize;
 
  
