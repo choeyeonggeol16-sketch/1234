@@ -24,6 +24,13 @@ public class NpcSpeedData {
 		m_npc_speed_data = npc_speed_data;
 	}
 	
+    public static void install_doll(l1j.server.server.model.Instance.L1DollInstance doll) {
+        NpcSpeedData data = m_npc_speed_data.get(doll.getNpcId());
+        if (data == null) return;
+        doll.setMoveSpeed(data.get_speed());
+        doll.setBraveSpeed(data.get_brave());
+    }
+
 	public static void install_npc(L1NpcInstance npc){
 		NpcSpeedData data = m_npc_speed_data.get(npc.getNpcId());
 		if(data == null)

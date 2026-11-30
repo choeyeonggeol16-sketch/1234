@@ -9,8 +9,6 @@ import l1j.server.server.model.Instance.L1GuardianInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.CDollHandler;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
@@ -148,7 +146,9 @@ public final class CNpcAI {
                 return npc._nextAllowedTickMs;
             }
 
-            return selectAction(npc);
+            selectAction(npc);
+
+            return -1L;
 
         } catch (Throwable t) {
             LOG.log(
@@ -382,7 +382,7 @@ public final class CNpcAI {
      * priority/order. Only the mutation point changes: CNpcAI submits a
      * primitive action id to the fixed CIO owner instead of executing it here.
      */
-    private static long selectAction(final L1NpcInstance creature) {
+    private static void selectAction(final L1NpcInstance creature) {
         L1Character target = creature.getTarget();
 
         /*
@@ -443,7 +443,7 @@ public final class CNpcAI {
                 if (skillId > 0 && skillTarget != null) {
                     CCreatureController.submit(
                             creature, CCreatureController.ACTION_USE_SKILL);
-                    return -1L;
+                    return;
                 }
                 if (!CDesirePQ.removeUseSkillDesire(monster,
                         CDesirePQ.activeSkillTargetId(monster), skillId)) {
@@ -457,7 +457,7 @@ public final class CNpcAI {
                 // temporarily invalid. Let the existing owner re-evaluate.
                 CCreatureController.submit(
                         creature, CCreatureController.ACTION_THINK);
-                return -1L;
+                return;
             }
 
             if ((desire == CDesirePQ.PS_IDLE || desire == CDesirePQ.PS_MOVE_AROUND
@@ -466,7 +466,7 @@ public final class CNpcAI {
                             || desire == CDesirePQ.PS_GET_ITEM)) {
                 if (CGetItemAction.prepareMonsterItem(monster, nowMs)) {
                     CCreatureController.submit(monster, CCreatureController.ACTION_GET_ITEM);
-                    return -1L;
+                    return;
                 }
                 if (desire == CDesirePQ.PS_GET_ITEM) {
                     desire = CDesirePQ.topState(monster, nowMs);
@@ -478,7 +478,7 @@ public final class CNpcAI {
                     CCreatureController.submit(
                             creature,
                             CCreatureController.ACTION_MOVE_AROUND_NATIVE);
-                    return -1L;
+                    return;
                 }
 
                 // An immobile / resting NPC must never enter random walk.
@@ -497,12 +497,12 @@ public final class CNpcAI {
                         CCreatureController.submit(
                                 creature,
                                 CCreatureController.ACTION_MOVE_AROUND_NATIVE);
-                        return -1L;
+                        return;
                     }
                     CCreatureController.submit(
                             creature,
                             CCreatureController.ACTION_THINK);
-                    return -1L;
+                    return;
                 }
                 creature._target = target;
                 CDesirePQ.leaveMoveAround(monster);
@@ -515,7 +515,7 @@ public final class CNpcAI {
             if (CStandAction.isGuard(creature) && !creature.isMovable()
                     && !creature.isAttackPosition(target, creature.getNpcTemplate().get_ranged())) {
                 CCreatureController.submit(creature, CCreatureController.ACTION_STAND);
-                return -1L;
+                return;
             }
             if (!creature.isActionable()
                     && creature.isMovable()) {
@@ -523,7 +523,7 @@ public final class CNpcAI {
                 CCreatureController.submit(
                         creature,
                         CCreatureController.ACTION_ESCAPE);
-                return -1L;
+                return;
             }
 
             if (creature.isAttackPosition(
@@ -533,14 +533,14 @@ public final class CNpcAI {
                 CCreatureController.submit(
                         creature,
                         CCreatureController.ACTION_ATTACK);
-                return -1L;
+                return;
             }
 
             CCreatureController.submit(
                     creature,
                     CCreatureController.ACTION_MOVE_TO_TARGET,
                     CCreatureController.ACTION_ATTACK);
-            return -1L;
+            return;
         }
 
         // Monster candidates were already arbitrated against MOVE_AROUND.
@@ -558,7 +558,7 @@ public final class CNpcAI {
                 CCreatureController.submit(
                         creature,
                         CCreatureController.ACTION_GET_ITEM);
-                return -1L;
+                return;
             }
         }
 
@@ -568,34 +568,22 @@ public final class CNpcAI {
         if (CStandAction.isGuard(creature)) {
             if (creature.isMovable() && !CStandAction.atHome(creature)) {
                 if (dMoveTo.request(creature, creature.getHomeX(), creature.getHomeY())) {
-                    return -1L;
+                    return;
                 }
             } else if (!CWorld.getInstance().hasRecognizePlayerFast(creature)) {
                 CCreatureController.submit(creature, CCreatureController.ACTION_NOTHING);
-                return -1L;
+                return;
             }
             CCreatureController.submit(creature, CCreatureController.ACTION_STAND);
-            return -1L;
-        }
-
-        // The ordinary doll branch follows directly on the same owner.
-        // Retain the generic path for an already installed/scripted action.
-        if (creature instanceof L1DollInstance doll
-                && CCreatureController.currentAction(creature) == CCreatureController.ACTION_THINK
-                && !creature.npcActionOwnsCadence()
-                && !dMoveTo.isReturningHome(creature)
-                && creature.getMobGroupInfo() == null
-                && CNPCServer.getInstance().isOwnerThread(creature)) {
-            return CDollHandler.followOnOwner(doll, System.currentTimeMillis());
+            return;
         }
 
         if (creature instanceof L1CompanionInstance
-                || creature instanceof L1SummonInstance
-                || creature instanceof L1DollInstance) {
+                || creature instanceof L1SummonInstance) {
             CCreatureController.submit(
                     creature,
                     CCreatureController.ACTION_COMPANION);
-            return -1L;
+            return;
         }
 
         final L1Character master = creature.getMaster();
@@ -609,7 +597,7 @@ public final class CNpcAI {
             CCreatureController.submit(
                     creature,
                     CCreatureController.ACTION_FOLLOW_MASTER);
-            return -1L;
+            return;
         }
 
         if (!CWorld.getInstance()
@@ -618,7 +606,7 @@ public final class CNpcAI {
             CCreatureController.submit(
                     creature,
                     CCreatureController.ACTION_NOTHING);
-            return -1L;
+            return;
         }
 
         if (master == null
@@ -630,19 +618,18 @@ public final class CNpcAI {
                 CCreatureController.submit(
                         creature,
                         CCreatureController.ACTION_FOLLOW_GROUP);
-                return -1L;
+                return;
             }
 
             CCreatureController.submit(
                     creature,
                     CCreatureController.ACTION_MOVE);
-            return -1L;
+            return;
         }
 
         CCreatureController.submit(
                 creature,
                 CCreatureController.ACTION_STAND);
-        return -1L;
     }
 
     /**

@@ -2977,7 +2977,7 @@ public class L1NpcInstance extends L1Character {
     }
 
     public boolean isPassableNpc() {
-        return this instanceof L1DollInstance;
+        return false;
     }
 
     /** Register only after the NPC has a canonical world identity. */

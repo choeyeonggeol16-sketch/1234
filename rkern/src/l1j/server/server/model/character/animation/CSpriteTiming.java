@@ -96,6 +96,14 @@ public final class CSpriteTiming {
         put(action.withLevelRates(rates));
     }
 
+    /** Same non-companion walk decoration for a non-Creature doll projection. */
+    public double getDollWalkInterval(int moveSpeed, int braveSpeed) {
+        double interval = timing(EActionCodes.walk).baseMillis();
+        if (moveSpeed == 1) interval *= l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.HASTE_WALK_ACCELERATION;
+        if (braveSpeed == 1) interval *= l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.BRAVE_WALK_ACCELERATION;
+        return interval;
+    }
+
     public double getInterval(L1Character owner, EActionCodes code) {
         return code.decoration(owner, timing(code).baseMillis());
     }

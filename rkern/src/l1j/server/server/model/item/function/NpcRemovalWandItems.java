@@ -6,7 +6,6 @@ import java.util.Random;
 import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.datatables.NpcSpawnTable;
-import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -31,7 +30,7 @@ static void useFieldObjectRemovalWand(L1PcInstance pc, int targetId, L1ItemInsta
     SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
     SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
     L1Object target = CWorld.getInstance().findObject(targetId);
-    if (target != null && target instanceof L1NpcInstance && !(target instanceof L1DollInstance)) {
+    if (target != null && target instanceof L1NpcInstance) {
         L1NpcInstance npc = (L1NpcInstance) target;
         NpcSpawnTable.getInstance().removeSpawn(npc);
         npc.setRespawn(false);

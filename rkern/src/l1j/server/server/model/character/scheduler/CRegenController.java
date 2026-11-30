@@ -8,6 +8,7 @@ import l1j.server.server.model.world.residence.L1HouseLocation;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.CDollHandler;
 import l1j.server.server.model.Instance.L1EffectInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -111,6 +112,7 @@ public final class CRegenController {
             return;
         }
 
+        CDollHandler.repairTimers(pc);
         final int epoch = dollEpoch;
         if (seenDollEpoch != epoch) {
             seenDollEpoch = epoch;

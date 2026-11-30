@@ -1,6 +1,5 @@
 package l1j.server.server.model.character.skill.helper;
 
-import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -58,8 +57,7 @@ public enum SkillTargetFilter {
             return false;
         }
 
-        // 인형은 HASTE만
-        if (cha instanceof L1DollInstance && skillId != L1SkillId.HASTE) return false;
+        // Doll projections are L1Object, not generic creature skill targets.
 
         // PC가 NPC에게 쓸 때(컨트롤 불가 NPC): PC/컨트롤 대상/서포트 제외
         if (calcType == su.tfCalcTypePcNpc()

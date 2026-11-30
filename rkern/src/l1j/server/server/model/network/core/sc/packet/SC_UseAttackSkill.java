@@ -6,6 +6,7 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -560,6 +561,78 @@ public final class SC_UseAttackSkill {
 
 		final int fixedActionId =
 				fixActionId(source, actionId);
+
+		final int myX = source.getX();
+		final int myY = source.getY();
+
+		final boolean invalidXY =
+				(x == 0 && y == 0)
+						|| (x == myX && y == myY);
+
+		final int heading =
+				invalidXY
+						? source.getHeading()
+						: calcHeading(myX, myY, x, y);
+
+		source.setHeading(heading);
+
+		final int seq = SEQ.incrementAndGet();
+
+		final int chaId =
+				withCastMotion
+						? source.getId()
+						: 0;
+
+		final boolean selfSent =
+				send0(
+						selfClient,
+						fixedActionId,
+						chaId,
+						targetObj,
+						isHit,
+						heading,
+						seq,
+						spellGfx,
+						myX,
+						myY,
+						x,
+						y);
+
+		broadcastPrepared(
+				anchor,
+				fixedActionId,
+				chaId,
+				targetObj,
+				isHit,
+				heading,
+				seq,
+				spellGfx,
+				myX,
+				myY,
+				x,
+				y);
+
+		return selfSent;
+	}
+
+	public static boolean sendDollAndBroadcast(
+			CUserSocket selfClient,
+			L1DollInstance source,
+			L1Character anchor,
+			int targetObj,
+			int spellGfx,
+			int x,
+			int y,
+			int actionId,
+			int isHit,
+			boolean withCastMotion) {
+
+		if (source == null || anchor == null) {
+			return false;
+		}
+
+		final int fixedActionId =
+				source.getCurrentSpriteId() == 4013 ? ActionCodes.ACTION_Attack : actionId;
 
 		final int myX = source.getX();
 		final int myY = source.getY();

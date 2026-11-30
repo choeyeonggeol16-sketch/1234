@@ -239,10 +239,30 @@ public final class CCharacterTeleport {
             postFollower(pc, pet, map, ownerX, ownerY, epoch, session, allowed);
         final L1CompanionInstance companion = pc.get_companion();
         if (companion != null) postFollower(pc, companion, map, ownerX, ownerY, epoch, session, allowed);
-        for (L1DollInstance doll : pc.getDollList().values())
-            postFollower(pc, doll, map, ownerX, ownerY, epoch, session, allowed);
+        // Doll projection shares this PC owner; no NPC-owner handoff.
+        for (Object value : pc.getDollList().values().toArray()) {
+            if (value instanceof L1DollInstance doll)
+                moveDoll(pc, doll, map, ownerX, ownerY, allowed);
+        }
         for (L1SupportInstance support : pc.getSupportList().values())
             postFollower(pc, support, map, ownerX, ownerY, epoch, session, allowed);
+    }
+
+    private static void moveDoll(L1PcInstance pc, L1DollInstance doll, L1Map map,
+            int x, int y, boolean allowed) {
+        if (!doll.isActive() || doll.getMaster() != pc) return;
+        if (!allowed) {
+            doll.deleteDoll(false);
+            return;
+        }
+        final CInstantZone<?> zone = CInstantZoneManager.destination(map.getId());
+        CInstantZoneManager.enterDestination(map.getId(), zone, () -> {
+            if (!doll.isActive() || pc.getMap() != map) return;
+            final L1Location location = new L1Location(x, y, map).randomLocation(3, false);
+            final int nx = isFixedCoordMap(map.getId()) ? 32799 + CommonUtil.random(5) - 3 : location.getX();
+            final int ny = isFixedCoordMap(map.getId()) ? 32864 + CommonUtil.random(5) - 3 : location.getY();
+            if (!doll.relocate(nx, ny, map, pc.getHeading())) doll.deleteDoll(false);
+        });
     }
 
     private static void postFollower(L1PcInstance pc, L1NpcInstance follower, L1Map map,
@@ -283,8 +303,7 @@ public final class CCharacterTeleport {
                                 if (!isCancelled()) pc.remove_companion();
                             }
                         });
-                    } else if (follower instanceof L1DollInstance doll) {
-                        doll.deleteDoll(false);
+
                     } else if (follower instanceof L1SupportInstance support) {
                         support.deleteSupport();
                     } else if (follower instanceof L1SummonInstance summon) {
@@ -327,7 +346,6 @@ public final class CCharacterTeleport {
 
     private static boolean stillOwned(L1PcInstance pc, L1NpcInstance npc) {
         if (npc instanceof L1CompanionInstance) return pc.get_companion() == npc;
-        if (npc instanceof L1DollInstance) return pc.getDollList().get(npc.getId()) == npc;
         if (npc instanceof L1SupportInstance) return pc.getSupportList().get(npc.getId()) == npc;
         return pc.getPetList().get(npc.getId()) == npc;
     }
@@ -343,8 +361,6 @@ public final class CCharacterTeleport {
             for (L1PcInstance viewer : oldViewers) viewer.outOfSight(follower);
             if (follower instanceof L1SummonInstance summon)
                 SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(owner, summon, owner);
-            else if (follower instanceof L1DollInstance doll)
-                SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(owner, doll);
             else if (follower instanceof L1SupportInstance support)
                 l1j.server.server.model.network.core.sc.packet.SC_SupportPack.send(owner, support);
             final List<L1PcInstance> viewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);

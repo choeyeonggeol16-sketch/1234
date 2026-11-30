@@ -15,6 +15,7 @@ import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1NpcShopInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.trap.CWorldTrap;
@@ -435,7 +436,7 @@ public final class CWorld {
                     // Traps and certain item publications legitimately have no factory entry.
                     // A registered actor's late enter must never displace its replacement.
                     final boolean canonical = owner == object;
-                    if (!canonical && (registeredOnly || object instanceof L1PcInstance || object instanceof L1NpcInstance))
+                    if (!canonical && (registeredOnly || object instanceof L1PcInstance || object instanceof L1NpcInstance || object instanceof L1DollInstance))
                         return;
                     final L1Object local = canonical ? null : mapObjects.mapOnlyOwner(id);
                     if ((!canonical && owner != null) || (local != null && local != object)

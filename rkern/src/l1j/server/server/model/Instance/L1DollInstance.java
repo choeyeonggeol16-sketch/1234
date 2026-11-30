@@ -5,7 +5,16 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.L1Object;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.ai.core.PathFinder;
+import l1j.server.server.model.character.animation.CSpriteTiming;
+import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.npc.ai.AstarProvider;
+import l1j.server.server.model.npc.ai.action.CMoveAction;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.doll.CDoll;
 import l1j.server.server.model.item.function.ItemBonusHooks;
@@ -17,15 +26,12 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.npc.ai.CNpcItemUse;
-import l1j.server.server.model.npc.ai.action.dFollow;
-import l1j.server.server.model.npc.ai.action.dPetDefault;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
 
-public class L1DollInstance extends L1NpcInstance {
+public final class L1DollInstance extends L1Object implements CIOThreadCallback.WheelTask {
 	private static final long serialVersionUID = 1L;
 
 	// TODO 1단계 마법인형
@@ -139,104 +145,209 @@ public class L1DollInstance extends L1NpcInstance {
 	public static final int DOLLTYPE_기르타스 = 95;
 	// TODO 그외 설정
 	public static final int DOLL_TIME = 1800000;
-	private static final int TIMER_LIFETIME = 1;
-	private static final int TIMER_LIFETIME_GENERATION = 1;
+    private static final AtomicIntegerFieldUpdater<L1DollInstance> TIMER =
+            AtomicIntegerFieldUpdater.newUpdater(L1DollInstance.class, "timerState");
+    private static final int IDLE = 0, WHEEL = 1, OWNER = 2;
+    private static final long NO_GOAL = Long.MIN_VALUE;
 
-	final DollActivationInfo activation;
-	
+    final DollActivationInfo activation;
+    private final L1Npc npcTemplate;
+    private final L1PcInstance master;
+    private final int sessionStamp;
+    private final int level;
+    private volatile int heading;
+    private int moveSpeed;
+    private int braveSpeed;
+    private volatile int timerState;
+    private long goal = NO_GOAL;
+    private int anchorX, anchorY;
+
     public transient double _expBonusDeltaExp = 0.0;
     public int _dollHpTickDelta = 0;
     public int _dollMpTickDelta = 0;
 
-	// 타겟이 없는 경우의 처리
-	@Override
-	public boolean noTarget() {
-		if (!isActive()) return true;
-		if (_master == null) {
-			deleteDoll(true);
-			return true;
-		}
-		if (_master.isDead()) {
-			deleteDoll(true);
-			return true;
-		}
-		if (_master.isInvisble()) {
-			deleteDoll(true);
-			return true;
-		}
-		if (_master.getMapId() == getMapId()) {
-			final int distance = getLocation().getTileLineDistance(_master.getLocation());
+    L1DollInstance(L1Npc template, L1PcInstance master, int itemlevel, CDoll def, int itemObjId, int bless) {
+        npcTemplate = java.util.Objects.requireNonNull(template);
+        this.master = java.util.Objects.requireNonNull(master);
+        sessionStamp = master.getSessionStamp();
+        final int base = template.get_level();
+        final int span = Math.max(0, template.get_randomlevel() - base);
+        level = base + (span == 0 ? 0 : GameRandom.nextInt(span + 1));
+        setId(IdFactory.getInstance().nextId());
+        activation = new DollActivationInfo(def, itemObjId, itemlevel, DOLL_TIME);
+        setDollBless(bless);
+        setMap(master.getMap());
+        int nx = master.getX() + GameRandom.nextInt(5) - 2;
+        int ny = master.getY() + GameRandom.nextInt(5) - 2;
+        if (!getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
+            nx = master.getX();
+            ny = master.getY();
+        }
+        setX(nx);
+        setY(ny);
+        setHeading(GameRandom.nextInt(8));
+        NpcSpeedData.install_doll(this);
+    }
 
-			if(distance >= 40) {
-				// Teleport is an L1 doll rule. Retire the old follow
-				// destination before moving to the master's new position.
-				dFollow.clear(this);
-				teleport(_master.getX(), _master.getY(), getHeading());
-				return false;
-			}
-			return dPetDefault.follow(this, _master);
-		}
-		deleteDoll(true);
-		return true;
-	}
-	
-	@Override
-	public boolean noTargetMaster() {
-		return noTarget();
-	}
+    void activateDoll() {
+        CWorld.getInstance().storeAndEnterWorld(this);
+        for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
+            if (!pc.knownsObject(this)) onPerceive(pc);
+        }
+        master.addDoll(this);
+        handleDollOption(1);
+        ItemBonusHooks.onDollSpawned(master, this);
+    }
 
-	L1DollInstance(L1Npc template, L1PcInstance master, int itemlevel, CDoll def, int itemObjId, int bless) {
-		super(template);
-		setId(IdFactory.getInstance().nextId());
-		activation = new DollActivationInfo(def, itemObjId, itemlevel, DOLL_TIME);
+    void startDollFollow() { arm(1000L); }
 
-		setDollBless(bless);
-		setMaster(master);
+    // The single reusable wheel task belongs to the owning PC's existing
+    // controller. No CNPCServer registration, new worker, or separate queue.
+    void arm(long delay) {
+        if (!isActive() || !TIMER.compareAndSet(this, IDLE, WHEEL)) return;
+        if (!CIOThreadCallback.getInstance().scheduleCharacterEffectTick(master, this,
+                Math.max(1L, Math.min(delay, activation.remainingMillis())))) {
+            TIMER.compareAndSet(this, WHEEL, IDLE);
+        }
+    }
 
-		setMap(master.getMapId());
+    void repairTimer() { arm(1L); }
 
-		int nx = master.getX() + GameRandom.nextInt(5) - 2;
-		int ny = master.getY() + GameRandom.nextInt(5) - 2;
+    @Override public boolean isCancelled() { return !isActive(); }
 
-		if (!getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
-			nx = master.getX();
-			ny = master.getY();
-		}
-		setX(nx);
-		setY(ny);
-		
-		setHeading(GameRandom.nextInt(8));
-		
-		setLightSize(template.getLightSize());
-	}
+    @Override public void run() {
+        if (!isActive() || !TIMER.compareAndSet(this, WHEEL, OWNER)) return;
+        if (!CIOThreadCallback.getInstance().postCharacterEffectOnOwner(master, this)) {
+            if (TIMER.compareAndSet(this, OWNER, IDLE)) arm(100L);
+        }
+    }
 
-	void activateDoll() {
-		final L1PcInstance master = _master;
-		CWorld.getInstance().storeAndEnterWorld(this);
-		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) onPerceive(pc);
+    @Override public void runOnController(L1PcInstance pc) {
+        if (!TIMER.compareAndSet(this, OWNER, IDLE) || !isActive()) return;
+        if (pc != master || pc.getSessionStamp() != sessionStamp || pc.isLogoutStarted()) {
+            deleteDoll(true);
+            return;
+        }
+        long delay = 500L;
+        try {
+            delay = CDollHandler.followOnOwner(this);
+        } finally {
+            if (isActive()) arm(Math.max(100L, delay));
+        }
+    }
 
-		master.addDoll(this);
+    // Retain the L1 two-tile follow goal, 40-tile catch-up and existing
+    // static route provider. This projection does not reserve NPC tiles.
+    long followStep() {
+        if (!isActive()) return 500L;
+        final L1Map map = getMap();
+        final int distance = getLocation().getTileLineDistance(master.getLocation());
+        if (distance >= 40) {
+            relocate(master.getX(), master.getY(), map, getHeading());
+            return 300L;
+        }
+        if (distance <= 2) {
+            clearGoal();
+            return 500L;
+        }
+        final var collision = l1j.server.server.model.ai.core.WorldCollisionHash.getInstance();
+        if (goal != NO_GOAL) {
+            final int gx = (int) (goal >> 32), gy = (int) goal;
+            if (Math.max(Math.abs(anchorX - master.getX()), Math.abs(anchorY - master.getY())) > 2
+                    || Math.max(Math.abs(gx - master.getX()), Math.abs(gy - master.getY())) > 3
+                    || !map.isPassable(gx, gy)
+                    || ((gx != getX() || gy != getY()) && collision.testStep(getMapId(), gx, gy, getId()) != 0)) {
+                clearGoal();
+            }
+        }
+        if (goal == NO_GOAL) {
+            goal = CMoveAction.GetFollowPosition(this, master);
+            anchorX = master.getX();
+            anchorY = master.getY();
+        }
+        if (goal == NO_GOAL) return 140L + (getId() & 31);
+        final int gx = (int) (goal >> 32), gy = (int) goal;
+        final PathFinder finder = AstarProvider.get();
+        final PathFinder.Node step = finder.searchTail(this, gx, gy, getMapId(), true);
+        if (step == null) {
+            clearGoal();
+            return 180L + (getId() & 31);
+        }
+        final int oldX = getX(), oldY = getY();
+        final int nx = step.x, ny = step.y;
+        if (Math.max(Math.abs(nx - oldX), Math.abs(ny - oldY)) != 1
+                || !map.isInMap(nx, ny)) {
+            clearGoal();
+            return 180L + (getId() & 31);
+        }
+        final int dir = finder.calcheading(oldX, oldY, nx, ny);
+        synchronized (this) {
+            if (!isActive() || getMap() != map || getX() != oldX || getY() != oldY) return 300L;
+            setHeading(dir);
+            if (!CWorld.getInstance().moveVisibleObject(this, nx, ny, map)) {
+                clearGoal();
+                return 180L + (getId() & 31);
+            }
+            CSharedBroadcast.sendMove(this, getId(), oldX, oldY, dir);
+        }
+        final CSpriteTiming timing = CSpriteTimingTable.getInstance().get(npcTemplate.get_gfxid());
+        return Math.max(100L, (long) timing.getDollWalkInterval(moveSpeed, braveSpeed));
+    }
 
-		// Apply direct options and lifecycle bonuses once before starting follow AI.
-		handleDollOption(1);
-		ItemBonusHooks.onDollSpawned(master, this);
+    private void clearGoal() {
+        if (goal != NO_GOAL) {
+            goal = NO_GOAL;
+            AstarProvider.get().invalidate(this, getMapId());
+        }
+    }
 
-		CIOThreadCallback.getInstance().scheduleNpcTimer(
-				this,
-				TIMER_LIFETIME,
-				TIMER_LIFETIME_GENERATION,
-				activation.remainingMillis());
-	}
+    /** Same wire identity, new spatial position; called on the PC owner. */
+    public boolean relocate(int x, int y, L1Map destination, int direction) {
+        if (destination == null || !destination.isInMap(x, y)) return false;
+        final CWorld world = CWorld.getInstance();
+        final var viewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+        try {
+            synchronized (this) {
+                if (!isActive()) return false;
+                clearGoal();
+                if (!world.relocateVisibleObject(this, x, y, destination)) return false;
+                setHeading(direction);
+            }
+            for (L1PcInstance viewer : viewers) viewer.outOfSight(this);
+            master.reconcileSight(this);
+            final var newViewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+            try {
+                for (L1PcInstance viewer : newViewers) viewer.reconcileSight(this);
+            } finally {
+                world.releaseVisiblePlayerFast(newViewers);
+            }
+            return true;
+        } finally {
+            world.releaseVisiblePlayerFast(viewers);
+        }
+    }
 
-	void startDollFollow() {
-		if (isActive() && !isAiRunning()) startAI();
-	}
+    public L1PcInstance getMaster() { return master; }
+    public int getNpcId() { return npcTemplate.get_npcId(); }
+    public int getCurrentSpriteId() {
+        return CSpriteTimingTable.getInstance().get(npcTemplate.get_gfxid()).getSpriteId();
+    }
+    public int getStatus() { return 0; }
+    public int getHeading() { return heading; }
+    public void setHeading(int value) { heading = value & 7; }
+    public int getMoveSpeed() { return moveSpeed; }
+    public void setMoveSpeed(int value) { moveSpeed = value; }
+    public void setBraveSpeed(int value) { braveSpeed = value; }
+    public int getLevel() { return level; }
+    public String getNameId() { return npcTemplate.get_nameid(); }
+    public String getTitle() { return ""; }
+    public int getLongLocationReverse() { return (getY() << 16) | (getX() & 0xffff); }
 
 	/**
 	 * 인형의 모든 스탯/잠재력 옵션을 통합 관리 (f가 1이면 추가, -1이면 삭제)
 	 */
 	void handleDollOption(int f) {
-		L1PcInstance pc = (L1PcInstance) _master;
+		L1PcInstance pc = master;
 		if (pc == null) return;
 
         if (f > 0) {
@@ -274,16 +385,6 @@ public class L1DollInstance extends L1NpcInstance {
 		SC_REST_EXP_INFO_NOTI.send(pc);
 	}
 	
-	@Override
-	public void TimerExpired(int timerId, int generation) {
-		if (timerId != TIMER_LIFETIME
-				|| generation != TIMER_LIFETIME_GENERATION
-				|| _destroyed) {
-			return;
-		}
-		deleteDoll(true);
-	}
-
 	public boolean isDeleted() {
 		return activation.isRetired();
 	}
@@ -296,14 +397,23 @@ public class L1DollInstance extends L1NpcInstance {
 		CDollHandler.despawn(this);
 	}
 
-	@Override
 	public void deleteMe() {
 		CDollHandler.despawn(this);
 	}
 
-	void removeWorldProjection() {
-		super.deleteMe();
-	}
+    void removeWorldProjection() {
+        final CWorld world = CWorld.getInstance();
+        final var viewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+        try {
+            synchronized (this) {
+                world.leaveAndRemoveObject(this);
+            }
+            for (L1PcInstance viewer : viewers) viewer.outOfSight(this);
+            master.outOfSight(this);
+        } finally {
+            world.releaseVisiblePlayerFast(viewers);
+        }
+    }
 
 	@Override
 	public void onPerceive(L1PcInstance perceivedFrom) {
@@ -312,24 +422,6 @@ public class L1DollInstance extends L1NpcInstance {
 		
 		if (SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this)) {
 			perceivedFrom.addKnownObject(this);
-		}
-	}
-
-	@Override
-	public void onItemUse() {
-		if (!isActived()) {
-			// 100%의 확률로 헤이 파업 일부 사용
-			useItem(CNpcItemUse.USEITEM_HASTE, 100);
-		}
-	}
-
-	@Override
-	public void onGetItem(L1ItemInstance item) {
-		if (getNpcTemplate().get_digestitem() > 0) {
-			setDigestItem(item);
-		}
-		if (CNpcItemUse.IsHastePotion(item.getItem().getItemId())) {
-			useItem(CNpcItemUse.USEITEM_HASTE, 100);
 		}
 	}
 
@@ -359,20 +451,6 @@ public class L1DollInstance extends L1NpcInstance {
 		return activation.itemLevel;
 	}
 
-	/** 특수 마법인형 인챈트 시스템 **/
-
-	@Override
-	public boolean checkCondition() {
-		if (_master == null) {
-			return true;
-		}
-		if (_master instanceof L1PcInstance && (_master.getMapId() == 30000 || _master.getMapId() == 30001) ) {
-			deleteDoll(false);
-			return true;
-		}
-		return false;
-	}
-
 	private int _invGfx;
 
 	public int getInvGfx() {
@@ -383,10 +461,6 @@ public class L1DollInstance extends L1NpcInstance {
 		_invGfx = i;
 	}
 
-	private static int _instanceType = -1;
-
 	@Override
-	public int getL1Type() {
-		return _instanceType == -1 ? _instanceType = super.getL1Type() | L1Type.L1TYPE_DOLL : _instanceType;
-	}
+	public int getL1Type() { return L1Type.L1TYPE_OBJECT | L1Type.L1TYPE_DOLL; }
 }

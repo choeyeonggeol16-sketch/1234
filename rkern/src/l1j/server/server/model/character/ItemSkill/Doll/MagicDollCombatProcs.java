@@ -86,8 +86,8 @@ public final class MagicDollCombatProcs {
         }
         if (fx > 0) {
             try {
-                SC_UseAttackSkill.sendAndBroadcast(attacker.getNetConnection(), doll, attacker,
-                        target.getId(), fx, target.getX(), target.getY(), ActionCodes.ACTION_SkillAttack, true);
+                SC_UseAttackSkill.sendDollAndBroadcast(attacker.getNetConnection(), doll, attacker,
+                        target.getId(), fx, target.getX(), target.getY(), ActionCodes.ACTION_SkillAttack, 0, true);
             } catch (RuntimeException ex) {
                 LOG.log(Level.WARNING, "Magic doll proc visual effect failed: doll=" + doll.getId(), ex);
             }

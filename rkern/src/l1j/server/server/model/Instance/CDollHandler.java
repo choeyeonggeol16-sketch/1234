@@ -4,13 +4,10 @@ import l1j.server.Config;
 import l1j.server.server.model.item.doll.CDoll;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.npc.ai.action.CCreatureController;
-import l1j.server.server.model.npc.ai.action.CNpcAI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_DOLL_ON_OFF;
 import l1j.server.server.templates.L1Npc;
 
-/** Single summon/despawn execution path. NPC projection remains L1-protocol-specific. */
+/** Single summon/despawn path for a lightweight L1 world projection. */
 public final class CDollHandler {
     private CDollHandler() {}
 
@@ -88,39 +85,30 @@ public final class CDollHandler {
         }
     }
 
-    /** Normal follow on the existing NPC owner, after the unchanged AI preflight.
-     * No companion action ticket or second action deadline is installed. */
-    public static long followOnOwner(L1DollInstance doll, long nowMs) {
-        if (!doll.isActive() || !doll.aiEngineIsRunning()) return -1L;
-        if (doll.waitingForOwnerTeleport()) return nowMs + 40L;
-        if (doll._castingSkill.get()) return nextFollow(doll, nowMs, 200L);
-        final int paralysisTime = doll.getParalysisTime();
-        if (paralysisTime > 0) {
-            doll.setParalysisTime(0);
-            doll.setParalyzed(false);
-            return nextFollow(doll, nowMs, paralysisTime);
+    /** Executed on the player's existing serialized controller. */
+    public static long followOnOwner(L1DollInstance doll) {
+        if (!doll.isActive()) return 500L;
+        final L1PcInstance pc = doll.getMaster();
+        if (pc.isLogoutStarted() || pc.isDead() || pc.isInvisble()
+                || doll.activation.expiresAtNanos - System.nanoTime() <= 0L
+                || pc.getMapId() == 30000 || pc.getMapId() == 30001) {
+            despawn(doll);
+            return 500L;
         }
-        if (doll.isParalyzed() || doll.isSleeped()
-                || doll.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
-            return nextFollow(doll, nowMs, 200L);
+        if (pc.isFollowerTeleporting()) return 40L;
+        if (pc.getMap() != doll.getMap()) {
+            despawn(doll);
+            return 500L;
         }
-        final int generation = doll.npcActionGeneration();
-        final boolean stop = doll.noTarget();
-        // A synchronous movement callback may have installed a new action.
-        if (generation != doll.npcActionGeneration()
-                || !doll.isActive() || !doll.aiEngineIsRunning()) return -1L;
-        if (stop) {
-            CCreatureController.set(doll, CCreatureController.ACTION_NOTHING);
-            CNpcAI.stopFromController(doll);
-            return -1L;
-        }
-        return nextFollow(doll, nowMs, doll.getSleepTime());
+        return doll.followStep();
     }
 
-    private static long nextFollow(L1DollInstance doll, long nowMs, long delay) {
-        doll.setSleepTime(delay);
-        final long due = nowMs + Math.max(100L, delay);
-        doll._nextAllowedTickMs = due;
-        return due;
+    /** Rare wheel admission failure repairs on the existing PC heartbeat. */
+    public static void repairTimers(L1PcInstance pc) {
+        final var dolls = pc.getDollList();
+        if (dolls.isEmpty()) return;
+        for (L1DollInstance doll : dolls.values()) {
+            if (doll != null && doll.isActive()) doll.repairTimer();
+        }
     }
 }

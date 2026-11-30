@@ -4,6 +4,7 @@ import l1j.server.server.shared.GameRandom;
 
 
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.L1Object;
 import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -584,8 +585,8 @@ public final class CMoveAction {
                 creature.getId()) == WorldCollisionHash.MOVE_CLEAR;
     }
 
-    static long GetFollowPosition(
-            final L1NpcInstance creature,
+    public static long GetFollowPosition(
+            final L1Object creature,
             final L1Character anchor) {
 
         final L1Map map = creature.getMap();
