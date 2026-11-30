@@ -1,4 +1,4 @@
-package l1j.server.server.model.BookQuest;
+package l1j.server.server.model.monsterbook;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -8,10 +8,10 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSWQRewardsLoader;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookRewardDB;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
@@ -39,13 +39,13 @@ public final class WeeklyMonsterBookRewards {
             reject(pc, deckIndex, null, eResultCode.REWARD_FAIL);
             return;
         }
-        if (!BQSLoadManager.BQS_IS_ONUPDATE_BOOKS) {
+        if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {
             reject(pc, deckIndex, grade, eResultCode.REWARD_FAIL);
             pc.sendPackets("현재 도감 시스템이 일시 중지 상태입니다.");
             return;
         }
 
-        final BQSCharacterData book = pc.getBqs();
+        final UserMonsterBook book = pc.GetMonsterBook();
         if (book == null) return;
         final DeckT deck = book.get_deck(deckIndex);
         if (deck == null) {
@@ -59,7 +59,7 @@ public final class WeeklyMonsterBookRewards {
             return;
         }
         final long version = book.get_decks_version();
-        final Calendar activeWeek = BQSLoadManager.BQS_UPDATE_CALENDAR;
+        final Calendar activeWeek = MonsterBookManager.BQS_UPDATE_CALENDAR;
         if (activeWeek == null || !book.has_decks_version()
                 || Math.abs(activeWeek.getTimeInMillis() - version) > 1000L
                 || book.get_object_id() != pc.getId() || pc.isItemTransferBusy()) {
@@ -69,7 +69,7 @@ public final class WeeklyMonsterBookRewards {
 
         final eResultCode failure;
         try {
-            final var rewards = BQSWQRewardsLoader.getInstance().get();
+            final var rewards = WeeklyMonsterBookRewardDB.getInstance().get();
             final RewardT reward = rewards == null ? null : rewards.get_rewards(grade);
             failure = reward == null ? eResultCode.REWARD_FAIL
                     : submit(pc, book, deck, version, deckIndex, grade, reward);
@@ -81,7 +81,7 @@ public final class WeeklyMonsterBookRewards {
         if (failure != null) reject(pc, deckIndex, grade, failure);
     }
 
-    private static eResultCode submit(L1PcInstance pc, BQSCharacterData book, DeckT deck, long version,
+    private static eResultCode submit(L1PcInstance pc, UserMonsterBook book, DeckT deck, long version,
             int deckIndex, eMonsterBookV2RewardGrade grade, RewardT reward) {
         final int characterId = pc.getId();
         final int fee = reward.get_item_id();
@@ -98,7 +98,7 @@ public final class WeeklyMonsterBookRewards {
                 }
             }
             if (experience != null) stageExperience(tx, characterId, experience);
-            BQSCharacterDataLoader.stageWeeklyReward(tx, characterId, version, deckIndex);
+            UserMonsterBookDB.stageWeeklyReward(tx, characterId, version, deckIndex);
             tx.onFailure(() -> reject(pc, deckIndex, grade, eResultCode.REWARD_FAIL));
             tx.commitAfterInventoryRelease(() -> {
                 if (matchesCurrentDeck(pc, book, deck, version, deckIndex))
@@ -115,9 +115,9 @@ public final class WeeklyMonsterBookRewards {
         }
     }
 
-    private static boolean matchesCurrentDeck(L1PcInstance pc, BQSCharacterData book, DeckT deck,
+    private static boolean matchesCurrentDeck(L1PcInstance pc, UserMonsterBook book, DeckT deck,
             long version, int index) {
-        return pc.getBqs() == book && book.get_decks_version() == version && book.get_deck(index) == deck;
+        return pc.GetMonsterBook() == book && book.get_decks_version() == version && book.get_deck(index) == deck;
     }
 
     private static ExperienceCredit captureExperience(L1PcInstance pc, int rewardExp) {

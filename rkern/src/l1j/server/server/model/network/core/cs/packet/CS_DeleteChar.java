@@ -14,7 +14,7 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_CommonNews;
@@ -123,7 +123,7 @@ public final class CS_DeleteChar {
             }
         }
         CDB.RequestDeleteCharacter(account, name);
-        BQSCharacterDataLoader.deleteCharacterBps(pc, true);
+        UserMonsterBookDB.deleteCharacterBps(pc, true);
         return SC_DeleteCharOK.DELETE_CHAR_NOW;
     }
 }

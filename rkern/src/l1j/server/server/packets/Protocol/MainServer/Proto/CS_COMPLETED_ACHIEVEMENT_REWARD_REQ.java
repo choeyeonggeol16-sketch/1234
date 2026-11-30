@@ -3,13 +3,13 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.BookQuest.BQSInformation;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSInformationLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSRewardsLoader;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterCriteriaProgress;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.monsterbook.MonsterBookScript;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.MonsterBookRewardDB;
+import l1j.server.server.model.monsterbook.UserCard;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.cooking.L1Cooking;
@@ -33,7 +33,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
  *
  * 실제 현재 단계는:
  *
- *     BQSCharacterCriteriaProgress.current_achievement_level
+ *     UserCard.current_achievement_level
  *
  * 을 기준으로 판단한다.
  *
@@ -147,7 +147,7 @@ public final class CS_COMPLETED_ACHIEVEMENT_REWARD_REQ {
             // 도감 시스템 정지 상태
             // -----------------------------------------------------
 
-            if (!BQSLoadManager.BQS_IS_ONUPDATE_BOOKS) {
+            if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {
 
                 SC_COMPLETED_ACHIEVEMENT_REWARD_ACK.send(
                         pc,
@@ -171,7 +171,7 @@ public final class CS_COMPLETED_ACHIEVEMENT_REWARD_REQ {
             // -----------------------------------------------------
 
             final int criteriaId =
-                    BQSLoadManager.achievementIdToCriteriaId(
+                    MonsterBookManager.achievementIdToCriteriaId(
                             achievementId
                     );
 
@@ -180,7 +180,7 @@ public final class CS_COMPLETED_ACHIEVEMENT_REWARD_REQ {
             // 캐릭터 도감 데이터
             // -----------------------------------------------------
 
-            final BQSCharacterData bqs = pc.getBqs();
+            final UserMonsterBook bqs = pc.GetMonsterBook();
 
             if (bqs == null) {
                 return;
@@ -191,13 +191,13 @@ public final class CS_COMPLETED_ACHIEVEMENT_REWARD_REQ {
             // 해당 도감 진행 데이터
             // -----------------------------------------------------
 
-            final BQSCharacterCriteriaProgress progress =
+            final UserCard progress =
                     bqs.get_progress(criteriaId);
 
-            final BQSInformation bqsInfo =
-                    BQSInformationLoader
+            final MonsterBookCard bqsInfo =
+                    MonsterBookScript
                             .getInstance()
-                            .getInformation(criteriaId);
+                            .GetCard(criteriaId);
 
 
             if (progress == null || bqsInfo == null) {
@@ -401,7 +401,7 @@ public final class CS_COMPLETED_ACHIEVEMENT_REWARD_REQ {
             // 실제 도감 보상
             // -----------------------------------------------------
 
-            BQSRewardsLoader
+            MonsterBookRewardDB
                     .getInstance()
                     .doReward(
                             pc,
@@ -431,7 +431,7 @@ public final class CS_COMPLETED_ACHIEVEMENT_REWARD_REQ {
             // DB 저장
             // =====================================================
 
-            BQSCharacterDataLoader.storeCharacterBqs(
+            UserMonsterBookDB.UpdateMonsterBookToDB(
                     bqs,
                     false
             );

@@ -47,7 +47,7 @@ import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
@@ -530,7 +530,7 @@ public final class BuilderCmdHandler {
 
 		});
 		registerDirect(loaded, "북시스템", (gm, cmd, param) -> {
-			BQSLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
+			MonsterBookManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
 
 
 		});

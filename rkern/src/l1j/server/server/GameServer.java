@@ -72,7 +72,7 @@ import l1j.server.server.datatables.WeaponAddDamage;
 import l1j.server.server.datatables.WeaponEnchantInformationTable;
 import l1j.server.server.datatables.WeaponEnchantList;
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.Getback;
 import l1j.server.server.model.Instance.L1CompanionInstance;
@@ -282,7 +282,7 @@ public class GameServer {
 			AttendanceLoadManager.getInstance().load();
 		}
 
-		BQSLoadManager.getInstance().run();
+		MonsterBookManager.getInstance().run();
 
 		ActionListenerLoader.getInstance();
 		ActionListenerLinkageLoader.getInstance();

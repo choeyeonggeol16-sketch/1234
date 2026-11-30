@@ -1,18 +1,18 @@
-package l1j.server.server.model.BookQuest;
+package l1j.server.server.model.monsterbook;
 
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.sql.ResultSet;
 
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode;
 
-public class BQSInformation {
-	public static BQSInformation newInstance(ResultSet rs) throws Exception{
-		BQSInformation mInfo = newInstance();
+public class MonsterBookCard {
+	public static MonsterBookCard newInstance(ResultSet rs) throws Exception{
+		MonsterBookCard mInfo = newInstance();
 		mInfo.criteriaId = rs.getInt("criteria_id");
-		mInfo.achievementId =  BQSLoadManager.criteriaIdToAchievementId(mInfo.criteriaId, 1);
+		mInfo.achievementId =  MonsterBookManager.criteriaIdToAchievementId(mInfo.criteriaId, 1);
 		mInfo.npcId = rs.getInt("npc_id");
 		mInfo.npcName = rs.getString("npc_name");
 		mInfo.bookSteps[0] = rs.getInt("book_step_first");
@@ -28,8 +28,8 @@ public class BQSInformation {
 		return mInfo;
 	}
 	
-	public static BQSInformation newInstance(){
-		return new BQSInformation();
+	public static MonsterBookCard newInstance(){
+		return new MonsterBookCard();
 	}
 	
 	private int criteriaId;
@@ -44,7 +44,7 @@ public class BQSInformation {
 	private short teleport_mapId;
 	private int	teleport_need_item_id;
 	private int teleport_need_item_amount;
-	private BQSInformation(){
+	private MonsterBookCard(){
 		bookSteps = new int[]{0, 0, 0};
 	}
 	

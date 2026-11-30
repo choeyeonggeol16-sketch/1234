@@ -1,65 +1,51 @@
-package l1j.server.server.model.BookQuest.Loader;
+package l1j.server.server.model.monsterbook;
 
 import java.util.ArrayList;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 
-public class BQSWQDecksLoader {
-	private static BQSWQDecksLoader _instance;
-	public static BQSWQDecksLoader getInstance(){
+public class WeeklyMonsterBookDeckDB {
+	private static volatile WeeklyMonsterBookDeckDB _instance;
+	public static synchronized WeeklyMonsterBookDeckDB getInstance(){
 		if(_instance == null)
-			_instance = new BQSWQDecksLoader();
+			_instance = new WeeklyMonsterBookDeckDB();
 		return _instance;
 	}
 	
-	public static void reload(){
-		BQSWQDecksLoader old = _instance;
-		_instance = new BQSWQDecksLoader();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
-	
-	public static void release(){
-		if(_instance != null){
-			_instance.dispose();
-			_instance = null;
-		}
-	}
-	
+    public static synchronized void reload(){
+        _instance = new WeeklyMonsterBookDeckDB();
+    }
+
+    public static synchronized void release(){
+        _instance = null;
+    }
+
 	public static void truncate(){
 		try (var connection = DatabaseFactory.getInstance().getConnection();
 				var statement = connection.prepareStatement("truncate table tb_mbook_wq_decks")) {
 			statement.executeUpdate();
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(BQSWQDecksLoader.class, "truncate", failure);
+			DatabaseFactory.logOperationFailure(WeeklyMonsterBookDeckDB.class, "truncate", failure);
 		}
 	}
 	
-	private ArrayList<MonsterBookV2Info.DeckT> _decks;
-	private BQSWQDecksLoader(){
+	private volatile ArrayList<MonsterBookV2Info.DeckT> _decks;
+	private WeeklyMonsterBookDeckDB(){
 		_decks = loadDecks();
 	}
 	
-	public void updateDecks(){
-		ArrayList<MonsterBookV2Info.DeckT> old = _decks;
-		_decks = createDecks();
-		storeDecks();
-		if(old != null){
-			for(MonsterBookV2Info.DeckT deck : old)
-				deck.dispose();
-			old.clear();
-			old = null;
-		}
-		notifyUpdated();
-	}
-	
+    public synchronized void updateDecks(){
+        _decks = createDecks();
+        storeDecks();
+        // Published deck templates remain readable during login/weekly rollover.
+        notifyUpdated();
+    }
+
 	public int notifyUpdated(){
 		String message = "주간퀘스트가 갱신되었습니다.";
 		int amount = 0;
@@ -70,7 +56,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 				if(pc == null)
 					continue;
 				
-				BQSCharacterData bqs = pc.getBqs();
+				UserMonsterBook bqs = pc.GetMonsterBook();
 				if(bqs == null)
 					continue;
 				
@@ -93,18 +79,18 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 	
 	public ArrayList<MonsterBookV2Info.DeckT> createDecks(){
 		ArrayList<MonsterBookV2Info.DeckT> decks = createEmptyDecks();
-		for(int i=0; i<BQSLoadManager.BQS_WQ_HEIGHT; ++i)
+		for(int i=0; i<MonsterBookManager.BQS_WQ_HEIGHT; ++i)
 			decks.add(MonsterBookV2Info.DeckT.newInstance(i));
 		return decks;
 	}
 	
 	private ArrayList<MonsterBookV2Info.DeckT> createEmptyDecks(){
-		return new ArrayList<MonsterBookV2Info.DeckT>(BQSLoadManager.BQS_WQ_HEIGHT);
+		return new ArrayList<MonsterBookV2Info.DeckT>(MonsterBookManager.BQS_WQ_HEIGHT);
 	}
 	
 	public void storeDecks(){
 		try {
-			DatabaseFactory.executeBatch("insert into tb_mbook_wq_decks set difficulty=?, col1=?, col2=?, col3=? on duplicate key update col1=?, col2=?, col3=?", BQSLoadManager.BQS_WQ_HEIGHT, (pstm, callNumber) -> {
+			DatabaseFactory.executeBatch("insert into tb_mbook_wq_decks set difficulty=?, col1=?, col2=?, col3=? on duplicate key update col1=?, col2=?, col3=?", MonsterBookManager.BQS_WQ_HEIGHT, (pstm, callNumber) -> {
 				int idx = 0;
 				pstm.setInt(++idx, callNumber);
 				MonsterBookV2Info.DeckT deck = _decks.get(callNumber);
@@ -114,7 +100,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 					pstm.setInt(++idx, card.get_criteria_id());
 			});
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(BQSWQDecksLoader.class, "storeDecks", failure);
+			DatabaseFactory.logOperationFailure(WeeklyMonsterBookDeckDB.class, "storeDecks", failure);
 		}
 	}
 	
@@ -126,7 +112,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 			while(rs.next())
 				decks.add(MonsterBookV2Info.DeckT.newInstance(rs));
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(BQSWQDecksLoader.class, "loadDecks", failure);
+			DatabaseFactory.logOperationFailure(WeeklyMonsterBookDeckDB.class, "loadDecks", failure);
 		}
 		for (int i = 0, n = decks.size(); i < n; i++) {
 			MonsterBookV2Info.DeckT deck = decks.get(i);

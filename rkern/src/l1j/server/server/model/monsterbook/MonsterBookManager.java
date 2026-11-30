@@ -1,13 +1,13 @@
-package l1j.server.server.model.BookQuest.Loader;
+package l1j.server.server.model.monsterbook;
 
 import java.sql.Timestamp;
 import java.util.Calendar;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.BookQuest.BQSInformation;
-import l1j.server.server.model.BookQuest.BQSWQUpdator;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookTimer;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.gametime.CGameTime;
@@ -21,11 +21,11 @@ import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.command.CommandTree;
 import l1j.server.server.utils.L1SpawnUtil;
 
-public class BQSLoadManager implements Command{
-    private static BQSLoadManager _instance;
-    public static BQSLoadManager getInstance(){
+public class MonsterBookManager implements Command{
+    private static MonsterBookManager _instance;
+    public static MonsterBookManager getInstance(){
         if(_instance == null)
-            _instance = new BQSLoadManager();
+            _instance = new MonsterBookManager();
         return _instance;
     }
     
@@ -69,12 +69,11 @@ public class BQSLoadManager implements Command{
                 updateBqsUpdateCalendar();
             }
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(BQSLoadManager.class, "loadBqsUpdateCalendar", failure);
+            DatabaseFactory.logOperationFailure(MonsterBookManager.class, "loadBqsUpdateCalendar", failure);
         }
     }
     
     public static void updateBqsUpdateCalendar(){
-        Calendar oldCal = BQS_UPDATE_CALENDAR;
         BQS_UPDATE_CALENDAR = CGameTime.getRealTimeCalendar();
         BQS_UPDATE_CALENDAR.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
         BQS_UPDATE_CALENDAR.set(Calendar.MINUTE, 0);
@@ -86,13 +85,9 @@ public class BQSLoadManager implements Command{
             pstm.setTimestamp(2, ts);
             pstm.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(BQSLoadManager.class, "updateBqsUpdateCalendar", failure);
+            DatabaseFactory.logOperationFailure(MonsterBookManager.class, "updateBqsUpdateCalendar", failure);
         }
-        if(oldCal != null){
-            oldCal.clear();
-            oldCal = null;
-        }
-        BQSWQDecksLoader.getInstance().updateDecks();
+        WeeklyMonsterBookDeckDB.getInstance().updateDecks();
     }
     
     public static void truncateBqsUpdateCalendar(){
@@ -100,7 +95,7 @@ public class BQSLoadManager implements Command{
                 var statement = connection.prepareStatement("truncate table tb_mbook_wq_startup")) {
             statement.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(BQSLoadManager.class, "truncateBqsUpdateCalendar", failure);
+            DatabaseFactory.logOperationFailure(MonsterBookManager.class, "truncateBqsUpdateCalendar", failure);
         }
         updateBqsUpdateCalendar();
     }
@@ -112,22 +107,22 @@ public class BQSLoadManager implements Command{
     public static int BQS_UPDATE_STDHOUR;
     public static int BQS_UPDATE_HOURS;
     public static int BQS_UPDATE_TYPE;
-    public static Calendar BQS_UPDATE_CALENDAR;
-    public static boolean BQS_IS_ONUPDATE_BOOKS;
+    public static volatile Calendar BQS_UPDATE_CALENDAR;
+    public static volatile boolean BQS_IS_ONUPDATE_BOOKS;
     private CommandTree _commands;
-    private BQSLoadManager(){
+    private MonsterBookManager(){
         _commands = createCommand();
     }
     
     public void run(){
         loadConfig();
-        BQSInformationLoader.getInstance();
-        BQSRewardsLoader.getInstance();
-        BQSWQInformationLoader.getInstance();
-        BQSWQRewardsLoader.getInstance();
-        BQSWQDecksLoader.getInstance();
+        MonsterBookScript.getInstance();
+        MonsterBookRewardDB.getInstance();
+        WeeklyMonsterBookInfoDB.getInstance();
+        WeeklyMonsterBookRewardDB.getInstance();
+        WeeklyMonsterBookDeckDB.getInstance();
         loadBqsUpdateCalendar();
-        BQSWQUpdator.getInstance().run();
+        WeeklyMonsterBookTimer.getInstance().run();
     }
     
     private void loadConfig(){
@@ -168,14 +163,14 @@ public class BQSLoadManager implements Command{
             .add_command(new CommandTree("보상", "", null){
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
-                    BQSRewardsLoader.reload();
+                    MonsterBookRewardDB.reload();
                     args.notify("tb_mbook_reward_info/tb_mbook_reward_items 테이블을 리로드 하였습니다.");
                 }
             })
             .add_command(new CommandTree("도감정보", "", null){
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
-                    BQSInformationLoader.reload();
+                    MonsterBookScript.reload();
                     args.notify("tb_mbook_information 테이블을 리로드 하였습니다.");
                 }
             })
@@ -194,11 +189,11 @@ public class BQSLoadManager implements Command{
                     @Override
                     public void run(){
                         try{
-                            BQSCharacterData bqs = pc.getBqs();
+                            UserMonsterBook bqs = pc.GetMonsterBook();
                             if (bqs == null) return;
                             for (int criteriaId : bqs.resetProgress())
                                 SC_CRITERIA_UPDATE_NOTI.sendFields(pc, criteriaId, 0L);
-                            BQSCharacterDataLoader.storeCharacterBqs(bqs, false);
+                            UserMonsterBookDB.UpdateMonsterBookToDB(bqs, false);
                             pc.sendPackets("운영자에 의해 도감 정보가 초기화되었습니다. 몬스터는 갱신되나, 보상을 위해서는 리스하시기 바랍니다.");
                             gm.sendPackets(String.format("%s의 몬스터북 정보를 초기화 하였습니다.", pc.getName()));
                         }catch(Exception e){
@@ -224,14 +219,14 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                                 if(pc == null)
                                     continue;
                                 
-                                BQSCharacterData bqs = pc.getBqs();
+                                UserMonsterBook bqs = pc.GetMonsterBook();
                                 if(bqs == null)
                                     continue;
                                 
                                 ++amount;
                                 for (int criteriaId : bqs.resetProgress())
                                     SC_CRITERIA_UPDATE_NOTI.sendFields(pc, criteriaId, 0L);
-                                BQSCharacterDataLoader.storeCharacterBqs(bqs, false);
+                                UserMonsterBookDB.UpdateMonsterBookToDB(bqs, false);
                                 l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
                             }
 }
@@ -254,14 +249,14 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
             .add_command(new CommandTree("보상", "", null){
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
-                    BQSWQRewardsLoader.reload();
+                    WeeklyMonsterBookRewardDB.reload();
                     args.notify("tb_mbook_wq_reward_info/tb_mbook_wq_reward_items 테이블을 리로드 하였습니다.");
                 }
             })
             .add_command(new CommandTree("주간정보", "", null){
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
-                    BQSWQInformationLoader.reload();
+                    WeeklyMonsterBookInfoDB.reload();
                     args.notify("tb_mbook_information 테이블을 리로드 하였습니다.");
                 }
             })
@@ -282,7 +277,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                     return;
                 }
                 CIOThreadCallback.getInstance().completeSession(session, () -> {
-                    final BQSCharacterData bqs = pc.getBqs();
+                    final UserMonsterBook bqs = pc.GetMonsterBook();
                     if (bqs == null) {
                         args.notify("캐릭터의 주간퀘스트 정보를 찾을 수 없습니다.");
                         return;
@@ -304,7 +299,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                 CWorldWork.execute(new Runnable(){
                     @Override
                     public void run(){
-                        gm.sendPackets(String.format("%d명의 캐릭터 주간퀘스트를 초기화하였습니다.", BQSWQDecksLoader.getInstance().notifyUpdated()));
+                        gm.sendPackets(String.format("%d명의 캐릭터 주간퀘스트를 초기화하였습니다.", WeeklyMonsterBookDeckDB.getInstance().notifyUpdated()));
                     }
                 });
             }
@@ -317,7 +312,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
             protected void to_handle_command(CommandArgs args) throws Exception{
                 int criteria_id = args.nextInt();
                 int count = args.nextInt();
-                BQSInformation bqsInfo = BQSInformationLoader.getInstance().getInformation(criteria_id);
+                MonsterBookCard bqsInfo = MonsterBookScript.getInstance().GetCard(criteria_id);
                 if(bqsInfo == null){
                     args.notify(String.format("도감번호 %d을(를) 찾을 수 없습니다.", criteria_id));
                     return;
@@ -343,7 +338,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                     return;
                 }
                 
-                BQSInformation bqsInfo = BQSInformationLoader.getInstance().getInformation(criteria_id);
+                MonsterBookCard bqsInfo = MonsterBookScript.getInstance().GetCard(criteria_id);
                 if(bqsInfo == null){
                     args.notify(String.format("도감번호 %d을(를) 찾을 수 없습니다.", criteria_id));
                     return;
@@ -352,12 +347,12 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                 CWorldWork.execute(new Runnable(){
                     @Override
                     public void run(){
-                        BQSCharacterData bqs = pc.getBqs();
+                        UserMonsterBook bqs = pc.GetMonsterBook();
                         if(bqs == null)
                             return;
                         try{
                             for(int i=count - 1; i>=0; --i){
-                                bqs.onUpdate(bqsInfo);
+                                bqs.IncrementMonsterCardKillCount(pc, bqsInfo);
                                 Thread.sleep(100L);
                             }
                         }catch(Exception e){
@@ -377,7 +372,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
             @Override
             protected void to_handle_command(CommandArgs args) throws Exception{
                 loadConfig();
-                BQSWQUpdator.getInstance().update_listener();
+                WeeklyMonsterBookTimer.getInstance().update_listener();
                 args.notify("mj_bookquestsystem.properties가 리로드 되었습니다.");
             }
         };
@@ -391,15 +386,15 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                     SC_PacketBox.broadcastGreen("시스템 갱신으로 인해 도감 시스템이 잠시 중단됩니다.");
                     loadConfig();
                     BQS_IS_ONUPDATE_BOOKS = false;
-                    BQSInformationLoader.reload();
-                    BQSRewardsLoader.reload();
-                    BQSWQInformationLoader.reload();
-                    BQSWQRewardsLoader.reload();
-                    BQSWQDecksLoader.truncate();
-                    BQSCharacterDataLoader.deleteCharactersBps(CWorld.getInstance().getAllPlayers());
-                    BQSWQDecksLoader.reload();
+                    MonsterBookScript.reload();
+                    MonsterBookRewardDB.reload();
+                    WeeklyMonsterBookInfoDB.reload();
+                    WeeklyMonsterBookRewardDB.reload();
+                    WeeklyMonsterBookDeckDB.truncate();
+                    UserMonsterBookDB.deleteCharactersBps(CWorld.getInstance().getAllPlayers());
+                    WeeklyMonsterBookDeckDB.reload();
                     truncateBqsUpdateCalendar();
-                    BQSWQUpdator.getInstance().update_listener();
+                    WeeklyMonsterBookTimer.getInstance().update_listener();
                 }catch(Exception e){
                     e.printStackTrace();
                 }finally{

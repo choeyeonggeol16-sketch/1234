@@ -1,20 +1,20 @@
-package l1j.server.server.model.BookQuest.Loader;
+package l1j.server.server.model.monsterbook;
 
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 
-public class BQSWQRewardsLoader {
-	private static BQSWQRewardsLoader _instance;
-	public static BQSWQRewardsLoader getInstance(){
+public class WeeklyMonsterBookRewardDB {
+	private static WeeklyMonsterBookRewardDB _instance;
+	public static WeeklyMonsterBookRewardDB getInstance(){
 		if(_instance == null)
-			_instance = new BQSWQRewardsLoader();
+			_instance = new WeeklyMonsterBookRewardDB();
 		return _instance;
 	}
 	
 	public static void reload(){
-		BQSWQRewardsLoader old = _instance;
-		_instance = new BQSWQRewardsLoader();
+		WeeklyMonsterBookRewardDB old = _instance;
+		_instance = new WeeklyMonsterBookRewardDB();
 		if(old != null){
 			old.dispose();
 			old = null;
@@ -29,7 +29,7 @@ public class BQSWQRewardsLoader {
 	}
 	
 	private MonsterBookV2Info.SystemT _rewards;
-	private BQSWQRewardsLoader(){
+	private WeeklyMonsterBookRewardDB(){
 		_rewards = loadRewardInfo();
 	}
 	
@@ -41,7 +41,7 @@ public class BQSWQRewardsLoader {
 			while(rs.next())
 				sysT.add_rewards(MonsterBookV2Info.SystemT.RewardT.newInstance(rs));
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(BQSWQRewardsLoader.class, "loadRewardInfo", failure);
+			DatabaseFactory.logOperationFailure(WeeklyMonsterBookRewardDB.class, "loadRewardInfo", failure);
 		}
 		try (var connection = DatabaseFactory.getInstance().getConnection();
 				var statement = connection.prepareStatement("select * from tb_mbook_wq_reward_items");
@@ -51,9 +51,9 @@ public class BQSWQRewardsLoader {
 				rewardT.add_item_rewards(MonsterBookV2Info.SystemT.RewardT.ItemRewardT.newInstance(rs));
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(BQSWQRewardsLoader.class, "loadRewardInfo", failure);
+			DatabaseFactory.logOperationFailure(WeeklyMonsterBookRewardDB.class, "loadRewardInfo", failure);
 		}
-		sysT.set_min_level(BQSLoadManager.BQS_WQ_MINLEVEL);
+		sysT.set_min_level(MonsterBookManager.BQS_WQ_MINLEVEL);
 		return sysT;
 	}
 	

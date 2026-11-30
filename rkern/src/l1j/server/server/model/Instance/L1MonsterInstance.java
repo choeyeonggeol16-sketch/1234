@@ -13,10 +13,8 @@ import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.templates.L1Npc.DropDefinition;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.BookQuest.BQSInformation;
-import l1j.server.server.model.BookQuest.Loader.BQSInformationLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.L1Character;
@@ -436,15 +434,18 @@ public class L1MonsterInstance extends L1NpcInstance {
 					
 					//도감 등록
 					
-					if (!pc.noPlayerCK && BQSLoadManager.BQS_IS_ONUPDATE_BOOKS) {
-					    ArrayList<BQSInformation> bqsInfos = BQSInformationLoader.getInstance().getInformationsFromNpcId(getNpcId());
-					    BQSCharacterData bqs = pc.getBqs();
-					    if (bqsInfos != null && !bqsInfos.isEmpty() && bqs != null) {
-					        for (BQSInformation bqsInfo : bqsInfos) {
-					            bqs.onUpdate(bqsInfo);
-					        }
-					    }
-					}
+					if (!pc.noPlayerCK && MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {
+                        final UserMonsterBook book = pc.GetMonsterBook();
+                        if (book != null) {
+                            try {
+                                book.IncrementMonsterCardKillCount(pc, getNpcId());
+                            } catch (RuntimeException failure) {
+                                // A failed side reward must not strand the NPC at zero HP.
+                                DEATH_DROP_LOG.log(java.util.logging.Level.WARNING,
+                                        "Monster book kill update failed: " + getNpcId(), failure);
+                            }
+                        }
+                    }
 
 					if (getNpcTemplate().get_npcId() == 7320012) {
 						pc.setBuffnoch(1);

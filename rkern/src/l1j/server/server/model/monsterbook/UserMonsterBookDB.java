@@ -1,4 +1,4 @@
-package l1j.server.server.model.BookQuest.Loader;
+package l1j.server.server.model.monsterbook;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -7,14 +7,14 @@ import java.sql.SQLException;
 import java.util.Collection;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2DeckState;
 import l1j.server.server.storage.CacheD;
 
-public class BQSCharacterDataLoader {
+public class UserMonsterBookDB {
     private static final String LOCK_SNAPSHOT =
             "SELECT character_data FROM tb_mbook_characterinfo WHERE character_id=? FOR UPDATE";
     private static final String UPDATE_SNAPSHOT =
@@ -24,64 +24,64 @@ public class BQSCharacterDataLoader {
                     + "ON DUPLICATE KEY UPDATE character_id=character_id";
 
     public static void in(L1PcInstance pc){
-        loadCharacterBqs(pc)
+        LoadMonsterBook(pc)
         .realloc_decks(pc)
         .send_bqs_batch(pc)
         .send_decks_noti(pc);
 
     }
     
-    public static BQSCharacterData readSnapshot(int characterId) {
+    public static UserMonsterBook readSnapshot(int characterId) {
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(
                      "select character_data from tb_mbook_characterinfo where character_id=?")) {
             ps.setInt(1, characterId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return BQSCharacterData.newInstance(rs);
+                if (rs.next()) return UserMonsterBook.newInstance(rs);
             }
         } catch (Exception e) {
             throw new IllegalStateException("BQS DB read failed: " + characterId, e);
         }
-        BQSCharacterData data = BQSCharacterData.newInstance();
+        UserMonsterBook data = UserMonsterBook.newInstance();
         data.set_object_id(characterId);
         return data;
     }
 
-    public static void applySnapshot(L1PcInstance pc, BQSCharacterData data) {
+    public static void applySnapshot(L1PcInstance pc, UserMonsterBook data) {
         if (data == null) return;
-        pc.setBqs(data);
+        pc.SetMonsterBook(data);
         data.send_bqs_batch(pc, false).send_decks_noti(pc);
     }
 
     public static void out(L1PcInstance pc){
-        BQSCharacterData bqs = pc.getBqs();
+        UserMonsterBook bqs = pc.GetMonsterBook();
         if(bqs == null)
             return;
         
-        storeCharacterBqs(bqs, true);
-        pc.setBqs(null);
+        UpdateMonsterBookToDB(bqs, true);
+        pc.SetMonsterBook(null);
     }
     
-    public static BQSCharacterData loadCharacterBqs(L1PcInstance pc){
+    public static UserMonsterBook LoadMonsterBook(L1PcInstance pc){
         try (var connection = DatabaseFactory.getInstance().getConnection();
                 var pstm = connection.prepareStatement("select * from tb_mbook_characterinfo where character_id=?")) {
             pstm.setInt(1, pc.getId());
             try (var rs = pstm.executeQuery()) {
                 if(rs.next()){
-                    pc.setBqs(BQSCharacterData.newInstance(rs));
+                    pc.SetMonsterBook(UserMonsterBook.newInstance(rs));
                 }else{
-                    BQSCharacterData bqs = BQSCharacterData.newInstance();
+                    UserMonsterBook bqs = UserMonsterBook.newInstance();
                     bqs.set_object_id(pc.getId());
-                    pc.setBqs(bqs);
+                    pc.SetMonsterBook(bqs);
                 }
             }
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(BQSCharacterDataLoader.class, "loadCharacterBqs", failure);
+            DatabaseFactory.logOperationFailure(UserMonsterBookDB.class, "LoadMonsterBook", failure);
         }
-        return pc.getBqs();
+        return pc.GetMonsterBook();
     }
     
-    public static void storeCharacterBqs(BQSCharacterData bqs, boolean isDisposeBqs) {
+    public static void UpdateMonsterBookToDB(UserMonsterBook bqs, boolean isDisposeBqs) {
         if (bqs == null) return;
         try {
             synchronized (bqs) {
@@ -90,6 +90,7 @@ public class BQSCharacterDataLoader {
                 final byte[] bytes = bqs.save();
                 // Keep snapshot capture and CacheD FIFO admission in the same order.
                 CacheD.getInstance().submitDbJobOrdered(characterId, () -> saveSnapshot(characterId, bytes));
+                bqs.MarkSnapshotAdmitted();
                 if (isDisposeBqs) bqs.dispose();
             }
         } catch (Exception e) {
@@ -102,7 +103,7 @@ public class BQSCharacterDataLoader {
             throw new IllegalArgumentException("Invalid weekly Monster Book claim");
         tx.requireTables("tb_mbook_characterinfo");
         tx.sql(con -> {
-            final BQSCharacterData saved = lockSnapshot(con, characterId);
+            final UserMonsterBook saved = lockSnapshot(con, characterId);
             if (saved == null || saved.get_object_id() != characterId || saved.get_decks_version() != version)
                 throw new SQLException("Weekly Monster Book snapshot changed: " + characterId);
             final DeckT deck = saved.get_deck(deckIndex);
@@ -114,11 +115,11 @@ public class BQSCharacterDataLoader {
         });
     }
 
-    private static BQSCharacterData lockSnapshot(Connection con, int characterId) throws SQLException {
+    private static UserMonsterBook lockSnapshot(Connection con, int characterId) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(LOCK_SNAPSHOT)) {
             ps.setInt(1, characterId);
             try (ResultSet rows = ps.executeQuery()) {
-                return rows.next() ? BQSCharacterData.load(rows.getBytes(1)) : null;
+                return rows.next() ? UserMonsterBook.load(rows.getBytes(1)) : null;
             }
         }
     }
@@ -135,7 +136,7 @@ public class BQSCharacterDataLoader {
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             con.setAutoCommit(false);
             try {
-                final BQSCharacterData incoming = BQSCharacterData.load(bytes);
+                final UserMonsterBook incoming = UserMonsterBook.load(bytes);
                 if (!incoming.has_object_id() || incoming.get_object_id() != characterId)
                     throw new SQLException("Invalid Monster Book snapshot owner: " + characterId);
                 // Establish the key first. Locking a missing row before
@@ -145,7 +146,7 @@ public class BQSCharacterDataLoader {
                     ps.setBytes(2, bytes);
                     ps.executeUpdate();
                 }
-                final BQSCharacterData saved = lockSnapshot(con, characterId);
+                final UserMonsterBook saved = lockSnapshot(con, characterId);
                 if (saved == null || (saved.has_object_id() && saved.get_object_id() != characterId))
                     throw new SQLException("Monster Book snapshot owner changed: " + characterId);
                 final long storedVersion = saved.get_decks_version();
@@ -169,7 +170,7 @@ public class BQSCharacterDataLoader {
         }
     }
 
-    private static boolean preserveWeeklyClaims(BQSCharacterData saved, BQSCharacterData incoming) throws SQLException {
+    private static boolean preserveWeeklyClaims(UserMonsterBook saved, UserMonsterBook incoming) throws SQLException {
         if (!saved.has_decks()) return false;
         boolean changed = false;
         for (int index = 0; index < saved.get_decks().size(); index++) {
@@ -190,28 +191,28 @@ public class BQSCharacterDataLoader {
                 var statement = connection.prepareStatement("truncate table tb_mbook_characterinfo")) {
             statement.executeUpdate();
         } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(BQSCharacterDataLoader.class, "deleteCharactersBps", failure);
+            DatabaseFactory.logOperationFailure(UserMonsterBookDB.class, "deleteCharactersBps", failure);
         }
         
         for(L1PcInstance pc : col){
             if(pc == null)
                 continue;
-            BQSCharacterData bqs = pc.getBqs();
+            UserMonsterBook bqs = pc.GetMonsterBook();
             if(bqs == null)
                 continue;
             
             bqs.dispose();
-            pc.setBqs(null);
+            pc.SetMonsterBook(null);
         }
     }
     
     public static void deleteCharacterBps(L1PcInstance pc, boolean isDisposeBps){
         deleteCharacterBps(pc.getId());
         if(isDisposeBps){
-            BQSCharacterData bqs = pc.getBqs();
+            UserMonsterBook bqs = pc.GetMonsterBook();
             if(bqs != null){
                 bqs.dispose();
-                pc.setBqs(null);
+                pc.SetMonsterBook(null);
             }
         }
     }

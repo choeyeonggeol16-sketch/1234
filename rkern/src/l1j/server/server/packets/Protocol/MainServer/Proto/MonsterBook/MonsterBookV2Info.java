@@ -6,11 +6,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.model.BookQuest.BQSInformation;
-import l1j.server.server.model.BookQuest.BQSWQInformation;
-import l1j.server.server.model.BookQuest.Loader.BQSInformationLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSWQInformationLoader;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
+import l1j.server.server.model.monsterbook.MonsterBookScript;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfoDB;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -22,7 +22,7 @@ import l1j.server.server.templates.L1Item;
  *
  * 역할 3개:
  *  1) 와이어: SC_MONSTER_BOOK_V2_INFO_NOTI의 info 서브메시지 (saveBody)
- *  2) DB 저장: BQSCharacterData character_data blob의 decks 필드 (DeckT.saveBody / DeckT.loadFrom)
+ *  2) DB 저장: UserMonsterBook character_data blob의 decks 필드 (DeckT.saveBody / DeckT.loadFrom)
  *  3) 도메인: 보상 정의, 덱 진행(onUpdateIsComplete), 덱 재생성(deepCopy)
  *
  * 와이어 스키마
@@ -189,7 +189,7 @@ public final class MonsterBookV2Info {
             public static RewardT newInstance(ResultSet rs) throws SQLException{
                 RewardT reward = RewardT.newInstance();
                 reward.set_grade(eMonsterBookV2RewardGrade.fromInt(rs.getInt("reward_grade")));
-                reward.set_reward_exp(rs.getInt("reward_exp_percent") * BQSLoadManager.BQS_WQ_STD_EXP);
+                reward.set_reward_exp(rs.getInt("reward_exp_percent") * MonsterBookManager.BQS_WQ_STD_EXP);
                 reward.set_item_id(rs.getInt("reward_need_item_id"));
 
                 return reward;
@@ -450,16 +450,16 @@ public final class MonsterBookV2Info {
             DeckT current_deck = newInstance();
             current_deck.set_index(i);
             current_deck.set_state(eMonsterBookV2DeckState.DS_IN_PROGRESS);
-            ArrayList<BQSInformation> weeks = BQSInformationLoader.getInstance().createShuffleWeeks(i);
+            ArrayList<MonsterBookCard> weeks = MonsterBookScript.getInstance().createShuffleWeeks(i);
             int size = weeks.size();
-            if(size < BQSLoadManager.BQS_WQ_WIDTH){
+            if(size < MonsterBookManager.BQS_WQ_WIDTH){
                 System.out.println(String.format("[도감] 주간퀘스트 난이도 %d의 할당 갯수가 모자랍니다. %d개", i, size));
             }
-            for(int index = 0; index < BQSLoadManager.BQS_WQ_WIDTH; ++index){
+            for(int index = 0; index < MonsterBookManager.BQS_WQ_WIDTH; ++index){
                 if(index >= size){
                     current_deck.add_cards(CardT.nullInstance(index));
                 }else{
-                    BQSInformation bqs = weeks.get(index);
+                    MonsterBookCard bqs = weeks.get(index);
                     current_deck.add_cards(CardT.newInstance(bqs, index));
                 }
             }
@@ -471,10 +471,10 @@ public final class MonsterBookV2Info {
             int difficulty = rs.getInt("difficulty");
             current_deck.set_index(difficulty);
             current_deck.set_state(eMonsterBookV2DeckState.DS_IN_PROGRESS);
-            BQSInformationLoader loader = BQSInformationLoader.getInstance();
+            MonsterBookScript loader = MonsterBookScript.getInstance();
 
-            for(int index = 0; index < BQSLoadManager.BQS_WQ_WIDTH; ++index){
-                BQSInformation bqs = loader.getInformation(rs.getInt(String.format("col%d", index + 1)));
+            for(int index = 0; index < MonsterBookManager.BQS_WQ_WIDTH; ++index){
+                MonsterBookCard bqs = loader.GetCard(rs.getInt(String.format("col%d", index + 1)));
                 current_deck.add_cards(CardT.newInstance(bqs, index));
             }
             return current_deck;
@@ -490,6 +490,7 @@ public final class MonsterBookV2Info {
         private DeckT(){}
 
         public CardT findCard(int criteria_id){
+            if (_cards == null) return null;
             for(CardT card : _cards){
                 if(card.get_criteria_id() == criteria_id)
                     return card;
@@ -498,7 +499,7 @@ public final class MonsterBookV2Info {
         }
 
         public boolean onUpdateIsComplete(L1PcInstance pc, int criteria_id){
-            if(!_state.equals(eMonsterBookV2DeckState.DS_IN_PROGRESS))
+            if(_state != eMonsterBookV2DeckState.DS_IN_PROGRESS || _cards == null || _cards.isEmpty())
                 return false;
 
             int completed = 0;
@@ -527,7 +528,7 @@ public final class MonsterBookV2Info {
             _index = val;
         }
         // The deck's wire index and each card's wire index must match their
-        // positions used by BQSCharacterData.get_deck/get_card. Old DB blobs
+        // positions used by UserMonsterBook.get_deck/get_card. Old DB blobs
         // may carry a shifted index without a shifted list position.
         public void alignWireIndices(int deckPosition){
             if (_index != deckPosition) set_index(deckPosition);
@@ -559,14 +560,14 @@ public final class MonsterBookV2Info {
         }
         public void add_cards(CardT val){
             if(!has_cards())
-                _cards = new ArrayList<CardT>(BQSLoadManager.BQS_WQ_WIDTH);
+                _cards = new ArrayList<CardT>(MonsterBookManager.BQS_WQ_WIDTH);
             _cards.add(val);
         }
         public boolean has_cards(){
             return _cards != null;
         }
 
-        // ── DB 저장 코덱 (BQSCharacterData blob field 4) ──
+        // ── DB 저장 코덱 (UserMonsterBook blob field 4) ──
         public void saveBody(ProtoWriter w){
             if(has_index())
                 w.uint32(1, _index);
@@ -581,7 +582,7 @@ public final class MonsterBookV2Info {
             }
         }
 
-        /** DB blob → 도메인 (BQSCharacterData.loadFrom에서 호출). 구 generated와 바이트 호환 */
+        /** DB blob → 도메인 (UserMonsterBook.loadFrom에서 호출). 구 generated와 바이트 호환 */
         public static DeckT loadFrom(ProtoReader r){
             DeckT d = new DeckT();
             while(!r.isAtEnd()){
@@ -626,7 +627,8 @@ public final class MonsterBookV2Info {
         // CardT
         // ═══════════════════════════════════════════════════
         public static final class CardT {
-            public static CardT newInstance(BQSInformation bqs, int index){
+            public static CardT newInstance(MonsterBookCard bqs, int index){
+                if (bqs == null) return nullInstance(index);
                 CardT card = CardT.newInstance();
                 card.set_achievement_id(bqs.getAchievementId());
                 card.set_amount(0);
@@ -754,7 +756,7 @@ public final class MonsterBookV2Info {
             public CardT deepCopy(int level){
                 CardT card = CardT.newInstance();
                 card.set_achievement_id(_achievement_id);
-                BQSWQInformation wqInfo = BQSWQInformationLoader.getInstance().get(level);
+                WeeklyMonsterBookInfo wqInfo = WeeklyMonsterBookInfoDB.getInstance().get(level);
                 card.set_required_amount(wqInfo == null ? _required_amount : wqInfo.calc_amount(_required_amount));
                 card.set_amount(_amount);
                 card.set_criteria_id(_criteria_id);

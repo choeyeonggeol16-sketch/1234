@@ -1,4 +1,4 @@
-package l1j.server.server.model.BookQuest.UserSide;
+package l1j.server.server.model.monsterbook;
 
 import java.sql.ResultSet;
 import java.util.ArrayList;
@@ -7,13 +7,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.set.hash.TIntHashSet;
 
-import l1j.server.server.model.CWorld;
-import l1j.server.server.model.BookQuest.BQSInformation;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSWQDecksLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSWQRewardsLoader;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookDeckDB;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookRewardDB;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -32,24 +32,24 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterB
  * 캐릭터 도감 데이터 — 도메인 모델 + DB 저장 코덱 + 와이어 발신
  *
  * 저장 포맷 (DB character_data 컬럼, body-only — 구와 바이트 호환):
- *  [1]=object_id uint32, [2]=BQSCharacterCriteriaProgress repeated msg,
+ *  [1]=object_id uint32, [2]=UserCard repeated msg,
  *  [3]=CompletedAchievement repeated msg, [4]=MonsterBookV2Info.DeckT repeated msg,
  *  [5]=decks_version int64
  */
-public class BQSCharacterData {
-    private static final Logger LOG = Logger.getLogger(BQSCharacterData.class.getName());
+public class UserMonsterBook {
+    private static final Logger LOG = Logger.getLogger(UserMonsterBook.class.getName());
 	
-    public static BQSCharacterData newInstance(ResultSet rs) throws Exception{
+    public static UserMonsterBook newInstance(ResultSet rs) throws Exception{
         return load(rs.getBytes("character_data"));
     }
     
-    public static BQSCharacterData newInstance(){
-        return new BQSCharacterData();
+    public static UserMonsterBook newInstance(){
+        return new UserMonsterBook();
     }
 
     /** DB blob → 도메인. protobuf 표준 인코딩이라 구로 저장된 기존 데이터도 그대로 읽힘 */
-    public static BQSCharacterData load(byte[] blob){
-        BQSCharacterData d = new BQSCharacterData();
+    public static UserMonsterBook load(byte[] blob){
+        UserMonsterBook d = new UserMonsterBook();
         if(blob == null || blob.length == 0)
             return d;
         d.loadFrom(new ProtoReader(blob, 0, blob.length));
@@ -57,13 +57,20 @@ public class BQSCharacterData {
     }
 
     private int _object_id;
-    private TIntObjectHashMap<BQSCharacterCriteriaProgress> _progresses;
+    private TIntObjectHashMap<UserCard> _progresses;
     private TIntObjectHashMap<CompletedAchievement> _achievements;
     private volatile ArrayList<MonsterBookV2Info.DeckT> _decks;
     private volatile long _decks_version;
     private volatile int _bit;   // 도메인 내부 has_* 용도로만 유지 (realloc_decks에서 사용)
 
-    private BQSCharacterData(){}
+    // Only touched cards are admitted. The existing user heartbeat drains
+    // absolute client quantities; no per-kill callback, queue or worker.
+    private transient TIntHashSet m_DirtyCriteria;
+    private transient TIntHashSet m_DirtyAchievements;
+    private transient volatile boolean m_NeedClientUpdate;
+    private transient volatile boolean m_NeedCompletionSave;
+
+    private UserMonsterBook(){}
 
     // ─────────────────────────────────────────────
     // ─────────────────────────────────────────────
@@ -78,7 +85,7 @@ public class BQSCharacterData {
                 break;
             case (2 << 3) | 2: {                     // progress submessage
                 ProtoReader sub = r.subReader();
-                add_progresses(BQSCharacterCriteriaProgress.loadFrom(sub));
+                add_progresses(UserCard.loadFrom(sub));
                 break;
             }
             case (3 << 3) | 2:                       // achievement submessage
@@ -127,7 +134,7 @@ public class BQSCharacterData {
             if (_progresses != null){
                 int[] ids = sortedKeys(_progresses);
                 for (int id : ids) {
-                    BQSCharacterCriteriaProgress p = _progresses.get(id);
+                    UserCard p = _progresses.get(id);
                     w.msg(2);
                     p.saveBody(w);
                     w.end();
@@ -167,46 +174,45 @@ public class BQSCharacterData {
     // 도메인 로직 — 구와 100% 동일, 와이어 발신만 신버전
     // ─────────────────────────────────────────────
 
-    public void onUpdate(BQSInformation bqsInfo){
-        if(bqsInfo == null)
-            return;
-        onProgress(bqsInfo);
-        onDeck(bqsInfo);
+    /** L1 keeps reward eligibility authoritative immediately; ordinary
+     * progress notifications are merged on the existing User timer. */
+    public synchronized void IncrementMonsterCardKillCount(L1PcInstance pc, int npcId) {
+        if (!Owns(pc)) return;
+        final var cards = MonsterBookScript.getInstance().GetCardsByNpcId(npcId);
+        boolean completed = false;
+        for (int i = 0, size = cards.size(); i < size; i++)
+            completed |= ApplyCardKill(pc, cards.get(i));
+        if (completed) MergeMonsterBook(pc);
     }
 
-  
-    private void onDeck(BQSInformation bqsInfo){
-        int difficulty = bqsInfo.getWeekDifficulty();
-       // System.out.println("[T3] onDeck criteria=" + bqsInfo.getCriteriaId() + " weekDiff=" + difficulty);  
-        if(difficulty < 0 || difficulty > 2)
-            return;
+    /** GM progression uses the same checked mutation and completion path. */
+    public synchronized void IncrementMonsterCardKillCount(L1PcInstance pc, MonsterBookCard card) {
+        if (!Owns(pc) || card == null) return;
+        if (ApplyCardKill(pc, card)) MergeMonsterBook(pc);
+    }
 
-        int criteria_id = bqsInfo.getCriteriaId();
+    private boolean Owns(L1PcInstance pc) {
+        return pc != null && !pc.isLogoutStarted() && pc.GetMonsterBook() == this
+                && has_object_id() && _object_id == pc.getId();
+    }
 
-        MonsterBookV2Info.DeckT deck = get_deck(difficulty);
-        if(deck == null){
-       //     System.out.println("[T5] deck NULL diff=" + difficulty);  
-            return;
-        }
-        // Prefer the actual card criterion; legacy remapping only applies if
-        // there is no exact card. Otherwise it updates the adjacent card.
-        if (deck.findCard(criteria_id) == null) {
-            criteria_id = remapForDeck(criteria_id);
-        }
-//        final StringBuilder cardList = new StringBuilder();
-//        for(MonsterBookV2Info.DeckT.CardT c : deck.get_cards())
-//            cardList.append(c.get_criteria_id()).append("(").append(c.get_amount()).append("/").append(c.get_required_amount()).append(") ");
-//        System.out.println("[T6] deck=" + difficulty + " cards=[" + cardList + "]");
-        
-        L1PcInstance pc = (L1PcInstance)CWorld.getInstance().findObject(_object_id);
-        if(pc == null)
-            return;
+    private boolean ApplyCardKill(L1PcInstance pc, MonsterBookCard card) {
+        final boolean complete = AccumulateCard(card);
+        return onDeck(pc, card) || complete;
+    }
 
-        if(deck.onUpdateIsComplete(pc, criteria_id)){
-            deck.set_state(eMonsterBookV2DeckState.DS_COMPLETED);
-            SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI.send(pc, deck);
-            BQSCharacterDataLoader.storeCharacterBqs(pc.getBqs(), false);
-        }
+    private boolean onDeck(L1PcInstance pc, MonsterBookCard card) {
+        final int difficulty = card.getWeekDifficulty();
+        if (difficulty < 0 || difficulty > 2) return false;
+        final MonsterBookV2Info.DeckT deck = get_deck(difficulty);
+        if (deck == null) return false;
+        int criteriaId = card.getCriteriaId();
+        if (deck.findCard(criteriaId) == null) criteriaId = remapForDeck(criteriaId);
+        if (!deck.onUpdateIsComplete(pc, criteriaId)) return false;
+        deck.set_state(eMonsterBookV2DeckState.DS_COMPLETED);
+        m_NeedCompletionSave = true;
+        SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI.send(pc, deck);
+        return true;
     }
 
     /**  주간퀘 카드 매칭 보정 —  */
@@ -218,47 +224,80 @@ public class BQSCharacterData {
         }
     }
 
-    public BQSCharacterData send_decks_noti(L1PcInstance pc){
+    public UserMonsterBook send_decks_noti(L1PcInstance pc){
         MonsterBookV2Info v2Info = MonsterBookV2Info.newInstance();
-        v2Info.set_system(BQSWQRewardsLoader.getInstance().get());
+        v2Info.set_system(WeeklyMonsterBookRewardDB.getInstance().get());
         v2Info.set_decks(_decks);
         SC_MONSTER_BOOK_V2_INFO_NOTI.send(pc, v2Info);
         return this;
     }
 
     
-    private void onProgress(BQSInformation bqsInfo) {
-        final int criteriaId = bqsInfo.getCriteriaId();
-        final long quantity;
-        final CompletedAchievement achievement;
-        synchronized (this) {
-            if (!has_object_id()) return;
-            BQSCharacterCriteriaProgress progress = get_progress(criteriaId);
-            if (progress == null) {
-                progress = BQSCharacterCriteriaProgress.newInstance(bqsInfo);
-                add_progresses(progress);
-            } else if (progress.get_current_ahcievement_level() >= 3) {
-                return;
-            }
-            if (progress.onUpdateIsComplete(bqsInfo)) {
-                int id = bqsInfo.getAchievementId() + progress.get_current_ahcievement_level();
-                achievement = CompletedAchievement.newInstance(id);
-                add_achievements(achievement);
-            } else {
-                achievement = null;
-            }
-            quantity = progress.get_progress().get_quantity();
+    /** Mutation is separate from network/DB dispatch and is shared by all
+     * kill sources. Saturated/completed criteria do not generate dirty work. */
+    private synchronized boolean AccumulateCard(MonsterBookCard card) {
+        if (card == null || !has_object_id()) return false;
+        final int id = card.getCriteriaId();
+        UserCard progress = get_progress(id);
+        if (progress == null) {
+            progress = UserCard.newInstance(card);
+            add_progresses(progress);
         }
+        final int level = progress.get_current_ahcievement_level();
+        if (level < 0 || level >= 3 || progress.get_progress() == null) return false;
+        final long before = progress.getCurrentQuantity();
+        final boolean complete = progress.onUpdateIsComplete(card);
+        if (progress.getCurrentQuantity() == before) return false;
+        if (m_DirtyCriteria == null) m_DirtyCriteria = new TIntHashSet(4);
+        m_DirtyCriteria.add(id);
+        if (complete) {
+            final CompletedAchievement achievement = CompletedAchievement.newInstance(card.getAchievementId() + level);
+            add_achievements(achievement);
+            if (m_DirtyAchievements == null) m_DirtyAchievements = new TIntHashSet(2);
+            m_DirtyAchievements.add(achievement.get_achievement_id());
+            m_NeedCompletionSave = true;
+        }
+        m_NeedClientUpdate = true;
+        return complete;
+    }
 
-        if (achievement != null && LOG.isLoggable(Level.FINE))
-            LOG.fine("Monster book completed criteria " + criteriaId + ", achievement " + achievement.get_achievement_id());
-        if (CWorld.getInstance().findObject(_object_id) instanceof L1PcInstance pc && pc.getBqs() == this) {
-            SC_CRITERIA_UPDATE_NOTI.sendFields(pc, criteriaId, quantity);
-            if (achievement != null) {
-                SC_ACHIEVEMENT_COMPLETE_NOTI.sendOf(pc, achievement);
-                BQSCharacterDataLoader.storeCharacterBqs(this, false);
+    /** Existing User timer/critical completion only. Failed admission or
+     * backpressure retains dirty state for the next heartbeat. */
+    public void MergeMonsterBook(L1PcInstance pc) {
+        if (!m_NeedClientUpdate && !m_NeedCompletionSave) return;
+        synchronized (this) {
+            if (!Owns(pc)) return;
+            if (m_NeedCompletionSave) {
+                try {
+                    UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Monster book snapshot admission failed: " + _object_id, failure);
+                    return;
+                }
             }
+            if (m_DirtyCriteria != null) {
+                for (var it = m_DirtyCriteria.iterator(); it.hasNext();) {
+                    final int id = it.next();
+                    final UserCard progress = get_progress(id);
+                    if (progress == null || SC_CRITERIA_UPDATE_NOTI.sendFields(pc, id, progress.getCurrentQuantity()))
+                        it.remove();
+                }
+            }
+            // A completion must not precede its absolute progress notification.
+            if ((m_DirtyCriteria == null || m_DirtyCriteria.isEmpty()) && m_DirtyAchievements != null) {
+                for (var it = m_DirtyAchievements.iterator(); it.hasNext();) {
+                    final CompletedAchievement achievement = get_achievement(it.next());
+                    if (achievement == null || SC_ACHIEVEMENT_COMPLETE_NOTI.sendOf(pc, achievement)) it.remove();
+                }
+            }
+            m_NeedClientUpdate = (m_DirtyCriteria != null && !m_DirtyCriteria.isEmpty())
+                    || (m_DirtyAchievements != null && !m_DirtyAchievements.isEmpty());
         }
+    }
+
+    /** Called only after the existing ordered CacheD snapshot is admitted. */
+    public synchronized void MarkSnapshotAdmitted() {
+        m_NeedCompletionSave = false;
     }
 
     /** Remove both indexes together and return the criteria IDs for client updates. */
@@ -266,15 +305,19 @@ public class BQSCharacterData {
         final int[] ids = _progresses == null ? new int[0] : sortedKeys(_progresses);
         _progresses = null;
         _achievements = null;
+        if (m_DirtyCriteria != null) m_DirtyCriteria.clear();
+        if (m_DirtyAchievements != null) m_DirtyAchievements.clear();
+        m_NeedClientUpdate = false;
+        m_NeedCompletionSave = true;
         return ids;
     }
 
-    public BQSCharacterData send_bqs_batch(L1PcInstance pc){
+    public UserMonsterBook send_bqs_batch(L1PcInstance pc){
         return send_bqs_batch(pc, true);
     }
 
-    public BQSCharacterData send_bqs_batch(L1PcInstance pc, boolean persist){
-        if (persist) BQSCharacterDataLoader.storeCharacterBqs(this, false);
+    public UserMonsterBook send_bqs_batch(L1PcInstance pc, boolean persist){
+        if (persist) UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
     	  
         ArrayList<SC_ADD_COMPLETED_ACHIEVEMENT_BATCH.Achievement> achievementBatch = new ArrayList<>();
         ArrayList<SC_ADD_CRITERIA_PROGRESS_BATCH.Progress> criteriaBatch = new ArrayList<>();
@@ -313,10 +356,10 @@ public class BQSCharacterData {
     public boolean has_object_id(){
         return (_bit & 0x01) == 0x01;
     }
-    public synchronized BQSCharacterCriteriaProgress get_progress(int criteria_id){
+    public synchronized UserCard get_progress(int criteria_id){
         return _progresses != null ? _progresses.get(criteria_id) : null;
     }
-    public synchronized void add_progresses(BQSCharacterCriteriaProgress progress){
+    public synchronized void add_progresses(UserCard progress){
         if (_progresses == null) _progresses = new TIntObjectHashMap<>();
         _progresses.put(progress.get_criteria_id(), progress);
     }
@@ -334,39 +377,39 @@ public class BQSCharacterData {
     public ArrayList<MonsterBookV2Info.DeckT> get_decks(){
         return _decks;
     }
-    public BQSCharacterData realloc_decks(L1PcInstance pc){
-        if(!has_decks_version() || Math.abs(BQSLoadManager.BQS_UPDATE_CALENDAR.getTimeInMillis() - get_decks_version()) > 1000L){
-            drain_decks(BQSWQDecksLoader.getInstance().getDecks(), pc.getLevel());
-            set_decks_version(BQSLoadManager.BQS_UPDATE_CALENDAR.getTimeInMillis());
-            BQSCharacterDataLoader.storeCharacterBqs(this, false);
+    public synchronized UserMonsterBook realloc_decks(L1PcInstance pc){
+        final var calendar = MonsterBookManager.BQS_UPDATE_CALENDAR;
+        if (calendar == null || !has_object_id()) return this;
+        if(!has_decks_version() || Math.abs(calendar.getTimeInMillis() - get_decks_version()) > 1000L){
+            drain_decks(WeeklyMonsterBookDeckDB.getInstance().getDecks(), pc.getLevel());
+            set_decks_version(calendar.getTimeInMillis());
+            UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
         }
         return this;
     }
     public void drain_decks(ArrayList<MonsterBookV2Info.DeckT> decks, int level){
-        ArrayList<MonsterBookV2Info.DeckT> replace_decks = new ArrayList<MonsterBookV2Info.DeckT>(BQSLoadManager.BQS_WQ_HEIGHT);
+        ArrayList<MonsterBookV2Info.DeckT> replace_decks = new ArrayList<MonsterBookV2Info.DeckT>(MonsterBookManager.BQS_WQ_HEIGHT);
         for(MonsterBookV2Info.DeckT deck : decks)
             replace_decks.add(deck.deepCopy(level));
         set_decks(replace_decks);
     }
     public synchronized void set_decks(ArrayList<MonsterBookV2Info.DeckT> decks){
-        ArrayList<MonsterBookV2Info.DeckT> old = _decks;
-        _bit |= 0x08;
-        _decks = decks;
-        if (_decks != null) {
-            for (int i = 0, n = _decks.size(); i < n; i++) {
-                MonsterBookV2Info.DeckT deck = _decks.get(i);
+        if (decks != null) {
+            for (int i = 0, n = decks.size(); i < n; i++) {
+                final var deck = decks.get(i);
                 if (deck != null) deck.alignWireIndices(i);
             }
+            _bit |= 0x08;
+        } else {
+            _bit &= ~0x08;
         }
-        if(old != null){
-            for(MonsterBookV2Info.DeckT deck : old)
-                deck.dispose();
-            old.clear();
-        }
+        // Old readers/receipt callbacks may still hold the prior generation.
+        // Let GC retire it instead of mutating its cards in place.
+        _decks = decks;
     }
     public synchronized void add_decks(MonsterBookV2Info.DeckT deck){
         if(!has_decks()){
-            _decks = new ArrayList<MonsterBookV2Info.DeckT>(BQSLoadManager.BQS_WQ_HEIGHT);
+            _decks = new ArrayList<MonsterBookV2Info.DeckT>(MonsterBookManager.BQS_WQ_HEIGHT);
             _bit |= 0x08;
         }
         if (deck != null) deck.alignWireIndices(_decks.size());
@@ -378,7 +421,7 @@ public class BQSCharacterData {
     public long get_decks_version(){
         return _decks_version;
     }
-    public synchronized BQSCharacterData set_decks_version(long val){
+    public synchronized UserMonsterBook set_decks_version(long val){
         _bit |= 0x10;
         _decks_version = val;
         return this;
@@ -389,22 +432,13 @@ public class BQSCharacterData {
 
     /** 자원 정리 — 서브메시지들의 dispose는 각 클래스 변환 후 재정비 */
     public synchronized void dispose(){
-        if (_progresses != null){
-            for(BQSCharacterCriteriaProgress val : _progresses.valueCollection())
-                val.dispose();
-            _progresses.clear();
-            _progresses = null;
-        }
-        if (_achievements != null){
-            _achievements.clear();
-            _achievements = null;
-        }
-        if(has_decks()){
-            for(MonsterBookV2Info.DeckT val : _decks)
-                val.dispose();
-            _decks.clear();
-            _decks = null;
-        }
+        _progresses = null;
+        _achievements = null;
+        _decks = null;
+        m_DirtyCriteria = null;
+        m_DirtyAchievements = null;
+        m_NeedClientUpdate = false;
+        m_NeedCompletionSave = false;
         _bit = 0;
     }
 }

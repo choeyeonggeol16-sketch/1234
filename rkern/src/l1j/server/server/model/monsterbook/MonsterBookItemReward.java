@@ -1,17 +1,17 @@
-package l1j.server.server.model.BookQuest.Reward;
+package l1j.server.server.model.monsterbook;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 
-public class BQSItemReward extends BQSAbstractReward{
-	public static BQSItemReward newInstance(ResultSet rs) throws SQLException{
+public class MonsterBookItemReward extends MonsterBookReward{
+	public static MonsterBookItemReward newInstance(ResultSet rs) throws SQLException{
 		return newInstance(rs.getInt("reward_grade"), rs.getInt("reward_item_id"), rs.getInt("reward_amount"));
 	}
 	
-	public static BQSItemReward newInstance(int grade, int itemId, int amount){
-		BQSItemReward reward = new BQSItemReward();
+	public static MonsterBookItemReward newInstance(int grade, int itemId, int amount){
+		MonsterBookItemReward reward = new MonsterBookItemReward();
 		reward.setGrade(grade);
 		reward.setItemId(itemId);
 		reward.setAmount(amount);
@@ -20,7 +20,7 @@ public class BQSItemReward extends BQSAbstractReward{
 	
 	private int _itemId;
 	private int _amount;
-	private BQSItemReward(){
+	private MonsterBookItemReward(){
 	}
 	
 	public int getItemId(){

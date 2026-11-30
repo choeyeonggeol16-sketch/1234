@@ -1,8 +1,8 @@
-package l1j.server.server.model.BookQuest.Reward;
+package l1j.server.server.model.monsterbook;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 
-public abstract class BQSAbstractReward {
+public abstract class MonsterBookReward {
 	private int _grade;
 	public int getGrade(){
 		return _grade;

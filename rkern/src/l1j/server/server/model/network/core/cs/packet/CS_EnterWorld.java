@@ -25,8 +25,8 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.DungeonRandom;
 import l1j.server.server.model.Getback;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -177,7 +177,7 @@ public final class CS_EnterWorld {
         int[] questSteps;
         int[] levelGiftLevels;
         int[] lateralValues;
-        BQSCharacterData bqs;
+        UserMonsterBook bqs;
         ArrayList<BookmarkSlot> bookmarks;
         ArrayList<BookmarkSlot> templateOrbBookmarks;
         SC_CharacterConfig.Snapshot characterConfig;
@@ -352,9 +352,9 @@ public final class CS_EnterWorld {
         data.questSteps = CQuestSystem.readSnapshot(data.pc.getId());
         data.levelGiftLevels = L1PcInstance.readLevelGiftSnapshot(data.pc.getId());
         data.lateralValues = readLateralSnapshot(data.pc.getId());
-        data.bqs = BQSCharacterDataLoader.readSnapshot(data.pc.getId());
+        data.bqs = UserMonsterBookDB.readSnapshot(data.pc.getId());
         data.bqs.realloc_decks(data.pc);
-        BQSCharacterDataLoader.storeCharacterBqs(data.bqs, false);
+        UserMonsterBookDB.UpdateMonsterBookToDB(data.bqs, false);
         data.bookmarks = BookmarkSlot.LoadSnapshot(data.pc.getId());
         if (Config.CHARACTER_CONFIG_IN_SERVER_SIDE)
             data.characterConfig = SC_CharacterConfig.load(data.pc.getId());
@@ -587,7 +587,7 @@ public final class CS_EnterWorld {
         KdaLoader.getInstance().install(pc, false);
         PassiveLoader.getInstance().applyLoaded(pc, data.passiveIds);
         DungeonTimeProgressLoader.applySnapshot(pc, data.dungeonProgress);
-        BQSCharacterDataLoader.applySnapshot(pc, data.bqs);
+        UserMonsterBookDB.applySnapshot(pc, data.bqs);
         sendSkillPacket(pc, data.skills);
         CopyMapObservable.getInstance().resetPosition(pc);
         BookmarkSlot.ApplySnapshot(pc, data.bookmarks);

@@ -1,25 +1,25 @@
-package l1j.server.server.model.BookQuest.UserSide;
+package l1j.server.server.model.monsterbook;
 
-import l1j.server.server.model.BookQuest.BQSInformation;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.CriteriaProgress;
 
 /**
  * 캐릭터 도감 진행도 — 도메인 + DB 저장 코덱
- * 저장 스키마 (BQSCharacterData blob field 2 서브메시지):
+ * 저장 스키마 (UserMonsterBook blob field 2 서브메시지):
  *  [1]=current_achievement_level uint32, [2]=progress CriteriaProgress 서브메시지
  */
-public class BQSCharacterCriteriaProgress {
-    public static BQSCharacterCriteriaProgress newInstance(BQSInformation bqsInfo){
-        BQSCharacterCriteriaProgress progress = new BQSCharacterCriteriaProgress();
+public class UserCard {
+    public static UserCard newInstance(MonsterBookCard bqsInfo){
+        UserCard progress = new UserCard();
         progress.set_current_ahcievement_level(0);
         progress.set_progress(CriteriaProgress.newInstance(bqsInfo.getCriteriaId()));
         return progress;
     }
 
-    public static BQSCharacterCriteriaProgress newInstance(){
-        return new BQSCharacterCriteriaProgress();
+    public static UserCard newInstance(){
+        return new UserCard();
     }
 
     private int _current_ahcievement_level; 
@@ -27,9 +27,9 @@ public class BQSCharacterCriteriaProgress {
     private boolean _hasLevel;
     private boolean _hasProgress;
 
-    private BQSCharacterCriteriaProgress(){}
+    private UserCard(){}
 
-    // ── DB 저장 코덱 (BQSCharacterData blob field 2) ──
+    // ── DB 저장 코덱 (UserMonsterBook blob field 2) ──
     public void saveBody(ProtoWriter w){
         if(_hasLevel)
             w.uint32(1, _current_ahcievement_level);
@@ -41,8 +41,8 @@ public class BQSCharacterCriteriaProgress {
     }
 
     /** DB blob → 도메인. 구로 저장된 기존 캐릭터 데이터도 그대로 읽힘 */
-    public static BQSCharacterCriteriaProgress loadFrom(ProtoReader r){
-        BQSCharacterCriteriaProgress p = new BQSCharacterCriteriaProgress();
+    public static UserCard loadFrom(ProtoReader r){
+        UserCard p = new UserCard();
         while(!r.isAtEnd()){
             int tag = r.tag();
             switch(tag){
@@ -63,7 +63,9 @@ public class BQSCharacterCriteriaProgress {
         return _progress.get_criteria_id();
     }
 
-    public boolean onUpdateIsComplete(BQSInformation bqsInfo){
+    public boolean onUpdateIsComplete(MonsterBookCard bqsInfo){
+        if (bqsInfo == null || _progress == null || _current_ahcievement_level < 0
+                || _current_ahcievement_level >= 3) return false;
         long thisAchievementQuantity = bqsInfo.getBookStep(_current_ahcievement_level);
         long currentQuantity = _progress.get_quantity();
         if(currentQuantity >= thisAchievementQuantity)

@@ -1315,6 +1315,14 @@ public final class CIOThreadCallback {
 					syncGameTimeIfDue(pc);
 					rewardPremiumIfDue(pc);
 					rewardTamIfDue(pc);
+                    final var monsterBook = pc.GetMonsterBook();
+                    if (monsterBook != null) {
+                        try {
+                            monsterBook.MergeMonsterBook(pc);
+                        } catch (RuntimeException failure) {
+                            LOGGER.log(Level.WARNING, "Monster book merge failed: " + pc.getId(), failure);
+                        }
+                    }
 				} finally {
 					requestSaveIfDue(pc);
 				}

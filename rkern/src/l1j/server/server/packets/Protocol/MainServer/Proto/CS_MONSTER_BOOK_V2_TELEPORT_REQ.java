@@ -1,9 +1,9 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.BookQuest.BQSInformation;
-import l1j.server.server.model.BookQuest.Loader.BQSInformationLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSWQDecksLoader;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.MonsterBookScript;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookDeckDB;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
@@ -40,7 +40,7 @@ public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
             final L1PcInstance pc = client.getActiveChar();
             if (pc == null) return;
 
-            if (!BQSLoadManager.BQS_IS_ONUPDATE_BOOKS) {
+            if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {
                 SC_MONSTER_BOOK_V2_TELEPORT_ACK.send(pc, deckIndex, cardIndex, eResultCode.TELEPORT_FAIL);
                 pc.sendPackets("현재 도감 시스템이 일시 중지 상태입니다.");
                 return;
@@ -48,14 +48,14 @@ public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
 
             //        조작 음수값이 findDeck 내부로 들어가는 걸 입구에서 차단
             if (deckIndex < 0 || cardIndex < 0
-                    || deckIndex >= BQSLoadManager.BQS_WQ_HEIGHT || cardIndex >= BQSLoadManager.BQS_WQ_WIDTH) {
+                    || deckIndex >= MonsterBookManager.BQS_WQ_HEIGHT || cardIndex >= MonsterBookManager.BQS_WQ_WIDTH) {
                 SC_MONSTER_BOOK_V2_TELEPORT_ACK.send(pc, deckIndex, cardIndex, eResultCode.TELEPORT_FAIL);
                 System.out.println(String.format("[도감] 존재하지 않는 주간퀘스트 인덱스로 접근을 시도했습니다.(텔레포트). 캐릭터이름 : %s, 난이도 : %d, 순번 : %d",
                         pc.getName(), deckIndex, cardIndex));
                 return;
             }
 
-            final MonsterBookV2Info.DeckT.CardT card = BQSWQDecksLoader.getInstance().findDeck(deckIndex, cardIndex);
+            final MonsterBookV2Info.DeckT.CardT card = WeeklyMonsterBookDeckDB.getInstance().findDeck(deckIndex, cardIndex);
             if (card == null) {
                 SC_MONSTER_BOOK_V2_TELEPORT_ACK.send(pc, deckIndex, cardIndex, eResultCode.TELEPORT_FAIL);
                 System.out.println(String.format("[도감] 존재하지 않는 주간퀘스트로 접근을 시도했습니다.(텔레포트). 캐릭터이름 : %s, 난이도 : %d, 순번 : %d",
@@ -63,7 +63,7 @@ public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
                 return;
             }
 
-            final BQSInformation bqsInfo = BQSInformationLoader.getInstance().getInformation(card.get_criteria_id());
+            final MonsterBookCard bqsInfo = MonsterBookScript.getInstance().GetCard(card.get_criteria_id());
             SC_MONSTER_BOOK_V2_TELEPORT_ACK.send(pc, deckIndex, cardIndex,
                     SC_MONSTER_BOOK_V2_TELEPORT_ACK.eResultCode.from(bqsInfo.doTeleport(pc)));
 

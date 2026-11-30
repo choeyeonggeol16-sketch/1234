@@ -44,8 +44,8 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.character.post.CPostInfoForUser;
 import l1j.server.server.model.world.community.CCommunity;
 import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.Getback;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
@@ -1572,7 +1572,7 @@ public class L1PcInstance extends L1Character {
 		}
 
 		try {
-			BQSCharacterDataLoader.out(this);
+			UserMonsterBookDB.out(this);
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -5548,14 +5548,14 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		return _lastTopBless;
 	}
 
-	private BQSCharacterData _bqsData;
+	private volatile UserMonsterBook m_MonsterBook;
 
-	public BQSCharacterData getBqs() {
-		return _bqsData;
+	public UserMonsterBook GetMonsterBook() {
+		return m_MonsterBook;
 	}
 
-	public void setBqs(BQSCharacterData bqs) {
-		_bqsData = bqs;
+	public void SetMonsterBook(UserMonsterBook bqs) {
+		m_MonsterBook = bqs;
 	}
 
 	private EPcStatus _instance_status = EPcStatus.NONE;
