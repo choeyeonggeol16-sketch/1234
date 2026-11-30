@@ -145,7 +145,7 @@ public final class MonsterBookLiveReceiptRegression {
                 on(()->{
                     pc=actors.bind(session,0);
                     pc.setGm(true);pc.setLevel(LEVEL);pc.setExp(START_EXP);
-                    pc.setMap(new L1V1Map(1,new byte[8][8],32,32,false, true, true, true, true, true, true, true, true, true, true, false);
+                    pc.setMap(new L1V1Map(1,new byte[8][8],32,32,false, true, true, true, true, true, true, true, true, true, true, false));
                     pc.setX(34);pc.setY(34);pc.setMaxHp(100);pc.setCurrentHp(100);
                     var b=UserMonsterBook.newInstance();b.set_object_id(OWNER);pc.SetMonsterBook(b);
                 });
