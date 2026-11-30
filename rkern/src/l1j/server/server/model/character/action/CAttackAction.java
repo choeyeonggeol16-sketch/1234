@@ -495,7 +495,7 @@ public final class CAttackAction extends CNewAction {
         AttackTargetData second;
     }
 
-    private static AttackTargetData GenerateAttackTargetData(L1Character attacker, L1Character target) {
+    private static AttackTargetData AcquireAttackTargetData(L1Character attacker, L1Character target) {
         if (attacker instanceof L1PcInstance pc) {
             final CCreatureController cc = pc.getCreatureController();
             if (cc != null) {
@@ -523,31 +523,75 @@ public final class CAttackAction extends CNewAction {
         else if (pool.second == null) pool.second = attack;
     }
 
-    private static void OnHitTarget(AttackTargetData attack, boolean broadcastAttack) {
-        if (broadcastAttack) attack.action();
+    // Keep preparation, attack broadcast and damage commit separate, as in
+    // L2OFF. All three still execute in the original L1 hit-time callback:
+    // L1 damage calculations and reactions may have immediate side effects.
+    private static final int ATTACK_HANDLED = 0;
+    private static final int ATTACK_BROADCAST_ONLY = 1;
+    private static final int ATTACK_COMMIT = 2;
+
+    private static int GenerateAttackTargetData(AttackTargetData attack, boolean poison) {
+        if (!attack.calcHit()) return ATTACK_COMMIT;
+
+        final int type = attack._calcType;
+        if (type == AttackTargetData.PC_PC) {
+            if (attack._weaponType2 == 17) {
+                // Keylink retains the magic reaction path.
+                if (CCreatureDamageReaction.onMagicDamage(attack._pc, attack._targetPc)) {
+                    attack.set_hit(false);
+                    return ATTACK_BROADCAST_ONLY;
+                }
+            } else if (CCreatureDamageReaction.onPhysicalHit(attack, attack._pc, attack._targetPc)) {
+                return ATTACK_HANDLED;
+            }
+            attack._pc.set_pet_target(attack._targetPc);
+        } else if (type == AttackTargetData.NPC_PC || type == AttackTargetData.NPC_NPC) {
+            if (CCreatureDamageReaction.onPhysicalHit(attack, attack._npc, attack._target)) {
+                return ATTACK_HANDLED;
+            }
+        }
+
+        attack.calcDamage();
+        if (type == AttackTargetData.PC_PC) {
+            if (attack._isHit && attack._weaponType2 != 17)
+                attack.addPcPoisonAttack(attack._pc, attack._targetPc);
+        } else if (type == AttackTargetData.PC_NPC && poison && attack._isHit) {
+            attack.addPcPoisonAttack(attack._pc, attack._targetNpc);
+        }
+        return ATTACK_COMMIT;
+    }
+
+    private static void ActionBroadcastAttack(AttackTargetData attack) {
+        attack.action();
+    }
+
+    private static void OnHitTarget(AttackTargetData attack) {
+        // Broadcasting can invalidate a hit (e.g. bow visibility). Commit
+        // must observe the final hit state, not the preparation-time state.
         attack.commit();
     }
 
-    public static void attackPcNpc(L1PcInstance attacker, L1NpcInstance target, boolean poison) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
+    private static void ExecuteAttack(L1Character attacker, L1Character target, boolean poison) {
+        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
         try {
-            if (attack.calcHit()) {
-                attack.calcDamage();
-                if (poison && attack._isHit) {
-                    attack.addPcPoisonAttack(attacker, target);
-                }
-            }
-            OnHitTarget(attack, true);
+            final int result = GenerateAttackTargetData(attack, poison);
+            if (result == ATTACK_HANDLED) return;
+            ActionBroadcastAttack(attack);
+            if (result == ATTACK_COMMIT) OnHitTarget(attack);
         } finally {
             releaseAttack(attack);
         }
     }
 
+    public static void attackPcNpc(L1PcInstance attacker, L1NpcInstance target, boolean poison) {
+        ExecuteAttack(attacker, target, poison);
+    }
+
     /** An NPC which only animates a rejected attack, with no combat roll. */
     public static void swingOnly(L1PcInstance attacker, L1NpcInstance target) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
+        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
         try {
-            attack.action();
+            ActionBroadcastAttack(attack);
         } finally {
             releaseAttack(attack);
         }
@@ -555,10 +599,10 @@ public final class CAttackAction extends CNewAction {
 
     /** Non-damageable NPC still performs hit logic before animating. */
     public static void hitAndSwing(L1PcInstance attacker, L1NpcInstance target) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
+        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
         try {
             attack.calcHit();
-            attack.action();
+            ActionBroadcastAttack(attack);
         } finally {
             releaseAttack(attack);
         }
@@ -567,7 +611,7 @@ public final class CAttackAction extends CNewAction {
     /** Special elf-only guardian rewards, with the original hit/reward/damage order. */
     public static void attackGuardianBarehanded(L1PcInstance attacker,
                                                 L1GuardianInstance target) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
+        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
         try {
             if (attack.calcHit()) {
                 if (!target.onGuardianBarehandedHit(attacker)) {
@@ -576,7 +620,8 @@ public final class CAttackAction extends CNewAction {
                 attack.calcDamage();
                 if (attack._isHit) attack.addPcPoisonAttack(attacker, target);
             }
-            OnHitTarget(attack, true);
+            ActionBroadcastAttack(attack);
+            OnHitTarget(attack);
         } finally {
             releaseAttack(attack);
         }
@@ -586,7 +631,7 @@ public final class CAttackAction extends CNewAction {
     public static void attackScarecrow(L1PcInstance attacker,
                                        L1ScarecrowInstance target) {
         // Borrow comes first, preserving the original weapon snapshot timing.
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
+        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
         try {
             if (attacker.isInParty() || attacker.isDead()) {
                 attacker.sendPackets("파티중에는 허수아비를 공격할 수 없습니다.");
@@ -597,7 +642,7 @@ public final class CAttackAction extends CNewAction {
                 int damage = attack.calcDamage();
                 target.onTrainingHitAfterDamage(attacker, damage);
             }
-            attack.action();
+            ActionBroadcastAttack(attack);
         } finally {
             releaseAttack(attack);
         }
@@ -607,7 +652,7 @@ public final class CAttackAction extends CNewAction {
     public static void attackNpcPhysicalAoE(L1NpcInstance attacker, L1Character target,
                                             int leverage, int actId, int gfxId,
                                             boolean primaryTarget) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
+        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
         try {
             if (attack.calcHit()) {
                 if (leverage > 0) {
@@ -633,7 +678,8 @@ public final class CAttackAction extends CNewAction {
             if (primaryTarget && gfxId > 0) {
                 SC_SkillSound.broadcast(attacker, attacker.getId(), gfxId);
             }
-            OnHitTarget(attack, primaryTarget);
+            if (primaryTarget) ActionBroadcastAttack(attack);
+            OnHitTarget(attack);
         } finally {
             releaseAttack(attack);
         }
@@ -641,56 +687,22 @@ public final class CAttackAction extends CNewAction {
 
     /** Safe-zone swing visual; no hit roll, damage or commit. */
     public static void playSafeZoneAttack(L1PcInstance attacker, L1PcInstance target) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
+        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
         try {
-            attack.action();
+            ActionBroadcastAttack(attack);
         } finally {
             releaseAttack(attack);
         }
     }
 
-    /** PC attacking another PC; V4 action/commit sequencing stays intact. */
+    /** PC attacking another PC, including magic/physical damage reactions. */
     public static void attackPcTarget(L1PcInstance attacker, L1PcInstance target) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
-        try {
-            if (!attack.calcHit()) {
-                OnHitTarget(attack, true);
-                return;
-            }
-            if (attack._weaponType2 == 17) {
-                // Keylink is a magic hit: Counter Barrier / Titan Rock / Inferno
-                // must not consume a physical attack reaction.
-                if (CCreatureDamageReaction.onMagicDamage(attacker, target)) {
-                    attack.set_hit(false);
-                    attack.action();
-                    return;
-                }
-            } else if (CCreatureDamageReaction.onPhysicalHit(attack, attacker, target)) {
-                return;
-            }
-
-            attacker.set_pet_target(target);
-            attack.calcDamage();
-            if (attack._isHit && attack._weaponType2 != 17)
-                attack.addPcPoisonAttack(attacker, target);
-            OnHitTarget(attack, true);
-        } finally {
-            releaseAttack(attack);
-        }
+        ExecuteAttack(attacker, target, true);
     }
 
-    /** NPC attacking a character: preserve original effects and sequence. */
+    /** NPC attacking a character through the same hit-time pipeline. */
     public static void attackNpcTarget(L1NpcInstance attacker, L1Character target) {
-        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
-        try {
-            if (attack.calcHit()) {
-                if (CCreatureDamageReaction.onPhysicalHit(attack, attacker, target)) return;
-                attack.calcDamage();
-            }
-            OnHitTarget(attack, true);
-        } finally {
-            releaseAttack(attack);
-        }
+        ExecuteAttack(attacker, target, false);
     }
 
     /**
