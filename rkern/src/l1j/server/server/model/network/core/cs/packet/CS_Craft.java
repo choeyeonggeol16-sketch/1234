@@ -9,7 +9,6 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.instance.dungeon.minigame.L1Gambling;
 import l1j.server.server.model.world.instance.dungeon.minigame.L1Gambling3;
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
-import l1j.server.server.DungeonTimeCommand;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
@@ -725,11 +724,6 @@ public final class CS_Craft {
         }
 		if (tcmd.equals("탐") || tcmd.equals("탐포인트")) {
 			SC_SystemMessage.send(pc, "보유 탐 포인트: " + pc.getNetConnection().getAccount().getTamPoint() + " 개");
-			return true;
-		}
-
-		if (tcmd.equals("던전")) {
-			DungeonTimeCommand.showDungeonTime(pc);
 			return true;
 		}
 

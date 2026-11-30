@@ -294,7 +294,7 @@ public class GameServer {
 
 		DesignatedTeleportLoader.getInstance();
 
-		DungeonTimeLoadManager.getInstance().load();
+		DungeonTimeLoadManager.load();
 		IncreaseEinhasadMap.getInstance();
 		UserProtectMonsterTable.getInstance();
 

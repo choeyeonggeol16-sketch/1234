@@ -93,7 +93,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_Weather;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.rank.loader.RankLoadManager;
-import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeLoadManager;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimePotionLoader;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
+import l1j.server.server.model.world.instance.dungeon.time.updator.DungeonTimeUpdator;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
@@ -103,6 +106,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.command.CommandArgs;
+import l1j.server.server.shared.command.CommandTree;
 import l1j.server.server.storage.sql.executors.Selector;
 import l1j.server.server.storage.sql.executors.Updator;
 import l1j.server.server.storage.sql.handler.FullSelectorHandler;
@@ -229,6 +233,7 @@ import l1j.server.server.model.world.announcement.CAnnounceTimer;
 public final class BuilderCmdHandler {
  
 	private static Logger _log = Logger.getLogger(BuilderCmdHandler.class.getName());
+	private static final CommandTree DUNGEON_TIMER_COMMAND = createDungeonTimerCommand();
 
 	public List<L1MonsterInstance> fieldbosslist = new ArrayList<L1MonsterInstance>();
 
@@ -493,11 +498,13 @@ public final class BuilderCmdHandler {
 
 
 		});
-		registerDirect(loaded, "던전타이머", (gm, cmd, param) -> {
-			DungeonTimeLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
-
-
+		registerDirect(loaded, "던전", (gm, cmd, param) -> {
+			if (param.isEmpty()) UserCommands.showDungeonTime(gm);
+			else SC_SystemMessage.send(gm, "[Command] 커멘드 " + cmd + " 는 존재하지 않습니다. ");
 		});
+		registerDirect(loaded, "던전타이머", (gm, cmd, param) -> DUNGEON_TIMER_COMMAND.execute(
+				new CommandArgs().setOwner(gm).setParam(param),
+				new StringBuilder(256).append(DUNGEON_TIMER_COMMAND.to_operation())));
 		registerDirect(loaded, "저주", (gm, cmd, param) -> {
 			CurseCharacter(new CommandArgs().setOwner(gm).setParam(param));
 
@@ -3219,6 +3226,85 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 		}
 
 		gm.sendPackets(sb.toString());
+	}
+
+	private static CommandTree createDungeonTimerCommand(){
+		return new CommandTree(".던전타이머", "던전타이머 관련 명령을 수행합니다.", null)
+				.add_command(createDungeonTimerReloadCommand())
+				.add_command(createDungeonTimerInitializeCommand())
+				.add_command(createDungeonTimerSchedulerCommand());
+	}
+
+	private static CommandTree createDungeonTimerReloadCommand(){
+		return new CommandTree("리로드", "리로드 관련 명령을 수행합니다.", null)
+				.add_command(new CommandTree("정보", "", null){
+					@Override
+					protected void to_handle_command(CommandArgs args) throws Exception{
+						DungeonTimeInformationLoader.reload();
+						args.notify("tb_dungeon_time_information 테이블을 리로드 하였습니다.");
+					}
+				})
+				.add_command(new CommandTree("포션", "", null){
+					@Override
+					protected void to_handle_command(CommandArgs args) throws Exception{
+						DungeonTimePotionLoader.reload();
+						args.notify("tb_dungeon_time_potion 테이블을 리로드 하였습니다.");
+					}
+				});
+	}
+
+	private static CommandTree createDungeonTimerInitializeCommand(){
+		return new CommandTree("초기화", "초기화 관련 명령을 수행합니다.", null)
+				.add_command(new CommandTree("캐릭터", "지정된 캐릭터의 던전시간을 초기화합니다.", new String[]{"캐릭터이름"}){
+					@Override
+					protected void to_handle_command(CommandArgs args) throws Exception{
+						String character_name = args.nextString();
+						L1PcInstance pc = CWorld.getInstance().getPlayer(character_name);
+						if(pc == null){
+							args.notify(String.format("캐릭터 이름 %s을(를) 찾을 수 없습니다.", character_name));
+							return;
+						}
+						DungeonTimeProgressLoader.delete(pc);
+						pc.initialize_dungeon_progress();
+						pc.sendPackets("모든 던전 시간이 초기화 되었습니다.");
+						pc.sendPackets("[NOTICE] All dungeon timers have been reset."); // [19fix-20 영문 병기]
+						args.notify(String.format("%s의 모든 던전 시간을 초기화 했습니다.", character_name));
+					}
+				})
+				.add_command(new CommandTree("전체초기화", "전체 케릭터의 던전시간을 초기화합니다.", null){
+					@Override
+					protected void to_handle_command(CommandArgs args) throws Exception{
+						boolean accepted = DungeonTimeUpdator.getInstance().do_initialize(CGameTime.getRealTimeCalendar());
+						args.notify(accepted ? "전체 던전 초기화 요청을 접수했습니다."
+								: "초기화 요청을 접수하지 못했습니다. 잠시 후 다시 시도하십시오.");
+					}
+				});
+	}
+
+	private static CommandTree createDungeonTimerSchedulerCommand(){
+		return new CommandTree("스케줄", "스케줄 관련 명령을 수행합니다.", null)
+				.add_command(new CommandTree("상태", "현재 스케줄의 상태를 나타냅니다.", null){
+					@Override
+					protected void to_handle_command(CommandArgs args) throws Exception{
+						args.notify(String.format("현재 스케줄링 상태 : %s", DungeonTimeUpdator.getInstance().is_running() ? "켜짐" : "꺼짐"));
+					}
+				})
+				.add_command(new CommandTree("재시작", "스케줄을 재시작합니다.", null){
+					@Override
+					protected void to_handle_command(CommandArgs args) throws Exception{
+						DungeonTimeUpdator.getInstance().dispose();
+						Thread.sleep(500L);
+						DungeonTimeUpdator.getInstance().run();
+						args.notify("스케줄링을 재시작 했습니다.");
+					}
+				})
+				.add_command(new CommandTree("중지", "스케줄을 중지합니다.", null){
+					@Override
+					protected void to_handle_command(CommandArgs args) throws Exception{
+						DungeonTimeUpdator.getInstance().dispose();
+						args.notify("스케줄링을 중지 했습니다.");
+					}
+				});
 	}
 
 	public static void setCharacterInstanceStatus(CommandArgs args) {

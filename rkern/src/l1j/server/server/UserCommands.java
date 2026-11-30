@@ -33,6 +33,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ShowHelp;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_War;
+import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
+import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
 
 public class UserCommands {
     private static final UserCommands INSTANCE = new UserCommands();
@@ -67,6 +70,10 @@ public class UserCommands {
                 case "무인상점" -> CS_CharSelect.RequestOfflinePrivateStore(pc);
                 case "혈맹포인트" -> showClanPoints(pc);
                 case "도움말", "help" -> SC_ShowHelp.send(pc, 1);
+                case "던전" -> {
+                    if (param.isEmpty()) showDungeonTime(pc);
+                    else pc.sendPackets("명령어를 잘못 입력했습니다.");
+                }
                 case "나이" -> setAge(pc, param);
                 case "혈파티", "혈맹파티" -> inviteClanParty(pc, true);
                 case "party" -> inviteClanParty(pc, false);
@@ -97,6 +104,30 @@ public class UserCommands {
             }
             pc.sendPackets("명령어 처리 중 오류가 발생했습니다.");
         }
+    }
+
+    static void showDungeonTime(L1PcInstance pc) {
+        SC_SystemMessage.send(pc, "=== [ 던전 잔여 시간 현황 ] ===");
+        for (DungeonTimeInformation info : DungeonTimeInformationLoader.getInstance().get_enumerator()) {
+            if (info == null || !info.get_is_presentation()) continue;
+
+            final long amount = info.get_amount_seconds();
+            final DungeonTimeProgress<?> progress = pc.get_progress(info);
+            final long remain = Math.max(0L, progress == null ? amount : progress.get_remain_seconds());
+            final long remainingHours = remain / 3600L;
+            final long remainingMinutes = (remain % 3600L) / 60L;
+            final long limitHours = amount / 3600L;
+            final long limitMinutes = (amount % 3600L) / 60L;
+
+            final StringBuilder message = new StringBuilder(128).append(info.get_description()).append(" : ");
+            if (remainingHours > 0) message.append(remainingHours).append("시간 ");
+            if (remainingMinutes > 0 || remainingHours > 0) message.append(remainingMinutes).append("분 ");
+            message.append(remain % 60L).append("초 (총 한도: ");
+            if (limitHours > 0) message.append(limitHours).append("시간 ");
+            if (limitMinutes > 0 || limitHours == 0) message.append(limitMinutes).append("분)");
+            SC_SystemMessage.send(pc, message.toString());
+        }
+        SC_SystemMessage.send(pc, "초기화 시간 : 매일 오전 09:00");
     }
 
     public static void setChart(L1PcInstance pc, String param) {
