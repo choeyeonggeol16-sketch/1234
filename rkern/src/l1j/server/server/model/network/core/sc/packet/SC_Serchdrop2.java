@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.item.drop.DropTable.DropDefinition;
+import l1j.server.server.templates.L1Npc.DropDefinition;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 

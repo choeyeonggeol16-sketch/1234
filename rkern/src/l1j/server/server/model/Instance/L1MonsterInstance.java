@@ -11,7 +11,7 @@ import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.item.drop.DropTable.DropDefinition;
+import l1j.server.server.templates.L1Npc.DropDefinition;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.BookQuest.BQSInformation;
 import l1j.server.server.model.BookQuest.Loader.BQSInformationLoader;

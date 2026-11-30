@@ -2,11 +2,15 @@ package l1j.server.server.templates;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.L1Object;
-import l1j.server.server.model.item.drop.DropTable;
+import l1j.server.server.datatables.CObjectDB.CNpcClassDropData;
+import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
@@ -62,21 +66,60 @@ public class L1Npc extends L1Object implements Cloneable {
 	
 	private volatile int _npcid;
     // Like CNPCClassConst, the template owns a stable shared class-level drop reference.
-    private transient volatile DropTable.CNpcClassDropData m_DropData;
+    private transient volatile CNpcClassDropData m_DropData;
 
     /** CNPCClassConst-equivalent immutable drop data for this prototype. */
-    public final DropTable.DropDefinition GetDropDefinition() {
+    public final DropDefinition GetDropDefinition() {
         return GetDropData().GetLoadedSnapshot();
     }
 
-    public final DropTable.CNpcClassDropData GetDropData() {
-        final DropTable.CNpcClassDropData data = m_DropData;
+    public final CNpcClassDropData GetDropData() {
+        final CNpcClassDropData data = m_DropData;
         if (data != null && data.GetClassId() == _npcid) return data;
         synchronized (this) {
             if (m_DropData == null || m_DropData.GetClassId() != _npcid)
                 m_DropData = CObjectDB.BindNPCDropData(_npcid);
             return m_DropData;
         }
+    }
+
+    /** Complete immutable definition, published as one reference. */
+    public static final class DropDefinition {
+        public static final DropDefinition EMPTY = new DropDefinition(new ItemDropStruct[0], null);
+        private final ItemDropStruct[] items;
+        private final ItemDropStruct adena;
+        private final int[] displayIds;
+        private final boolean liveInventory;
+
+        public DropDefinition(ItemDropStruct[] items, ItemDropStruct adena) {
+            this.items = items.clone();
+            this.adena = adena;
+            final int[] sorted = new int[items.length];
+            boolean live = false;
+            for (int i = 0; i < items.length; i++) {
+                final int id = items[i].itemClassId();
+                sorted[i] = id;
+                // Preserve the original living NPC's real potion/light inventory.
+                final L1Item item = CObjectDB.GetItem(id);
+                live |= id == L1ItemId.POTION_OF_HEALING
+                        || id == L1ItemId.POTION_OF_EXTRA_HEALING
+                        || id == L1ItemId.POTION_OF_GREATER_HEALING
+                        || CNpcItemUse.IsHastePotion(id)
+                        || (item != null && item.getType2() == 0 && item.getType() == 2);
+            }
+            liveInventory = live;
+            Arrays.sort(sorted);
+            displayIds = new int[Math.min(15, sorted.length)];
+            for (int i = 0; i < displayIds.length; i++)
+                displayIds[i] = sorted[sorted.length - 1 - i];
+        }
+
+        public int GetItemDropCount() { return items.length; }
+        public ItemDropStruct GetItemDrop(int index) { return items[index]; }
+        public ItemDropStruct GetAdenaDrop() { return adena; }
+        public boolean RequiresLiveInventory() { return liveInventory; }
+        public int GetDisplayItemCount() { return displayIds.length; }
+        public int GetDisplayItemClassId(int index) { return displayIds[index]; }
     }
 
     // Client NPC kind ID for world-object field 39; zero preserves the old wire.

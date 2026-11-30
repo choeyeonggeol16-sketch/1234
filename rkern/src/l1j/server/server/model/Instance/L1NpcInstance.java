@@ -15,7 +15,7 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.drop.DropItemTable;
 import l1j.server.server.model.item.drop.ItemDropStruct;
-import l1j.server.server.model.item.drop.DropTable.DropDefinition;
+import l1j.server.server.templates.L1Npc.DropDefinition;
 import l1j.server.server.datatables.AutoLoot;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.CParty;

@@ -1,7 +1,8 @@
 package l1j.server.server.datatables;
 
 import l1j.server.server.model.item.EquipmentBaseOptions;
-import l1j.server.server.model.item.drop.DropTable;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.templates.L1Npc.DropDefinition;
 import l1j.server.server.model.item.EtcItemBaseOptions;
 import l1j.server.server.model.item.EquipmentBaseOptions.Field;
 
@@ -111,24 +112,111 @@ public final class CObjectDB {
         return Npcs.current;
     }
 
-    /** SQL-backed NPC drop definitions are part of object prototype loading.
-     * The table remains the physical SQL loader; live NPCs own generation. */
+    /** Load both drop tables as NPC prototype data, not on the death path. */
     public static void LoadNPCDropData() {
-        DropTable.getInstance();
+        if (!NpcDrops.loaded) NpcDrops.EnsureLoaded();
     }
 
     public static void ReloadNPCDropData() {
-        DropTable.reload();
+        NpcDrops.Load();
     }
 
-    public static DropTable.CNpcClassDropData BindNPCDropData(int classId) {
-        return DropTable.BindClassDropData(classId);
+    public static CNpcClassDropData BindNPCDropData(int classId) {
+        return NpcDrops.Bind(classId);
     }
 
-    public static DropTable.DropDefinition GetNPCDropDefinition(int classId) {
+    public static DropDefinition GetNPCDropDefinition(int classId) {
         final L1Npc npc = GetNPC(classId);
-        return npc != null ? npc.GetDropDefinition()
-                : DropTable.getInstance().GetDropDefinition(classId);
+        if (npc != null) return npc.GetDropDefinition();
+        LoadNPCDropData();
+        return NpcDrops.GetDropDefinition(classId);
+    }
+
+    public static final class CNpcClassDropData {
+        private final int classId;
+        private volatile DropDefinition snapshot = DropDefinition.EMPTY;
+
+        private CNpcClassDropData(int classId) { this.classId = classId; }
+        public int GetClassId() { return classId; }
+        public DropDefinition GetSnapshot() { return snapshot; }
+
+        /** Direct class reference; load only on the pre-start fallback path. */
+        public DropDefinition GetLoadedSnapshot() {
+            if (!NpcDrops.loaded) NpcDrops.EnsureLoaded();
+            return snapshot;
+        }
+    }
+
+    // A dedicated lock preserves the previous loader's lock domain and allows
+    // old and new templates of the same NPC ID to share reload publication.
+    private static final class NpcDrops {
+        private static final TIntObjectMap<CNpcClassDropData> classes = new TIntObjectHashMap<>(4096);
+        private static volatile boolean loaded;
+
+        private static synchronized void EnsureLoaded() {
+            if (!loaded) Load();
+        }
+
+        private static synchronized CNpcClassDropData Bind(int classId) {
+            CNpcClassDropData holder = classes.get(classId);
+            if (holder == null) {
+                holder = new CNpcClassDropData(classId);
+                classes.put(classId, holder);
+            }
+            return holder;
+        }
+
+        /** Complete both SQL reads and compile every definition before publication.
+         * A failed read/compile leaves all old definitions intact. No old map is cleared. */
+        private static synchronized void Load() {
+            final TIntObjectMap<ArrayList<ItemDropStruct>> normal = new TIntObjectHashMap<>(2048);
+            final TIntObjectMap<ItemDropStruct> adena = new TIntObjectHashMap<>(1024);
+            try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+                try (PreparedStatement ps = con.prepareStatement("SELECT * FROM droplist");
+                     ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        final int id = rs.getInt("mobId");
+                        ArrayList<ItemDropStruct> rows = normal.get(id);
+                        if (rows == null) {
+                            rows = new ArrayList<>(8);
+                            normal.put(id, rows);
+                        }
+                        rows.add(ReadDrop(rs));
+                    }
+                }
+                try (PreparedStatement ps = con.prepareStatement("SELECT * FROM droplist_adena");
+                     ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) adena.put(rs.getInt("mobId"), ReadDrop(rs));
+                }
+            } catch (Exception failure) {
+                DatabaseFactory.logOperationFailure(CObjectDB.class, "Load", failure);
+                throw new IllegalStateException("NPC drop reload failed; previous definitions retained", failure);
+            }
+
+            final TIntObjectMap<DropDefinition> next = new TIntObjectHashMap<>(Math.max(16, normal.size() + adena.size()));
+            for (int id : normal.keys())
+                next.put(id, new DropDefinition(normal.get(id).toArray(ItemDropStruct[]::new), adena.get(id)));
+            for (int id : adena.keys()) {
+                if (!next.containsKey(id)) next.put(id, new DropDefinition(new ItemDropStruct[0], adena.get(id)));
+            }
+            // Allocate any new holders before replacing a published definition.
+            for (int id : next.keys()) Bind(id);
+            for (int id : classes.keys()) {
+                final DropDefinition definition = next.get(id);
+                classes.get(id).snapshot = definition == null ? DropDefinition.EMPTY : definition;
+            }
+            loaded = true;
+        }
+
+        private static ItemDropStruct ReadDrop(ResultSet rs) throws SQLException {
+            return new ItemDropStruct(rs.getInt("itemId"), rs.getInt("min"),
+                    rs.getInt("max"), rs.getInt("chance"));
+        }
+
+        private static synchronized DropDefinition GetDropDefinition(int npcId) {
+            final CNpcClassDropData holder = classes.get(npcId);
+            return holder == null ? DropDefinition.EMPTY : holder.GetSnapshot();
+        }
     }
 
     public static SetData LoadSetItem() {

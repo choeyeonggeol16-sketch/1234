@@ -1,0 +1,48 @@
+name: NPC drop ownership audit
+on:
+  push:
+    branches: ['rkern/npc-class-drop-20261130']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assert no legacy drop table or wrappers
+        run: |
+          test ! -f rkern/src/l1j/server/server/model/item/drop/DropTable.java
+          status=0
+          if git grep -n -w -E 'DropTable|append_drop_adena|isDropListItem' -- rkern/src; then status=1; else test "$?" -eq 1; fi
+          if git grep -n -E '\b(getDropList|getDrop|setDrop)[[:space:]]*\(' -- rkern/src; then
+            echo 'Review matches above for unrelated names; Java compilation verifies removed receiver types.'
+          fi
+          exit "$status"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/rkern-skill-deps
+          key: rkern-skill-jars-v1
+      - name: Compile complete Java 21 sources
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          python3 - <<'PY'
+          import importlib.util, os, subprocess
+          from pathlib import Path
+          root = Path("rkern").resolve()
+          work = Path(os.environ["RUNNER_TEMP"]) / "npc-drop-compile"
+          classes = work / "classes"
+          classes.mkdir(parents=True, exist_ok=True)
+          spec = importlib.util.spec_from_file_location("helper", root / "docs/jproring_cio_integration_20261120/run_game_ab.py")
+          helper = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(helper)
+          cp = helper.classpath(classes, Path.home() / ".cache/rkern-skill-deps")
+          sources = sorted((root / "src").rglob("*.java"))
+          args = work / "sources.txt"
+          args.write_text("".join('"' + str(p) + '"\n' for p in sources), encoding="utf-8")
+          print("Production sources:", len(sources), flush=True)
+          subprocess.run(["javac","-J-Xmx2g","-encoding","UTF-8","-source","21","-target","21","--enable-preview","-cp",cp,"-d",str(classes),"@"+str(args)],check=True,timeout=300)
+          print("PASS Java 21 compile",flush=True)
+          PY
