@@ -30,7 +30,7 @@ public final class MagicDollCombatProcs {
 
         // Managed by L1PcInstance.addDoll/removeDoll, no scan or temporary collection per hit.
         final L1DollInstance doll = attacker.getCombatProcDoll();
-        if (doll == null || doll.isDeleted() || doll.getMaster() != attacker) return damage;
+        if (doll == null || !doll.isActive() || doll.getMaster() != attacker) return damage;
 
         final CombatProc proc = doll.getDollTemplate().getCombatProc();
         final int chance, lo, hi, fx;

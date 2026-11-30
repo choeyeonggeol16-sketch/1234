@@ -151,6 +151,7 @@ public class L1DollInstance extends L1NpcInstance {
 	// 타겟이 없는 경우의 처리
 	@Override
 	public boolean noTarget() {
+		if (!isActive()) return true;
 		if (_master == null) {
 			deleteDoll(true);
 			return true;
@@ -225,7 +226,10 @@ public class L1DollInstance extends L1NpcInstance {
 				TIMER_LIFETIME,
 				TIMER_LIFETIME_GENERATION,
 				activation.remainingMillis());
-		if (!isAiRunning()) startAI();
+	}
+
+	void startDollFollow() {
+		if (isActive() && !isAiRunning()) startAI();
 	}
 
 	/**
@@ -235,15 +239,26 @@ public class L1DollInstance extends L1NpcInstance {
 		L1PcInstance pc = (L1PcInstance) _master;
 		if (pc == null) return;
 
-        if (f > 0) activation.appliedPotential = Config.잠재력활성화 ? getDollLevel() : 0;
-        if (activation.appliedPotential != 0) {
-            final int potential = activation.appliedPotential;
-            if (f < 0) activation.appliedPotential = 0;
-            DollPotentialEffects.apply(pc, potential, f);
+        if (f > 0) {
+            final int potential = Config.잠재력활성화 ? getDollLevel() : 0;
+            if (potential != 0) {
+                DollPotentialEffects.apply(pc, potential, f);
+                activation.appliedPotential = potential;
+            }
+            activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
+            activation.directOptionsApplied = true;
+        } else {
+            try {
+                final int potential = activation.appliedPotential;
+                activation.appliedPotential = 0;
+                if (potential != 0) DollPotentialEffects.apply(pc, potential, f);
+            } finally {
+                if (activation.directOptionsApplied) {
+                    activation.directOptionsApplied = false;
+                    activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
+                }
+            }
         }
-
-		// 인형 타입별 고유 옵션 - 단일 Registry
-		activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
 
 		updateClientPackets(pc);
 	}
@@ -271,6 +286,10 @@ public class L1DollInstance extends L1NpcInstance {
 
 	public boolean isDeleted() {
 		return activation.isRetired();
+	}
+
+	public boolean isActive() {
+		return activation.isActive();
 	}
 
 	public void deleteDoll(boolean flag) {
