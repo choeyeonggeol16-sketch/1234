@@ -8,20 +8,20 @@ import l1j.server.server.model.character.combat.counterbarrier.CounterBarrierPro
 import l1j.server.server.model.character.combat.inferno.InfernoProcEngine;
 import l1j.server.server.model.character.combat.mortalbody.MortalBodyProcEngine;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
-import l1j.server.server.model.character.action.CAttackAction.AttackTargetData;
+import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 
 public final class CCreatureDamageReaction {
     private CCreatureDamageReaction() {}
 
     /** Called exactly once after physical hit confirmation, before HP commit.
      * A true result means this dispatcher already finalized that hit. */
-    public static boolean onPhysicalHit(AttackTargetData hit, L1Character attacker,
+    public static boolean onPhysicalHit(AttackTargetDataType hit, L1Character attacker,
                                         L1Character defender) {
         return onPhysicalHit(hit, attacker, defender, true);
     }
 
     /** NPC physical AoE sends the ordinary attack animation only for its primary target. */
-    public static boolean onPhysicalHit(AttackTargetData hit, L1Character attacker,
+    public static boolean onPhysicalHit(AttackTargetDataType hit, L1Character attacker,
                                         L1Character defender, boolean animateNormalAttack) {
         if (attacker == null || attacker == defender || !(defender instanceof L1PcInstance pc)
                 || pc.isDead()) return false;

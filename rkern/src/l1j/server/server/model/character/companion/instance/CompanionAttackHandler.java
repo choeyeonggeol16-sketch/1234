@@ -13,7 +13,7 @@ import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.character.action.CAttackAction.AttackTargetData;
+import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEffect;
@@ -26,7 +26,7 @@ import l1j.server.server.utils.IntRange;
 
 public final class CompanionAttackHandler {
 
-	public static int do_calculate_hit(AttackTargetData attack_object, L1Character attacker, L1Character target) {
+	public static int do_calculate_hit(AttackTargetDataType attack_object, L1Character attacker, L1Character target) {
 		if(attacker instanceof L1CompanionInstance){
 			return do_calculate_attacker_hit(attack_object, (L1CompanionInstance)attacker, target);
 		}
@@ -34,7 +34,7 @@ public final class CompanionAttackHandler {
 	}
 
 
-	public static void on_hit_notify(AttackTargetData attack_object, L1Character attacker, L1Character target, boolean is_hit) {
+	public static void on_hit_notify(AttackTargetDataType attack_object, L1Character attacker, L1Character target, boolean is_hit) {
 		if(attacker instanceof L1CompanionInstance){
 			L1CompanionInstance companion = (L1CompanionInstance)attacker;
 			if(is_hit && companion.get_is_combo_time()){
@@ -45,7 +45,7 @@ public final class CompanionAttackHandler {
 		}
 	}
 
-	public static int do_calculate_damage(AttackTargetData attack_object, L1Character attacker, L1Character target) {
+	public static int do_calculate_damage(AttackTargetDataType attack_object, L1Character attacker, L1Character target) {
 		int damage = 0;
 		if(attacker instanceof L1CompanionInstance){
 			L1CompanionInstance companion = (L1CompanionInstance)attacker;
@@ -55,7 +55,7 @@ public final class CompanionAttackHandler {
 		return damage;
 	}
 	
-	private static int do_calculate_attacker_hit(AttackTargetData attack_object, L1CompanionInstance attacker, L1Character target){
+	private static int do_calculate_attacker_hit(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
 		if(!(target instanceof L1MonsterInstance) && target.getZoneType() == -1)
 			return 0;
 		
@@ -80,7 +80,7 @@ public final class CompanionAttackHandler {
 		return IntRange.ensure((int)Math.round(hit), CompanionSettings.MINIMUM_HIT, CompanionSettings.MAXIMUM_HIT);
 	}
 	
-	private static int do_calculate_attacker_damage(AttackTargetData attack_object, L1CompanionInstance attacker, L1Character target){
+	private static int do_calculate_attacker_damage(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
 		if (target.hasSkillEffect(ABSOLUTE_BARRIER) ||
 				target.hasSkillEffect(ICE_LANCE) || 
 				target.hasSkillEffect(EARTH_BIND)) 
@@ -160,7 +160,7 @@ public final class CompanionAttackHandler {
 		return IntRange.ensure((int)Math.round(dmg), r + CompanionSettings.MINIMUM_DMG, (GameRandom.isBoolean() ? r : -r) + CompanionSettings.MAXIMUM_HIT);
 	}
 	
-	private static CompanionSkillEffect get_damage_effect(AttackTargetData attack_object, L1CompanionInstance attacker, L1Character target){
+	private static CompanionSkillEffect get_damage_effect(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
 		CompanionSkillInfo sInfo = GameRandom.isWinning(100, attacker.get_spell_hit()) ? attacker.select_exercise_skills() : null;
 		if(sInfo == null){
 			return CompanionSkillEffect.newInstance()
@@ -197,7 +197,7 @@ public final class CompanionAttackHandler {
 		}
 	}
 	
-	private static double do_calculate_damage_reduction(AttackTargetData attack_object, L1PcInstance target, double source_damage){
+	private static double do_calculate_damage_reduction(AttackTargetDataType attack_object, L1PcInstance target, double source_damage){
 		int reduction = 0;
 
 		reduction += target.getDamageReductionByArmor();

@@ -72,27 +72,15 @@ public final class CAttackAction extends CNewAction {
 
     private static final Logger LOG = Logger.getLogger(CAttackAction.class.getName());
 
-    private static final AtomicIntegerFieldUpdater<CAttackAction> OWNED_BUSY =
-            AtomicIntegerFieldUpdater.newUpdater(CAttackAction.class, "ownedAttackBusy");
-    // PC controller is constructed once on character creation. Reuse one combat
-    // context per actor, never a worker-wide object for ordinary PC actions.
-    private final AttackTargetData ownedAttack = new AttackTargetData(this);
-    private volatile int ownedAttackBusy;
+    // The PC action owns its target data for the lifetime of its controller.
+    private final AttackTargetDataType m_TargetData = new AttackTargetDataType();
 
     CAttackAction(CCreatureController controller) {
         super(controller);
     }
 
-    private AttackTargetData tryBorrowOwned(L1Character attacker, L1Character target) {
-        if (!OWNED_BUSY.compareAndSet(this, 0, 1)) return null;
-        try {
-            ownedAttack.initialize(attacker, target);
-            return ownedAttack;
-        } catch (RuntimeException | Error ex) {
-            ownedAttack.clear();
-            OWNED_BUSY.set(this, 0);
-            throw ex;
-        }
+    private AttackTargetDataType GetTargetData() {
+        return m_TargetData;
     }
 
     /**
@@ -484,43 +472,19 @@ public final class CAttackAction extends CNewAction {
         }
     }
 
-    // NPC execution and rare same-PC reentrancy have no PC-owned controller
-    // context available. These use a small thread-local fallback. The usual
-    // PC owner path never acquires that pool or allocates for each hit.
-    private static final ThreadLocal<AttackTargetPool> FALLBACK_POOL =
-            ThreadLocal.withInitial(AttackTargetPool::new);
-
-    private static final class AttackTargetPool {
-        AttackTargetData first;
-        AttackTargetData second;
-    }
-
-    private static AttackTargetData AcquireAttackTargetData(L1Character attacker, L1Character target) {
+    // PC controller and NPC actor each own their normal attack data.
+    // A concurrent or nested attack must never overwrite the live data.
+    // Allocate only for that exceptional execution; there is no worker pool.
+    private static AttackTargetDataType BeginAttack(L1Character attacker, L1Character target) {
+        AttackTargetDataType data = null;
         if (attacker instanceof L1PcInstance pc) {
             final CCreatureController cc = pc.getCreatureController();
-            if (cc != null) {
-                final AttackTargetData owned = cc.attackAction().tryBorrowOwned(attacker, target);
-                if (owned != null) return owned;
-            }
+            if (cc != null) data = cc.attackAction().GetTargetData();
+        } else if (attacker instanceof L1NpcInstance npc) {
+            data = npc.GetAttackTargetData();
         }
-        final AttackTargetPool pool = FALLBACK_POOL.get();
-        AttackTargetData attack = pool.first;
-        if (attack != null) pool.first = null;
-        else if ((attack = pool.second) != null) pool.second = null;
-        else attack = new AttackTargetData(); // NPC/reentrant cold path only
-        attack.initialize(attacker, target);
-        return attack;
-    }
-
-    private static void releaseAttack(AttackTargetData attack) {
-        attack.clear();
-        if (attack.ownerAction != null) {
-            OWNED_BUSY.set(attack.ownerAction, 0);
-            return;
-        }
-        final AttackTargetPool pool = FALLBACK_POOL.get();
-        if (pool.first == null) pool.first = attack;
-        else if (pool.second == null) pool.second = attack;
+        if (data != null && data.TryBeginAttack(attacker, target)) return data;
+        return new AttackTargetDataType(attacker, target);
     }
 
     // Keep preparation, attack broadcast and damage commit separate, as in
@@ -530,11 +494,11 @@ public final class CAttackAction extends CNewAction {
     private static final int ATTACK_BROADCAST_ONLY = 1;
     private static final int ATTACK_COMMIT = 2;
 
-    private static int GenerateAttackTargetData(AttackTargetData attack, boolean poison) {
+    private static int GenerateAttackTargetData(AttackTargetDataType attack, boolean poison) {
         if (!attack.calcHit()) return ATTACK_COMMIT;
 
         final int type = attack._calcType;
-        if (type == AttackTargetData.PC_PC) {
+        if (type == AttackTargetDataType.PC_PC) {
             if (attack._weaponType2 == 17) {
                 // Keylink retains the magic reaction path.
                 if (CCreatureDamageReaction.onMagicDamage(attack._pc, attack._targetPc)) {
@@ -545,93 +509,93 @@ public final class CAttackAction extends CNewAction {
                 return ATTACK_HANDLED;
             }
             attack._pc.set_pet_target(attack._targetPc);
-        } else if (type == AttackTargetData.NPC_PC || type == AttackTargetData.NPC_NPC) {
+        } else if (type == AttackTargetDataType.NPC_PC || type == AttackTargetDataType.NPC_NPC) {
             if (CCreatureDamageReaction.onPhysicalHit(attack, attack._npc, attack._target)) {
                 return ATTACK_HANDLED;
             }
         }
 
         attack.calcDamage();
-        if (type == AttackTargetData.PC_PC) {
-            if (attack._isHit && attack._weaponType2 != 17)
+        if (type == AttackTargetDataType.PC_PC) {
+            if (attack.bIsHit && attack._weaponType2 != 17)
                 attack.addPcPoisonAttack(attack._pc, attack._targetPc);
-        } else if (type == AttackTargetData.PC_NPC && poison && attack._isHit) {
+        } else if (type == AttackTargetDataType.PC_NPC && poison && attack.bIsHit) {
             attack.addPcPoisonAttack(attack._pc, attack._targetNpc);
         }
         return ATTACK_COMMIT;
     }
 
-    private static void ActionBroadcastAttack(AttackTargetData attack) {
+    private static void ActionBroadcastAttack(AttackTargetDataType attack) {
         attack.action();
     }
 
-    private static void OnHitTarget(AttackTargetData attack) {
+    private static void OnHitTarget(AttackTargetDataType attack) {
         // Broadcasting can invalidate a hit (e.g. bow visibility). Commit
         // must observe the final hit state, not the preparation-time state.
         attack.commit();
     }
 
-    private static void ExecuteAttack(L1Character attacker, L1Character target, boolean poison) {
-        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
+    private static void DoAttack(L1Character attacker, L1Character target, boolean poison) {
+        final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             final int result = GenerateAttackTargetData(attack, poison);
             if (result == ATTACK_HANDLED) return;
             ActionBroadcastAttack(attack);
             if (result == ATTACK_COMMIT) OnHitTarget(attack);
         } finally {
-            releaseAttack(attack);
+            attack.EndAttack();
         }
     }
 
     public static void attackPcNpc(L1PcInstance attacker, L1NpcInstance target, boolean poison) {
-        ExecuteAttack(attacker, target, poison);
+        DoAttack(attacker, target, poison);
     }
 
     /** An NPC which only animates a rejected attack, with no combat roll. */
     public static void swingOnly(L1PcInstance attacker, L1NpcInstance target) {
-        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
+        final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             ActionBroadcastAttack(attack);
         } finally {
-            releaseAttack(attack);
+            attack.EndAttack();
         }
     }
 
     /** Non-damageable NPC still performs hit logic before animating. */
     public static void hitAndSwing(L1PcInstance attacker, L1NpcInstance target) {
-        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
+        final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             attack.calcHit();
             ActionBroadcastAttack(attack);
         } finally {
-            releaseAttack(attack);
+            attack.EndAttack();
         }
     }
 
     /** Special elf-only guardian rewards, with the original hit/reward/damage order. */
     public static void attackGuardianBarehanded(L1PcInstance attacker,
                                                 L1GuardianInstance target) {
-        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
+        final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             if (attack.calcHit()) {
                 if (!target.onGuardianBarehandedHit(attacker)) {
                     return; // original no-reward early return
                 }
                 attack.calcDamage();
-                if (attack._isHit) attack.addPcPoisonAttack(attacker, target);
+                if (attack.bIsHit) attack.addPcPoisonAttack(attacker, target);
             }
             ActionBroadcastAttack(attack);
             OnHitTarget(attack);
         } finally {
-            releaseAttack(attack);
+            attack.EndAttack();
         }
     }
 
     /** Scarecrow reward and damage-display callbacks; exactly no HP commit. */
     public static void attackScarecrow(L1PcInstance attacker,
                                        L1ScarecrowInstance target) {
-        // Borrow comes first, preserving the original weapon snapshot timing.
-        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
+        // BeginAttack comes first, preserving the original weapon snapshot timing.
+        final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             if (attacker.isInParty() || attacker.isDead()) {
                 attacker.sendPackets("파티중에는 허수아비를 공격할 수 없습니다.");
@@ -644,7 +608,7 @@ public final class CAttackAction extends CNewAction {
             }
             ActionBroadcastAttack(attack);
         } finally {
-            releaseAttack(attack);
+            attack.EndAttack();
         }
     }
 
@@ -652,7 +616,7 @@ public final class CAttackAction extends CNewAction {
     public static void attackNpcPhysicalAoE(L1NpcInstance attacker, L1Character target,
                                             int leverage, int actId, int gfxId,
                                             boolean primaryTarget) {
-        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
+        final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             if (attack.calcHit()) {
                 if (leverage > 0) {
@@ -681,41 +645,61 @@ public final class CAttackAction extends CNewAction {
             if (primaryTarget) ActionBroadcastAttack(attack);
             OnHitTarget(attack);
         } finally {
-            releaseAttack(attack);
+            attack.EndAttack();
         }
     }
 
     /** Safe-zone swing visual; no hit roll, damage or commit. */
     public static void playSafeZoneAttack(L1PcInstance attacker, L1PcInstance target) {
-        final AttackTargetData attack = AcquireAttackTargetData(attacker, target);
+        final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             ActionBroadcastAttack(attack);
         } finally {
-            releaseAttack(attack);
+            attack.EndAttack();
         }
     }
 
     /** PC attacking another PC, including magic/physical damage reactions. */
     public static void attackPcTarget(L1PcInstance attacker, L1PcInstance target) {
-        ExecuteAttack(attacker, target, true);
+        DoAttack(attacker, target, true);
     }
 
     /** NPC attacking a character through the same hit-time pipeline. */
     public static void attackNpcTarget(L1NpcInstance attacker, L1Character target) {
-        ExecuteAttack(attacker, target, false);
+        DoAttack(attacker, target, false);
     }
 
     /**
-     * reference design per-target AttackTargetData execution context.
+     * NC-style per-actor AttackTargetDataType execution context.
      * All four PC/NPC hit and final damage paths, special effects, counter
      * handling, animations and HP commits live inside CAttackAction now.
-     * Combat fields are reset on borrow/release; nested attacks do not share a live context.
+     * Combat fields are reset at attack boundaries; nested attacks do not share a live context.
      * Core hit and base damage rules are adapted from src22 L1Attack;
      * the surrounding V4 skill and transaction processing is retained.
      */
-    public static final class AttackTargetData {
+    public static final class AttackTargetDataType {
 
-    private final CAttackAction ownerAction;
+    private static final AtomicIntegerFieldUpdater<AttackTargetDataType> TARGET_DATA_IN_USE =
+            AtomicIntegerFieldUpdater.newUpdater(AttackTargetDataType.class, "m_nInUse");
+    private volatile int m_nInUse;
+
+    private boolean TryBeginAttack(L1Character attacker, L1Character target) {
+        if (!TARGET_DATA_IN_USE.compareAndSet(this, 0, 1)) return false;
+        try {
+            initialize(attacker, target);
+            return true;
+        } catch (RuntimeException | Error ex) {
+            EndAttack();
+            throw ex;
+        }
+    }
+
+    private void EndAttack() {
+        // Drop references to the last target, weapon and attacker before
+        // releasing ownership. This is not a pool return.
+        clear();
+        m_nInUse = 0;
+    }
 
 	private L1PcInstance _pc = null;
 
@@ -727,7 +711,7 @@ public final class CAttackAction extends CNewAction {
 
 	private L1NpcInstance _targetNpc = null;
 
-	private int _targetId;
+	private int nTargetId;
 
 	private int _targetX;
 
@@ -748,11 +732,11 @@ public final class CAttackAction extends CNewAction {
 
 	private static final int NPC_NPC = 4;
 
-	public boolean _isHit = false;
+	public boolean bIsHit = false;
 
-	public boolean _isCritical = false;
+	public boolean bIsCritical = false;
 
-	private int _damage = 0;
+	private int nDamage = 0;
 	private int _effex = 0;
 
 	private int _attckGrfxId = 0;
@@ -827,14 +811,10 @@ public final class CAttackAction extends CNewAction {
 		return _attckGrfxId;
 	}
 
-    private AttackTargetData() { this(null); }
-
-    private AttackTargetData(CAttackAction ownerAction) {
-        this.ownerAction = ownerAction;
+    public AttackTargetDataType() {
     }
 
-    public AttackTargetData(L1Character attacker, L1Character target) {
-        this(null);
+    public AttackTargetDataType(L1Character attacker, L1Character target) {
         initialize(attacker, target);
     }
 
@@ -848,12 +828,12 @@ public final class CAttackAction extends CNewAction {
         dualWield = false;
         _arrow = null;
         _sting = null;
-        _targetId = _targetX = _targetY = 0;
+        nTargetId = _targetX = _targetY = 0;
         _statusDamage = _hitRate = _calcType = 0;
-        _isHit = _isCritical = false;
+        bIsHit = bIsCritical = false;
         _edoryuDouble = _doubleBreak = _burning = _cycloneProc = false;
         _crash = _fury = _burningSlashProc = false;
-        _damage = _effex = _attckGrfxId = _attckActId = 0;
+        nDamage = _effex = _attckGrfxId = _attckActId = 0;
         _weaponId = _weaponType = _weaponType2 = 0;
         _weaponAddHit = _weaponAddDmg = _weaponSmall = _weaponLarge = weaponQuality = 0;
         _weaponBless = 1;
@@ -928,7 +908,7 @@ public final class CAttackAction extends CNewAction {
 			}
 		}
 		_target = target;
-		_targetId = target.getId();
+		nTargetId = target.getId();
 		_targetX = target.getX();
 		_targetY = target.getY();
 	}
@@ -944,18 +924,18 @@ public final class CAttackAction extends CNewAction {
     private boolean _burningSlashProc;
 
     public boolean calcHit() {
-        if (_target == null) return (_isHit = false);
+        if (_target == null) return (bIsHit = false);
 
         switch (_calcType) {
         case PC_PC:
         case PC_NPC:
-        	return (_isHit = calcHitPcAttack());
+        	return (bIsHit = calcHitPcAttack());
         case NPC_PC:
-        	return (_isHit = calcHitNpcToPc());
+        	return (bIsHit = calcHitNpcToPc());
         case NPC_NPC:
-        	return (_isHit = calcHitNpcToNpc());
+        	return (bIsHit = calcHitNpcToNpc());
         default:
-        	return (_isHit = false);
+        	return (bIsHit = false);
         }
     }
 
@@ -1188,8 +1168,8 @@ public final class CAttackAction extends CNewAction {
 
         if (isUnarmedPcAttack()
                 && !CTransform.canAttackWithoutWeapon(_pc.getCurrentSpriteId())) {
-            _isHit = false;
-            return (_damage = 0);
+            bIsHit = false;
+            return (nDamage = 0);
         }
 		final int calcType = _calcType;
 		int dmg = 0;
@@ -1213,16 +1193,16 @@ public final class CAttackAction extends CNewAction {
 			}
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "Attack damage calculation failed: type=" + calcType
-                    + " target=" + _targetId, e);
+                    + " target=" + nTargetId, e);
             // Never commit the last hit or send a success proc for a failed calculation.
-            _isHit = false;
-            _isCritical = false;
+            bIsHit = false;
+            bIsCritical = false;
             _edoryuDouble = _doubleBreak = _burning = _cycloneProc = false;
             _crash = _fury = _burningSlashProc = false;
             dmg = 0;
         }
         // src22 doll proc: roll once, only after a valid successful PC physical hit.
-        if (dmg > 0 && _isHit && !isUnarmedPcAttack()
+        if (dmg > 0 && bIsHit && !isUnarmedPcAttack()
                 && (calcType == PC_PC || calcType == PC_NPC)) {
             final boolean melee = _weaponType2 != 17
                     && !L1AttackHelper.isRangedByType1(_weaponType);
@@ -1230,7 +1210,7 @@ public final class CAttackAction extends CNewAction {
         }
 		if (dmg < 0) dmg = 0;
 
-		_damage = dmg;
+		nDamage = dmg;
 		return dmg;
 	}
 
@@ -1247,7 +1227,7 @@ public final class CAttackAction extends CNewAction {
                     _pc, _targetPc, true, magicDamage);
             magicDamage = DamageReductionHelper.applyAllDamageReductions(
                     _targetPc, _pc, false, true, magicDamage);
-            if (magicDamage <= 0) _isHit = false;
+            if (magicDamage <= 0) bIsHit = false;
             return Math.max(0, magicDamage);
         }
 
@@ -1281,7 +1261,7 @@ public final class CAttackAction extends CNewAction {
 	           false,
 	            dmg, _burning, _fury
 	    );
-	    if (dmg <= 0) { _isHit = false; return 0; }
+	    if (dmg <= 0) { bIsHit = false; return 0; }
 	    return dmg;
 	}
 
@@ -1303,7 +1283,7 @@ public final class CAttackAction extends CNewAction {
 		
 
 	    if (dmg <= 0) {
-	        _isHit = false;
+	        bIsHit = false;
 	    }
 		return dmg;
 	}
@@ -1315,7 +1295,7 @@ public final class CAttackAction extends CNewAction {
     private int rollUnarmedDamage() {
         // Hit probability is still owned by calcHit. Confirmed bare-hand hits
         // do not enter weapon/stat/DR/proc arithmetic.
-        _isCritical = _edoryuDouble = _doubleBreak = _burning = false;
+        bIsCritical = _edoryuDouble = _doubleBreak = _burning = false;
         _cycloneProc = _crash = _fury = _burningSlashProc = false;
         return GameRandom.nextInt(1, 3);
     }
@@ -1341,7 +1321,7 @@ public final class CAttackAction extends CNewAction {
 		addNpcPoisonAttack(_npc, _targetPc);
 		
 		if (dmg <= 0) { 
-			_isHit = false; 
+			bIsHit = false; 
 		}
 		return dmg;
 	}
@@ -1357,7 +1337,7 @@ public final class CAttackAction extends CNewAction {
 		addNpcPoisonAttack(_npc, _targetNpc);
 		
 		if (dmg <= 0) { 
-			_isHit = false; 
+			bIsHit = false; 
 		}
 		return dmg;
 	}
@@ -1463,8 +1443,8 @@ public final class CAttackAction extends CNewAction {
                 || _pc.hasSkillEffect(L1SkillId.LIFE_MAAN)) {
             critChance++;
         }
-        _isCritical = critChance > 0 && GameRandom.nextInt(100) < Math.min(100, critChance);
-        if (_isCritical) scaled = (int) Math.floor(scaled * 1.25);
+        bIsCritical = critChance > 0 && GameRandom.nextInt(100) < Math.min(100, critChance);
+        if (bIsCritical) scaled = (int) Math.floor(scaled * 1.25);
 
         // 강화 및 추가 마법 데미지를 합산한 후 MR을 적용한다.
         // 직업/레벨 보너스는 중복 합산하지 않는다.
@@ -1626,7 +1606,7 @@ public final class CAttackAction extends CNewAction {
 
         // 최종 크리 트리거
         final boolean critProc = showCriticalEffect;
-        _isCritical = critProc;
+        bIsCritical = critProc;
 
         final L1SkillProcHelper.WeaponProcMode mode = L1SkillProcHelper.getMode(flags);
         
@@ -1705,7 +1685,7 @@ public final class CAttackAction extends CNewAction {
 			}
 		}
 		if (damage <= 0)
-			_isHit = false;
+			bIsHit = false;
 		return damage;
 	}
 	public void addPcPoisonAttack(L1Character attacker, L1Character target) {
@@ -1719,8 +1699,8 @@ public final class CAttackAction extends CNewAction {
 	}
     public int calcDamage(boolean inferno) {
         final int damage = calcDamage();
-        if (inferno) _damage = Math.max(0, damage / 2);
-        return _damage;
+        if (inferno) nDamage = Math.max(0, damage / 2);
+        return nDamage;
     }
 
 
@@ -1762,7 +1742,7 @@ public final class CAttackAction extends CNewAction {
             // Packet/animation failure must not silently disappear; damage commit
             // is still executed by the caller, preserving the combat ordering.
             LOG.log(Level.WARNING, "Attack animation failed: type=" + _calcType
-                    + " target=" + _targetId, e);
+                    + " target=" + nTargetId, e);
         }
     }
 
@@ -1771,7 +1751,7 @@ public final class CAttackAction extends CNewAction {
         // A rejected bow-only morph must not emit even a missed fist swing.
         if (isUnarmedPcAttack()
                 && !CTransform.canAttackWithoutWeapon(_pc.getCurrentSpriteId())) {
-            _isHit = false;
+            bIsHit = false;
             return;
         }
         final int spriteId = _pc.getCurrentSpriteId();
@@ -1780,9 +1760,9 @@ public final class CAttackAction extends CNewAction {
         if (_weaponType == 20) {
             if (!_pc.glanceCheck(_targetX, _targetY)
                     || !_target.glanceCheck(_pc.getX(), _pc.getY())) {
-                SC_UseArrowSkill.sendAndBroadcast(_pc, _targetId, ActionCodes.ACTION_BowAttack,
+                SC_UseArrowSkill.sendAndBroadcast(_pc, nTargetId, ActionCodes.ACTION_BowAttack,
                         _targetX, _targetY, false);
-                _isHit = false;
+                bIsHit = false;
                 return;
             }
             int gfx;
@@ -1792,40 +1772,40 @@ public final class CAttackAction extends CNewAction {
             } else {
                 gfx = L1AttackPacketHelper.arrowGfxByWeaponIdWhenNoArrow(_weaponId);
                 if (gfx < 0) {
-                    SC_UseArrowSkill.sendAndBroadcast(_pc, _targetId, ActionCodes.ACTION_BowAttack,
-                            _targetX, _targetY, _isHit);
+                    SC_UseArrowSkill.sendAndBroadcast(_pc, nTargetId, ActionCodes.ACTION_BowAttack,
+                            _targetX, _targetY, bIsHit);
                     return;
                 }
             }
             if (_cycloneProc) sendProcSound(17557);
-            if (_isHit && _isCritical) {
-                SC_AttackCritical.send(_pc.getNetConnection(), _pc, _targetId,
+            if (bIsHit && bIsCritical) {
+                SC_AttackCritical.send(_pc.getNetConnection(), _pc, nTargetId,
                         _targetX, _targetY, _weaponType, true);
-                SC_AttackCritical.broadcast(_pc, _targetId, _targetX, _targetY, _weaponType, true);
+                SC_AttackCritical.broadcast(_pc, nTargetId, _targetX, _targetY, _weaponType, true);
                 return;
             }
-            SC_UseArrowSkill.sendAndBroadcast(_pc, _targetId, gfx, _targetX, _targetY, _isHit);
+            SC_UseArrowSkill.sendAndBroadcast(_pc, nTargetId, gfx, _targetX, _targetY, bIsHit);
             return;
         }
 
         if (_weaponType == 62 && _sting != null) {
             if (!_pc.noPlayerCK) _pc.getInventory().DeleteItemAmount(_sting, 1);
             if (_cycloneProc) sendProcSound(17557);
-            if (_isHit && _isCritical) {
-                SC_AttackCritical.send(_pc.getNetConnection(), _pc, _targetId,
+            if (bIsHit && bIsCritical) {
+                SC_AttackCritical.send(_pc.getNetConnection(), _pc, nTargetId,
                         _targetX, _targetY, _weaponType, true);
-                SC_AttackCritical.broadcast(_pc, _targetId, _targetX, _targetY, _weaponType, true);
+                SC_AttackCritical.broadcast(_pc, nTargetId, _targetX, _targetY, _weaponType, true);
                 return;
             }
-            SC_UseArrowSkill.sendAndBroadcast(_pc, _targetId,
-                    L1AttackPacketHelper.stingGfxBySprite(spriteId), _targetX, _targetY, _isHit);
+            SC_UseArrowSkill.sendAndBroadcast(_pc, nTargetId,
+                    L1AttackPacketHelper.stingGfxBySprite(spriteId), _targetX, _targetY, bIsHit);
             return;
         }
 
-        if (!_isHit) {
-            if (_targetId > 0) {
-                SC_AttackMissPacket.send(_pc.getNetConnection(), _pc, _targetId);
-                SC_AttackMissPacket.broadcast(_pc, _targetId);
+        if (!bIsHit) {
+            if (nTargetId > 0) {
+                SC_AttackMissPacket.send(_pc.getNetConnection(), _pc, nTargetId);
+                SC_AttackMissPacket.broadcast(_pc, nTargetId);
             } else {
                 SC_AttackPacket.send(_pc.getNetConnection(), _pc, 0, ActionCodes.ACTION_Attack);
                 SC_AttackPacket.broadcast(_pc, 0, ActionCodes.ACTION_Attack);
@@ -1845,25 +1825,25 @@ public final class CAttackAction extends CNewAction {
             final int gfx = (_weaponId == 504) ? 6983
                     : (_weaponId == 1120 || _weaponId == 202012 || _weaponId == 7000223
                     || _weaponId == 283 || _weaponId == 123008) ? 13923 : 7049;
-            CommonUtil.sendKeyLinkTo(_pc, _targetId, gfx, _damage,
+            CommonUtil.sendKeyLinkTo(_pc, nTargetId, gfx, nDamage,
                     _pc.getHeading(), _targetX, _targetY);
             return;
         }
         // Critical damage was already accounted for by src22's damage formula;
         // send only the animation here (never multiply the damage twice).
-        if (_isCritical || _edoryuDouble) {
-            SC_AttackCritical.send(_pc.getNetConnection(), _pc, _targetId,
+        if (bIsCritical || _edoryuDouble) {
+            SC_AttackCritical.send(_pc.getNetConnection(), _pc, nTargetId,
                     _weaponType2 == 17 ? 91 : _weaponType, dualWield);
-            SC_AttackCritical.broadcast(_pc, _targetId,
+            SC_AttackCritical.broadcast(_pc, nTargetId,
                     _weaponType2 == 17 ? 91 : _weaponType, dualWield);
             return;
         }
-        SC_AttackPacket.send(_pc.getNetConnection(), _pc, _targetId, ActionCodes.ACTION_Attack, _attackType);
-        SC_AttackPacket.broadcast(_pc, _targetId, ActionCodes.ACTION_Attack, _attackType);
+        SC_AttackPacket.send(_pc.getNetConnection(), _pc, nTargetId, ActionCodes.ACTION_Attack, _attackType);
+        SC_AttackPacket.broadcast(_pc, nTargetId, ActionCodes.ACTION_Attack, _attackType);
     }
 
     private void sendProcSound(int gfxId) {
-        final long packed = SC_SkillSound.pack(_targetId, gfxId);
+        final long packed = SC_SkillSound.pack(nTargetId, gfxId);
         SC_SkillSound.sendPacked(_pc, packed);
         SC_SkillSound.broadcastFastPacked(_pc, packed);
     }
@@ -1915,11 +1895,11 @@ public final class CAttackAction extends CNewAction {
     	if (isLongRange && bowActId > 0) {
     		SC_UseArrowSkill.broadcast(
     				_npc,
-    				_targetId,
+    				nTargetId,
     				bowActId,
     				_targetX,
     				_targetY,
-    				_isHit);
+    				bIsHit);
     		return;
     	}
 
@@ -1953,14 +1933,14 @@ public final class CAttackAction extends CNewAction {
 				}
             } catch (RuntimeException e) {
                 LOG.log(Level.SEVERE, "Attack HP commit failed: type=" + _calcType
-                        + " target=" + _targetId, e);
+                        + " target=" + nTargetId, e);
                 throw e;
             }
 		}
 	}
 
 	public void commit() {
-		if (_isHit) {
+		if (bIsHit) {
 			try {
 				if (_calcType == PC_PC || _calcType == NPC_PC) {
 					commitPc(0);
@@ -1969,7 +1949,7 @@ public final class CAttackAction extends CNewAction {
 				}
             } catch (RuntimeException e) {
                 LOG.log(Level.SEVERE, "Attack HP commit failed: type=" + _calcType
-                        + " target=" + _targetId, e);
+                        + " target=" + nTargetId, e);
                 throw e;
             }
 		}
@@ -1980,26 +1960,26 @@ public final class CAttackAction extends CNewAction {
 	private void commitPc(int dmg) {
 		if (_calcType == PC_PC) {
 			if (GameUtils.isUnbeatable(_targetPc))
-				_damage = 0;
-            if (isUnarmedPcAttack()) _targetPc.receiveUnarmedPhysicalDamage(_pc, _damage + dmg);
-            else _targetPc.receiveDamage(_pc, _damage + dmg);
+				nDamage = 0;
+            if (isUnarmedPcAttack()) _targetPc.receiveUnarmedPhysicalDamage(_pc, nDamage + dmg);
+            else _targetPc.receiveDamage(_pc, nDamage + dmg);
 		} else if (_calcType == NPC_PC) {
 			if (GameUtils.isUnbeatable(_targetPc))
-				_damage = 0;
-			_targetPc.receiveDamage(_npc, _damage + dmg);
+				nDamage = 0;
+			_targetPc.receiveDamage(_npc, nDamage + dmg);
 		}
 	}
 
 	private void commitNpc(int dmg) {
 		if (_calcType == PC_NPC) {
 			if (GameUtils.isUnbeatable(_targetNpc))
-				_damage = 0;
+				nDamage = 0;
 			damageNpcWeaponDurability(); // 무기를 손상시킨다.
-			_targetNpc.receiveDamage(_pc, _damage + dmg);
+			_targetNpc.receiveDamage(_pc, nDamage + dmg);
 		} else if (_calcType == NPC_NPC) {
 			if (GameUtils.isUnbeatable(_targetNpc))
-				_damage = 0;
-			_targetNpc.receiveDamage(_npc, _damage + dmg);
+				nDamage = 0;
+			_targetNpc.receiveDamage(_npc, nDamage + dmg);
 		}
 	}
 
@@ -2018,8 +1998,8 @@ public final class CAttackAction extends CNewAction {
 				return;
 			}
 			_pc.setHeading(_pc.targetDirection(_targetX, _targetY)); // 방향세트
-			SC_AttackMissPacket.send(_pc.getNetConnection(), _pc, _targetId);
-			SC_AttackMissPacket.broadcast(_pc, _targetId);
+			SC_AttackMissPacket.send(_pc.getNetConnection(), _pc, nTargetId);
+			SC_AttackMissPacket.broadcast(_pc, nTargetId);
 			SC_DoActionGFX.send(_pc.getNetConnection(), _pc.getId(), ActionCodes.ACTION_Damage);
 			SC_DoActionGFX.broadcast(_pc, ActionCodes.ACTION_Damage);
 
@@ -2038,7 +2018,7 @@ public final class CAttackAction extends CNewAction {
                 if (getGfxId() > 0) {
                     SC_UseAttackSkill.broadcast(_npc, _target, _npc.getId(), getGfxId(), _targetX, _targetY, actId, 0);
                 } else {
-                    SC_AttackMissPacket.broadcast(_npc, _targetId, actId);
+                    SC_AttackMissPacket.broadcast(_npc, nTargetId, actId);
                 }
                 SC_DoActionGFX.broadcast(_npc, ActionCodes.ACTION_Damage);
             }
@@ -2063,7 +2043,7 @@ public final class CAttackAction extends CNewAction {
 		if (getGfxId() > 0) {
 			SC_UseAttackSkill.broadcast(pc, _target, pc.getId(), getGfxId(), _targetX, _targetY, actId, 0);
 		} else {
-			SC_AttackMissPacket.broadcast(pc, _targetId, actId);
+			SC_AttackMissPacket.broadcast(pc, nTargetId, actId);
 		}
 		SC_DoActionGFX.broadcast(pc, ActionCodes.ACTION_Damage);
 		attacker.send_effect(17220);
@@ -2194,11 +2174,11 @@ public final class CAttackAction extends CNewAction {
 	}
 
 	public void set_hit(boolean hit) {
-		_isHit = hit;
+		bIsHit = hit;
 	}
 
 	public void set_is_critical(boolean is_critical) {
-		_isCritical = is_critical;
+		bIsCritical = is_critical;
 	}
 	
 	/**
@@ -2224,10 +2204,10 @@ public final class CAttackAction extends CNewAction {
 	        _pc.setHeading(_pc.targetDirection(_targetX, _targetY));
 	        
 	        // 패킷 송신 통합 (나와 주변에 보냄)
-	        long skillSound = SC_SkillSound.pack(_targetId, gfxId);
+	        long skillSound = SC_SkillSound.pack(nTargetId, gfxId);
 
-	        SC_AttackMissPacket.send(_pc.getNetConnection(), _pc, _targetId);
-	        SC_AttackMissPacket.broadcast(_pc, _targetId);
+	        SC_AttackMissPacket.send(_pc.getNetConnection(), _pc, nTargetId);
+	        SC_AttackMissPacket.broadcast(_pc, nTargetId);
 	        
 	        SC_DoActionGFX.send(
 	                _pc.getNetConnection(),
@@ -2248,11 +2228,11 @@ public final class CAttackAction extends CNewAction {
                 if (getGfxId() > 0) {
                     SC_UseAttackSkill.broadcast(_npc, _target, _npc.getId(), getGfxId(), _targetX, _targetY, actId, 0);
                 } else {
-                    SC_AttackMissPacket.broadcast(_npc, _targetId, actId);
+                    SC_AttackMissPacket.broadcast(_npc, nTargetId, actId);
                 }
                 SC_DoActionGFX.broadcast(_npc, ActionCodes.ACTION_Damage);
             }
-	        SC_SkillSound.broadcastFast(_npc, _targetId, gfxId);
+	        SC_SkillSound.broadcastFast(_npc, nTargetId, gfxId);
 	    }
 	}
 

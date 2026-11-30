@@ -30,6 +30,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
 import l1j.server.server.model.character.skill.ControlSkillEffects;
@@ -70,6 +71,22 @@ import l1j.server.server.utils.CommonUtil;
 public class L1NpcInstance extends L1Character { 
 	
 	private static final long serialVersionUID = 1L;
+
+    // NPC AI uses stateless action executors. Keep the attack data on the
+    // creature, rather than allocating a PC-style controller for every NPC.
+    private static final AtomicReferenceFieldUpdater<L1NpcInstance, AttackTargetDataType> NPC_TARGET_DATA =
+            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, AttackTargetDataType.class, "m_TargetData");
+    private transient volatile AttackTargetDataType m_TargetData = new AttackTargetDataType();
+
+    public final AttackTargetDataType GetAttackTargetData() {
+        AttackTargetDataType data = m_TargetData;
+        if (data == null) {
+            // A Java-deserialized creature does not restore combat scratch.
+            data = new AttackTargetDataType();
+            if (!NPC_TARGET_DATA.compareAndSet(this, null, data)) data = m_TargetData;
+        }
+        return data;
+    }
 
     public static final int HIDDEN_STATUS_NONE = 0;
     public static final int HIDDEN_STATUS_SINK = 1;
