@@ -46,50 +46,62 @@ public class ClanWarehouse extends Warehouse {
 		return Config.MAX_CLAN_WAREHOUSE_ITEM;
 	}
 	
+    /** Explicit administrator/legacy load only; player requests use CacheD. */
     @Override
     public synchronized void loadItems() {
         assertWarehouseActive();
-        if (HasPendingLazyLoad()) throw new IllegalStateException("Pledge warehouse load pending: " + getName());
+        if (ItemsLoaded()) return;
+        if (hasPendingLazyLoad()) throw new IllegalStateException("Pledge warehouse load pending: " + getName());
         assertWarehouseReadsCurrent(CLAN_ROWS);
-        try { installLoadedSnapshot(readLazySnapshot()); }
-        catch (SQLException failure) { throw new IllegalStateException("Warehouse load failed: " + getName(), failure); }
+        try {
+            installLoadedSnapshot(readLazySnapshot());
+        } catch (SQLException e) {
+            throw new IllegalStateException("Warehouse load failed: " + getName(), e);
+        }
     }
-    static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rs) throws SQLException {
-			final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rs);
-			java.util.ArrayList<L1ItemInstance> loaded = new java.util.ArrayList<>();
-			L1ItemInstance item = null;
-			L1Item itemTemplate  = null;
-			while (rs.next()) {
-				item = new L1ItemInstance();
-				int objectId = rs.getInt("id");
-				item.setId(objectId);
-				int itemId = rs.getInt("item_id");
-				itemTemplate = CObjectDB.GetItem(itemId);
-                if (itemTemplate == null) throw new SQLException("Warehouse item template missing: " + objectId);
-				item.setItem(itemTemplate);
-				item.setCount(rs.getInt("count"));
-                if (item.getCount() <= 0) throw new SQLException("Invalid warehouse count: " + objectId);
-				item.setEquipped(false);
-				item.setEnchantLevel(rs.getInt("enchantlvl"));
-				item.setIdentified(rs.getInt("is_id") != 0 ? true : false);
-				item.set_durability(rs.getInt("durability"));
-				item.setChargeCount(rs.getInt("charge_count"));
-				item.setRemainingTime(rs.getInt("remaining_time"));
-				item.setLastUsed(rs.getTimestamp("last_used"));
-				item.setBless(item.getItem().getBless());
-				item.setAttrEnchantLevel(rs.getInt("attr_enchantlvl"));
-				item.setSpecialEnchant(rs.getInt("special_enchant"));
-                item.setPackage(rs.getInt("package") != 0);
-				item.set_bless_level(rs.getInt("bless_level"));
-				item.set_bless_level2(optionColumns.readBlessingQuality(rs));
-				/**특수 인챈트 시스템**/
-				item.set_item_level(rs.getInt("item_level"));
-				/**여관 리뉴얼**/
-				item.setHotel_Town(rs.getString("Hotel_Town"));
-				item.setEndTime(rs.getTimestamp("end_time"));
-                loaded.add(item);
-			}
+
+    static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rows) throws SQLException {
+        final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rows);
+        java.util.ArrayList<L1ItemInstance> loaded = new java.util.ArrayList<>();
+        L1ItemInstance item = null;
+        L1Item itemTemplate  = null;
+        while (rows.next()) {
+            item = new L1ItemInstance();
+            int objectId = rows.getInt("id");
+            item.setId(objectId);
+            int itemId = rows.getInt("item_id");
+            itemTemplate = CObjectDB.GetItem(itemId);
+            if (itemTemplate == null) throw new SQLException("Warehouse item template missing: " + objectId);
+            item.setItem(itemTemplate);
+            item.setCount(rows.getInt("count"));
+            if (item.getCount() <= 0) throw new SQLException("Invalid warehouse count: " + objectId);
+            item.setEquipped(false);
+            item.setEnchantLevel(rows.getInt("enchantlvl"));
+            item.setIdentified(rows.getInt("is_id") != 0 ? true : false);
+            item.set_durability(rows.getInt("durability"));
+            item.setChargeCount(rows.getInt("charge_count"));
+            item.setRemainingTime(rows.getInt("remaining_time"));
+            item.setLastUsed(rows.getTimestamp("last_used"));
+            item.setBless(item.getItem().getBless());
+            item.setAttrEnchantLevel(rows.getInt("attr_enchantlvl"));
+            item.setSpecialEnchant(rows.getInt("special_enchant"));
+            item.setPackage(rows.getInt("package") != 0);
+            item.set_bless_level(rows.getInt("bless_level"));
+            item.set_bless_level2(optionColumns.readBlessingQuality(rows));
+            /**특수 인챈트 시스템**/
+            item.set_item_level(rows.getInt("item_level"));
+            /**여관 리뉴얼**/
+            item.setHotel_Town(rows.getString("Hotel_Town"));
+            item.setEndTime(rows.getTimestamp("end_time"));
+            loaded.add(item);
+        }
         return loaded;
+    }
+
+    /** This is only a memory-side rejection, never proof that the DB is empty.
+     * Dismissal and merge still lock/check clan_warehouse in their SQL receipt. */
+    public synchronized boolean HasKnownItemsOrPending() {
+        return isRetired() || hasPendingLazyLoad() || _items.size() != 0;
     }
 
 	@Override
@@ -208,7 +220,7 @@ public class ClanWarehouse extends Warehouse {
             ClearWarehouseUser();
             return true;
         }
-        if (objid < 0 || !ItemsLoaded() || CacheD.getInstance().hasPendingOwnerApply(transferOrderKey())) return false;
+        if (!ItemsLoaded() || objid < 0 || CacheD.getInstance().hasPendingOwnerApply(transferOrderKey())) return false;
         if (_warehouse != 0 && _warehouse != objid) return false;
         _warehouse = objid;
         return true;

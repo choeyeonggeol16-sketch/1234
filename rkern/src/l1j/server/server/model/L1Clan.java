@@ -431,6 +431,7 @@ public class L1Clan {
     /** Logout fallback must not retain a retired session or perform extra SQL. */
     public void releaseClanMemberReference(L1PcInstance pc) {
         clanMemberList.UpdateMemberSession(getClanId(), pc, false);
+        WarehouseManager.getInstance().releaseOfflineClanWarehouse(this);
     }
 
     /** Total and online count from one ordered structural snapshot. */
@@ -951,13 +952,17 @@ public class L1Clan {
 	}
 
     public void deleteClanRetrieveUser(L1PcInstance pc) {
-        ClanWarehouse clanWarehouse = WarehouseManager.getInstance().peekClanWarehouse(getClanName());
+        final WarehouseManager manager = WarehouseManager.getInstance();
+        final ClanWarehouse clanWarehouse = manager.findExistingClanWarehouse(getClanName());
         if (clanWarehouse != null) clanWarehouse.ReleaseWarehouseUser(pc);
+        manager.releaseOfflineClanWarehouse(this);
     }
 
 	public void deleteClanRetrieveUser(int targetObjectId){
-		ClanWarehouse clanWarehouse = WarehouseManager.getInstance().peekClanWarehouse(getClanName());
-		if (clanWarehouse != null) clanWarehouse.releaseWarehouseUser(targetObjectId);
+        final WarehouseManager manager = WarehouseManager.getInstance();
+        final ClanWarehouse clanWarehouse = manager.findExistingClanWarehouse(getClanName());
+        if (clanWarehouse != null) clanWarehouse.releaseWarehouseUser(targetObjectId);
+        manager.releaseOfflineClanWarehouse(this);
 	}
 	
 }

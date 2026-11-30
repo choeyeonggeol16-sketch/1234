@@ -18,7 +18,6 @@ import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1DwarfForPackageInventory;
-import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CInventory;
@@ -65,7 +64,7 @@ public abstract class Warehouse extends L1Object {
 	public Warehouse(String n) {
 		super();
 		name = n;
-        // All vaults start cold; DB decides whether empty.
+        // All warehouse inventories start cold, including shared pledge vaults.
 	}
 	
 	public String getName() {
@@ -99,6 +98,30 @@ public abstract class Warehouse extends L1Object {
         clearItemsLocked();
     }
 
+    // Shared pledge loads use lease 0; personal loads remain session-bound.
+    private boolean lazyOwnerMatches(long lease) {
+        return this instanceof ClanWarehouse ? lease == 0L
+                : lease > 0L && cacheSessionLease == lease;
+    }
+
+    final boolean hasPendingLazyLoad() { return pendingLoad != 0L; }
+
+    public final synchronized void cancelClanLazyLoadAfterRemoval(l1j.server.server.model.L1Clan clan) {
+        if (!(this instanceof ClanWarehouse) || clan == null || !getName().equals(clan.getClanName())
+                || CWorld.getInstance().getClan(clan.getClanId()) == clan)
+            throw new IllegalStateException("Cannot cancel a live pledge warehouse: " + getName());
+        pendingLoad = 0L;
+    }
+
+    // Caller holds the pledge warehouse monitor and the CacheD idle fence.
+    final void unloadClanSnapshot() {
+        assert Thread.holdsLock(this);
+        if (!(this instanceof ClanWarehouse) || retired || pendingLoad != 0L)
+            throw new IllegalStateException("Unsafe pledge warehouse eviction: " + name);
+        itemsLoaded = false;
+        clearItemsLocked();
+    }
+
     // Existing warehouse monitor protects the cold admission, never JDBC.
     // -1 = ready, 0 = stale, positive = the actual in-flight ticket.
     // Equality with the candidate means this caller admitted the single SELECT.
@@ -106,7 +129,7 @@ public abstract class Warehouse extends L1Object {
         final long pending = pendingLoad;
         if (pending != 0L && isLazyLoadCurrent(lease, pending)) return pending;
         synchronized (this) {
-            if (retired || lease <= 0L || cacheSessionLease != lease || ticket <= 0L) return 0L;
+            if (retired || !lazyOwnerMatches(lease) || ticket <= 0L) return 0L;
             if (pendingLoad != 0L) return pendingLoad;
             if (itemsLoaded) return -1L;
             pendingLoad = ticket;
@@ -115,7 +138,7 @@ public abstract class Warehouse extends L1Object {
     }
 
     final boolean isLazyLoadCurrent(long lease, long ticket) {
-        return !retired && lease > 0L && cacheSessionLease == lease
+        return !retired && lazyOwnerMatches(lease)
                 && ticket > 0L && pendingLoad == ticket;
     }
 
@@ -132,40 +155,6 @@ public abstract class Warehouse extends L1Object {
                 || !WarehouseManager.currentSession(pc, session, stamp, lease)) return false;
         installLoadedSnapshot(loaded);
         return true;
-    }
-
-    final synchronized long beginClanLazyLoad(L1Clan clan, long ticket) {
-        if (!liveClanOwner(clan) || ticket <= 0L) return 0L;
-        if (pendingLoad != 0L) return 0L;
-        if (itemsLoaded) return -1L;
-        if (!CacheD.getInstance().isWarehouseOwnerIdle(transferOrderKey())) return 0L;
-        pendingLoad = ticket;
-        return ticket;
-    }
-    private boolean liveClanOwner(L1Clan clan) {
-        return this instanceof ClanWarehouse && !retired && clan != null && !clan.IsDismissed()
-                && name.equals(clan.getClanName())
-                && CWorld.getInstance().getClan(clan.getClanId()) == clan;
-    }
-    final boolean isClanLazyLoadCurrent(L1Clan clan, long ticket) {
-        return ticket > 0L && pendingLoad == ticket && liveClanOwner(clan);
-    }
-    final synchronized boolean installClanLazySnapshot(L1Clan clan, long ticket,
-            List<L1ItemInstance> rows) throws SQLException {
-        if (!isClanLazyLoadCurrent(clan, ticket)) return false;
-        installLoadedSnapshot(rows);
-        return true;
-    }
-    // Not proof of DB emptiness: existing locked SQL must also succeed.
-    public final synchronized boolean CanCheckEmptyForRemoval() {
-        return !retired && pendingLoad == 0L && _items.size() == 0;
-    }
-    final boolean HasPendingLazyLoad() { return pendingLoad != 0L; }
-    public final synchronized void CancelClanLazyLoadAfterRemoval(L1Clan clan) {
-        if (!(this instanceof ClanWarehouse) || clan == null || !name.equals(clan.getClanName())
-                || CWorld.getInstance().getClan(clan.getClanId()) == clan)
-            throw new IllegalStateException("Pledge still live: " + name);
-        pendingLoad = 0L;
     }
 
     /** Detached SQL; no warehouse/session monitor is held across the SELECT. */

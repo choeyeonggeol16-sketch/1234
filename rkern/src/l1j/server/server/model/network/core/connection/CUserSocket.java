@@ -2996,6 +2996,11 @@ public final class CUserSocket extends CSocket {
         warehouseLoad = new WarehouseLoad(ticket, resume);
     }
 
+    public boolean HasWarehouseLoad(long ticket) {
+        final WarehouseLoad pending = warehouseLoad;
+        return pending != null && pending.ticket() == ticket;
+    }
+
     public Runnable TakeWarehouseLoad(long ticket) {
         if (ticket <= 0L) return null;
         for (;;) {
@@ -3108,26 +3113,29 @@ public final class CUserSocket extends CSocket {
     public synchronized int BeginWarehouseView(L1PcInstance pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId) {
         if (!IsWarehouseActor(pc)) return 0;
-        final boolean pledge = kind == 4 || kind == 5;
-        if (warehouseViewKind == -kind && warehouseViewObjectId == objectId
-                && (!pledge || (pledgeWarehouseView == null && warehouseViewClanId == expectedClanId))
+        // Preserve the only admitted cold request on duplicate clicks.
+        // A live pledge withdrawal lease still follows its old close/reopen path.
+        if ((kind != 5 || pledgeWarehouseView == null)
+                && warehouseViewKind == -kind && warehouseViewObjectId == objectId
+                && ((kind != 4 && kind != 5) || warehouseViewClanId == expectedClanId)
                 && CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId))
             return warehouseViewGeneration;
         ClearWarehouseView();
         if (!CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return 0;
         warehouseViewObjectId = objectId;
+        warehouseViewClanId = kind == 4 || kind == 5 ? expectedClanId : 0;
         warehouseViewKind = -kind; // pending list or cold deposit; never grants withdrawal access
-        if (pledge) warehouseViewClanId = expectedClanId;
         if (kind == 20) warehouseNpcTarget = 0L;
         return warehouseViewGeneration;
     }
 
+    // Only cold-load continuation, not permission to send or withdraw a pledge list.
     public synchronized boolean IsPendingClanWarehouseLoad(L1PcInstance pc, int objectId,
-            int kind, int generation, int clanId) {
-        return (kind == 4 || kind == 5) && generation != 0 && generation == warehouseViewGeneration
-                && warehouseViewKind == -kind && warehouseViewObjectId == objectId
-                && warehouseViewClanId == clanId && pledgeWarehouseView == null
-                && CanOpenWarehouseView(pc, objectId, kind, 0, clanId);
+            int kind, int clanId, int generation) {
+        return (kind == 4 || kind == 5) && pledgeWarehouseView == null
+                && generation != 0 && generation == warehouseViewGeneration
+                && warehouseViewObjectId == objectId && warehouseViewKind == -kind
+                && warehouseViewClanId == clanId && CanOpenWarehouseView(pc, objectId, kind, 0, clanId);
     }
 
     public synchronized boolean IsPendingWarehouseView(L1PcInstance pc, int objectId, int kind, int generation) {

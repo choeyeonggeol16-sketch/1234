@@ -112,65 +112,110 @@ public class WarehouseManager {
         return false;
     }
 
-    // Shared cold ticket: no per-member cache lease or waiter queue.
-    public static boolean RequestClanLoadItems(L1PcInstance pc, ClanWarehouse vault,
-            L1Clan clan, int objectId, int kind, int generation, Runnable onReady) {
-        if (pc == null || vault == null || clan == null || onReady == null) return false;
+    /** Shared pledge cache: one SELECT per cold vault, independent of account lease.
+     * Other members retry while the single request is pending. No waiter queue. */
+    public static boolean RequestClanLoadItems(L1PcInstance pc, L1Clan clan, ClanWarehouse vault,
+            int objectId, int kind, int generation, Runnable onReady) {
+        if (pc == null || clan == null || vault == null || onReady == null) return false;
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
-        final long sessionLease = pc.getWarehouseCacheLease();
-        if (session == null || sessionLease <= 0L) return false;
+        final long lease = pc.getWarehouseCacheLease();
+        if (session == null || lease <= 0L) return false;
         final long ticket;
         synchronized (session) {
-            if (!currentSession(pc, session, stamp, sessionLease) || pc.getClan() != clan
-                    || !vault.HasPledgeMember(pc)
-                    || !session.IsPendingClanWarehouseLoad(pc, objectId, kind, generation, clan.getClanId()))
+            if (!currentSession(pc, session, stamp, lease) || generation == 0
+                    || !session.IsPendingClanWarehouseLoad(pc, objectId, kind, clan.getClanId(), generation)
+                    || !currentClan(clan, vault) || pc.getClan() != clan || !vault.HasPledgeMember(pc))
                 return false;
             if (vault.ItemsLoaded()) return true;
             final long candidate = nextSessionLease();
-            final long admitted = vault.beginClanLazyLoad(clan, candidate);
-            if (admitted == -1L) return true;
-            if (admitted != candidate) {
-                SC_SystemMessage.send(pc, "혈맹 창고를 불러오는 중이거나 이전 처리가 진행 중입니다. 다시 이용해 주세요.");
+            final long actual;
+            synchronized (vault) {
+                if (!currentClan(clan, vault)) return false;
+                actual = !vault.ItemsLoaded() && !vault.hasPendingLazyLoad()
+                        && !CacheD.getInstance().isWarehouseOwnerIdle(vault.transferOrderKey())
+                        ? 0L : vault.beginLazyLoad(0L, candidate);
+            }
+            if (actual == -1L) return true;
+            if (actual == 0L) {
+                SC_SystemMessage.send(pc, "혈맹 창고 처리가 진행 중입니다. 다시 이용해 주세요.");
                 return false;
             }
-            ticket = admitted;
+            if (actual != candidate) {
+                if (!session.HasWarehouseLoad(actual))
+                    SC_SystemMessage.send(pc, "다른 혈맹원이 창고를 불러오는 중입니다. 다시 이용해 주세요.");
+                return false;
+            }
+            ticket = actual;
+            session.DeferWarehouseLoad(ticket, generation, onReady);
         }
         try {
             CacheD.getInstance().submitDbJobOrdered(vault.transferOrderKey(), () -> {
                 boolean installed = false;
                 try {
-                    if (vault.isClanLazyLoadCurrent(clan, ticket)) {
+                    if (vault.isLazyLoadCurrent(0L, ticket) && currentClan(clan, vault)) {
                         final var rows = vault.readLazySnapshot();
-                        installed = vault.installClanLazySnapshot(clan, ticket, rows);
+                        synchronized (vault) {
+                            if (vault.isLazyLoadCurrent(0L, ticket) && currentClan(clan, vault)) {
+                                vault.installLoadedSnapshot(rows);
+                                installed = true;
+                            }
+                        }
                     }
                 } catch (Exception failure) {
                     LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse load failed: " + vault.getName(), failure);
-                } finally { vault.finishLazyLoad(ticket); }
+                } catch (Error fatal) {
+                    session.TakeWarehouseLoad(ticket);
+                    throw fatal;
+                } finally {
+                    // Shared publication is independent of the initiating socket.
+                    // Release the ticket before the DB lane becomes idle, even on failure.
+                    vault.finishLazyLoad(ticket);
+                    try {
+                        getInstance().releaseOfflineClanWarehouse(clan);
+                    } catch (RuntimeException retirementFailure) {
+                        LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse retirement failed: " + vault.getName(),
+                                retirementFailure);
+                    }
+                }
                 final boolean ready = installed;
                 try {
                     CIOThreadCallback.getInstance().completeSession(session, () -> {
-                        if (!currentSession(pc, session, stamp, sessionLease) || pc.getClan() != clan
+                        final Runnable resume = session.TakeWarehouseLoad(ticket);
+                        if (resume == null || !currentSession(pc, session, stamp, lease)
+                                || !currentClan(clan, vault) || pc.getClan() != clan
                                 || !vault.HasPledgeMember(pc)
-                                || !session.IsPendingClanWarehouseLoad(pc, objectId, kind, generation, clan.getClanId())) return;
-                        if (ready && vault.ItemsLoaded()) onReady.run();
+                                || !session.IsPendingClanWarehouseLoad(pc, objectId, kind, clan.getClanId(), generation)) return;
+                        if (ready && vault.ItemsLoaded()) resume.run();
                         else SC_SystemMessage.send(pc, "혈맹 창고를 불러오지 못했습니다. 다시 이용해 주세요.");
                     }, failure -> {
-                        if (failure != null) LOG.log(java.util.logging.Level.FINE, "Pledge warehouse completion cancelled", failure);
+                        if (failure != null) session.TakeWarehouseLoad(ticket);
                     });
                 } catch (RuntimeException failure) {
+                    session.TakeWarehouseLoad(ticket);
                     LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse completion rejected", failure);
+                } catch (Error fatal) {
+                    session.TakeWarehouseLoad(ticket);
+                    throw fatal;
                 }
             });
         } catch (RuntimeException failure) {
             vault.finishLazyLoad(ticket);
+            session.TakeWarehouseLoad(ticket);
             LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse DB request rejected", failure);
-            SC_SystemMessage.send(pc, "혈맹 창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
+            SC_SystemMessage.send(pc, "창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
         } catch (Error fatal) {
             vault.finishLazyLoad(ticket);
+            session.TakeWarehouseLoad(ticket);
             throw fatal;
         }
         return false;
+    }
+
+    private static boolean currentClan(L1Clan clan, ClanWarehouse vault) {
+        return !vault.isRetired() && !clan.IsDismissed()
+                && CWorld.getInstance().getClan(clan.getClanId()) == clan
+                && vault.getName().equals(clan.getClanName());
     }
 
     private static void cancelLazyLoad(CUserSocket session, Warehouse warehouse, long ticket) {
@@ -237,8 +282,14 @@ public class WarehouseManager {
 		return (ClanWarehouse) clist.findWarehouse(name);
 	}
 
-    public ClanWarehouse peekClanWarehouse(String name) {
-        return (ClanWarehouse) clist.peekWarehouse(name);
+    public ClanWarehouse findExistingClanWarehouse(String name) {
+        return (ClanWarehouse) clist.findExistingWarehouse(name);
+    }
+
+    public void releaseOfflineClanWarehouse(L1Clan clan) {
+        if (clan == null || clan.hasAtLeastOnlineMembers(1)) return;
+        final ClanWarehouse vault = findExistingClanWarehouse(clan.getClanName());
+        if (vault != null) clist.unloadOfflineClanWhenIdle(clan, vault);
     }
 	
 	public SupplementaryService getSupplementaryService(String name) {
@@ -260,7 +311,7 @@ public class WarehouseManager {
 	}
 	
 	public ClanWarehouse getClanItems(String name) {
-		return (ClanWarehouse) clist.findWarehouse(name);
+        return (ClanWarehouse) clist.findWarehouse(name);
 	}
 	
 	public SupplementaryService getSupplementaryItems(String name) {

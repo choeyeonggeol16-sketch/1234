@@ -286,7 +286,7 @@ public class L1ClanJoin {
         synchronized (warehouse) {
             final CacheD cache = CacheD.getInstance();
             final int warehouseLane = warehouse.transferOrderKey();
-            if (warehouse.getWarehouseUsingChar() != 0 || !warehouse.CanCheckEmptyForRemoval()
+            if (warehouse.getWarehouseUsingChar() != 0 || warehouse.HasKnownItemsOrPending()
                     || cache.hasPendingOwnerApply(warehouseLane)
                     || !cache.flushDbOwner(warehouseLane, 0L)) {
                 SC_SystemMessage.send(sourceLeader, "혈맹 창고를 비우고 이용을 종료한 후 다시 시도해 주세요.");
@@ -750,7 +750,7 @@ public class L1ClanJoin {
                 final ClanWarehouse vault = WarehouseManager.getInstance().getClanWarehouse(clanName);
                 if (vault == null) throw new IllegalStateException("Pledge vault unavailable");
                 synchronized (vault) {
-                    if (vault.getWarehouseUsingChar() != 0 || !vault.CanCheckEmptyForRemoval())
+                    if (vault.getWarehouseUsingChar() != 0 || vault.HasKnownItemsOrPending())
                         throw new RejectedExecutionException("Pledge vault occupied");
                     final L1Clan.ClanMember[] roster =
                             clan.getClanMemberList().toArray(new L1Clan.ClanMember[0]);

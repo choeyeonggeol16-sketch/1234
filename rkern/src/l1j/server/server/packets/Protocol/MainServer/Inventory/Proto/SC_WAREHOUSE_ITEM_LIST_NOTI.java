@@ -100,15 +100,10 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
         ClanWarehouse whouse = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
-        if (!whouse.ItemsLoaded() && !WarehouseManager.RequestClanLoadItems(pc, whouse,
-                clan, npc_object_id, 5, generation, () -> {
-                    if (pc.getClan() == clan && client.IsPendingClanWarehouseLoad(pc, npc_object_id, 5, generation, clanId))
-                        send_user_pledge_warehouse_items(pc, npc_object_id);
-                })) return;
-        if(whouse.getSize() <= 0){
-            SC_NPCTalkReturn.send(pc, npc_object_id, "noitemret", null);
-            return;
-        }
+        if (!whouse.ItemsLoaded() && !WarehouseManager.RequestClanLoadItems(pc, clan, whouse, npc_object_id, 5, generation, () -> {
+            if (pc.getClan() == clan && client.IsPendingClanWarehouseLoad(pc, npc_object_id, 5, clanId, generation))
+                send_user_pledge_warehouse_items(pc, npc_object_id);
+        })) return;
         final long lease = client.AcquirePledgeWarehouseView(pc, whouse, npc_object_id, clanId, generation);
         if (lease == 0L) {
             pc.sendPackets("다른 혈맹원이 창고를 이용 중이거나 이전 창고 처리가 진행 중입니다. 잠시 후 이용해 주세요.");
@@ -117,6 +112,10 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         boolean opened = false;
         try {
             final List<L1ItemInstance> items = whouse.GetItemsSnapshot();
+            if (items.isEmpty()) {
+                SC_NPCTalkReturn.send(pc, npc_object_id, "noitemret", null);
+                return;
+            }
             final int[] listed = sendWarehouseItemsChunked(client, pc, npc_object_id, items,
                     500, eWarehouseType.TRADE_RETRIEVE_PLEDGE, 5, generation);
             opened = listed != null && pc.getClan() == clan

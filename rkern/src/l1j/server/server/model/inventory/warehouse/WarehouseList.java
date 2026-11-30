@@ -22,10 +22,28 @@ public abstract class WarehouseList {
         }
     }
 
-    Warehouse peekWarehouse(String name) {
+    Warehouse findExistingWarehouse(String name) {
         if (name == null) return null;
         final Warehouse warehouse = warehouses.get(name);
-        return warehouse == null || warehouse.isRetired() ? null : warehouse;
+        return warehouse != null && !warehouse.isRetired() ? warehouse : null;
+    }
+
+    /** Release item objects for inactive pledges without replacing their shared
+     * identity. No cache shell is allocated by logout/cleanup. */
+    void unloadOfflineClanWhenIdle(l1j.server.server.model.L1Clan clan, ClanWarehouse expected) {
+        final String name = clan.getClanName();
+        synchronized (expected) {
+            if (warehouses.get(name) != expected || expected.isRetired()
+                    || l1j.server.server.model.CWorld.getInstance().getClan(clan.getClanId()) != clan
+                    || clan.IsDismissed() || clan.hasAtLeastOnlineMembers(1)
+                    || expected.getWarehouseUsingChar() != 0) return;
+            if (!expected.ItemsLoaded() && !expected.hasPendingLazyLoad()) return;
+            if (CacheD.getInstance().deferWarehouseRetirement(expected.transferOrderKey(), expected,
+                    () -> unloadOfflineClanWhenIdle(clan, expected))) return;
+            if (expected.ItemsLoaded()) expected.unloadClanSnapshot();
+            // Admission may have a ticket before its DB job has been queued.
+            // The shared load's finally retries the offline retirement.
+        }
     }
 
     Warehouse bindWarehouse(String name, long lease) {
@@ -76,10 +94,11 @@ public abstract class WarehouseList {
     void retireEmptyClanWarehouseWhenIdle(String name, ClanWarehouse expected) {
         synchronized (expected) {
             if (warehouses.get(name) != expected || expected.isRetired()
-                    || expected.getWarehouseUsingChar() != 0 || !expected.CanCheckEmptyForRemoval()
+                    || expected.getWarehouseUsingChar() != 0
                     || l1j.server.server.model.CWorld.getInstance().findClan(name) != null) return;
             if (CacheD.getInstance().deferWarehouseRetirement(expected.transferOrderKey(), expected,
                     () -> retireEmptyClanWarehouseWhenIdle(name, expected))) return;
+            if (expected.HasKnownItemsOrPending()) return;
             expected.retireWarehouse();
             warehouses.remove(name, expected);
         }

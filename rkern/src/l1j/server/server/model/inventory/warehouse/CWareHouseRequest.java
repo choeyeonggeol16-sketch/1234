@@ -68,23 +68,33 @@ public final class CWareHouseRequest {
         if (warehouse == null) return;
         final boolean deposit = CWareHouseDeposit.IsDeposit(kind);
         int pendingDeposit = 0;
-        if (clan ? !warehouse.ItemsLoaded() : !warehouse.ItemsLoaded(pc.getWarehouseCacheLease())) {
-            if (clan && (!deposit || !((ClanWarehouse) warehouse).HasPledgeMember(pc))) return;
-            final int clanId = clan ? membership.getClanId() : 0;
-            final int generation = deposit ? client.BeginWarehouseView(pc, objectId, kind, 0, clanId)
+        if (clan && kind == 4 && !warehouse.ItemsLoaded()) {
+            final ClanWarehouse vault = (ClanWarehouse) warehouse;
+            if (!vault.HasPledgeMember(pc)) return;
+            final int clanId = membership.getClanId();
+            final int generation = client.BeginWarehouseView(pc, objectId, kind, 0, clanId);
+            if (generation == 0) return;
+            final byte[] saved = rest == null ? null : rest.clone();
+            if (!WarehouseManager.RequestClanLoadItems(pc, membership, vault, objectId, kind, generation, () -> {
+                if (pc.getClan() == membership
+                        && client.IsPendingClanWarehouseLoad(pc, objectId, kind, clanId, generation))
+                    Request(client, pc, objectId, kind, size, first, saved);
+            })) return;
+            pendingDeposit = generation;
+        }
+        if (!clan && !warehouse.ItemsLoaded(pc.getWarehouseCacheLease())) {
+            // A local deposit selection has no server list. Bind its own
+            // pending view so a zero-count cancel or a new dialogue invalidates it.
+            final int generation = deposit
+                    ? client.BeginWarehouseView(pc, objectId, kind, 0, 0)
                     : client.WarehouseViewGeneration();
             if (generation == 0) return;
             final byte[] saved = rest == null ? null : rest.clone();
-            final Runnable resume = () -> {
-                if (clan ? pc.getClan() == membership
-                        && client.IsPendingClanWarehouseLoad(pc, objectId, kind, generation, clanId)
-                        : (deposit ? client.IsPendingWarehouseView(pc, objectId, kind, generation)
-                            : client.WarehouseViewGeneration() == generation))
+            if (!WarehouseManager.RequestLoadItems(pc, warehouse, generation, () -> {
+                if (deposit ? client.IsPendingWarehouseView(pc, objectId, kind, generation)
+                        : client.WarehouseViewGeneration() == generation)
                     Request(client, pc, objectId, kind, size, first, saved);
-            };
-            if (!(clan ? WarehouseManager.RequestClanLoadItems(pc, (ClanWarehouse) warehouse,
-                    membership, objectId, kind, generation, resume)
-                    : WarehouseManager.RequestLoadItems(pc, warehouse, generation, resume))) return;
+            })) return;
             if (deposit) pendingDeposit = generation;
         }
         if (kind == 5) {
@@ -110,10 +120,29 @@ public final class CWareHouseRequest {
             }
             return;
         }
+        if (clan) {
+            final ClanWarehouse vault = (ClanWarehouse) warehouse;
+            synchronized (client) {
+                synchronized (pc.getInventory()) {
+                    synchronized (vault) {
+                        if (!client.CanUseWarehouse(pc, objectId, kind) || !canMoveItems(pc)
+                                || pc.getClan() != membership || !vault.HasPledgeMember(pc)) return;
+                        if (!vault.ItemsLoaded()) {
+                            SC_SystemMessage.send(pc, "혈맹 창고를 다시 이용해 주세요.");
+                            return;
+                        }
+                        if (pendingDeposit != 0 && !client.IsPendingClanWarehouseLoad(
+                                pc, objectId, kind, membership.getClanId(), pendingDeposit)) return;
+                        client.ConsumePendingWarehouseDeposit();
+                        RequestItems(client, pc, kind, size, first, rest, vault);
+                    }
+                }
+            }
+            return;
+        }
         synchronized (client) {
             // Recheck at admission, not only before loading the warehouse reference.
             if (!client.CanUseWarehouse(pc, objectId, kind) || !canMoveItems(pc)) return;
-            if (clan && (pc.getClan() != membership || !((ClanWarehouse) warehouse).HasPledgeMember(pc))) return;
             if (deposit) {
                 if (pendingDeposit != 0 && !client.IsPendingWarehouseView(pc, objectId, kind, pendingDeposit)) return;
                 client.ConsumePendingWarehouseDeposit();
