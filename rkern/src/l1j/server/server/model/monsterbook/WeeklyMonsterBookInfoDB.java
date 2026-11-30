@@ -5,29 +5,22 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
 
 public class WeeklyMonsterBookInfoDB {
-	private static WeeklyMonsterBookInfoDB _instance;
-	public static WeeklyMonsterBookInfoDB getInstance(){
+	private static volatile WeeklyMonsterBookInfoDB _instance;
+	public static synchronized WeeklyMonsterBookInfoDB getInstance(){
 		if(_instance == null)
 			_instance = new WeeklyMonsterBookInfoDB();
 		return _instance;
 	}
 	
-	public static void reload(){
-		WeeklyMonsterBookInfoDB old = _instance;
-		_instance = new WeeklyMonsterBookInfoDB();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
-	
-	public static void release(){
-		if(_instance != null){
-			_instance.dispose();
-			_instance = null;
-		}
-	}
-	
+    public static synchronized void reload(){
+        _instance = new WeeklyMonsterBookInfoDB();
+    }
+
+    public static synchronized void release(){
+        // A reader may still own the old generation. Do not clear its data.
+        _instance = null;
+    }
+
 	private WeeklyMonsterBookInfo[] _wq_informations;
 	private WeeklyMonsterBookInfoDB(){
 		_wq_informations = loadWqInformations();
@@ -48,12 +41,13 @@ public class WeeklyMonsterBookInfoDB {
 			}
 		} catch (Exception failure) {
 			DatabaseFactory.logOperationFailure(WeeklyMonsterBookInfoDB.class, "loadWqInformations", failure);
+            throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
 		}
 		return wq_informations;
 	}
 	
 	public WeeklyMonsterBookInfo get(int level){
-		return _wq_informations[level];
+		return level >= 0 && level < _wq_informations.length ? _wq_informations[level] : null;
 	}
 	
 	public void dispose(){

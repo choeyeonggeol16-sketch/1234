@@ -10,29 +10,22 @@ import l1j.server.server.model.monsterbook.MonsterBookItemReward;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 public class MonsterBookRewardDB {
-	private static MonsterBookRewardDB _instance;
-	public static MonsterBookRewardDB getInstance(){
+	private static volatile MonsterBookRewardDB _instance;
+	public static synchronized MonsterBookRewardDB getInstance(){
 		if(_instance == null)
 			_instance = new MonsterBookRewardDB();
 		return _instance;
 	}
 	
-	public static void reload(){
-		MonsterBookRewardDB old = _instance;
-		_instance = new MonsterBookRewardDB();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
-	
-	public static void release(){
-		if(_instance != null){
-			_instance.dispose();
-			_instance = null;
-		}
-	}
-	
+    public static synchronized void reload(){
+        _instance = new MonsterBookRewardDB();
+    }
+
+    public static synchronized void release(){
+        // A reader may still own the old generation. Do not clear its data.
+        _instance = null;
+    }
+
 	private HashMap<Integer, ArrayList<MonsterBookReward>> _rewards;
 	private MonsterBookRewardDB(){
 		loadRewards();
@@ -56,6 +49,7 @@ public class MonsterBookRewardDB {
 			}
 		} catch (Exception failure) {
 			DatabaseFactory.logOperationFailure(MonsterBookRewardDB.class, "loadRewards", failure);
+            throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
 		}
 		
 		try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -67,6 +61,7 @@ public class MonsterBookRewardDB {
 			}
 		} catch (Exception failure) {
 			DatabaseFactory.logOperationFailure(MonsterBookRewardDB.class, "loadRewards", failure);
+            throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
 		}
 	}
 	

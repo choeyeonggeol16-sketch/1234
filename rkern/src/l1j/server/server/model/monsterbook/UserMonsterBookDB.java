@@ -89,7 +89,8 @@ public class UserMonsterBookDB {
                 final int characterId = bqs.get_object_id();
                 final byte[] bytes = bqs.save();
                 // Keep snapshot capture and CacheD FIFO admission in the same order.
-                CacheD.getInstance().submitDbJobOrdered(characterId, () -> saveSnapshot(characterId, bytes));
+                // Idempotent snapshot: retain the owner FIFO across SQL failure.
+                CacheD.getInstance().submitDbJobRetryOrdered(characterId, () -> saveSnapshot(characterId, bytes));
                 bqs.MarkSnapshotAdmitted();
                 if (isDisposeBqs) bqs.dispose();
             }

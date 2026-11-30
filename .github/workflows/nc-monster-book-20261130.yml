@@ -3,7 +3,7 @@ on:
   push:
     branches: ['rkern/monster-book-20261130']
 permissions:
-  contents: write
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
       - name: Migrate only MonsterBook sources
         run: |
           if test -d rkern/src/l1j/server/server/model/BookQuest; then
@@ -73,16 +73,8 @@ jobs:
           print("Production sources:", len(sources), flush=True)
           subprocess.run(["javac","-J-Xmx2g","-encoding","UTF-8","-source","21","-target","21","--enable-preview","-cp",cp,"-d",str(classes),"@"+str(args)],check=True,timeout=300)
           print("PASS Java 21 compile",flush=True)
-          regressions = [root / "tests/monster_book/MonsterBookBlobRegression.java", root / "tests/monster_book/MonsterBookOwnershipRegression.java"]
+          regressions = [root / "tests/monster_book/MonsterBookBlobRegression.java", root / "tests/monster_book/MonsterBookOwnershipRegression.java", root / "tests/monster_book/MonsterBookPersistenceRegression.java"]
           subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),*[str(p) for p in regressions]],check=True)
-          for name in ("MonsterBookBlobRegression", "MonsterBookOwnershipRegression"):
+          for name in ("MonsterBookBlobRegression", "MonsterBookOwnershipRegression", "MonsterBookPersistenceRegression"):
               subprocess.run(["java","-ea","--enable-preview","-cp",cp,name],check=True,timeout=120)
           PY
-      - name: Publish only verified migration
-        run: |
-          if git diff --quiet && test -z "$(git ls-files --others --exclude-standard -- rkern/src rkern/tests/monster_book)"; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- rkern/src rkern/tests/monster_book
-          git commit -m "Adopt NC MonsterBook ownership and coalesce criteria notifications"
-          git push origin HEAD:refs/heads/rkern/monster-book-20261130

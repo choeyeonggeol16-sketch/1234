@@ -113,6 +113,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 				decks.add(MonsterBookV2Info.DeckT.newInstance(rs));
 		} catch (Exception failure) {
 			DatabaseFactory.logOperationFailure(WeeklyMonsterBookDeckDB.class, "loadDecks", failure);
+            throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
 		}
 		for (int i = 0, n = decks.size(); i < n; i++) {
 			MonsterBookV2Info.DeckT deck = decks.get(i);

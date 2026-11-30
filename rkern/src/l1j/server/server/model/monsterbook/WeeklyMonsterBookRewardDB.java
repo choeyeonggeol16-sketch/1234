@@ -5,29 +5,22 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 
 public class WeeklyMonsterBookRewardDB {
-	private static WeeklyMonsterBookRewardDB _instance;
-	public static WeeklyMonsterBookRewardDB getInstance(){
+	private static volatile WeeklyMonsterBookRewardDB _instance;
+	public static synchronized WeeklyMonsterBookRewardDB getInstance(){
 		if(_instance == null)
 			_instance = new WeeklyMonsterBookRewardDB();
 		return _instance;
 	}
 	
-	public static void reload(){
-		WeeklyMonsterBookRewardDB old = _instance;
-		_instance = new WeeklyMonsterBookRewardDB();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
-	
-	public static void release(){
-		if(_instance != null){
-			_instance.dispose();
-			_instance = null;
-		}
-	}
-	
+    public static synchronized void reload(){
+        _instance = new WeeklyMonsterBookRewardDB();
+    }
+
+    public static synchronized void release(){
+        // A reader may still own the old generation. Do not clear its data.
+        _instance = null;
+    }
+
 	private MonsterBookV2Info.SystemT _rewards;
 	private WeeklyMonsterBookRewardDB(){
 		_rewards = loadRewardInfo();
@@ -42,6 +35,7 @@ public class WeeklyMonsterBookRewardDB {
 				sysT.add_rewards(MonsterBookV2Info.SystemT.RewardT.newInstance(rs));
 		} catch (Exception failure) {
 			DatabaseFactory.logOperationFailure(WeeklyMonsterBookRewardDB.class, "loadRewardInfo", failure);
+            throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
 		}
 		try (var connection = DatabaseFactory.getInstance().getConnection();
 				var statement = connection.prepareStatement("select * from tb_mbook_wq_reward_items");
@@ -52,6 +46,7 @@ public class WeeklyMonsterBookRewardDB {
 			}
 		} catch (Exception failure) {
 			DatabaseFactory.logOperationFailure(WeeklyMonsterBookRewardDB.class, "loadRewardInfo", failure);
+            throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
 		}
 		sysT.set_min_level(MonsterBookManager.BQS_WQ_MINLEVEL);
 		return sysT;
