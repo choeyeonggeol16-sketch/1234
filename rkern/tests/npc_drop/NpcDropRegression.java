@@ -1,0 +1,241 @@
+import com.zaxxer.hikari.HikariDataSource;
+import java.lang.reflect.*;
+import java.sql.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import l1j.server.Config;
+import l1j.server.DatabaseFactory;
+import l1j.server.TextMapReader;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.*;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.model.network.core.sc.packet.SC_Serchdrop2;
+import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.L1Npc.DropDefinition;
+import l1j.server.server.templates.L1EtcItem;
+import gnu.trove.map.TIntObjectMap;
+
+public final class NpcDropRegression {
+    static final int A=700001,B=700002,UNKNOWN=799999, ID=900001, OTHER=900002, POT=900003, LIGHT=900004;
+    static final int ADENA=L1ItemId.ADENA, HEAL=L1ItemId.POTION_OF_HEALING;
+    static final AtomicInteger queries=new AtomicInteger(), reads=new AtomicInteger(), assertions=new AtomicInteger();
+    record Data(List<Map<String,Object>> normal,List<Map<String,Object>> adena,int fail) {}
+    static volatile Data data;
+    static final Map<String,Object> map=Map.of("mapid",0,"drop_rate",1.0,"startX",100,"endX",110,"startY",100,"endY",110);
+    static final Method PREP=method(L1MonsterInstance.class,"PrepareLiveDropInventory",boolean.class);
+    static final Class<?> JOB=Arrays.stream(L1MonsterInstance.class.getDeclaredClasses()).filter(c->c.getSimpleName().equals("DeathSettlement")).findFirst().orElseThrow();
+    static final Method DEATH=method(L1MonsterInstance.class,"BeforeDropItemOnDying",JOB);
+    static final Method DESC=method(SC_Serchdrop2.class,"loadDescription",int.class);
+    static final class Mob extends L1MonsterInstance {
+        Mob(L1Npc p){super(p);}
+        void morph(L1Npc p){transform(p);}
+    }
+    static Field field(Class<?> c,String n) throws Exception {var f=c.getDeclaredField(n);f.setAccessible(true);return f;}
+    static Method method(Class<?> c,String n,Class<?>...types) {
+        try{var m=c.getDeclaredMethod(n,types);m.setAccessible(true);return m;}catch(Exception e){throw new AssertionError(e);}
+    }
+    static void check(boolean b,String msg){if(!b)throw new AssertionError(msg);assertions.incrementAndGet();}
+    static Map<String,Object> row(int npc,int item,int min,int max,int chance){
+        return Map.of("mobId",npc,"itemId",item,"min",min,"max",max,"chance",chance);
+    }
+    static Data generation(int v,int fail) {
+        return new Data(List.of(row(ID,A,v,v,1000000),row(ID,B,v,v,0),
+            row(POT,HEAL,1,1,1000000),row(LIGHT,40002,1,1,1000000)),
+            List.of(row(ID,ADENA,v,v,1000000),row(OTHER,ADENA,v+10,v+10,1000000)),fail);
+    }
+    static Object zero(Class<?> c) {
+        if(c==boolean.class)return false;if(c==int.class)return 0;if(c==long.class)return 0L;
+        if(c==short.class)return (short)0;if(c==byte.class)return (byte)0;if(c==double.class)return 0d;
+        if(c==float.class)return 0f;if(c==char.class)return (char)0;return null;
+    }
+    @SuppressWarnings("unchecked") static <T>T proxy(Class<T> c,InvocationHandler h) {
+        return (T)Proxy.newProxyInstance(c.getClassLoader(),new Class[]{c},h);
+    }
+    static ResultSet rows(List<Map<String,Object>> rows,boolean failMid) {
+        int[] pos={-1};
+        return proxy(ResultSet.class,(p,m,a)->{
+            String n=m.getName();
+            if(n.equals("next")){
+                if(failMid&&pos[0]==0)throw new SQLException("injected mid-read failure");
+                return ++pos[0]<rows.size();
+            }
+            if(n.equals("getMetaData"))return proxy(ResultSetMetaData.class,(q,x,b)->switch(x.getName()){
+                case "getColumnCount"->1;case "getColumnLabel","getColumnName"->"class_id";default->zero(x.getReturnType());});
+            if(n.startsWith("get")&&a!=null&&a.length>0&&pos[0]>=0&&pos[0]<rows.size()){
+                Object v=rows.get(pos[0]).get(String.valueOf(a[0]));
+                if(v==null)return zero(m.getReturnType());
+                if(v instanceof Number x)return switch(n){case "getInt"->x.intValue();case "getLong"->x.longValue();case "getDouble"->x.doubleValue();case "getByte"->x.byteValue();case "getShort"->x.shortValue();default->v;};
+                return v;
+            }
+            return zero(m.getReturnType());
+        });
+    }
+    static final class FakePool extends HikariDataSource {
+        @Override public Connection getConnection() {
+            Data d=data; // one immutable fixture generation per JDBC connection
+            return proxy(Connection.class,(p,m,a)->{
+                if(!m.getName().equals("prepareStatement"))return zero(m.getReturnType());
+                String sql=(String)a[0];
+                return proxy(PreparedStatement.class,(q,x,b)->{
+                    if(!x.getName().equals("executeQuery"))return zero(x.getReturnType());
+                    reads.incrementAndGet();
+                    if(sql.equals("SELECT * FROM droplist")){
+                        queries.incrementAndGet();
+                        if(d.fail==1)throw new SQLException("injected normal query failure");
+                        return rows(d.normal,d.fail==3);
+                    }
+                    if(sql.equals("SELECT * FROM droplist_adena")){
+                        queries.incrementAndGet();
+                        if(d.fail==2)throw new SQLException("injected adena query failure");
+                        return rows(d.adena,false);
+                    }
+                    if(sql.equals("SELECT * FROM mapids"))return rows(List.of(map),false);
+                    if(sql.equals("SELECT * FROM drop_item"))return rows(List.of(
+                        Map.of("item_id",A,"drop_rate",1.0,"drop_amount",2.0),
+                        Map.of("item_id",ADENA,"drop_rate",1.0,"drop_amount",3.0)),false);
+                    return rows(List.of(),false);
+                });
+            });
+        }
+    }
+    static L1Npc proto(int id) {
+        L1Npc p=new L1Npc();p.set_npcId(id);p.set_name("NPC-"+id);p.set_nameid("NPC-"+id);p.set_hp(100);p.set_level(10);return p;
+    }
+    static void item(int id,int type,boolean stack) {
+        L1EtcItem t=new L1EtcItem();t.setItemId(id);t.setName("ITEM-"+id);t.setNameId("ITEM-"+id);
+        t.setType2(0);t.setType(type);t.setBless(1);t.set_stackable(stack);
+        CObjectDB.LoadItem().getAllTemplates().put(id,t);
+    }
+    static int amount(CInventory inv,int id){return inv.GetItemAmount(id);}
+    static boolean prepare(Mob m,boolean transform)throws Exception{return (Boolean)PREP.invoke(m,transform);}
+    static Object job(Mob m,int epoch)throws Exception{
+        var ctor=JOB.getDeclaredConstructor(L1MonsterInstance.class,L1Character.class,int.class);ctor.setAccessible(true);
+        return ctor.newInstance(m,null,epoch);
+    }
+    static Object dying(Mob m,int epoch)throws Exception{
+        field(L1MonsterInstance.class,"_deathEpoch").setInt(m,epoch);
+        m.setDead(true);m.setDeathProcessing(true);
+        return job(m,epoch);
+    }
+    static boolean death(Mob m,Object j)throws Exception{return (Boolean)DEATH.invoke(m,j);}
+    static void snapshot(DropDefinition d,int v){
+        check(d.GetItemDropCount()==2&&d.GetItemDrop(0).dropMin()==v&&d.GetItemDrop(1).dropMin()==v
+            &&d.GetAdenaDrop().dropMin()==v,"mixed/incomplete definition");
+    }
+    public static void main(String[] args)throws Exception {
+        System.setProperty("l1j.jdbc.trace","false");
+        data=generation(3,0);
+        field(DatabaseFactory.class,"DATABASE_POOL").set(null,new FakePool());
+        Config.CACHE_MAP_FILES=false;Config.STANDBY_SERVER=false;Config.RATE_DROP_ITEMS=1;Config.RATE_DROP_ADENA=1;
+        Arrays.fill((int[][])field(TextMapReader.class,"MAP_INFO").get(null),null);
+        field(NpcSpeedData.class,"m_npc_speed_data").set(null,new HashMap<>());
+        item(A,0,true);item(B,0,true);item(ADENA,0,true);item(HEAL,0,true);item(40002,2,true);
+        L1Npc original=proto(ID), duplicate=proto(ID), clone=original.clone(), other=proto(OTHER);
+        L1Npc potion=proto(POT), light=proto(LIGHT), empty=proto(900099);
+        @SuppressWarnings("unchecked") TIntObjectMap<L1Npc> templates=(TIntObjectMap<L1Npc>)field(CObjectDB.NpcData.class,"_npcs").get(CObjectDB.LoadNPC());
+        for(L1Npc p:List.of(original,other,potion,light,empty))templates.put(p.get_npcId(),p);
+        check(queries.get()==0,"binding must not load SQL");
+        check(original.GetDropData()==duplicate.GetDropData()&&original.GetDropData()==clone.GetDropData(),"shared holder");
+        CObjectDB.LoadNPCDropData();check(queries.get()==2,"two startup queries");
+        DropDefinition old=original.GetDropDefinition();snapshot(old,3);
+        check(old==duplicate.GetDropDefinition()&&old==clone.GetDropDefinition(),"shared immutable snapshot");
+        check(old.GetDisplayItemCount()==2&&old.GetDisplayItemClassId(0)==B&&old.GetDisplayItemClassId(1)==A,"descending display");
+        check(potion.GetDropDefinition().RequiresLiveInventory()&&light.GetDropDefinition().RequiresLiveInventory()&&!old.RequiresLiveInventory(),"live item detection");
+        check(other.GetDropDefinition().GetItemDropCount()==0&&other.GetDropDefinition().GetAdenaDrop().dropMin()==13,"adena only");
+        check(empty.GetDropDefinition()==DropDefinition.EMPTY&&CObjectDB.GetNPCDropDefinition(987654)==DropDefinition.EMPTY,"empty and unknown");
+        String desc=(String)DESC.invoke(null,ID);
+        check(desc.contains("NPC-"+ID)&&desc.indexOf("ITEM-"+B)<desc.indexOf("ITEM-"+A),"real inspection description");
+        int beforeReads=reads.get();
+        for(int i=0;i<10000;i++)check(original.GetDropDefinition()==old,"hot snapshot identity");
+        for(int i=0;i<100;i++)check(desc.equals(DESC.invoke(null,ID)),"stable inspection");
+        check(reads.get()==beforeReads,"no SQL on hot paths");
+        ItemDropStruct[] array={new ItemDropStruct(A,4,4,1000000)};
+        DropDefinition immutable=new DropDefinition(array,null);array[0]=new ItemDropStruct(B,1,1,0);
+        check(immutable.GetItemDrop(0).itemClassId()==A,"defensive array copy");
+        for(int failure=1;failure<=3;failure++){
+            data=generation(9,failure);
+            boolean rejected=false;try{CObjectDB.ReloadNPCDropData();}catch(IllegalStateException e){rejected=true;}
+            check(rejected&&original.GetDropDefinition()==old&&other.GetDropDefinition().GetAdenaDrop().dropMin()==13,"rollback on SQL failure "+failure);
+        }
+        data=generation(5,0);CObjectDB.ReloadNPCDropData();snapshot(original.GetDropDefinition(),5);
+        snapshot(old,3);check(original.GetDropDefinition()==clone.GetDropDefinition(),"old clones follow reload");
+        L1Npc rekey=original.clone();rekey.set_npcId(OTHER);
+        check(rekey.GetDropDefinition()==other.GetDropDefinition()&&original.GetDropDefinition()!=rekey.GetDropDefinition(),"prototype rekey");
+        data=new Data(List.of(),List.of(),0);CObjectDB.ReloadNPCDropData();
+        check(original.GetDropDefinition()==DropDefinition.EMPTY&&other.GetDropDefinition()==DropDefinition.EMPTY,"removed rows clear existing holders");
+        data=generation(7,0);CObjectDB.ReloadNPCDropData();
+        snapshot(original.GetDropDefinition(),7);snapshot(old,3);
+        final var workers=Executors.newFixedThreadPool(5);
+        try{
+            var start=new CountDownLatch(1);
+            var writer=workers.submit(()->{start.await();for(int n=1;n<=150;n++){data=generation(n,0);CObjectDB.ReloadNPCDropData();}return null;});
+            var readers=new ArrayList<Future<?>>();
+            for(int t=0;t<4;t++)readers.add(workers.submit(()->{start.await();for(int n=0;n<50000;n++){
+                DropDefinition s=clone.GetDropDefinition();snapshot(s,s.GetAdenaDrop().dropMin());
+            }return null;}));
+            start.countDown();writer.get(30,TimeUnit.SECONDS);for(var r:readers)r.get(30,TimeUnit.SECONDS);
+            snapshot(original.GetDropDefinition(),150);
+        }finally{workers.shutdownNow();}
+        System.out.println("PASS SQL load, rollback, removal, immutable snapshots, 150 reloads / 200000 concurrent reads, inspection without JDBC");
+
+        data=generation(3,0);CObjectDB.ReloadNPCDropData();
+        CWorld world=CWorld.getInstance();int base=world.objectCount();
+        Mob ordinary=new Mob(original);CInventory inv=ordinary.getInventory();
+        check(prepare(ordinary,false)&&!ordinary.is_storeDroped()&&inv.getItems().isEmpty(),"ordinary drop deferred");
+        Object stale=job(ordinary,99);Object current=dying(ordinary,100);
+        check(!death(ordinary,stale)&&inv.getItems().isEmpty(),"stale death rejected");
+        check(death(ordinary,current)&&ordinary.is_storeDroped()&&amount(inv,A)==6&&amount(inv,B)==0&&amount(inv,ADENA)==9,"death reward exactly once");
+        for(int i=0;i<100;i++)check(death(ordinary,current)&&amount(inv,A)==6&&amount(inv,ADENA)==9,"duplicate death retry");
+        check(world.objectCount()==base+2,"two live reward objects");inv.clearItems();check(world.objectCount()==base,"cleanup");
+        Mob live=new Mob(potion);check(prepare(live,false)&&live.is_storeDroped()&&amount(live.getInventory(),HEAL)==1,"potion generated alive");
+        check(prepare(live,false)&&amount(live.getInventory(),HEAL)==1,"potion no duplicate");
+        check(death(live,dying(live,101))&&amount(live.getInventory(),HEAL)==1,"live item no death reroll");live.getInventory().clearItems();
+        Mob pickup=new Mob(original);pickup.setPickupItem(true);
+        check(prepare(pickup,false)&&pickup.is_storeDroped()&&amount(pickup.getInventory(),A)==6,"pickup path early inventory");
+        check(death(pickup,dying(pickup,102))&&amount(pickup.getInventory(),A)==6&&amount(pickup.getInventory(),ADENA)==9,"pickup death only adena");pickup.getInventory().clearItems();
+        L1Npc digest=original.clone();digest.set_digestitem(5);
+        Mob digestion=new Mob(digest);check(prepare(digestion,false)&&digestion.is_storeDroped()&&amount(digestion.getInventory(),A)==6,"digest path");digestion.getInventory().clearItems();
+        Mob tamed=new Mob(original);prepare(tamed,false);
+        for(int i=0;i<100;i++)tamed.PrepareDropForTransfer();
+        check(tamed.is_storeDroped()&&amount(tamed.getInventory(),A)==6,"taming no repeat");
+        tamed.getInventory().clearItems();
+        Mob resurrected=new Mob(original);resurrected.setResurrect(true);
+        check(death(resurrected,dying(resurrected,103))&&resurrected.getInventory().getItems().isEmpty(),"resurrected corpse no reward");
+        Mob morph=new Mob(potion);prepare(morph,false);morph.morph(original);
+        check(!morph.is_storeDroped()&&morph.getInventory().getItems().isEmpty(),"transform clears old loot");
+        check(death(morph,dying(morph,104))&&amount(morph.getInventory(),A)==6&&amount(morph.getInventory(),ADENA)==9,"transformed reward uses new template");morph.getInventory().clearItems();
+        Mob noinv=new Mob(original);noinv.setInventory(null);
+        check(!prepare(noinv,false)&&!death(noinv,dying(noinv,105)),"null inventory guarded");
+        check(world.objectCount()==base,"no retained objects after lifecycle tests");
+        System.out.println("PASS actual NPC live/deferred death, stale/duplicate jobs, pickup, digest, taming, resurrection, transform and inventory cleanup");
+
+        Mob direct=new Mob(original);CInventory target=direct.getInventory();
+        DropDefinition definition=new DropDefinition(new ItemDropStruct[]{
+            new ItemDropStruct(A,2,2,1000000),new ItemDropStruct(B,1,1,0),
+            new ItemDropStruct(UNKNOWN,1,1,1000000)},new ItemDropStruct(ADENA,2,2,1000000));
+        Config.RATE_DROP_ADENA=2;
+        for(int i=0;i<1000;i++)direct.DropItemToInventory(target,definition);
+        check(amount(target,A)==4000&&amount(target,B)==0&&target.getItems().size()==1&&world.objectCount()==base+1,"1000 merges and no detached objects");
+        direct.DropItemAdenaToInventory(target,definition);check(amount(target,ADENA)==12,"adena multiplier");
+        Config.RATE_DROP_ITEMS=0;direct.DropItemToInventory(target,definition);direct.DropItemAdenaToInventory(target,definition);
+        check(amount(target,A)==4000&&amount(target,ADENA)==12,"zero item rate");
+        Config.RATE_DROP_ITEMS=1;Config.RATE_DROP_ADENA=0;direct.DropItemAdenaToInventory(target,definition);
+        check(amount(target,ADENA)==12,"zero adena rate");
+        Config.STANDBY_SERVER=true;direct.DropItemToInventory(target,definition);
+        check(amount(target,A)==4000,"standby suppression");Config.STANDBY_SERVER=false;Config.RATE_DROP_ADENA=1;
+        target.clearItems();check(world.objectCount()==base,"stack cleanup");
+        var reject=new CInventory(){@Override public synchronized L1ItemInstance CreateOrAddItem(L1ItemInstance item){return null;}};
+        var fail=new CInventory(){@Override public synchronized L1ItemInstance CreateOrAddItem(L1ItemInstance item){throw new IllegalStateException("injected inventory failure");}};
+        DropDefinition one=new DropDefinition(new ItemDropStruct[]{new ItemDropStruct(A,1,1,1000000)},null);
+        direct.DropItemToInventory(reject,one);direct.DropItemToInventory(fail,one);
+        check(world.objectCount()==base&&reject.getItems().isEmpty()&&fail.getItems().isEmpty(),"rejected and failed item registration cleaned");
+        check(queries.get()>0,"loader executed");
+        System.out.println("PASS real chance boundaries, multipliers, 1000 merges, zero rates, standby, rejected/failed insertion; assertions="+assertions.get());
+    }
+}
