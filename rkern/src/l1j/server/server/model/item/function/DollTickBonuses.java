@@ -10,13 +10,13 @@ final class DollTickBonuses {
 
     public static int calcMpTick(L1DollInstance doll) {
         if (doll == null) return 0;
-        final DollRegistry.Profile profile = DollRegistry.byType(doll.getDollType());
+        final DollRegistry.Profile profile = doll.getDollTemplate().getProfile();
         return Math.max(profile == null ? 0 : profile.mpTick(), DollPotentialEffects.mpTick(doll.getDollLevel()));
     }
 
     public static int calcHpTick(L1DollInstance doll) {
         if (doll == null) return 0;
-        final DollRegistry.Profile profile = DollRegistry.byType(doll.getDollType());
+        final DollRegistry.Profile profile = doll.getDollTemplate().getProfile();
         return Math.max(profile == null ? 0 : profile.hpTick(), DollPotentialEffects.hpTick(doll.getDollLevel()));
     }
 }

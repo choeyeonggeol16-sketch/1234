@@ -133,7 +133,9 @@ public final class DollRegistry {
         public int hpTick() { return hpTick; }
         public int mpTick() { return mpTick; }
 
-        private int[] applyDirect(L1PcInstance pc, int sign, int[] snapshot) {
+        CombatProc combatProc() { return proc; }
+
+        int[] applyDirect(L1PcInstance pc, int sign, int[] snapshot) {
             if (sign > 0 && dynamicDirect) snapshot = new int[direct.length];
             for (int i = 0; i < direct.length; i++) {
                 final DisplayEntry entry = direct[i];
@@ -145,27 +147,17 @@ public final class DollRegistry {
         }
     }
     
-    public static final class Def {
-        private final int itemId, npcId, crystalCost, maxLevelExclusive; 
-        private final Profile profile;
-        
-        private Def(int i, int n, int c, int m, Profile p) {
-            itemId = i;
-            npcId = n;
-            crystalCost = c;
-            maxLevelExclusive = m;
-            profile = p;
-        }
-        
-        public int getItemId() { return itemId; } 
-        public int getNpcId() { return npcId; } 
-        public int getDollType() { return profile.getDollType(); }
-        public String getName() { return profile.getName(); } 
-        public int getCrystalCost() { return crystalCost; } 
-        public int getMaxLevelExclusive() { return maxLevelExclusive; } 
-        public Profile getProfile() { return profile; }
+    /** Compatibility type for older callers; CDoll is the sole implementation. */
+    public interface Def {
+        int getItemId();
+        int getNpcId();
+        int getDollType();
+        String getName();
+        int getCrystalCost();
+        int getMaxLevelExclusive();
+        Profile getProfile();
     }
-    
+
     private static final class OD { 
         Value runtime, display; 
     }
@@ -260,11 +252,11 @@ public final class DollRegistry {
                 bt[p.type] = new Profile(p.type, p.name, rv, de, ae, p.mm, p.mt, p.proc, p.hpTick, p.mpTick);
             }
             
-            Map<Integer, Def> bi = new HashMap<>(is.size() * 2);
+            Map<Integer, CDoll> bi = new HashMap<>(is.size() * 2);
             for (ID d : is.values()) {
                 Profile p = bt[d.type];
                 if (p == null) throw new IllegalStateException("no profile type=" + d.type);
-                bi.put(d.item, new Def(d.item, d.npc, d.cost, d.max, p));
+                bi.put(d.item, new CDoll(d.item, d.npc, d.cost, d.max, p));
             }
             return new R(Collections.unmodifiableMap(bi), bt);
         }
@@ -324,16 +316,15 @@ public final class DollRegistry {
     }
     
     private static final class R { 
-        final Map<Integer, Def> bi; 
+        final Map<Integer, CDoll> bi; 
         final Profile[] bt; 
         
-        R(Map<Integer, Def> i, Profile[] t) {
+        R(Map<Integer, CDoll> i, Profile[] t) {
             bi = i;
             bt = t;
         } 
     }
     
-    private static final Map<Integer, Def> BY_ITEM_ID; 
     private static final Profile[] BY_TYPE;
     
     static {
@@ -382,8 +373,8 @@ public final class DollRegistry {
             if (builder.is.isEmpty()) throw new IllegalStateException("Empty doll script " + source);
             return builder.freeze();
         });
-        BY_ITEM_ID = catalog.bi;
         BY_TYPE = catalog.bt;
+        SpriteDB.install(catalog.bi);
     }
 
     public static void initialize() {
@@ -458,8 +449,8 @@ public final class DollRegistry {
 
     private DollRegistry() {}
     
-    public static Def byItemId(int itemId) {
-        return BY_ITEM_ID.get(itemId);
+    public static CDoll byItemId(int itemId) {
+        return SpriteDB.getInfo(itemId);
     }
     
     public static Profile byType(int type) {
@@ -483,6 +474,6 @@ public final class DollRegistry {
     }
 
     public static int size() {
-        return BY_ITEM_ID.size();
+        return SpriteDB.size();
     }
 }

@@ -5,6 +5,8 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.item.doll.DollOption;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.doll.DollRegistry;
+import l1j.server.server.model.item.doll.CDoll;
+import l1j.server.server.model.item.doll.SpriteDB;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 final class DollOptionPresentation {
@@ -13,7 +15,7 @@ final class DollOptionPresentation {
     static void write(ItemPresentOutStream os, int itemId) {
 	    if (os == null) return;
 
-	    final DollRegistry.Def def = DollRegistry.byItemId(itemId);
+	    final CDoll def = SpriteDB.getInfo(itemId);
 	    if (def == null) return;
 
 	    final DollRegistry.Profile p = def.getProfile();

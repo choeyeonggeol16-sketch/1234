@@ -1,14 +1,13 @@
 package l1j.server.server.model.Instance;
 
 import l1j.server.server.shared.GameRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
-import l1j.server.server.model.item.doll.DollRegistry;
+import l1j.server.server.model.item.doll.CDoll;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
@@ -17,14 +16,11 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.model.npc.ai.action.dFollow;
 import l1j.server.server.model.npc.ai.action.dPetDefault;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_DOLL_ON_OFF;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
@@ -146,11 +142,7 @@ public class L1DollInstance extends L1NpcInstance {
 	private static final int TIMER_LIFETIME = 1;
 	private static final int TIMER_LIFETIME_GENERATION = 1;
 
-	private int _dollType;
-	private int appliedPotential;
-	private int[] appliedDollOptions;
-	private int _dollLevel;
-	private int _itemObjId;
+	final DollActivationInfo activation;
 	
     public transient double _expBonusDeltaExp = 0.0;
     public int _dollHpTickDelta = 0;
@@ -192,17 +184,11 @@ public class L1DollInstance extends L1NpcInstance {
 		return noTarget();
 	}
 
-	private final AtomicBoolean _cleanupDone = new AtomicBoolean(false);
-
-	public L1DollInstance(L1Npc template, L1PcInstance master, int itemlevel, int dollType, int itemObjId, int bless) {
+	L1DollInstance(L1Npc template, L1PcInstance master, int itemlevel, CDoll def, int itemObjId, int bless) {
 		super(template);
 		setId(IdFactory.getInstance().nextId());
-		setDollType(dollType);
-		setDollLevel(itemlevel);
-		setItemObjId(itemObjId);
-		
-		_cleanupDone.set(false);
-		
+		activation = new DollActivationInfo(def, itemObjId, itemlevel, DOLL_TIME);
+
 		setDollBless(bless);
 		setMaster(master);
 
@@ -221,14 +207,16 @@ public class L1DollInstance extends L1NpcInstance {
 		setHeading(GameRandom.nextInt(8));
 		
 		setLightSize(template.getLightSize());
+	}
 
+	void activateDoll() {
+		final L1PcInstance master = _master;
 		CWorld.getInstance().storeAndEnterWorld(this);
 		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) onPerceive(pc);
 
 		master.addDoll(this);
-		if (!isAiRunning()) startAI();
 
-		// Apply direct options and lifecycle bonuses once on summon.
+		// Apply direct options and lifecycle bonuses once before starting follow AI.
 		handleDollOption(1);
 		ItemBonusHooks.onDollSpawned(master, this);
 
@@ -236,25 +224,26 @@ public class L1DollInstance extends L1NpcInstance {
 				this,
 				TIMER_LIFETIME,
 				TIMER_LIFETIME_GENERATION,
-				DOLL_TIME);
+				activation.remainingMillis());
+		if (!isAiRunning()) startAI();
 	}
 
 	/**
 	 * 인형의 모든 스탯/잠재력 옵션을 통합 관리 (f가 1이면 추가, -1이면 삭제)
 	 */
-	private void handleDollOption(int f) {
+	void handleDollOption(int f) {
 		L1PcInstance pc = (L1PcInstance) _master;
 		if (pc == null) return;
 
-        if (f > 0) appliedPotential = Config.잠재력활성화 ? getDollLevel() : 0;
-        if (appliedPotential != 0) {
-            final int potential = appliedPotential;
-            if (f < 0) appliedPotential = 0;
+        if (f > 0) activation.appliedPotential = Config.잠재력활성화 ? getDollLevel() : 0;
+        if (activation.appliedPotential != 0) {
+            final int potential = activation.appliedPotential;
+            if (f < 0) activation.appliedPotential = 0;
             DollPotentialEffects.apply(pc, potential, f);
         }
 
 		// 인형 타입별 고유 옵션 - 단일 Registry
-		appliedDollOptions = DollRegistry.applyDirect(pc, getDollType(), f, appliedDollOptions);
+		activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
 
 		updateClientPackets(pc);
 	}
@@ -281,25 +270,22 @@ public class L1DollInstance extends L1NpcInstance {
 	}
 
 	public boolean isDeleted() {
-		return _cleanupDone.get();
+		return activation.isRetired();
 	}
 
 	public void deleteDoll(boolean flag) {
-		if (!_cleanupDone.compareAndSet(false, true)) {
-			return;
-		}
-		L1PcInstance pc = (L1PcInstance) _master;
-		if (pc != null) {
-	        ItemBonusHooks.onDollRemoved(pc, this);		
-			handleDollOption(-1); 
-			pc.removeDoll(this);
-			SC_DOLL_ON_OFF.sendCreate(pc, null, null, 0, false);
-			long ss = SC_SkillSound.pack(getId(), 5936);
-			SC_SkillSound.sendPacked(pc, ss);
-			SC_SkillSound.broadcastFastPacked(pc, ss);
-		}
-		deleteMe();
+		CDollHandler.despawn(this);
 	}
+
+	@Override
+	public void deleteMe() {
+		CDollHandler.despawn(this);
+	}
+
+	void removeWorldProjection() {
+		super.deleteMe();
+	}
+
 	@Override
 	public void onPerceive(L1PcInstance perceivedFrom) {
 		if (perceivedFrom == null) return;
@@ -338,28 +324,20 @@ public class L1DollInstance extends L1NpcInstance {
 		_dollBless = i;
 	}
 
-	public int getDollType() {
-		return _dollType;
+	public CDoll getDollTemplate() {
+		return activation.template;
 	}
 
-	public void setDollType(int i) {
-		_dollType = i;
+	public int getDollType() {
+		return activation.template.getDollType();
 	}
 
 	public int getItemObjId() {
-		return _itemObjId;
-	}
-
-	public void setItemObjId(int i) {
-		_itemObjId = i;
+		return activation.itemObjectId;
 	}
 
 	public int getDollLevel() {
-		return _dollLevel;
-	}
-
-	public void setDollLevel(int i) {
-		_dollLevel = i;
+		return activation.itemLevel;
 	}
 
 	/** 특수 마법인형 인챈트 시스템 **/

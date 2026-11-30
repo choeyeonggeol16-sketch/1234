@@ -32,7 +32,7 @@ public final class MagicDollCombatProcs {
         final L1DollInstance doll = attacker.getCombatProcDoll();
         if (doll == null || doll.isDeleted() || doll.getMaster() != attacker) return damage;
 
-        final CombatProc proc = DollRegistry.combatProc(doll.getDollType());
+        final CombatProc proc = doll.getDollTemplate().getCombatProc();
         final int chance, lo, hi, fx;
         final MagicDollCombatConfig.ExtraDollProc extra;
         switch (proc) {
