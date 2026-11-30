@@ -8,6 +8,20 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rkern_fixture
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: rkern_mbook_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -prkern_fixture --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +51,7 @@ jobs:
           spec = importlib.util.spec_from_file_location("helper", root / "docs/jproring_cio_integration_20261120/run_game_ab.py")
           helper = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(helper)
+          helper.DEPS += ("com/mysql/mysql-connector-j/8.4.0",)
           deps = Path.home() / ".cache/rkern-skill-deps"
           deps.mkdir(parents=True, exist_ok=True)
           for coordinate in helper.DEPS:
@@ -81,6 +96,8 @@ jobs:
           print("PASS Java 21 compile",flush=True)
           regressions = [root / "tests/monster_book/MonsterBookBlobRegression.java", root / "tests/monster_book/MonsterBookOwnershipRegression.java", root / "tests/monster_book/MonsterBookPersistenceRegression.java", root / "tests/monster_book/MonsterBookFailureAudit.java"]
           subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),*[str(p) for p in regressions]],check=True)
-          for name in ("MonsterBookBlobRegression", "MonsterBookOwnershipRegression", "MonsterBookPersistenceRegression", "MonsterBookFailureAudit"):
+          for name in ("MonsterBookBlobRegression", "MonsterBookOwnershipRegression", "MonsterBookPersistenceRegression"):
               subprocess.run(["java","-ea","--enable-preview","-cp",cp,name],check=True,timeout=120)
+          subprocess.run(["java","-ea","--enable-preview","-cp",cp,"MonsterBookFailureAudit",
+              "jdbc:mysql://127.0.0.1:3306/rkern_mbook_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"],check=True,timeout=120)
           PY

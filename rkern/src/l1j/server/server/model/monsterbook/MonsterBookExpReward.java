@@ -3,8 +3,6 @@ package l1j.server.server.model.monsterbook;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
 
 public class MonsterBookExpReward extends MonsterBookReward{
 	public static MonsterBookExpReward newInstance(ResultSet rs) throws SQLException{
@@ -29,10 +27,4 @@ public class MonsterBookExpReward extends MonsterBookReward{
 		return _exp;
 	}
 	
-	@Override
-	public void doReward(L1PcInstance pc) {
-		double exppenalty = ExpTable.getPenaltyRate(pc.getLevel());
-		pc.addExp((int) (_exp * exppenalty));
-	}
-
 }

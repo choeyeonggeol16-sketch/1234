@@ -18,6 +18,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_COMPLETE_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_COMPLETED_ACHIEVEMENT_REWARD_ACK.eResultCode;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ADD_COMPLETED_ACHIEVEMENT_BATCH;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ADD_CRITERIA_PROGRESS_BATCH;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRITERIA_UPDATE_NOTI;
@@ -69,6 +70,10 @@ public class UserMonsterBook {
     private transient TIntHashSet m_DirtyAchievements;
     private transient volatile boolean m_NeedClientUpdate;
     private transient volatile boolean m_NeedCompletionSave;
+    // Only a reward receipt may advance this stage. Other card kills remain
+    // authoritative; their snapshots wait until the receipt's replay.
+    private transient int m_PendingAchievementId;
+    private transient volatile boolean m_NeedWeeklyNotice;
 
     private UserMonsterBook(){}
 
@@ -264,16 +269,24 @@ public class UserMonsterBook {
     /** Existing User timer/critical completion only. Failed admission or
      * backpressure retains dirty state for the next heartbeat. */
     public void MergeMonsterBook(L1PcInstance pc) {
-        if (!m_NeedClientUpdate && !m_NeedCompletionSave) return;
+        final var activeCalendar = MonsterBookManager.BQS_UPDATE_CALENDAR;
+        final boolean weeklyDue = activeCalendar != null
+                && (!has_decks_version() || Math.abs(activeCalendar.getTimeInMillis() - get_decks_version()) > 1000L);
+        if (!m_NeedClientUpdate && !m_NeedCompletionSave && !weeklyDue && !m_NeedWeeklyNotice) return;
         synchronized (this) {
             if (!Owns(pc)) return;
-            if (m_NeedCompletionSave) {
+            if (weeklyDue) RefreshWeeklyDecks(pc, false);
+            if (m_NeedCompletionSave && m_PendingAchievementId == 0) {
                 try {
                     UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
                 } catch (RuntimeException failure) {
                     LOG.log(Level.WARNING, "Monster book snapshot admission failed: " + _object_id, failure);
                     return;
                 }
+            }
+            if (m_NeedWeeklyNotice) {
+                send_decks_noti(pc);
+                m_NeedWeeklyNotice = false;
             }
             if (m_DirtyCriteria != null) {
                 for (var it = m_DirtyCriteria.iterator(); it.hasNext();) {
@@ -295,6 +308,51 @@ public class UserMonsterBook {
         }
     }
 
+    synchronized eResultCode BeginReward(L1PcInstance pc, MonsterBookCard card, int achievementId) {
+        if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS || !Owns(pc)
+                || card == null || m_PendingAchievementId != 0)
+            return eResultCode.REQUEST_REWARD_FAIL;
+        final UserCard progress = get_progress(card.getCriteriaId());
+        if (progress == null) return eResultCode.REQUEST_REWARD_FAIL;
+        final int level = progress.get_current_ahcievement_level();
+        if (level < 0 || level >= 3) return eResultCode.REQUEST_REWARD_FAIL;
+        if (achievementId != card.getAchievementId() + level)
+            return eResultCode.REQUEST_REWARD_FAIL_NOT_COMPLETED;
+        final CompletedAchievement achievement = get_achievement(achievementId);
+        if (achievement == null) return eResultCode.REQUEST_REWARD_FAIL_NOT_COMPLETED;
+        if (achievement.get_get_reward())
+            return eResultCode.REQUEST_REWARD_FAIL_ALREADY_GET_REWARD;
+        // The receipt verifies the durable preimage. Put this snapshot ahead
+        // of its existing CacheD owner FIFO, even if completion was not saved yet.
+        UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
+        m_PendingAchievementId = achievementId;
+        return null;
+    }
+
+    synchronized boolean HasPendingReward() { return m_PendingAchievementId != 0; }
+
+    synchronized void MarkSnapshotRequired() { m_NeedCompletionSave = true; }
+
+    synchronized void CancelReward(int achievementId) {
+        if (m_PendingAchievementId == achievementId) m_PendingAchievementId = 0;
+    }
+
+    synchronized void CompleteReward(L1PcInstance pc, int criteriaId, int achievementId, int level) {
+        if (pc.GetMonsterBook() != this || m_PendingAchievementId != achievementId)
+            throw new IllegalStateException("Monster book receipt owner changed");
+        final UserCard progress = get_progress(criteriaId);
+        final CompletedAchievement achievement = get_achievement(achievementId);
+        if (progress == null || achievement == null || achievement.get_get_reward()
+                || progress.get_current_ahcievement_level() != level)
+            throw new IllegalStateException("Monster book receipt preimage changed");
+        achievement.set_get_reward(true);
+        progress.increase_current_achievement_level();
+        m_PendingAchievementId = 0;
+        // Publish before the owner barrier releases. A later save may include
+        // kills or a weekly rollover that arrived while the receipt was pending.
+        m_NeedCompletionSave = true;
+    }
+
     /** Called only after the existing ordered CacheD snapshot is admitted. */
     public synchronized void MarkSnapshotAdmitted() {
         m_NeedCompletionSave = false;
@@ -302,6 +360,8 @@ public class UserMonsterBook {
 
     /** Remove both indexes together and return the criteria IDs for client updates. */
     public synchronized int[] resetProgress() {
+        if (m_PendingAchievementId != 0)
+            throw new IllegalStateException("Monster book reward is pending");
         final int[] ids = _progresses == null ? new int[0] : sortedKeys(_progresses);
         _progresses = null;
         _achievements = null;
@@ -378,15 +438,35 @@ public class UserMonsterBook {
         return _decks;
     }
     public synchronized UserMonsterBook realloc_decks(L1PcInstance pc){
-        final var calendar = MonsterBookManager.BQS_UPDATE_CALENDAR;
-        if (calendar == null || !has_object_id()) return this;
-        if(!has_decks_version() || Math.abs(calendar.getTimeInMillis() - get_decks_version()) > 1000L){
-            drain_decks(WeeklyMonsterBookDeckDB.getInstance().getDecks(), pc.getLevel());
-            set_decks_version(calendar.getTimeInMillis());
+        final var week = WeeklyMonsterBookDeckDB.GetWeekGeneration();
+        if (week == null || !has_object_id()) return this;
+        if(!has_decks_version() || Math.abs(week.version() - get_decks_version()) > 1000L){
+            drain_decks(week.decks(), pc.getLevel());
+            set_decks_version(week.version());
+            m_NeedCompletionSave = true;
             UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
         }
         return this;
     }
+
+    /** The rollover publisher never holds its definition lock while entering
+     * a user book. Login and timer copy a single committed date/deck pair. */
+    public synchronized boolean RefreshWeeklyDecks(L1PcInstance pc, boolean force) {
+        if (!Owns(pc)) return false;
+        final var week = WeeklyMonsterBookDeckDB.GetWeekGeneration();
+        if (week == null) return false;
+        if (!force && has_decks_version() && Math.abs(week.version() - get_decks_version()) <= 1000L)
+            return false;
+        drain_decks(week.decks(), pc.getLevel());
+        set_decks_version(week.version());
+        m_NeedCompletionSave = true;
+        m_NeedWeeklyNotice = true;
+        UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
+        send_decks_noti(pc);
+        m_NeedWeeklyNotice = false;
+        return true;
+    }
+
     public void drain_decks(ArrayList<MonsterBookV2Info.DeckT> decks, int level){
         ArrayList<MonsterBookV2Info.DeckT> replace_decks = new ArrayList<MonsterBookV2Info.DeckT>(MonsterBookManager.BQS_WQ_HEIGHT);
         for(MonsterBookV2Info.DeckT deck : decks)
@@ -432,6 +512,9 @@ public class UserMonsterBook {
 
     /** 자원 정리 — 서브메시지들의 dispose는 각 클래스 변환 후 재정비 */
     public synchronized void dispose(){
+        if (m_PendingAchievementId != 0)
+            throw new IllegalStateException("Monster book reward is pending");
+        m_NeedWeeklyNotice = false;
         _progresses = null;
         _achievements = null;
         _decks = null;

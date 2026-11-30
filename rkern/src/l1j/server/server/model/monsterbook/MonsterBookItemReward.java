@@ -3,7 +3,6 @@ package l1j.server.server.model.monsterbook;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1PcInstance;
 
 public class MonsterBookItemReward extends MonsterBookReward{
 	public static MonsterBookItemReward newInstance(ResultSet rs) throws SQLException{
@@ -39,8 +38,4 @@ public class MonsterBookItemReward extends MonsterBookReward{
 		_amount = amount;
 	}
 	
-	@Override
-	public void doReward(L1PcInstance pc) {
-		pc.getInventory().CreateOrAddItem(_itemId, _amount);
-	}
 }

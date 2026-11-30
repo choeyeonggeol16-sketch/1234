@@ -86,6 +86,11 @@ public class UserMonsterBookDB {
         try {
             synchronized (bqs) {
                 if (!bqs.has_object_id()) return;
+                if (bqs.HasPendingReward()) {
+                    bqs.MarkSnapshotRequired();
+                    if (isDisposeBqs) throw new IllegalStateException("Monster book reward is pending");
+                    return;
+                }
                 final int characterId = bqs.get_object_id();
                 final byte[] bytes = bqs.save();
                 // Keep snapshot capture and CacheD FIFO admission in the same order.
@@ -97,6 +102,31 @@ public class UserMonsterBookDB {
         } catch (Exception e) {
             throw new IllegalStateException("BQS snapshot/save failed", e);
         }
+    }
+
+    public static void stageOrdinaryReward(L1InventoryTransaction tx, int characterId,
+            int criteriaId, int achievementId, int level) {
+        tx.requireTables("tb_mbook_characterinfo");
+        tx.sql(con -> ApplyOrdinaryReward(con, characterId, criteriaId, achievementId, level));
+    }
+
+    static void ApplyOrdinaryReward(Connection con, int characterId,
+            int criteriaId, int achievementId, int level) throws SQLException {
+        if (characterId <= 0 || criteriaId <= 0 || level < 0 || level >= 3
+                || achievementId != MonsterBookManager.criteriaIdToAchievementId(criteriaId, level + 1))
+            throw new SQLException("Invalid ordinary Monster Book claim");
+        final UserMonsterBook saved = lockSnapshot(con, characterId);
+        if (saved == null || !saved.has_object_id() || saved.get_object_id() != characterId)
+            throw new SQLException("Monster Book claim owner changed: " + characterId);
+        final UserCard progress = saved.get_progress(criteriaId);
+        final var achievement = saved.get_achievement(achievementId);
+        if (progress == null || progress.get_current_ahcievement_level() != level
+                || achievement == null || achievement.get_get_reward())
+            throw new SQLException("Monster Book achievement is not claimable: " + achievementId);
+        achievement.set_get_reward(true);
+        progress.increase_current_achievement_level();
+        if (updateSnapshot(con, characterId, saved.save()) != 1)
+            throw new SQLException("Monster Book claim was not persisted: " + characterId);
     }
 
     public static void stageWeeklyReward(L1InventoryTransaction tx, int characterId, long version, int deckIndex) {
@@ -188,11 +218,18 @@ public class UserMonsterBookDB {
     }
 
     public static void deleteCharactersBps(Collection<L1PcInstance> col){
+        // Do not start the destructive administrative reset during a receipt.
+        for (L1PcInstance pc : col) {
+            final UserMonsterBook book = pc == null ? null : pc.GetMonsterBook();
+            if (book != null && book.HasPendingReward())
+                throw new IllegalStateException("Monster book reward is pending; retry reset after settlement");
+        }
         try (var connection = DatabaseFactory.getInstance().getConnection();
                 var statement = connection.prepareStatement("truncate table tb_mbook_characterinfo")) {
             statement.executeUpdate();
         } catch (Exception failure) {
             DatabaseFactory.logOperationFailure(UserMonsterBookDB.class, "deleteCharactersBps", failure);
+            throw new IllegalStateException("Monster book system reset failed", failure);
         }
         
         for(L1PcInstance pc : col){

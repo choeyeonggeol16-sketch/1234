@@ -2,6 +2,11 @@ package l1j.server.server.model.monsterbook;
 
 import java.sql.Timestamp;
 import java.util.Calendar;
+import java.util.ArrayList;
+import java.sql.SQLException;
+import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.cached.CTransaction;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.CWorldWork;
@@ -58,9 +63,10 @@ public class MonsterBookManager implements Command{
                 var rs = statement.executeQuery()) {
             if(rs.next()){
                 Calendar cal = CGameTime.getRealTimeCalendar();
-                BQS_UPDATE_CALENDAR = (Calendar)cal.clone();
-                BQS_UPDATE_CALENDAR.setTimeInMillis(rs.getTimestamp("update_info").getTime());
-                BQS_UPDATE_CALENDAR.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
+                final Calendar loaded = (Calendar)cal.clone();
+                loaded.setTimeInMillis(rs.getTimestamp("update_info").getTime());
+                loaded.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
+                BQS_UPDATE_CALENDAR = loaded;
                 long diff_hours = (cal.getTimeInMillis() - BQS_UPDATE_CALENDAR.getTimeInMillis()) / 3_600_000L;
                 if(diff_hours > BQS_UPDATE_HOURS)
                     updateBqsUpdateCalendar();
@@ -73,33 +79,63 @@ public class MonsterBookManager implements Command{
         }
     }
     
-    public static void updateBqsUpdateCalendar(){
-        BQS_UPDATE_CALENDAR = CGameTime.getRealTimeCalendar();
-        BQS_UPDATE_CALENDAR.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
-        BQS_UPDATE_CALENDAR.set(Calendar.MINUTE, 0);
-        BQS_UPDATE_CALENDAR.set(Calendar.SECOND, 0);
-        try (var connection = DatabaseFactory.getInstance().getConnection();
-                var pstm = connection.prepareStatement("insert into tb_mbook_wq_startup set id=1, update_info=? on duplicate key update update_info=?")) {
-            Timestamp ts = new Timestamp(BQS_UPDATE_CALENDAR.getTimeInMillis());
-            pstm.setTimestamp(1, ts);
-            pstm.setTimestamp(2, ts);
-            pstm.executeUpdate();
-        } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(MonsterBookManager.class, "updateBqsUpdateCalendar", failure);
+    // Only the existing calendar worker/GM reset produces a generation.
+    // Retain the same candidate across a failed/ambiguous COMMIT: both
+    // writes are idempotent upserts, so a retry cannot randomly reroll it.
+    private static Calendar pendingWeek;
+    private static ArrayList<DeckT> pendingDecks;
+
+    public static synchronized void updateBqsUpdateCalendar(){
+        final boolean enabled = BQS_IS_ONUPDATE_BOOKS;
+        BQS_IS_ONUPDATE_BOOKS = false;
+        try {
+            final WeeklyMonsterBookDeckDB db = WeeklyMonsterBookDeckDB.getInstance();
+            if (pendingWeek == null) {
+                final Calendar candidate = CGameTime.getRealTimeCalendar();
+                candidate.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
+                candidate.set(Calendar.MINUTE, 0);
+                candidate.set(Calendar.SECOND, 0);
+                final ArrayList<DeckT> decks = db.createDecks();
+                pendingDecks = decks;
+                pendingWeek = candidate;
+            }
+            final Calendar next = pendingWeek;
+            final ArrayList<DeckT> decks = pendingDecks;
+            final Timestamp date = new Timestamp(next.getTimeInMillis());
+            try {
+                CTransaction.persistEconomy(GameRandom.receiptId(), 0, 0, new CTransaction.Mutation[] {
+                    con -> CTransaction.requireTransactionalTables(con, "tb_mbook_wq_startup", "tb_mbook_wq_decks"),
+                    con -> {
+                        try (var ps = con.prepareStatement("insert into tb_mbook_wq_startup set id=1, update_info=? on duplicate key update update_info=?")) {
+                            ps.setTimestamp(1, date);
+                            ps.setTimestamp(2, date);
+                            ps.executeUpdate();
+                        }
+                    },
+                    con -> WeeklyMonsterBookDeckDB.StoreDecks(con, decks)
+                });
+            } catch (SQLException failure) {
+                DatabaseFactory.logOperationFailure(MonsterBookManager.class, "updateBqsUpdateCalendar", failure);
+                throw new IllegalStateException("Weekly monster book generation not confirmed", failure);
+            }
+            final Calendar previous = BQS_UPDATE_CALENDAR;
+            WeeklyMonsterBookDeckDB.PublishWeek(next, decks);
+            pendingWeek = null;
+            pendingDecks = null;
+            // Normal rollover refreshes stale users only. A same-date explicit
+            // reset retains the legacy forced-reset behavior.
+            db.notifyUpdated(previous != null && Math.abs(previous.getTimeInMillis() - next.getTimeInMillis()) <= 1000L);
+        } finally {
+            BQS_IS_ONUPDATE_BOOKS = enabled;
         }
-        WeeklyMonsterBookDeckDB.getInstance().updateDecks();
     }
-    
+
     public static void truncateBqsUpdateCalendar(){
-        try (var connection = DatabaseFactory.getInstance().getConnection();
-                var statement = connection.prepareStatement("truncate table tb_mbook_wq_startup")) {
-            statement.executeUpdate();
-        } catch (Exception failure) {
-            DatabaseFactory.logOperationFailure(MonsterBookManager.class, "truncateBqsUpdateCalendar", failure);
-        }
+        // Replace the date and deck rows atomically instead of a separate
+        // autocommitting TRUNCATE followed by two independent writes.
         updateBqsUpdateCalendar();
     }
-    
+
     public static int BQS_WQ_WIDTH;
     public static int BQS_WQ_HEIGHT;
     public static int BQS_WQ_MINLEVEL;
@@ -282,10 +318,10 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                         args.notify("캐릭터의 주간퀘스트 정보를 찾을 수 없습니다.");
                         return;
                     }
-                    bqs
-                            .set_decks_version(0L)
-                            .realloc_decks(pc)
-                            .send_decks_noti(pc);
+                    if (!bqs.RefreshWeeklyDecks(pc, true)) {
+                        args.notify("캐릭터의 주간퀘스트 초기화에 실패했습니다.");
+                        return;
+                    }
                     pc.sendPackets("운영자에 의해 주간퀘스트 정보가 초기화되었습니다.");
                     gm.sendPackets(String.format("%s의 몬스터북 정보를 초기화 하였습니다.", pc.getName()));
                 }, failure -> {
@@ -390,9 +426,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                     MonsterBookRewardDB.reload();
                     WeeklyMonsterBookInfoDB.reload();
                     WeeklyMonsterBookRewardDB.reload();
-                    WeeklyMonsterBookDeckDB.truncate();
                     UserMonsterBookDB.deleteCharactersBps(CWorld.getInstance().getAllPlayers());
-                    WeeklyMonsterBookDeckDB.reload();
                     truncateBqsUpdateCalendar();
                     WeeklyMonsterBookTimer.getInstance().update_listener();
                 }catch(Exception e){

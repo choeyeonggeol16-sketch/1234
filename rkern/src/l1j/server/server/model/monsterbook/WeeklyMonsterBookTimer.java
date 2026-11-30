@@ -56,6 +56,9 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
 			_update_times = MonsterBookManager.BQS_UPDATE_HOURS;
 			break;
 		}
+		if (MonsterBookManager.BQS_UPDATE_CALENDAR == null) {
+            synchronized (this) { _pendingUpdate = true; }
+        }
 		CGameTime.addRealListener(this, _current_listener_type);
 	}
 	
@@ -72,7 +75,9 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
     }
 
     private int elapsedBuckets(Calendar cal, long unit) {
-        long start = MonsterBookManager.BQS_UPDATE_CALENDAR.getTimeInMillis();
+        final Calendar calendar = MonsterBookManager.BQS_UPDATE_CALENDAR;
+        if (calendar == null) return 0;
+        long start = calendar.getTimeInMillis();
         long difference = Math.floorDiv(cal.getTimeInMillis(), unit) - Math.floorDiv(start, unit);
         return (int) Math.clamp(difference, 0, Integer.MAX_VALUE);
     }
@@ -122,15 +127,12 @@ public class WeeklyMonsterBookTimer implements CTimeListener{
 				System.out.println(String.format("[Book System Update...!] %4d-%2d%2d %2d:%2d:%2d",
 						cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH),
 						cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), cal.get(Calendar.SECOND)));
-				MonsterBookManager.BQS_IS_ONUPDATE_BOOKS = false;
 				try {
 					MonsterBookManager.updateBqsUpdateCalendar();
 				} catch (Exception failure) {
 					// Keep the pending event for a subsequent clock retry.
 					synchronized (WeeklyMonsterBookTimer.this) { _pendingUpdate = true; }
 					LOG.log(Level.WARNING, "Book quest update failed", failure);
-				} finally {
-					MonsterBookManager.BQS_IS_ONUPDATE_BOOKS = true;
 				}
 			} finally {
 				synchronized (WeeklyMonsterBookTimer.this) { _updateQueued = false; }
