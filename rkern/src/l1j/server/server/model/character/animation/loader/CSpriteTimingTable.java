@@ -192,7 +192,7 @@ public final class CSpriteTimingTable {
                 }
 
                 for (Integer target : targets) {
-                    final CSpriteTiming sInfo = getFrom(sprInfos, target);
+                    final CSpriteTiming sInfo = sprInfos.get(target);
                     if (sInfo == null) {
                         LOG.warning(String.format("invalid user sprite : %d", target));
                     } else {
@@ -223,7 +223,7 @@ public final class CSpriteTimingTable {
 
             for (Integer a : actions) {
                 for (Integer target : targets) {
-                    final CSpriteTiming sInfo = getFrom(sprInfos, target);
+                    final CSpriteTiming sInfo = sprInfos.get(target);
                     if (sInfo == null) {
                         LOG.warning(String.format("invalid user exception sprite : %d", target));
                     } else {

@@ -168,104 +168,66 @@ public final class CAttackAction extends CNewAction {
         final int y = controller.i2();
 
         nextAttackTimeMs = nowMs + intervalMs;
-
-        if (!isAuto && tId == 0) {
-            doAttack(owner, null, true, x, y);
+        if (!OnHitTime(owner, tId, x, y, isAuto)
+                || !isAuto || tId <= 0 || !CanContinueAttack(owner, tId)) {
             return true;
         }
-
-        final boolean attackExecuted = processAttackNow(owner, tId, x, y, isAuto);
-
-        if (!attackExecuted) {
-            return true;
-        }
-
-        if (!isAuto || tId <= 0) {
-            return true;
-        }
-
-        if (controller.HasPendingAction()) {
-            return true;
-        }
-
-        final L1Object targetObj = CWorld.getInstance().findObject(tId);
-        if (!(targetObj instanceof L1Character)) {
-            return true;
-        }
-
-        final L1Character target = (L1Character) targetObj;
-        if (target.isDead()
-                || owner.getMapId() != target.getMapId()
-                || target.isInvisble()
-                || !owner.getLocation().isInScreen(target.getLocation())) {
-            return true;
-        }
-        
-        if(target instanceof L1PcInstance targetPc) {
-        	// 타겟이 텔레포트중이면
-        	if(targetPc.get_teleport()) {
-        		 return true;
-        	}
-        }
-        
 
         /* 다음 자동공격은 서버 interval이 끝난 뒤 한 번만 깨운다. */
         AddTimer(controller.millisToTicks(intervalMs));
         return false;
     }
 
-    public boolean CheckAttackValidity(L1PcInstance owner, L1Object target) {
-        return owner != null && target != null && !owner.isDead();
+    private boolean CanContinueAttack(L1PcInstance owner, int tId) {
+        if (controller.HasPendingAction()) {
+            return false;
+        }
+        final L1Object targetObj = CWorld.getInstance().findObject(tId);
+        if (!(targetObj instanceof L1Character target)) {
+            return false;
+        }
+
+        if (target.isDead()
+                || owner.getMapId() != target.getMapId()
+                || target.isInvisble()
+                || !owner.getLocation().isInScreen(target.getLocation())) {
+            return false;
+        }
+        return !(target instanceof L1PcInstance targetPc) || !targetPc.get_teleport();
     }
 
-    private boolean processAttackNow(
-            L1PcInstance owner,
-            int tId,
-            int x,
-            int y,
-            boolean isAuto) {
+    private boolean OnHitTime(L1PcInstance owner, int tId, int x, int y, boolean isAuto) {
+        if (!isAuto && tId == 0) {
+            BroadcastEmptyAttack(owner, x, y);
+            return true;
+        }
 
-        if (!validateAttackPreconditions(owner, tId, isAuto)) {
+        if (!CheckAttackValidity(owner, tId, isAuto)) {
             return false;
         }
 
         final L1Object obj = CWorld.getInstance().findObject(tId);
-
         if (obj == null || !obj.instanceOf(L1Type.L1TYPE_CHARACTER)) {
             if (!isAuto) {
-                doAttack(owner, null, true, x, y);
+                BroadcastEmptyAttack(owner, x, y);
             }
             return false;
         }
 
-        if (!validateAttackTargetAndRange(owner, obj, tId, x, y, isAuto)) {
+        if (!CheckAttackable(owner, obj, x, y, isAuto)) {
             return false;
         }
 
-        executeAttackAction(owner, obj, tId, x, y);
+        DoAttack(owner, (L1Character) obj, x, y);
         return true;
     }
 
-    private void doAttack(
-            L1PcInstance owner,
-            L1Character target,
-            boolean once,
-            int x,
-            int y) {
-
-        if (target == null || target.isDead()) {
-            if (once) {
-                owner.setHeading(owner.targetDirection(x, y));
-                SC_AttackStatus.sendAndBroadcast(owner, 0, owner.getCurrentWeapon() + 1, true);
-            }
-            return;
-        }
-
-        owner.getRegenController().OnAttack(System.currentTimeMillis());
-        controller.DoAttack(owner, target);
+    private static void BroadcastEmptyAttack(L1PcInstance owner, int x, int y) {
+        owner.setHeading(owner.targetDirection(x, y));
+        SC_AttackStatus.sendAndBroadcast(owner, 0, owner.getCurrentWeapon() + 1, true);
     }
 
-    private boolean validateAttackPreconditions(
+    private boolean CheckAttackValidity(
             L1PcInstance owner,
             int tId,
             boolean isAuto) {
@@ -346,17 +308,12 @@ public final class CAttackAction extends CNewAction {
         return true;
     }
 
-    private boolean validateAttackTargetAndRange(
+    private boolean CheckAttackable(
             L1PcInstance owner,
             L1Object obj,
-            int tId,
             int x,
             int y,
             boolean isAuto) {
-
-        if (obj == null) {
-            return false;
-        }
 
         if (Config.METICE_CLAN_ATTACK_CUTTER
                 && obj instanceof L1NpcInstance) {
@@ -512,48 +469,21 @@ public final class CAttackAction extends CNewAction {
         return false;
     }
 
-    private void executeAttackAction(
-            L1PcInstance owner,
-            L1Object obj,
-            int tId,
-            int x,
-            int y) {
-
-        if (owner.hasSkillEffect(
-                L1SkillId.ABSOLUTE_BARRIER)) {
-
-            owner.removeSkillEffect(
-                    L1SkillId.ABSOLUTE_BARRIER);
+    private void DoAttack(L1PcInstance owner, L1Character target, int x, int y) {
+        if (owner.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
+            owner.removeSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
         }
 
         owner.delInvis();
-
-        owner.getRegenController()
-                .OnAttack(
-                        System.currentTimeMillis());
-
-        final L1Character target =
-                (L1Character) obj;
+        owner.getRegenController().OnAttack(System.currentTimeMillis());
 
         if (target.isDead()) {
-            owner.setHeading(
-                    owner.targetDirection(
-                            x,
-                            y));
-
-            SC_AttackStatus.sendAndBroadcast(owner, 0, owner.getCurrentWeapon() + 1, true);
+            BroadcastEmptyAttack(owner, x, y);
         } else {
-            controller.DoAttack(
-                    owner,
-                    target);
+            controller.DoAttack(owner, target);
         }
     }
 
-/**
-     * reference design centralized PC -> NPC execution for ordinary target entities.
-     * Target-specific permission checks stay at the entity boundary.
-     * Hit/damage formulas use src22's core rules; action and commit order stays intact.
-     */
     // NPC execution and rare same-PC reentrancy have no PC-owned controller
     // context available. These use a small thread-local fallback. The usual
     // PC owner path never acquires that pool or allocates for each hit.
@@ -565,7 +495,7 @@ public final class CAttackAction extends CNewAction {
         AttackTargetData second;
     }
 
-    private static AttackTargetData borrowAttack(L1Character attacker, L1Character target) {
+    private static AttackTargetData GenerateAttackTargetData(L1Character attacker, L1Character target) {
         if (attacker instanceof L1PcInstance pc) {
             final CCreatureController cc = pc.getCreatureController();
             if (cc != null) {
@@ -593,8 +523,13 @@ public final class CAttackAction extends CNewAction {
         else if (pool.second == null) pool.second = attack;
     }
 
+    private static void OnHitTarget(AttackTargetData attack, boolean broadcastAttack) {
+        if (broadcastAttack) attack.action();
+        attack.commit();
+    }
+
     public static void attackPcNpc(L1PcInstance attacker, L1NpcInstance target, boolean poison) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             if (attack.calcHit()) {
                 attack.calcDamage();
@@ -602,8 +537,7 @@ public final class CAttackAction extends CNewAction {
                     attack.addPcPoisonAttack(attacker, target);
                 }
             }
-            attack.action();
-            attack.commit();
+            OnHitTarget(attack, true);
         } finally {
             releaseAttack(attack);
         }
@@ -611,7 +545,7 @@ public final class CAttackAction extends CNewAction {
 
     /** An NPC which only animates a rejected attack, with no combat roll. */
     public static void swingOnly(L1PcInstance attacker, L1NpcInstance target) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             attack.action();
         } finally {
@@ -621,7 +555,7 @@ public final class CAttackAction extends CNewAction {
 
     /** Non-damageable NPC still performs hit logic before animating. */
     public static void hitAndSwing(L1PcInstance attacker, L1NpcInstance target) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             attack.calcHit();
             attack.action();
@@ -633,7 +567,7 @@ public final class CAttackAction extends CNewAction {
     /** Special elf-only guardian rewards, with the original hit/reward/damage order. */
     public static void attackGuardianBarehanded(L1PcInstance attacker,
                                                 L1GuardianInstance target) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             if (attack.calcHit()) {
                 if (!target.onGuardianBarehandedHit(attacker)) {
@@ -642,8 +576,7 @@ public final class CAttackAction extends CNewAction {
                 attack.calcDamage();
                 if (attack._isHit) attack.addPcPoisonAttack(attacker, target);
             }
-            attack.action();
-            attack.commit();
+            OnHitTarget(attack, true);
         } finally {
             releaseAttack(attack);
         }
@@ -653,7 +586,7 @@ public final class CAttackAction extends CNewAction {
     public static void attackScarecrow(L1PcInstance attacker,
                                        L1ScarecrowInstance target) {
         // Borrow comes first, preserving the original weapon snapshot timing.
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             if (attacker.isInParty() || attacker.isDead()) {
                 attacker.sendPackets("파티중에는 허수아비를 공격할 수 없습니다.");
@@ -674,7 +607,7 @@ public final class CAttackAction extends CNewAction {
     public static void attackNpcPhysicalAoE(L1NpcInstance attacker, L1Character target,
                                             int leverage, int actId, int gfxId,
                                             boolean primaryTarget) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             if (attack.calcHit()) {
                 if (leverage > 0) {
@@ -697,13 +630,10 @@ public final class CAttackAction extends CNewAction {
             if (actId > 0) {
                 attack.setActId(actId);
             }
-            if (primaryTarget) {
-                if (gfxId > 0) {
-                    SC_SkillSound.broadcast(attacker, attacker.getId(), gfxId);
-                }
-                attack.action();
+            if (primaryTarget && gfxId > 0) {
+                SC_SkillSound.broadcast(attacker, attacker.getId(), gfxId);
             }
-            attack.commit();
+            OnHitTarget(attack, primaryTarget);
         } finally {
             releaseAttack(attack);
         }
@@ -711,7 +641,7 @@ public final class CAttackAction extends CNewAction {
 
     /** Safe-zone swing visual; no hit roll, damage or commit. */
     public static void playSafeZoneAttack(L1PcInstance attacker, L1PcInstance target) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             attack.action();
         } finally {
@@ -721,11 +651,10 @@ public final class CAttackAction extends CNewAction {
 
     /** PC attacking another PC; V4 action/commit sequencing stays intact. */
     public static void attackPcTarget(L1PcInstance attacker, L1PcInstance target) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
             if (!attack.calcHit()) {
-                attack.action();
-                attack.commit();
+                OnHitTarget(attack, true);
                 return;
             }
             if (attack._weaponType2 == 17) {
@@ -744,8 +673,7 @@ public final class CAttackAction extends CNewAction {
             attack.calcDamage();
             if (attack._isHit && attack._weaponType2 != 17)
                 attack.addPcPoisonAttack(attacker, target);
-            attack.action();
-            attack.commit();
+            OnHitTarget(attack, true);
         } finally {
             releaseAttack(attack);
         }
@@ -753,17 +681,13 @@ public final class CAttackAction extends CNewAction {
 
     /** NPC attacking a character: preserve original effects and sequence. */
     public static void attackNpcTarget(L1NpcInstance attacker, L1Character target) {
-        final AttackTargetData attack = borrowAttack(attacker, target);
+        final AttackTargetData attack = GenerateAttackTargetData(attacker, target);
         try {
-            if (!attack.calcHit()) {
-                attack.action();
-                attack.commit();
-                return;
+            if (attack.calcHit()) {
+                if (CCreatureDamageReaction.onPhysicalHit(attack, attacker, target)) return;
+                attack.calcDamage();
             }
-            if (CCreatureDamageReaction.onPhysicalHit(attack, attacker, target)) return;
-            attack.calcDamage();
-            attack.action();
-            attack.commit();
+            OnHitTarget(attack, true);
         } finally {
             releaseAttack(attack);
         }
