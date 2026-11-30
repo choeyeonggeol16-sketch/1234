@@ -2,6 +2,7 @@ package l1j.server.server.model.inventory.warehouse;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -111,6 +112,67 @@ public class WarehouseManager {
         return false;
     }
 
+    // Shared cold ticket: no per-member cache lease or waiter queue.
+    public static boolean RequestClanLoadItems(L1PcInstance pc, ClanWarehouse vault,
+            L1Clan clan, int objectId, int kind, int generation, Runnable onReady) {
+        if (pc == null || vault == null || clan == null || onReady == null) return false;
+        final CUserSocket session = pc.getNetConnection();
+        final int stamp = pc.getSessionStamp();
+        final long sessionLease = pc.getWarehouseCacheLease();
+        if (session == null || sessionLease <= 0L) return false;
+        final long ticket;
+        synchronized (session) {
+            if (!currentSession(pc, session, stamp, sessionLease) || pc.getClan() != clan
+                    || !vault.HasPledgeMember(pc)
+                    || !session.IsPendingClanWarehouseLoad(pc, objectId, kind, generation, clan.getClanId()))
+                return false;
+            if (vault.ItemsLoaded()) return true;
+            final long candidate = nextSessionLease();
+            final long admitted = vault.beginClanLazyLoad(clan, candidate);
+            if (admitted == -1L) return true;
+            if (admitted != candidate) {
+                SC_SystemMessage.send(pc, "혈맹 창고를 불러오는 중이거나 이전 처리가 진행 중입니다. 다시 이용해 주세요.");
+                return false;
+            }
+            ticket = admitted;
+        }
+        try {
+            CacheD.getInstance().submitDbJobOrdered(vault.transferOrderKey(), () -> {
+                boolean installed = false;
+                try {
+                    if (vault.isClanLazyLoadCurrent(clan, ticket)) {
+                        final var rows = vault.readLazySnapshot();
+                        installed = vault.installClanLazySnapshot(clan, ticket, rows);
+                    }
+                } catch (Exception failure) {
+                    LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse load failed: " + vault.getName(), failure);
+                } finally { vault.finishLazyLoad(ticket); }
+                final boolean ready = installed;
+                try {
+                    CIOThreadCallback.getInstance().completeSession(session, () -> {
+                        if (!currentSession(pc, session, stamp, sessionLease) || pc.getClan() != clan
+                                || !vault.HasPledgeMember(pc)
+                                || !session.IsPendingClanWarehouseLoad(pc, objectId, kind, generation, clan.getClanId())) return;
+                        if (ready && vault.ItemsLoaded()) onReady.run();
+                        else SC_SystemMessage.send(pc, "혈맹 창고를 불러오지 못했습니다. 다시 이용해 주세요.");
+                    }, failure -> {
+                        if (failure != null) LOG.log(java.util.logging.Level.FINE, "Pledge warehouse completion cancelled", failure);
+                    });
+                } catch (RuntimeException failure) {
+                    LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse completion rejected", failure);
+                }
+            });
+        } catch (RuntimeException failure) {
+            vault.finishLazyLoad(ticket);
+            LOG.log(java.util.logging.Level.WARNING, "Pledge warehouse DB request rejected", failure);
+            SC_SystemMessage.send(pc, "혈맹 창고 처리가 지연되고 있습니다. 다시 이용해 주세요.");
+        } catch (Error fatal) {
+            vault.finishLazyLoad(ticket);
+            throw fatal;
+        }
+        return false;
+    }
+
     private static void cancelLazyLoad(CUserSocket session, Warehouse warehouse, long ticket) {
         warehouse.finishLazyLoad(ticket);
         // Called even under the CIO shard monitor on registration rejection.
@@ -174,6 +236,10 @@ public class WarehouseManager {
 	public ClanWarehouse getClanWarehouse(String name) {
 		return (ClanWarehouse) clist.findWarehouse(name);
 	}
+
+    public ClanWarehouse peekClanWarehouse(String name) {
+        return (ClanWarehouse) clist.peekWarehouse(name);
+    }
 	
 	public SupplementaryService getSupplementaryService(String name) {
 		return (SupplementaryService) supplist.findWarehouse(name);

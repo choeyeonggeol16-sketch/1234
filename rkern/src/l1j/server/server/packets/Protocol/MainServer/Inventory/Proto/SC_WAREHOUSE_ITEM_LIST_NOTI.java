@@ -100,6 +100,11 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
         ClanWarehouse whouse = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
+        if (!whouse.ItemsLoaded() && !WarehouseManager.RequestClanLoadItems(pc, whouse,
+                clan, npc_object_id, 5, generation, () -> {
+                    if (pc.getClan() == clan && client.IsPendingClanWarehouseLoad(pc, npc_object_id, 5, generation, clanId))
+                        send_user_pledge_warehouse_items(pc, npc_object_id);
+                })) return;
         if(whouse.getSize() <= 0){
             SC_NPCTalkReturn.send(pc, npc_object_id, "noitemret", null);
             return;

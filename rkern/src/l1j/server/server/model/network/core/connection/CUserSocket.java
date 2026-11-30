@@ -3007,7 +3007,7 @@ public final class CUserSocket extends CSocket {
 
     // A valid deposit selection supersedes any deferred list or deposit.
     public synchronized void ConsumePendingWarehouseDeposit() {
-        if (warehouseLoad != null || warehouseViewKind == -2 || warehouseViewKind == -8)
+        if (warehouseLoad != null || warehouseViewKind == -2 || warehouseViewKind == -4 || warehouseViewKind == -8)
             ClearWarehouseView();
     }
 
@@ -3092,6 +3092,7 @@ public final class CUserSocket extends CSocket {
         if (!IsWarehouseViewTarget(pc, objectId, kind)) return false;
         return switch (kind) {
             case 2 -> true;
+            case 4 -> expectedClanId > 0 && pc.getClanid() == expectedClanId && pc.getClan() != null;
             case 8 -> pc.getLevel() >= 5 && pc.isElf();
             case 3 -> pc.getLevel() >= 5
                     && (getAccount().getGamePassword() == 0
@@ -3107,17 +3108,26 @@ public final class CUserSocket extends CSocket {
     public synchronized int BeginWarehouseView(L1PcInstance pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId) {
         if (!IsWarehouseActor(pc)) return 0;
-        // A duplicate click on an in-flight personal list must not invalidate
-        // the only admitted lazy load. Pledge leases retain their old path.
-        if (kind != 5 && warehouseViewKind == -kind && warehouseViewObjectId == objectId
+        final boolean pledge = kind == 4 || kind == 5;
+        if (warehouseViewKind == -kind && warehouseViewObjectId == objectId
+                && (!pledge || (pledgeWarehouseView == null && warehouseViewClanId == expectedClanId))
                 && CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId))
             return warehouseViewGeneration;
         ClearWarehouseView();
         if (!CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return 0;
         warehouseViewObjectId = objectId;
         warehouseViewKind = -kind; // pending list or cold deposit; never grants withdrawal access
+        if (pledge) warehouseViewClanId = expectedClanId;
         if (kind == 20) warehouseNpcTarget = 0L;
         return warehouseViewGeneration;
+    }
+
+    public synchronized boolean IsPendingClanWarehouseLoad(L1PcInstance pc, int objectId,
+            int kind, int generation, int clanId) {
+        return (kind == 4 || kind == 5) && generation != 0 && generation == warehouseViewGeneration
+                && warehouseViewKind == -kind && warehouseViewObjectId == objectId
+                && warehouseViewClanId == clanId && pledgeWarehouseView == null
+                && CanOpenWarehouseView(pc, objectId, kind, 0, clanId);
     }
 
     public synchronized boolean IsPendingWarehouseView(L1PcInstance pc, int objectId, int kind, int generation) {

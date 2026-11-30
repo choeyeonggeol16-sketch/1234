@@ -68,19 +68,23 @@ public final class CWareHouseRequest {
         if (warehouse == null) return;
         final boolean deposit = CWareHouseDeposit.IsDeposit(kind);
         int pendingDeposit = 0;
-        if (!clan && !warehouse.ItemsLoaded(pc.getWarehouseCacheLease())) {
-            // A local deposit selection has no server list. Bind its own
-            // pending view so a zero-count cancel or a new dialogue invalidates it.
-            final int generation = deposit
-                    ? client.BeginWarehouseView(pc, objectId, kind, 0, 0)
+        if (clan ? !warehouse.ItemsLoaded() : !warehouse.ItemsLoaded(pc.getWarehouseCacheLease())) {
+            if (clan && (!deposit || !((ClanWarehouse) warehouse).HasPledgeMember(pc))) return;
+            final int clanId = clan ? membership.getClanId() : 0;
+            final int generation = deposit ? client.BeginWarehouseView(pc, objectId, kind, 0, clanId)
                     : client.WarehouseViewGeneration();
             if (generation == 0) return;
             final byte[] saved = rest == null ? null : rest.clone();
-            if (!WarehouseManager.RequestLoadItems(pc, warehouse, generation, () -> {
-                if (deposit ? client.IsPendingWarehouseView(pc, objectId, kind, generation)
-                        : client.WarehouseViewGeneration() == generation)
+            final Runnable resume = () -> {
+                if (clan ? pc.getClan() == membership
+                        && client.IsPendingClanWarehouseLoad(pc, objectId, kind, generation, clanId)
+                        : (deposit ? client.IsPendingWarehouseView(pc, objectId, kind, generation)
+                            : client.WarehouseViewGeneration() == generation))
                     Request(client, pc, objectId, kind, size, first, saved);
-            })) return;
+            };
+            if (!(clan ? WarehouseManager.RequestClanLoadItems(pc, (ClanWarehouse) warehouse,
+                    membership, objectId, kind, generation, resume)
+                    : WarehouseManager.RequestLoadItems(pc, warehouse, generation, resume))) return;
             if (deposit) pendingDeposit = generation;
         }
         if (kind == 5) {

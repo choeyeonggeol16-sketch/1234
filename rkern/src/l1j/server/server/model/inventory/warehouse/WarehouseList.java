@@ -22,6 +22,12 @@ public abstract class WarehouseList {
         }
     }
 
+    Warehouse peekWarehouse(String name) {
+        if (name == null) return null;
+        final Warehouse warehouse = warehouses.get(name);
+        return warehouse == null || warehouse.isRetired() ? null : warehouse;
+    }
+
     Warehouse bindWarehouse(String name, long lease) {
         if (lease <= 0L) throw new IllegalArgumentException("Warehouse session lease");
         for (;;) {
@@ -70,7 +76,7 @@ public abstract class WarehouseList {
     void retireEmptyClanWarehouseWhenIdle(String name, ClanWarehouse expected) {
         synchronized (expected) {
             if (warehouses.get(name) != expected || expected.isRetired()
-                    || expected.getWarehouseUsingChar() != 0 || expected.getSize() != 0
+                    || expected.getWarehouseUsingChar() != 0 || !expected.CanCheckEmptyForRemoval()
                     || l1j.server.server.model.CWorld.getInstance().findClan(name) != null) return;
             if (CacheD.getInstance().deferWarehouseRetirement(expected.transferOrderKey(), expected,
                     () -> retireEmptyClanWarehouseWhenIdle(name, expected))) return;

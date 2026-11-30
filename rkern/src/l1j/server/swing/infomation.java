@@ -15,9 +15,7 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.SQLUtil;
@@ -38,6 +36,7 @@ public class infomation extends javax.swing.JFrame {
 		this.setResizable(false);
 		this.setVisible(true);
         requestPrivateWarehouseView();
+        requestClanWarehouseView();
     }
 
     // The administrator is a read-only observer, not a player warehouse view.
@@ -108,6 +107,59 @@ public class infomation extends javax.swing.JFrame {
             }
             jTabbedPane1.setTitleAt(tab, "창고");
             jTabbedPane1.setToolTipTextAt(tab, null);
+        });
+    }
+
+    private void requestClanWarehouseView() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(this::requestClanWarehouseView);
+            return;
+        }
+        if (!isShowing()) return;
+        final L1Clan clan = pc.getClan();
+        if (clan == null) return;
+        final javax.swing.table.TableModel model = jTable5.getModel();
+        final int tab = jTabbedPane1.indexOfComponent(jLayeredPane2);
+        if (tab < 0) return;
+        final String owner = clan.getClanName();
+        final int limit = model.getRowCount();
+        jTabbedPane1.setTitleAt(tab, "혈맹(조회중)");
+        try {
+            CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey("clan:" + owner), () -> {
+                try (Connection con = DatabaseFactory.getInstance().getConnection();
+                        PreparedStatement query = con.prepareStatement(
+                                "SELECT item_id,item_name,enchantlvl,count FROM clan_warehouse WHERE clan_name=? ORDER BY id LIMIT ?")) {
+                    query.setString(1, owner);
+                    query.setInt(2, limit);
+                    final Object[][] rows = new Object[limit][4];
+                    try (ResultSet result = query.executeQuery()) {
+                        for (int row = 0; row < limit && result.next(); row++) {
+                            final var template = CObjectDB.GetItem(result.getInt(1));
+                            rows[row][0] = template == null ? result.getString(2) : template.getName();
+                            rows[row][1] = result.getInt(3);
+                            rows[row][2] = template != null && template.getBless() == 0;
+                            rows[row][3] = result.getInt(4);
+                        }
+                    }
+                    completeClanWarehouseView(model, rows, null);
+                } catch (Exception failure) {
+                    completeClanWarehouseView(model, null, failure);
+                }
+            });
+        } catch (RuntimeException failure) { completeClanWarehouseView(model, null, failure); }
+    }
+
+    private void completeClanWarehouseView(javax.swing.table.TableModel model, Object[][] rows, Exception failure) {
+        if (failure != null) java.util.logging.Logger.getLogger(infomation.class.getName()).log(
+                java.util.logging.Level.WARNING, "Administrator pledge warehouse inspection failed", failure);
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (!isShowing() || jTable5.getModel() != model) return;
+            final int tab = jTabbedPane1.indexOfComponent(jLayeredPane2);
+            if (tab < 0) return;
+            if (rows == null) { jTabbedPane1.setTitleAt(tab, "혈맹(조회 실패)"); return; }
+            for (int row = 0; row < Math.min(rows.length, model.getRowCount()); row++)
+                for (int col = 0; col < 4; col++) model.setValueAt(rows[row][col], row, col);
+            jTabbedPane1.setTitleAt(tab, "혈맹");
         });
     }
 
@@ -580,20 +632,6 @@ public class infomation extends javax.swing.JFrame {
         jLayeredPane2.add(jLabel11, javax.swing.JLayeredPane.DEFAULT_LAYER);
         
 		Object[][] layta1 = new Object[180][4];
-		if(clan != null){
-		int pp0 = -1;
-		ClanWarehouse clanWarehouse = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
-		for (Object itemObject1 : clanWarehouse.getItems()) {
-			L1ItemInstance itemm = (L1ItemInstance) itemObject1;						
-			layta1[++pp0][0] = itemm.getName();
-			layta1[pp0][1] = itemm.getEnchantLevel();
-			if(itemm.getItem().getBless() == 0){layta1[pp0][2] = true;
-		} else {
-			layta1[pp0][2] = false;
-		}			
-		layta1[pp0][3] = itemm.getCount();
-		}
-		}
         jTable5.setModel(new javax.swing.table.DefaultTableModel(layta1,          
             new String [] {
                 "이름", "인챈", "축복", "갯수"

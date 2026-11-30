@@ -18,6 +18,7 @@ import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1DwarfForPackageInventory;
+import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CInventory;
@@ -64,8 +65,7 @@ public abstract class Warehouse extends L1Object {
 	public Warehouse(String n) {
 		super();
 		name = n;
-        // New pledges start empty; existing pledge warehouses are still bootstrapped.
-        itemsLoaded = this instanceof ClanWarehouse;
+        // All vaults start cold; DB decides whether empty.
 	}
 	
 	public String getName() {
@@ -134,10 +134,45 @@ public abstract class Warehouse extends L1Object {
         return true;
     }
 
+    final synchronized long beginClanLazyLoad(L1Clan clan, long ticket) {
+        if (!liveClanOwner(clan) || ticket <= 0L) return 0L;
+        if (pendingLoad != 0L) return 0L;
+        if (itemsLoaded) return -1L;
+        if (!CacheD.getInstance().isWarehouseOwnerIdle(transferOrderKey())) return 0L;
+        pendingLoad = ticket;
+        return ticket;
+    }
+    private boolean liveClanOwner(L1Clan clan) {
+        return this instanceof ClanWarehouse && !retired && clan != null && !clan.IsDismissed()
+                && name.equals(clan.getClanName())
+                && CWorld.getInstance().getClan(clan.getClanId()) == clan;
+    }
+    final boolean isClanLazyLoadCurrent(L1Clan clan, long ticket) {
+        return ticket > 0L && pendingLoad == ticket && liveClanOwner(clan);
+    }
+    final synchronized boolean installClanLazySnapshot(L1Clan clan, long ticket,
+            List<L1ItemInstance> rows) throws SQLException {
+        if (!isClanLazyLoadCurrent(clan, ticket)) return false;
+        installLoadedSnapshot(rows);
+        return true;
+    }
+    // Not proof of DB emptiness: existing locked SQL must also succeed.
+    public final synchronized boolean CanCheckEmptyForRemoval() {
+        return !retired && pendingLoad == 0L && _items.size() == 0;
+    }
+    final boolean HasPendingLazyLoad() { return pendingLoad != 0L; }
+    public final synchronized void CancelClanLazyLoadAfterRemoval(L1Clan clan) {
+        if (!(this instanceof ClanWarehouse) || clan == null || !name.equals(clan.getClanName())
+                || CWorld.getInstance().getClan(clan.getClanId()) == clan)
+            throw new IllegalStateException("Pledge still live: " + name);
+        pendingLoad = 0L;
+    }
+
     /** Detached SQL; no warehouse/session monitor is held across the SELECT. */
     final List<L1ItemInstance> readLazySnapshot() throws SQLException {
         final int type;
         if (this instanceof PrivateWarehouse) type = PRIVATE_ROWS;
+        else if (this instanceof ClanWarehouse) type = CLAN_ROWS;
         else if (this instanceof ElfWarehouse) type = ELF_ROWS;
         else if (this instanceof SpecialWarehouse) type = SPECIAL_ROWS;
         else if (this instanceof SupplementaryService) type = SUPPLEMENT_ROWS;
@@ -150,6 +185,7 @@ public abstract class Warehouse extends L1Object {
             try (ResultSet rows = query.executeQuery()) {
                 return switch (type) {
                     case PRIVATE_ROWS -> PrivateWarehouse.readDetachedSnapshot(rows);
+                    case CLAN_ROWS -> ClanWarehouse.readDetachedSnapshot(rows);
                     case ELF_ROWS -> ElfWarehouse.readDetachedSnapshot(rows);
                     case SPECIAL_ROWS -> SpecialWarehouse.readDetachedSnapshot(rows);
                     case SUPPLEMENT_ROWS -> SupplementaryService.readDetachedSnapshot(rows);

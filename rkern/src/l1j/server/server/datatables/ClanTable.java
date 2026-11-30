@@ -53,19 +53,11 @@ public class ClanTable {
 		this(true);
 	}
 
-	// A reload candidate must never alter the live world before all SQL reads
-	// (including clan warehouse snapshots) have completed successfully.
-	private ClanTable(boolean publish) {
-		loadClansAndMembers();
-		if (publish) {
-			// Startup owns warehouse initialization. A live reload must not
-			// reinstall DB snapshots into already active CacheD warehouse owners:
-			// a failed later warehouse SELECT would otherwise partially overwrite
-			// old inventories even though the staged clan roster is discarded.
-			loadClanWarehouses();
-			publishClans();
-		}
-	}
+    // Clan rosters load eagerly; vault rows load only on first use.
+    private ClanTable(boolean publish) {
+        loadClansAndMembers();
+        if (publish) publishClans();
+    }
 
 	private void publishClans() {
 		for (L1Clan clan : _clans.valueCollection()) {
@@ -152,17 +144,6 @@ public class ClanTable {
 		} catch (SQLException e) {
 			_log.log(Level.SEVERE, "ClanTable loadClansAndMembers Error", e);
             throw new IllegalStateException("Clan roster bootstrap incomplete", e);
-		}
-	}
-
-	private void loadClanWarehouses() {
-		for (L1Clan clan : _clans.valueCollection()) {
-			if (clan != null) {
-				ClanWarehouse clanWarehouse = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
-				if (clanWarehouse != null) {
-					clanWarehouse.loadItems();
-				}
-			}
 		}
 	}
 
@@ -640,7 +621,7 @@ public class ClanTable {
         final ClanWarehouse vault = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
         if (vault == null) throw new IllegalStateException("Clan warehouse unavailable");
         final int lane = vault.transferOrderKey();
-        if (vault.getWarehouseUsingChar() != 0 || vault.getSize() != 0
+        if (vault.getWarehouseUsingChar() != 0 || !vault.CanCheckEmptyForRemoval()
                 || CacheD.getInstance().hasPendingOwnerApply(lane)
                 || !CacheD.getInstance().flushDbOwner(lane, 0L))
             throw new IllegalStateException("Clan warehouse occupied or has outstanding DB work");
@@ -764,13 +745,16 @@ public class ClanTable {
     }
 
     private void finishClanDeletion(L1Clan clan) {
-        ClanWarehouse clanWarehouse = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
-        if (clanWarehouse != null) {
-            clanWarehouse.clearItems();
-            clanWarehouse.deleteAllItems();
+        final WarehouseManager manager = WarehouseManager.getInstance();
+        final ClanWarehouse vault = manager.getClanWarehouse(clan.getClanName());
+        synchronized (vault) {
+            vault.clearItems();
+            vault.deleteAllItems();
+            CWorld.getInstance().removeClan(clan);
+            _clans.remove(clan.getClanId());
+            vault.CancelClanLazyLoadAfterRemoval(clan);
         }
-        CWorld.getInstance().removeClan(clan);
-        _clans.remove(clan.getClanId());
+        manager.retireDisbandedClanWarehouse(clan.getClanName(), vault);
     }
 
     /** Memory-only retirement for a source pledge already removed in the
@@ -784,7 +768,9 @@ public class ClanTable {
         CWorld.getInstance().removeClan(clan);
         _clans.remove(clan.getClanId());
         try {
-            WarehouseManager.getInstance().delClanWarehouse(clan.getClanName());
+            final WarehouseManager manager = WarehouseManager.getInstance();
+            final ClanWarehouse vault = manager.peekClanWarehouse(clan.getClanName());
+            if (vault != null) manager.retireDisbandedClanWarehouse(clan.getClanName(), vault);
         } catch (IllegalStateException failure) {
             // The SQL receipt is durable; refusing the world removal here would
             // resurrect an already-deleted pledge. Log deferred cache eviction.
@@ -810,7 +796,7 @@ public class ClanTable {
 	public static synchronized void reload() {
 		synchronized (BLESSING_RELOAD) {
 			// Do not erase active clans on a failed or partial database reload.
-			// The staged table never publishes until its roster and warehouses load.
+			// The staged table never publishes until its roster reads succeed.
 			ClanTable candidate = new ClanTable(false);
 			ClanTable oldInstance = _instance;
 			CWorld.getInstance().clearClan();

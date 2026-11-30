@@ -951,12 +951,12 @@ public class L1Clan {
 	}
 
     public void deleteClanRetrieveUser(L1PcInstance pc) {
-        ClanWarehouse clanWarehouse = WarehouseManager.getInstance().getClanWarehouse(getClanName());
+        ClanWarehouse clanWarehouse = WarehouseManager.getInstance().peekClanWarehouse(getClanName());
         if (clanWarehouse != null) clanWarehouse.ReleaseWarehouseUser(pc);
     }
 
 	public void deleteClanRetrieveUser(int targetObjectId){
-		ClanWarehouse clanWarehouse = WarehouseManager.getInstance().getClanWarehouse(getClanName());
+		ClanWarehouse clanWarehouse = WarehouseManager.getInstance().peekClanWarehouse(getClanName());
 		if (clanWarehouse != null) clanWarehouse.releaseWarehouseUser(targetObjectId);
 	}
 	

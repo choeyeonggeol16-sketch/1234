@@ -18,13 +18,10 @@
  */
 package l1j.server.server.model.inventory.warehouse;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -33,7 +30,6 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1Item;
-import l1j.server.server.utils.SQLUtil;
 
 public class ClanWarehouse extends Warehouse {
 	private static final long serialVersionUID = 1L;
@@ -50,18 +46,15 @@ public class ClanWarehouse extends Warehouse {
 		return Config.MAX_CLAN_WAREHOUSE_ITEM;
 	}
 	
-	@Override
-	public synchronized void loadItems() {
+    @Override
+    public synchronized void loadItems() {
         assertWarehouseActive();
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-            assertWarehouseReadsCurrent(CLAN_ROWS);
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM clan_warehouse WHERE clan_name = ?");
-			pstm.setString(1, getName());
-			rs = pstm.executeQuery();
+        if (HasPendingLazyLoad()) throw new IllegalStateException("Pledge warehouse load pending: " + getName());
+        assertWarehouseReadsCurrent(CLAN_ROWS);
+        try { installLoadedSnapshot(readLazySnapshot()); }
+        catch (SQLException failure) { throw new IllegalStateException("Warehouse load failed: " + getName(), failure); }
+    }
+    static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rs) throws SQLException {
 			final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rs);
 			java.util.ArrayList<L1ItemInstance> loaded = new java.util.ArrayList<>();
 			L1ItemInstance item = null;
@@ -96,15 +89,8 @@ public class ClanWarehouse extends Warehouse {
 				item.setEndTime(rs.getTimestamp("end_time"));
                 loaded.add(item);
 			}
-            installLoadedSnapshot(loaded);
-		} catch (SQLException e) {
-            throw new IllegalStateException("Warehouse load failed: " + getName(), e);
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-	}
+        return loaded;
+    }
 
 	@Override
 	public synchronized void insertItem(L1ItemInstance item) {
@@ -139,7 +125,7 @@ public class ClanWarehouse extends Warehouse {
     // All lease transitions share the existing warehouse mutation monitor.
     // No socket or inventory monitor is acquired here.
     public synchronized boolean AcquireWarehouseUser(L1PcInstance pc, CUserSocket session, long lease) {
-        if (isRetired() || pc == null || session == null || lease <= 0L
+        if (!ItemsLoaded() || pc == null || session == null || lease <= 0L
                 || pc.getId() <= 0 || pc.isLogoutStarted() || pc.isDead()
                 || pc.getNetConnection() != session || session.getActiveChar() != pc
                 || !session.isConnected() || !CanWithdraw(pc)
@@ -162,7 +148,7 @@ public class ClanWarehouse extends Warehouse {
     }
 
     public synchronized boolean OwnsWarehouseUser(L1PcInstance pc, CUserSocket session, long lease) {
-        return !isRetired() && lease > 0L && warehouseUserLease == lease
+        return ItemsLoaded() && lease > 0L && warehouseUserLease == lease
                 && warehouseUserSession == session && warehouseUserPc == pc
                 && pc != null && _warehouse == pc.getId() && CanWithdraw(pc);
     }
@@ -222,7 +208,7 @@ public class ClanWarehouse extends Warehouse {
             ClearWarehouseUser();
             return true;
         }
-        if (objid < 0 || CacheD.getInstance().hasPendingOwnerApply(transferOrderKey())) return false;
+        if (objid < 0 || !ItemsLoaded() || CacheD.getInstance().hasPendingOwnerApply(transferOrderKey())) return false;
         if (_warehouse != 0 && _warehouse != objid) return false;
         _warehouse = objid;
         return true;
