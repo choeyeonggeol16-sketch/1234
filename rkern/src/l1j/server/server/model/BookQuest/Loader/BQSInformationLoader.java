@@ -1,14 +1,12 @@
 package l1j.server.server.model.BookQuest.Loader;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 
 import l1j.server.server.model.BookQuest.BQSInformation;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.utils.SQLUtil;
 
@@ -45,28 +43,29 @@ public class BQSInformationLoader {
     }
     
     private void loadInformations(){
-        Selector.exec("select * from tb_mbook_information", new FullSelectorHandler(){
-            @Override
-            public void result(ResultSet rs) throws Exception{
-                int size = SQLUtil.calcRows(rs);
-                _informations = new HashMap<Integer, BQSInformation>(size);
-                _informations_for_npc_id = new HashMap<Integer, ArrayList<BQSInformation>>(size); 
-                _week_informations = new HashMap<Integer, ArrayList<BQSInformation>>(3);
-                while(rs.next()){
-                    BQSInformation information = BQSInformation.newInstance(rs);
-                    _informations.put(information.getCriteriaId(), information);
-                    
-                    ArrayList<BQSInformation> npcInfos = _informations_for_npc_id.get(information.getNpcId());
-                    if(npcInfos == null){
-                        npcInfos = new ArrayList<BQSInformation>(2);
-                        _informations_for_npc_id.put(information.getNpcId(), npcInfos);
-                    }
-                    npcInfos.add(information);
-                    
-                    mappedWeekQuestInformation(information);
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("select * from tb_mbook_information");
+                var rs = statement.executeQuery()) {
+            int size = SQLUtil.calcRows(rs);
+            _informations = new HashMap<Integer, BQSInformation>(size);
+            _informations_for_npc_id = new HashMap<Integer, ArrayList<BQSInformation>>(size);
+            _week_informations = new HashMap<Integer, ArrayList<BQSInformation>>(3);
+            while(rs.next()){
+                BQSInformation information = BQSInformation.newInstance(rs);
+                _informations.put(information.getCriteriaId(), information);
+
+                ArrayList<BQSInformation> npcInfos = _informations_for_npc_id.get(information.getNpcId());
+                if(npcInfos == null){
+                    npcInfos = new ArrayList<BQSInformation>(2);
+                    _informations_for_npc_id.put(information.getNpcId(), npcInfos);
                 }
+                npcInfos.add(information);
+
+                mappedWeekQuestInformation(information);
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(BQSInformationLoader.class, "loadInformations", failure);
+        }
     }
     
     private void mappedWeekQuestInformation(BQSInformation information){

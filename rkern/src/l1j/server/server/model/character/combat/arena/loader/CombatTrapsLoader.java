@@ -1,12 +1,10 @@
 package l1j.server.server.model.character.combat.arena.loader;
 
-import java.sql.ResultSet;
 import java.util.ArrayList;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.trap.AbstractTrap;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class CombatTrapsLoader{
 	private static CombatTrapsLoader _instance;
@@ -39,13 +37,14 @@ public class CombatTrapsLoader{
 	
 	private ArrayList<AbstractTrap> load(){
 		ArrayList<AbstractTrap> traps = new ArrayList<AbstractTrap>(4);
-		Selector.exec("select * from tb_combat_traps", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next())
-					traps.add(AbstractTrap.newInstance(rs));
-			}
-		});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_combat_traps");
+				var rs = statement.executeQuery()) {
+			while(rs.next())
+				traps.add(AbstractTrap.newInstance(rs));
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CombatTrapsLoader.class, "load", failure);
+		}
 		return traps;
 	}
 	

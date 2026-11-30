@@ -4,23 +4,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class CompanionCategoryInfo {
 	private static HashMap<String, CompanionCategoryInfo> m_categories;
 	public static void do_load(){
 		final HashMap<String, CompanionCategoryInfo> categories = new HashMap<String, CompanionCategoryInfo>();
-		Selector.exec("select * from companion_category", new FullSelectorHandler(){
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionCategoryInfo cInfo = CompanionCategoryInfo.newInstance(rs);
-					categories.put(cInfo.get_category_name(), cInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_category");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionCategoryInfo cInfo = CompanionCategoryInfo.newInstance(rs);
+				categories.put(cInfo.get_category_name(), cInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionCategoryInfo.class, "do_load", failure);
+		}
 		
 		m_categories = categories;
 	}

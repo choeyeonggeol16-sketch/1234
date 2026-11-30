@@ -1,19 +1,13 @@
 package l1j.server.server.model.BookQuest.Loader;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.BatchHandler;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
-import l1j.server.server.storage.sql.handler.Handler;
 
 public class BQSWQDecksLoader {
 	private static BQSWQDecksLoader _instance;
@@ -40,10 +34,12 @@ public class BQSWQDecksLoader {
 	}
 	
 	public static void truncate(){
-		Updator.exec("truncate table tb_mbook_wq_decks", new Handler(){
-			public void handle(PreparedStatement pstm) throws Exception{
-			}
-		});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("truncate table tb_mbook_wq_decks")) {
+			statement.executeUpdate();
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BQSWQDecksLoader.class, "truncate", failure);
+		}
 	}
 	
 	private ArrayList<MonsterBookV2Info.DeckT> _decks;
@@ -107,9 +103,8 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 	}
 	
 	public void storeDecks(){
-		Updator.batch("insert into tb_mbook_wq_decks set difficulty=?, col1=?, col2=?, col3=? on duplicate key update col1=?, col2=?, col3=?", new BatchHandler(){
-			@Override
-			public void handle(PreparedStatement pstm, int callNumber) throws Exception{
+		try {
+			DatabaseFactory.executeBatch("insert into tb_mbook_wq_decks set difficulty=?, col1=?, col2=?, col3=? on duplicate key update col1=?, col2=?, col3=?", BQSLoadManager.BQS_WQ_HEIGHT, (pstm, callNumber) -> {
 				int idx = 0;
 				pstm.setInt(++idx, callNumber);
 				MonsterBookV2Info.DeckT deck = _decks.get(callNumber);
@@ -117,19 +112,22 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 					pstm.setInt(++idx, card.get_criteria_id());
 				for(MonsterBookV2Info.DeckT.CardT card : deck.get_cards())
 					pstm.setInt(++idx, card.get_criteria_id());
-			}
-		}, BQSLoadManager.BQS_WQ_HEIGHT);
+			});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BQSWQDecksLoader.class, "storeDecks", failure);
+		}
 	}
 	
 	public ArrayList<MonsterBookV2Info.DeckT> loadDecks(){
 		ArrayList<MonsterBookV2Info.DeckT> decks = createEmptyDecks();
-		Selector.exec("select * from tb_mbook_wq_decks order by difficulty asc", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next())
-					decks.add(MonsterBookV2Info.DeckT.newInstance(rs));
-			}
-		});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_mbook_wq_decks order by difficulty asc");
+				var rs = statement.executeQuery()) {
+			while(rs.next())
+				decks.add(MonsterBookV2Info.DeckT.newInstance(rs));
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BQSWQDecksLoader.class, "loadDecks", failure);
+		}
 		for (int i = 0, n = decks.size(); i < n; i++) {
 			MonsterBookV2Info.DeckT deck = decks.get(i);
 			if (deck != null) deck.alignWireIndices(i);

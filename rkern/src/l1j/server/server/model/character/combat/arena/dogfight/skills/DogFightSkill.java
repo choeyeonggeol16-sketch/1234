@@ -4,23 +4,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class DogFightSkill {
 	private static ArrayList<DogFightSkill> m_skills;
 	public static void do_load(){
 		final ArrayList<DogFightSkill> skills = new ArrayList<DogFightSkill>();
-		Selector.exec("select * from dogfight_skills", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					DogFightSkill o = newInstance(rs);
-					skills.add(o);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from dogfight_skills");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				DogFightSkill o = newInstance(rs);
+				skills.add(o);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DogFightSkill.class, "do_load", failure);
+		}
 		m_skills = skills;
 	}
 	

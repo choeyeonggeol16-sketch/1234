@@ -1,10 +1,9 @@
 package l1j.server.server.datatables;
 
-import java.sql.ResultSet;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class CraftProbability {
 	private static CraftProbability _instance;
@@ -37,13 +36,14 @@ public class CraftProbability {
 	
 	private HashMap<Integer, Integer> load_probabilities(){
 		HashMap<Integer, Integer> probs = new HashMap<Integer, Integer>(256);
-		Selector.exec("select * from craft_probability", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next())
-					probs.put(rs.getInt("craft_id"), rs.getInt("prob_by_million"));
-			}
-		});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from craft_probability");
+				var rs = statement.executeQuery()) {
+			while(rs.next())
+				probs.put(rs.getInt("craft_id"), rs.getInt("prob_by_million"));
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CraftProbability.class, "load_probabilities", failure);
+		}
 		return probs;
 	}
 	

@@ -1,14 +1,12 @@
 package l1j.server.server.auth.captcha.loader;
 
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.auth.captcha.CaptchaData;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class CaptchaDataLoader {
     private static final Logger LOG = Logger.getLogger(CaptchaDataLoader.class.getName());
@@ -17,12 +15,13 @@ public class CaptchaDataLoader {
 
     private CaptchaDataLoader() {
         var rows = new ArrayList<CaptchaData>();
-        Selector.exec("select * from tb_captcha", new FullSelectorHandler() {
-            @Override
-            public void result(ResultSet rs) throws Exception {
-                while (rs.next()) rows.add(CaptchaData.newInstance(rs));
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("select * from tb_captcha");
+                var rs = statement.executeQuery()) {
+            while (rs.next()) rows.add(CaptchaData.newInstance(rs));
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(CaptchaDataLoader.class, "load", failure);
+        }
         challenges = List.copyOf(rows);
         if (challenges.isEmpty()) LOG.warning("No captcha challenges loaded from tb_captcha");
     }

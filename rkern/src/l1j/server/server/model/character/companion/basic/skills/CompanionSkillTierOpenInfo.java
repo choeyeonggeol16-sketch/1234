@@ -4,22 +4,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class CompanionSkillTierOpenInfo {
 	private static HashMap<Integer, CompanionSkillTierOpenInfo> m_tiers_open_info;
 	public static void do_load(){
 		HashMap<Integer, CompanionSkillTierOpenInfo> tiers_open_info = new HashMap<Integer, CompanionSkillTierOpenInfo>();
-		Selector.exec("select * from companion_skills_open", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionSkillTierOpenInfo oInfo = newInstance(rs);
-					tiers_open_info.put(oInfo.get_tier(), oInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_skills_open");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionSkillTierOpenInfo oInfo = newInstance(rs);
+				tiers_open_info.put(oInfo.get_tier(), oInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionSkillTierOpenInfo.class, "do_load", failure);
+		}
 		m_tiers_open_info = tiers_open_info;
 	}
 	

@@ -6,24 +6,24 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Set;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class DogFightGameInfo {
 	private volatile static HashMap<Integer, DogFightGameInfo> m_games_info;
 	public static void do_load(){
 		HashMap<Integer, DogFightGameInfo> games_info = new HashMap<Integer, DogFightGameInfo>();
-		Selector.exec("select * from dogfight_game_info", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					DogFightGameInfo gInfo = newInstance(rs);
-					games_info.put(gInfo.get_game_id(), gInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from dogfight_game_info");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				DogFightGameInfo gInfo = newInstance(rs);
+				games_info.put(gInfo.get_game_id(), gInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DogFightGameInfo.class, "do_load", failure);
+		}
 		m_games_info = games_info;
 	}
 	

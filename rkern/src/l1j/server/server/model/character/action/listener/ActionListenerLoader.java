@@ -1,7 +1,6 @@
 package l1j.server.server.model.character.action.listener;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -16,7 +15,6 @@ import l1j.server.server.model.character.action.listener.npc.CombatActionListene
 import l1j.server.server.model.character.action.listener.npc.DungeonTimeActionListener;
 import l1j.server.server.model.character.action.listener.npc.NpcActionListener;
 import l1j.server.server.model.character.action.listener.npc.TeleporterActionListener;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
@@ -105,133 +103,119 @@ public class ActionListenerLoader {
                 : cycles.stream().anyMatch(CFieldCycle::IsOpen);
     }
 
-    private static void select(Connection con, String query, FullSelectorHandler handler) throws Exception {
-        try (var statement = con.prepareStatement(query); var result = statement.executeQuery()) {
-            handler.result(result);
-        }
-    }
-
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadNpcActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		select(con, "select * from tb_act_listener_npc", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					NpcActionListener listener = NpcActionListener.newInstance(rs);
-					int npc_id = listener.get_npc_id();
+		try (var statement = con.prepareStatement("select * from tb_act_listener_npc");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				NpcActionListener listener = NpcActionListener.newInstance(rs);
+				int npc_id = listener.get_npc_id();
 
-					HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
-					if(listeners == null){
-						listeners = new HashMap<String, ArrayList<ActionListener>>(4);
-						listeners_2d.put(npc_id, listeners);
-					}
-					
-					ArrayList<ActionListener> listener_array = listeners.get(listener.get_action_name());
-					if(listener_array == null){
-						listener_array = new ArrayList<ActionListener>(4);
-						listeners.put(listener.get_action_name(), listener_array);
-					}
-					listener_array.add(listener);
+				HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
+				if(listeners == null){
+					listeners = new HashMap<String, ArrayList<ActionListener>>(4);
+					listeners_2d.put(npc_id, listeners);
 				}
+
+				ArrayList<ActionListener> listener_array = listeners.get(listener.get_action_name());
+				if(listener_array == null){
+					listener_array = new ArrayList<ActionListener>(4);
+					listeners.put(listener.get_action_name(), listener_array);
+				}
+				listener_array.add(listener);
 			}
-		});
+		}
 		return listeners_2d;
 	}
 	
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadTeleporterActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d, int[] towerTeleport) throws Exception {
-		select(con, "select * from tb_act_listener_npc_teleporter", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					int npc_id = rs.getInt("npc_id");
-					String action_name	= rs.getString("action_name");
-					
-					HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
-					if(listeners == null){
-						to_invalid_listener("텔레포터", npc_id, action_name);
-						continue;
-					}
-					
-					ArrayList<ActionListener> listener_array = listeners.get(action_name);
-					if(listener_array == null){
-						to_invalid_listener("텔레포터", npc_id, action_name);
-						continue;
-					}
-					
-					ActionListener a_listener = listener_array.get(0);
-					TeleporterActionListener teleporter = TeleporterActionListener.newInstance(
-							(NpcActionListener) a_listener.deep_copy(), rs);
-					if(a_listener instanceof NpcActionListener){
-						listener_array.set(0, teleporter);
-					}else{
-						listener_array.add(teleporter);
-					}
-					// Only numeric main actions select a floor. Event 'a' rows remain
-					// available to their existing NPC action flow, not GM test routing.
-					final int floor = npc_id - 8500027;
-					if (floor >= 1 && floor <= 11 && action_name.equals(Integer.toString(floor))) {
-						final short[] maps = teleporter.get_teleport_map_id();
-						if (maps != null && maps.length != 0 && maps[0] == 12851 + floor) {
-							final int o = floor << 2;
-							towerTeleport[o] = teleporter.get_teleport_x();
-							towerTeleport[o + 1] = teleporter.get_teleport_y();
-							towerTeleport[o + 2] = maps[0];
-							towerTeleport[o + 3] = Math.max(0, teleporter.get_range());
-						}
+		try (var statement = con.prepareStatement("select * from tb_act_listener_npc_teleporter");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				int npc_id = rs.getInt("npc_id");
+				String action_name	= rs.getString("action_name");
+
+				HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
+				if(listeners == null){
+					to_invalid_listener("텔레포터", npc_id, action_name);
+					continue;
+				}
+
+				ArrayList<ActionListener> listener_array = listeners.get(action_name);
+				if(listener_array == null){
+					to_invalid_listener("텔레포터", npc_id, action_name);
+					continue;
+				}
+
+				ActionListener a_listener = listener_array.get(0);
+				TeleporterActionListener teleporter = TeleporterActionListener.newInstance(
+						(NpcActionListener) a_listener.deep_copy(), rs);
+				if(a_listener instanceof NpcActionListener){
+					listener_array.set(0, teleporter);
+				}else{
+					listener_array.add(teleporter);
+				}
+				// Only numeric main actions select a floor. Event 'a' rows remain
+				// available to their existing NPC action flow, not GM test routing.
+				final int floor = npc_id - 8500027;
+				if (floor >= 1 && floor <= 11 && action_name.equals(Integer.toString(floor))) {
+					final short[] maps = teleporter.get_teleport_map_id();
+					if (maps != null && maps.length != 0 && maps[0] == 12851 + floor) {
+						final int o = floor << 2;
+						towerTeleport[o] = teleporter.get_teleport_x();
+						towerTeleport[o + 1] = teleporter.get_teleport_y();
+						towerTeleport[o + 2] = maps[0];
+						towerTeleport[o + 3] = Math.max(0, teleporter.get_range());
 					}
 				}
 			}
-		});
+		}
 		return listeners_2d;
 	}
 	
     private void loadTimeTeleporterActionListener(Connection con,
             Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             CFieldCycleSystem.Definitions definitions) throws Exception {
-        select(con, "SELECT * FROM tb_act_listener_npc_time_teleporter ORDER BY npc_id, action_name, opened_hour, opened_minute, opened_second",
-                new FullSelectorHandler() {
-            @Override
-            public void result(ResultSet rs) throws Exception {
-                while (rs.next()) {
-                    final int npcId = rs.getInt("npc_id");
-                    final String action = rs.getString("action_name");
-                    final ActionListener listener = first(actions, npcId, action);
-                    if (listener instanceof TeleporterActionListener teleporter)
-                        definitions.add(teleporter, TimePeriodInfo.Load(rs));
-                    else to_invalid_listener("타임 텔레포터", npcId, action);
-                }
+        try (var statement = con.prepareStatement("SELECT * FROM tb_act_listener_npc_time_teleporter ORDER BY npc_id, action_name, opened_hour, opened_minute, opened_second");
+                var rs = statement.executeQuery()) {
+            while (rs.next()) {
+                final int npcId = rs.getInt("npc_id");
+                final String action = rs.getString("action_name");
+                final ActionListener listener = first(actions, npcId, action);
+                if (listener instanceof TeleporterActionListener teleporter)
+                    definitions.add(teleporter, TimePeriodInfo.Load(rs));
+                else to_invalid_listener("타임 텔레포터", npcId, action);
             }
-        });
+        }
     }
 
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadCombatActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		select(con, "select * from tb_act_listener_npc_combat", new FullSelectorHandler(){
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					int npc_id = rs.getInt("npc_id");
-					String action_name	= rs.getString("action_name");
-					
-					HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
-					if(listeners == null){
-						to_invalid_listener("배틀필드", npc_id, action_name);
-						continue;
-					}
-					
-					ArrayList<ActionListener> listener_array = listeners.get(action_name);
-					if(listener_array == null){
-						to_invalid_listener("배틀필드", npc_id, action_name);
-						continue;
-					}
-					
-					ActionListener a_listener = listener_array.get(0);
-					if (a_listener instanceof NpcActionListener
-                            && !(a_listener instanceof TeleporterActionListener timed && timed.hasFieldCycle())) {
-						listener_array.set(0, CombatActionListener.newInstance((NpcActionListener)a_listener.deep_copy(), rs));
-					}else{
-						listener_array.add(CombatActionListener.newInstance((NpcActionListener)a_listener.deep_copy(), rs));
-					}
-				}
-			}
-		});
+		try (var statement = con.prepareStatement("select * from tb_act_listener_npc_combat");
+				var rs = statement.executeQuery()) {
+							while(rs.next()){
+								int npc_id = rs.getInt("npc_id");
+								String action_name	= rs.getString("action_name");
+
+								HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
+								if(listeners == null){
+									to_invalid_listener("배틀필드", npc_id, action_name);
+									continue;
+								}
+
+								ArrayList<ActionListener> listener_array = listeners.get(action_name);
+								if(listener_array == null){
+									to_invalid_listener("배틀필드", npc_id, action_name);
+									continue;
+								}
+
+								ActionListener a_listener = listener_array.get(0);
+								if (a_listener instanceof NpcActionListener
+			                            && !(a_listener instanceof TeleporterActionListener timed && timed.hasFieldCycle())) {
+									listener_array.set(0, CombatActionListener.newInstance((NpcActionListener)a_listener.deep_copy(), rs));
+								}else{
+									listener_array.add(CombatActionListener.newInstance((NpcActionListener)a_listener.deep_copy(), rs));
+								}
+							}
+		}
 		return listeners_2d;
 	}
 	
@@ -239,23 +223,20 @@ public class ActionListenerLoader {
             Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             Map<CombatEGameType, List<TimePeriodInfo>> periods,
             Map<CombatEGameType, List<CombatActionListener>> entrances) throws Exception {
-        select(con, "SELECT * FROM tb_act_listener_npc_time_combat ORDER BY npc_id, action_name, opened_hour, opened_minute, opened_second",
-                new FullSelectorHandler() {
-            @Override
-            public void result(ResultSet rs) throws Exception {
-                while (rs.next()) {
-                    final int npcId = rs.getInt("npc_id");
-                    final String action = rs.getString("action_name");
-                    final ActionListener listener = first(actions, npcId, action);
-                    if (listener instanceof CombatActionListener combat) {
-                        final var type = combat.get_g_type();
-                        periods.computeIfAbsent(type, ignored -> new ArrayList<>()).add(TimePeriodInfo.Load(rs));
-                        var routes = entrances.computeIfAbsent(type, ignored -> new ArrayList<>());
-                        if (!routes.contains(combat)) routes.add(combat);
-                    } else to_invalid_listener("타임 배틀필드", npcId, action);
-                }
+        try (var statement = con.prepareStatement("SELECT * FROM tb_act_listener_npc_time_combat ORDER BY npc_id, action_name, opened_hour, opened_minute, opened_second");
+                var rs = statement.executeQuery()) {
+            while (rs.next()) {
+                final int npcId = rs.getInt("npc_id");
+                final String action = rs.getString("action_name");
+                final ActionListener listener = first(actions, npcId, action);
+                if (listener instanceof CombatActionListener combat) {
+                    final var type = combat.get_g_type();
+                    periods.computeIfAbsent(type, ignored -> new ArrayList<>()).add(TimePeriodInfo.Load(rs));
+                    var routes = entrances.computeIfAbsent(type, ignored -> new ArrayList<>());
+                    if (!routes.contains(combat)) routes.add(combat);
+                } else to_invalid_listener("타임 배틀필드", npcId, action);
             }
-        });
+        }
     }
 
     private static ActionListener first(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
@@ -267,44 +248,42 @@ public class ActionListenerLoader {
     }
 
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadDungeonTimeActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		select(con, "select * from tb_act_listener_npc_dungeon_telepeorter", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					int npc_id = rs.getInt("npc_id");
-					String action_name	= rs.getString("action_name");
-					
-					HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
-					if(listeners == null){
-						to_invalid_listener("던전타이머 텔레포터", npc_id, action_name);
-						continue;
-					}
-					
-					ArrayList<ActionListener> listener_array = listeners.get(action_name);
-					if(listener_array == null){
-						to_invalid_listener("던전타이머 텔레포터", npc_id, action_name);
-						continue;
-					}
-					
-					ActionListener a_listener = listener_array.get(0);
+		try (var statement = con.prepareStatement("select * from tb_act_listener_npc_dungeon_telepeorter");
+				var rs = statement.executeQuery()) {
+							while(rs.next()){
+								int npc_id = rs.getInt("npc_id");
+								String action_name	= rs.getString("action_name");
 
-					if (!(a_listener instanceof NpcActionListener)
-                            || a_listener instanceof TeleporterActionListener timed && timed.hasFieldCycle()
-                            || a_listener instanceof CombatActionListener timedCombat && timedCombat.hasEventMatch()) {
-					//    System.out.println(String.format("[에러] 던전타이머 리스너 타입 불일치. NPC ID: %d, 클래스: %s", npc_id, a_listener.getClass().getName()));
-					    continue; 
-					}
+								HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
+								if(listeners == null){
+									to_invalid_listener("던전타이머 텔레포터", npc_id, action_name);
+									continue;
+								}
 
-					NpcActionListener npcListener = (NpcActionListener) a_listener;
+								ArrayList<ActionListener> listener_array = listeners.get(action_name);
+								if(listener_array == null){
+									to_invalid_listener("던전타이머 텔레포터", npc_id, action_name);
+									continue;
+								}
 
-					if(a_listener instanceof TeleporterActionListener){
-					    listener_array.set(0, DungeonTimeActionListener.newInstance(npcListener, rs));
-					} else {
-					    listener_array.add(DungeonTimeActionListener.newInstance(npcListener, rs));
-					}
-				}
-			}
-		});
+								ActionListener a_listener = listener_array.get(0);
+
+								if (!(a_listener instanceof NpcActionListener)
+			                            || a_listener instanceof TeleporterActionListener timed && timed.hasFieldCycle()
+			                            || a_listener instanceof CombatActionListener timedCombat && timedCombat.hasEventMatch()) {
+								//    System.out.println(String.format("[에러] 던전타이머 리스너 타입 불일치. NPC ID: %d, 클래스: %s", npc_id, a_listener.getClass().getName()));
+								    continue;
+								}
+
+								NpcActionListener npcListener = (NpcActionListener) a_listener;
+
+								if(a_listener instanceof TeleporterActionListener){
+								    listener_array.set(0, DungeonTimeActionListener.newInstance(npcListener, rs));
+								} else {
+								    listener_array.add(DungeonTimeActionListener.newInstance(npcListener, rs));
+								}
+							}
+		}
 		return listeners_2d;
 	}
 		

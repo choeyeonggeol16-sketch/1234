@@ -1,7 +1,7 @@
 package l1j.server.server.model.world.event.bugrace;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.ResultSet;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
@@ -35,8 +35,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.PropertyReader;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.templates.L1RaceTicket;
 import l1j.server.server.templates.L1Racer;
@@ -263,13 +261,14 @@ public final class CBugRace extends CEvent {
         super("bug-race", Type.ET_MATCH, true);
 		load_config();
 		_round = 0;
-		Selector.exec("select max(round) as r_nd from bug_history", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				if(rs.next())
-					_round = rs.getInt("r_nd");
-			}
-		});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select max(round) as r_nd from bug_history");
+				var rs = statement.executeQuery()) {
+			if(rs.next())
+				_round = rs.getInt("r_nd");
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CBugRace.class, "load", failure);
+		}
 	}
 
 	public static class BugTicketInfo{

@@ -19,10 +19,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
-import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 
 public class Account {
 	/** 계정오브젝트아이디 **/
@@ -1003,35 +1000,22 @@ public class Account {
 	public void setAccountId(int i) { _id = i; }
 	
 	public static Integer[] loadAccountAddress(String accountName) {
-		ObjectWrapper<Integer[]> wrapper = new ObjectWrapper<Integer[]>();
-		Selector.exec("select ip from accounts where login=?", new SelectorHandler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setString(1, accountName);
-			}
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				if(rs.next()){
-					try {					
-						String addressValues = rs.getString("ip");
-						StringTokenizer st = new StringTokenizer(addressValues, ".");
-
-						String ip1 = st.nextToken();
-						String ip2 = st.nextToken();
-						String ip3 = st.nextToken();
-						Integer[] itg = new Integer[]{
-								Integer.parseInt(ip1),	
-								Integer.parseInt(ip2),	
-								Integer.parseInt(ip3),	
-						};
-						wrapper.value = itg;
-					} catch(Exception e) {
-						_log.log(Level.SEVERE, "loadAccountAddress parsing error", e);
-					}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("select ip from accounts where login=?")) {
+			pstm.setString(1, accountName);
+			try (var rs = pstm.executeQuery()) {
+				if (rs.next()) {
+					final var octets = new StringTokenizer(rs.getString("ip"), ".");
+					return new Integer[] {
+							Integer.parseInt(octets.nextToken()),
+							Integer.parseInt(octets.nextToken()),
+							Integer.parseInt(octets.nextToken())
+					};
 				}
 			}
-		});
-		return wrapper.value;
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(Account.class, "loadAccountAddress", failure);
+		}
+		return null;
 	}
 }

@@ -5,27 +5,25 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.companion.basic.category.CompanionCategoryInfo;
 import l1j.server.server.model.character.companion.basic.elemental.CompanionElemental;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class CompanionClassInfo {
 	private static HashMap<String, CompanionClassInfo> m_companions;
 	public static void do_load(){
 		final HashMap<String, CompanionClassInfo> companions = new HashMap<String, CompanionClassInfo>();
-		Selector.exec("select * from companion_class", new FullSelectorHandler(){
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionClassInfo cInfo = newInstance(rs);
-					companions.put(cInfo.get_class_name(), cInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_class");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionClassInfo cInfo = newInstance(rs);
+				companions.put(cInfo.get_class_name(), cInfo);
 			}
-			
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionClassInfo.class, "do_load", failure);
+		}
 		m_companions = companions;
 	}
 	

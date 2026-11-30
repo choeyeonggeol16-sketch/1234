@@ -4,24 +4,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class CompanionFriendShipBonus {
 	private static HashMap<Integer, CompanionFriendShipBonus> m_friend_ship_bonuses;
 	public static void do_load(){
 		HashMap<Integer, CompanionFriendShipBonus> friend_ship_bonuses = new HashMap<Integer, CompanionFriendShipBonus>();
-		Selector.exec("select * from companion_friend_ship_bonus", new FullSelectorHandler(){
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionFriendShipBonus bInfo = newInstance(rs);
-					friend_ship_bonuses.put(bInfo.get_item_id(), bInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_friend_ship_bonus");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionFriendShipBonus bInfo = newInstance(rs);
+				friend_ship_bonuses.put(bInfo.get_item_id(), bInfo);
 			}
-			
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionFriendShipBonus.class, "do_load", failure);
+		}
 		m_friend_ship_bonuses = friend_ship_bonuses;
 	}
 	

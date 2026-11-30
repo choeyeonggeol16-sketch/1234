@@ -4,25 +4,25 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.concurrent.ConcurrentHashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_UPDATE_INVENTORY_NOTI;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class CompanionInstanceCache {
 
 	private static ConcurrentHashMap<Integer, CompanionInstanceCache> m_caches;
 	public static void do_load(){
 		ConcurrentHashMap<Integer, CompanionInstanceCache> caches = new ConcurrentHashMap<Integer, CompanionInstanceCache>();
-		Selector.exec("select * from companion_instance", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionInstanceCache cache = newInstance(rs);
-					caches.put(cache.get_control_object_id(), cache);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_instance");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionInstanceCache cache = newInstance(rs);
+				caches.put(cache.get_control_object_id(), cache);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionInstanceCache.class, "do_load", failure);
+		}
 		m_caches = caches;
 	}
 	

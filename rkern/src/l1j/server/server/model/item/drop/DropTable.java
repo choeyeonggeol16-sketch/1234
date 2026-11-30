@@ -21,8 +21,6 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 import l1j.server.server.templates.L1Drop;
 
 public class DropTable {
@@ -84,20 +82,21 @@ public class DropTable {
 
 	private TIntObjectMap<L1Drop> createAdenaDropList() {
 		TIntObjectMap<L1Drop> map = new TIntObjectHashMap<L1Drop>(1024);
-		Selector.exec("SELECT * FROM droplist_adena", new FullSelectorHandler() {
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while (rs.next()) {
-					int mobId = rs.getInt("mobId");
-					int itemId = rs.getInt("itemId");
-					int min = rs.getInt("min");
-					int max = rs.getInt("max");
-					int chance = rs.getInt("chance");
-					L1Drop drop = new L1Drop(mobId, itemId, min, max, chance);
-					map.put(drop.getMobid(), drop);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("SELECT * FROM droplist_adena");
+				var rs = statement.executeQuery()) {
+			while (rs.next()) {
+				int mobId = rs.getInt("mobId");
+				int itemId = rs.getInt("itemId");
+				int min = rs.getInt("min");
+				int max = rs.getInt("max");
+				int chance = rs.getInt("chance");
+				L1Drop drop = new L1Drop(mobId, itemId, min, max, chance);
+				map.put(drop.getMobid(), drop);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DropTable.class, "createAdenaDropList", failure);
+		}
 		return map;
 	}
 

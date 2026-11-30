@@ -1,18 +1,16 @@
 
 package l1j.server.server.model.character.combat.arena.loader;
 
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.character.combat.arena.games.BattleFieldInformation;
 import l1j.server.server.model.character.combat.arena.games.BattleTournamentInformation;
 import l1j.server.server.model.character.combat.arena.games.BattleTowerInformation;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class CombatInformationLoader{
 	private static CombatInformationLoader _instance;
@@ -45,32 +43,33 @@ public class CombatInformationLoader{
 	
 	private HashMap<Integer, ArrayList<CombatInformation>> load(){
 		HashMap<Integer, ArrayList<CombatInformation>> combats = new HashMap<Integer, ArrayList<CombatInformation>>(CombatEGameType.values().length);
-		Selector.exec("select * from tb_combat_informations", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CombatInformation cInfo = CombatInformation.newInstance(rs);
-					CombatEGameType g_type = cInfo.get_game_type();
-					if(g_type.equals(CombatEGameType.BATTLE_FIELD)){
-						cInfo = cInfo.deep_copy(BattleFieldInformation.newInstance());
-					}else if(g_type.equals(CombatEGameType.BATTLE_TOWER)){
-						cInfo = cInfo.deep_copy(BattleTowerInformation.newInstance());
-						((BattleTowerInformation) cInfo).load_tower_informations();
-					}else if(g_type.equals(CombatEGameType.BATTLE_TOURNAMENT)){
-						cInfo = cInfo.deep_copy(BattleTournamentInformation.newInstance());
-						((BattleTournamentInformation) cInfo).load_tournament_informations();
-					}else if(g_type.equals(CombatEGameType.NONE))
-						continue;
-					
-					ArrayList<CombatInformation> informations = combats.get(g_type.to_int());
-					if(informations == null){
-						informations = new ArrayList<CombatInformation>(4);
-						combats.put(g_type.to_int(), informations);
-					}
-					informations.add(cInfo);
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_combat_informations");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CombatInformation cInfo = CombatInformation.newInstance(rs);
+				CombatEGameType g_type = cInfo.get_game_type();
+				if(g_type.equals(CombatEGameType.BATTLE_FIELD)){
+					cInfo = cInfo.deep_copy(BattleFieldInformation.newInstance());
+				}else if(g_type.equals(CombatEGameType.BATTLE_TOWER)){
+					cInfo = cInfo.deep_copy(BattleTowerInformation.newInstance());
+					((BattleTowerInformation) cInfo).load_tower_informations();
+				}else if(g_type.equals(CombatEGameType.BATTLE_TOURNAMENT)){
+					cInfo = cInfo.deep_copy(BattleTournamentInformation.newInstance());
+					((BattleTournamentInformation) cInfo).load_tournament_informations();
+				}else if(g_type.equals(CombatEGameType.NONE))
+					continue;
+
+				ArrayList<CombatInformation> informations = combats.get(g_type.to_int());
+				if(informations == null){
+					informations = new ArrayList<CombatInformation>(4);
+					combats.put(g_type.to_int(), informations);
 				}
+				informations.add(cInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CombatInformationLoader.class, "load", failure);
+		}
 		
 		return combats;
 	}

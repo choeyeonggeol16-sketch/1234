@@ -52,7 +52,6 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
-import l1j.server.server.model.character.skill.passive.PassiveUserLoader;
 import l1j.server.server.model.item.Card.L1CardCollection;
 import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.tam.TamFruitUseService;
@@ -347,7 +346,6 @@ public final class CS_EnterWorld {
         readLoginSkillsAndInbox(data);
         data.slotItems = CUser.LoadSlots(data.pc.getId());
         data.blocked = BuilderCmdHandler.isCharacterBlock(charName);
-        data.passiveIds = PassiveUserLoader.readIds(data.pc.getId());
         data.dungeonProgress = DungeonTimeProgressLoader.readSnapshot(data.pc.getId(), data.pc.getAccountName());
         data.nBuffRows = readNBuffSnapshot(data.pc.getId(), sessionAccount.getAccountId());
         data.tamSnapshot = TamFruitUseService.readLoginSnapshot(data.pc.getAccountName());
@@ -376,6 +374,7 @@ public final class CS_EnterWorld {
             data.buffs = loadBuff(con, charId);
             data.unreadMail = hasUnreadMail(con, data.pc.getName());
             data.excludes = readExcludeList(con, charId);
+            data.passiveIds = CSkillAcquireStorage.loadPassives(con, charId);
         }
     }
 
@@ -586,7 +585,7 @@ public final class CS_EnterWorld {
         if (data.characterConfig != null) SC_CharacterConfig.send(pc, data.characterConfig);
         CDB.RestoreCharacterSlots(pc, data.slotItems);
         KdaLoader.getInstance().install(pc, false);
-        PassiveUserLoader.applyLoaded(pc, data.passiveIds);
+        PassiveLoader.getInstance().applyLoaded(pc, data.passiveIds);
         DungeonTimeProgressLoader.applySnapshot(pc, data.dungeonProgress);
         BQSCharacterDataLoader.applySnapshot(pc, data.bqs);
         sendSkillPacket(pc, data.skills);

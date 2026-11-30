@@ -5,28 +5,28 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
 import l1j.server.server.utils.IntRange;
 
 public class CompanionJokeInfo {
 	private static HashMap<String, ArrayList<CompanionJokeInfo>> m_joke_info;
 	public static void do_load(){
 		final HashMap<String, ArrayList<CompanionJokeInfo>> joke_info = new HashMap<String, ArrayList<CompanionJokeInfo>>();
-		Selector.exec("select * from companion_joke_effect", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionJokeInfo jInfo = newInstance(rs);
-					ArrayList<CompanionJokeInfo> jokes = joke_info.get(jInfo.get_class_name());
-					if(jokes == null){
-						jokes = new ArrayList<CompanionJokeInfo>();
-						joke_info.put(jInfo.get_class_name(), jokes);
-					}
-					jokes.add(jInfo);
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_joke_effect");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionJokeInfo jInfo = newInstance(rs);
+				ArrayList<CompanionJokeInfo> jokes = joke_info.get(jInfo.get_class_name());
+				if(jokes == null){
+					jokes = new ArrayList<CompanionJokeInfo>();
+					joke_info.put(jInfo.get_class_name(), jokes);
 				}
+				jokes.add(jInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionJokeInfo.class, "do_load", failure);
+		}
 		m_joke_info = joke_info;
 	}
 	

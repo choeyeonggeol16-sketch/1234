@@ -1,12 +1,10 @@
 package l1j.server.server.model.character.action.listener;
 
-import java.sql.ResultSet;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class ActionListenerLinkageLoader{
 	private static ActionListenerLinkageLoader _instance;
@@ -39,17 +37,16 @@ public class ActionListenerLinkageLoader{
 	
 	private HashMap<Integer, ActionListenerLinkage> load(){
 		HashMap<Integer, ActionListenerLinkage> linkages = new HashMap<Integer, ActionListenerLinkage>(8);
-		Selector.exec("select * from tb_act_listener_linkage_item", new FullSelectorHandler(){
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					ActionListenerLinkage linkage = ActionListenerLinkage.newInstance(rs);
-					linkages.put(linkage.get_item_id(), linkage);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_act_listener_linkage_item");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				ActionListenerLinkage linkage = ActionListenerLinkage.newInstance(rs);
+				linkages.put(linkage.get_item_id(), linkage);
 			}
-			
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(ActionListenerLinkageLoader.class, "load", failure);
+		}
 		return linkages;
 	}
 

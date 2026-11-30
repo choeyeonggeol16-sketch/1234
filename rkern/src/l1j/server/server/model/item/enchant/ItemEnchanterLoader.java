@@ -1,12 +1,10 @@
 package l1j.server.server.model.item.enchant;
 
-import java.sql.ResultSet;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class ItemEnchanterLoader{
 	private static ItemEnchanterLoader _instance;
@@ -39,15 +37,16 @@ public class ItemEnchanterLoader{
 	
 	private HashMap<Integer, ItemEnchanter> load(){
 		HashMap<Integer, ItemEnchanter> enchanters = new HashMap<Integer, ItemEnchanter>(4);
-		Selector.exec("select * from tb_enchanters", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					ItemEnchanter enchanter = ItemEnchanter.newInstance(rs);
-					enchanters.put(enchanter.get_item_id(), enchanter);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_enchanters");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				ItemEnchanter enchanter = ItemEnchanter.newInstance(rs);
+				enchanters.put(enchanter.get_item_id(), enchanter);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(ItemEnchanterLoader.class, "load", failure);
+		}
 		return enchanters;
 	}
 	

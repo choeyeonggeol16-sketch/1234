@@ -107,10 +107,6 @@ import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.command.CommandTree;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 import l1j.server.server.model.world.residence.L1House;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.templates.L1Npc;
@@ -147,7 +143,6 @@ import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
-import l1j.server.server.model.character.skill.passive.PassiveUserLoader;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.datatables.NpcSpawnTable;
@@ -1222,34 +1217,21 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
 				AutoLoot.reload();
 				gm.sendPackets("오토루팅 설정이 리로드 되었습니다.");
 			} else if (type.equalsIgnoreCase("검색")) {
-				String nameid = tok.nextToken();
-				Selector.exec(String.format(
-						"select b.item_id, b.name FROM autoloot as a inner join (select item_id, name from etcitem) as b on a.item_id=b.item_id where b.name like '%%%s%%'",
-						nameid), new FullSelectorHandler() {
-							@Override
-							public void result(ResultSet rs) throws Exception {
-								while (rs.next())
-									gm.sendPackets(String.format("[%d]%s", rs.getInt("item_id"), rs.getString("name")));
-							}
-						});
-				Selector.exec(String.format(
-						"select b.item_id, b.name FROM autoloot as a inner join (select item_id, name from armor) as b on a.item_id=b.item_id where b.name like '%%%s%%'",
-						nameid), new FullSelectorHandler() {
-							@Override
-							public void result(ResultSet rs) throws Exception {
-								while (rs.next())
-									gm.sendPackets(String.format("[%d]%s", rs.getInt("item_id"), rs.getString("name")));
-							}
-						});
-				Selector.exec(String.format(
-						"select b.item_id, b.name FROM autoloot as a inner join (select item_id, name from weapon) as b on a.item_id=b.item_id where b.name like '%%%s%%'",
-						nameid), new FullSelectorHandler() {
-							@Override
-							public void result(ResultSet rs) throws Exception {
-								while (rs.next())
-									gm.sendPackets(String.format("[%d]%s", rs.getInt("item_id"), rs.getString("name")));
-							}
-						});
+				final String namePattern = "%" + tok.nextToken() + "%";
+				for (String table : List.of("etcitem", "armor", "weapon")) {
+					final String query = "select b.item_id, b.name from autoloot a inner join "
+							+ table + " b on a.item_id = b.item_id where b.name like ?";
+					try (var connection = DatabaseFactory.getInstance().getConnection();
+							var statement = connection.prepareStatement(query)) {
+						statement.setString(1, namePattern);
+						try (var rs = statement.executeQuery()) {
+							while (rs.next())
+								gm.sendPackets(String.format("[%d]%s", rs.getInt("item_id"), rs.getString("name")));
+						}
+					} catch (Exception failure) {
+						DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "autoloot", failure);
+					}
+				}
 			} else {
 				String nameid = tok.nextToken();
 				int itemid = 0;
@@ -2738,21 +2720,20 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 	}
 
 	private void search_banned(L1PcInstance paramL1PcInstance) {
-		Selector.exec(
-				"select accounts.login, characters.char_name from accounts,characters where accounts.banned=62 || accounts.banned=87 || accounts.banned=95 and accounts.login=characters.account_name ORDER BY accounts.login ASC",
-				new FullSelectorHandler() {
-					@Override
-					public void result(ResultSet rs) throws Exception {
-						int i = 0;
-						while (rs.next()) {
-							++i;
-							paramL1PcInstance
-									.sendPackets(String.format("계정:[%s], 캐릭터명:[%s]", rs.getString(1), rs.getString(2)));
-						}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select accounts.login, characters.char_name from accounts,characters where accounts.banned=62 || accounts.banned=87 || accounts.banned=95 and accounts.login=characters.account_name ORDER BY accounts.login ASC");
+				var rs = statement.executeQuery()) {
+			int i = 0;
+			while (rs.next()) {
+				++i;
+				paramL1PcInstance
+						.sendPackets(String.format("계정:[%s], 캐릭터명:[%s]", rs.getString(1), rs.getString(2)));
+			}
 
-						paramL1PcInstance.sendPackets(String.format("총 [%d]개의 압류계정/캐릭터가 검색되었습니다.", i));
-					}
-				});
+			paramL1PcInstance.sendPackets(String.format("총 [%d]개의 압류계정/캐릭터가 검색되었습니다.", i));
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "search_banned", failure);
+		}
 	}
 
 	private void accountdel(L1PcInstance gm, String param) {
@@ -3371,7 +3352,12 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 					pc.set_lateral_reduction(0);
 					pc.set_lateral_magic_rate(0);
 				});
-				Updator.truncate("tb_lateral_status");
+				try (var connection = DatabaseFactory.getInstance().getConnection();
+						var statement = connection.prepareStatement("truncate table tb_lateral_status")) {
+					statement.executeUpdate();
+				} catch (Exception failure) {
+					DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "CurseInitializeCharacter", failure);
+				}
 				args.notify("전체 데이터를 초기화했습니다.");
 			} else if (command_type.equalsIgnoreCase("캐릭")) {
 				String name = args.nextString();
@@ -3937,44 +3923,45 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 	private void searchclaner(L1PcInstance gm, String name) {
 		try {
 			L1PcInstance target = CWorld.getInstance().getPlayer(name);
-			String charinfo = null;
-			charinfo = String.format(
-					"select account_name, char_name, level, clanname, OnlineStatus from characters where clanname Like '%s'",
-					target.getClanname());
-
+			if (target == null) {
+				gm.sendPackets("검색 하신 캐릭명이 틀리거나 존재 하지 않습니다.");
+				return;
+			}
 			if (target.getClan() == null) {
 				gm.sendPackets("검색하신 캐릭터는 혈맹에 가입하지 않은 상태입니다.");
 				return;
 			}
 
-			Selector.exec(charinfo, new FullSelectorHandler() {
-				@Override
-				public void result(ResultSet rs) throws Exception {
-					int i = 0;
-					gm.sendPackets(String.format("================== 혈맹 정보 ==================", i));
+			final String clanName = target.getClanname();
+			try (var connection = DatabaseFactory.getInstance().getConnection();
+					var statement = connection.prepareStatement("select account_name, char_name, level, clanname, OnlineStatus"
+							+ " from characters where clanname like ?")) {
+				statement.setString(1, clanName);
+				try (var rs = statement.executeQuery()) {
+					gm.sendPackets("================== 혈맹 정보 ==================");
 					while (rs.next()) {
-						++i;
 						if (rs.getInt(5) > 0) {
 							gm.sendPackets(String.format("\\fY계정:%s 캐릭명:%s 레벨:%s 혈맹:%s", rs.getString(1),
-									rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5)));
+									rs.getString(2), rs.getString(3), rs.getString(4)));
 						}
 					}
 				}
-			});
+			} catch (Exception failure) {
+				DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "searchclaner", failure);
+			}
 
-			String claninfo = null;
-			claninfo = String.format("select total_m, current_m from clan_data where clan_name Like '%s'",
-					target.getClanname());
-
-			Selector.exec(claninfo, new FullSelectorHandler() {
-				@Override
-				public void result(ResultSet rs) throws Exception {
+			try (var connection = DatabaseFactory.getInstance().getConnection();
+					var statement = connection.prepareStatement("select total_m, current_m from clan_data where clan_name like ?")) {
+				statement.setString(1, clanName);
+				try (var rs = statement.executeQuery()) {
 					while (rs.next()) {
 						gm.sendPackets(
 								String.format("\\fU총 혈맹원 : [%s] 접속중인 혈맹원 : %s", rs.getString(1), rs.getString(2)));
 					}
 				}
-			});
+			} catch (Exception failure) {
+				DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "searchclaner", failure);
+			}
 		} catch (Exception e) {
 			gm.sendPackets("검색 하신 캐릭명이 틀리거나 존재 하지 않습니다.");
 		}
@@ -5402,20 +5389,17 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			} else {
 				final ObjectWrapper<String> wrapper = new ObjectWrapper<String>();
 				wrapper.value = "";
-				Selector.exec("select account_name from characters where char_name=?", new SelectorHandler(){
-					@Override
-					public void handle(PreparedStatement pstm) throws Exception {
-						pstm.setString(1, sname);
-					}
-
-					@Override
-					public void result(ResultSet rs) throws Exception {
+				try (var connection = DatabaseFactory.getInstance().getConnection();
+						var pstm = connection.prepareStatement("select account_name from characters where char_name=?")) {
+					pstm.setString(1, sname);
+					try (var rs = pstm.executeQuery()) {
 						while(rs.next()){
 							wrapper.value = rs.getString("account_name");
 						}
 					}
-					
-				});
+				} catch (Exception failure) {
+					DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "BuilderCmd_range_kick", failure);
+				}
 				if(GameUtils.isNullOrEmpty(wrapper.value)){
 					SC_SystemMessage.send(pc, String.format("%s은(는) 존재하지 않는 캐릭터명입니다.", sname));					
 				}else{

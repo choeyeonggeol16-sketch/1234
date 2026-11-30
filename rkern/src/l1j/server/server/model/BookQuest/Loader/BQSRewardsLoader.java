@@ -1,15 +1,13 @@
 package l1j.server.server.model.BookQuest.Loader;
 
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.BookQuest.Reward.BQSAbstractReward;
 import l1j.server.server.model.BookQuest.Reward.BQSExpReward;
 import l1j.server.server.model.BookQuest.Reward.BQSItemReward;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class BQSRewardsLoader {
 	private static BQSRewardsLoader _instance;
@@ -49,25 +47,27 @@ public class BQSRewardsLoader {
 	
 	private void loadRewards(){
 		_rewards = createEmptyReward();
-		Selector.exec("select * from tb_mbook_reward_info", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					BQSExpReward reward = BQSExpReward.newInstance(rs);
-					_rewards.get(reward.getGrade()).add(reward);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_mbook_reward_info");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				BQSExpReward reward = BQSExpReward.newInstance(rs);
+				_rewards.get(reward.getGrade()).add(reward);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BQSRewardsLoader.class, "loadRewards", failure);
+		}
 		
-		Selector.exec("select * from tb_mbook_reward_items", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					BQSItemReward reward = BQSItemReward.newInstance(rs);
-					_rewards.get(reward.getGrade()).add(reward);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_mbook_reward_items");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				BQSItemReward reward = BQSItemReward.newInstance(rs);
+				_rewards.get(reward.getGrade()).add(reward);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BQSRewardsLoader.class, "loadRewards", failure);
+		}
 	}
 	
 	public void doReward(L1PcInstance pc, int grade){

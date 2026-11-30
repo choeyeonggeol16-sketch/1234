@@ -1,12 +1,12 @@
 package l1j.server.server.model.character.companion.instance;
 
-import java.sql.PreparedStatement;
 import java.util.Calendar;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -16,8 +16,6 @@ import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.Handler;
 
 public class CompanionRegenerator implements CTimeListener, Runnable {
 	private static volatile CompanionRegenerator _instance;
@@ -95,12 +93,13 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
 					}
                 }
-					Updator.exec("update companion_instance set is_traning=?", new Handler(){
-						@Override
-						public void handle(PreparedStatement pstm) throws Exception {
-							pstm.setInt(1, 0);
-						}
-					});
+					try (var connection = DatabaseFactory.getInstance().getConnection();
+							var pstm = connection.prepareStatement("update companion_instance set is_traning=?")) {
+						pstm.setInt(1, 0);
+						pstm.executeUpdate();
+					} catch (Exception failure) {
+						DatabaseFactory.logOperationFailure(CompanionRegenerator.class, "run", failure);
+					}
 				//	message.clear();
 				}catch(Exception e){
 				//	e.printStackTrace();

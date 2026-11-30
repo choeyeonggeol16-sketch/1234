@@ -1,14 +1,11 @@
 package l1j.server.server.model.character.combat.arena.games;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.world.instance.shared.GameL1TowerInstance;
 import l1j.server.server.shared.builder.TowerBuilder;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 import l1j.server.server.utils.SQLUtil;
 
 public class BattleTowerInformation extends CombatInformation{
@@ -29,18 +26,14 @@ public class BattleTowerInformation extends CombatInformation{
 	}
 	
 	public BattleTowerInformation load_tower_informations(){
-		Selector.exec("select * from tb_combat_towers where combat_id=? order by team_id asc", new SelectorHandler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, get_combat_id());
-			}
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("select * from tb_combat_towers where combat_id=? order by team_id asc")) {
+			pstm.setInt(1, get_combat_id());
+			try (var rs = pstm.executeQuery()) {
 				_t_builders = new HashMap<Integer, TowerBuilder>(SQLUtil.calcRows(rs));
 				while(rs.next()){
 					_t_builders.put(
-							rs.getInt("team_id"), 
+							rs.getInt("team_id"),
 							new TowerBuilder()
 								.set_npcid(rs.getInt("npc_id"))
 								.set_x(rs.getInt("x"))
@@ -48,7 +41,9 @@ public class BattleTowerInformation extends CombatInformation{
 					);
 				}
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BattleTowerInformation.class, "load_tower_informations", failure);
+		}
 		return this;
 	}
 	

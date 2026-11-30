@@ -61,11 +61,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_N
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.BatchHandler;
-import l1j.server.server.storage.sql.handler.Handler;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 import l1j.server.server.templates.L1Npc;
 public class L1CompanionInstance extends L1NpcInstance{
     private static final Logger COMPANION_LOG = Logger.getLogger(L1CompanionInstance.class.getName());
@@ -332,14 +327,10 @@ public class L1CompanionInstance extends L1NpcInstance{
 
     private static LoadedCompanion from_database(final L1PcInstance master, final int control_object_id){
         final LoadedCompanion loaded = new LoadedCompanion();
-        Selector.exec("select * from companion_instance where control_object_id=?", new SelectorHandler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, control_object_id);
-            }
-
-            @Override
-            public void result(ResultSet rs) throws Exception {
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("select * from companion_instance where control_object_id=?")) {
+            pstm.setInt(1, control_object_id);
+            try (var rs = pstm.executeQuery()) {
                 if(rs.next()){
                     final L1CompanionInstance restored = newInstance(master, rs);
                     loaded.currentHp = rs.getInt("current_hp");
@@ -347,7 +338,9 @@ public class L1CompanionInstance extends L1NpcInstance{
                     loaded.companion = restored;
                 }
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "from_database", failure);
+        }
         return loaded;
     }
     
@@ -1405,14 +1398,10 @@ public class L1CompanionInstance extends L1NpcInstance{
     public void load_skills(){
         ArrayList<Skill> exercise = new ArrayList<Skill>();
         ArrayList<Skill> non_exercise = new ArrayList<Skill>();
-        Selector.exec("select * from companion_instance_skills where object_id=?", new SelectorHandler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-
-            @Override
-            public void result(ResultSet rs) throws Exception {
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("select * from companion_instance_skills where object_id=?")) {
+            pstm.setInt(1, getId());
+            try (var rs = pstm.executeQuery()) {
                 while(rs.next()){
                     Skill sk = Skill.newInstance();
                     sk.set_id(rs.getInt("skill_id"));
@@ -1424,18 +1413,21 @@ public class L1CompanionInstance extends L1NpcInstance{
                     }
                 }
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "load_skills", failure);
+        }
         set_exercise_skills(exercise);
         set_non_exercise_skills(non_exercise);
     }
     
     private void oblivion_skills(){
-        Updator.exec("delete from companion_instance_skills where object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("delete from companion_instance_skills where object_id=?")) {
+            pstm.setInt(1, getId());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "oblivion_skills", failure);
+        }
         m_exercise_skills.clear();
         m_non_exercise_skills.clear();
     }
@@ -1446,32 +1438,27 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     public void update_skills(ArrayList<Skill> skills){
-        Updator.batch("insert into companion_instance_skills set object_id=?, skill_id=?, enchant=? "
-                + "on duplicate key update "
-                + "enchant=?", 
-                new BatchHandler(){
-                    @Override
-                    public void handle(PreparedStatement pstm, int callNumber) throws Exception {
-                        int idx = 0;
-                        Skill sk = skills.get(callNumber);
-                        pstm.setInt(++idx, getId());
-                        pstm.setInt(++idx, sk.get_id());
-                        pstm.setInt(++idx, sk.get_enchant());
-                        pstm.setInt(++idx, sk.get_enchant());
-                    }
-                }, skills.size());
+        try {
+            DatabaseFactory.executeBatch("insert into companion_instance_skills set object_id=?, skill_id=?, enchant=? "
+                    + "on duplicate key update "
+                    + "enchant=?", skills.size(), (pstm, callNumber) -> {
+                int idx = 0;
+                Skill sk = skills.get(callNumber);
+                pstm.setInt(++idx, getId());
+                pstm.setInt(++idx, sk.get_id());
+                pstm.setInt(++idx, sk.get_enchant());
+                pstm.setInt(++idx, sk.get_enchant());
+            });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_skills", failure);
+        }
     }
     
     public void load_buffs(){
-        Selector.exec("select * from companion_instance_buff where object_id=?", new SelectorHandler(){
-
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-
-            @Override
-            public void result(ResultSet rs) throws Exception {
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("select * from companion_instance_buff where object_id=?")) {
+            pstm.setInt(1, getId());
+            try (var rs = pstm.executeQuery()) {
                 while(rs.next()){
                     int spell_id = rs.getInt("spell_id");
                     int remain_seconds = rs.getInt("remain_seconds");
@@ -1479,7 +1466,9 @@ public class L1CompanionInstance extends L1NpcInstance{
                         setSkillEffect(spell_id, remain_seconds * 1000);
                 }
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "load_buffs", failure);
+        }
     }
     
     public void update_skill_effect(){
@@ -1542,12 +1531,13 @@ public class L1CompanionInstance extends L1NpcInstance{
             
             removeSkillEffect(spell_id);
         }
-        Updator.exec("delete from companion_instance_buff where object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("delete from companion_instance_buff where object_id=?")) {
+            pstm.setInt(1, getId());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "oblivion_buffs", failure);
+        }
     }
     
     public void update_buffs(){
@@ -1564,154 +1554,161 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     private void update_buffs(final ArrayList<Integer[]> store_items){
         final int object_id = getId();
-        Updator.batch("insert into companion_instance_buff set object_id=?, spell_id=?, remain_seconds=? "
-                + "on duplicate key update "
-                + "remain_seconds=?", 
-                new BatchHandler(){
-                    @Override
-                    public void handle(PreparedStatement pstm, int callNumber) throws Exception {
-                        int idx = 0;
-                        Integer[] integers = store_items.get(callNumber);
-                        pstm.setInt(++idx, object_id);
-                        pstm.setInt(++idx, integers[0]);
-                        pstm.setInt(++idx, integers[1]);
-                        pstm.setInt(++idx, integers[1]);
-                    }
-                }, store_items.size());
+        try {
+            DatabaseFactory.executeBatch("insert into companion_instance_buff set object_id=?, spell_id=?, remain_seconds=? "
+                    + "on duplicate key update "
+                    + "remain_seconds=?", store_items.size(), (pstm, callNumber) -> {
+                int idx = 0;
+                Integer[] integers = store_items.get(callNumber);
+                pstm.setInt(++idx, object_id);
+                pstm.setInt(++idx, integers[0]);
+                pstm.setInt(++idx, integers[1]);
+                pstm.setInt(++idx, integers[1]);
+            });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_buffs", failure);
+        }
     }
     
     public void update_elixir_use_count(){
         CompanionInstanceCache.update_cache(this, true);
-        Updator.exec("update companion_instance set elixir_use_count=?, str=?, con=?, intel=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_elixir_use_count());
-                pstm.setInt(2, getNonSkillAddedStatStr());
-                pstm.setInt(3, getNonSkillAddedStatCon());
-                pstm.setInt(4, getNonSkillAddedStatInt());
-                pstm.setInt(5, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set elixir_use_count=?, str=?, con=?, intel=? where control_object_id=?")) {
+            pstm.setInt(1, get_elixir_use_count());
+            pstm.setInt(2, getNonSkillAddedStatStr());
+            pstm.setInt(3, getNonSkillAddedStatCon());
+            pstm.setInt(4, getNonSkillAddedStatInt());
+            pstm.setInt(5, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_elixir_use_count", failure);
+        }
     }
     
     public void update_friend_ship_marble(){
-        Updator.exec("update companion_instance set friend_ship_marble=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_friend_ship_marble());
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set friend_ship_marble=? where control_object_id=?")) {
+            pstm.setInt(1, get_friend_ship_marble());
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_friend_ship_marble", failure);
+        }
     }
     
     public void update_name(){
         CompanionInstanceCache.update_cache(this, true);
-        Updator.exec("update companion_instance set companion_name=?, name_changed_count=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setString(1, getName());
-                pstm.setInt(2, get_name_changed_count());
-                pstm.setInt(3, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set companion_name=?, name_changed_count=? where control_object_id=?")) {
+            pstm.setString(1, getName());
+            pstm.setInt(2, get_name_changed_count());
+            pstm.setInt(3, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_name", failure);
+        }
     }
     
     public void update_tier(){
-        Updator.exec("update companion_instance set tier=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_tier());
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set tier=? where control_object_id=?")) {
+            pstm.setInt(1, get_tier());
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_tier", failure);
+        }
     }
     
     public void update_name_changed_count(){
-        Updator.exec("update companion_instance set name_changed_count=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_keep_exp());
-                pstm.setInt(2, get_name_changed_count());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set name_changed_count=? where control_object_id=?")) {
+            pstm.setInt(1, get_keep_exp());
+            pstm.setInt(2, get_name_changed_count());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_name_changed_count", failure);
+        }
     }
     
     public void update_keep_exp(){
-        Updator.exec("update companion_instance set keep_exp=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_keep_exp());
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set keep_exp=? where control_object_id=?")) {
+            pstm.setInt(1, get_keep_exp());
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_keep_exp", failure);
+        }
     }
     
     public void update_traning(){
-        Updator.exec("update companion_instance set is_traning=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_is_traning() ? 1 : 0);
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set is_traning=? where control_object_id=?")) {
+            pstm.setInt(1, get_is_traning() ? 1 : 0);
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_traning", failure);
+        }
     }
     
     public void update_instance(){
-        Updator.exec("insert into companion_instance set object_id=?, control_object_id=?, class_name=?, companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=? "
-                + "on duplicate key update "
-                + "companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=?", 
-                new Handler(){
-                    @Override
-                    public void handle(PreparedStatement pstm) throws Exception {
-                        CompanionClassInfo cInfo = get_class_info();
-                        final int currentHp = getCurrentHp(), currentMp = getCurrentMp();
-                        final int maxHp = getBaseAndAddedMaxHp(), maxMp = getBaseAndAddedMaxMp();
-                        final int growthStr = getNonSkillAddedStatStr(), growthCon = getNonSkillAddedStatCon();
-                        final int growthInt = getNonSkillAddedStatInt();
-                        int idx = 0;
-                        pstm.setInt(++idx, getId());
-                        pstm.setInt(++idx, get_control_object_id());
-                        pstm.setString(++idx, cInfo.get_class_name());
-                        pstm.setString(++idx, getName());
-                        pstm.setInt(++idx, get_friend_ship_guage());
-                        pstm.setInt(++idx, get_friend_ship_marble());
-                        pstm.setInt(++idx, getLevel());
-                        pstm.setInt(++idx, getExp());
-                        pstm.setInt(++idx, get_keep_exp());
-                        pstm.setInt(++idx, currentHp);
-                        pstm.setInt(++idx, currentMp);
-                        pstm.setInt(++idx, maxHp);
-                        pstm.setInt(++idx, maxMp);
-                        pstm.setInt(++idx, getLawful());
-                        pstm.setInt(++idx, get_tier());
-                        pstm.setInt(++idx, growthStr);
-                        pstm.setInt(++idx, growthCon);
-                        pstm.setInt(++idx, growthInt);
-                        pstm.setInt(++idx, get_elixir_use_count());
-                        pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
-                        pstm.setInt(++idx, get_is_traning() ? 1 : 0);
-                        pstm.setInt(++idx, get_name_changed_count());
-                        
-                        pstm.setString(++idx, getName());
-                        pstm.setInt(++idx, get_friend_ship_guage());
-                        pstm.setInt(++idx, get_friend_ship_marble());
-                        pstm.setInt(++idx, getLevel());
-                        pstm.setInt(++idx, getExp());
-                        pstm.setInt(++idx, get_keep_exp());
-                        pstm.setInt(++idx, currentHp);
-                        pstm.setInt(++idx, currentMp);
-                        pstm.setInt(++idx, maxHp);
-                        pstm.setInt(++idx, maxMp);
-                        pstm.setInt(++idx, getLawful());
-                        pstm.setInt(++idx, get_tier());
-                        pstm.setInt(++idx, growthStr);
-                        pstm.setInt(++idx, growthCon);
-                        pstm.setInt(++idx, growthInt);
-                        pstm.setInt(++idx, get_elixir_use_count());
-                        pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
-                        pstm.setInt(++idx, get_is_traning() ? 1 : 0);
-                        pstm.setInt(++idx, get_name_changed_count());
-                    }
-                });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("insert into companion_instance set object_id=?, control_object_id=?, class_name=?, companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=? "
+                    + "on duplicate key update "
+                    + "companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=?")) {
+            CompanionClassInfo cInfo = get_class_info();
+            final int currentHp = getCurrentHp(), currentMp = getCurrentMp();
+            final int maxHp = getBaseAndAddedMaxHp(), maxMp = getBaseAndAddedMaxMp();
+            final int growthStr = getNonSkillAddedStatStr(), growthCon = getNonSkillAddedStatCon();
+            final int growthInt = getNonSkillAddedStatInt();
+            int idx = 0;
+            pstm.setInt(++idx, getId());
+            pstm.setInt(++idx, get_control_object_id());
+            pstm.setString(++idx, cInfo.get_class_name());
+            pstm.setString(++idx, getName());
+            pstm.setInt(++idx, get_friend_ship_guage());
+            pstm.setInt(++idx, get_friend_ship_marble());
+            pstm.setInt(++idx, getLevel());
+            pstm.setInt(++idx, getExp());
+            pstm.setInt(++idx, get_keep_exp());
+            pstm.setInt(++idx, currentHp);
+            pstm.setInt(++idx, currentMp);
+            pstm.setInt(++idx, maxHp);
+            pstm.setInt(++idx, maxMp);
+            pstm.setInt(++idx, getLawful());
+            pstm.setInt(++idx, get_tier());
+            pstm.setInt(++idx, growthStr);
+            pstm.setInt(++idx, growthCon);
+            pstm.setInt(++idx, growthInt);
+            pstm.setInt(++idx, get_elixir_use_count());
+            pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
+            pstm.setInt(++idx, get_is_traning() ? 1 : 0);
+            pstm.setInt(++idx, get_name_changed_count());
+
+            pstm.setString(++idx, getName());
+            pstm.setInt(++idx, get_friend_ship_guage());
+            pstm.setInt(++idx, get_friend_ship_marble());
+            pstm.setInt(++idx, getLevel());
+            pstm.setInt(++idx, getExp());
+            pstm.setInt(++idx, get_keep_exp());
+            pstm.setInt(++idx, currentHp);
+            pstm.setInt(++idx, currentMp);
+            pstm.setInt(++idx, maxHp);
+            pstm.setInt(++idx, maxMp);
+            pstm.setInt(++idx, getLawful());
+            pstm.setInt(++idx, get_tier());
+            pstm.setInt(++idx, growthStr);
+            pstm.setInt(++idx, growthCon);
+            pstm.setInt(++idx, growthInt);
+            pstm.setInt(++idx, get_elixir_use_count());
+            pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
+            pstm.setInt(++idx, get_is_traning() ? 1 : 0);
+            pstm.setInt(++idx, get_name_changed_count());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_instance", failure);
+        }
     }
 }

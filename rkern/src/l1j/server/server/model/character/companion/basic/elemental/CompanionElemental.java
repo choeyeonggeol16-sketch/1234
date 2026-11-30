@@ -4,23 +4,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class CompanionElemental {
 	private static HashMap<String, CompanionElemental> m_elementals;
 	public static void do_load(){
 		final HashMap<String, CompanionElemental> elementals = new HashMap<String, CompanionElemental>();
-		Selector.exec("select * from companion_elemental", new FullSelectorHandler(){
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionElemental eInfo = CompanionElemental.newInstance(rs);
-					elementals.put(eInfo.get_element_name(), eInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_elemental");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionElemental eInfo = CompanionElemental.newInstance(rs);
+				elementals.put(eInfo.get_element_name(), eInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionElemental.class, "do_load", failure);
+		}
 		
 		m_elementals = elementals;
 	}

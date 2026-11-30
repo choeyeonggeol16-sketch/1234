@@ -17,20 +17,29 @@ public final class CSkillAcquireStorage {
     private static final String INSERT = "INSERT INTO character_skills "
             + "(char_obj_id,skill_id,skill_name,is_active,activetimeleft) VALUES (?,?,?,0,0)";
     private static final String IDEMPOTENT_INSERT = INSERT + " ON DUPLICATE KEY UPDATE skill_id=skill_id";
+    private static final String INSERT_PASSIVE =
+            "INSERT INTO passive_user_info (character_id,passive_id,passive_name) VALUES (?,?,?)";
 
     private CSkillAcquireStorage() {}
 
     public static int[] load(Connection con, int charId) throws SQLException {
-        try (PreparedStatement query = con.prepareStatement(
-                "SELECT skill_id FROM character_skills WHERE char_obj_id=? ORDER BY skill_id")) {
+        return loadIds(con, charId, "SELECT skill_id FROM character_skills WHERE char_obj_id=? ORDER BY skill_id", 16);
+    }
+
+    public static int[] loadPassives(Connection con, int charId) throws SQLException {
+        return loadIds(con, charId, "SELECT passive_id FROM passive_user_info WHERE character_id=?", 8);
+    }
+
+    private static int[] loadIds(Connection con, int charId, String sql, int initialCapacity) throws SQLException {
+        try (PreparedStatement query = con.prepareStatement(sql)) {
             query.setInt(1, charId);
             try (ResultSet rows = query.executeQuery()) {
                 if (!rows.next()) return EMPTY;
-                int[] ids = new int[16];
+                int[] ids = new int[initialCapacity];
                 int count = 0;
                 do {
                     if (count == ids.length) ids = Arrays.copyOf(ids, count << 1);
-                    ids[count++] = rows.getInt("skill_id");
+                    ids[count++] = rows.getInt(1);
                 } while (rows.next());
                 return count == ids.length ? ids : Arrays.copyOf(ids, count);
             }
@@ -72,20 +81,31 @@ public final class CSkillAcquireStorage {
         insert.setString(3, skill.getName());
     }
 
+    public static void insertPassive(Connection con, int charId, PassiveInfo passive) throws SQLException {
+        try (PreparedStatement insert = con.prepareStatement(INSERT_PASSIVE)) {
+            bindPassive(insert, charId, passive);
+            if (insert.executeUpdate() != 1)
+                throw new SQLException("Passive insert failed: " + charId + "/" + passive.getPassiveId());
+        }
+    }
+
     public static void insertPassives(Connection con, int charId, List<PassiveInfo> passives) throws SQLException {
         if (passives.isEmpty()) return;
         try (PreparedStatement insert = con.prepareStatement(
-                "INSERT INTO passive_user_info (character_id,passive_id,passive_name) VALUES (?,?,?) "
-                + "ON DUPLICATE KEY UPDATE passive_id=passive_id")) {
+                INSERT_PASSIVE + " ON DUPLICATE KEY UPDATE passive_id=passive_id")) {
             for (PassiveInfo passive : passives) {
-                insert.setInt(1, charId);
-                insert.setInt(2, passive.getPassiveId());
-                insert.setString(3, passive.getPassiveName());
+                bindPassive(insert, charId, passive);
                 insert.addBatch();
             }
             for (int count : insert.executeBatch())
                 if (count == Statement.EXECUTE_FAILED) throw new SQLException("Passive batch insert failed: " + charId);
         }
+    }
+
+    private static void bindPassive(PreparedStatement statement, int charId, PassiveInfo passive) throws SQLException {
+        statement.setInt(1, charId);
+        statement.setInt(2, passive.getPassiveId());
+        statement.setString(3, passive.getPassiveName());
     }
 
     public static void insertPermanentEffects(Connection con, int charId, int[] effects) throws SQLException {

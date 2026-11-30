@@ -1,11 +1,10 @@
 package l1j.server.server.model.item.enchant;
 
-import java.sql.ResultSet;
 import java.util.HashMap;
 import java.util.LinkedList;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class ItemEnchanteeLoader{
 	private static ItemEnchanteeLoader _instance;
@@ -38,20 +37,21 @@ public class ItemEnchanteeLoader{
 	
 	private HashMap<Integer, LinkedList<ItemEnchantee>> load(){
 		HashMap<Integer, LinkedList<ItemEnchantee>> enchanties = new HashMap<Integer, LinkedList<ItemEnchantee>>(256);
-		Selector.exec("select * from tb_enchanties", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					ItemEnchantee enchantee = ItemEnchantee.newInstance(rs);
-					LinkedList<ItemEnchantee> enchantee_array = enchanties.get(enchantee.get_enchanter_id());
-					if(enchantee_array == null){
-						enchantee_array = new LinkedList<ItemEnchantee>();
-						enchanties.put(enchantee.get_enchanter_id(), enchantee_array);
-					}
-					enchantee_array.add(enchantee);
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_enchanties");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				ItemEnchantee enchantee = ItemEnchantee.newInstance(rs);
+				LinkedList<ItemEnchantee> enchantee_array = enchanties.get(enchantee.get_enchanter_id());
+				if(enchantee_array == null){
+					enchantee_array = new LinkedList<ItemEnchantee>();
+					enchanties.put(enchantee.get_enchanter_id(), enchantee_array);
 				}
+				enchantee_array.add(enchantee);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(ItemEnchanteeLoader.class, "load", failure);
+		}
 		return enchanties;
 	}
 	

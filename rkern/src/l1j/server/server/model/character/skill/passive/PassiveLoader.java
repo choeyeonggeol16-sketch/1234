@@ -1,20 +1,27 @@
 package l1j.server.server.model.character.skill.passive;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FRUIT;
 
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.User;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ADD_ACTIVE_SPELL_EX_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALL_SPELL_PASSIVE_NOTI;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.mysql.CSkillAcquireStorage;
+
 public class PassiveLoader{
     private static volatile PassiveLoader _instance;
     public static PassiveLoader getInstance(){
@@ -50,19 +57,20 @@ public class PassiveLoader{
 	
 	private HashMap<Integer, PassiveInfo> load(){
 		HashMap<Integer, PassiveInfo> passives = new HashMap<Integer, PassiveInfo>();
-		Selector.exec("select * from passive_book_mapped", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					try{
-						PassiveInfo pInfo = PassiveInfo.newInstance(rs);
-						passives.put(pInfo.getPassiveId(), pInfo);
-					}catch(Exception e){
-						e.printStackTrace();
-					}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from passive_book_mapped");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				try{
+					PassiveInfo pInfo = PassiveInfo.newInstance(rs);
+					passives.put(pInfo.getPassiveId(), pInfo);
+				}catch(Exception e){
+					e.printStackTrace();
 				}
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(PassiveLoader.class, "load", failure);
+		}
 		return passives;
 	}
 
@@ -99,75 +107,76 @@ public class PassiveLoader{
 		return new ArrayList<PassiveInfo>(m_passives.values());
 	}
 	
-	private static final String[] CLASSE_NAMES = new String[]{
-		"군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사"	
-	};
-	public boolean masterPassive(L1PcInstance pc, PassiveInfo pInfo){
-		if(pc.getPassive(pInfo.getPassiveId()) != null){
-			pc.sendPackets("이미 배운 마법입니다.");
-			return false;
-		}
-		/*
-		if(pc.getLevel() < pInfo.getUseMinLevel()){
-			pc.sendPackets(String.format("%d 레벨부터 사용 가능합니다.", pInfo.getUseMinLevel()));
-			return false;
-		}
-		*/
-		
-		if(pc.getClassNumber() != pInfo.getClassType()){
-			pc.sendPackets(String.format("해당 아이템은 %s만 사용할 수 있습니다.", CLASSE_NAMES[pInfo.getClassType()]));
-			return false;
-		}
-		//if ( pInfo.getSpellBookId() == 4100108  ) {
-		
-		
-		int passiveId = pInfo.getPassiveId();
-		
-		
-		if(passiveId == PassiveID.FOU_SLAYER_BRAVE.toInt()){
-			SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.포우브레이브, 3890, true);
-			
-		}
-		
-		if(passiveId == PassiveID.DOUBLE_BREAK_DESTINY.toInt()){
-			if(pc.hasSkillEffect(L1SkillId.DOUBLE_BRAKE))
-				pc.removeSkillEffect(L1SkillId.DOUBLE_BRAKE);
-		}
+    private static final String[] CLASS_NAMES = {
+        "군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사"
+    };
 
-		pc.addPassive(pInfo);
-		PassiveUserLoader.store(pc, pInfo);
-		long s_skillSound = SC_SkillSound.pack(pc.getId(), 231);
-		SC_SkillSound.sendPacked(pc, s_skillSound);
-		SC_SkillSound.broadcastPacked(pc, s_skillSound);
-		if(pInfo.getPassiveId() == PassiveID.DARK_HORSE.toInt()) {
-			if(pc.hasSkillEffect(L1SkillId.STATUS_FRUIT)) {
-				int sec = pc.getSkillEffectTimeSec(L1SkillId.STATUS_FRUIT);
-				pc.removeSkillEffect(STATUS_FRUIT);
-				//pc.killSkillEffectTimer(STATUS_FRUIT);
-				pc.setSkillEffect(STATUS_FRUIT, sec * 1000);
-				SC_SkillBrave.send(pc, pc.getId(), 3, pc.getSkillEffectTimeSec(L1SkillId.STATUS_FRUIT));
-				SC_SkillBrave.broadcast(pc, pc.getId(), 3, 0);
-				
-			}
-		}
-		else if(pInfo.getPassiveId() == PassiveID.RESIST_ELEMENT.toInt()) {
-			SC_OwnCharAttrDef.send(pc);
-			SC_SPMR.send(pc);
-		}
-		
-		return true;
-	}
-	
-	public boolean useItem(L1PcInstance pc, L1ItemInstance item){
-		PassiveInfo pInfo = fromBookId(item.getItemId());
-		if(pInfo == null)
-			return false;
-		
-		if(masterPassive(pc, pInfo))
-			pc.getInventory().DeleteItemAmount(item, 1);
-		return true;
-	}
-	
+    public boolean useItem(L1PcInstance pc, L1ItemInstance book) {
+        final PassiveInfo passive = fromBookId(book.getItemId());
+        if (passive == null) return false;
+        if (pc.isPassive(passive.getPassiveId())) {
+            pc.sendPackets("이미 배운 마법입니다.");
+            return true;
+        }
+        if (pc.getClassNumber() != passive.getClassType()) {
+            pc.sendPackets(String.format("해당 아이템은 %s만 사용할 수 있습니다.", CLASS_NAMES[passive.getClassType()]));
+            return true;
+        }
+        if (pc.getInventory().GetByServerID(book.getId()) != book) return true;
+
+        final int charId = pc.getId();
+        try {
+            if (book.getRecordingColumns() != 0)
+                pc.getInventory().saveItem(book, CUserInventory.COL_SAVE_ALL);
+            try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(
+                    pc, CacheD.accountOrderKey("item-use:", charId))) {
+                if (pc.isPassive(passive.getPassiveId()) || !tx.debit(book, 1)) return true;
+                tx.requireTables("passive_user_info");
+                tx.sql(con -> CSkillAcquireStorage.insertPassive(con, charId, passive));
+                tx.onFailure(() -> SC_SystemMessage.send(pc, "패시브 습득을 저장하지 못했습니다."));
+                tx.commit(() -> applyLearned(pc, passive));
+            }
+        } catch (RuntimeException failure) {
+            DatabaseFactory.logOperationFailure(PassiveLoader.class, "useItem", failure);
+            SC_SystemMessage.send(pc, "패시브 스킬북 사용을 처리하지 못했습니다.");
+        }
+        return true;
+    }
+
+    private static void applyLearned(L1PcInstance pc, PassiveInfo passive) {
+        final int passiveId = passive.getPassiveId();
+        pc.addPassive(passive);
+        if (passiveId == PassiveID.FOU_SLAYER_BRAVE.toInt())
+            SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.포우브레이브, 3890, true);
+        if (passiveId == PassiveID.DOUBLE_BREAK_DESTINY.toInt() && pc.hasSkillEffect(L1SkillId.DOUBLE_BRAKE))
+            pc.removeSkillEffect(L1SkillId.DOUBLE_BRAKE);
+        SC_ADD_ACTIVE_SPELL_EX_NOTI.send(pc, passiveId, passiveId == PassiveID.ARMOR_GUARD.toInt() ? 10 : 0);
+        final long sound = SC_SkillSound.pack(pc.getId(), 231);
+        SC_SkillSound.sendPacked(pc, sound);
+        SC_SkillSound.broadcastPacked(pc, sound);
+        if (passiveId == PassiveID.DARK_HORSE.toInt() && pc.hasSkillEffect(STATUS_FRUIT)) {
+            final int seconds = pc.getSkillEffectTimeSec(STATUS_FRUIT);
+            pc.removeSkillEffect(STATUS_FRUIT);
+            pc.setSkillEffect(STATUS_FRUIT, seconds * 1000);
+            SC_SkillBrave.send(pc, pc.getId(), 3, pc.getSkillEffectTimeSec(STATUS_FRUIT));
+            SC_SkillBrave.broadcast(pc, pc.getId(), 3, 0);
+        } else if (passiveId == PassiveID.RESIST_ELEMENT.toInt()) {
+            SC_OwnCharAttrDef.send(pc);
+            SC_SPMR.send(pc);
+        }
+    }
+
+    public void applyLoaded(L1PcInstance pc, int[] ids) {
+        if (ids == null) return;
+        for (int id : ids) {
+            PassiveInfo info = fromPassiveId(id);
+            if (info != null) pc.addPassive(info);
+        }
+        final ArrayList<PassiveInfo> passives = pc.getPassives();
+        if (passives != null && !passives.isEmpty())
+            SC_ALL_SPELL_PASSIVE_NOTI.sendPassives(pc, passives);
+    }
+
 	public void dispose(){
 		if(m_passives != null){
 			m_passives.clear();

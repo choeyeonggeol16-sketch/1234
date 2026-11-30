@@ -4,28 +4,28 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
 import l1j.server.server.utils.IntRange;
 
 public class CompanionSkillEnchantInfo {
 	private static HashMap<Integer, CompanionSkillEnchantInfo[]> m_enchant_info;
 	public static void do_load(){
 		final HashMap<Integer, CompanionSkillEnchantInfo[]> enchant_info = new HashMap<Integer, CompanionSkillEnchantInfo[]>();
-		Selector.exec("select * from companion_skills_enchant", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionSkillEnchantInfo eInfo = newInstance(rs);
-					CompanionSkillEnchantInfo[] array = enchant_info.get(eInfo.get_tier());
-					if(array == null){
-						array = new CompanionSkillEnchantInfo[10];
-						enchant_info.put(eInfo.get_tier(), array);
-					}
-					array[eInfo.get_enchant() - 1] = eInfo;
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_skills_enchant");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionSkillEnchantInfo eInfo = newInstance(rs);
+				CompanionSkillEnchantInfo[] array = enchant_info.get(eInfo.get_tier());
+				if(array == null){
+					array = new CompanionSkillEnchantInfo[10];
+					enchant_info.put(eInfo.get_tier(), array);
 				}
+				array[eInfo.get_enchant() - 1] = eInfo;
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionSkillEnchantInfo.class, "do_load", failure);
+		}
 		m_enchant_info = enchant_info;
 	}
 	

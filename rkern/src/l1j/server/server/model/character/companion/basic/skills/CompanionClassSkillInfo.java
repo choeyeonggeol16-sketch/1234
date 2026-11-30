@@ -5,8 +5,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
 import l1j.server.server.utils.GameUtils;
 
 public class CompanionClassSkillInfo {
@@ -15,26 +14,25 @@ public class CompanionClassSkillInfo {
 	public static void do_load(){
 		final HashMap<String, HashMap<Integer, CompanionClassSkillInfo>> companion_class_skills = new HashMap<String, HashMap<Integer, CompanionClassSkillInfo>>();
 		final HashMap<Integer, Integer> companion_id_to_tier = new HashMap<Integer, Integer>();
-		Selector.exec("select * from companion_class_skills order by class_name,tier asc", new FullSelectorHandler(){
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionClassSkillInfo sInfo = newInstance(rs);
-					HashMap<Integer, CompanionClassSkillInfo> skills = companion_class_skills.get(sInfo.get_class_name());
-					if(skills == null){
-						skills = new HashMap<Integer, CompanionClassSkillInfo>();
-						companion_class_skills.put(sInfo.get_class_name(), skills);	
-					}
-					
-					int tier = sInfo.get_tier();
-					skills.put(tier, sInfo);
-					for(int id : sInfo.get_skills_id())
-						companion_id_to_tier.put(id, tier);
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_class_skills order by class_name,tier asc");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionClassSkillInfo sInfo = newInstance(rs);
+				HashMap<Integer, CompanionClassSkillInfo> skills = companion_class_skills.get(sInfo.get_class_name());
+				if(skills == null){
+					skills = new HashMap<Integer, CompanionClassSkillInfo>();
+					companion_class_skills.put(sInfo.get_class_name(), skills);
 				}
+
+				int tier = sInfo.get_tier();
+				skills.put(tier, sInfo);
+				for(int id : sInfo.get_skills_id())
+					companion_id_to_tier.put(id, tier);
 			}
-			
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionClassSkillInfo.class, "do_load", failure);
+		}
 		m_companion_class_skills = companion_class_skills;
 		m_companion_id_to_tier = companion_id_to_tier;
 	}

@@ -3,7 +3,6 @@ package l1j.server.server.model.character.combat.arena.dogfight.history;
 import l1j.server.server.model.shop.NpcShopView;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,8 +27,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NoSell;
 import l1j.server.server.shared.KeyValuePair;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.CommonUtil;
 
@@ -59,25 +56,27 @@ public class DogFightHistory {
 
     private DogFightHistory(){
         m_winners_item_id = new HashMap<Integer, DogFightOldTicketInfo>();
-        Selector.exec("select max(game_number) + 1 as next_number from dogfight_history", new FullSelectorHandler(){
-            @Override
-            public void result(ResultSet rs) throws Exception {
-                if(rs.next()){
-                    m_current_game_number = rs.getInt("next_number");
-                }else{
-                    m_current_game_number = 0;
-                }
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("select max(game_number) + 1 as next_number from dogfight_history");
+                var rs = statement.executeQuery()) {
+            if(rs.next()){
+                m_current_game_number = rs.getInt("next_number");
+            }else{
+                m_current_game_number = 0;
             }
-        });
-        Selector.exec("select winner_item_id, winner_dividend, ticket_price from dogfight_history", new FullSelectorHandler(){
-            @Override
-            public void result(ResultSet rs) throws Exception {
-                while(rs.next()){
-                    DogFightOldTicketInfo otInfo = DogFightOldTicketInfo.newInstance(rs);
-                    m_winners_item_id.put(otInfo.get_item_id(), otInfo);
-                }
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(DogFightHistory.class, "load", failure);
+        }
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("select winner_item_id, winner_dividend, ticket_price from dogfight_history");
+                var rs = statement.executeQuery()) {
+            while(rs.next()){
+                DogFightOldTicketInfo otInfo = DogFightOldTicketInfo.newInstance(rs);
+                m_winners_item_id.put(otInfo.get_item_id(), otInfo);
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(DogFightHistory.class, "load", failure);
+        }
     }
 
     public int get_current_game_number(){

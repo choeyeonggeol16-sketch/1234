@@ -4,23 +4,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class NpcSpeedData {
 	private static HashMap<Integer, NpcSpeedData> m_npc_speed_data;
 	public static void do_load(){
 		HashMap<Integer, NpcSpeedData> npc_speed_data = new HashMap<Integer, NpcSpeedData>();
-		Selector.exec("select * from npc_speed_data", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					NpcSpeedData o = newInstance(rs);
-					npc_speed_data.put(o.get_monster_id(), o);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from npc_speed_data");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				NpcSpeedData o = newInstance(rs);
+				npc_speed_data.put(o.get_monster_id(), o);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(NpcSpeedData.class, "do_load", failure);
+		}
 		m_npc_speed_data = npc_speed_data;
 	}
 	

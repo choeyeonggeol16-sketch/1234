@@ -1,15 +1,13 @@
 package l1j.server.server.model.item.teleport.designated;
 
-import java.sql.ResultSet;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class DesignatedTeleportLoader{
 	private static DesignatedTeleportLoader _instance;
@@ -42,15 +40,16 @@ public class DesignatedTeleportLoader{
 	
 	private HashMap<Integer, DesignatedTeleportElement> load(){
 		HashMap<Integer, DesignatedTeleportElement> elements = new HashMap<Integer, DesignatedTeleportElement>(256);
-		Selector.exec("select * from tb_designate_teleport_scroll", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){				
-					DesignatedTeleportElement element = DesignatedTeleportElement.newInstance(rs);
-					elements.put(element.get_item_id(), element);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_designate_teleport_scroll");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				DesignatedTeleportElement element = DesignatedTeleportElement.newInstance(rs);
+				elements.put(element.get_item_id(), element);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DesignatedTeleportLoader.class, "load", failure);
+		}
 		
 		return elements;
 	}

@@ -1,4 +1,5 @@
 package l1j.server.server.model.Instance;
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.PreparedStatement;
@@ -169,8 +170,6 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.mysql.CharacterStatReceipt;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.Handler;
 import l1j.server.server.model.character.bookmark.CUserBookmark;
 import l1j.server.server.templates.BookmarkSlot;
 import l1j.server.server.utils.CPCParamDB;
@@ -5938,30 +5937,30 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 		set_lateral_damage(0);
 		set_lateral_reduction(0);
 		set_lateral_magic_rate(0);
-		Updator.exec("delete from tb_lateral_status where character_id=?", new Handler() {
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, getId());
-			}
-		});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("delete from tb_lateral_status where character_id=?")) {
+			pstm.setInt(1, getId());
+			pstm.executeUpdate();
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(L1PcInstance.class, "delete_lateral_status", failure);
+		}
 	}
 
 	public void update_lateral_status() {
-		Updator.exec(
-				"insert into tb_lateral_status set character_id=?, lateral_damage=?, lateral_reduction=?, lateral_magic_rate=? on duplicate key update  lateral_damage=?, lateral_reduction=?, lateral_magic_rate=?",
-				new Handler() {
-					@Override
-					public void handle(PreparedStatement pstm) throws Exception {
-						int idx = 0;
-						pstm.setInt(++idx, getId());
-						pstm.setInt(++idx, get_lateral_damage());
-						pstm.setInt(++idx, get_lateral_reduction());
-						pstm.setInt(++idx, get_lateral_magic_rate());
-						pstm.setInt(++idx, get_lateral_damage());
-						pstm.setInt(++idx, get_lateral_reduction());
-						pstm.setInt(++idx, get_lateral_magic_rate());
-					}
-				});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("insert into tb_lateral_status set character_id=?, lateral_damage=?, lateral_reduction=?, lateral_magic_rate=? on duplicate key update  lateral_damage=?, lateral_reduction=?, lateral_magic_rate=?")) {
+			int idx = 0;
+			pstm.setInt(++idx, getId());
+			pstm.setInt(++idx, get_lateral_damage());
+			pstm.setInt(++idx, get_lateral_reduction());
+			pstm.setInt(++idx, get_lateral_magic_rate());
+			pstm.setInt(++idx, get_lateral_damage());
+			pstm.setInt(++idx, get_lateral_reduction());
+			pstm.setInt(++idx, get_lateral_magic_rate());
+			pstm.executeUpdate();
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(L1PcInstance.class, "update_lateral_status", failure);
+		}
 	}
 
 	private DungeonTimeUserInformation _dtInfo = DungeonTimeUserInformation.newInstance();

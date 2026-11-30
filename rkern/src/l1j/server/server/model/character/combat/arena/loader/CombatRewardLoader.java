@@ -1,14 +1,11 @@
 package l1j.server.server.model.character.combat.arena.loader;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.HashMap;
 import java.util.LinkedList;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.item.reward.AbstractReward;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 
 public class CombatRewardLoader{
 	private static final String[] REWARD_KIND = new String[]{
@@ -58,22 +55,21 @@ public class CombatRewardLoader{
 			
 			for(int k=REWARD_KIND.length - 1; k>=0; --k){
 				final int kind_index = k;
-				Selector.exec("select * from tb_combat_rewards where combat_type=? and kind=?", new SelectorHandler(){
-					@Override
-					public void handle(PreparedStatement pstm) throws Exception {
-						pstm.setString(1, g_types[type_index].to_kr_desc());
-						pstm.setString(2, REWARD_KIND[kind_index]);
-					}
-					@Override
-					public void result(ResultSet rs) throws Exception {
+				try (var connection = DatabaseFactory.getInstance().getConnection();
+						var pstm = connection.prepareStatement("select * from tb_combat_rewards where combat_type=? and kind=?")) {
+					pstm.setString(1, g_types[type_index].to_kr_desc());
+					pstm.setString(2, REWARD_KIND[kind_index]);
+					try (var rs = pstm.executeQuery()) {
 						LinkedList<AbstractReward> list = new LinkedList<AbstractReward>();
 						while(rs.next())
 							list.add(AbstractReward.newInstance(rs));
-						
+
 						int size = list.size();
 						reward_2d[kind_index] = size > 0 ? list.toArray(new AbstractReward[size]) : null;
 					}
-				});
+				} catch (Exception failure) {
+					DatabaseFactory.logOperationFailure(CombatRewardLoader.class, "load", failure);
+				}
 				
 			}
 		}

@@ -13,10 +13,6 @@ import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2DeckState;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.Handler;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 
 public class BQSCharacterDataLoader {
     private static final String LOCK_SNAPSHOT =
@@ -67,13 +63,10 @@ public class BQSCharacterDataLoader {
     }
     
     public static BQSCharacterData loadCharacterBqs(L1PcInstance pc){
-        Selector.exec("select * from tb_mbook_characterinfo where character_id=?", new SelectorHandler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, pc.getId());
-            }
-            @Override
-            public void result(ResultSet rs) throws Exception {
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("select * from tb_mbook_characterinfo where character_id=?")) {
+            pstm.setInt(1, pc.getId());
+            try (var rs = pstm.executeQuery()) {
                 if(rs.next()){
                     pc.setBqs(BQSCharacterData.newInstance(rs));
                 }else{
@@ -82,7 +75,9 @@ public class BQSCharacterDataLoader {
                     pc.setBqs(bqs);
                 }
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(BQSCharacterDataLoader.class, "loadCharacterBqs", failure);
+        }
         return pc.getBqs();
     }
     
@@ -191,10 +186,12 @@ public class BQSCharacterDataLoader {
     }
 
     public static void deleteCharactersBps(Collection<L1PcInstance> col){
-        Updator.exec("truncate table tb_mbook_characterinfo", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {}
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("truncate table tb_mbook_characterinfo")) {
+            statement.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(BQSCharacterDataLoader.class, "deleteCharactersBps", failure);
+        }
         
         for(L1PcInstance pc : col){
             if(pc == null)

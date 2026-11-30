@@ -1,13 +1,11 @@
 package l1j.server.server.model.world.instance.dungeon.time.loader;
 
-import java.sql.ResultSet;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimePotion;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class DungeonTimePotionLoader{
 	private static DungeonTimePotionLoader _instance;
@@ -40,15 +38,16 @@ public class DungeonTimePotionLoader{
 	
 	private HashMap<Integer, DungeonTimePotion> load(){
 		HashMap<Integer, DungeonTimePotion> potions = new HashMap<Integer, DungeonTimePotion>(16);
-		Selector.exec("select * from tb_dungeon_time_potion", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					DungeonTimePotion potion = DungeonTimePotion.newInstance(rs);
-					potions.put(potion.get_item_id(), potion);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_dungeon_time_potion");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				DungeonTimePotion potion = DungeonTimePotion.newInstance(rs);
+				potions.put(potion.get_item_id(), potion);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DungeonTimePotionLoader.class, "load", failure);
+		}
 		
 		return potions;
 	}

@@ -4,24 +4,24 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 import l1j.server.server.utils.GameUtils;
 
 public class CompanionBuffInfo {
 	private static HashMap<Integer, CompanionBuffInfo> m_buffs;
 	public static void do_load(){
 		HashMap<Integer, CompanionBuffInfo> buffs = new HashMap<Integer, CompanionBuffInfo>();
-		Selector.exec("select * from companion_buff", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionBuffInfo bInfo = newInstance(rs);
-					buffs.put(bInfo.get_item_id(), bInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_buff");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionBuffInfo bInfo = newInstance(rs);
+				buffs.put(bInfo.get_item_id(), bInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionBuffInfo.class, "do_load", failure);
+		}
 		m_buffs = buffs;
 	}
 	

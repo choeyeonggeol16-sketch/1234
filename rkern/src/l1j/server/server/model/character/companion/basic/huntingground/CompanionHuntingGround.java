@@ -4,22 +4,23 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class CompanionHuntingGround {
 	private static HashMap<Integer, CompanionHuntingGround> m_hunting_grounds;
 	public static void do_load(){
 		HashMap<Integer, CompanionHuntingGround> hunting_grounds = new HashMap<Integer, CompanionHuntingGround>();
-		Selector.exec("select * from companion_hunting_ground", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionHuntingGround hground = newInstance(rs);
-					hunting_grounds.put(hground.get_map_id(), hground);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_hunting_ground");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionHuntingGround hground = newInstance(rs);
+				hunting_grounds.put(hground.get_map_id(), hground);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionHuntingGround.class, "do_load", failure);
+		}
 		m_hunting_grounds = hunting_grounds;
 	}
 	

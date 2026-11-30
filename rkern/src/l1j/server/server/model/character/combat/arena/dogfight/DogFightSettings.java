@@ -1,11 +1,10 @@
 package l1j.server.server.model.character.combat.arena.dogfight;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.server.storage.sql.property.IPropertyHandler;
-import l1j.server.server.storage.sql.property.SqlPropertyReader;
+import l1j.server.server.utils.GameUtils;
+import l1j.server.DatabaseFactory;
+
 
 public class DogFightSettings {
 	public static int CASTER_NPC_ID;
@@ -38,91 +37,94 @@ public class DogFightSettings {
 	public static int FAKE_SKILL_RATE;
 	
 	public static void do_load(){
-		SqlPropertyReader.do_exec("dogfight_settings", "section", "val", new IPropertyHandler(){
-			@Override
-			public void on_load(String section, SqlPropertyReader reader, ResultSet rs) throws SQLException {
-				switch(section){
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select section, val from dogfight_settings");
+				var rs = statement.executeQuery()) {
+			while (rs.next()) {
+				switch (rs.getString("section")) {
 				case "CasterNpcId":
-					CASTER_NPC_ID = reader.read_int(rs);
+					CASTER_NPC_ID = rs.getInt("val");
 					break;
 				case "MessengerNpcId":
-					MESSENGER_NPC_ID = reader.read_int(rs);
+					MESSENGER_NPC_ID = rs.getInt("val");
 					break;
 				case "RemainMessage":
-					REMAIN_MESSAGE = reader.read_string(rs);
+					REMAIN_MESSAGE = rs.getString("val");
 					break;
 				case "StartMessage":
-					START_MESSAGE = reader.read_string(rs);
+					START_MESSAGE = rs.getString("val");
 					break;
 				case "TicketPrice":
-					TICKET_PRICE = reader.read_int(rs);
+					TICKET_PRICE = rs.getInt("val");
 					break;
 				case "TicketItemId":
-					TICKET_ITEM_ID = reader.read_int(rs);
+					TICKET_ITEM_ID = rs.getInt("val");
 					break;
 				case "DividendStartMessage":
-					DIVIDEND_START_MESSAGE = reader.read_string(rs);
+					DIVIDEND_START_MESSAGE = rs.getString("val");
 					break;
 				case "DividendMessage":
-					DIVIDEND_MESSAGE = reader.read_string(rs);
+					DIVIDEND_MESSAGE = rs.getString("val");
 					break;
 				case "WinnerMessage":
-					WINNER_MESSAGE = reader.read_string(rs);
+					WINNER_MESSAGE = rs.getString("val");
 					break;
 				case "TicketName":
-					TICKET_NAME = reader.read_string(rs);
+					TICKET_NAME = rs.getString("val");
 					break;
 				case "DefaultTicketCount":
-					DEFAULT_TICKET_COUNT = reader.read_int(rs);
+					DEFAULT_TICKET_COUNT = rs.getInt("val");
 					break;
 				case "NextMatchReadySeconds":
-					NEXT_MATCH_READY_SECONDS = reader.read_int(rs);
+					NEXT_MATCH_READY_SECONDS = rs.getInt("val");
 					break;
 				case "IsOnRun":
-					IS_ON_RUN = reader.read_boolean(rs);
+					IS_ON_RUN = Boolean.parseBoolean(rs.getString("val"));
 					break;
 				case "IsOnGames":
-					IS_ON_GAMES = reader.read_int_array(rs, "\\,");
+					IS_ON_GAMES = GameUtils.parseToIntArray(rs.getString("val"), "\\,");
 					break;
 				case "OnKillPercent":
-					ON_SKILL_PERCENT = reader.read_int(rs);
+					ON_SKILL_PERCENT = rs.getInt("val");
 					break;
 				case "NextGameMessage":
-					NEXT_GAME_MESSAGE = reader.read_string(rs);
+					NEXT_GAME_MESSAGE = rs.getString("val");
 					break;
 				case "MessageByMinute":
-					MESSAGE_BY_MINUTE = reader.read_string(rs);
+					MESSAGE_BY_MINUTE = rs.getString("val");
 					break;
 				case "ExchangeRate":
-					EXCHANGE_RATE = reader.read_double_by_percent(rs);
+					EXCHANGE_RATE = rs.getInt("val") * 0.01;
 					break;
 				case "LimitDividend":
-					LIMIT_DIVIDEND = reader.read_double(rs);
+					LIMIT_DIVIDEND = Double.parseDouble(rs.getString("val"));
 					break;
 				case "MessengerMessageByMinute":
-					MESSENGER_MESSAGE_BY_MINUTE = reader.read_string(rs);
+					MESSENGER_MESSAGE_BY_MINUTE = rs.getString("val");
 					break;
 				case "MessengerRemainMessage":
-					MESSENGER_REMAIN_MESSAGE = reader.read_string(rs);
+					MESSENGER_REMAIN_MESSAGE = rs.getString("val");
 					break;
 				case "MessengerRemainMessageSeconds":
-					MESSENGER_REMAIN_MESSAGE_SECONDS = reader.read_int(rs);
+					MESSENGER_REMAIN_MESSAGE_SECONDS = rs.getInt("val");
 					break;
 				case "MessengerSellClosingMessage":
-					MESSENGER_SELL_CLOSING_MESSAGE = reader.read_string(rs);
+					MESSENGER_SELL_CLOSING_MESSAGE = rs.getString("val");
 					break;
 				case "Fake_Hit":
-					FAKE_HIT = reader.read_int(rs);
+					FAKE_HIT = rs.getInt("val");
 					break;
 				case "Fake_Damage":
-					FAKE_DAMAGE = reader.read_int(rs);
+					FAKE_DAMAGE = rs.getInt("val");
 					break;
 				case "Fake_Skill_Rate":
-					FAKE_SKILL_RATE = reader.read_int(rs);
+					FAKE_SKILL_RATE = rs.getInt("val");
 					break;
-					
+
 				}
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DogFightSettings.class, "do_load", failure);
+		}
 	}
 }

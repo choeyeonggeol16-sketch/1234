@@ -1,10 +1,9 @@
 package l1j.server.server.model.BookQuest.Loader;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.util.Calendar;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.BookQuest.BQSInformation;
 import l1j.server.server.model.BookQuest.BQSWQUpdator;
@@ -20,10 +19,6 @@ import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.shared.command.Command;
 import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.command.CommandTree;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
-import l1j.server.server.storage.sql.handler.Handler;
 import l1j.server.server.utils.L1SpawnUtil;
 
 public class BQSLoadManager implements Command{
@@ -58,23 +53,24 @@ public class BQSLoadManager implements Command{
     }
     
     public static void loadBqsUpdateCalendar(){
-        Selector.exec("select * from tb_mbook_wq_startup", new FullSelectorHandler(){
-            @Override
-            public void result(ResultSet rs) throws Exception{
-                if(rs.next()){
-                    Calendar cal = CGameTime.getRealTimeCalendar();
-                    BQS_UPDATE_CALENDAR = (Calendar)cal.clone();
-                    BQS_UPDATE_CALENDAR.setTimeInMillis(rs.getTimestamp("update_info").getTime());
-                    BQS_UPDATE_CALENDAR.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
-                    long diff_hours = (cal.getTimeInMillis() - BQS_UPDATE_CALENDAR.getTimeInMillis()) / 3_600_000L;
-                    if(diff_hours > BQS_UPDATE_HOURS)
-                        updateBqsUpdateCalendar();
-                    cal.clear();
-                }else{
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("select * from tb_mbook_wq_startup");
+                var rs = statement.executeQuery()) {
+            if(rs.next()){
+                Calendar cal = CGameTime.getRealTimeCalendar();
+                BQS_UPDATE_CALENDAR = (Calendar)cal.clone();
+                BQS_UPDATE_CALENDAR.setTimeInMillis(rs.getTimestamp("update_info").getTime());
+                BQS_UPDATE_CALENDAR.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
+                long diff_hours = (cal.getTimeInMillis() - BQS_UPDATE_CALENDAR.getTimeInMillis()) / 3_600_000L;
+                if(diff_hours > BQS_UPDATE_HOURS)
                     updateBqsUpdateCalendar();
-                }
+                cal.clear();
+            }else{
+                updateBqsUpdateCalendar();
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(BQSLoadManager.class, "loadBqsUpdateCalendar", failure);
+        }
     }
     
     public static void updateBqsUpdateCalendar(){
@@ -83,14 +79,15 @@ public class BQSLoadManager implements Command{
         BQS_UPDATE_CALENDAR.set(Calendar.HOUR_OF_DAY, BQS_UPDATE_STDHOUR);
         BQS_UPDATE_CALENDAR.set(Calendar.MINUTE, 0);
         BQS_UPDATE_CALENDAR.set(Calendar.SECOND, 0);
-        Updator.exec("insert into tb_mbook_wq_startup set id=1, update_info=? on duplicate key update update_info=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception{
-                Timestamp ts = new Timestamp(BQS_UPDATE_CALENDAR.getTimeInMillis());
-                pstm.setTimestamp(1, ts);
-                pstm.setTimestamp(2, ts);
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("insert into tb_mbook_wq_startup set id=1, update_info=? on duplicate key update update_info=?")) {
+            Timestamp ts = new Timestamp(BQS_UPDATE_CALENDAR.getTimeInMillis());
+            pstm.setTimestamp(1, ts);
+            pstm.setTimestamp(2, ts);
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(BQSLoadManager.class, "updateBqsUpdateCalendar", failure);
+        }
         if(oldCal != null){
             oldCal.clear();
             oldCal = null;
@@ -99,10 +96,12 @@ public class BQSLoadManager implements Command{
     }
     
     public static void truncateBqsUpdateCalendar(){
-        Updator.exec("truncate table tb_mbook_wq_startup", new Handler(){
-            public void handle(PreparedStatement pstm) throws Exception{
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("truncate table tb_mbook_wq_startup")) {
+            statement.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(BQSLoadManager.class, "truncateBqsUpdateCalendar", failure);
+        }
         updateBqsUpdateCalendar();
     }
     

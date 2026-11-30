@@ -1,17 +1,12 @@
 package l1j.server.server.model.character.combat.arena.dogfight.history;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
-import l1j.server.server.storage.sql.handler.Handler;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.IntRange;
@@ -50,16 +45,17 @@ public class DogFightTicketIdManager {
     }
 
     private void do_load() {
-        Selector.exec("select * from dogfight_item_id", new FullSelectorHandler() {
-            @Override
-            public void result(ResultSet rs) throws Exception {
-                if (rs.next()) {
-                    m_item_id = rs.getInt("last_item_id");
-                } else {
-                    m_item_id = START_TICKET_ITEM_ID;
-                }
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("select * from dogfight_item_id");
+                var rs = statement.executeQuery()) {
+            if (rs.next()) {
+                m_item_id = rs.getInt("last_item_id");
+            } else {
+                m_item_id = START_TICKET_ITEM_ID;
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(DogFightTicketIdManager.class, "do_load", failure);
+        }
 
         if (m_item_id == START_TICKET_ITEM_ID) {
             do_update();
@@ -102,30 +98,22 @@ public class DogFightTicketIdManager {
 
         // 3. ★ 무한생성 방지 — DB에 실제로 이 티켓을 보유한 로우가 있는지 확인
         //    (존재하지 않는 ID로 템플릿 몰래 만들어주면 가짜 티켓이 생기는 꼴)
-        final boolean[] exists = {false};
-        boolean queryOk = false;
+        boolean exists = false;
         for (final String table : ITEM_TABLES) {
-            try {
-                Selector.exec("select count(*) as cnt from " + table
-                        + " where item_id = " + item_id + " limit 1", new FullSelectorHandler() {
-                    @Override
-                    public void result(ResultSet rs) throws Exception {
-                        if (rs.next() && rs.getInt("cnt") > 0) {
-                            exists[0] = true;
-                        }
+            try (var connection = DatabaseFactory.getInstance().getConnection();
+                    var statement = connection.prepareStatement("select 1 from " + table + " where item_id = ? limit 1")) {
+                statement.setInt(1, item_id);
+                try (var rs = statement.executeQuery()) {
+                    if (rs.next()) {
+                        exists = true;
+                        break;
                     }
-                });
-                if (exists[0]) {
-                    queryOk = true;
-                    break;
                 }
-            } catch (Exception e) {
-                _log.warning("[DogFight] ensure 조회 실패(" + table + "): " + e.getMessage());
-                queryOk = true; // 조회 실패시엔 생성 허용 (보수적으로 복구 우선)
-                break;
+            } catch (Exception failure) {
+                DatabaseFactory.logOperationFailure(DogFightTicketIdManager.class, "ensure_template", failure);
             }
         }
-        if (!exists[0]) {
+        if (!exists) {
             // DB 어디에도 없음 → 이미 유실된/가짜 ID → 템플릿 만들어주지 않음
             _log.warning("[DogFight] DB에 존재하지 않는 티켓 ID 요청 — 복구 거부: " + item_id);
             return null;
@@ -147,19 +135,18 @@ public class DogFightTicketIdManager {
     /** 유통 중인 티켓 id를 찾아 set에 수집 */
     private void collect_live_ids(Set<Integer> out) {
         for (final String table : ITEM_TABLES) {
-            try {
-                Selector.exec("select distinct item_id from " + table
-                        + " where item_id >= " + START_TICKET_ITEM_ID
-                        + " and item_id < " + m_item_id, new FullSelectorHandler() {
-                    @Override
-                    public void result(ResultSet rs) throws Exception {
-                        while (rs.next()) {
-                            out.add(rs.getInt("item_id"));
-                        }
+            try (var connection = DatabaseFactory.getInstance().getConnection();
+                    var statement = connection.prepareStatement("select distinct item_id from " + table
+                            + " where item_id >= ? and item_id < ?")) {
+                statement.setInt(1, START_TICKET_ITEM_ID);
+                statement.setInt(2, m_item_id);
+                try (var rs = statement.executeQuery()) {
+                    while (rs.next()) {
+                        out.add(rs.getInt("item_id"));
                     }
-                });
-            } catch (Exception e) {
-                _log.warning("[DogFight] " + table + " 조회 실패: " + e.getMessage());
+                }
+            } catch (Exception failure) {
+                DatabaseFactory.logOperationFailure(DogFightTicketIdManager.class, "collect_live_ids", failure);
             }
         }
     }
@@ -227,19 +214,20 @@ public class DogFightTicketIdManager {
     }
 
     private void do_update() {
-        Updator.exec("insert into dogfight_item_id set identity=?, last_date=?, last_item_id=? "
-                + "on duplicate key update "
-                + "last_date=?, last_item_id=?", new Handler() {
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                String local_time = CommonUtil.getLocalTime();
-                int idx = 0;
-                pstm.setInt(++idx, 0);
-                pstm.setString(++idx, local_time);
-                pstm.setInt(++idx, m_item_id);
-                pstm.setString(++idx, local_time);
-                pstm.setInt(++idx, m_item_id);
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("insert into dogfight_item_id set identity=?, last_date=?, last_item_id=? "
+                    + "on duplicate key update "
+                    + "last_date=?, last_item_id=?")) {
+            String local_time = CommonUtil.getLocalTime();
+            int idx = 0;
+            pstm.setInt(++idx, 0);
+            pstm.setString(++idx, local_time);
+            pstm.setInt(++idx, m_item_id);
+            pstm.setString(++idx, local_time);
+            pstm.setInt(++idx, m_item_id);
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(DogFightTicketIdManager.class, "do_update", failure);
+        }
     }
 }

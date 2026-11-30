@@ -1,14 +1,12 @@
 package l1j.server.server.model.character.combat.arena;
 
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_BOX_ATTR_CHANGE_NOTI_PACKET.Box;
 import l1j.server.server.shared.geometry.GameRectangle;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 
 public class CombatInformation {
 	public static CombatInformation newInstance(ResultSet rs) throws SQLException{
@@ -126,17 +124,16 @@ public class CombatInformation {
 			_team_informations = null;
 		}
 		
-		Selector.exec("select * from tb_combat_team_informations where combat_id=?", new SelectorHandler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, get_combat_id());
-			}
-			@Override
-			public void result(ResultSet rs) throws Exception {
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("select * from tb_combat_team_informations where combat_id=?")) {
+			pstm.setInt(1, get_combat_id());
+			try (var rs = pstm.executeQuery()) {
 				while(rs.next())
 					add_team_informations(CombatTeamInformation.newInstance(rs));
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CombatInformation.class, "create_team_informations", failure);
+		}
 		return this;
 	}
 	

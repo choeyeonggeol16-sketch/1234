@@ -240,6 +240,49 @@ public class DatabaseFactory {
         return getConnectionInstance();
     }
 
+    public static void logOperationFailure(Class<?> source, String operation, Exception failure) {
+        LOGGER.log(Level.WARNING, source.getSimpleName() + "." + operation + " failed", failure);
+    }
+
+    @FunctionalInterface
+    public interface BatchParameters {
+        void bind(PreparedStatement statement, int index) throws SQLException;
+    }
+
+    /** Flush bounded JDBC batches in one transaction so a later failure rolls back the whole operation. */
+    public static void executeBatch(String query, int count, BatchParameters parameters) throws SQLException {
+        if (count == 0) return;
+        final int batchSize = 1000;
+        try (var connection = getConnectionInstance(); var statement = connection.prepareStatement(query)) {
+            connection.setAutoCommit(false);
+            try {
+                for (int index = 0; index < count; index++) {
+                    parameters.bind(statement, index);
+                    statement.addBatch();
+                    statement.clearParameters();
+                    if ((index + 1) % batchSize == 0) {
+                        statement.executeBatch();
+                        statement.clearBatch();
+                    }
+                }
+                if (count % batchSize != 0) statement.executeBatch();
+                connection.commit();
+            } catch (SQLException | RuntimeException | Error failure) {
+                try {
+                    connection.rollback();
+                } catch (SQLException | RuntimeException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                    try {
+                        discardConnection(connection);
+                    } catch (SQLException | RuntimeException discardFailure) {
+                        failure.addSuppressed(discardFailure);
+                    }
+                }
+                throw failure;
+            }
+        }
+    }
+
     /** An uncertain commit or rollback must never leave a reusable transaction. */
     public static void discardConnection(Connection connection) throws SQLException {
         if (Proxy.isProxyClass(connection.getClass())

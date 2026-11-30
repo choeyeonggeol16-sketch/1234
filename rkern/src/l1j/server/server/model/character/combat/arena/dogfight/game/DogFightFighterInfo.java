@@ -1,30 +1,24 @@
 package l1j.server.server.model.character.combat.arena.dogfight.game;
 
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.game.trigger.DogFightTriggerInfo;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.shared.ObjectWrapper;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
 
 public class DogFightFighterInfo {
 	public static HashMap<Integer, ArrayList<DogFightFighterInfo>> do_load(final int game_id){
 		final ObjectWrapper<HashMap<Integer, ArrayList<DogFightFighterInfo>>> wrapper = new ObjectWrapper<HashMap<Integer, ArrayList<DogFightFighterInfo>>>();
 		wrapper.value = new HashMap<Integer, ArrayList<DogFightFighterInfo>>();		
-		Selector.exec("select * from dogfight_fighter_info where game_id=?", new SelectorHandler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, game_id);
-			}
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("select * from dogfight_fighter_info where game_id=?")) {
+			pstm.setInt(1, game_id);
+			try (var rs = pstm.executeQuery()) {
 				while(rs.next()){
 					DogFightFighterInfo o = newInstance(rs);
 					ArrayList<DogFightFighterInfo> corner_members = wrapper.value.get(o.get_corner_id());
@@ -35,7 +29,9 @@ public class DogFightFighterInfo {
 					corner_members.add(o);
 				}
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DogFightFighterInfo.class, "do_load", failure);
+		}
 		return wrapper.value;
 	}
 

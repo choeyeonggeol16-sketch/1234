@@ -4,8 +4,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 
 public class CompanionSkillInfo {
@@ -14,24 +14,23 @@ public class CompanionSkillInfo {
 	public static void do_load(){
 		final HashMap<Integer, HashMap<Integer, CompanionSkillInfo>> companion_skills = new HashMap<Integer, HashMap<Integer, CompanionSkillInfo>>();
 		final HashMap<Integer, Byte> exercise_skills = new HashMap<Integer, Byte>();
-		Selector.exec("select * from companion_skills order by skill_id,enchant asc", new FullSelectorHandler(){
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionSkillInfo sInfo = newInstance(rs);
-					HashMap<Integer, CompanionSkillInfo> skills = companion_skills.get(sInfo.get_skill_id());
-					if(skills == null){
-						skills = new HashMap<Integer, CompanionSkillInfo>();
-						companion_skills.put(sInfo.get_skill_id(), skills);	
-					}
-					skills.put(sInfo.get_enchant(), sInfo);
-					if(sInfo.get_is_exercise())
-						exercise_skills.put(sInfo.get_skill_id(), Byte.MIN_VALUE);
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_skills order by skill_id,enchant asc");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionSkillInfo sInfo = newInstance(rs);
+				HashMap<Integer, CompanionSkillInfo> skills = companion_skills.get(sInfo.get_skill_id());
+				if(skills == null){
+					skills = new HashMap<Integer, CompanionSkillInfo>();
+					companion_skills.put(sInfo.get_skill_id(), skills);
 				}
+				skills.put(sInfo.get_enchant(), sInfo);
+				if(sInfo.get_is_exercise())
+					exercise_skills.put(sInfo.get_skill_id(), Byte.MIN_VALUE);
 			}
-			
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionSkillInfo.class, "do_load", failure);
+		}
 		m_companion_skills = companion_skills;
 		m_exercise_skills = exercise_skills;
 	}

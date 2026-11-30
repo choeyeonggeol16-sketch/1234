@@ -1,8 +1,7 @@
 package l1j.server.server.model.item.pride;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -13,10 +12,6 @@ import l1j.server.server.model.character.combat.statistics.Kda;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.shared.PropertyReader;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.executors.Updator;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
-import l1j.server.server.storage.sql.handler.Handler;
 
 public class PrideLoadManager {
 	private static PrideLoadManager _instance;
@@ -50,41 +45,44 @@ public class PrideLoadManager {
 	
 	private ConcurrentHashMap<Integer, PrideInfo> load(){
 		final ObjectWrapper<ConcurrentHashMap<Integer, PrideInfo>> wrapper = new ObjectWrapper<ConcurrentHashMap<Integer, PrideInfo>>();
-		Selector.exec("select * from pride_items", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				ConcurrentHashMap<Integer, PrideInfo> prides = new ConcurrentHashMap<Integer, PrideInfo>();
-				while(rs.next()){
-					PrideInfo pInfo = PrideInfo.newInstance(rs);
-					prides.put(pInfo.get_object_id(), pInfo);
-				}
-				wrapper.value = prides;
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from pride_items");
+				var rs = statement.executeQuery()) {
+			ConcurrentHashMap<Integer, PrideInfo> prides = new ConcurrentHashMap<Integer, PrideInfo>();
+			while(rs.next()){
+				PrideInfo pInfo = PrideInfo.newInstance(rs);
+				prides.put(pInfo.get_object_id(), pInfo);
 			}
-		});
+			wrapper.value = prides;
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(PrideLoadManager.class, "load", failure);
+		}
 		return wrapper.value;
 	}
 	
 	public void put_pride(final PrideInfo pInfo){
 		m_prides.put(pInfo.get_object_id(), pInfo);
-		Updator.exec("insert into pride_items set object_id=?, target_object_id=?, target_name=?", new Handler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				int idx = 0;
-				pstm.setInt(++idx, pInfo.get_object_id());
-				pstm.setInt(++idx, pInfo.get_target_object_id());
-				pstm.setString(++idx, pInfo.get_target_name());
-			}
-		});	
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("insert into pride_items set object_id=?, target_object_id=?, target_name=?")) {
+			int idx = 0;
+			pstm.setInt(++idx, pInfo.get_object_id());
+			pstm.setInt(++idx, pInfo.get_target_object_id());
+			pstm.setString(++idx, pInfo.get_target_name());
+			pstm.executeUpdate();
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(PrideLoadManager.class, "put_pride", failure);
+		}
 	}
 	public void remove_pride(final PrideInfo pInfo){
 		m_prides.remove(pInfo.get_object_id());
-		Updator.exec("delete from pride_items where object_id=?", new Handler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception{
-				int idx = 0;
-				pstm.setInt(++idx, pInfo.get_object_id());
-			}
-		});
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("delete from pride_items where object_id=?")) {
+			int idx = 0;
+			pstm.setInt(++idx, pInfo.get_object_id());
+			pstm.executeUpdate();
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(PrideLoadManager.class, "remove_pride", failure);
+		}
 	}
 	
 	

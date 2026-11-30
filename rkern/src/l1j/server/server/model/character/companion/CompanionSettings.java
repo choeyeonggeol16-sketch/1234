@@ -1,10 +1,8 @@
 package l1j.server.server.model.character.companion;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 
-import l1j.server.server.storage.sql.property.IPropertyHandler;
-import l1j.server.server.storage.sql.property.SqlPropertyReader;
+import l1j.server.DatabaseFactory;
+
 
 public class CompanionSettings {
 	public static int FRIEND_SHIP_MAX_GUAGE = 100000;
@@ -53,144 +51,147 @@ public class CompanionSettings {
 	public static int NAME_CHANGED_ITEM_ID;
 	public static double EXP_BY_MASTER_EXP;
 	public static void do_load(){
-		SqlPropertyReader.do_exec("companion_settings", "section", "val", new IPropertyHandler(){
-			@Override
-			public void on_load(String section, SqlPropertyReader reader, ResultSet rs) throws SQLException {
-				switch(section){
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select section, val from companion_settings");
+				var rs = statement.executeQuery()) {
+			while (rs.next()) {
+				switch (rs.getString("section")) {
 				case "ExpScale":
-					EXP_SCALE = reader.read_int(rs);
+					EXP_SCALE = rs.getInt("val");
 					break;
 				case "FriendShipByExp":
-					FRIEND_SHIP_BY_EXP = reader.read_double_by_percent(rs);
+					FRIEND_SHIP_BY_EXP = rs.getInt("val") * 0.01;
 					break;
 				case "FriendShipToMarble":
-					FRIEND_SHIP_TO_MARBLE = reader.read_int(rs);
+					FRIEND_SHIP_TO_MARBLE = rs.getInt("val");
 					break;
 				case "CompanionMaxLevel":
-					COMPANION_MAX_LEVEL = reader.read_int(rs);
+					COMPANION_MAX_LEVEL = rs.getInt("val");
 					break;
 				case "HitByLevel":
-					HIT_BY_LEVEL = reader.read_double_by_percent(rs);
+					HIT_BY_LEVEL = rs.getInt("val") * 0.01;
 					break;
 				case "HitByLevelDiff":
-					HIT_BY_LEVEL_DIFF = reader.read_double_by_percent(rs);
+					HIT_BY_LEVEL_DIFF = rs.getInt("val") * 0.01;
 					break;
 				case "MinimumHit":
-					MINIMUM_HIT = reader.read_int(rs);
+					MINIMUM_HIT = rs.getInt("val");
 					break;
 				case "MaximumHit":
-					MAXIMUM_HIT = reader.read_int(rs);
+					MAXIMUM_HIT = rs.getInt("val");
 					break;
 				case "DmgByLevel":
-					DMG_BY_LEVEL = reader.read_double_by_percent(rs);
+					DMG_BY_LEVEL = rs.getInt("val") * 0.01;
 					break;
 				case "DmgByLevelDiff":
-					DMG_BY_LEVEL_DIFF = reader.read_double_by_percent(rs);
+					DMG_BY_LEVEL_DIFF = rs.getInt("val") * 0.01;
 					break;
 				case "ReductionByMR":
-					REDUCTION_BY_MR = reader.read_double_by_percent(rs);
+					REDUCTION_BY_MR = rs.getInt("val") * 0.01;
 					break;
 				case "ReductionByElemental":
-					REDUCTION_BY_ELEMENTAL = reader.read_double_by_percent(rs);
+					REDUCTION_BY_ELEMENTAL = rs.getInt("val") * 0.01;
 					break;
 				case "MagnificationByCritical":
-					MAGNIFICATION_BY_CRITICAL = reader.read_double_by_percent(rs);
+					MAGNIFICATION_BY_CRITICAL = rs.getInt("val") * 0.01;
 					break;
 				case "MinumumDmg":
-					MINIMUM_DMG = reader.read_int(rs);
+					MINIMUM_DMG = rs.getInt("val");
 					break;
 				case "MaximumDmg":
-					MAXIMUM_DMG = reader.read_int(rs);
+					MAXIMUM_DMG = rs.getInt("val");
 					break;
 				case "RegenerationTickSeconds":
-					REGENERATION_TICK_SECONDS = reader.read_int(rs);
+					REGENERATION_TICK_SECONDS = rs.getInt("val");
 					break;
 				case "ComboDuration":
-					COMBO_DURATION_MILLIS = reader.read_int(rs) * 1000;
+					COMBO_DURATION_MILLIS = rs.getInt("val") * 1000;
 					break;
 				case "MagnificationByCombo":
-					MAGNIFICATION_BY_COMBO = reader.read_double_by_percent(rs);
+					MAGNIFICATION_BY_COMBO = rs.getInt("val") * 0.01;
 					break;
 				case "ComboAttackDelayReduce":
-					COMBO_ATTACK_DELAY_REDUCE = reader.read_double(rs);
+					COMBO_ATTACK_DELAY_REDUCE = Double.parseDouble(rs.getString("val"));
 					break;
 				case "ComboMoveDelayReduce":
-					COMBO_MOVE_DELAY_REDUCE = reader.read_double(rs);
+					COMBO_MOVE_DELAY_REDUCE = Double.parseDouble(rs.getString("val"));
 					break;
 				case "MaxStat":
-					MAX_STAT = reader.read_int(rs);
+					MAX_STAT = rs.getInt("val");
 					break;
 				case "ExpSafetyItemId":
-					EXP_SAFETY_ITEMID = reader.read_int(rs);
+					EXP_SAFETY_ITEMID = rs.getInt("val");
 					break;
 				case "MagnificationByPetToPc":
-					MAGNIFICATION_BY_PET_TO_PC = reader.read_double_by_percent(rs);
+					MAGNIFICATION_BY_PET_TO_PC = rs.getInt("val") * 0.01;
 					break;
 				case "MagnificationByPcToPet":
-					MAGNIFICATION_BY_PC_TO_PET = reader.read_double_by_percent(rs);
+					MAGNIFICATION_BY_PC_TO_PET = rs.getInt("val") * 0.01;
 					break;
 				case "TraningInitializeHour":
-					TRANING_INITIALIZE_HOUR = reader.read_int(rs);
+					TRANING_INITIALIZE_HOUR = rs.getInt("val");
 					break;
 				case "TraningExpByLevel":
-					TRANING_EXP_BY_LEVEL = reader.read_int(rs);
+					TRANING_EXP_BY_LEVEL = rs.getInt("val");
 					break;
 				case "TraningPercentByExp":
-					TRANING_PERCENT_BY_EXP = reader.read_double_by_percent(rs);
+					TRANING_PERCENT_BY_EXP = rs.getInt("val") * 0.01;
 					break;
 				case "TraningNeedItemId":
-					TRANING_NEED_ITEM_ID = reader.read_int(rs);
+					TRANING_NEED_ITEM_ID = rs.getInt("val");
 					break;
 				case "TraningNeedItemCount":
-					TRANING_NEED_ITEM_COUNT = reader.read_int(rs);
+					TRANING_NEED_ITEM_COUNT = rs.getInt("val");
 					break;
 				case "TraningNeedFriendShip":
-					TRANING_NEED_ITEM_ID = reader.read_int(rs);
+					TRANING_NEED_ITEM_ID = rs.getInt("val");
 					break;
 				case "TraningMinLevel":
-					TRANING_MIN_LEVEL = reader.read_int(rs);
+					TRANING_MIN_LEVEL = rs.getInt("val");
 					break;
 				case "ExpRestoreNeedAdena":
-					EXP_RESTORE_NEED_ADENA = reader.read_int(rs);
+					EXP_RESTORE_NEED_ADENA = rs.getInt("val");
 					break;
 				case "OblivionNeedAdena":
-					OBLIVION_NEED_ADENA = reader.read_int(rs);
+					OBLIVION_NEED_ADENA = rs.getInt("val");
 					break;
 				case "StatsInitializedItemId":
-					STATS_INITIALIZED_ITEM_ID = reader.read_int(rs);
+					STATS_INITIALIZED_ITEM_ID = rs.getInt("val");
 					break;
 				case "StatsInitializedNeedLevel":
-					STATS_INITIALIZED_NEED_LEVEL = reader.read_int(rs);
+					STATS_INITIALIZED_NEED_LEVEL = rs.getInt("val");
 					break;
 				case "WildBloodItemId":
-					WILD_BLOOD_ITEM_ID = reader.read_int(rs);
+					WILD_BLOOD_ITEM_ID = rs.getInt("val");
 					break;
 				case "ElixirMaxUseCount":
-					ELIXIR_MAX_USE_COUNT = reader.read_int(rs);
+					ELIXIR_MAX_USE_COUNT = rs.getInt("val");
 					break;
 				case "ElixirMinUseLevel":
-					ELIXIR_MIN_USE_LEVEL = reader.read_int(rs);
+					ELIXIR_MIN_USE_LEVEL = rs.getInt("val");
 					break;
 				case "ElixirByLevel":
-					ELIXIR_BY_LEVEL = reader.read_int(rs);
+					ELIXIR_BY_LEVEL = rs.getInt("val");
 					break;
 				case "ElixirStrItemId":
-					ELIXIR_STR_ITEM_ID = reader.read_int(rs);
+					ELIXIR_STR_ITEM_ID = rs.getInt("val");
 					break;
 				case "ElixirConItemId":
-					ELIXIR_CON_ITEM_ID = reader.read_int(rs);
+					ELIXIR_CON_ITEM_ID = rs.getInt("val");
 					break;
 				case "ElixirIntItemId":
-					ELIXIR_INT_ITEM_ID = reader.read_int(rs);
+					ELIXIR_INT_ITEM_ID = rs.getInt("val");
 					break;
 				case "NameChangedTicketItemId":
-					NAME_CHANGED_ITEM_ID = reader.read_int(rs);
+					NAME_CHANGED_ITEM_ID = rs.getInt("val");
 					break;
 				case "ExpByMasterExp":
-					EXP_BY_MASTER_EXP = reader.read_double_by_percent(rs);
+					EXP_BY_MASTER_EXP = rs.getInt("val") * 0.01;
 					break;
 				}
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionSettings.class, "do_load", failure);
+		}
 	}
 }

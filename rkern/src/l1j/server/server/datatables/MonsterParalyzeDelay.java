@@ -1,10 +1,9 @@
 package l1j.server.server.datatables;
 
-import java.sql.ResultSet;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class MonsterParalyzeDelay {
 	private static MonsterParalyzeDelay _instance;
@@ -22,18 +21,19 @@ public class MonsterParalyzeDelay {
 	private MonsterParalyze m_default_paralyze;
 	private MonsterParalyzeDelay(){
 		m_paralyzes = new HashMap<Integer, MonsterParalyze>();
-		Selector.exec("select * from monster_paralyze", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					MonsterParalyze p = new MonsterParalyze();
-					p.skill_id = rs.getInt("skill_id");
-					p.paralyze_delay = rs.getInt("paralyze_delay");
-					p.paralyze_millis = rs.getInt("paralyze_millis");
-					m_paralyzes.put(p.skill_id, p);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from monster_paralyze");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				MonsterParalyze p = new MonsterParalyze();
+				p.skill_id = rs.getInt("skill_id");
+				p.paralyze_delay = rs.getInt("paralyze_delay");
+				p.paralyze_millis = rs.getInt("paralyze_millis");
+				m_paralyzes.put(p.skill_id, p);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(MonsterParalyzeDelay.class, "load", failure);
+		}
 		
 		m_default_paralyze = new MonsterParalyze();
 		m_default_paralyze.skill_id = 0;

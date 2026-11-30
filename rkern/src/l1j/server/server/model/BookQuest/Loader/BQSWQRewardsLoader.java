@@ -1,10 +1,8 @@
 package l1j.server.server.model.BookQuest.Loader;
 
-import java.sql.ResultSet;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class BQSWQRewardsLoader {
 	private static BQSWQRewardsLoader _instance;
@@ -37,22 +35,24 @@ public class BQSWQRewardsLoader {
 	
 	private MonsterBookV2Info.SystemT loadRewardInfo(){
 		MonsterBookV2Info.SystemT sysT = MonsterBookV2Info.SystemT.newInstance();
-		Selector.exec("select * from tb_mbook_wq_reward_info", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next())
-					sysT.add_rewards(MonsterBookV2Info.SystemT.RewardT.newInstance(rs));
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_mbook_wq_reward_info");
+				var rs = statement.executeQuery()) {
+			while(rs.next())
+				sysT.add_rewards(MonsterBookV2Info.SystemT.RewardT.newInstance(rs));
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BQSWQRewardsLoader.class, "loadRewardInfo", failure);
+		}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_mbook_wq_reward_items");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				MonsterBookV2Info.SystemT.RewardT rewardT = sysT.get_rewards(rs.getInt("reward_grade"));
+				rewardT.add_item_rewards(MonsterBookV2Info.SystemT.RewardT.ItemRewardT.newInstance(rs));
 			}
-		});
-		Selector.exec("select * from tb_mbook_wq_reward_items", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					MonsterBookV2Info.SystemT.RewardT rewardT = sysT.get_rewards(rs.getInt("reward_grade"));
-					rewardT.add_item_rewards(MonsterBookV2Info.SystemT.RewardT.ItemRewardT.newInstance(rs));
-				}
-			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(BQSWQRewardsLoader.class, "loadRewardInfo", failure);
+		}
 		sysT.set_min_level(BQSLoadManager.BQS_WQ_MINLEVEL);
 		return sysT;
 	}

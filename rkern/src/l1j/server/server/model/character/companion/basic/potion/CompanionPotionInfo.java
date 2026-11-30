@@ -4,26 +4,26 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class CompanionPotionInfo {
 	private static HashMap<Integer, CompanionPotionInfo> m_potions_info;
 	public static void do_load(){
 		HashMap<Integer, CompanionPotionInfo> potions_info = new HashMap<Integer, CompanionPotionInfo>();
-		Selector.exec("select * from companion_potion_info", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionPotionInfo pInfo = CompanionPotionInfo.newInstance(rs);
-					potions_info.put(pInfo.get_potion_id(), pInfo);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_potion_info");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionPotionInfo pInfo = CompanionPotionInfo.newInstance(rs);
+				potions_info.put(pInfo.get_potion_id(), pInfo);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionPotionInfo.class, "do_load", failure);
+		}
 		m_potions_info = potions_info;
 	}
 	

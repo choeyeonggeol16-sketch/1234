@@ -4,11 +4,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
+import l1j.server.DatabaseFactory;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
 import l1j.server.server.shared.arrangement.ArrangeParser;
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
 
 public class AlchemyProbability{
 	private static AlchemyProbability _instance;
@@ -41,15 +40,16 @@ public class AlchemyProbability{
 	
 	private HashMap<Integer, AlchemyProbStruct> load(){
 		HashMap<Integer, AlchemyProbStruct> sequences = new HashMap<Integer, AlchemyProbStruct>(8);
-		Selector.exec("select * from tb_alchemy_probability", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					AlchemyProbStruct struct = AlchemyProbStruct.newInstance(rs);
-					sequences.put(struct.get_alchemy_id(), struct);
-				}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_alchemy_probability");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				AlchemyProbStruct struct = AlchemyProbStruct.newInstance(rs);
+				sequences.put(struct.get_alchemy_id(), struct);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(AlchemyProbability.class, "load", failure);
+		}
 		return sequences;
 	}
 

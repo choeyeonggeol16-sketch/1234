@@ -1,23 +1,18 @@
 package l1j.server.server.model.character.combat.arena.dogfight.game.trigger;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.SelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class DogFightTriggerInfo {
 	public static DogFightTriggerInfo do_load(final int game_id, final int corner_id, final int member_id){
 		final DogFightTriggerInfo tInfo = newInstance();
-		Selector.exec("select * from dogfight_fighter_trigger where game_id=? and corner_id=? and member_id=?", new SelectorHandler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, game_id);
-				pstm.setInt(2, corner_id);
-				pstm.setInt(3, member_id);
-			}
-			@Override
-			public void result(ResultSet rs) throws Exception {
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("select * from dogfight_fighter_trigger where game_id=? and corner_id=? and member_id=?")) {
+			pstm.setInt(1, game_id);
+			pstm.setInt(2, corner_id);
+			pstm.setInt(3, member_id);
+			try (var rs = pstm.executeQuery()) {
 				while(rs.next()){
 					DogFightTrigger trigger = DogFightTrigger.newInstance(rs);
 					switch(trigger.get_trigger_type().to_int()){
@@ -36,7 +31,9 @@ public class DogFightTriggerInfo {
 					}
 				}
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(DogFightTriggerInfo.class, "do_load", failure);
+		}
 		return tInfo;
 	}
 	

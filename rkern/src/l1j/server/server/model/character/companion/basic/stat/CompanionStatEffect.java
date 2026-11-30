@@ -4,27 +4,28 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.server.storage.sql.executors.Selector;
-import l1j.server.server.storage.sql.handler.FullSelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class CompanionStatEffect {
 	private static HashMap<Integer, HashMap<Integer, CompanionStatEffect>> m_stat_effects;
 	public static void do_load(){
 		HashMap<Integer, HashMap<Integer, CompanionStatEffect>> stat_effects = new HashMap<Integer, HashMap<Integer, CompanionStatEffect>>();
-		Selector.exec("select * from companion_stat_effects", new FullSelectorHandler(){
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					CompanionStatEffect effect = newInstance(rs);
-					HashMap<Integer, CompanionStatEffect> stats = stat_effects.get(effect.get_stat_type().to_int());
-					if(stats == null){
-						stats = new HashMap<Integer, CompanionStatEffect>();
-						stat_effects.put(effect.get_stat_type().to_int(), stats);	
-					}
-					stats.put(effect.get_value(), effect);
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from companion_stat_effects");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				CompanionStatEffect effect = newInstance(rs);
+				HashMap<Integer, CompanionStatEffect> stats = stat_effects.get(effect.get_stat_type().to_int());
+				if(stats == null){
+					stats = new HashMap<Integer, CompanionStatEffect>();
+					stat_effects.put(effect.get_stat_type().to_int(), stats);
 				}
+				stats.put(effect.get_value(), effect);
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(CompanionStatEffect.class, "do_load", failure);
+		}
 		m_stat_effects = stat_effects;
 	}
 	
