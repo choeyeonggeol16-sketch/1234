@@ -6183,8 +6183,12 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             return;
         }
 		if (arg.equalsIgnoreCase("몹드랍")) {
-			DropTable.reload();
-			gm.sendPackets("droplist 테이블이 리로드 되었습니다.");	
+			try {
+                DropTable.reload();
+                gm.sendPackets("droplist 테이블이 리로드 되었습니다.");
+            } catch (RuntimeException failure) {
+                gm.sendPackets("droplist 리로드 실패: 이전 데이터 유지");
+            }
 	//	} else if (arg.equalsIgnoreCase("오림주문서")) {	
 		//	L1OrimScrollEnchant.reload();
 		//	gm.sendPackets("오림 장신구 강화주문서 정보가 리로드 되었습니다.");

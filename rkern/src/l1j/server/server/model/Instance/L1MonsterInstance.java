@@ -67,7 +67,8 @@ public class L1MonsterInstance extends L1NpcInstance {
     private DeathSettlement _pendingPartyDrop; // guarded by this
     private volatile byte _dropRemovalRequest;
 
-	private boolean _storeDroped;
+    private static final byte DROP_UNPREPARED = 0, DROP_DEFERRED = 1, DROP_PREPARED = 2;
+    private volatile byte m_DropState; // existing NPC monitor owns transitions
 
     /** Retail CDesirePQ runtime. Lazily allocated on the first real desire. */
     public CDesirePQ _desirePQ;
@@ -176,7 +177,6 @@ public class L1MonsterInstance extends L1NpcInstance {
 
 	public L1MonsterInstance(L1Npc template) {
 		super(template);
-		_storeDroped = false;
 		synchronized (this) {
 			CNpcSpecialAction.OnCreated(this, template.get_npcId());
 
@@ -193,16 +193,65 @@ public class L1MonsterInstance extends L1NpcInstance {
 		if (isAiRunning()) {
 			return;
 		}
-		if (!_storeDroped) {
-			DropTable.getInstance().setDrop(this, getInventory());			
-			if(getInventory() == null)
-				return;
-			getInventory().shuffle();
-			_storeDroped = true;
-		}
+        if (m_DropState == DROP_UNPREPARED && !PrepareLiveDropInventory(false)) return;
 		setActived(false);
 		startAI();
 	}
+
+    /** Existing potion, light, pickup and refinement users still need real
+     * inventory while alive. All other normal loot is deferred until death. */
+    private synchronized boolean PrepareLiveDropInventory(boolean transformed) {
+        if (_destroyed || isDead() || isDeathProcessing() || _dropRemovalRequest != 0) return false;
+        if (m_DropState != DROP_UNPREPARED) return true;
+        final CInventory source = getInventory();
+        if (source == null) return false;
+        final DropTable table = DropTable.getInstance();
+        final L1Npc template = getNpcTemplate();
+        final DropTable.DropDefinition definition = template.GetDropData().GetSnapshot();
+        final int id = template.get_npcId();
+        if (definition.RequiresLiveInventory() || isPickupItem() || template.get_digestitem() > 0
+                || id == 45032 || id == 81069 || id == 45166 || id == 45167
+                || (transformed && isResurrect())) {
+            m_DropState = DROP_PREPARED;
+            table.DropItemToInventory(this, source, definition);
+        } else {
+            m_DropState = DROP_DEFERRED;
+        }
+        source.shuffle();
+        return true;
+    }
+
+    /** Preserve taming's inventory transfer without rerolling a settled corpse. */
+    public synchronized void PrepareDropForTransfer() {
+        if (m_DropState == DROP_PREPARED || _destroyed || isDead()
+                || isDeathProcessing() || _dropRemovalRequest != 0 || isResurrect()) return;
+        final CInventory source = getInventory();
+        if (source == null) return;
+        final DropTable table = DropTable.getInstance();
+        m_DropState = DROP_PREPARED;
+        table.DropItemToInventory(this, source, getNpcTemplate().GetDropData().GetSnapshot());
+    }
+
+    /** Generate both reward lanes once on the existing death worker,
+     * before handing the prepared inventory to the world serializer. */
+    private synchronized boolean BeforeDropItemOnDying(DeathSettlement job) {
+        if (!isCurrentDeath(job.epoch)) return false;
+        final CInventory source = getInventory();
+        if (source == null) return false;
+        if (job.dropPrepared) return true;
+        job.dropPrepared = true;
+        final DropTable table = DropTable.getInstance();
+        final DropTable.DropDefinition definition = getNpcTemplate().GetDropData().GetSnapshot();
+        if (m_DropState != DROP_PREPARED) {
+            m_DropState = DROP_PREPARED;
+            if (!isResurrect()) {
+                table.DropItemToInventory(this, source, definition);
+                source.shuffle();
+            }
+        }
+        table.DropItemAdenaToInventory(this, source, definition);
+        return true;
+    }
 
     /** The committed pickup amount excludes pre-existing merged loot. */
     @Override
@@ -787,6 +836,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
         L1PcInstance[] members;
         CInventory source;
         boolean claimed; // guarded by NPC monitor
+        boolean dropPrepared; // guarded by NPC monitor; never reroll on retry
         boolean routed; // only the claimed dispatcher may run the initial drop
         boolean retryArmed; // guarded by NPC monitor
         int retryAttempts; // guarded by NPC monitor
@@ -842,6 +892,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
     private void FinishMonsterDeath(int epoch) {
         synchronized (this) {
             if (isCurrentDeath(epoch)) {
+                m_DropState = DROP_PREPARED;
                 setExp(0);
                 setLawful(0);
                 setKarma(0);
@@ -1121,6 +1172,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
         try {
             int npcId = getNpcTemplate().get_npcId();
             if (npcId == 45640 && getCurrentSpriteId() != 2332) return false;
+            if (!BeforeDropItemOnDying(job)) return false;
             ArrayList<L1Character> dropTargetList = new ArrayList<>();
             ArrayList<Integer> dropHateList = new ArrayList<>();
             ArrayList<Integer> damage = new ArrayList<>();
@@ -1149,11 +1201,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
 	}
 
 	public boolean is_storeDroped() {
-		return _storeDroped;
+		return m_DropState == DROP_PREPARED;
 	}
 
-	public void set_storeDroped(boolean flag) {
-		_storeDroped = flag;
+	public synchronized void set_storeDroped(boolean flag) {
+		m_DropState = flag ? DROP_PREPARED : DROP_UNPREPARED;
 	}
 
 	private int _ubSealCount = 0;
@@ -1272,9 +1324,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
 		if(_transformHandler != null)
 			_transformHandler.onTransFormNotify(this);
 		super.transform(template);
+        if (getInventory() == null) return;
 		getInventory().clearItems();
-		DropTable.getInstance().setDrop(this, getInventory());
-		getInventory().shuffle();
+        m_DropState = DROP_UNPREPARED;
+        PrepareLiveDropInventory(true);
 	}
 
 	private PapPearlMonitor _PapPearlMonster;// 행동
@@ -1387,7 +1440,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
         if (_destroyed || isDeathProcessing()) return;
         final boolean wasDead = isDead();
         super.resurrect(hp);
-        if (wasDead && !isDead() && getCurrentHp() > 0) ++_deathEpoch;
+        if (wasDead && !isDead() && getCurrentHp() > 0) {
+            m_DropState = DROP_PREPARED;
+            ++_deathEpoch;
+        }
     }
 
     public synchronized void re() {

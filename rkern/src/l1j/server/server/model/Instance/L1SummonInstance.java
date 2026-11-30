@@ -9,7 +9,6 @@ import l1j.server.server.model.world.CWorldWork;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorld;
@@ -149,9 +148,7 @@ public class L1SummonInstance extends L1NpcInstance {
 		setLightSize(target.getLightSize());
 		setPetcost(6);
 
-		if (target instanceof L1MonsterInstance && !((L1MonsterInstance) target).is_storeDroped()) {
-			DropTable.getInstance().setDrop(target, target.getInventory());
-		}
+        if (target instanceof L1MonsterInstance monster) monster.PrepareDropForTransfer();
 
 		setInventory(target.getInventory());
 		target.setInventory(null);

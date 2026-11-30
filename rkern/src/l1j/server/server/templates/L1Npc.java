@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.L1Object;
+import l1j.server.server.model.item.drop.DropTable;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
@@ -60,6 +61,18 @@ public class L1Npc extends L1Object implements Cloneable {
 	}
 	
 	private volatile int _npcid;
+    // Like CNPCClassConst, the template owns a stable shared class-level drop reference.
+    private transient volatile DropTable.CNpcClassDropData m_DropData;
+
+    public final DropTable.CNpcClassDropData GetDropData() {
+        final DropTable.CNpcClassDropData data = m_DropData;
+        if (data != null && data.GetClassId() == _npcid) return data;
+        synchronized (this) {
+            if (m_DropData == null || m_DropData.GetClassId() != _npcid)
+                m_DropData = DropTable.BindClassDropData(_npcid);
+            return m_DropData;
+        }
+    }
 
     // Client NPC kind ID for world-object field 39; zero preserves the old wire.
     private int _npc_class_id;
@@ -79,6 +92,7 @@ public class L1Npc extends L1Object implements Cloneable {
 	public synchronized void set_npcId(int i) {
         final int previous = _npcid;
         if (previous == i) return;
+        m_DropData = DropTable.BindClassDropData(i);
         _npcid = i;
         CWorld.npcTemplateIdChanged(this, previous);
 	}

@@ -1232,7 +1232,10 @@ public class L1NpcInstance extends L1Character {
         final CWorld world = CWorld.getInstance();
         final var log = java.util.logging.Logger.getLogger(L1NpcInstance.class.getName());
         try {
-            DropTable.getInstance().append_drop_adena(lastAttacker, this);
+            // Monster death preparation owns both reward lanes. Other NPC types
+            // retain the original adena entry point.
+            if (!(this instanceof L1MonsterInstance))
+                DropTable.getInstance().append_drop_adena(lastAttacker, this);
             final List<L1ItemInstance> items = source.getItemSnapshot();
             if (items.isEmpty()) return;
             final boolean protectedDrop = contribute != null && contribute.HasGroundPriority();
