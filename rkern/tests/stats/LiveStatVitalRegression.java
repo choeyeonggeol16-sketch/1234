@@ -76,6 +76,7 @@ public final class LiveStatVitalRegression {
         pc.addBaseMaxHp((short)200,false); pc.addBaseMaxMp(200,false);
         check(pc.getMaxHp()==projection.hp()&&pc.getMaxMp()==projection.mp(),"projection equals applied reset");
         pc.AddStatBonuses(0,0,-3,0,-3,0,false);
+        pc.ResetPrimaryStats(13,13,24,13,24,13);
         pc.SetStatCon(45); pc.SetStatWis(45);
         pc.setCurrentHp(pc.getMaxHp()); pc.setCurrentMp(pc.getMaxMp());
         pc.SetStatCon(34); pc.SetStatWis(34);
