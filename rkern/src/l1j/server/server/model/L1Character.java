@@ -1284,9 +1284,10 @@ public class L1Character extends L1Object {
         final long previous = m_SkillHPMP;
         final long updated = ((long) mp << 32) | Integer.toUnsignedLong(hp);
         if (previous != updated) m_SkillHPMP = updated;
-        if ((int) previous != hp) clampCurrentHp();
         final long changedPrimary = m_SkillPrimaryStats ^ primaryStats;
+        // Both lanes must be published before clamping a combined modifier.
         SetSkillPrimaryStats(primaryStats, false);
+        if ((int) previous != hp) clampCurrentHp();
         if ((int) (previous >>> 32) != mp) clampCurrentMp();
         ApplySkillAc(ac);
         SetSkillMDefend(mr);
@@ -1314,9 +1315,9 @@ public class L1Character extends L1Object {
     public final StatResetVitals projectStatResetVitals(int baseHp, int baseMp, int con, int wis) {
         final long skill = m_SkillHPMP;
         final int hp = Math.clamp((long) baseHp + m_nAddedHP + (int) skill, 1, 10_000_000)
-                + CPCParamDB.pureHpMpBonus(con);
+                + CPCParamDB.pureHpMpBonus(ValidateStat(con + GetAddedStatCon(), 0));
         final int mp = Math.clamp((long) baseMp + m_nAddedMP + (int) (skill >>> 32), 0, 10_000_000)
-                + CPCParamDB.pureHpMpBonus(wis);
+                + CPCParamDB.pureHpMpBonus(ValidateStat(wis + GetAddedStatWis(), 0));
         return new StatResetVitals(hp, mp);
     }
 
@@ -1325,7 +1326,7 @@ public class L1Character extends L1Object {
 		int maxhp = delta == 0 ? m_nMaxHP : Math.clamp((long) m_nBaseHP + m_nAddedHP + delta, 1, 10_000_000);
 
         if (this instanceof L1PcInstance)
-            maxhp += CPCParamDB.pureHpMpBonus(GetStatCon());
+            maxhp += CPCParamDB.pureHpMpBonus(GetTotalStatCon());
 		return maxhp;
 	}
 
@@ -1339,9 +1340,17 @@ public class L1Character extends L1Object {
 	}
 
 	public final void addBaseMaxHp(short i) {
-		m_nBaseHP = Math.max(1, Math.min(32767, m_nBaseHP + i));
-		ValidateMaxHP();
+        addBaseMaxHp(i, true);
 	}
+
+    /** Suppress intermediate packets for staged reset and multi-level growth. */
+    public final void addBaseMaxHp(short i, boolean notify) {
+        final int oldMax = notify && this instanceof L1PcInstance ? getMaxHp() : 0;
+        m_nBaseHP = Math.max(1, Math.min(32767, m_nBaseHP + i));
+        ValidateMaxHP();
+        if (notify && this instanceof L1PcInstance pc && oldMax != getMaxHp())
+            pc.PublishVitalChanges(true, false);
+    }
 
 	public void addMaxHp(int i) {
         final int oldMax = this instanceof L1PcInstance ? getMaxHp() : 0;
@@ -1381,8 +1390,7 @@ public class L1Character extends L1Object {
 		final int delta = (int) (m_SkillHPMP >>> 32);
 		int maxmp = delta == 0 ? m_nMaxMP : Math.clamp((long) m_nBaseMP + m_nAddedMP + delta, 0, 10_000_000);
 
-        int wis = this instanceof L1PcInstance ? GetStatWis() : GetTotalStatWis();
-        maxmp += CPCParamDB.pureHpMpBonus(wis);
+        maxmp += CPCParamDB.pureHpMpBonus(GetTotalStatWis());
 		return maxmp;
 	}
 
@@ -1395,9 +1403,16 @@ public class L1Character extends L1Object {
 	}
 
 	public final void addBaseMaxMp(int i) {
-		m_nBaseMP = Math.clamp(m_nBaseMP + i, 0, 32767);
-		ValidateMaxMP();
+        addBaseMaxMp(i, true);
 	}
+
+    public final void addBaseMaxMp(int i, boolean notify) {
+        final int oldMax = notify && this instanceof L1PcInstance ? getMaxMp() : 0;
+        m_nBaseMP = Math.clamp((long) m_nBaseMP + i, 0, 32767);
+        ValidateMaxMP();
+        if (notify && this instanceof L1PcInstance pc && oldMax != getMaxMp())
+            pc.PublishVitalChanges(false, true);
+    }
 
 	public void setMaxMp(int mp) {
         final int oldMax = this instanceof L1PcInstance ? getMaxMp() : 0;
@@ -1669,32 +1684,32 @@ public class L1Character extends L1Object {
 	public final byte GetStatWis() { return m_StatWis; }
 	public final byte GetOriginalStatWis() { return m_OriginalStatWis; }
 	public final void SetStatWis(int value) {
-		final int previous = this instanceof L1PcInstance ? GetStatWis() : GetTotalStatWis();
+		final int previous = GetTotalStatWis();
 		m_StatWis = ValidateStat(value, m_OriginalStatWis);
-		if (this instanceof L1PcInstance) {
-			ValidateParameters(VB_MDEFEND);
-			if (GetStatWis() < previous) ValidateParameters(VB_MP);
-		} else if (GetTotalStatWis() < previous) {
-			ValidateParameters(VB_MP);
-		}
+		if (this instanceof L1PcInstance) ValidateParameters(VB_MDEFEND);
+		if (GetTotalStatWis() < previous) ValidateParameters(VB_MP);
 	}
 	public final byte GetAddedStatWis() { return effectiveAddedStat(m_AddedStatWis, 24); }
 	final void AddAddedStatWis(int value) {
 		final int previous = GetTotalStatWis();
 		ADDED_STAT_WIS.getAndAdd(this, value);
 		if (this instanceof L1PcInstance) ValidateParameters(VB_MDEFEND);
-		else if (GetTotalStatWis() < previous) ValidateParameters(VB_MP);
+		if (GetTotalStatWis() < previous) ValidateParameters(VB_MP);
 	}
 	public final byte GetTotalStatWis() { return ValidateStat(GetStatWis() + GetAddedStatWis(), 0); }
 	public final byte GetStatCon() { return m_StatCon; }
 	public final byte GetOriginalStatCon() { return m_OriginalStatCon; }
 	public final void SetStatCon(int value) {
-		final byte previous = m_StatCon;
+		final int previous = GetTotalStatCon();
 		m_StatCon = ValidateStat(value, m_OriginalStatCon);
-		if (m_StatCon < previous && this instanceof L1PcInstance) ValidateParameters(VB_HP);
+		if (this instanceof L1PcInstance && GetTotalStatCon() < previous) ValidateParameters(VB_HP);
 	}
 	public final byte GetAddedStatCon() { return effectiveAddedStat(m_AddedStatCon, 32); }
-	final void AddAddedStatCon(int value) { ADDED_STAT_CON.getAndAdd(this, value); }
+	final void AddAddedStatCon(int value) {
+        final int previous = GetTotalStatCon();
+        ADDED_STAT_CON.getAndAdd(this, value);
+        if (this instanceof L1PcInstance && GetTotalStatCon() < previous) ValidateParameters(VB_HP);
+    }
 	public final byte GetTotalStatCon() { return ValidateStat(GetStatCon() + GetAddedStatCon(), 0); }
 	public final byte GetStatCha() { return m_StatCha; }
 	public final byte GetOriginalStatCha() { return m_OriginalStatCha; }
@@ -1705,19 +1720,31 @@ public class L1Character extends L1Object {
 
 	// BEGIN direct primary-stat operations
 	public final void SetSkillPrimaryStats(long value, boolean notify) {
-		final long changed = m_SkillPrimaryStats ^ value;
-		if (changed == 0) return;
-		final int previousWis = GetTotalStatWis();
-		m_SkillPrimaryStats = value;
-		int parameter = 0;
-		if ((changed & 0xff000000L) != 0) {
-			if (this instanceof L1PcInstance) parameter |= VB_MDEFEND;
-			else if (GetTotalStatWis() < previousWis) parameter |= VB_MP;
-		}
-		if ((changed & 0x0000ff00L) != 0) parameter |= VB_PDEFEND;
-		if (parameter != 0) ValidateParameters(parameter);
-		if (notify) NotifySkillPrimaryStats(changed);
-	}
+        final long changed = m_SkillPrimaryStats ^ value;
+        if (changed == 0) return;
+        final boolean player = this instanceof L1PcInstance;
+        final int oldCon = player ? GetTotalStatCon() : 0;
+        final int oldWis = GetTotalStatWis();
+        m_SkillPrimaryStats = value;
+        int parameter = 0;
+        int notifications = ChangedPrimaryStats(changed);
+        if ((changed & 0xff000000L) != 0) {
+            if (player) parameter |= VB_MDEFEND;
+            final int wis = GetTotalStatWis();
+            if (wis < oldWis) parameter |= VB_MP;
+            if (player && CPCParamDB.pureHpMpBonus(oldWis) != CPCParamDB.pureHpMpBonus(wis))
+                notifications |= NOTIFY_MP;
+        }
+        if (player && (changed & 0xff00000000L) != 0) {
+            final int con = GetTotalStatCon();
+            if (con < oldCon) parameter |= VB_HP;
+            if (CPCParamDB.pureHpMpBonus(oldCon) != CPCParamDB.pureHpMpBonus(con))
+                notifications |= NOTIFY_HP;
+        }
+        if ((changed & 0x0000ff00L) != 0) parameter |= VB_PDEFEND;
+        if (parameter != 0) ValidateParameters(parameter);
+        if (notify) NotifyStatBonuses(notifications);
+    }
 
 	private static final int NOTIFY_STR = 1, NOTIFY_DEX = 2, NOTIFY_CON = 4, NOTIFY_INT = 8,
 			NOTIFY_WIS = 16, NOTIFY_DEFENSE = 32, NOTIFY_MAGIC = 64,
@@ -1736,10 +1763,6 @@ public class L1Character extends L1Object {
 		return notifications;
 	}
 
-	private void NotifySkillPrimaryStats(long changed) {
-		NotifyStatBonuses(ChangedPrimaryStats(changed));
-	}
-
 	/** Applies one equipment source and sends each dependent display once. */
 	public final void AddStatBonuses(int str, int dex, int con, int intelligence, int wis, int cha,
 			boolean magicChanged) {
@@ -1753,16 +1776,22 @@ public class L1Character extends L1Object {
 			notifications |= NOTIFY_DEX;
 		}
 		if (con != 0) {
+            final int old = GetTotalStatCon();
 			AddAddedStatCon(con);
 			notifications |= NOTIFY_CON;
+            if (CPCParamDB.pureHpMpBonus(old) != CPCParamDB.pureHpMpBonus(GetTotalStatCon()))
+                notifications |= NOTIFY_HP;
 		}
 		if (intelligence != 0) {
 			AddAddedStatInt(intelligence);
 			notifications |= NOTIFY_INT;
 		}
 		if (wis != 0) {
+            final int old = GetTotalStatWis();
 			AddAddedStatWis(wis);
 			notifications |= NOTIFY_WIS;
+            if (CPCParamDB.pureHpMpBonus(old) != CPCParamDB.pureHpMpBonus(GetTotalStatWis()))
+                notifications |= NOTIFY_MP;
 		}
 		if (cha != 0) {
             AddAddedStatCha(cha);
@@ -1904,12 +1933,7 @@ public class L1Character extends L1Object {
 	}
 
 	public final void AddStatBonusCon(int i) {
-		AddAddedStatCon(i);
-		NotifyStatBonusCon();
-	}
-
-	private void NotifyStatBonusCon() {
-		NotifyStatBonuses(NOTIFY_CON);
+        if (i != 0) AddStatBonuses(0, 0, i, 0, 0, 0, false);
 	}
 
 	public final void AddStatDex(int i) {
@@ -1939,6 +1963,7 @@ public class L1Character extends L1Object {
 
 	public final void AddStatCha(int i) {
 		SetStatCha(GetStatCha() + i);
+        if (i != 0) NotifyPermanentStat(SC_CHAR_STAT.Stat_Cha);
 	}
 
 	public final void AddOriginalStatCha(int i) {
@@ -1999,12 +2024,7 @@ public class L1Character extends L1Object {
 	}
 
 	public final void AddStatBonusWis(int i) {
-		AddAddedStatWis(i);
-		NotifyStatBonusWis();
-	}
-
-	private void NotifyStatBonusWis() {
-		NotifyStatBonuses(NOTIFY_WIS);
+        if (i != 0) AddStatBonuses(0, 0, 0, 0, i, 0, false);
 	}
 
 	/** Publishes the committed permanent stat using its original packet mode and order. */

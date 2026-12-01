@@ -2346,8 +2346,8 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 					SC_SystemMessage.send(gm, "이미 잠재력활성화 상태입니다.");
 					return;
 				}
-				for (L1NpcInstance npc : CWorld.getInstance().getAllNpc()) {
-					if (npc instanceof L1DollInstance 인형) {
+				for (L1Object object : CWorld.getInstance().getObject()) {
+					if (object instanceof L1DollInstance 인형) {
 						if (인형.getMaster() != null) {
 							count++;
 							인형.deleteDoll(false);
@@ -2364,8 +2364,8 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 					SC_SystemMessage.send(gm, "이미 잠재력은 비활성화상태입니다.");
 					return;
 				}
-				for (L1NpcInstance npc : CWorld.getInstance().getAllNpc()) {
-					if (npc instanceof L1DollInstance 인형) {
+				for (L1Object object : CWorld.getInstance().getObject()) {
+					if (object instanceof L1DollInstance 인형) {
 						if (인형.getMaster() != null) {
 							count++;
 							인형.deleteDoll(false);

@@ -1042,8 +1042,8 @@ public class L1PcInstance extends L1Character {
 			SC_InventoryIcon.iconNewUnLimit(this, L1SkillId.lv93, 2245, true);
 		}
 
-		SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
+		sendVitalUpdate(VITAL_HP);
+		sendVitalUpdate(VITAL_MP);
 		SC_SPMR.send(this);
 		SC_OwnCharAttrDef.send(this);
 	
@@ -1274,28 +1274,65 @@ public class L1PcInstance extends L1Character {
 			return;
 
 		super.setCurrentHp(i);
-		SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
+		sendVitalUpdate(VITAL_HP);
 		if (isInParty()) {
 			// TODO 파티 프로토
 			getParty().refreshPartyMemberStatus(this);
 		}
 	}
 
+    private static final int VITAL_HP = 1, VITAL_MP = 2;
+    private volatile int pendingVitalPublication;
+    private static final AtomicIntegerFieldUpdater<L1PcInstance> PENDING_VITAL_PUBLICATION =
+            AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "pendingVitalPublication");
+
+    private void sendVitalUpdate(int mask) {
+        sendVitalUpdate(getNetConnection(), mask);
+    }
+
+    private void sendVitalUpdate(CUserSocket session, int mask) {
+        if (session == null || mask == 0) return;
+        int failed = 0;
+        if ((mask & VITAL_HP) != 0) {
+            try {
+                if (!SC_HpUpdate.send(session, getCurrentHp(), getMaxHp())) failed |= VITAL_HP;
+            } catch (RuntimeException failure) {
+                failed |= VITAL_HP;
+                _log.log(Level.WARNING, "HP status publication failed: " + getId(), failure);
+            }
+        }
+        if ((mask & VITAL_MP) != 0) {
+            try {
+                if (!SC_MpUpdate.send(session, getCurrentMp(), getMaxMp())) failed |= VITAL_MP;
+            } catch (RuntimeException failure) {
+                failed |= VITAL_MP;
+                _log.log(Level.WARNING, "MP status publication failed: " + getId(), failure);
+            }
+        }
+        if (failed != 0 && getNetConnection() == session && session.ownsReadyGameSession()
+                && session.getActiveChar() == this && !isLogoutStarted()) {
+            int before;
+            do {
+                before = pendingVitalPublication;
+                if ((before & failed) == failed) break;
+            } while (!PENDING_VITAL_PUBLICATION.compareAndSet(this, before, before | failed));
+        }
+    }
+
+    /** Existing User timer retries only failed vital frames, using the newest values. */
+    public final void RetryVitalPublication() {
+        if (pendingVitalPublication == 0 || isLogoutStarted()) return;
+        final CUserSocket session = getNetConnection();
+        if (session == null || !session.ownsReadyGameSession() || session.getActiveChar() != this) return;
+        sendVitalUpdate(session, PENDING_VITAL_PUBLICATION.getAndSet(this, 0));
+    }
+
     /** Publish changed limits after validation; never write current HP/MP back. */
     public final void PublishVitalChanges(boolean hp, boolean mp) {
         if (!hp && !mp) return;
         final CUserSocket session = getNetConnection();
         if (session == null || !session.ownsReadyGameSession() || session.getActiveChar() != this) return;
-        try {
-            if (hp) SC_HpUpdate.send(session, getCurrentHp(), getMaxHp());
-        } catch (RuntimeException failure) {
-            _log.log(Level.WARNING, "HP status publication failed: " + getId(), failure);
-        }
-        try {
-            if (mp) SC_MpUpdate.send(session, getCurrentMp(), getMaxMp());
-        } catch (RuntimeException failure) {
-            _log.log(Level.WARNING, "MP status publication failed: " + getId(), failure);
-        }
+        sendVitalUpdate(session, (hp ? VITAL_HP : 0) | (mp ? VITAL_MP : 0));
         try {
             final CParty party = getParty();
             if (party != null) party.refreshPartyMemberStatus(this);
@@ -1308,10 +1345,10 @@ public class L1PcInstance extends L1Character {
     public void restoreLoginVitalOverflow(int hp, int mp) {
         if (isDead() || getCurrentHp() <= 0 || (hp == 0 && mp == 0)) return;
         if (hp > 0 && changeHpAtomic(hp) >= 0)
-            SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
+            sendVitalUpdate(VITAL_HP);
         if (mp > 0) {
             restoreLoginMpOverflow(mp);
-            SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
+            sendVitalUpdate(VITAL_MP);
         }
         if (isInParty()) getParty().refreshPartyMemberStatus(this);
     }
@@ -1325,7 +1362,7 @@ public class L1PcInstance extends L1Character {
 
 
 		super.setCurrentMp(i);
-		SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
+		sendVitalUpdate(VITAL_MP);
 		if (isInParty()) {
 			// TODO 파티 프로토
 			getParty().refreshPartyMemberStatus(this);
@@ -1417,10 +1454,10 @@ public class L1PcInstance extends L1Character {
             } else if (parameter == BUILDER_HP || parameter == BUILDER_MP) {
                 if (value < (parameter == BUILDER_HP ? 1 : 0) || value > 32767) return false;
                 if (parameter == BUILDER_HP) {
-                    addBaseMaxHp((short) (value - getBaseMaxHp()));
+                    addBaseMaxHp((short) (value - getBaseMaxHp()), false);
                     setCurrentHp(getMaxHp());
                 } else {
-                    addBaseMaxMp(value - getBaseMaxMp());
+                    addBaseMaxMp(value - getBaseMaxMp(), false);
                     setCurrentMp(getMaxMp());
                 }
                 PublishVitalChanges(parameter == BUILDER_HP, parameter == BUILDER_MP);
@@ -1464,7 +1501,7 @@ public class L1PcInstance extends L1Character {
         }
     }
 
-    private boolean builderParameterSavePending;
+    private volatile boolean builderParameterSavePending;
 
     public void RetryBuilderParameterSave() {
         if (!builderParameterSavePending || isLogoutStarted()) return;
@@ -2407,7 +2444,7 @@ public class L1PcInstance extends L1Character {
 				final int newHp = (int) hpChange;
 				if (newHp > 0) {
 					if (newHp != oldHp) {
-						SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
+						sendVitalUpdate(VITAL_HP);
 						if (isInParty()) getParty().refreshPartyMemberStatus(this);
 					}
 				} else {
@@ -2494,7 +2531,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 					}
 					} finally {
 						if (getCurrentHp() == 0) {
-							SC_HpUpdate.send(this, 0, getMaxHp());
+							sendVitalUpdate(VITAL_HP);
 							if (isInParty()) getParty().refreshPartyMemberStatus(this);
 						}
 					}
@@ -2719,7 +2756,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 				// here would overwrite another attack. Notify HP and party status
 				// without a second store.
 				if (newHp != oldHp) {
-					SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
+					sendVitalUpdate(VITAL_HP);
 					if (isInParty()) getParty().refreshPartyMemberStatus(this);
 				}
 			} else {
@@ -2808,7 +2845,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 					// zero. Publish that terminal value once, unless an item
 					// or skill has already restored positive HP.
 					if (getCurrentHp() == 0) {
-						SC_HpUpdate.send(this, 0, getMaxHp());
+						sendVitalUpdate(VITAL_HP);
 						if (isInParty()) getParty().refreshPartyMemberStatus(this);
 					}
 				}
@@ -3985,15 +4022,15 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
                     warnedLegacyGrowth = true;
                 }
             } else if (step < 0) {
-                addBaseMaxHp((short) -hpMpGrowth.hp(earnedLevel));
-                addBaseMaxMp(-hpMpGrowth.mp(earnedLevel));
+                addBaseMaxHp((short) -hpMpGrowth.hp(earnedLevel), false);
+                addBaseMaxMp(-hpMpGrowth.mp(earnedLevel), false);
             } else if (hpMpGrowth.known(earnedLevel)) {
-                addBaseMaxHp((short) hpMpGrowth.hp(earnedLevel));
-                addBaseMaxMp(hpMpGrowth.mp(earnedLevel));
+                addBaseMaxHp((short) hpMpGrowth.hp(earnedLevel), false);
+                addBaseMaxMp(hpMpGrowth.mp(earnedLevel), false);
             } else {
                 int oldHp = getBaseMaxHp(), oldMp = getBaseMaxMp();
-                addBaseMaxHp(CPCParamDB.increaseHp(getType(), GetStatCon()));
-                addBaseMaxMp(CPCParamDB.increaseMp(getType(), GetStatWis()));
+                addBaseMaxHp(CPCParamDB.increaseHp(getType(), GetStatCon()), false);
+                addBaseMaxMp(CPCParamDB.increaseMp(getType(), GetStatWis()), false);
                 hpMpGrowth.record(earnedLevel, getBaseMaxHp() - oldHp, getBaseMaxMp() - oldMp);
             }
             level = target;
@@ -4044,8 +4081,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			getParty().refreshPartyMemberStatus(this);
 		}
 		}
-		SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
+		sendVitalUpdate(VITAL_HP);
+		sendVitalUpdate(VITAL_MP);
 		
 		}
 		
@@ -4179,8 +4216,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 				getParty().refreshPartyMemberStatus(this);
 			}
 			}
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-			SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
+			sendVitalUpdate(VITAL_HP);
+			sendVitalUpdate(VITAL_MP);
 			
 			}
 		if (hasSkillEffect(L1SkillId.프라이드)) {
@@ -4267,7 +4304,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
         final int oldHp = (int) (hpChange >>> 32);
         final int newHp = (int) hpChange;
         if (oldHp == newHp) return;
-        SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
+        sendVitalUpdate(VITAL_HP);
         if (isInParty()) getParty().refreshPartyMemberStatus(this);
     }
 

@@ -1337,6 +1337,7 @@ public final class CIOThreadCallback {
                 } finally {
                     CSkillEffect_p_aura.AuraSkillBySkill(pc);
                 }
+                pc.RetryVitalPublication();
                 pc.RetryOutstandingLevelGifts();
                 pc.RetryBuilderParameterSave();
 			} finally {

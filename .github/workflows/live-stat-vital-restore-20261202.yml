@@ -1,0 +1,83 @@
+name: Live stat vital restoration verification
+on:
+  push:
+    branches: ['rkern/live-stat-vital-restore-20261202']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify removed participation reward references
+        run: |
+          if git grep -n -E '(^|[^[:alnum:]_])(BossAreaDropBossIds1?|BossAreaDropItemId1?|BossAreaDropItemCount1?|BossCoinGet1?|_is특정보스(투)?|is특정보스(투)?|set특정보스(투)?|보스아이템지급여부1?|한입만멘트1?)([^[:alnum:]_]|$)' -- rkern/src; then exit 1; else test "$?" -eq 1; fi
+          git grep -q -F 'BossAreaDropBossIds3' -- rkern/src
+          git grep -q -F 'BossAreaDropBossIds2' -- rkern/src
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/rkern-skill-deps
+          key: rkern-skill-jars-v1
+      - name: Compile complete Java 21 sources
+        run: |
+          export PATH="$JAVA_HOME_21_X64/bin:$PATH"
+          python3 - <<'PY'
+          import importlib.util, os, subprocess, time, urllib.error, urllib.request, zipfile
+          from pathlib import Path
+          root = Path("rkern").resolve()
+          work = Path(os.environ["RUNNER_TEMP"]) / "npc-drop-compile"
+          classes = work / "classes"
+          classes.mkdir(parents=True, exist_ok=True)
+          spec = importlib.util.spec_from_file_location("helper", root / "docs/jproring_cio_integration_20261120/run_game_ab.py")
+          helper = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(helper)
+          deps = Path.home() / ".cache/rkern-skill-deps"
+          deps.mkdir(parents=True, exist_ok=True)
+          for coordinate in helper.DEPS:
+              _, artifact, version = coordinate.rsplit("/", 2)
+              name = f"{artifact}-{version}.jar"
+              target = deps / name
+              if target.exists() and zipfile.is_zipfile(target):
+                  continue
+              last = None
+              for attempt in range(4):
+                  for mirror in ("https://repo.maven.apache.org/maven2", "https://repo1.maven.org/maven2", "https://maven-central.storage-download.googleapis.com/maven2"):
+                      try:
+                          req = urllib.request.Request(f"{mirror}/{coordinate}/{name}", headers={"User-Agent": "RKern-build/1.0"})
+                          with urllib.request.urlopen(req, timeout=20) as stream:
+                              data = stream.read()
+                          temp = target.with_suffix(".tmp")
+                          temp.write_bytes(data)
+                          if not zipfile.is_zipfile(temp):
+                              raise OSError(f"Invalid jar: {name}")
+                          temp.replace(target)
+                          last = None
+                          break
+                      except (OSError, urllib.error.URLError) as error:
+                          last = error
+                  if last is None:
+                      break
+                  time.sleep(2 * (attempt + 1))
+              if last is not None:
+                  raise RuntimeError(f"Unable to fetch {name}") from last
+          cp = helper.classpath(classes, deps)
+          sources = sorted((root / "src").rglob("*.java"))
+          args = work / "sources.txt"
+          args.write_text("".join('"' + str(p) + '"\n' for p in sources), encoding="utf-8")
+          print("Production sources:", len(sources), flush=True)
+          subprocess.run(["javac","-J-Xmx2g","-encoding","UTF-8","-source","21","-target","21","--enable-preview","-cp",cp,"-d",str(classes),"@"+str(args)],check=True,timeout=300)
+          print("PASS Java 21 compile",flush=True)
+          regression = root / "tests/stats/LiveStatVitalRegression.java"
+          subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),str(regression)],check=True)
+          subprocess.run(["java","-ea","--enable-preview","-cp",cp,"LiveStatVitalRegression"],check=True,timeout=120)
+          regression = root / "tests/npc_drop/NpcDropRegression.java"
+          subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),str(regression)],check=True)
+          subprocess.run(["java","-ea","--enable-preview","-cp",cp,"NpcDropRegression"],check=True,timeout=120)
+          for name in ("WorldOccupancyGenerationRegression","WorldVisibilityRegression"):
+              regression = root / "tests/world" / (name + ".java")
+              subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),str(regression)],check=True)
+              subprocess.run(["java","-ea","--enable-preview","-cp",cp,"l1j.server.server.model."+name],check=True,timeout=120)
+          PY

@@ -24,6 +24,7 @@ import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.npc.chat.NpcChatSchedule;
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.L1HateList;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;

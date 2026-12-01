@@ -10,8 +10,6 @@ import l1j.server.server.model.L1Character.StatResetVitals;
 import l1j.server.server.model.L1ReturnStatTemp;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
@@ -266,8 +264,8 @@ public final class CS_ReturnStatus {
             pc.SetStatDex(selected.dex);
             pc.SetStatCon(selected.con);
             pc.SetStatCha(selected.cha);
-            pc.addBaseMaxHp((short) (stage.baseHp + stage.upHp - pc.getBaseMaxHp()));
-            pc.addBaseMaxMp(stage.baseMp + stage.upMp - pc.getBaseMaxMp());
+            pc.addBaseMaxHp((short) (stage.baseHp + stage.upHp - pc.getBaseMaxHp()), false);
+            pc.addBaseMaxMp(stage.baseMp + stage.upMp - pc.getBaseMaxMp(), false);
             pc.completeStatResetGrowth(stage.hpMpGrowth);
             // A progression update received during the DB round trip still
             // applies its normal growth on top of the newly committed reset.
@@ -295,8 +293,7 @@ public final class CS_ReturnStatus {
                 LOG.log(Level.WARNING, "Post-reset progression save deferred: " + pc.getId(), failure);
             }
         }
-        SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-        SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
+        pc.PublishVitalChanges(true, true);
         SC_SPMR.send(pc);
         SC_OwnCharStatus2.send(pc);
         SC_OwnCharStatus.send(pc);

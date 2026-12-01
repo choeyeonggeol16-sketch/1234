@@ -12,7 +12,6 @@ import java.util.concurrent.RejectedExecutionException;
 import l1j.server.server.Account;
 import l1j.server.server.model.network.thread.CServerTimer;
 
-import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -526,7 +525,7 @@ public abstract class RaidObject implements Runnable{
                     catch (RuntimeException failure) {
                         LOG.log(Level.WARNING, "Evacuating dragon raid member " + pc.getId(), failure);
                     }
-                } else if (object instanceof L1NpcInstance npc && !(npc instanceof L1DollInstance)
+                } else if (object instanceof L1NpcInstance npc
                         && !(npc instanceof L1SummonInstance)
                         && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     if (npc == _door) _door.setRaidObject(null);
@@ -631,7 +630,7 @@ public abstract class RaidObject implements Runnable{
 
     protected void resetRaid() {
         for (L1Object object : CWorld.getInstance().snapshotZoneOccupants(_copyMap)) {
-            if (object instanceof L1NpcInstance npc && !(npc instanceof L1DollInstance)
+            if (object instanceof L1NpcInstance npc
                     && !(npc instanceof L1SummonInstance)
                     && !CInstantZoneManager.isPlayerCompanion(npc)
                     && npc != _portal && (_npcList == null || !_npcList.contains(npc))) {
