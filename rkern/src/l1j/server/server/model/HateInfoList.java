@@ -98,7 +98,6 @@ public final class HateInfoList {
 
     private void addHateInfoInternal(L1Character cha, int firstValue, int secondValue,
             boolean accumulate, boolean saturateDamage) {
-        if (cha == null) return;
         if (keys == null) resize(4);
         int slot = find(keys, cha);
         if (keys[slot] != null) {
@@ -296,7 +295,6 @@ public final class HateInfoList {
         final CYieldLock guard = writeLock();
         guard.lock();
         try {
-            if (creature == null) return;
             if (keys == null) resize(4);
             int slot = find(keys, creature);
             if (keys[slot] != null) return;
@@ -317,14 +315,15 @@ public final class HateInfoList {
         guard.lock();
         try {
             out.ensureCapacity(size);
-            if (size != 0) for (L1Character key : keys) if (key != null) out.AddHateInfo(key);
+            if (size != 0) for (L1Character key : keys) if (key != null) out.add(key);
         } finally { guard.unlock(); }
     }
     public Snapshot CopySnapshot() {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return Snapshot.EMPTY;
         guard.lock();
-        try {     return snapshotLocked();
+        try {
+            return snapshotLocked();
         } finally { guard.unlock(); }
     }
     private Snapshot snapshotLocked() {
