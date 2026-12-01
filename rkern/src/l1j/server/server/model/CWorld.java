@@ -30,6 +30,7 @@ import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.instance.inn.InnHelper;
@@ -635,6 +636,48 @@ public final class CWorld {
                 && LocalWorldMap.publishedPosition(object) != LocalWorldMap.NO_POSITION
                 && LocalWorldMap.isSanePosition(destination.getId(), x, y)
                 && L1WorldMap.getInstance().findMap(destination.getId()) == destination;
+    }
+
+    /**
+     * Commit a same-map PC step with the existing object/slot lock order.
+     * All fallible map/identity checks precede the occupancy commit; a refused
+     * world move cannot leave the actor occupying its rejected destination.
+     * The caller already owns the PC Action serializer and destination lease.
+     */
+    public boolean commitPcWalk(L1PcInstance pc, CUserSocket session, int stamp, int teleportEpoch,
+            L1Map terrain, int sx, int sy, int nx, int ny, int heading) {
+        if (pc == null || session == null || terrain == null || (heading & ~7) != 0
+                || Math.max(Math.abs(nx - sx), Math.abs(ny - sy)) != 1) return false;
+        final long previous, current;
+        synchronized (pc) {
+            synchronized (objectFactory.slotLock(pc.getId())) {
+                if (pc.isDead() || pc.isGhost() || pc.get_teleport() || pc.isLogoutStarted()
+                        || pc.getNetConnection() != session || !session.isConnected()
+                        || session.getActiveChar() != pc || pc.getSessionStamp() != stamp
+                        || pc.teleportTimerEpoch() != teleportEpoch || pc.getMap() != terrain
+                        || pc.getX() != sx || pc.getY() != sy
+                        || pc.getClusterMapId() != terrain.getId()
+                        || !canRelocate(pc, nx, ny, terrain, 0L)) return false;
+                previous = LocalWorldMap.publishedPosition(pc);
+                if (LocalWorldMap.publishedTerrain(pc) != terrain
+                        || LocalWorldMap.positionX(previous) != sx
+                        || LocalWorldMap.positionY(previous) != sy
+                        || !mapObjects.move(pc, terrain.getId(), nx, ny)) return false;
+                // Same-map mapObjects.move is a pure admission predicate.
+                if (!collision.commitPcMove(terrain.getId(), sx, sy, nx, ny, pc.getId())) return false;
+                pc.setHeading(heading);
+                pc.getLocation().set(nx, ny);
+                current = clusterGrid.relocateSilently(pc);
+            }
+        }
+        // A post-commit notification failure is not a rejected walk.
+        try { pc.AddPassingPos(sx, sy, nx, ny, terrain.getId()); }
+        catch (RuntimeException failure) { failure.printStackTrace(); }
+        try { pc.CheckWarehouseRange(); }
+        catch (RuntimeException failure) { failure.printStackTrace(); }
+        try { clusterGrid.reconcileMove(pc, previous, current, terrain); }
+        catch (RuntimeException failure) { failure.printStackTrace(); }
+        return true;
     }
 
     /** Caller has already updated its location; reconcile from the last published tile. */

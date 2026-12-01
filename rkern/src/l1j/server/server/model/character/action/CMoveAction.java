@@ -30,6 +30,7 @@ public final class CMoveAction extends CNewAction {
     static final long BLOCKED = -1L;
 
     private final WalkDelayValidator cadence = new WalkDelayValidator();
+    private int cadenceTeleportEpoch;
 
     CMoveAction(CCreatureController controller) {
         super(controller);
@@ -49,12 +50,12 @@ public final class CMoveAction extends CNewAction {
     private boolean moveRequestedStep(long nowMs) {
         final L1PcInstance pc = controller.actor();
         if (pc == null
-                || pc.getMapId() != controller.l0()
+                || pc.getMapId() != controller.flags()
                 || pc.teleportTimerEpoch() != controller.i3()) {
             return false;
         }
         return moveStep(pc, controller.i0(), controller.i1(), controller.i2(),
-                nowMs, System.nanoTime(), true) == MOVED;
+                nowMs, controller.l0(), true) == MOVED;
     }
 
     /** One approved step, a blocked step, or time until the next eligible step. */
@@ -69,6 +70,10 @@ public final class CMoveAction extends CNewAction {
         }
         final int stamp = pc.getSessionStamp();
         final int teleportEpoch = pc.teleportTimerEpoch();
+        if (cadenceTeleportEpoch != teleportEpoch) {
+            cadenceTeleportEpoch = teleportEpoch;
+            cadence.reset();
+        }
         final L1Map map = pc.getMap();
         final int sx = pc.getX();
         final int sy = pc.getY();
@@ -81,10 +86,13 @@ public final class CMoveAction extends CNewAction {
         final int nextX = sx + GameUtils.HEADING_TABLE_X[heading];
         final int nextY = sy + GameUtils.HEADING_TABLE_Y[heading];
 
+        final EActionCodes equippedWalk = EActionCodes.fromInt(pc.getCurrentWeapon());
         final long interval = pc.getCurrentSpriteInterval(
-                EActionCodes.fromInt(pc.getCurrentWeapon()));
-        final long wait = cadence.remainingNanos(stamp, moveMap, sx, sy, nowNanos, interval);
-        if (wait > 0) return rejectStep(pc, predictedByClient, wait);
+                equippedWalk != null && equippedWalk.is_walk() ? equippedWalk : EActionCodes.walk);
+        if (!predictedByClient) {
+            final long wait = cadence.remainingNanos(stamp, moveMap, sx, sy, nowNanos, interval);
+            if (wait > 0) return wait;
+        }
 
         if (!canWalkTile(map, heading, sx, sy, nextX, nextY)
                 || !WORLD_COLLISION.reservePcMove(moveMap, nextX, nextY, pc.getId(), 140L)) {
@@ -100,6 +108,11 @@ public final class CMoveAction extends CNewAction {
                 return rejectStep(pc, predictedByClient, BLOCKED);
             }
 
+            if (predictedByClient
+                    && !cadence.permitsClientStep(stamp, moveMap, sx, sy, nowNanos, interval)) {
+                return rejectStep(pc, true, BLOCKED);
+            }
+
             if (!pc.hasSkillEffect(L1SkillId.비욘드)) {
                 pc.killSkillEffectTimer(L1SkillId.MEDITATION);
             }
@@ -108,15 +121,18 @@ public final class CMoveAction extends CNewAction {
             if (usesMapTransition(pc, moveMap, nextX, nextY)) return BLOCKED;
 
             if (isMovementRestricted(pc) || !stillAtOrigin(pc, session, stamp, teleportEpoch, map, sx, sy)
-                    || !WORLD_COLLISION.commitPcMove(moveMap, sx, sy, nextX, nextY, pc.getId())) {
+                    || !CWorld.getInstance().commitPcWalk(pc, session, stamp, teleportEpoch,
+                            map, sx, sy, nextX, nextY, heading)) {
                 return rejectStep(pc, predictedByClient, BLOCKED);
             }
             committed = true;
-            pc.setHeading(heading);
-            pc.getLocation().set(nextX, nextY);
-            cadence.recordStep(stamp, moveMap, sx, sy, nextX, nextY, nowNanos, interval);
+            if (predictedByClient)
+                cadence.recordClientStep(stamp, moveMap, sx, sy, nextX, nextY,
+                        nowNanos, System.nanoTime(), interval);
+            else
+                cadence.recordStep(stamp, moveMap, sx, sy, nextX, nextY, nowNanos, interval);
             pc.setLastMoveActionMillis(nowMs);
-            publishStep(pc, moveMap, sx, sy, nextX, nextY);
+            publishStep(pc, session, sx, sy, heading, predictedByClient);
             return MOVED;
         } finally {
             if (!committed) WORLD_COLLISION.cancelPcMove(map, nextX, nextY, pc.getId());
@@ -201,11 +217,13 @@ public final class CMoveAction extends CNewAction {
         return false;
     }
 
-    private static void publishStep(L1PcInstance pc, int moveMap, int sx, int sy, int nextX, int nextY) {
+    private static void publishStep(L1PcInstance pc, CUserSocket session,
+            int sx, int sy, int heading, boolean predictedByClient) {
         try {
-            pc.AddPassingPos(sx, sy, nextX, nextY, moveMap);
-            CWorld.getInstance().moveTo(pc, moveMap, sx, sy);
-            SC_MoveChar.broadcast(pc);
+            // The shared broadcast excludes the actor. Only server-generated
+            // steps need a self movement packet; manual steps are predicted.
+            if (!predictedByClient) SC_MoveChar.send(session, pc.getId(), sx, sy, heading);
+            SC_MoveChar.broadcast(pc, sx, sy, heading);
 
             final int ztype = pc.getZoneType();
             if (ztype == 0) {

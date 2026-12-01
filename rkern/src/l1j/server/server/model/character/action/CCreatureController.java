@@ -772,12 +772,23 @@ public final class CCreatureController {
     }
 
     public void Move(int x, int y, int heading) {
+        final long receivedNanos = System.nanoTime();
         final L1PcInstance pc = actor;
-        if (pc == null) return;
+        final int epoch = actorEpoch;
+        if (pc == null || (epoch & 1) != 0 || ownerShardIndex() < 0) return;
+        final int stamp = pc.getSessionStamp();
         final int teleportEpoch = pc.teleportTimerEpoch();
         final int mapId = pc.getMapId();
-        if (pc.teleportTimerEpoch() != teleportEpoch) return;
-        SubmitEntry(ACTION_MOVE, x, y, heading & 7, teleportEpoch, mapId, 0D, null, null, 0);
+        if (actor != pc || actorEpoch != epoch || pc.getSessionStamp() != stamp
+                || pc.teleportTimerEpoch() != teleportEpoch) return;
+        // MOVE's unused flags word carries the map; l0 carries the complete
+        // monotonic receive timestamp. No boxing or extra ring storage.
+        if (!executeOrPublish(EXEC_ACTION, ACTION_MOVE, x, y, heading & 7,
+                teleportEpoch, receivedNanos, 0L, mapId, null, null, stamp, epoch)
+                && actor == pc && actorEpoch == epoch && pc.getSessionStamp() == stamp
+                && pc.getMapId() == mapId && pc.teleportTimerEpoch() == teleportEpoch
+                && !pc.get_teleport() && !pc.isLogoutStarted())
+            SC_PacketBox.send(pc, SC_PacketBox.유저빽스탭, pc);
     }
 
     public void Attack(int targetId, int x, int y) {
@@ -949,6 +960,10 @@ public final class CCreatureController {
     }
 
     private boolean isInterruptibleAutoCurrent(byte incomingType, int incomingFlags) {
+        // A manual tile input takes over an automatic server chase/wait.
+        // Keeping it in the replaceable pending slot would lose its origin.
+        if (incomingType == ACTION_MOVE && (currentType == ACTION_MOVE_TO_TARGET
+                || currentType == ACTION_MOVE_TO_TARGET_WAIT)) return true;
         if (currentType != ACTION_ATTACK && currentType != ACTION_ATTACK_WAIT) {
             return false;
         }
