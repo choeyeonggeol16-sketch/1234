@@ -611,6 +611,14 @@ public final class LocalWorldMap {
         return shifted >= 23 && shifted <= 56;
     }
 
+    /** Same map/screen predicate as the unbounded radius=-1 object query. */
+    public boolean isPublishedScreenNeighbor(L1Map map, int x, int y, int originId, L1Object candidate) {
+        if (map == null || candidate == null || candidate.getId() == originId
+                || candidate.getMap() != map || publishedTerrain(candidate) != map
+                || publishedPosition(candidate) == NO_POSITION) return false;
+        return insideScreen(candidate.getX() - x, candidate.getY() - y);
+    }
+
     private static int minAxisDistance(int value, int lo, int hi) {
         return Math.max(0, Math.max(lo - value, value - hi));
     }

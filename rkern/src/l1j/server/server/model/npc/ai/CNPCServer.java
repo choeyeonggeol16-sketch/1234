@@ -104,18 +104,21 @@ public final class CNPCServer {
     // A producer that was admitted before shutdown must finish publishing
     // before an owner drains/clears its queues. The counter avoids a monitor,
     // lock or allocation on the hot producer path.
-    private final AtomicInteger _activePosts = new AtomicInteger();
-
-    private boolean beginPost() {
-        if (!_running) return false;
-        _activePosts.incrementAndGet();
-        if (_running) return true;
-        _activePosts.decrementAndGet();
-        return false;
+    private Shard beginPost() {
+        if (!_running) return null;
+        final Shard producer = _shards[(int) Thread.currentThread().threadId() & (WORKERS - 1)];
+        producer._activePosts.incrementAndGet();
+        if (_running) return producer;
+        producer._activePosts.decrementAndGet();
+        return null;
     }
 
-    private void endPost() {
-        _activePosts.decrementAndGet();
+    private void endPost(Shard producer) { producer._activePosts.decrementAndGet(); }
+
+    /** Only shutdown scans stripes; all owners must await every admitted producer. */
+    private boolean hasActivePosts() {
+        for (Shard shard : _shards) if (shard._activePosts.get() != 0) return true;
+        return false;
     }
 
 
@@ -153,7 +156,8 @@ public final class CNPCServer {
 
     /** AI가 시작될 때 최초 deadline을 owner timer에 등록한다. */
     public void register(L1NpcInstance npc) {
-        if (!beginPost()) return;
+        final Shard producer = beginPost();
+        if (producer == null) return;
         try {
         if (npc == null || !_running) {
             return;
@@ -164,13 +168,14 @@ public final class CNPCServer {
         shard.signalWork();
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     /** AI가 sleep/종료/삭제될 때 wheel에서 제거한다. */
     public void unregister(L1NpcInstance npc) {
-        if (!beginPost()) return;
+        final Shard producer = beginPost();
+        if (producer == null) return;
         try {
         if (npc == null || !_running) {
             return;
@@ -181,7 +186,7 @@ public final class CNPCServer {
         shard.signalWork();
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
@@ -193,7 +198,8 @@ public final class CNPCServer {
      * Never execute arbitrary AI callbacks on an external producer.
      */
     public void HandleEvent(L1NpcInstance npc, CNPCEvent event) {
-        if (!beginPost()) {
+        final Shard producer = beginPost();
+        if (producer == null) {
             CNPCEvent.Release(event);
             return;
         }
@@ -206,12 +212,13 @@ public final class CNPCServer {
                 signalDeferred(npc);
             }
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public void wake(L1NpcInstance npc) {
-        if (!beginPost()) return;
+        final Shard producer = beginPost();
+        if (producer == null) return;
         try {
         if (npc == null || !_running || !npc.aiEngineIsRunning()) {
             return;
@@ -225,12 +232,13 @@ public final class CNPCServer {
         shard.signalWork();
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public void scheduleDelete(L1NpcInstance npc, int delayMs) {
-        if (!beginPost()) return;
+        final Shard producer = beginPost();
+        if (producer == null) return;
         try {
         if (npc == null || delayMs <= 0 || !_running || npc.isDestroyed()) {
             return;
@@ -242,12 +250,13 @@ public final class CNPCServer {
         shard.signalWork();
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public boolean enqueueCorpse(L1NpcInstance npc, int generation, long smartId) {
-        if (!beginPost()) return false;
+        final Shard producer = beginPost();
+        if (producer == null) return false;
         try {
         if (!_running || npc == null || smartId == 0L || generation == 0) {
             return false;
@@ -271,7 +280,7 @@ public final class CNPCServer {
         return true;
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
@@ -284,7 +293,8 @@ public final class CNPCServer {
 
     /** CNpcAI normally calls this inline on its existing NPC owner. */
     public void submitAction(L1NpcInstance npc, byte action, byte pending) {
-        if (!beginPost()) {
+        final Shard producer = beginPost();
+        if (producer == null) {
             // CCreatureController.submit claimed cadence before reaching here.
             // Shutdown must not leave that NPC action permanently claimed.
             if (npc != null) npc.npcActionReleaseCadence();
@@ -317,12 +327,13 @@ public final class CNPCServer {
         }
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public void cancelAction(L1NpcInstance npc) {
-        if (!beginPost()) {
+        final Shard producer = beginPost();
+        if (producer == null) {
             if (npc != null) {
                 npc.npcActionInvalidateGeneration();
                 npc.npcActionReleaseCadence();
@@ -357,12 +368,13 @@ public final class CNPCServer {
             }
             signalDeferred(npc);
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public void armActionTimer(L1NpcInstance npc, int generation, long delayMs) {
-        if (!beginPost()) return;
+        final Shard producer = beginPost();
+        if (producer == null) return;
         try {
         if (npc == null || generation == 0 || delayMs <= 0L || !_running
                 || generation != npc.npcActionGeneration()) return;
@@ -390,13 +402,14 @@ public final class CNPCServer {
         _shards[shardIndex(npc)].scheduleNext(npc);
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     /** Reuse the existing NPC owner completion transport for wheel expirations. */
     public boolean postNpcTimer(L1NpcInstance npc, long smartId, int timerId, int generation) {
-        if (!beginPost()) return false;
+        final Shard producer = beginPost();
+        if (producer == null) return false;
         try {
         if (npc == null || !_running || smartId == 0L) return false;
         // A wheel owner retries the SAME timer node if this fixed pool is
@@ -412,12 +425,13 @@ public final class CNPCServer {
         return true;
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public boolean postMakerTimer(CNpcMaker maker, int timerId, int generation) {
-        if (!beginPost()) return false;
+        final Shard producer = beginPost();
+        if (producer == null) return false;
         try {
         if (maker == null || !_running) return false;
         final CorpseEvent e = _corpseFree.poll();
@@ -431,7 +445,7 @@ public final class CNPCServer {
         return true;
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
@@ -440,7 +454,9 @@ public final class CNPCServer {
      * even when deletion originates in an event/controller thread.
      */
     public void clearDestroyedNpcSkills(L1NpcInstance npc) {
-        if (npc == null || !npc.isDestroyed() || !beginPost()) return;
+        if (npc == null || !npc.isDestroyed()) return;
+        final Shard producer = beginPost();
+        if (producer == null) return;
         try {
             if (isOwnerThread(npc)) {
                 npc.skillEffectClearFromOwner();
@@ -451,12 +467,13 @@ public final class CNPCServer {
                 signalDeferred(npc);
             }
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public boolean postNpcSkill(L1NpcInstance npc, byte op, int skillId, int duration) {
-        if (!beginPost()) return false;
+        final Shard producer = beginPost();
+        if (producer == null) return false;
         try {
         if (npc == null || npc.isDestroyed() || !_running) return false;
         if (isOwnerThread(npc)) {
@@ -483,12 +500,13 @@ public final class CNPCServer {
         return true;
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     public boolean postNpcSkillHeartbeat(L1NpcInstance npc, int generation) {
-        if (!beginPost()) return false;
+        final Shard producer = beginPost();
+        if (producer == null) return false;
         try {
             if (npc == null || !_running || generation == 0) return false;
             // The CIO timer owns only the deadline; the NPC owner owns the
@@ -501,13 +519,14 @@ public final class CNPCServer {
             signalDeferred(npc);
             return true;
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     /** Existing pooled NPC completion transport also delivers rare effect ticks. */
     public boolean postNpcWheelTask(L1NpcInstance npc, CIOThreadCallback.WheelTask task) {
-        if (!beginPost()) return false;
+        final Shard producer = beginPost();
+        if (producer == null) return false;
         try {
         if (npc == null || task == null || !_running) return false;
         final CorpseEvent e = _corpseFree.poll();
@@ -519,19 +538,20 @@ public final class CNPCServer {
         return true;
     
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
     /** Death settlement uses the existing coalesced wake, even with AI stopped. */
     public boolean postNpcDeath(L1NpcInstance npc, Runnable task) {
-        if (!beginPost()) return false;
+        final Shard producer = beginPost();
+        if (producer == null) return false;
         try {
             if (npc == null || !npc.PublishDeathSettlement(task)) return false;
             signalDeferred(npc);
             return true;
         } finally {
-            endPost();
+            endPost(producer);
         }
     }
 
@@ -578,7 +598,7 @@ public final class CNPCServer {
         // The only wait is on the shutdown thread, not a CIO/NPC producer.
         // A post admitted just before close must finish before the owner
         // clears its final pending queue, otherwise NPC refs can be retained.
-        while (_activePosts.get() != 0) {
+        while (hasActivePosts()) {
             LockSupport.parkNanos(this, 100_000L);
         }
         for (Shard shard : _shards) {
@@ -611,6 +631,7 @@ public final class CNPCServer {
     private final class Shard implements Runnable {
 
         private final int _id;
+        private final AtomicInteger _activePosts = new AtomicInteger();
 
         /** 다중 producer -> 단일 NPC owner. queue item은 NPC reference뿐이며 command object를 만들지 않는다. */
         private final MpscUnboundedArrayQueue<L1NpcInstance> _register = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
@@ -675,7 +696,7 @@ public final class CNPCServer {
         public void run() {
             // Shutdown may race with a producer already past its running
             // check. Keep the owner alive until all admitted posts finish.
-            while (_running || _activePosts.get() != 0) {
+            while (_running || hasActivePosts()) {
                 try {
                     if (_pendingBucketIndex < 0) {
                         final long currentTick = System.currentTimeMillis() / TIMER_RESOLUTION_MS;

@@ -328,7 +328,7 @@ public class L1NpcInstance extends L1Character {
     private static final AtomicIntegerFieldUpdater<L1NpcInstance> NPC_ACTION_DEFERRED_CANCEL =
             AtomicIntegerFieldUpdater.newUpdater(L1NpcInstance.class, "_npcActionDeferredCancel");
     private long _npcActionDeferredDue;
-    private int _npcActionDeferredGeneration;
+    private volatile int _npcActionDeferredGeneration;
     // Action cadence belongs to CNPCServer's existing per-NPC owner wheel.
     // Only the NPC owner thread writes these two primitive fields.
     private long _npcControllerDueMs;
@@ -1611,7 +1611,9 @@ public class L1NpcInstance extends L1Character {
 
         final long walkInterval = getCurrentSpriteInterval(EActionCodes.walk);
 
-        final int fromMap = getMapId();
+        final L1Map terrain = getMap();
+        if (terrain == null) return walkInterval;
+        final int fromMap = terrain.getId();
         final int fromX = getX();
         final int fromY = getY();
         final int toX = fromX + DIR_DX[dir];
@@ -1619,29 +1621,17 @@ public class L1NpcInstance extends L1Character {
 
         setHeading(dir);
 
-        if (!reserveNpcDest(toX, toY)) {
+        if (!reserveNpcDest(terrain, toX, toY)) {
             return walkInterval;
         }
 
         boolean moved = false;
         try {
-            synchronized (this) {
-                if (isDead() || _destroyed
-                        || getMapId() != fromMap || getX() != fromX || getY() != fromY) {
-                    return walkInterval;
-                }
-                setX(toX);
-                setY(toY);
-
-                if (!commitNpcMove(fromX, fromY, toX, toY)) {
-                    setX(fromX);
-                    setY(fromY);
-                    return walkInterval;
-                }
-                moved = true;
-                AddPassingPos(fromX, fromY, toX, toY, fromMap);
-                CWorld.getInstance().moveTo(this, fromMap, fromX, fromY);
-            }
+            moved = CWorld.getInstance().commitNpcWalk(this, terrain, fromX, fromY, toX, toY);
+            if (!moved) return walkInterval;
+            // A death/teleport may win while the post-commit AOI is running.
+            if (isDead() || _destroyed || getMap() != terrain || getX() != toX || getY() != toY)
+                return walkInterval;
             NpcEventFactory.onNpcWorldEvent(this);
             SC_MoveChar.broadcast(this);
             if (handleSeadunShipIfArrived()) {
@@ -1651,7 +1641,7 @@ public class L1NpcInstance extends L1Character {
             teleportHomeIfEscapedZone();
         } finally {
             if (!moved) {
-                cancelNpcDestReserve(toX, toY);
+                cancelNpcDestReserve(terrain, toX, toY);
             }
         }
         return walkInterval;
@@ -2121,19 +2111,22 @@ public class L1NpcInstance extends L1Character {
         // An older producer must not overwrite a newer timer that already
         // reached the owner fallback while the event pool was saturated.
         if (generation == 0 || generation != npcActionGeneration()) return;
-        _npcActionDeferredGeneration = generation;
         _npcActionDeferredDue = deadlineMs;
+        _npcActionDeferredGeneration = generation;
     }
 
     // Called by the NPC owner in the coalesced wake drain.
-    public final synchronized void npcActionApplyDeferredArm() {
-        final int generation = _npcActionDeferredGeneration;
-        if (generation == 0) return;
-        final long deadline = _npcActionDeferredDue;
-        _npcActionDeferredGeneration = 0;
-        _npcActionDeferredDue = 0L;
-        if (generation == npcActionGeneration() && aiEngineIsRunning()) {
-            npcControllerArm(deadline, generation);
+    public final void npcActionApplyDeferredArm() {
+        if (_npcActionDeferredGeneration == 0) return;
+        synchronized (this) {
+            final int generation = _npcActionDeferredGeneration;
+            if (generation == 0) return;
+            final long deadline = _npcActionDeferredDue;
+            _npcActionDeferredGeneration = 0;
+            _npcActionDeferredDue = 0L;
+            if (generation == npcActionGeneration() && aiEngineIsRunning()) {
+                npcControllerArm(deadline, generation);
+            }
         }
     }
 
@@ -2219,6 +2212,17 @@ public class L1NpcInstance extends L1Character {
     }
 
     public final int applyNpcHpDelta(long delta) {
+        // A miss/zero delta has no mutation to serialize. Keep the existing
+        // clamp path if a concurrent max-HP change has not yet converged.
+        if (delta == 0L) {
+            if (_destroyed || isDead()) return -1;
+            final int current = getCurrentHp();
+            if (current <= 0) return -1;
+            if (current <= getMaxHp()) {
+                onNpcAtomicHpChanged(current);
+                return current;
+            }
+        }
         final int hp;
         // Only monsters have forced-home immunity. Other NPCs retain CAS.
         if (this instanceof L1MonsterInstance) {
@@ -2963,21 +2967,23 @@ public class L1NpcInstance extends L1Character {
         TileOccupancyNpc.getInstance().releaseNow(getMap(), getX(), getY(), getId());
     }
 
-    private boolean reserveNpcDest(int x, int y) {
+    private boolean reserveNpcDest(L1Map terrain, int x, int y) {
         if (isPassableNpc() || isDead() || _destroyed) {
             return true;
         }
-        return TileOccupancyNpc.getInstance().canMoveTo(occMapId(), x, y, getId(), 140L);
+        return TileOccupancyNpc.getInstance().canMoveTo((short) terrain.getId(), x, y, getId(), 140L);
     }
 
-    private void cancelNpcDestReserve(int x, int y) {
+    private void cancelNpcDestReserve(L1Map terrain, int x, int y) {
         if (isPassableNpc()) {
             return;
         }
-        TileOccupancyNpc.getInstance().cancelMove(getMap(), x, y, getId());
+        TileOccupancyNpc.getInstance().cancelMove(terrain, x, y, getId());
     }
 
-    private boolean commitNpcMove(int sx, int sy, int dx, int dy) {
+    /** Called by CWorld under the NPC/identity locks, after all move admission checks. */
+    public final boolean commitNpcMove(int sx, int sy, int dx, int dy) {
+        assert Thread.holdsLock(this);
         if (isPassableNpc()) {
             return true;
         }

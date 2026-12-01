@@ -19,8 +19,7 @@
 package l1j.server.server.model.npc.spawn.group;
 
 import l1j.server.server.model.CNpcMaker;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
 
 import l1j.server.server.model.Instance.L1NpcInstance;
 
@@ -29,8 +28,13 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 
 public class L1MobGroupInfo {
 
-	private final List<L1NpcInstance> _membersList =
-			new ArrayList<L1NpcInstance>();
+	private static final L1NpcInstance[] EMPTY_MEMBERS = new L1NpcInstance[0];
+	private volatile L1NpcInstance[] _members = EMPTY_MEMBERS;
+
+	/** Read-only snapshot; never change its elements. Membership updates replace the array. */
+	public L1NpcInstance[] getMembersSnapshot() {
+		return _members;
+	}
 
 	// The NPC owner observes leader changes from respawn/delete threads.
 	private volatile L1NpcInstance _leader;
@@ -86,8 +90,7 @@ public class L1MobGroupInfo {
 			if (leader == null || _isRemoveGroup || active(leader)) {
 				return leader;
 			}
-			for (int i = 0; i < _membersList.size(); i++) {
-				final L1NpcInstance candidate = _membersList.get(i);
+			for (L1NpcInstance candidate : _members) {
 				if (candidate != leader && active(candidate)) {
 					setLeader(candidate);
 					return candidate;
@@ -123,21 +126,24 @@ public class L1MobGroupInfo {
 			throw new NullPointerException();
 		}
 
-		if (_membersList.contains(npc)) {
-			return;
+		final L1NpcInstance[] members = _members;
+		for (L1NpcInstance member : members) {
+			if (npc.equals(member)) return;
 		}
 
-		if (_membersList.isEmpty()) {
+		if (members.length == 0) {
 			setLeader(npc);
 			if (npc.isReSpawn()) {
 				setSpawn(npc.getSpawn());
 			}
 		}
 
-		_membersList.add(npc);
+		final L1NpcInstance[] next = Arrays.copyOf(members, members.length + 1);
+		next[members.length] = npc;
 		npc.setFormationIndex(_nextFormationIndex++);
 		npc.setMobGroupId(0);
 		npc.setMobGroupInfo(this);
+		_members = next;
 	}
 
 	public synchronized int removeMember(final L1NpcInstance npc) {
@@ -147,39 +153,47 @@ public class L1MobGroupInfo {
 
 		// A late duplicate delete must not detach a newly rejoined NPC or
 		// disturb a different leader's group.
-		if (!_membersList.remove(npc)) {
-			return _membersList.size();
+		final L1NpcInstance[] members = _members;
+		int index = -1;
+		for (int i = 0; i < members.length; i++) {
+			if (npc.equals(members[i])) { index = i; break; }
 		}
+		if (index < 0) return members.length;
+		final int count = members.length - 1;
+		final L1NpcInstance[] next = count == 0 ? EMPTY_MEMBERS : new L1NpcInstance[count];
+		System.arraycopy(members, 0, next, 0, index);
+		System.arraycopy(members, index + 1, next, index, count - index);
 
 		npc.setMobGroupInfo(null);
 		npc.setMobGroupId(0);
 
 		if (npc != _leader) {
-			return _membersList.size();
+			_members = next;
+			return count;
 		}
 
-		if (_isRemoveGroup && !_membersList.isEmpty()) {
+		if (_isRemoveGroup && count != 0) {
 			// The original L1 remove-group policy disables minion respawn.
 			// Release member IDs and the retained list as well, otherwise a
 			// group object can retain removed NPCs until its own GC.
-			for (int i = 0; i < _membersList.size(); i++) {
-				final L1NpcInstance minion = _membersList.get(i);
+			for (L1NpcInstance minion : next) {
 				minion.setMobGroupInfo(null);
 				minion.setMobGroupId(0);
 				minion.setSpawn(null);
 				minion.setRespawn(false);
 			}
-			_membersList.clear();
+			_members = EMPTY_MEMBERS;
 			_leader = null;
 			return 0;
 		}
 
-		setLeader(_membersList.isEmpty() ? null : _membersList.get(0));
-		return _membersList.size();
+		_members = next;
+		setLeader(count == 0 ? null : next[0]);
+		return count;
 	}
 
-	public synchronized int getNumOfMembers() {
-		return _membersList.size();
+	public int getNumOfMembers() {
+		return _members.length;
 	}
 
 

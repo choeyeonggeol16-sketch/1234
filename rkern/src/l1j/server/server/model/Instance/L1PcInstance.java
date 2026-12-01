@@ -556,8 +556,6 @@ public class L1PcInstance extends L1Character {
 	private int _highLevel;
 	private int _bonusStats;
 	public boolean isInFantasy = false; // 몽섬리뉴얼
-	public boolean _is특정보스 = false;
-	public boolean _is특정보스투 = false;
 	/** 화룡의 안식처 **/
 	public volatile boolean isInValakasBoss = false;
 	private boolean _ghost = false;
@@ -990,22 +988,6 @@ public class L1PcInstance extends L1Character {
 
 	public int SetPinkNameTime(int timeValue) {
 		return _pinkNameTime.getAndSet(timeValue);
-	}
-
-	public void set특정보스(boolean flag) {
-		_is특정보스 = flag;
-	}
-
-	public boolean is특정보스() {
-		return _is특정보스;
-	}
-
-	public void set특정보스투(boolean flag) {
-		_is특정보스투 = flag;
-	}
-
-	public boolean is특정보스투() {
-		return _is특정보스투;
 	}
 
 	public long getNpcActionTime() {

@@ -680,6 +680,43 @@ public final class CWorld {
         return true;
     }
 
+    /**
+     * Same-map NPC step. Commit occupancy, location, and canonical membership
+     * under the existing lock order; ordinary movement reconciles AOI outside.
+     * No per-step context object or new queue is required.
+     */
+    public boolean commitNpcWalk(L1NpcInstance npc, L1Map terrain, int sx, int sy, int nx, int ny) {
+        if (npc == null || terrain == null
+                || Math.max(Math.abs((long) nx - sx), Math.abs((long) ny - sy)) != 1L) return false;
+        final int mapId = terrain.getId();
+        final long previous, current;
+        synchronized (npc) {
+            synchronized (objectFactory.slotLock(npc.getId())) {
+                if (npc.isDead() || npc.isDestroyed() || npc.getMap() != terrain
+                        || npc.getX() != sx || npc.getY() != sy
+                        || objectFactory.find(npc.getId()) != npc
+                        || npc.getClusterMapId() != mapId
+                        || LocalWorldMap.publishedTerrain(npc) != terrain) return false;
+                previous = LocalWorldMap.publishedPosition(npc);
+                if (previous == LocalWorldMap.NO_POSITION
+                        || LocalWorldMap.positionX(previous) != sx
+                        || LocalWorldMap.positionY(previous) != sy
+                        || !mapObjects.move(npc, mapId, nx, ny)) return false;
+                // Same-map move above is a predicate, not a new membership.
+                if (!npc.commitNpcMove(sx, sy, nx, ny)) return false;
+                npc.getLocation().set(nx, ny);
+                current = clusterGrid.relocateSilently(npc);
+            }
+            // Keep the passing trail ordered with a competing teleport/reset.
+            try { npc.AddPassingPos(sx, sy, nx, ny, mapId); }
+            catch (RuntimeException failure) { failure.printStackTrace(); }
+        }
+        // Like commitPcWalk, a notification failure is not a rejected move.
+        try { clusterGrid.reconcileMove(npc, previous, current, terrain); }
+        catch (RuntimeException failure) { failure.printStackTrace(); }
+        return true;
+    }
+
     /** Caller has already updated its location; reconcile from the last published tile. */
     public void moveTo(L1Object object, int oldMap, int oldX, int oldY) {
         if (object == null) return;

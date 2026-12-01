@@ -973,22 +973,14 @@ public final class Config {
 	public static String 오탑10;
 	public static String 오탑11;
 	public static int RedKnight_dieCount;
-	public static boolean 보스아이템지급여부;
-	public static boolean 보스아이템지급여부1;
 	public static int 화면템;
 	public static int 화면템갯수;
-	public static String BossAreaDropBossIds;
 	public static String 맵번호;
 	
 	public static String BossAreaAttrBossIds;
-	public static int BossAreaDropItemId;
-	public static int BossAreaDropItemCount;
-	public static String BossAreaDropBossIds1;
 	public static String BossAreaAttrBossIds1;
 	public static String ItemListId;
 
-	public static int BossAreaDropItemId1;
-	public static int BossAreaDropItemCount1;
 	public static String BossAreaDropBossIds2;
 	public static String BossAreaDropBossIds3;
 	/** 서버매니저 **/
@@ -1016,8 +1008,6 @@ public final class Config {
 	public static int SELECT_THREAD_COUNT;
 
 	/** Server control */
-	public static String 한입만멘트;
-	public static String 한입만멘트1;
 	public static String 수배멘트;
 	public static String 수배멘트1;
 	public static int 수배번호;
@@ -1899,11 +1889,7 @@ public final class Config {
 			자동물약버프 = Boolean.parseBoolean(altSettings.getProperty("Autohunt1", "true"));
 			SysMsg = Boolean.parseBoolean(altSettings.getProperty("Sys_Msg", "false"));
 			SysMsg1 = Boolean.parseBoolean(altSettings.getProperty("Sys_Msg1", "false"));
-			보스아이템지급여부 = Boolean.parseBoolean(altSettings.getProperty("BossItem", "false"));
 			알람멘트 = Boolean.parseBoolean(altSettings.getProperty("Eventalam", "true"));
-			BossAreaDropBossIds = altSettings.getProperty("BossAreaDropBossIds", "");
-			BossAreaDropItemId = Integer.parseInt(altSettings.getProperty("BossAreaDropItemId", "40308"));
-			BossAreaDropItemCount = Integer.parseInt(altSettings.getProperty("BossAreaDropItemCount", "1"));
 			METICE_CLAN_ATTACK_CUTTER = Boolean
 					.parseBoolean(altSettings.getProperty("MeticeClanAttackCutter", "false"));
 			BossAreaAttrBossIds = altSettings.getProperty("BossAreaAttrBossIds", "");
@@ -1932,10 +1918,6 @@ public final class Config {
 			TEST_QA2 = Integer.parseInt(altSettings.getProperty("testQA2", "1"));
 			
 			
-			보스아이템지급여부1 = Boolean.parseBoolean(altSettings.getProperty("BossItem1", "false"));
-			BossAreaDropBossIds1 = altSettings.getProperty("BossAreaDropBossIds1", "");
-			BossAreaDropItemId1 = Integer.parseInt(altSettings.getProperty("BossAreaDropItemId1", "40308"));
-			BossAreaDropItemCount1 = Integer.parseInt(altSettings.getProperty("BossAreaDropItemCount1", "1"));
 			ItemDrops = Boolean.parseBoolean(altSettings.getProperty("ItemDrop", "false"));
 			추타버그 = Integer.parseInt(altSettings.getProperty("DmgupBug", "140"));
 			공성버그 = Integer.parseInt(altSettings.getProperty("HitupBug", "140"));
@@ -2273,10 +2255,6 @@ public final class Config {
 			MAX_CLAN_WAREHOUSE_ITEM = Integer.parseInt(altSettings.getProperty("MaxClanWarehouseItem", "200"));
 			DELETE_CHARACTER_AFTER_7DAYS = Boolean
 					.parseBoolean(altSettings.getProperty("DeleteCharacterAfter7Days", "True"));
-			한입만멘트 = new String(altSettings.getProperty("BOSSMENT", "보스").getBytes("ISO-8859-1"),
-					"euc-kr");
-			한입만멘트1 = new String(altSettings.getProperty("BOSSMENT1", "보스").getBytes("ISO-8859-1"),
-					"euc-kr");
 			수배멘트 = new String(altSettings.getProperty("Huntment", "수배").getBytes("ISO-8859-1"),
 					"euc-kr");
 			수배멘트1 = new String(altSettings.getProperty("Huntment1", "수배").getBytes("ISO-8859-1"),

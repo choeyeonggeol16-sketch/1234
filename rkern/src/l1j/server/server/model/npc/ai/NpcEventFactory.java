@@ -1071,10 +1071,24 @@ public final class NpcEventFactory {
         final L1MobGroupInfo group = source.getMobGroupInfo();
         final int groupId = source.getMobGroupId();
 
-        if (group == null && groupId == 0) {
+        if (group != null) {
+            final CWorld world = CWorld.getInstance();
+            final var grid = world.getClusterGrid();
+            final var terrain = source.getMap();
+            final int sx = source.getX(), sy = source.getY(), sourceId = source.getId();
+            for (L1NpcInstance member : group.getMembersSnapshot()) {
+                if (!(member instanceof L1MonsterInstance helper)
+                        || helper == source || helper.getMobGroupInfo() != group
+                        || helper.isDead() || helper.isDestroyed() || helper.getCurrentHp() <= 0
+                        || !grid.isPublishedScreenNeighbor(terrain, sx, sy, sourceId, helper)
+                        || world.findObject(helper.getId()) != helper) continue;
+                NotifyHelp(helper, attacker);
+            }
             return;
         }
+        if (groupId == 0) return;
 
+        // Legacy ID-only links have no group object; retain the original query.
         final ArrayList<L1Object> nearby =
                 OBJECT_BUFFER.get();
 
@@ -1106,9 +1120,7 @@ public final class NpcEventFactory {
                         || helper.getMapId()
                                 != source.getMapId()
                         || helper.isDestroyed()
-                        || (group != null
-                                ? helper.getMobGroupInfo() != group
-                                : helper.getMobGroupId() != groupId)) {
+                        || helper.getMobGroupId() != groupId) {
                     continue;
                 }
 

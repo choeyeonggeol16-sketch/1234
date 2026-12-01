@@ -23,7 +23,6 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.L1Location;
 import l1j.server.server.model.npc.dialog.L1NpcTalkData;
 import l1j.server.server.model.L1Object;
-import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -50,7 +49,6 @@ import l1j.server.server.shared.L1Type;
 import l1j.server.server.shared.listener.MonsterDeathHandler;
 import l1j.server.server.shared.listener.MonsterTransformHandler;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.types.Point;
 import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.GameUtils;
 import l1j.server.server.utils.TYUtil;
@@ -406,23 +404,6 @@ public class L1MonsterInstance extends L1NpcInstance {
 					recall(player);
 				}
 				
-				/** 1대라도 치면 해당 아이템드랍 **/
-				 int npcId = getNpcTemplate().get_npcId();
-			        int[] bossIds = TYUtil.GetIntTokenizeIntArray(Config.BossAreaDropBossIds);
-			        for (int i = 0; i < bossIds.length; i++) {
-			          if ((npcId == bossIds[i]) && 
-			            (!player.is특정보스())) {
-			            player.set특정보스(true);
-			          }
-			        }
-			        int[] bossIdss = TYUtil.GetIntTokenizeIntArray(Config.BossAreaDropBossIds1);
-			        for (int i = 0; i < bossIdss.length; i++) {
-			          if ((npcId == bossIdss[i]) && 
-			            (!player.is특정보스투())) {
-			            player.set특정보스투(true);
-			          }
-			        }
-
 
 			}
             final int newHp = applyNpcHpDelta(-(long) damage);
@@ -571,78 +552,6 @@ public class L1MonsterInstance extends L1NpcInstance {
 			}
 		}
 	}
-	 private void BossCoinGet(L1Character lastAttacker)
-	  {
-	    if (Config.보스아이템지급여부)
-	    {
-	      int npcId = getNpcTemplate().get_npcId();
-	      int[] bossIds = TYUtil.GetIntTokenizeIntArray(Config.BossAreaDropBossIds);
-	      for (int i = 0; i < bossIds.length; i++) {
-	        if (npcId == bossIds[i]) {
-	          l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer greenShared=null;
-try{
-for (L1PcInstance pc : CWorld.getInstance().getAllPlayers())
-	          {
-	            if ((lastAttacker.getMapId() == pc.getMapId()) && (pc.is특정보스()) && (!pc.isDead()) && (!pc.isInvisble()) && 
-	              (getLocation().getTileLineDistance(new Point(pc.getLocation())) < 20))
-	            {
-	              createNewItem(pc, Config.BossAreaDropItemId, Config.BossAreaDropItemCount, 0);
-	              
-	              SC_SkillSound.send(pc, pc.getId(), 7783);
-	              SC_SkillSound.broadcast(pc, pc.getId(), 7783);
-	              if(greenShared==null)
- greenShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
- SC_PacketBox.nativeGreenWriter(Config.한입만멘트 + TYUtil.GetItemInstByID(Config.BossAreaDropItemId).getName() + " (" + Config.BossAreaDropItemCount + "개)"),Integer.MIN_VALUE,Integer.MAX_VALUE);
-l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(greenShared,pc);
-	              TYUtil.SetSystemMessage(pc, Config.한입만멘트 + 
-	              //TYUtil.SetSystemMessage(pc, "\\f=[선물] \\ff보스공략 참여보상 : " + 
-	              
-	                TYUtil.GetItemInstByID(Config.BossAreaDropItemId).getName()  + " (" + Config.BossAreaDropItemCount + "개)");
-	            }
-	            pc.set특정보스(false);
-	          }
-}finally{if(greenShared!=null)greenShared.close();}
-	        }
-	      }
-	    }
-	  }
-	  
-	  private void BossCoinGet1(L1Character lastAttacker)
-	  {
-	    if (Config.보스아이템지급여부1)
-	    {
-	      int npcId = getNpcTemplate().get_npcId();
-	      int[] bossIds = TYUtil.GetIntTokenizeIntArray(Config.BossAreaDropBossIds1);
-	      for (int i = 0; i < bossIds.length; i++) {
-	        if (npcId == bossIds[i]) {
-	          l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer greenShared=null;
-try{
-for (L1PcInstance pc : CWorld.getInstance().getAllPlayers())
-	          {
-	            if ((lastAttacker.getMapId() == pc.getMapId()) && (pc.is특정보스투()) && (!pc.isDead()) && (!pc.isInvisble()) && 
-	              (getLocation().getTileLineDistance(new Point(pc.getLocation())) < 20))
-	            {
-	              createNewItem(pc, Config.BossAreaDropItemId1, Config.BossAreaDropItemCount1, 0);
-	              
-	              SC_SkillSound.send(pc, pc.getId(), 7783);
-	              SC_SkillSound.broadcast(pc, pc.getId(), 7783);
-	              if(greenShared==null)
- greenShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
- SC_PacketBox.nativeGreenWriter(Config.한입만멘트1 + TYUtil.GetItemInstByID(Config.BossAreaDropItemId1).getName() + " (" + Config.BossAreaDropItemCount1 + "개)"),Integer.MIN_VALUE,Integer.MAX_VALUE);
-l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(greenShared,pc);
-	              TYUtil.SetSystemMessage(pc, Config.한입만멘트1 + 
-	              //TYUtil.SetSystemMessage(pc, "\\f=[선물] \\ff보스공략 참여보상 : " + 
-	              
-	                TYUtil.GetItemInstByID(Config.BossAreaDropItemId1).getName()  + " (" + Config.BossAreaDropItemCount1 + "개)");
-	            }
-	            pc.set특정보스투(false);
-	          }
-}finally{if(greenShared!=null)greenShared.close();}
-	        }
-	      }
-	    }
-	  }
-	  
     @Override
     public void setCurrentHp(int i) {
         super.setCurrentHp(i);
@@ -1091,10 +1000,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
         if (!isCurrentDeath(deathEpoch)) return;
         혈맹포인트(lastAttacker);
         if (!isCurrentDeath(deathEpoch)) return;
-        BossCoinGet(lastAttacker);
-        if (!isCurrentDeath(deathEpoch)) return;
-        BossCoinGet1(lastAttacker);
-        if (!isCurrentDeath(deathEpoch)) return;
         handleWorldEvents(lastAttacker);
     }
 
@@ -1400,34 +1305,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
 		if (gfxId == 7684 || gfxId == 7805) PapPearl(this);
 		else if (gfxId == 8063) Sahel(this);
 	}
-
-	private boolean createNewItem(L1PcInstance pc, int item_id, int count, int Bless) {
-		L1ItemInstance item = CObjectDB.LoadItem().createItem(item_id);
-
-		if (item != null) {
-			item.setCount(count);
-			item.setBless(Bless);
-			if (pc.getInventory().CheckAddable(item, count) == CInventory.OK) {
-				pc.getInventory().CreateOrAddItem(item);
-				pc.getInventory().updateItem(item, CUserInventory.COL_BLESS);
-				pc.getInventory().saveItem(item, CUserInventory.COL_BLESS);
-			} else { // 가질 수 없는 경우는 지면에 떨어뜨리는 처리의 캔슬은 하지 않는다(부정 방지)
-				CWorld.getInstance().getInventory(pc.getX(), pc.getY(), pc.getMapId()).CreateOrAddItem(item);
-			}
-			if (pc.isInParty()) { // 파티 인경우
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
-                        pc.getParty().getMembers(),
-                        SC_ServerMessage.nativeWriter(813,
-                                getNpcTemplate().get_name(),item.getLogName(),pc.getName()));
-            } else { // 파티가 아닌 경우
-				SC_ServerMessage.send(pc, 143, getNpcTemplate().get_name(), item.getLogName());
-			}
-			return true;
-		} else {
-			return false;
-		}
-	}
-
 
 	private void 혈맹포인트(L1Character lastAttacker) {
 		if ((lastAttacker instanceof L1PcInstance)) {
