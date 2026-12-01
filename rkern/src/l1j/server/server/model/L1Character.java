@@ -1790,8 +1790,6 @@ public class L1Character extends L1Object {
             SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Int);
         if ((changed & NOTIFY_WIS) != 0)
             SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Wis);
-        if ((changed & NOTIFY_CHA) != 0)
-            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Cha);
         if ((changed & (NOTIFY_INT | NOTIFY_WIS | NOTIFY_MAGIC)) != 0)
             SC_SPMR.send(pc);
         if ((changed & (NOTIFY_HP | NOTIFY_MP)) != 0)
@@ -2042,8 +2040,8 @@ public class L1Character extends L1Object {
             SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
             break;
         case SC_CHAR_STAT.Stat_Cha:
+            // CHA has no derived-detail schema in this client.
             SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
-            SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
             break;
         default:
             return;

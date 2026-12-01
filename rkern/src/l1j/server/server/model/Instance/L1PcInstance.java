@@ -1470,7 +1470,12 @@ public class L1PcInstance extends L1Character {
             SC_OwnCharStatus.send(this);
             RenewStat();
             // Existing save admission; do not claim DB completion when a receipt is pending.
-            if (!saveIfReady()) builderParameterSavePending = true;
+            builderParameterSavePending = true;
+            try {
+                if (saveIfReady()) builderParameterSavePending = false;
+            } catch (RuntimeException failure) {
+                _log.log(Level.WARNING, "GM parameter save deferred: " + getId(), failure);
+            }
             return true;
         } finally {
             unlockUserState();
@@ -1481,6 +1486,8 @@ public class L1PcInstance extends L1Character {
 
     public void RetryBuilderParameterSave() {
         if (!builderParameterSavePending || isLogoutStarted()) return;
+        if (CacheD.getInstance().hasPendingOwnerApply(getId())
+                || CacheD.getInstance().isOwnerPersistenceBlocked(getId())) return;
         try {
             if (saveIfReady()) builderParameterSavePending = false;
         } catch (RuntimeException failure) {
@@ -3751,7 +3758,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     private final java.util.BitSet _settledLevelGifts = new java.util.BitSet();
     private boolean _levelGiftMigrated;
     private boolean _levelGiftSnapshotLoaded;
-    private boolean levelGiftRetryPending;
+    private volatile boolean levelGiftRetryPending;
 
     /** Called by the existing serialized PC timer, only for a deferred settlement. */
     public void RetryOutstandingLevelGifts() {
