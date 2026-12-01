@@ -1221,8 +1221,8 @@ public final class CSkillAction2 {
                     continue;
                 }
 
-                if (!attacker.getHateList()
-                        .containsKey(cha)) {
+                if (!attacker.GetHateInfoList()
+                        .ContainsCreature(cha)) {
                     continue;
                 }
 

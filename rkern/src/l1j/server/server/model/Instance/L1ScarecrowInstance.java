@@ -1,6 +1,7 @@
 package l1j.server.server.model.Instance;
 
-import java.util.ArrayList;
+import l1j.server.server.model.HateInfoList;
+
 
 import l1j.server.Config;
 import l1j.server.server.model.character.action.CAttackAction;
@@ -27,11 +28,7 @@ public class L1ScarecrowInstance extends L1NpcInstance {
 	/** Reward hook: called only for a confirmed hit, before damage is calculated. */
 	public void onTrainingHitBeforeDamage(L1PcInstance player) {
 		if (player.getLevel() < Config.SCARELEVEL && !player.noPlayerCK) {
-			ArrayList<L1PcInstance> targetList = new ArrayList<L1PcInstance>();
-			targetList.add(player);
-			ArrayList<Integer> hateList = new ArrayList<Integer>();
-			hateList.add(1);
-			CalcExp.calcExp(player, getId(), targetList, hateList, getExp());
+			CalcExp.calcExp(player, getId(), HateInfoList.Snapshot.Single(player, 1, 0), getExp());
 		}
 	}
 

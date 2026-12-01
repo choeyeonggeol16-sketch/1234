@@ -1,7 +1,8 @@
 
 package l1j.server.server.model.Instance;
 
-import java.util.ArrayList;
+import l1j.server.server.model.HateInfoList;
+
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
@@ -290,16 +291,12 @@ public class L1GuardianInstance extends L1NpcInstance {
 			return;
 		}
 
-		ArrayList<L1Character> targetList = _hateList.toTargetArrayList();
-		ArrayList<Integer> hateList = _hateList.toHateArrayList();
-		CalcExp.calcExp(player, getId(), targetList, hateList, getExp());
+		CalcExp.calcExp(player, getId(), _hateList.CopySnapshot(), getExp());
 
-		ArrayList<L1Character> dropTargetList = new ArrayList<>();
-		ArrayList<Integer> dropHateList = new ArrayList<>();
-		_dropHateList.copySnapshotTo(dropTargetList, dropHateList);
+		final HateInfoList.Snapshot dropHate = _dropHateList.CopySnapshot();
 		try {
 			// Guardian still uses the legacy untagged hate input; do not reinterpret it as HP damage.
-			DropItemOnDying(CContributeData.Distribute(this, dropTargetList, dropHateList, null),
+			DropItemOnDying(CContributeData.Distribute(this, dropHate, false),
 					player, null, null, getLocation());
 		} catch (Exception e) {
 			e.printStackTrace();

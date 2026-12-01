@@ -138,6 +138,7 @@ public final class NpcEventFactory {
 	 * 조회할 때마다 ArrayList 만드는 GC 제거.
 	 */
 	private static final ThreadLocal<ArrayList<L1Object>> OBJECT_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(64));
+    private static final ThreadLocal<ArrayList<L1Character>> HATE_TARGET_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(16));
 
     private static final int RETAIL_CLAN_HELP_RANGE_WORLD = 500;
     private static final int CLAN_HELP_RANGE_TILES = 12;
@@ -349,9 +350,7 @@ public final class NpcEventFactory {
                 npc, blocker, nowMs)) {
             return null;
         }
-        if (!npc._hateList.containsKey(blocker)) {
-            npc._hateList.add(blocker, 0);
-        }
+        npc._hateList.EnsureHateInfo(blocker);
         return blocker;
 	}
 
@@ -412,9 +411,7 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		if (!npc._hateList.containsKey(best)) {
-			npc._hateList.add(best, 0);
-		}
+		npc._hateList.EnsureHateInfo(best);
 
 		CDesirePQ.ensureAttackCandidate(
 				npc,
@@ -642,9 +639,7 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		if (!npc._hateList.containsKey(candidate)) {
-			npc._hateList.add(candidate, 0);
-		}
+		npc._hateList.EnsureHateInfo(candidate);
 
 		npc._target = candidate;
 
@@ -786,12 +781,14 @@ public final class NpcEventFactory {
 	        int range,
 	        long nowMs) {
 
-	    if (npc._hateList.isEmpty()) {
+	    if (npc._hateList.IsEmpty()) {
 	        return null;
 	    }
 
-	    final ArrayList<L1Character> retained =
-	            npc._hateList.toTargetArrayList();
+	    final ArrayList<L1Character> cached = HATE_TARGET_BUFFER.get();
+        final ArrayList<L1Character> retained = cached.isEmpty() ? cached : new ArrayList<>();
+        try {
+            npc._hateList.CopyCreaturesTo(retained);
 
 	    L1Character best = null;
 	    int bestDist = Integer.MAX_VALUE;
@@ -843,6 +840,7 @@ public final class NpcEventFactory {
 	    }
 
 	    return best;
+        } finally { retained.clear(); }
 	}
 
 	/**
@@ -892,7 +890,7 @@ public final class NpcEventFactory {
 //				return false;
 //			}
 
-			if (npc._hateList.containsKey(pc)) {
+			if (npc._hateList.ContainsCreature(pc)) {
 				return true;
 			}
 

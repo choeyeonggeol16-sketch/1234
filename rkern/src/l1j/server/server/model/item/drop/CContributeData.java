@@ -1,6 +1,7 @@
 package l1j.server.server.model.item.drop;
 
-import java.util.ArrayList;
+import l1j.server.server.model.HateInfoList;
+
 import java.util.Arrays;
 import l1j.server.Config;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
@@ -33,10 +34,9 @@ public final class CContributeData {
         extension = boss ? 300L * SECOND : 0L;
     }
 
-    public static CContributeData Distribute(L1NpcInstance victim, ArrayList<?> actors,
-            ArrayList<?> hates, ArrayList<?> damages) {
-        if (victim == null || actors == null || hates == null) return null;
-        final int n = Math.min(actors.size(), hates.size());
+    public static CContributeData Distribute(L1NpcInstance victim, HateInfoList.Snapshot snapshot, boolean includeDamage) {
+        if (victim == null || snapshot == null) return null;
+        final int n = snapshot.GetCount();
         if (n == 0) return null;
         int[] routeIds = new int[n];
         int routeCount = 0, maxHate = -1;
@@ -47,8 +47,10 @@ public final class CContributeData {
         int[] allowed = new int[n];
         final L1Location origin = victim.getLocation();
         for (int i = 0; i < n; i++) {
-            if (!(actors.get(i) instanceof L1Character actor)) continue;
-            if (hates.get(i) instanceof Integer hate && hate > 0
+            final L1Character actor = snapshot.GetCreature(i);
+            if (actor == null) continue;
+            final int hate = snapshot.GetHateValue(i);
+            if (hate > 0
                     && !(Config.AUTO_LOOT == 0 && (actor instanceof L1SummonInstance || actor instanceof L1CompanionInstance))
                     && actor.getMapId() == victim.getMapId() && actor.getLocation() != null
                     && actor.getLocation().getTileLineDistance(origin) <= Config.PARTY_LOOT_RANGE) {
@@ -59,8 +61,9 @@ public final class CContributeData {
                     primaryOwner = actor instanceof L1PcInstance pc ? pc : null;
                 }
             }
-            if (damages == null || i >= damages.size()
-                    || !(damages.get(i) instanceof Integer amount) || amount <= 0) continue;
+            if (!includeDamage) continue;
+            final int amount = snapshot.GetTemp(i);
+            if (amount <= 0) continue;
             final L1PcInstance owner = GetUserOrMaster(actor);
             if (!eligible(owner, origin)) continue;
             final CParty party = owner.getParty();

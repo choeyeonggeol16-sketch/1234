@@ -1,6 +1,7 @@
 package l1j.server.server.model.item.Exp;
 
-import java.util.ArrayList;
+import l1j.server.server.model.HateInfoList;
+
 import java.util.Arrays;
 import java.util.logging.Logger;
 
@@ -147,14 +148,14 @@ public class CalcExp {
 	// =========================================================
 	// calcExp (분배)
 	// =========================================================
-	public static void calcExp(L1PcInstance killerPc, int targetid, ArrayList<?> acquisitorList, ArrayList<?> hateList, int baseExp) {
+	public static void calcExp(L1PcInstance killerPc, int targetid, HateInfoList.Snapshot snapshot, int baseExp) {
 		if (killerPc == null) return;
 		if (baseExp <= 0) return;
-		if (acquisitorList == null || hateList == null) return;
+		if (snapshot == null) return;
 
-		final int n = hateList.size();
+		final int n = snapshot.GetCount();
 		if (n <= 0) return;
-		if (acquisitorList.size() != n) return;
+		
 
 		final L1Object obj = CWorld.getInstance().findObject(targetid);
 		if (!(obj instanceof L1NpcInstance)) return;
@@ -180,7 +181,7 @@ public class CalcExp {
 		// 재진입 감지 -> 세이프 경로
 		if (w.busy++ != 0) {
 			w.busy--;
-			calcExpSafePath(killerPc, npc, acquisitorList, hateList, baseExp);
+			calcExpSafePath(killerPc, npc, snapshot, baseExp);
 			return;
 		}
 
@@ -196,14 +197,9 @@ public class CalcExp {
 			long totalHateLawful = 0L;
 
 			for (int i = 0; i < n; i++) {
-				final Object aObj = acquisitorList.get(i);
-				final Object hObj = hateList.get(i);
-
-				if (!(aObj instanceof L1Character)) continue;
-				if (!(hObj instanceof Integer)) continue;
-
-				L1Character cha = (L1Character) aObj;
-				final int ht = (Integer) hObj;
+				L1Character cha = snapshot.GetCreature(i);
+				final int ht = snapshot.GetHateValue(i);
+				if (cha == null) continue;
 				if (ht <= 0) continue;
 
 				if (cha instanceof L1CompanionInstance) {
@@ -255,9 +251,9 @@ public class CalcExp {
 	// =========================================================
 	// 세이프 경로 (재진입/이상 호출 시)
 	// =========================================================
-	private static void calcExpSafePath(L1PcInstance killerPc, L1NpcInstance npc, ArrayList<?> acquisitorList, ArrayList<?> hateList, int baseExp) {
+	private static void calcExpSafePath(L1PcInstance killerPc, L1NpcInstance npc, HateInfoList.Snapshot snapshot, int baseExp) {
 		try {
-			final int n = hateList.size();
+			final int n = snapshot.GetCount();
 			if (n <= 0) return;
 
 			final L1Character[] acq = new L1Character[n];
@@ -268,14 +264,9 @@ public class CalcExp {
 			long totalHateLawful = 0L;
 
 			for (int i = 0; i < n; i++) {
-				final Object aObj = acquisitorList.get(i);
-				final Object hObj = hateList.get(i);
-
-				if (!(aObj instanceof L1Character)) continue;
-				if (!(hObj instanceof Integer)) continue;
-
-				L1Character cha = (L1Character) aObj;
-				final int ht = (Integer) hObj;
+				L1Character cha = snapshot.GetCreature(i);
+				final int ht = snapshot.GetHateValue(i);
+				if (cha == null) continue;
 				if (ht <= 0) continue;
 
 				if (cha instanceof L1CompanionInstance) {

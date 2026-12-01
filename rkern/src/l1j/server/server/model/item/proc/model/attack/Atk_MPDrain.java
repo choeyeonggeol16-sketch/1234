@@ -50,19 +50,7 @@ public class Atk_MPDrain extends ItemSkillModel{
 		if(defender.getCurrentMp() < dmg)
 			dmg = defender.getCurrentMp();
 		//
-		/**헤이트 취합 확인하기 Neige**/
-		/*
-		if(defender instanceof L1NpcInstance){
-			if(((L1NpcInstance) defender).getHateList().containsKey(attacker)){
-				//if(((L1NpcInstance) defender).getHateList().getTotalHate() >= 100){
-					if(((L1PcInstance) attacker).isGm()){
-						((L1PcInstance) attacker).sendPackets("헤이트 total : "+((L1NpcInstance) defender).getHateList().getTotalHate());
-						((L1PcInstance) attacker).sendPackets("헤이트 cha : "+((L1NpcInstance) defender).getHateList().get(attacker));
-					}
-				//}
-			}
-		}
-		*/
+		
 		//
 		defender.setCurrentMp((int)(defender.getCurrentMp() - dmg));
 		attacker.setCurrentMp((int)(attacker.getCurrentMp() + dmg));

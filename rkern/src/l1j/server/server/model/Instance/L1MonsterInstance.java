@@ -1,9 +1,10 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.model.HateInfoList;
+
 import l1j.server.server.model.world.door.CDoor;
 
 import l1j.server.server.datatables.CObjectDB;
-import java.util.ArrayList;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
@@ -1062,27 +1063,23 @@ public class L1MonsterInstance extends L1NpcInstance {
 			pc = (L1PcInstance) ((L1SummonInstance) lastAttacker).getMaster();
 		}
 		if (pc != null && !pc.noPlayerCK && !pc.noPlayerck2 && !pc.isDead()) {
-			ArrayList<L1Character> targetList = new ArrayList<>();
-			ArrayList<Integer> hateList = new ArrayList<>();
-			_hateList.copySnapshotTo(targetList, hateList);
+			final HateInfoList.Snapshot hate = _hateList.CopySnapshot();
 			
 			int exp = getExp();
-			CalcExp.calcExp(pc, getId(), targetList, hateList, exp);
+			CalcExp.calcExp(pc, getId(), hate, exp);
 					
 			if (isDead()) return pc;
 
 		} else if (lastAttacker instanceof L1EffectInstance)
 
 		{
-			ArrayList<L1Character> targetList = new ArrayList<>();
-			ArrayList<Integer> hateList = new ArrayList<>();
-			_hateList.copySnapshotTo(targetList, hateList);
-			if (hateList.size() != 0) {
+			final HateInfoList.Snapshot hate = _hateList.CopySnapshot();
+			if (hate.GetCount() != 0) {
 				int maxHate = 0;
-				for (int i = hateList.size() - 1; i >= 0; i--) {
-					if (maxHate < ((Integer) hateList.get(i))) {
-						maxHate = (hateList.get(i));
-						lastAttacker = targetList.get(i);
+				for (int i = hate.GetCount() - 1; i >= 0; i--) {
+					if (maxHate < hate.GetHateValue(i)) {
+						maxHate = hate.GetHateValue(i);
+						lastAttacker = hate.GetCreature(i);
 					}
 				}
 				if (lastAttacker instanceof L1PcInstance) {
@@ -1093,7 +1090,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 					pc = (L1PcInstance) ((L1SummonInstance) lastAttacker).getMaster();
 				}
 				int exp = getExp();
-				CalcExp.calcExp(pc, getId(), targetList, hateList, exp);
+				CalcExp.calcExp(pc, getId(), hate, exp);
 				if (isDead()) return pc;
 			}
 		}
@@ -1106,11 +1103,7 @@ public class L1MonsterInstance extends L1NpcInstance {
             int npcId = getNpcTemplate().get_npcId();
             if (npcId == 45640 && getCurrentSpriteId() != 2332) return false;
             if (!BeforeDropItemOnDying(job)) return false;
-            ArrayList<L1Character> dropTargetList = new ArrayList<>();
-            ArrayList<Integer> dropHateList = new ArrayList<>();
-            ArrayList<Integer> damage = new ArrayList<>();
-            _dropHateList.copySnapshotTo(dropTargetList, dropHateList, damage);
-            final CContributeData snap = CContributeData.Distribute(this, dropTargetList, dropHateList, damage);
+            final CContributeData snap = CContributeData.Distribute(this, _dropHateList.CopySnapshot(), true);
             if (TryQueuePartyDrop(job, pc, snap)) return true;
             if (isCurrentDeath(job.epoch)) DropItemOnDying(snap, pc, null, null, job);
         } catch (Exception failure) {
