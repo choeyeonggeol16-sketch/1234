@@ -89,7 +89,8 @@ public final class CMoveToTargetAction {
         if (creature instanceof L1MonsterInstance) {
             final L1MonsterInstance monster = (L1MonsterInstance) creature;
             AbandonObsoleteAttackLeader(monster, creature.getTarget());
-            discardObsoleteAttackSlot(monster, creature.getTarget());
+            // onTick validates old slots so a same-target lost hand-off
+            // cannot be erased before its blocked-state transition.
         }
 
         SetMoving.clearPassingDestination(creature);
@@ -121,9 +122,13 @@ public final class CMoveToTargetAction {
         // was sleeping or before its reserved-slot branch runs. Retire that
         // exact hand-off before ATTACK / ability / immobilized early exits.
         // A stale tick for the previous target must not clear its successor.
-        if (creature instanceof L1MonsterInstance
-                && creature.getTarget() == target) {
-            discardObsoleteAttackSlot((L1MonsterInstance) creature, target);
+        boolean lostReservedSlot = false;
+        if (creature instanceof L1MonsterInstance monster
+                && target != null && creature.getTarget() == target) {
+            final boolean hadSlot = monster._desireResumeAttackPos != 0
+                    && monster._desireResumeAttackTargetId == target.getId();
+            discardObsoleteAttackSlot(monster, target);
+            lostReservedSlot = hadSlot && monster._desireResumeAttackPos == 0;
         }
 
         if (target == null || creature.isDead()
@@ -155,6 +160,9 @@ public final class CMoveToTargetAction {
         if (!validTarget(creature, target)) {
             return CCreatureController.RESULT_INVALID;
         }
+
+        if (lostReservedSlot && creature instanceof L1MonsterInstance monster)
+            return reblockReservedChase(monster, target, actionGeneration, false);
 
         // Boost the captured ATTACK key once on this verified chase tick.
         if (creature instanceof L1MonsterInstance) {
@@ -708,6 +716,21 @@ public final class CMoveToTargetAction {
         return CCreatureController.RESULT_RUNNING;
     }
 
+    private static byte reblockReservedChase(final L1MonsterInstance monster,
+            final L1Character target, final int generation, final boolean stepped) {
+        if (monster.npcActionGeneration() != generation || monster.getTarget() != target)
+            return CCreatureController.RESULT_RUNNING;
+        if (monster.isDead() || monster.isDestroyed() || monster.getCurrentHp() <= 0
+                || !validTarget(monster, target)) return CCreatureController.RESULT_INVALID;
+        if (monster.isAttackPosition(target, monster.getNpcTemplate().get_ranged()))
+            return stepped ? CCreatureController.RESULT_RUNNING : CCreatureController.RESULT_DONE;
+        CDesirePQ.blockAttackForMoveAroundRing(monster, target);
+        // Preserve an already committed step's animation interval.
+        if (!stepped) CCreatureController.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
+        CCreatureController.think(monster);
+        return CCreatureController.RESULT_RUNNING;
+    }
+
     private static byte SetMoving(
             final L1MonsterInstance monster,
             final L1Character target,
@@ -748,7 +771,7 @@ public final class CMoveToTargetAction {
                 || !isUsableMeleeSlot(target, slotX, slotY)) {
 
             clearReservedAttackSlot(monster);
-            return -1;
+            return reblockReservedChase(monster, target, actionGeneration, false);
         }
 
         /*
@@ -763,7 +786,7 @@ public final class CMoveToTargetAction {
                 RESERVED_SLOT_CLAIM_MS)) {
 
             clearReservedAttackSlot(monster);
-            return -1;
+            return reblockReservedChase(monster, target, actionGeneration, false);
         }
 
         final int oldX = monster.getX();
@@ -787,9 +810,7 @@ public final class CMoveToTargetAction {
                 || oldY != monster.getY();
         if (monster._desireResumeAttackPos != packed
                 || monster._desireResumeAttackTargetId != target.getId()) {
-            return stepped && monster.getTarget() == target
-                    && !monster.isDead()
-                    ? CCreatureController.RESULT_RUNNING : (byte) -1;
+            return reblockReservedChase(monster, target, actionGeneration, stepped);
         }
         if (monster.isDead() || monster.getCurrentHp() <= 0
                 || !validTarget(monster, target)
@@ -801,9 +822,7 @@ public final class CMoveToTargetAction {
                 || Math.max(Math.abs(slotX - target.getX()),
                             Math.abs(slotY - target.getY())) != 1) {
             clearReservedAttackSlot(monster);
-            return stepped && monster.getTarget() == target
-                    && !monster.isDead()
-                    ? CCreatureController.RESULT_RUNNING : (byte) -1;
+            return reblockReservedChase(monster, target, actionGeneration, stepped);
         }
 
         if (move == SetMoving.RUNNING
@@ -817,6 +836,7 @@ public final class CMoveToTargetAction {
                         monster, target, slotX, slotY,
                         System.currentTimeMillis() + FAILED_MELEE_POSITION_COOLDOWN_MS);
                 clearReservedAttackSlot(monster);
+                return reblockReservedChase(monster, target, actionGeneration, true);
             }
             return CCreatureController.RESULT_RUNNING;
         }
@@ -834,7 +854,7 @@ public final class CMoveToTargetAction {
                     monster, target, slotX, slotY,
                     System.currentTimeMillis() + FAILED_MELEE_POSITION_COOLDOWN_MS);
             clearReservedAttackSlot(monster);
-            return -1;
+            return reblockReservedChase(monster, target, actionGeneration, false);
         }
 
         if (move == SetMoving.AT_DISTANCE) {
@@ -847,7 +867,8 @@ public final class CMoveToTargetAction {
             }
             clearReservedAttackSlot(monster);
             monster._pathFindFailCount = 0;
-            return attackable ? CCreatureController.RESULT_DONE : (byte) -1;
+            return attackable ? CCreatureController.RESULT_DONE
+                    : reblockReservedChase(monster, target, actionGeneration, stepped);
         }
 
         /*
@@ -855,7 +876,7 @@ public final class CMoveToTargetAction {
          * exact-slot hand-off; normal chase/ring detection owns the next step.
          */
         clearReservedAttackSlot(monster);
-        return -1;
+        return reblockReservedChase(monster, target, actionGeneration, stepped);
     }
 
     private static void discardObsoleteAttackSlot(
@@ -1013,7 +1034,8 @@ public final class CMoveToTargetAction {
         return target != null
                 && target.getMap() != null
                 && target.getMap().isPassable(x, y)
-                && target.glanceCheck(x, y);
+                && target.glanceCheck(x, y)
+                && target.getMap().isRayTraceable(x, y, target.getX(), target.getY());
     }
 
     private static boolean tryPetFamilyRetargetWhenBlocked(

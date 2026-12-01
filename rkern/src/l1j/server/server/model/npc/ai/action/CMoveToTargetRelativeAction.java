@@ -147,6 +147,10 @@ public final class CMoveToTargetRelativeAction {
         // workspace. Expand only if the local window cannot reach any of them.
         final PathFinder pathFinder = AstarProvider.get();
         pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
+        final boolean recovering = CCreatureController.currentAction(monster)
+                == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                && monster._desireBlockedAttackTargetId == target.getId();
+        final int generation = monster.npcActionGeneration();
 
         int attempted = 0;
         // Admission is atomic per destination tile. If another monster claims
@@ -185,13 +189,30 @@ public final class CMoveToTargetRelativeAction {
                 return false;
             }
             attempted |= 1 << bestHeading;
+            if (recovering) {
+                pathFinder.scanBodyRoute(monster, bestX, bestY, true);
+                final int distance = pathFinder.bodyRouteDistanceTo(bestX, bestY);
+                if (distance <= 0 || hasCloserWaitingMonster(monster, target,
+                        bestX, bestY, distance, pathFinder, nowMs)) {
+                    pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
+                    continue;
+                }
+                // The contender scans reuse this owner's BFS workspace.
+                // Re-prove our own exact point route before reserving it.
+                pathFinder.scanBodyRoute(monster, bestX, bestY, true);
+                if (pathFinder.bodyRouteDistanceTo(bestX, bestY) <= 0) {
+                    pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
+                    continue;
+                }
+            }
             // The destination was computed for a snapshot of the target.
             // Never publish a claim after the target moved or the NPC died.
             if (monster.isDead() || monster.getCurrentHp() <= 0
                     || monster.getTarget() != target
                     || target.isDead() || target.getCurrentHp() <= 0
-                    || target.getMapId() != monster.getMapId()
-                    || target.getX() != tx || target.getY() != ty) {
+                    || target.getMap() != terrain || monster.getMap() != terrain
+                    || target.getX() != tx || target.getY() != ty
+                    || (recovering && !sameRecovery(monster, target, generation, mx, my))) {
                 return false;
             }
             // The destination hand-off can cross a slow NPC animation or
@@ -200,6 +221,7 @@ public final class CMoveToTargetRelativeAction {
             if (!COLLISION.reserveNpcMove(
                     terrain, bestX, bestY, monster.getId(),
                     OPEN_LANE_CLAIM_MAX_MS)) {
+                if (recovering) pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
                 continue;
             }
             // The claim and route scan are separate operations. Revalidate
@@ -207,8 +229,9 @@ public final class CMoveToTargetRelativeAction {
             if (monster.isDead() || monster.getCurrentHp() <= 0
                     || monster.getTarget() != target
                     || target.isDead() || target.getCurrentHp() <= 0
-                    || target.getMapId() != monster.getMapId()
+                    || target.getMap() != terrain || monster.getMap() != terrain
                     || target.getX() != tx || target.getY() != ty
+                    || (recovering && !sameRecovery(monster, target, generation, mx, my))
                     || !isUsableMeleeSlot(target, bestX, bestY)) {
                 COLLISION.cancelNpcMove(terrain, bestX, bestY, monster.getId());
                 return false;
@@ -225,7 +248,6 @@ public final class CMoveToTargetRelativeAction {
                         || monster._desireResumeAttackTerrain != terrain)) {
                 CMoveToTargetAction.clearReservedAttackSlot(monster);
             }
-            CDesirePQ.releaseBlockedAttackGateOnly(monster, target);
             monster._desireResumeAttackTerrain = terrain;
             monster._desireResumeAttackBlockedRetries = 0;
             monster._desireResumeAttackTargetId = target.getId();
@@ -238,8 +260,9 @@ public final class CMoveToTargetRelativeAction {
             if (monster.isDead() || monster.getCurrentHp() <= 0
                     || monster.getTarget() != target
                     || target.isDead() || target.getCurrentHp() <= 0
-                    || target.getMapId() != monster.getMapId()
-                    || target.getX() != tx || target.getY() != ty) {
+                    || target.getMap() != terrain || monster.getMap() != terrain
+                    || target.getX() != tx || target.getY() != ty
+                    || (recovering && !sameRecovery(monster, target, generation, mx, my))) {
                 if (monster._desireResumeAttackTargetId == target.getId()
                         && monster._desireResumeAttackPos
                                 == (((bestX & 0xffff) << 16) | (bestY & 0xffff))) {
@@ -249,9 +272,68 @@ public final class CMoveToTargetRelativeAction {
                 }
                 return false;
             }
+            // A blocked wander retains its gate through slot publication.
+            // Only the successful physical hand-off in CMoveAroundAction
+            // releases it. Ordinary chase callers keep their prior behavior.
+            if (!recovering) CDesirePQ.releaseBlockedAttackGateOnly(monster, target);
             return true;
         }
         return false;
+    }
+
+    private static boolean sameRecovery(final L1MonsterInstance monster,
+            final L1Character target, final int generation, final int x, final int y) {
+        return monster.npcActionGeneration() == generation
+                && CCreatureController.currentAction(monster) == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                && monster._desireBlockedAttackTargetId == target.getId()
+                && monster.getTarget() == target && monster.getX() == x && monster.getY() == y;
+    }
+
+    // An open slot is awarded by reachable path distance, not timer order.
+    // No other NPC's Action/PQ is modified; use only live AOI candidates and
+    // this owner's existing reusable PathFinder workspace.
+    private static boolean hasCloserWaitingMonster(final L1MonsterInstance monster,
+            final L1Character target, final int slotX, final int slotY,
+            final int ownDistance, final PathFinder pathFinder, final long nowMs) {
+        final var grid = l1j.server.server.model.CWorld.getInstance().getClusterGrid();
+        final var nearby = grid.borrowNearby(target, Math.min(40, ownDistance + 1));
+        try {
+            for (int i = 0, n = nearby.size(); i < n; i++) {
+                if (!(nearby.get(i) instanceof L1MonsterInstance other) || other == monster
+                        || !waitingForSlot(other, monster, target, slotX, slotY, nowMs)) continue;
+                final int ox = other.getX(), oy = other.getY();
+                final int lower = Math.max(Math.abs(ox - slotX), Math.abs(oy - slotY));
+                final boolean winsTie = Integer.compareUnsigned(other.getId(), monster.getId()) < 0;
+                if (lower > ownDistance || (lower == ownDistance && !winsTie)) continue;
+                pathFinder.scanBodyRoute(other, slotX, slotY, true);
+                final int distance = pathFinder.bodyRouteDistanceTo(slotX, slotY);
+                if (distance > 0 && (distance < ownDistance || (distance == ownDistance && winsTie))
+                        && other.getX() == ox && other.getY() == oy
+                        && waitingForSlot(other, monster, target, slotX, slotY, nowMs)) return true;
+            }
+            return false;
+        } finally {
+            grid.releaseNearby(nearby);
+        }
+    }
+
+    private static boolean waitingForSlot(final L1MonsterInstance other,
+            final L1MonsterInstance monster, final L1Character target,
+            final int slotX, final int slotY, final long nowMs) {
+        final byte action = CCreatureController.currentAction(other);
+        return (action == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                    || action == CCreatureController.ACTION_THINK)
+                && other._desireBlockedAttackTargetId == target.getId()
+                && other.getTarget() == target && other.getMap() == monster.getMap()
+                && !other.isDead() && !other.isDestroyed() && other.getCurrentHp() > 0
+                && other.isMovable() && other.isActionable() && !other.isRest()
+                && !other.isParalyzed() && !other.isSleeped() && other.getParalysisTime() <= 0
+                && !other.발묶임상태() && !other._castingSkill.get()
+                && other.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
+                && !other.hasSkillEffect(l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE)
+                && (!target.isInvisble() || other.getNpcTemplate().is_agrocoi())
+                && !other.isAttackPosition(target, Math.max(1, other.getNpcTemplate().get_ranged()))
+                && !rejectedMeleeAttackPosition(other, target, slotX, slotY, nowMs);
     }
 
     private static int ringTurnRank(
@@ -297,7 +379,8 @@ public final class CMoveToTargetRelativeAction {
         return target != null
                 && target.getMap() != null
                 && target.getMap().isPassable(x, y)
-                && target.glanceCheck(x, y);
+                && target.glanceCheck(x, y)
+                && target.getMap().isRayTraceable(x, y, target.getX(), target.getY());
     }
 
     public static void clear(final L1NpcInstance creature) {

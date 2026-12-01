@@ -135,11 +135,9 @@ public final class CMoveAroundAction {
          * Melee recovery claims a particular slot atomically. It does not
          * grant priority across all NPCs merely by their wakeup order.
          */
-        if (CDesirePQ.hasBlockedAttack(monster)
-                && tryResumeBlockedAttack(monster)) {
-
-            clearRuntime(monster);
-            return CCreatureController.RESULT_DONE;
+        if (CDesirePQ.hasBlockedAttack(monster)) {
+            final byte recovery = tryResumeBlockedAttack(monster);
+            if (recovery != CCreatureController.RESULT_BLOCKED) return recovery;
         }
 
         if (hasDestination(monster)) {
@@ -531,55 +529,74 @@ public final class CMoveAroundAction {
      * first tile where the chase got blocked. The L1 8-tile melee geometry is
      * the 2D adapter for native current-position move/action selection.
      */
-    private static boolean tryResumeBlockedAttack(
-            final L1MonsterInstance monster) {
-
-        final L1Character target =
-                CDesirePQ.blockedAttackTarget(monster);
+    private static byte tryResumeBlockedAttack(final L1MonsterInstance monster) {
+        final L1Character target = CDesirePQ.blockedAttackTarget(monster);
         if (!validDirectionTarget(monster, target)) {
-            // A dead/invisible/removed blocker cannot resume an ATTACK.
-            // Retire ONLY that obsolete desire and its own reserved tile.
-            // Unconditional releaseBlockedAttack() could cancel an already
-            // published melee claim for a different newer target B.
-            // Do not reset the L1 3..6-step walk or six-second rest.
-            CDesirePQ.removeAttack(monster,
-                    monster._desireBlockedAttackTargetId);
-            return false;
+            CDesirePQ.removeAttack(monster, monster._desireBlockedAttackTargetId);
+            return CCreatureController.RESULT_BLOCKED;
         }
 
-        final int ranged = Math.max(1,
-                monster.getNpcTemplate().get_ranged());
+        final int ranged = Math.max(1, monster.getNpcTemplate().get_ranged());
         if (monster.isAttackPosition(target, ranged)) {
             CDesirePQ.releaseBlockedAttack(monster);
-            return true;
+            return CCreatureController.RESULT_DONE;
         }
 
-        // Every melee recovery must prove a CURRENT body-clear route to an
-        // attack slot. A narrow local-search miss must not suppress the larger
-        // opposite-entrance search, nor fall back to a stale straight first step.
-        if (ranged == 1) {
-            final boolean resumed = CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target);
-            if (SetMoving.debugTraceActor(monster)) {
-                System.out.println("[CHASE-RESUME-V3] actor=" + monster.getId()
-                        + " pos=" + monster.getX() + "," + monster.getY()
-                        + " target=" + target.getX() + "," + target.getY()
-                        + " resumed=" + resumed);
-            }
-            return resumed;
-        }
-
-        // A clear ordinary ranged lane remains the cheap recovery path.
-        if (CDesirePQ.blockedAttackMode(monster)
+        // Preserve the ordinary ranged-LOS recovery policy. The melee
+        // reservation hand-off below requires an actual committed first step.
+        if (ranged > 1 && CDesirePQ.blockedAttackMode(monster)
                     == CDesirePQ.BLOCKED_ATTACK_LANE
                 && isBlockedAttackLaneOpen(monster)) {
             CDesirePQ.releaseBlockedAttack(monster);
-            return true;
+            return CCreatureController.RESULT_DONE;
         }
-        // A stationary allied monster can block that exact first step while
-        // a side route is open. Do not wait for it to die. The existing claimed
-        // route is valid for ranged NPCs too; ATTACK takes over as soon as the
-        // normal range/LOS condition is met, before reaching the melee slot.
-        return CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target);
+
+        final int generation = monster.npcActionGeneration();
+        final int sx = monster.getX(), sy = monster.getY(), oldHeading = monster.getHeading();
+        if (!CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target))
+            return CCreatureController.RESULT_BLOCKED;
+
+        final int packed = monster._desireResumeAttackPos;
+        final int targetPos = monster._desireResumeAttackTargetPos;
+        final var terrain = monster._desireResumeAttackTerrain;
+        final int tx = (targetPos >>> 16) & 0xffff, ty = targetPos & 0xffff;
+        final int x = (packed >>> 16) & 0xffff, y = packed & 0xffff;
+        final byte move = SetMoving.tickToReservedAttackSlot(monster, target, tx, ty, x, y, generation);
+        final boolean moved = monster.getX() != sx || monster.getY() != sy || monster.getMap() != terrain;
+
+        // A special movement, death or newer Action owns the state now.
+        // Never overwrite its heading, gate, reservation or timer.
+        if (monster.npcActionGeneration() != generation || monster.isDead()
+                || monster.isDestroyed()
+                || CCreatureController.currentAction(monster) != CCreatureController.ACTION_MOVE_AROUND_NATIVE)
+            return CCreatureController.RESULT_RUNNING;
+
+        final boolean ownsClaim = packed != 0
+                && monster._desireResumeAttackPos == packed
+                && monster._desireResumeAttackTargetId == target.getId()
+                && monster._desireResumeAttackTargetPos == targetPos
+                && monster._desireResumeAttackTerrain == terrain;
+        if (ownsClaim && monster.getTarget() == target
+                && monster._desireBlockedAttackTargetId == target.getId()
+                && monster.getMap() == terrain && validDirectionTarget(monster, target)
+                && target.getX() == tx && target.getY() == ty
+                && ((move == SetMoving.RUNNING && moved)
+                    || (move == SetMoving.AT_DISTANCE && monster.isAttackPosition(target, ranged)))) {
+            CDesirePQ.releaseBlockedAttackGateOnly(monster, target);
+            // A real first step consumed this walk interval. THINK must
+            // wait for the existing action deadline, not immediately take
+            // a second step via rethinkNow()/onEnd().
+            CCreatureController.think(monster);
+            return CCreatureController.RESULT_RUNNING;
+        }
+
+        if (ownsClaim) CMoveToTargetAction.clearReservedAttackSlot(monster);
+        if (moved) return CCreatureController.RESULT_RUNNING;
+        // Failed reserve/commit can change heading before moving. Retain the
+        // current wander segment/rest and its original facing on failure.
+        if (monster.getTarget() == target && monster.getMap() == terrain)
+            monster.setHeading(oldHeading);
+        return CCreatureController.RESULT_BLOCKED;
     }
 
     private static int chebyshev(

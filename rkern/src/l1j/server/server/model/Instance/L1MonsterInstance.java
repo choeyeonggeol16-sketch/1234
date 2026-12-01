@@ -79,7 +79,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 
     public long _desireMoveAroundDecisionAtMs = 0L;
 
-    public int _desireBlockedAttackTargetId = 0;
+    public volatile int _desireBlockedAttackTargetId = 0;
 
     /** Packed unsigned-16 X/Y of the dynamic tile that forced body-block MOVE_AROUND. */
     public int _desireBlockedLanePos = 0;

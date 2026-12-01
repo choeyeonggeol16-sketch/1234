@@ -266,11 +266,7 @@ public final class SetMoving {
                 || creature.getTarget() != target
                 || creature.getMapId() != target.getMapId()
                 || target.getX() != targetX || target.getY() != targetY
-                || creature.npcActionGeneration() != generation
-                || (CCreatureController.currentAction(creature)
-                    != CCreatureController.ACTION_MOVE_TO_TARGET
-                    && CCreatureController.currentAction(creature)
-                    != CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE)) {
+                || creature.npcActionGeneration() != generation) {
             return false;
         }
         if (!(creature instanceof L1MonsterInstance)) {
@@ -278,6 +274,11 @@ public final class SetMoving {
         }
         final L1MonsterInstance monster =
                 (L1MonsterInstance) creature;
+        final byte action = CCreatureController.currentAction(creature);
+        if (action != CCreatureController.ACTION_MOVE_TO_TARGET
+                && action != CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE
+                && !(action == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                    && monster._desireBlockedAttackTargetId == target.getId())) return false;
         return monster._desireResumeAttackPos ==
                     (((slotX & 0xffff) << 16) | (slotY & 0xffff))
                 && monster._desireResumeAttackTargetId == target.getId()
