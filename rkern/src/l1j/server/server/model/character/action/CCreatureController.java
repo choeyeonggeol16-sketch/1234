@@ -17,6 +17,8 @@ import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.Config;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
 /**
@@ -70,6 +72,7 @@ public final class CCreatureController {
     private static final int EXEC_UNARMED_DAMAGE = 16;
     private static final int EXEC_CAST_BUFF = 17;
     private static final int EXEC_PRIVATE_STORE = 18;
+    private static final int EXEC_BUILDER_PARAMETER = 19;
     private static final int EXEC_CANCELLED = 0;
 
     private static final VarHandle EXEC_TAIL;
@@ -242,6 +245,23 @@ public final class CCreatureController {
         if (task == null || pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
         return executeOrPublish(EXEC_WHEEL_PC, 0, 0, 0, 0, 0,
                 0L, 0L, 0, task, null, pc.getSessionStamp(), epoch);
+    }
+
+    public boolean SetBuilderParameter(L1PcInstance recipient, L1PcInstance gm, int parameter, int value) {
+        final int epoch = actorEpoch;
+        if (recipient == null || gm == null || actor != recipient || (epoch & 1) != 0
+                || actorEpoch != epoch || !hasParameterAccess(gm)) return false;
+        final CUserSocket gmSession = gm.getNetConnection();
+        final int gmStamp = gm.getSessionStamp();
+        if (gmSession == null || !gmSession.ownsReadyGameSession()
+                || gmSession.getActiveChar() != gm || gm.isLogoutStarted()) return false;
+        return executeOrPublish(EXEC_BUILDER_PARAMETER, 0, parameter, value, gmStamp, 0,
+                0L, 0L, 0, gm, gmSession, recipient.getSessionStamp(), epoch);
+    }
+
+    private static boolean hasParameterAccess(L1PcInstance gm) {
+        return gm.getAccessLevel() > 0 && gm.getAccessLevel() == Config.GMCODE
+                && gm.getAccessLevel() != Config.SUB_GMCODE;
     }
 
     public boolean StartPrivateStore(CUserSocket session, int stamp, Runnable transition) {
@@ -568,6 +588,19 @@ public final class CCreatureController {
             if (victim != null) {
                 OnDamagedMessage(victim, kind, (L1Character) o0, a0);
             }
+            break;
+        }
+        case EXEC_BUILDER_PARAMETER: {
+            final L1PcInstance pc = actor;
+            final L1PcInstance gm = (L1PcInstance) o0;
+            final CUserSocket gmSession = (CUserSocket) o1;
+            if (pc == null || gm.getSessionStamp() != a2 || gm.getNetConnection() != gmSession
+                    || gmSession.getActiveChar() != gm || !gmSession.ownsReadyGameSession()
+                    || gm.isLogoutStarted() || !hasParameterAccess(gm)) break;
+            final boolean applied = pc.ApplyBuilderParameter(a0, a1);
+            SC_SystemMessage.send(gm, applied
+                    ? pc.getName() + "의 능력치가 변경되었습니다."
+                    : pc.getName() + " 능력치 변경 불가: 범위 또는 진행 중인 거래/저장을 확인하세요.");
             break;
         }
         case EXEC_PRIVATE_STORE: {

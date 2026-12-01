@@ -103,6 +103,7 @@ import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.command.CommandArgs;
@@ -2184,8 +2185,9 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 				gm.sendPackets("1-99의 범위에서 지정해 주세요");
 				return;
 			}
-			target.setExp(ExpTable.getExpByLevel(level));
-			gm.sendPackets(target.getName() + "님의 레벨이 변경됨! .검 [캐릭명]으로 확인요망");
+            if (!target.getCreatureController().SetBuilderParameter(target, gm,
+                    L1PcInstance.BUILDER_EXP, ExpTable.getExpByLevel(level)))
+                SC_SystemMessage.send(gm, "레벨 변경 요청을 처리할 수 없습니다. 잠시 후 다시 시도하세요.");
 		} catch (Exception e) {
 			gm.sendPackets(".렙작 [캐릭명] [레벨] 입력");
 		}
@@ -4621,7 +4623,7 @@ for (L1PcInstance target : targets) {
 	        return;
 	      }
 
-	      if (!IntRange.includes(level, 1, 127)) {
+	      if (!IntRange.includes(level, 1, ExpTable.MAX_LEVEL)) {
 	        SC_SystemMessage.send(pc, "입력한 레벨이 범위를 벗어났습니다. (1~99)");
 	        return;
 	      }
@@ -4629,17 +4631,18 @@ for (L1PcInstance target : targets) {
 	      if (token.hasMoreTokens()) {
 	        percent = Integer.parseInt(token.nextToken());
 	      }
-	      if (!IntRange.includes(percent, 0, 127)) {
+	      if (!IntRange.includes(percent, 0, 99)) {
 	        SC_SystemMessage.send(pc, "입력한 퍼센트가 범위를 벗어났습니다. (0~99)");
 	        return;
 	      }
 
 	      int exp = ExpTable.getExpByLevel(level);
-	      exp = (int)(exp + percent * 0.01D * ExpTable.getNeedExpNextLevel(level));
-	      target.setExp(exp);
-	      SC_SystemMessage.send(pc, "<레벨 변경> " + target.getName() + " - Lv. " + level + " / Exp. " + percent + "%");
+          if (level < ExpTable.MAX_LEVEL)
+              exp = (int) Math.min(ExpTable.MAX_EXP, exp + percent * 0.01D * ExpTable.getNeedExpNextLevel(level));
+          if (!target.getCreatureController().SetBuilderParameter(target, pc, L1PcInstance.BUILDER_EXP, exp))
+              SC_SystemMessage.send(pc, "레벨 변경 요청을 처리할 수 없습니다. 잠시 후 다시 시도하세요.");
 	    } catch (Exception e) {
-	      SC_SystemMessage.send(pc, "." + cmdName + " <캐릭터명> <레벨:1-127> <퍼센트:0-99>");
+	      SC_SystemMessage.send(pc, "." + cmdName + " <캐릭터명> <레벨:1-99> <퍼센트:0-99>");
 	    }
 	  }
 
@@ -5779,24 +5782,28 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				return;
 			}
 
-			// -- not use DB --
-			if (param.equalsIgnoreCase("방어")) {
-				target.addAc((byte) (value - target.getAc()));
-			} else if (param.equalsIgnoreCase("마방")) {
-				target.AddMDefend((short) (value - target.GetMDefend()));
-			} else if (param.equalsIgnoreCase("공성")) {
-				target.addHitup((short) (value - target.getHitup()));
-			} else if (param.equalsIgnoreCase("대미지")) {
-				target.addDmgup((short) (value - target.getDmgup()));
-				// -- use DB --
-			} else {
-				if (param.equalsIgnoreCase("피")) {
-					target.addBaseMaxHp((short) (value - target.getBaseMaxHp()));
-					target.setCurrentHp(target.getMaxHp());
-				} else if (param.equalsIgnoreCase("엠피")) {
-					target.addBaseMaxMp((short)(value - target.getBaseMaxMp()));
-					target.setCurrentMp(target.getMaxMp());
-				} else if (param.equalsIgnoreCase("성향")) {
+            final int parameter = switch (param) {
+                case "피" -> L1PcInstance.BUILDER_HP;
+                case "엠피" -> L1PcInstance.BUILDER_MP;
+                case "방어" -> L1PcInstance.BUILDER_AC;
+                case "마방" -> L1PcInstance.BUILDER_MR;
+                case "공성" -> L1PcInstance.BUILDER_HIT;
+                case "대미지" -> L1PcInstance.BUILDER_DAMAGE;
+                case "힘" -> SC_CHAR_STAT.Stat_Str;
+                case "콘" -> SC_CHAR_STAT.Stat_Con;
+                case "덱스" -> SC_CHAR_STAT.Stat_Dex;
+                case "인트" -> SC_CHAR_STAT.Stat_Int;
+                case "위즈" -> SC_CHAR_STAT.Stat_Wis;
+                case "카리" -> SC_CHAR_STAT.Stat_Cha;
+                default -> 0;
+            };
+            if (parameter != 0) {
+                if (!target.getCreatureController().SetBuilderParameter(target, pc, parameter, value))
+                    SC_SystemMessage.send(pc, "능력치 변경 요청을 처리할 수 없습니다. 잠시 후 다시 시도하세요.");
+                return;
+            }
+            {
+                if (param.equalsIgnoreCase("성향")) {
 					target.setLawful(value);
 					final int lawful = target.getLawful();
 					SC_Lawful.send(target, target.getId(), lawful);
@@ -5816,18 +5823,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					}else {
 						SC_SystemMessage.send(target, "GM번호가 일치하지 않습니다.");
 					}
-				} else if (param.equalsIgnoreCase("힘")) {
-					target.SetStatStr((byte)value);
-				} else if (param.equalsIgnoreCase("콘")) {
-					target.SetStatCon((byte)value);
-				} else if (param.equalsIgnoreCase("덱스")) {
-					target.SetStatDex((byte)value);
-				} else if (param.equalsIgnoreCase("인트")) {
-					target.SetStatInt((byte)value);
-				} else if (param.equalsIgnoreCase("위즈")) {
-					target.SetStatWis((byte)value);
-				} else if (param.equalsIgnoreCase("카리")) {
-					target.SetStatCha((byte)value);
 				} else {
 					SC_SystemMessage.send(pc, "스테이터스 " + param + " (은)는 불명합니다. ");
 					return;

@@ -1415,6 +1415,79 @@ public class L1PcInstance extends L1Character {
 		_exp = i;
 	}
 
+    public static final int BUILDER_EXP = -1, BUILDER_HP = -2, BUILDER_MP = -3;
+    public static final int BUILDER_AC = -4, BUILDER_MR = -5, BUILDER_HIT = -6, BUILDER_DAMAGE = -7;
+
+    /** Live GM edits use the same controller and user-state lock as normal growth. */
+    public boolean ApplyBuilderParameter(int parameter, int value) {
+        final CUserSocket session = getNetConnection();
+        final int stamp = getSessionStamp();
+        if (!isItemTransferSession(session, stamp) || !session.ownsReadyGameSession()) return false;
+        lockUserState();
+        try {
+            if (!isItemTransferSession(session, stamp) || !session.ownsReadyGameSession()
+                    || statInvestmentBlocked() || CacheD.getInstance().hasPendingOwnerApply(getId())
+                    || CacheD.getInstance().isOwnerPersistenceBlocked(getId())) return false;
+            if (parameter == BUILDER_EXP) {
+                if (value < 0 || value > ExpTable.MAX_EXP) return false;
+                _exp = value;
+                onChangeExp();
+            } else if (parameter == BUILDER_HP || parameter == BUILDER_MP) {
+                if (value < (parameter == BUILDER_HP ? 1 : 0) || value > 32767) return false;
+                if (parameter == BUILDER_HP) {
+                    addBaseMaxHp((short) (value - getBaseMaxHp()));
+                    setCurrentHp(getMaxHp());
+                } else {
+                    addBaseMaxMp(value - getBaseMaxMp());
+                    setCurrentMp(getMaxMp());
+                }
+                PublishVitalChanges(parameter == BUILDER_HP, parameter == BUILDER_MP);
+            } else if (parameter >= BUILDER_DAMAGE && parameter <= BUILDER_AC) {
+                switch (parameter) {
+                    case BUILDER_AC -> addAc(value - getAc());
+                    case BUILDER_MR -> AddMDefend(value - GetMDefend());
+                    case BUILDER_HIT -> addHitup((short) (value - getHitup()));
+                    case BUILDER_DAMAGE -> addDmgup((short) (value - getDmgup()));
+                }
+                SC_OwnCharAttrDef.send(this);
+                SC_SPMR.send(this);
+                SC_OwnCharStatus.send(this);
+                RenewStat();
+                return true; // As before, temporary combat overrides are not saved.
+            } else {
+                if (value < 0 || value > 127) return false;
+                switch (parameter) {
+                    case SC_CHAR_STAT.Stat_Str -> SetStatStr(value);
+                    case SC_CHAR_STAT.Stat_Con -> SetStatCon(value);
+                    case SC_CHAR_STAT.Stat_Dex -> SetStatDex(value);
+                    case SC_CHAR_STAT.Stat_Int -> SetStatInt(value);
+                    case SC_CHAR_STAT.Stat_Wis -> SetStatWis(value);
+                    case SC_CHAR_STAT.Stat_Cha -> SetStatCha(value);
+                    default -> { return false; }
+                }
+                NotifyPermanentStat(parameter);
+            }
+            SC_OwnCharStatus.send(this);
+            RenewStat();
+            // Existing save admission; do not claim DB completion when a receipt is pending.
+            if (!saveIfReady()) builderParameterSavePending = true;
+            return true;
+        } finally {
+            unlockUserState();
+        }
+    }
+
+    private boolean builderParameterSavePending;
+
+    public void RetryBuilderParameterSave() {
+        if (!builderParameterSavePending || isLogoutStarted()) return;
+        try {
+            if (saveIfReady()) builderParameterSavePending = false;
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "Deferred GM parameter save failed: " + getId(), failure);
+        }
+    }
+
 	public synchronized int getReturnStat() {
 		return _returnstat;
 	}
@@ -3678,6 +3751,12 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     private final java.util.BitSet _settledLevelGifts = new java.util.BitSet();
     private boolean _levelGiftMigrated;
     private boolean _levelGiftSnapshotLoaded;
+    private boolean levelGiftRetryPending;
+
+    /** Called by the existing serialized PC timer, only for a deferred settlement. */
+    public void RetryOutstandingLevelGifts() {
+        if (levelGiftRetryPending) settleOutstandingLevelGifts();
+    }
 
     public static int[] readLevelGiftSnapshot(int characterId) {
         int[] levels = new int[8];
@@ -3732,9 +3811,22 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     public void settleOutstandingLevelGifts() {
         final CUserSocket session = getNetConnection();
         if (!_levelGiftSnapshotLoaded || session == null || !session.isConnected()
-                || session.getActiveChar() != this || isItemTransferBusy()
-                || getTradeID() != 0 || isTradeResolving()) return;
+                || session.getActiveChar() != this || isLogoutStarted()) {
+            levelGiftRetryPending = false;
+            return;
+        }
+        if (!session.ownsReadyGameSession() || isItemTransferBusy()
+                || getTradeID() != 0 || isTradeResolving()) {
+            levelGiftRetryPending = true;
+            return;
+        }
+        levelGiftRetryPending = false;
         final int characterId = getId();
+        final CacheD cache = CacheD.getInstance();
+        if (cache.isOwnerPersistenceBlocked(characterId) || !cache.isWarehouseOwnerIdle(characterId)) {
+            levelGiftRetryPending = true;
+            return;
+        }
         final boolean migrate = !_levelGiftMigrated;
         final ArrayList<Integer> due = new ArrayList<>();
         final ArrayList<Integer> legacy = new ArrayList<>();
@@ -3757,9 +3849,13 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
             else due.add(lv);
         }
         if (!hasEligible || (due.isEmpty() && legacy.isEmpty() && !migrate)) return;
+        final int giftKey = CacheD.accountOrderKey("level-gifts:" + characterId);
+        if (cache.isOwnerPersistenceBlocked(giftKey) || !cache.isWarehouseOwnerIdle(giftKey)) {
+            levelGiftRetryPending = true;
+            return;
+        }
         try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(this,
-                        CacheD.accountOrderKey("level-gifts:" + characterId))) {
+                l1j.server.server.model.inventory.L1InventoryTransaction.begin(this, giftKey)) {
             for (int lv : due) {
                 CharactersGiftItemTable.Item[] gifts = CharactersGiftItemTable.getInstance().getItems(lv);
                 if (gifts == null) throw new IllegalStateException("Level gift configuration changed: " + lv);
@@ -3847,7 +3943,15 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
                 }
             });
         } catch (RuntimeException failure) {
-            _log.log(Level.WARNING, "Level gift settlement deferred: " + characterId, failure);
+            final String reason = failure.getMessage();
+            if ("Prior warehouse DB write not yet committed".equals(reason)
+                    || "Prior party DB write not yet committed".equals(reason)
+                    || "Inventory owner unavailable or busy".equals(reason)) {
+                // A competing admission won after the idle check. No reward was published.
+                levelGiftRetryPending = true;
+            } else {
+                _log.log(Level.WARNING, "Level gift settlement failed: " + characterId, failure);
+            }
         }
     }
 

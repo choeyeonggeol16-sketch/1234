@@ -1336,6 +1336,8 @@ public final class CIOThreadCallback {
                     TimerExpired(pc);
                 } finally {
                     CSkillEffect_p_aura.AuraSkillBySkill(pc);
+                    pc.RetryOutstandingLevelGifts();
+                    pc.RetryBuilderParameterSave();
                 }
 			} finally {
 				finishPcWheelTask(owner, this, 1, USER_TIMER_TICK_MS);
