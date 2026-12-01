@@ -1108,6 +1108,7 @@ public class L1PcInstance extends L1Character {
 			RenewStat();
 		} else if (gap < 0) {
 			levelDown(gap);
+            RenewStat();
 			removeSkillEffect(L1SkillId.레벨업보너스);
 		}
 	}
@@ -1297,6 +1298,29 @@ public class L1PcInstance extends L1Character {
 			getParty().refreshPartyMemberStatus(this);
 		}
 	}
+
+    /** Publish changed limits after validation; never write current HP/MP back. */
+    public final void PublishVitalChanges(boolean hp, boolean mp) {
+        if (!hp && !mp) return;
+        final CUserSocket session = getNetConnection();
+        if (session == null || !session.ownsReadyGameSession() || session.getActiveChar() != this) return;
+        try {
+            if (hp) SC_HpUpdate.send(session, getCurrentHp(), getMaxHp());
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "HP status publication failed: " + getId(), failure);
+        }
+        try {
+            if (mp) SC_MpUpdate.send(session, getCurrentMp(), getMaxMp());
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "MP status publication failed: " + getId(), failure);
+        }
+        try {
+            final CParty party = getParty();
+            if (party != null) party.refreshPartyMemberStatus(this);
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "Party vital publication failed: " + getId(), failure);
+        }
+    }
 
     /** Add only the previously clipped part; retain any damage or cost during world entry. */
     public void restoreLoginVitalOverflow(int hp, int mp) {
@@ -4024,6 +4048,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 
 		setAttackSpeed();
+        PublishVitalChanges(true, true);
 		SC_OwnCharStatus.send(this);
 	}
 
@@ -4078,6 +4103,7 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			e.printStackTrace();
 		}
 		setAttackSpeed();
+        PublishVitalChanges(true, true);
 		SC_OwnCharStatus.send(this);
 	}
 
@@ -5458,7 +5484,6 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	private void notifyStatInvestment(int stat) {
 		NotifyPermanentStat(stat);
-		if (stat != SC_CHAR_STAT.Stat_Str && stat != SC_CHAR_STAT.Stat_Dex) SC_OwnCharStatus2.send(this);
 		SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));
 		CheckStatus();
 

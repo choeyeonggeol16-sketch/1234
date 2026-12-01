@@ -157,10 +157,10 @@ public class L1Character extends L1Object {
 	// Common creature base, non-skill additions and cached effective limits.
 	private int m_nBaseHP;
 	private int m_nAddedHP;
-	private int m_nMaxHP;
+	private volatile int m_nMaxHP;
 	private int m_nBaseMP;
 	private int m_nAddedMP;
-	private int m_nMaxMP;
+	private volatile int m_nMaxMP;
 	private int _lawful;
 	private int _karma;
 	private int m_nOrgMHit;
@@ -187,12 +187,12 @@ public class L1Character extends L1Object {
 	private volatile boolean disposed;
 	// CStats: original, permanent and equipment sources, shared by every creature.
 	// Primitive byte lanes preserve the existing signed range and update order.
-	byte m_OriginalStatStr, m_StatStr;
-	byte m_OriginalStatDex, m_StatDex;
-	byte m_OriginalStatInt, m_StatInt;
-	byte m_OriginalStatWis, m_StatWis;
-	byte m_OriginalStatCon, m_StatCon;
-	byte m_OriginalStatCha, m_StatCha;
+	volatile byte m_OriginalStatStr, m_StatStr;
+	volatile byte m_OriginalStatDex, m_StatDex;
+	volatile byte m_OriginalStatInt, m_StatInt;
+	volatile byte m_OriginalStatWis, m_StatWis;
+	volatile byte m_OriginalStatCon, m_StatCon;
+	volatile byte m_OriginalStatCha, m_StatCha;
 	// Keep exact non-skill sums. Equipment and world aura apply on different owners.
 	private volatile int m_AddedStatStr, m_AddedStatDex, m_AddedStatInt;
 	private volatile int m_AddedStatWis, m_AddedStatCon, m_AddedStatCha;
@@ -1271,24 +1271,35 @@ public class L1Character extends L1Object {
 	private volatile long m_SkillHPMP;
 
 	public final int setPumpedSkillModifiers(int hp, int mp, int ac, int mr,
-			long primaryStats, long elementalResistance, int evasion, long weapon, long combatRates, int sp) {
-		final long previous = m_SkillHPMP;
-		final long updated = ((long) mp << 32) | Integer.toUnsignedLong(hp);
-		if (previous != updated) m_SkillHPMP = updated;
-		if ((int) previous != hp) clampCurrentHp();
-		final long changedPrimary = m_SkillPrimaryStats ^ primaryStats;
-		SetSkillPrimaryStats(primaryStats, false);
-		if ((int) (previous >>> 32) != mp) clampCurrentMp();
-		final boolean defenseChanged = ApplySkillAc(ac);
-		SetSkillMDefend(mr);
-		SetSkillElemental(elementalResistance);
-		if (pumpedEvasion != evasion) pumpedEvasion = evasion;
-		if (m_SkillWeapon != weapon) m_SkillWeapon = weapon;
-		if (m_SkillCombatRates != combatRates) m_SkillCombatRates = combatRates;
-		SetSkillSp(sp);
-		final int defense = defenseChanged ? NOTIFY_DEFENSE : 0;
-		return ChangedPrimaryStats(changedPrimary) | defense;
-	}
+            long primaryStats, long elementalResistance, int evasion, long weapon, long combatRates, int sp) {
+        final boolean player = this instanceof L1PcInstance;
+        final int oldMaxHp = player ? getMaxHp() : 0;
+        final int oldMaxMp = player ? getMaxMp() : 0;
+        final int oldAc = m_nPDefend;
+        int notifications = 0;
+        if (m_nSkillMDefend != mr || m_nSkillSp != sp) notifications |= NOTIFY_MAGIC;
+        if (m_SkillElemental != elementalResistance || pumpedEvasion != evasion)
+            notifications |= NOTIFY_DEFENSE;
+        if ((short) pumpedEvasion != (short) evasion) notifications |= NOTIFY_ER;
+        final long previous = m_SkillHPMP;
+        final long updated = ((long) mp << 32) | Integer.toUnsignedLong(hp);
+        if (previous != updated) m_SkillHPMP = updated;
+        if ((int) previous != hp) clampCurrentHp();
+        final long changedPrimary = m_SkillPrimaryStats ^ primaryStats;
+        SetSkillPrimaryStats(primaryStats, false);
+        if ((int) (previous >>> 32) != mp) clampCurrentMp();
+        ApplySkillAc(ac);
+        SetSkillMDefend(mr);
+        SetSkillElemental(elementalResistance);
+        if (pumpedEvasion != evasion) pumpedEvasion = evasion;
+        if (m_SkillWeapon != weapon) m_SkillWeapon = weapon;
+        if (m_SkillCombatRates != combatRates) m_SkillCombatRates = combatRates;
+        SetSkillSp(sp);
+        if (oldAc != m_nPDefend) notifications |= NOTIFY_DEFENSE;
+        if (player && oldMaxHp != getMaxHp()) notifications |= NOTIFY_HP;
+        if (player && oldMaxMp != getMaxMp()) notifications |= NOTIFY_MP;
+        return ChangedPrimaryStats(changedPrimary) | notifications;
+    }
 
 	public final void NotifyPumpedSkillModifiers(int changedStats, boolean specialChanged, boolean carryChanged) {
 		if (!(this instanceof L1PcInstance pc)) return;
@@ -1333,19 +1344,25 @@ public class L1Character extends L1Object {
 	}
 
 	public void addMaxHp(int i) {
-		m_nAddedHP += i;
-		ValidateMaxHP();
-	}
+        final int oldMax = this instanceof L1PcInstance ? getMaxHp() : 0;
+        m_nAddedHP += i;
+        ValidateMaxHP();
+        if (this instanceof L1PcInstance pc && oldMax != getMaxHp())
+            pc.PublishVitalChanges(true, false);
+    }
 
 	public void setMaxHp(int hp) {
-		if (this instanceof L1PcInstance) {
-			m_nAddedHP = hp - m_nBaseHP;
-		} else {
-			m_nBaseHP = hp;
-			m_nAddedHP = 0;
-		}
-		ValidateMaxHP();
-	}
+        final int oldMax = this instanceof L1PcInstance ? getMaxHp() : 0;
+        if (this instanceof L1PcInstance) {
+            m_nAddedHP = hp - m_nBaseHP;
+        } else {
+            m_nBaseHP = hp;
+            m_nAddedHP = 0;
+        }
+        ValidateMaxHP();
+        if (this instanceof L1PcInstance pc && oldMax != getMaxHp())
+            pc.PublishVitalChanges(true, false);
+    }
 
 	private void ValidateMaxHP() {
 		m_nMaxHP = Math.clamp((long) m_nBaseHP + m_nAddedHP, 1, 10_000_000);
@@ -1383,19 +1400,25 @@ public class L1Character extends L1Object {
 	}
 
 	public void setMaxMp(int mp) {
-		if (this instanceof L1PcInstance) {
-			m_nAddedMP = mp - m_nBaseMP;
-		} else {
-			m_nBaseMP = mp;
-			m_nAddedMP = 0;
-		}
-		ValidateMaxMP();
-	}
+        final int oldMax = this instanceof L1PcInstance ? getMaxMp() : 0;
+        if (this instanceof L1PcInstance) {
+            m_nAddedMP = mp - m_nBaseMP;
+        } else {
+            m_nBaseMP = mp;
+            m_nAddedMP = 0;
+        }
+        ValidateMaxMP();
+        if (this instanceof L1PcInstance pc && oldMax != getMaxMp())
+            pc.PublishVitalChanges(false, true);
+    }
 
 	public void addMaxMp(int i) {
-		m_nAddedMP += i;
-		ValidateMaxMP();
-	}
+        final int oldMax = this instanceof L1PcInstance ? getMaxMp() : 0;
+        m_nAddedMP += i;
+        ValidateMaxMP();
+        if (this instanceof L1PcInstance pc && oldMax != getMaxMp())
+            pc.PublishVitalChanges(false, true);
+    }
 
 	private void ValidateMaxMP() {
 		m_nMaxMP = Math.clamp((long) m_nBaseMP + m_nAddedMP, 0, 10_000_000);
@@ -1408,7 +1431,11 @@ public class L1Character extends L1Object {
 				_currentMp = Math.min(_currentMp, getMaxMp());
 			}
 		} else {
-			_currentMp = Math.min(_currentMp, getMaxMp());
+            for (;;) {
+                final int oldMp = CURRENT_MP.get(this);
+                final int next = Math.min(oldMp, getMaxMp());
+                if (next == oldMp || CURRENT_MP.compareAndSet(this, oldMp, next)) break;
+            }
 		}
 	}
 
@@ -1693,7 +1720,10 @@ public class L1Character extends L1Object {
 	}
 
 	private static final int NOTIFY_STR = 1, NOTIFY_DEX = 2, NOTIFY_CON = 4, NOTIFY_INT = 8,
-			NOTIFY_WIS = 16, NOTIFY_DEFENSE = 32, NOTIFY_MAGIC = 64;
+			NOTIFY_WIS = 16, NOTIFY_DEFENSE = 32, NOTIFY_MAGIC = 64,
+            NOTIFY_CHA = 128, NOTIFY_HP = 256, NOTIFY_MP = 512, NOTIFY_ER = 1024;
+    private static final int NOTIFY_PRIMARY = NOTIFY_STR | NOTIFY_DEX | NOTIFY_CON
+            | NOTIFY_INT | NOTIFY_WIS | NOTIFY_CHA;
 
 	private static int ChangedPrimaryStats(long changed) {
 		int notifications = 0;
@@ -1702,6 +1732,7 @@ public class L1Character extends L1Object {
 		if ((changed & 0xff00000000L) != 0) notifications |= NOTIFY_CON;
 		if ((changed & 0x00ff0000L) != 0) notifications |= NOTIFY_INT;
 		if ((changed & 0xff000000L) != 0) notifications |= NOTIFY_WIS;
+        if ((changed & 0xff0000000000L) != 0) notifications |= NOTIFY_CHA;
 		return notifications;
 	}
 
@@ -1733,33 +1764,39 @@ public class L1Character extends L1Object {
 			AddAddedStatWis(wis);
 			notifications |= NOTIFY_WIS;
 		}
-		if (cha != 0) AddAddedStatCha(cha);
+		if (cha != 0) {
+            AddAddedStatCha(cha);
+            notifications |= NOTIFY_CHA;
+        }
 		NotifyStatBonuses(notifications);
 	}
 
 	private void NotifyStatBonuses(int changed) {
-		if (changed == 0 || !(this instanceof L1PcInstance pc) || pc.getNetConnection() == null) return;
-		if ((changed & (NOTIFY_DEFENSE | NOTIFY_DEX)) == NOTIFY_DEFENSE) SC_OwnCharAttrDef.send(pc);
-		if ((changed & NOTIFY_STR) != 0) {
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Str);
-			SC_Weight.send(pc);
-		}
-		if ((changed & NOTIFY_DEX) != 0) {
-			SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Dex);
-			SC_OwnCharAttrDef.send(pc);
-		}
-		if ((changed & NOTIFY_CON) != 0) {
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Con);
-			if ((changed & NOTIFY_STR) == 0) SC_Weight.send(pc);
-		}
-		if ((changed & NOTIFY_INT) != 0) {
-			SC_SPMR.send(pc);
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Int);
-		}
-		if ((changed & NOTIFY_WIS) != 0) SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Wis);
-		if ((changed & NOTIFY_INT) == 0 && (changed & (NOTIFY_WIS | NOTIFY_MAGIC)) != 0) SC_SPMR.send(pc);
-	}
+        if (changed == 0 || disposed || !(this instanceof L1PcInstance pc)
+                || pc.getNetConnection() == null) return;
+        if ((changed & NOTIFY_PRIMARY) != 0) SC_OwnCharStatus2.send(pc);
+        if ((changed & (NOTIFY_STR | NOTIFY_CON)) != 0) {
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Str);
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Con);
+            SC_Weight.send(pc);
+        }
+        if ((changed & (NOTIFY_DEX | NOTIFY_ER)) != 0)
+            SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
+        if ((changed & NOTIFY_DEX) != 0)
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Dex);
+        if ((changed & (NOTIFY_DEFENSE | NOTIFY_DEX | NOTIFY_ER)) != 0)
+            SC_OwnCharAttrDef.send(pc);
+        if ((changed & NOTIFY_INT) != 0)
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Int);
+        if ((changed & NOTIFY_WIS) != 0)
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Wis);
+        if ((changed & NOTIFY_CHA) != 0)
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Cha);
+        if ((changed & (NOTIFY_INT | NOTIFY_WIS | NOTIFY_MAGIC)) != 0)
+            SC_SPMR.send(pc);
+        if ((changed & (NOTIFY_HP | NOTIFY_MP)) != 0)
+            pc.PublishVitalChanges((changed & NOTIFY_HP) != 0, (changed & NOTIFY_MP) != 0);
+    }
 
 	// Stat redistribution resets permanent allocations only; equipment and
 	// skill sources remain owned by their original apply/remove paths.
@@ -1919,6 +1956,7 @@ public class L1Character extends L1Object {
 
 	public final void AddStatBonusCha(int i) {
 		AddAddedStatCha(i);
+        if (i != 0) NotifyStatBonuses(NOTIFY_CHA);
 	}
 
 	public final void AddStatInt(int i) {
@@ -1973,40 +2011,47 @@ public class L1Character extends L1Object {
 
 	/** Publishes the committed permanent stat using its original packet mode and order. */
 	public final void NotifyPermanentStat(int statType) {
-		if (!(this instanceof L1PcInstance pc) || pc.getNetConnection() == null) return;
-		switch (statType) {
-		case SC_CHAR_STAT.Stat_Str:
-			SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
-			SC_Weight.send(pc);
-			SC_CHAR_STAT.sendCreate(pc, pc, 2, statType);
-			SC_OwnCharStatus2.send(pc);
-			break;
-		case SC_CHAR_STAT.Stat_Dex:
-			SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
-			SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
-			SC_OwnCharStatus2.send(pc);
-			SC_OwnCharAttrDef.send(pc);
-			break;
-		case SC_CHAR_STAT.Stat_Con:
-			SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
-			SC_Weight.send(pc);
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
-			break;
-		case SC_CHAR_STAT.Stat_Int:
-			SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
-			SC_SPMR.send(pc);
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
-			break;
-		case SC_CHAR_STAT.Stat_Wis:
-			SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
-			SC_SPMR.send(pc);
-			SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
-			break;
-		default:
-			break;
-		}
-	}
+        if (disposed || !(this instanceof L1PcInstance pc) || pc.getNetConnection() == null) return;
+        switch (statType) {
+        case SC_CHAR_STAT.Stat_Str:
+            SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
+            SC_Weight.send(pc);
+            SC_CHAR_STAT.sendCreate(pc, pc, 2, statType);
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Con);
+            break;
+        case SC_CHAR_STAT.Stat_Dex:
+            SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
+            SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
+            SC_OwnCharAttrDef.send(pc);
+            break;
+        case SC_CHAR_STAT.Stat_Con:
+            SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
+            SC_Weight.send(pc);
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Str);
+            break;
+        case SC_CHAR_STAT.Stat_Int:
+            SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
+            SC_SPMR.send(pc);
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
+            break;
+        case SC_CHAR_STAT.Stat_Wis:
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
+            SC_SPMR.send(pc);
+            SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
+            break;
+        case SC_CHAR_STAT.Stat_Cha:
+            SC_CHAR_STAT.sendCreate(pc, pc, SC_CHAR_STAT.STAT_REFRESH);
+            SC_CHAR_STAT.sendCreate(pc, pc, 8, statType);
+            break;
+        default:
+            return;
+        }
+        SC_OwnCharStatus2.send(pc);
+        if (statType == SC_CHAR_STAT.Stat_Con || statType == SC_CHAR_STAT.Stat_Wis)
+            pc.PublishVitalChanges(statType == SC_CHAR_STAT.Stat_Con, statType == SC_CHAR_STAT.Stat_Wis);
+    }
 
 	public final int[] GetOriginalStatDiff(int[] value) {
 		int[] returnValue = new int[6];
@@ -2457,7 +2502,7 @@ public class L1Character extends L1Object {
 		final int previous = m_nPDefend;
 		final int effective = effectiveAcFromBase(m_nBasePDefend);
 		m_nPDefend = effective;
-		return GetPDefendEvasion(previous) != GetPDefendEvasion(effective);
+		return previous != effective;
 	}
 
 	private void NotifyPDefend() {

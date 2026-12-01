@@ -260,8 +260,6 @@ public final class CUserEquipment {
     private void sendEquipmentChanged(CUserInventory inventory,
             L1ItemInstance item, boolean loaded, boolean changingWeapon, boolean weapon) {
         if (!loaded) {
-            _owner.setCurrentHp(_owner.getCurrentHp());
-            _owner.setCurrentMp(_owner.getCurrentMp());
             try { inventory.updateItem(item, CUserInventory.COL_EQUIPPED); }
             catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
             if (weapon && !changingWeapon) {

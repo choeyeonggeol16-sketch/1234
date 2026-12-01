@@ -198,8 +198,6 @@ public class CUserInventory extends CInventory {
                 equipment.validateSetItemAfterUnequip(oldTemplate);
                 if (original.isEquipped()) equipment.equipItem(original);
                 if (restorePrimary) equipment.restorePrimaryWeapon(original);
-                _owner.setCurrentHp(_owner.getCurrentHp());
-                _owner.setCurrentMp(_owner.getCurrentMp());
             }
             original.getLastStatus().updateAll();
             // Publish the worn stats while the receipt still owns the equipment gate.
