@@ -21,6 +21,19 @@ jobs:
         run: |
           if git grep -n -E 'L1HateList|getHateList[[:space:]]*\(|copySnapshotTo[[:space:]]*\(|getMaxHateCharacter[[:space:]]*\(|toHateArrayList[[:space:]]*\(|toTargetArrayList[[:space:]]*\(' -- rkern/src; then exit 1; else test "$?" -eq 1; fi
           test ! -e rkern/src/l1j/server/server/model/L1HateList.java
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          pattern = re.compile(r'(?:\b_hateList\b|\b_dropHateList\b|GetHateInfoList\s*\(\s*\))\s*\.\s*(?:add|addHateInfo|addDropContribution|containsKey|remove|clear|isEmpty|getMaxHateCharacter|getMinHateCharacter|getClosestHateCharacter|getNthHateCharacter|getHate|getHateMetric|copySnapshotTo|toTargetArrayList|toHateArrayList)\s*\(')
+          errors = []
+          for path in Path('rkern/src').rglob('*.java'):
+              source = path.read_text(encoding='utf-8-sig')
+              for match in pattern.finditer(source):
+                  errors.append(f'{path}:{source.count(chr(10),0,match.start())+1}: {match.group()}')
+          if errors:
+              raise SystemExit('\n'.join(errors))
+          print('PASS no legacy HateInfoList receiver calls')
+          PY
       - uses: actions/cache@v4
         with:
           path: ~/.cache/rkern-skill-deps
