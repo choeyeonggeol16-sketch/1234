@@ -125,8 +125,13 @@ public final class CMoveToTargetAction {
         boolean lostReservedSlot = false;
         if (creature instanceof L1MonsterInstance monster
                 && target != null && creature.getTarget() == target) {
+            // A moving target invalidates the old coordinate claim normally.
+            // Only a lost slot for the SAME target position is a failed hand-off.
             final boolean hadSlot = monster._desireResumeAttackPos != 0
-                    && monster._desireResumeAttackTargetId == target.getId();
+                    && monster._desireResumeAttackTargetId == target.getId()
+                    && monster._desireResumeAttackTerrain == monster.getMap()
+                    && monster._desireResumeAttackTargetPos
+                        == (((target.getX() & 0xffff) << 16) | (target.getY() & 0xffff));
             discardObsoleteAttackSlot(monster, target);
             lostReservedSlot = hadSlot && monster._desireResumeAttackPos == 0;
         }
@@ -810,6 +815,9 @@ public final class CMoveToTargetAction {
                 || oldY != monster.getY();
         if (monster._desireResumeAttackPos != packed
                 || monster._desireResumeAttackTargetId != target.getId()) {
+            // A replacement claim belongs to the successor; never clear it.
+            if (monster._desireResumeAttackPos != 0)
+                return CCreatureController.RESULT_RUNNING;
             return reblockReservedChase(monster, target, actionGeneration, stepped);
         }
         if (monster.isDead() || monster.getCurrentHp() <= 0

@@ -325,6 +325,7 @@ public final class CMoveToTargetRelativeAction {
                     || action == CCreatureController.ACTION_THINK)
                 && other._desireBlockedAttackTargetId == target.getId()
                 && other.getTarget() == target && other.getMap() == monster.getMap()
+                && other.aiEngineIsRunning()
                 && !other.isDead() && !other.isDestroyed() && other.getCurrentHp() > 0
                 && other.isMovable() && other.isActionable() && !other.isRest()
                 && !other.isParalyzed() && !other.isSleeped() && other.getParalysisTime() <= 0

@@ -580,7 +580,8 @@ public final class CMoveAroundAction {
                 && monster._desireBlockedAttackTargetId == target.getId()
                 && monster.getMap() == terrain && validDirectionTarget(monster, target)
                 && target.getX() == tx && target.getY() == ty
-                && ((move == SetMoving.RUNNING && moved)
+                && ((move == SetMoving.RUNNING && moved
+                        && Math.max(Math.abs(monster.getX() - sx), Math.abs(monster.getY() - sy)) == 1)
                     || (move == SetMoving.AT_DISTANCE && monster.isAttackPosition(target, ranged)))) {
             CDesirePQ.releaseBlockedAttackGateOnly(monster, target);
             // A real first step consumed this walk interval. THINK must
