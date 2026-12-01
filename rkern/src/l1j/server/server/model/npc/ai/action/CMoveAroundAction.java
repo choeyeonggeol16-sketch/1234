@@ -6,10 +6,8 @@ import java.util.Random;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.npc.ai.CDesirePQ;
 import l1j.server.server.shared.GameRandom;
 
@@ -568,104 +566,10 @@ public final class CMoveAroundAction {
             return resumed;
         }
 
-        // A clear ordinary ranged lane remains the cheap recovery path.
-        if (CDesirePQ.blockedAttackMode(monster)
-                    == CDesirePQ.BLOCKED_ATTACK_LANE
-                && isBlockedAttackLaneOpen(monster)) {
-            CDesirePQ.releaseBlockedAttack(monster);
-            return true;
-        }
-        // A stationary allied monster can block that exact first step while
-        // a side route is open. Do not wait for it to die. The existing claimed
-        // route is valid for ranged NPCs too; ATTACK takes over as soon as the
-        // normal range/LOS condition is met, before reaching the melee slot.
+        // A clear first tile is not a clear route. The same reserved-slot
+        // proof is used for blocked ranged movement; existing range/LOS
+        // still permits an immediate attack before the slot is reached.
         return CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target);
-    }
-
-    private static int chebyshev(
-            final int x0,
-            final int y0,
-            final int x1,
-            final int y1) {
-
-        return Math.max(
-                Math.abs(x1 - x0),
-                Math.abs(y1 - y0));
-    }
-
-    /** Test a fresh route from the current position, not a historical choke. */
-    private static boolean isBlockedAttackLaneOpen(
-            final L1MonsterInstance monster) {
-
-        final L1Character target =
-                CDesirePQ.blockedAttackTarget(monster);
-
-        if (!validDirectionTarget(
-                monster,
-                target)) {
-            return true;
-        }
-
-        final int ranged =
-                Math.max(
-                        1,
-                        monster.getNpcTemplate()
-                                .get_ranged());
-
-        if (monster.isAttackPosition(
-                target,
-                ranged)) {
-            return true;
-        }
-
-        if (monster.getMap() == null) {
-            return false;
-        }
-
-        final PathFinder pathFinder =
-                AstarProvider.get();
-
-        final PathFinder.Node next =
-                pathFinder.searchTail(
-                        monster,
-                        target.getX(),
-                        target.getY(),
-                        monster.getMapId(),
-                        true);
-
-        if (next == null
-                || (next.x == monster.getX()
-                        && next.y == monster.getY())) {
-            return false;
-        }
-
-        final int heading =
-                pathFinder.calcheading(
-                        monster.getX(),
-                        monster.getY(),
-                        next.x,
-                        next.y);
-
-        if (heading < 0
-                || heading >= 8
-                || !monster.getMap()
-                        .isMovePassableGeoNpc(
-                                monster.getX(),
-                                monster.getY(),
-                                heading)) {
-            return false;
-        }
-
-        final int nextX =
-                monster.getX() + DX[heading];
-        final int nextY =
-                monster.getY() + DY[heading];
-
-        return COLLISION.canEnter(
-                (short) monster.getMapId(),
-                nextX,
-                nextY,
-                monster.getId());
     }
 
     private static boolean validDirectionTarget(

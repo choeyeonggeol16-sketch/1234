@@ -2184,8 +2184,10 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 				gm.sendPackets("1-99의 범위에서 지정해 주세요");
 				return;
 			}
-			target.setExp(ExpTable.getExpByLevel(level));
-			gm.sendPackets(target.getName() + "님의 레벨이 변경됨! .검 [캐릭명]으로 확인요망");
+            if (!target.getCreatureController().SetBuilderExperience(ExpTable.getExpByLevel(level), changed ->
+                    SC_SystemMessage.send(gm, changed ? target.getName() + "님의 레벨이 변경되었습니다."
+                            : "대상 캐릭터가 처리 중입니다. 다시 시도해 주세요.")))
+                SC_SystemMessage.send(gm, "대상 캐릭터가 처리 중입니다. 다시 시도해 주세요.");
 		} catch (Exception e) {
 			gm.sendPackets(".렙작 [캐릭명] [레벨] 입력");
 		}
@@ -4621,7 +4623,7 @@ for (L1PcInstance target : targets) {
 	        return;
 	      }
 
-	      if (!IntRange.includes(level, 1, 127)) {
+	      if (!IntRange.includes(level, 1, ExpTable.MAX_LEVEL)) {
 	        SC_SystemMessage.send(pc, "입력한 레벨이 범위를 벗어났습니다. (1~99)");
 	        return;
 	      }
@@ -4629,17 +4631,20 @@ for (L1PcInstance target : targets) {
 	      if (token.hasMoreTokens()) {
 	        percent = Integer.parseInt(token.nextToken());
 	      }
-	      if (!IntRange.includes(percent, 0, 127)) {
+	      if (!IntRange.includes(percent, 0, 99)) {
 	        SC_SystemMessage.send(pc, "입력한 퍼센트가 범위를 벗어났습니다. (0~99)");
 	        return;
 	      }
 
 	      int exp = ExpTable.getExpByLevel(level);
 	      exp = (int)(exp + percent * 0.01D * ExpTable.getNeedExpNextLevel(level));
-	      target.setExp(exp);
-	      SC_SystemMessage.send(pc, "<레벨 변경> " + target.getName() + " - Lv. " + level + " / Exp. " + percent + "%");
+          if (!target.getCreatureController().SetBuilderExperience(exp, changed ->
+                  SC_SystemMessage.send(pc, changed ? "<레벨 변경> " + target.getName()
+                          + " - Lv. " + target.getLevel()
+                          : "대상 캐릭터가 처리 중입니다. 다시 시도해 주세요.")))
+              SC_SystemMessage.send(pc, "대상 캐릭터가 처리 중입니다. 다시 시도해 주세요.");
 	    } catch (Exception e) {
-	      SC_SystemMessage.send(pc, "." + cmdName + " <캐릭터명> <레벨:1-127> <퍼센트:0-99>");
+	      SC_SystemMessage.send(pc, "." + cmdName + " <캐릭터명> <레벨:1-99> <퍼센트:0-99>");
 	    }
 	  }
 

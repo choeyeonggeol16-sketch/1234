@@ -70,6 +70,8 @@ public final class CCreatureController {
     private static final int EXEC_UNARMED_DAMAGE = 16;
     private static final int EXEC_CAST_BUFF = 17;
     private static final int EXEC_PRIVATE_STORE = 18;
+    private static final int EXEC_BUILDER_EXP = 19;
+    private static final int EXEC_LEVEL_GIFTS = 20;
     private static final int EXEC_CANCELLED = 0;
 
     private static final VarHandle EXEC_TAIL;
@@ -242,6 +244,22 @@ public final class CCreatureController {
         if (task == null || pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
         return executeOrPublish(EXEC_WHEEL_PC, 0, 0, 0, 0, 0,
                 0L, 0L, 0, task, null, pc.getSessionStamp(), epoch);
+    }
+
+    public boolean SetBuilderExperience(int exp, java.util.function.Consumer<Boolean> completion) {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (pc == null || completion == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_BUILDER_EXP, 0, exp, 0, 0, 0,
+                0L, 0L, 0, completion, null, pc.getSessionStamp(), epoch);
+    }
+
+    public boolean RetryLevelGifts() {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_LEVEL_GIFTS, 0, 0, 0, 0, 0,
+                0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
     }
 
     public boolean StartPrivateStore(CUserSocket session, int stamp, Runnable transition) {
@@ -570,6 +588,23 @@ public final class CCreatureController {
             }
             break;
         }
+        case EXEC_BUILDER_EXP: {
+            final L1PcInstance pc = actor;
+            @SuppressWarnings("unchecked")
+            final java.util.function.Consumer<Boolean> done = (java.util.function.Consumer<Boolean>) o0;
+            boolean applied = false;
+            try {
+                applied = pc != null && pc.applyBuilderExperience(a0);
+            } finally {
+                done.accept(applied);
+            }
+            break;
+        }
+        case EXEC_LEVEL_GIFTS: {
+            final L1PcInstance pc = actor;
+            if (pc != null) pc.runLevelGiftRetry();
+            break;
+        }
         case EXEC_PRIVATE_STORE: {
             final L1PcInstance pc = actor;
             if (pc != null) {
@@ -777,7 +812,14 @@ public final class CCreatureController {
         final int teleportEpoch = pc.teleportTimerEpoch();
         final int mapId = pc.getMapId();
         if (pc.teleportTimerEpoch() != teleportEpoch) return;
-        SubmitEntry(ACTION_MOVE, x, y, heading & 7, teleportEpoch, mapId, 0D, null, null, 0);
+        // Preserve ingress time through the primitive current/pending payload.
+        // A delayed controller drain must not turn normal packet cadence into a speed violation.
+        final int stamp = pc.getSessionStamp();
+        if (!AddExecutable(ACTION_MOVE, x, y, heading & 7, teleportEpoch, mapId,
+                (double) System.nanoTime(), null, null, 0)
+                && actor == pc && pc.getSessionStamp() == stamp
+                && pc.teleportTimerEpoch() == teleportEpoch && !pc.get_teleport())
+            SC_PacketBox.send(pc, SC_PacketBox.유저빽스탭, pc);
     }
 
     public void Attack(int targetId, int x, int y) {

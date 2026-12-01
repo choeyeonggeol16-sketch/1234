@@ -54,7 +54,7 @@ public final class CMoveAction extends CNewAction {
             return false;
         }
         return moveStep(pc, controller.i0(), controller.i1(), controller.i2(),
-                nowMs, System.nanoTime(), true) == MOVED;
+                nowMs, (long) controller.d0(), true) == MOVED;
     }
 
     /** One approved step, a blocked step, or time until the next eligible step. */
@@ -83,7 +83,7 @@ public final class CMoveAction extends CNewAction {
 
         final long interval = pc.getCurrentSpriteInterval(
                 EActionCodes.fromInt(pc.getCurrentWeapon()));
-        final long wait = cadence.remainingNanos(stamp, moveMap, sx, sy, nowNanos, interval);
+        final long wait = cadence.remainingNanos(stamp, moveMap, sx, sy, nowNanos, interval, predictedByClient);
         if (wait > 0) return rejectStep(pc, predictedByClient, wait);
 
         if (!canWalkTile(map, heading, sx, sy, nextX, nextY)
@@ -114,7 +114,7 @@ public final class CMoveAction extends CNewAction {
             committed = true;
             pc.setHeading(heading);
             pc.getLocation().set(nextX, nextY);
-            cadence.recordStep(stamp, moveMap, sx, sy, nextX, nextY, nowNanos, interval);
+            cadence.recordStep(stamp, moveMap, sx, sy, nextX, nextY, nowNanos, interval, predictedByClient);
             pc.setLastMoveActionMillis(nowMs);
             publishStep(pc, moveMap, sx, sy, nextX, nextY);
             return MOVED;

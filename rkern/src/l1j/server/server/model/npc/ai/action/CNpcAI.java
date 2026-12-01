@@ -1168,7 +1168,12 @@ public final class CNpcAI {
             return false;
         }
 
-        CDesirePQ.releaseBlockedAttack(monster);
+        // Taking damage from the same unreachable enemy is NOT an opened
+        // lane. Preserve its ATTACK value, but let the current walk/rest
+        // continue until physical recovery proves an attack position.
+        if (attacker.getId() == monster._desireBlockedAttackTargetId) return false;
+        // A genuinely different admitted attacker may win without opening
+        // the old blocked target. Never clear that target's gate here.
         return true;
     }
 

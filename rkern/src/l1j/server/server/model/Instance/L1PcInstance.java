@@ -1391,6 +1391,27 @@ public class L1PcInstance extends L1Character {
 		_exp = i;
 	}
 
+    /** Builder-only live EXP transition, called by this PC's action serializer. */
+    public boolean applyBuilderExperience(int experience) {
+        final CUserSocket session = getNetConnection();
+        if (session == null || !session.ownsReadyGameSession()
+                || session.getActiveChar() != this || isLogoutStarted()) return false;
+        lockUserState();
+        try {
+            if (!session.ownsReadyGameSession() || session.getActiveChar() != this
+                    || isItemTransferBusy() || getTradeID() != 0 || isTradeResolving()
+                    || (rst != null && getReturnStat() != 0)
+                    || CacheD.getInstance().hasPendingOwnerApply(getId())
+                    || CacheD.getInstance().isOwnerPersistenceBlocked(getId())) return false;
+            final int oldLevel = getLevel();
+            _exp = Math.max(0, Math.min(ExpTable.MAX_EXP, experience));
+            onChangeExp();
+            // levelUp/levelDown already save. EXP-only changes need a save too.
+            if (getLevel() == oldLevel) save();
+            return true;
+        } finally { unlockUserState(); }
+    }
+
 	public synchronized int getReturnStat() {
 		return _returnstat;
 	}
@@ -3654,6 +3675,30 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
     private final java.util.BitSet _settledLevelGifts = new java.util.BitSet();
     private boolean _levelGiftMigrated;
     private boolean _levelGiftSnapshotLoaded;
+    private volatile int levelGiftRetryScheduled;
+    private static final AtomicIntegerFieldUpdater<L1PcInstance> LEVEL_GIFT_RETRY =
+            AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "levelGiftRetryScheduled");
+
+    private void scheduleLevelGiftRetry(CUserSocket session) {
+        if (session == null || !session.ownsReadyGameSession()
+                || session.getActiveChar() != this || isLogoutStarted()
+                || CacheD.getInstance().isOwnerPersistenceBlocked(getId())
+                || !LEVEL_GIFT_RETRY.compareAndSet(this, 0, 1)) return;
+        CIOThreadCallback.getInstance().completeSession(session, 250L, () -> {
+            if (!getCreatureController().RetryLevelGifts()) {
+                LEVEL_GIFT_RETRY.set(this, 0);
+                scheduleLevelGiftRetry(session);
+            }
+        }, failure -> {
+            if (failure != null) LEVEL_GIFT_RETRY.set(this, 0);
+        });
+    }
+
+    /** Called only by the existing PC serializer after the wheel fires. */
+    public void runLevelGiftRetry() {
+        LEVEL_GIFT_RETRY.set(this, 0);
+        settleOutstandingLevelGifts();
+    }
 
     public static int[] readLevelGiftSnapshot(int characterId) {
         int[] levels = new int[8];
@@ -3707,9 +3752,8 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
      */
     public void settleOutstandingLevelGifts() {
         final CUserSocket session = getNetConnection();
-        if (!_levelGiftSnapshotLoaded || session == null || !session.isConnected()
-                || session.getActiveChar() != this || isItemTransferBusy()
-                || getTradeID() != 0 || isTradeResolving()) return;
+        if (!_levelGiftSnapshotLoaded || session == null || !session.ownsReadyGameSession()
+                || session.getActiveChar() != this || isLogoutStarted()) return;
         final int characterId = getId();
         final boolean migrate = !_levelGiftMigrated;
         final ArrayList<Integer> due = new ArrayList<>();
@@ -3733,9 +3777,16 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
             else due.add(lv);
         }
         if (!hasEligible || (due.isEmpty() && legacy.isEmpty() && !migrate)) return;
+        final CacheD cache = CacheD.getInstance();
+        final int giftKey = CacheD.accountOrderKey("level-gifts:" + characterId);
+        if (cache.isOwnerPersistenceBlocked(characterId) || cache.isOwnerPersistenceBlocked(giftKey)) return;
+        if (isItemTransferBusy() || getTradeID() != 0 || isTradeResolving()
+                || !cache.isWarehouseOwnerIdle(characterId) || !cache.isWarehouseOwnerIdle(giftKey)) {
+            scheduleLevelGiftRetry(session);
+            return;
+        }
         try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(this,
-                        CacheD.accountOrderKey("level-gifts:" + characterId))) {
+                l1j.server.server.model.inventory.L1InventoryTransaction.begin(this, giftKey)) {
             for (int lv : due) {
                 CharactersGiftItemTable.Item[] gifts = CharactersGiftItemTable.getInstance().getItems(lv);
                 if (gifts == null) throw new IllegalStateException("Level gift configuration changed: " + lv);
@@ -3823,7 +3874,17 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
                 }
             });
         } catch (RuntimeException failure) {
-            _log.log(Level.WARNING, "Level gift settlement deferred: " + characterId, failure);
+            // The idle predicate and reservation are separate operations. A
+            // normal intervening write is transient, not a failed reward.
+            final String reason = failure.getMessage();
+            if ((failure instanceof RejectedExecutionException
+                    && ("Prior warehouse DB write not yet committed".equals(reason)
+                        || "Prior party DB write not yet committed".equals(reason)))
+                    || "Inventory owner unavailable or busy".equals(reason)) {
+                scheduleLevelGiftRetry(session);
+            } else {
+                _log.log(Level.WARNING, "Level gift settlement failed: " + characterId, failure);
+            }
         }
     }
 

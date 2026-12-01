@@ -15,22 +15,40 @@ public final class WalkDelayValidator {
     private int x;
     private int y;
     private long stepCursorNanos;
+    private boolean predicted;
+    // Legacy manual movement tolerated short bursts before correction. Keep
+    // at most two step intervals of debt; sustained fast input cannot renew it.
+    private static final int CLIENT_BURST_STEPS = 2;
 
     public long remainingNanos(int sessionStamp, int mapId, int x, int y,
             long nowNanos, long intervalMillis) {
-        if (!Config.WALK_POSITION_CHECK || !matches(sessionStamp, mapId, x, y)) return 0L;
+        return remainingNanos(sessionStamp, mapId, x, y, nowNanos, intervalMillis, false);
+    }
+
+    public long remainingNanos(int sessionStamp, int mapId, int x, int y,
+            long nowNanos, long intervalMillis, boolean predictedByClient) {
+        if (!Config.WALK_POSITION_CHECK || !matches(sessionStamp, mapId, x, y)
+                || predicted != predictedByClient) return 0L;
 
         final long intervalNanos = intervalNanos(intervalMillis);
         final long toleranceNanos = Math.min(intervalNanos / 2L,
                 TimeUnit.MILLISECONDS.toNanos(Math.max(0L, Config.WALK_NETWORK_TOLERANCE)));
         final long untilDue = stepCursorNanos + intervalNanos - nowNanos;
-        return untilDue > toleranceNanos ? untilDue - toleranceNanos : 0L;
+        final long allowance = toleranceNanos
+                + (predictedByClient ? CLIENT_BURST_STEPS * intervalNanos : 0L);
+        return untilDue > allowance ? untilDue - allowance : 0L;
     }
 
     public void recordStep(int sessionStamp, int mapId, int fromX, int fromY, int toX, int toY,
             long nowNanos, long intervalMillis) {
+        recordStep(sessionStamp, mapId, fromX, fromY, toX, toY, nowNanos, intervalMillis, false);
+    }
+
+    public void recordStep(int sessionStamp, int mapId, int fromX, int fromY, int toX, int toY,
+            long nowNanos, long intervalMillis, boolean predictedByClient) {
         long nextCursor = nowNanos;
-        if (Config.WALK_POSITION_CHECK && matches(sessionStamp, mapId, fromX, fromY)) {
+        if (Config.WALK_POSITION_CHECK && matches(sessionStamp, mapId, fromX, fromY)
+                && predicted == predictedByClient) {
             final long due = stepCursorNanos + intervalNanos(intervalMillis);
             // Early arrivals spend their tolerance once. Late arrivals start from now.
             if (due - nowNanos > 0L) nextCursor = due;
@@ -41,6 +59,7 @@ public final class WalkDelayValidator {
         this.x = toX;
         this.y = toY;
         stepCursorNanos = nextCursor;
+        predicted = predictedByClient;
     }
 
     private boolean matches(int sessionStamp, int mapId, int x, int y) {
