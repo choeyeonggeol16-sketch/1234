@@ -777,6 +777,35 @@ public class L1NpcInstance extends L1Character {
         return true;
     }
 
+    /**
+     * Normal monster death: caller owns the NPC monitor. Publish the terminal
+     * state and invalidate the old action immediately, without entering chat,
+     * digest or scheduler cleanup before the death animation.
+     * Other NPC subclasses and scripted removal keep Die().
+     */
+    protected final boolean BeginMonsterDeathTransition() {
+        assert Thread.holdsLock(this);
+        if (_destroyed || isDead() || _deathProcessing) return false;
+        _deathProcessing = true;
+        setCurrentHp(0);
+        // L1MonsterInstance.setDead(true) delegates directly to this base state.
+        // Its pending-party-drop guard applies only to resurrection.
+        super.setDead(true);
+        setAiRunning(false);
+        return true;
+    }
+
+    /** No settlement is published until this cleanup has finished. */
+    protected final void CompleteMonsterDeathTransition() {
+        synchronized (this) {
+            if (_destroyed || !isDead() || !_deathProcessing) return;
+            CleanupDeadNpc(true, false);
+        }
+        // Digest owns another monitor. Do not nest it inside the NPC monitor;
+        // deathProcessing and zero HP already prohibit new digest mutations.
+        cancelDigestItems();
+    }
+
     /** Publish completion before admitting a corpse deadline. */
     protected final synchronized void DeathFinished(boolean deleteCorpse) {
         setDeathProcessing(false);
@@ -2267,16 +2296,7 @@ public class L1NpcInstance extends L1Character {
         final boolean wasDead = isDead();
         super.setDead(dead);
         if (dead) {
-            StopRegeneration();
-            if (!wasDead) {
-                if (_npcChats != null) _npcChats.prune(this);
-                requestTimedChatRefresh();
-                // A dead NPC is excluded from ordinary wheel ticks. Stop its
-                // action explicitly at the death transition, not on a later tick.
-                setAiRunning(false);
-                CIOThreadCallback.getInstance().cancelNpcAction(this);
-                CNPCServer.getInstance().unregister(this);
-            }
+            CleanupDeadNpc(!wasDead, true);
         } else if (wasDead) {
             // Retire old death commands before the next life starts.
             NPC_ACTION_ADMISSION_EPOCH.incrementAndGet(this);
@@ -2292,6 +2312,19 @@ public class L1NpcInstance extends L1Character {
             StartRegeneration();
             requestTimedChatRefresh();
         }
+    }
+
+    /** Caller owns the NPC monitor. The fast monster path already stopped AI. */
+    private void CleanupDeadNpc(boolean firstDeath, boolean stopAi) {
+        StopRegeneration();
+        if (!firstDeath) return;
+        if (_npcChats != null) _npcChats.prune(this);
+        requestTimedChatRefresh();
+        // A dead NPC is excluded from ordinary wheel ticks. Invalidate its
+        // action before the animation; normal setDead keeps its original order.
+        if (stopAi) setAiRunning(false);
+        CIOThreadCallback.getInstance().cancelNpcAction(this);
+        CNPCServer.getInstance().unregister(this);
     }
 
     protected void transform(L1Npc npcTemplate) {

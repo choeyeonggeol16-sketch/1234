@@ -428,24 +428,25 @@ public class L1MonsterInstance extends L1NpcInstance {
             final int newHp = applyNpcHpDelta(-(long) damage);
             if (newHp < 0) return;
             if (newHp == 0 && !isDead()) {
+                final L1Npc deathTemplate = getNpcTemplate();
+                final int deathNpcId = deathTemplate.get_npcId();
+                final int deathGfx = deathTemplate.get_gfxid();
+                // Ordinary deaths need no script or transformation before the
+                // animation. Preserve the old order for every special branch.
+                if (getClass() == L1MonsterInstance.class
+                        && deathTemplate.getTransformId() <= 0
+                        && (deathNpcId < 7320012 || deathNpcId > 7320017)
+                        && deathNpcId != 7000074 && deathNpcId != 7000075
+                        && !((deathGfx == 7684 || deathGfx == 7805 || deathGfx == 8063)
+                                && _PapPearlMonster != null)) {
+                    onDeath(attacker, deathNpcId);
+                    return;
+                }
+                UpdateMonsterBookOnKill(attacker, getNpcId());
 				if (attacker instanceof L1PcInstance) {
 					L1PcInstance pc = (L1PcInstance) attacker;
 					
 					
-					//도감 등록
-					
-					if (!pc.noPlayerCK && MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {
-                        final UserMonsterBook book = pc.GetMonsterBook();
-                        if (book != null) {
-                            try {
-                                book.IncrementMonsterCardKillCount(pc, getNpcId());
-                            } catch (RuntimeException failure) {
-                                // A failed side reward must not strand the NPC at zero HP.
-                                DEATH_DROP_LOG.log(java.util.logging.Level.WARNING,
-                                        "Monster book kill update failed: " + getNpcId(), failure);
-                            }
-                        }
-                    }
 
 					if (getNpcTemplate().get_npcId() == 7320012) {
 						pc.setBuffnoch(1);
@@ -799,11 +800,30 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
         }
     }
     
+    private void UpdateMonsterBookOnKill(L1Character attacker, int npcId) {
+        if (!(attacker instanceof L1PcInstance pc) || pc.noPlayerCK
+                || !MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) return;
+        final UserMonsterBook book = pc.GetMonsterBook();
+        if (book == null) return;
+        try {
+            book.IncrementMonsterCardKillCount(pc, npcId);
+        } catch (RuntimeException failure) {
+            DEATH_DROP_LOG.log(java.util.logging.Level.WARNING,
+                    "Monster book kill update failed: " + npcId, failure);
+        }
+    }
+
 	@Override
 	public void onDeath(L1Character lastAttacker) {
+        onDeath(lastAttacker, 0);
+    }
+
+    private void onDeath(L1Character lastAttacker, int bookNpcId) {
         final DeathSettlement mandatoryDeath;
+        // Unknown subclasses keep their virtual setDead() lifecycle.
+        final boolean fastDeath = getClass() == L1MonsterInstance.class;
         synchronized (this) {
-            if (!Die()) return;
+            if (!(fastDeath ? BeginMonsterDeathTransition() : Die())) return;
             mandatoryDeath = new DeathSettlement(lastAttacker, ++_deathEpoch);
         }
 
@@ -815,7 +835,17 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(gr
                     ? 11 : ActionCodes.ACTION_Die;
             SC_DoActionGFX.broadcast(this, dieGfx);
         } finally {
-            SubmitDeathSettlement(mandatoryDeath);
+            try {
+                if (fastDeath) CompleteMonsterDeathTransition();
+            } finally {
+                try {
+                    // The killing player's normal thread still updates the
+                    // book; only the timing relative to the animation changes.
+                    if (bookNpcId != 0) UpdateMonsterBookOnKill(lastAttacker, bookNpcId);
+                } finally {
+                    SubmitDeathSettlement(mandatoryDeath);
+                }
+            }
         }
     }
 
