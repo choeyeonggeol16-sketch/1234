@@ -11,6 +11,7 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.SQLUtil;
@@ -109,7 +110,7 @@ public class PrivateWarehouse extends Warehouse {
         final int id, itemId, count, enchant, identified, durability, charge, remaining;
         final int attr, bless, special, pack, blessLevel, blessQuality, itemLevel;
         final String name, hotel, account;
-        final java.sql.Timestamp used, end;
+        final ItemTime used, end;
 
         Row(String account, L1ItemInstance item) {
             this.account = account;
@@ -130,16 +131,9 @@ public class PrivateWarehouse extends Warehouse {
             blessQuality = item.get_bless_level2();
             itemLevel = item.get_item_level();
             hotel = item.getHotel_Town();
-            used = copyTimestamp(item.getLastUsed());
-            end = copyTimestamp(item.getEndTime());
+            used = item.GetLastUsedValue();
+            end = item.GetEndTimeValue();
         }
-    }
-
-    private static java.sql.Timestamp copyTimestamp(java.sql.Timestamp t) {
-        if (t == null) return null;
-        java.sql.Timestamp copy = new java.sql.Timestamp(t.getTime());
-        copy.setNanos(t.getNanos());
-        return copy;
     }
 
     private static void insertRow(Connection con, Row row) throws SQLException {
@@ -159,7 +153,7 @@ public class PrivateWarehouse extends Warehouse {
             ps.setInt(++i, row.durability);
             ps.setInt(++i, row.charge);
             ps.setInt(++i, row.remaining);
-            ps.setTimestamp(++i, row.used);
+            ps.setTimestamp(++i, ItemTime.toTimestamp(row.used));
             ps.setInt(++i, row.attr);
             ps.setInt(++i, row.bless);
             ps.setInt(++i, row.special);
@@ -168,7 +162,7 @@ public class PrivateWarehouse extends Warehouse {
             ps.setInt(++i, row.blessQuality);
             ps.setInt(++i, row.itemLevel);
             ps.setString(++i, row.hotel);
-            ps.setTimestamp(++i, row.end);
+            ps.setTimestamp(++i, ItemTime.toTimestamp(row.end));
             if (ps.executeUpdate() != 1)
                 throw new SQLException("Private warehouse transfer INSERT failed id=" + row.id);
         }
@@ -199,7 +193,7 @@ public class PrivateWarehouse extends Warehouse {
                             && row.blessQuality == rs.getInt("bless_level2")
                             && row.itemLevel == rs.getInt("item_level")
                             && java.util.Objects.equals(row.hotel, rs.getString("Hotel_Town"))) {
-                        CTransaction.verifyItemTimestamps(ps, rs, row.id, 17, row.used, 18, row.end);
+                        CTransaction.verifyItemTimeValues(ps, rs, row.id, 17, row.used, 18, row.end);
                         return;
                     }
                 }

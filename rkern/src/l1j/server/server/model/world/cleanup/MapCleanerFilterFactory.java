@@ -1,7 +1,7 @@
 package l1j.server.server.model.world.cleanup;
 
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.shared.L1Type;
 
@@ -11,7 +11,7 @@ public class MapCleanerFilterFactory {
 		int flg = L1Type.L1TYPE_SUMMON | L1Type.L1TYPE_DOLL;
 		return new MapCleanerFilter(){
 			@Override
-			public boolean isFilter(L1Object obj){
+			public boolean isFilter(CWorldObject obj){
 				if(obj == null || obj.instanceOf(flg) || CInstantZoneManager.isPlayerCompanion(obj))
 					return true;
 				
@@ -31,7 +31,7 @@ public class MapCleanerFilterFactory {
 		int flg = L1Type.L1TYPE_SUMMON | L1Type.L1TYPE_DOLL;
 		return new MapCleanerFilter(){
 			@Override
-			public boolean isFilter(L1Object obj){
+			public boolean isFilter(CWorldObject obj){
 				if(obj == null || obj.instanceOf(flg) || CInstantZoneManager.isPlayerCompanion(obj))
 					return true;
 				

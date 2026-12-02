@@ -6,7 +6,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
@@ -14,6 +13,7 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1Item;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.ItemTime;
 
 
 /** One item's pending write image and dirty bits; no duplicate game item allocation. */
@@ -110,7 +110,7 @@ public final class CItem extends CPendingState {
         public final String itemName;
         public final int count, equipped, enchant, identified, durability, charge;
         public final int remaining, bless, attr, special, pack, blessLevel, blessLevel2, itemLevel;
-        public final Timestamp lastUsed, endTime;
+        public final ItemTime lastUsed, endTime;
         public final String hotelTown;
         // SQL and retries use the captured values. A detached inventory need not
         // stay reachable for the optional in-memory acknowledgement.
@@ -148,10 +148,8 @@ public final class CItem extends CPendingState {
                 blessLevel2 = item.get_bless_level2();
                 itemLevel = item.get_item_level();
                 hotelTown = item.getHotel_Town();
-                Timestamp lu = item.getLastUsed();
-                Timestamp et = item.getEndTime();
-                lastUsed = copyTime(lu);
-                endTime = copyTime(et);
+                lastUsed = item.GetLastUsedValue();
+                endTime = item.GetEndTimeValue();
             }
         }
 
@@ -174,8 +172,8 @@ public final class CItem extends CPendingState {
                     && attr == item.getAttrEnchantLevel() && special == item.getSpecialEnchant()
                     && pack == (item.isPackage() ? 1 : 0) && blessLevel == item.get_bless_level()
                     && blessLevel2 == item.get_bless_level2() && itemLevel == item.get_item_level()
-                    && java.util.Objects.equals(lastUsed, item.getLastUsed())
-                    && java.util.Objects.equals(endTime, item.getEndTime())
+                    && java.util.Objects.equals(lastUsed, item.GetLastUsedValue())
+                    && java.util.Objects.equals(endTime, item.GetEndTimeValue())
                     && java.util.Objects.equals(hotelTown, item.getHotel_Town());
         }
         /** Dirty-write acknowledgements target the same live object that supplied the snapshot. */
@@ -227,12 +225,6 @@ public final class CItem extends CPendingState {
             }
             item.persistedImageChanged();
         }
-        private static Timestamp copyTime(Timestamp t) {
-            if (t == null) return null;
-            Timestamp copy = new Timestamp(t.getTime());
-            copy.setNanos(t.getNanos());
-            return copy;
-        }
     }
 
     public static void Store(int objId, L1ItemInstance item) throws Exception {
@@ -263,11 +255,11 @@ public final class CItem extends CPendingState {
                 ps.setInt(++i, v.durability);
                 ps.setInt(++i, v.charge);
                 ps.setInt(++i, v.remaining);
-                ps.setTimestamp(++i, v.lastUsed);
+                ps.setTimestamp(++i, ItemTime.toTimestamp(v.lastUsed));
                 ps.setInt(++i, v.bless);
                 ps.setInt(++i, v.attr);
                 ps.setInt(++i, v.special);
-                ps.setTimestamp(++i, v.endTime);
+                ps.setTimestamp(++i, ItemTime.toTimestamp(v.endTime));
                 ps.setInt(++i, v.pack);
                 ps.setInt(++i, v.blessLevel);
                 ps.setInt(++i, v.blessLevel2);
@@ -334,11 +326,11 @@ public final class CItem extends CPendingState {
             ps.setInt(++i, v.durability);
             ps.setInt(++i, v.charge);
             ps.setInt(++i, v.remaining);
-            ps.setTimestamp(++i, v.lastUsed);
+            ps.setTimestamp(++i, ItemTime.toTimestamp(v.lastUsed));
             ps.setInt(++i, v.bless);
             ps.setInt(++i, v.attr);
             ps.setInt(++i, v.special);
-            ps.setTimestamp(++i, v.endTime);
+            ps.setTimestamp(++i, ItemTime.toTimestamp(v.endTime));
             ps.setInt(++i, v.pack);
             ps.setInt(++i, v.blessLevel);
             ps.setInt(++i, v.blessLevel2);
@@ -486,10 +478,10 @@ public final class CItem extends CPendingState {
             if ((mask & 32L) != 0) ps.setInt(++i, s.durability);
             if ((mask & 64L) != 0) ps.setInt(++i, s.charge);
             if ((mask & 128L) != 0) ps.setInt(++i, s.remaining);
-            if ((mask & 256L) != 0) ps.setTimestamp(++i, s.lastUsed);
+            if ((mask & 256L) != 0) ps.setTimestamp(++i, ItemTime.toTimestamp(s.lastUsed));
             if ((mask & 512L) != 0) ps.setInt(++i, s.bless);
             if ((mask & 1024L) != 0) ps.setInt(++i, s.attr);
-            if ((mask & 2048L) != 0) ps.setTimestamp(++i, s.endTime);
+            if ((mask & 2048L) != 0) ps.setTimestamp(++i, ItemTime.toTimestamp(s.endTime));
             if ((mask & (1L << 12)) != 0) ps.setInt(++i, s.pack);
             if ((mask & (1L << 13)) != 0) ps.setInt(++i, s.blessLevel);
             if ((mask & (1L << 14)) != 0) ps.setInt(++i, s.blessLevel2);

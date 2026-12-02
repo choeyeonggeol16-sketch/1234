@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CBuySell;
-import l1j.server.server.model.shop.L1ShopBuyOrderList;
+import l1j.server.server.model.shop.ItemAmountDataStruct;
 import l1j.server.server.model.shop.L1ShopSellOrderList;
 import l1j.server.server.model.shop.NpcShopView;
 import l1j.server.server.logd.CLogD;
@@ -107,7 +107,7 @@ final class MerchantTransactions {
             if (race) pc.sendPackets("이미 경기가 시작되었습니다.");
             return;
         }
-        final L1ShopBuyOrderList orders = shop.newBuyOrderList();
+        final ItemAmountDataStruct orders = shop.newBuyOrderList();
         // Pin the exact products accepted by the order builder. A reload or
         // stock removal can change list indices before the receipt callback.
         final L1ShopItem[] auditItems = size > 1 ? new L1ShopItem[size] : null;

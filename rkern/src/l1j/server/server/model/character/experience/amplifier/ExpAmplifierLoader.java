@@ -82,7 +82,7 @@ public class ExpAmplifierLoader {
 	}
 	
 	public void set(L1PcInstance pc){
-		if(!pc.getMap().isNormalZone(pc.getLocation())){
+		if(!pc.getMap().isNormalZone(pc.getX(), pc.getY())){
 			pc.setExpAmplifier(null);
 			return;
 		}

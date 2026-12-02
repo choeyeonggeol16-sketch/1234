@@ -9,7 +9,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_GameRanking;
 import l1j.server.server.model.network.core.sc.packet.SC_GameRap;
 
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1Racing;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -109,7 +109,7 @@ public class L1PetRaceTrap extends CTrap {
 	}
 
 	@Override
-	public void Activate(L1PcInstance c, L1Object trapObj) {
+	public void Activate(L1PcInstance c, CWorldObject trapObj) {
 		sendEffect(trapObj);
 
 		if(_type.equals("a")){

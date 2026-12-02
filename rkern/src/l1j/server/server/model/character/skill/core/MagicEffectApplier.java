@@ -3,10 +3,10 @@ package l1j.server.server.model.character.skill.core;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.ControlSkillEffects;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.helper.SkillIconHelper;
 
 public enum MagicEffectApplier {
@@ -18,10 +18,7 @@ public enum MagicEffectApplier {
 		if (!repetition) {
 			if (!MovementSpeedEffects.appliedOnCast(cha, skillId)) return;
 			// For NPCs these handlers admit their own restriction with the selected duration.
-			if (cha instanceof L1NpcInstance
-					&& (skillId == L1SkillId.POWERRIP || skillId == L1SkillId.DESPERADO
-							|| ControlSkillEffects.isStun(skillId) || ControlSkillEffects.isSkillFreeze(skillId)
-							|| ControlSkillEffects.isSleep(skillId))) return;
+			if (cha instanceof L1NpcInstance && CCreatureSkillMod.IsNpcDedicatedControl(skillId)) return;
 		}
 
 		final int durationMs = DurationResolver.INSTANCE.resolveDurationMs(su);

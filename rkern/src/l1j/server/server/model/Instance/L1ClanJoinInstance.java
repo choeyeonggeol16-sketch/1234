@@ -7,7 +7,7 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1ClanJoin;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
@@ -16,7 +16,7 @@ import l1j.server.server.model.network.packet.CServerPacket;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.utils.BytesOutputStream;
 
-public class L1ClanJoinInstance extends L1Object{
+public class L1ClanJoinInstance extends CWorldObject{
 	private static final long serialVersionUID = 1L;
 	private static final int USE_ITEM_ID = 3000248;
 	private static final ConcurrentHashMap<Integer, L1ClanJoinInstance> _clan_to_cj = new ConcurrentHashMap<Integer, L1ClanJoinInstance>(32);

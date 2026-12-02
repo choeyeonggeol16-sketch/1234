@@ -183,17 +183,8 @@ public final class BuffRestoreRegistryInit {
         registerSetTrue(L1SkillId.램페이지,        pc -> pc.램페이지(true));
         registerSetTrue(L1SkillId.에테리얼,        pc -> pc.에테리얼(true));
         registerSetTrue(L1SkillId.게일샷,         pc -> pc.게일샷(true));
-        registerSetTrue(L1SkillId.프라이드,        pc -> pc.프라이드(true));
         registerSetTrue(L1SkillId.어드밴스,        pc -> pc.어드밴스(true));
-        registerSetTrue(L1SkillId.솔리드캐리지,     pc -> pc.솔리드캐리지(true));
-        registerSetTrue(L1SkillId.버닝,          pc -> pc.버닝(true));
-        registerSetTrue(L1SkillId.이베이젼,        pc -> pc.이베이젼(true));
-        registerSetTrue(L1SkillId.일루션리치,      pc -> pc.일루션리치(true));
         registerSetTrue(L1SkillId.엠파이어오버로드,   pc -> pc.엠파이어오버로드(true));
-        registerSetTrue(L1SkillId.샤이닝아머,      pc -> pc.샤이닝아머(true));
-        registerSetTrue(L1SkillId.마제스티,        pc -> pc.마제스티(true));
-        registerSetTrue(L1SkillId.기간틱,         pc -> pc.기간틱(true));
-        registerSetTrue(L1SkillId.일루션골렘,      pc -> pc.일루션골렘(true));
         registerSetTrue(L1SkillId.포스스턴,        pc -> pc.포스스턴(true));
         registerSetTrue(L1SkillId.레이징포스,      pc -> pc.레이징포스(true));
         registerSetTrue(L1SkillId.래스트,         pc -> pc.래스트(true));

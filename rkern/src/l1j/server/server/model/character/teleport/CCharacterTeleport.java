@@ -163,8 +163,6 @@ public final class CCharacterTeleport {
             pc.setSafetyZone(isSafety);
         }
 
-        if (pc.isReserveGhost()) pc.endGhost();
-
         // 낚시 종료 처리
         if (pc.isFishing()) CFishingController.getInstance().CancelFishing(pc, 0, false);
         else if (pc.getMapId() == 5490) SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
@@ -198,10 +196,9 @@ public final class CCharacterTeleport {
         if (!pc.hasSkillEffect(L1SkillId.비욘드)) {
             pc.killSkillEffectTimer(L1SkillId.MEDITATION);
         }
-        pc.setCallClanId(0);
 
-        if (pc.isPinkName()) {
-            SC_PinkName.send(pc, pc.getId(), pc.getPinkNameTime());
+        if (pc.IsGuilty()) {
+            SC_PinkName.send(pc, pc.getId(), pc.GetGuiltyRemainingTime());
         }
 
         if (pc.hasSkillEffect(L1SkillId.STATUS_DRAGON_PEARL)) {
@@ -218,8 +215,8 @@ public final class CCharacterTeleport {
         // 주변 핑크네임 유저 확인
         CParty party = pc.getParty();
         for (L1PcInstance visible : CWorld.getInstance().getVisiblePlayerFast(pc)) {
-            if (visible.isPinkName()) {
-                SC_PinkName.send(pc, visible.getId(), visible.getPinkNameTime());
+            if (visible.IsGuilty()) {
+                SC_PinkName.send(pc, visible.getId(), visible.GetGuiltyRemainingTime());
             }
             if (party != null && party.isMember(visible)) {
                 party.refreshPartyMemberStatus(visible);
@@ -244,8 +241,6 @@ public final class CCharacterTeleport {
             if (value instanceof L1DollInstance doll)
                 moveDoll(pc, doll, map, ownerX, ownerY, allowed);
         }
-        for (L1SupportInstance support : pc.getSupportList().values())
-            postFollower(pc, support, map, ownerX, ownerY, epoch, session, allowed);
     }
 
     private static void moveDoll(L1PcInstance pc, L1DollInstance doll, L1Map map,
@@ -304,8 +299,6 @@ public final class CCharacterTeleport {
                             }
                         });
 
-                    } else if (follower instanceof L1SupportInstance support) {
-                        support.deleteSupport();
                     } else if (follower instanceof L1SummonInstance summon) {
                         for (L1PcInstance viewer : world.getVisiblePlayerFast(summon))
                             SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, summon, viewer);
@@ -346,7 +339,7 @@ public final class CCharacterTeleport {
 
     private static boolean stillOwned(L1PcInstance pc, L1NpcInstance npc) {
         if (npc instanceof L1CompanionInstance) return pc.get_companion() == npc;
-        if (npc instanceof L1SupportInstance) return pc.getSupportList().get(npc.getId()) == npc;
+        if (npc instanceof L1SupportInstance) return false;
         return pc.getPetList().get(npc.getId()) == npc;
     }
 
@@ -361,8 +354,6 @@ public final class CCharacterTeleport {
             for (L1PcInstance viewer : oldViewers) viewer.outOfSight(follower);
             if (follower instanceof L1SummonInstance summon)
                 SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(owner, summon, owner);
-            else if (follower instanceof L1SupportInstance support)
-                l1j.server.server.model.network.core.sc.packet.SC_SupportPack.send(owner, support);
             final List<L1PcInstance> viewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);
             try {
                 for (L1PcInstance viewer : viewers) viewer.reconcileSight(follower);

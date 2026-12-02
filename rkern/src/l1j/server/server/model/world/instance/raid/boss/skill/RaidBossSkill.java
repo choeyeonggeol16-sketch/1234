@@ -1,11 +1,11 @@
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import java.util.ArrayList;
 
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Location;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
@@ -87,16 +87,15 @@ public abstract class RaidBossSkill{
 			return isInFront(own, pc);
 		else if((_type & BSRTYPE_RECT) > 0){
 			int div = _range / 2;
-			return isInRectangle(own.getX() - div, own.getY() - div, own.getX() + div, own.getY() + div, pc.getLocation());
+			return isInRectangle(own.getX() - div, own.getY() - div,
+					own.getX() + div, own.getY() + div, pc.getX(), pc.getY());
 		}else if((_type & BSRTYPE_SCREEN) > 0)
-			return isInScreen(own.getLocation(), pc.getLocation());
+			return own.isInScreen(pc);
 		else
 			return false;
 	}
 	
-	protected boolean isInRectangle(int left, int top, int right, int bottom, L1Location tLoc){
-		int x 	= tLoc.getX();
-		int y	= tLoc.getY();
+	protected boolean isInRectangle(int left, int top, int right, int bottom, int x, int y){
 		return (left <= x && top <= y && right >= x && bottom >= y); 
 	}
 	
@@ -104,10 +103,6 @@ public abstract class RaidBossSkill{
 		if(!GameUtils.isWideAroundDirection(own, tar))
 			return false;
 		return isDistance(own.getX(), own.getY(), tar.getX(), tar.getY());
-	}
-	
-	protected boolean isInScreen(L1Location oloc, L1Location tloc){
-		return oloc.isInScreen(tloc);
 	}
 	
 	protected boolean isLine(L1Character own, L1Character tar){
@@ -185,9 +180,7 @@ public abstract class RaidBossSkill{
 					dmg -= dmg/5;
 					break;
 				}
-				if(pc.getLinMeff() != 2){
-					SC_SkillSound.send(pc, pc.getId(), a);
-				}
+				SC_SkillSound.send(pc, pc.getId(), a);
 				SC_SkillSound.broadcast(pc, pc.getId(), a);
 			}
 		}
@@ -249,7 +242,7 @@ public abstract class RaidBossSkill{
 		if(pc == null || pc.isDead() || !isRange(own, pc))
 			return false;
 		
-		if(GameUtils.isUnbeatable(pc))
+		if(!CCreatureSkillMod.CanGetDamageHP(pc))
 			return false;
 		
 		if(_isMagic){

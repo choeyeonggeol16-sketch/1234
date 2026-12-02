@@ -2,11 +2,12 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.assembly.CItemAssembler;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.utils.ItemPresentOutStream;
 
 public final class SC_ItemStatus {
     public static boolean send(L1PcInstance pc, L1ItemInstance item) {
@@ -23,26 +24,24 @@ public final class SC_ItemStatus {
         final String rawName = item == null ? null : item.getViewName();
         final String name = rawName == null ? "" : rawName;
         final long count = item == null ? 0 : item.getCount();
-        final byte[] status = CItemAssembler.AssembleLegacyStatus(item, connection.getActiveChar());
-        final CIOFrame frame = connection.beginDirectFrame(13 + (name.length() << 1) + (status == null ? 0 : status.length));
-        if (frame == null) return false;
-        boolean committed = false;
-        try {
-            final Assemble buffer = frame.buffer();
-            buffer.writeC(Opcodes.S_CHANGE_ITEM_DESC_EX);
-            buffer.writeD(objectId);
-            buffer.writeS(name);
-            buffer.writeD((int) count);
-            if (status == null) {
-                buffer.writeC(0);
-            } else {
-                buffer.writeC(status.length);
-                buffer.writeBytes(status);
+        try (ItemPresentOutStream status = CItemAssemblerSendToCLNT.BorrowLegacyStatus(item, connection.getActiveChar())) {
+            final int statusLength = status == null ? 0 : status.size();
+            final CIOFrame frame = connection.beginDirectFrame(13 + (name.length() << 1) + statusLength);
+            if (frame == null) return false;
+            boolean committed = false;
+            try {
+                final Assemble buffer = frame.buffer();
+                buffer.writeC(Opcodes.S_CHANGE_ITEM_DESC_EX);
+                buffer.writeD(objectId);
+                buffer.writeS(name);
+                buffer.writeD((int) count);
+                buffer.writeC(statusLength);
+                if (statusLength != 0) buffer.writeBytes(status.buffer(), 0, statusLength);
+                committed = connection.commitDirectFrame(frame);
+                return committed;
+            } finally {
+                if (!committed) connection.abortDirectFrame(frame);
             }
-            committed = connection.commitDirectFrame(frame);
-            return committed;
-        } finally {
-            if (!committed) connection.abortDirectFrame(frame);
         }
     }
 

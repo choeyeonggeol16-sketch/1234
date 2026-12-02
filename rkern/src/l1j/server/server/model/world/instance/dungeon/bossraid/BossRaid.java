@@ -6,7 +6,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.map.L1Map;
@@ -62,7 +62,7 @@ public final class BossRaid {
     void finish() {
         final CWorld world = CWorld.getInstance();
         final L1Map map = zone.map();
-        for (L1Object object : world.snapshotZoneOccupants(map)) {
+        for (CWorldObject object : world.snapshotZoneOccupants(map)) {
             if (object.getMap() != map) continue;
             try {
                 if (object instanceof L1PcInstance pc) {

@@ -5,7 +5,7 @@ import java.lang.invoke.VarHandle;
 import java.util.concurrent.locks.StampedLock;
 import org.agrona.collections.Long2LongHashMap;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -474,7 +474,7 @@ public final class TileOccupancy {
     public boolean isGhostOccupier(int occupierId) {
         if (occupierId == 0) return true;
 
-        L1Object obj = CWorld.getInstance().findObject(occupierId);
+        CWorldObject obj = CWorld.getInstance().findObject(occupierId);
         if (obj == null) return true;
 
         if (obj instanceof L1PcInstance) {

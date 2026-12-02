@@ -68,9 +68,9 @@ public final class CDominanceSpawn {
             npc.setMap(map);
             npc.setX(x);
             npc.setY(y);
-            if (!map.isInMap(npc.getLocation()) || !map.isPassable(npc.getLocation())) {
-                npc.getLocation().forward(heading);
-                if (!map.isInMap(npc.getLocation()))
+            if (!map.isInMap(npc.getX(), npc.getY()) || !map.isPassable(npc.getX(), npc.getY())) {
+                npc.forwardPosition(heading);
+                if (!map.isInMap(npc.getX(), npc.getY()))
                     throw new IllegalStateException("Invalid position for Dominance NPC " + npcId);
             }
             npc.setHomeX(npc.getX());

@@ -7,7 +7,6 @@ import l1j.server.Config;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Location;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -45,15 +44,14 @@ public final class CContributeData {
         final long[] groups = new long[n], totals = new long[n];
         int groupCount = 0, allowedCount = 0;
         int[] allowed = new int[n];
-        final L1Location origin = victim.getLocation();
         for (int i = 0; i < n; i++) {
             final L1Character actor = snapshot.GetCreature(i);
             if (actor == null) continue;
             final int hate = snapshot.GetHateValue(i);
             if (hate > 0
                     && !(Config.AUTO_LOOT == 0 && (actor instanceof L1SummonInstance || actor instanceof L1CompanionInstance))
-                    && actor.getMapId() == victim.getMapId() && actor.getLocation() != null
-                    && actor.getLocation().getTileLineDistance(origin) <= Config.PARTY_LOOT_RANGE) {
+                    && actor.getMapId() == victim.getMapId()
+                    && actor.getTileLineDistance(victim) <= Config.PARTY_LOOT_RANGE) {
                 hasRouteCandidates = true;
                 if (actor instanceof L1PcInstance pc) routeIds[routeCount++] = pc.getId();
                 if (hate > maxHate) {
@@ -65,7 +63,7 @@ public final class CContributeData {
             final int amount = snapshot.GetTemp(i);
             if (amount <= 0) continue;
             final L1PcInstance owner = GetUserOrMaster(actor);
-            if (!eligible(owner, origin)) continue;
+            if (!eligible(owner, victim)) continue;
             final CParty party = owner.getParty();
             final long group = party == null ? Integer.toUnsignedLong(owner.getId()) : -party.GetLootIdentity();
             if (group == 0) continue;
@@ -76,7 +74,7 @@ public final class CContributeData {
                 groupCount++;
                 if (party != null) {
                     for (L1PcInstance member : party.getList()) {
-                        if (!eligible(member, origin) || member.getParty() != party) continue;
+                        if (!eligible(member, victim) || member.getParty() != party) continue;
                         if (allowedCount == allowed.length) allowed = Arrays.copyOf(allowed, allowed.length * 2);
                         allowed[allowedCount++] = member.getId();
                     }
@@ -120,9 +118,9 @@ public final class CContributeData {
         routePrimaryOwner = null;
     }
 
-    private static boolean eligible(L1PcInstance pc, L1Location origin) {
-        return pc != null && origin != null && pc.getMapId() == origin.getMapId()
-                && pc.getLocation().getTileLineDistance(origin) <= Config.PARTY_LOOT_RANGE;
+    private static boolean eligible(L1PcInstance pc, L1NpcInstance victim) {
+        return pc != null && pc.getMapId() == victim.getMap().getId()
+                && pc.getTileLineDistance(victim) <= Config.PARTY_LOOT_RANGE;
     }
 
     public static L1PcInstance GetUserOrMaster(L1Character creature) {

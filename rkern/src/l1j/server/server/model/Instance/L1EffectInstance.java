@@ -3,7 +3,7 @@ package l1j.server.server.model.Instance;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Magic;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
@@ -53,7 +53,7 @@ public class L1EffectInstance extends L1NpcInstance {
     }
 
     private void applyFireWallDamage() {
-        for (L1Object obj : CWorld.getInstance().getClusterGrid().queryNearby(this, 0)) {
+        for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(this, 0)) {
             if (_destroyed) {
                 return;
             }

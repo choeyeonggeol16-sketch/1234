@@ -10,8 +10,7 @@ final class CMoveToTargetActionBase {
     static int computeDistance(final L1NpcInstance creature,
                                final L1Character target) {
         final int ranged = Math.max(1, creature.getNpcTemplate().get_ranged());
-        final int currentDistance = creature.getLocation()
-                .getTileLineDistance(target.getLocation());
+        final int currentDistance = creature.getTileLineDistance(target);
         return currentDistance <= ranged
                 ? Math.max(1, currentDistance - 1)
                 : ranged;

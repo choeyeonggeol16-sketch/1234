@@ -3,7 +3,6 @@ package l1j.server.server.model.item;
 import l1j.server.server.datatables.CObjectDB;
 import java.io.File;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -266,7 +265,7 @@ public class L1TreasureBox {
         final String clanName=clan==null ? null : clan.getClanName();
         try (L1InventoryTransaction tx=L1InventoryTransaction.begin(
                 pc,CacheD.accountOrderKey("item-use:"+pc.getId()))) {
-            if (delay>0 && afterCommitted==null) tx.change(source,image->image.setLastUsed(new Timestamp(now)));
+            if (delay>0 && afterCommitted==null) tx.change(source,image->image.SetLastUsedMillis(now));
             else if (!tx.debit(source,1)) return;
             final ArrayList<TreasureNotice> outputs=new ArrayList<>();
             if (specialReward!=0) {
@@ -353,8 +352,8 @@ public class L1TreasureBox {
         reward.setEnchantLevel(enchant);reward.setBless(bless);
         reward.setIdentified(true);
         if(_type==TYPE.SPECIFIC) reward.setAttrEnchantLevel(attr);
-        if(minutes>0) reward.setEndTime(new Timestamp(Math.addExact(now,
-                Math.multiplyExact(60000L,(long)minutes))));
+        if(minutes>0) reward.SetEndTimeMillis(Math.addExact(now,
+                Math.multiplyExact(60000L,(long)minutes)));
         L1ItemInstance staged=tx.grant(reward);
         if(staged==null) throw new IllegalStateException("Cannot prepare treasure grant: "+itemId);
         outputs.add(new TreasureNotice(staged.getId(),itemId,reward.getLogName(),reward.getName(),randomReward));

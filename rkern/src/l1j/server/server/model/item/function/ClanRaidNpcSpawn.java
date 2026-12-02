@@ -27,8 +27,8 @@ final class ClanRaidNpcSpawn {
             npc.setMap(mapId);
 
             if (randomRange == 0) {
-                npc.getLocation().set(x, y, mapId);
-                npc.getLocation().forward(heading);
+                npc.setLocation(x, y, mapId);
+                npc.forwardPosition(heading);
 
             } else {
                 int tryCount = 0;
@@ -46,15 +46,15 @@ final class ClanRaidNpcSpawn {
                             + GameRandom.nextInt(randomRange)
                             - GameRandom.nextInt(randomRange));
 
-                    if (npc.getMap().isInMap(npc.getLocation())
-                            && npc.getMap().isPassable(npc.getLocation())) {
+                    if (npc.getMap().isInMap(npc.getX(), npc.getY())
+                            && npc.getMap().isPassable(npc.getX(), npc.getY())) {
                         break;
                     }
 
                 } while (tryCount < 50);
 
                 if (tryCount >= 50) {
-                    npc.getLocation().forward(heading);
+                    npc.forwardPosition(heading);
                 }
             }
 

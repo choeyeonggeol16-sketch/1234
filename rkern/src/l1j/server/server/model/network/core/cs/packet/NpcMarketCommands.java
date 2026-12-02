@@ -7,7 +7,7 @@ import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightH
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ClassShop;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NoSell;
@@ -33,7 +33,7 @@ final class NpcMarketCommands {
 	}
 
     /** True stops the packet; ordinary shop listing keeps legacy fallthrough. */
-    static boolean buy(L1PcInstance pc, L1Object obj, int objid) {
+    static boolean buy(L1PcInstance pc, CWorldObject obj, int objid) {
 		int npcid = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
 		if (npcid == 7320055) {
 			SC_SystemMessage.send(pc, "이 상점은 이용할 수 없습니다.");
@@ -85,7 +85,7 @@ final class NpcMarketCommands {
     }
 
 
-    static void sell(L1PcInstance pc, L1Object obj, int objid) {
+    static void sell(L1PcInstance pc, CWorldObject obj, int objid) {
         String htmlid = null;
 				int npcid = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
 				if (npcid == 7320055) {

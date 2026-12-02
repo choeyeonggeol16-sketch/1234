@@ -18,7 +18,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ADD_ACTIVE_SPELL_EX_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALL_SPELL_PASSIVE_NOTI;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 
@@ -35,22 +34,15 @@ public class PassiveLoader{
     }
 
 	public static void release(){
-		if(_instance != null){
-			_instance.dispose();
-			_instance = null;
-		}
+		_instance = null;
 	}
 
 	public static void reload(){
-		PassiveLoader old = _instance;
+		// A login already using the previous loader can finish with the same definitions.
 		_instance = new PassiveLoader();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
 	}
 
-	private HashMap<Integer, PassiveInfo> m_passives;
+	private final HashMap<Integer, PassiveInfo> m_passives;
 	private PassiveLoader(){
 		m_passives = load();
 	}
@@ -122,6 +114,13 @@ public class PassiveLoader{
             pc.sendPackets(String.format("해당 아이템은 %s만 사용할 수 있습니다.", CLASS_NAMES[passive.getClassType()]));
             return true;
         }
+        if (passive.getPassiveId() == PassiveID.FINAL_BURN.toInt()) {
+            final int minLevel = Math.max(60, passive.getUseMinLevel());
+            if (pc.getLevel() < minLevel) {
+                pc.sendPackets("파이널 번은 " + minLevel + "레벨부터 배울 수 있습니다.");
+                return true;
+            }
+        }
         if (pc.getInventory().GetByServerID(book.getId()) != book) return true;
 
         final int charId = pc.getId();
@@ -168,19 +167,15 @@ public class PassiveLoader{
 
     public void applyLoaded(L1PcInstance pc, int[] ids) {
         if (ids == null) return;
-        for (int id : ids) {
-            PassiveInfo info = fromPassiveId(id);
-            if (info != null) pc.addPassive(info);
+        if (ids.length != 0) {
+            var loaded = new ArrayList<PassiveInfo>(ids.length);
+            for (int id : ids) {
+                PassiveInfo info = fromPassiveId(id);
+                if (info != null) loaded.add(info);
+            }
+            pc.addPassives(loaded);
         }
-        final ArrayList<PassiveInfo> passives = pc.getPassives();
-        if (passives != null && !passives.isEmpty())
-            SC_ALL_SPELL_PASSIVE_NOTI.sendPassives(pc, passives);
+        pc.sendAcquiredPassives();
     }
 
-	public void dispose(){
-		if(m_passives != null){
-			m_passives.clear();
-			m_passives = null;
-		}
-	}
 }

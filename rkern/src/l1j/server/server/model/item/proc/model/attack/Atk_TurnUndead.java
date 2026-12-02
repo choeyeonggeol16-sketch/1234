@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.L1Character;
@@ -11,7 +12,7 @@ public class Atk_TurnUndead extends ItemSkillModel{
 
 	@Override
 	public double get(L1Character attacker, L1Character defender, L1ItemInstance t_item, double dwd) {
-		if(GameUtils.isUnbeatable(defender) || !isPlay(attacker, t_item) || !(defender instanceof L1MonsterInstance))
+		if(!CCreatureSkillMod.CanGetDamageHP(defender) || !isPlay(attacker, t_item) || !(defender instanceof L1MonsterInstance))
 			return 0D;
 		
 		L1MonsterInstance mon = (L1MonsterInstance)defender;

@@ -10,13 +10,11 @@ import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
-import l1j.server.server.datatables.CFriendsDb;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.CFriends;
 import l1j.server.server.model.L1ChatParty;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.rank.L1ClanRanking;
@@ -28,6 +26,7 @@ import l1j.server.server.model.CParty;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -461,7 +460,7 @@ public final class CS_Craft {
 	}
 
 	private static void chatWhisper(L1PcInstance whisperFrom, int chatType, String text, String targetName) {
-		if (!whisperFrom.isGm() && Config.보라채팅1 && whisperFrom.getPinkNameTime() > 0) {
+		if (!whisperFrom.isGm() && Config.보라채팅1 && whisperFrom.GetGuiltyRemainingTime() > 0) {
 			SC_SystemMessage.send(whisperFrom, "현재 상태에서는 귓속말을 할 수 없습니다.");
 			return;
 		}
@@ -514,7 +513,7 @@ public final class CS_Craft {
 
 		CaptchaLoadManager.getInstance().do_auth_captcha(pc, chatText);
 
-		if (pc.hasSkillEffect(L1SkillId.SILENCE) || pc.hasSkillEffect(L1SkillId.AREA_OF_SILENCE) || pc.hasSkillEffect(L1SkillId.CONFUSION) || pc.hasSkillEffect(L1SkillId.STATUS_POISON_SILENCE) || pc.hasSkillEffect(1005)) {
+		if (!CCreatureSkillMod.CanChat(pc)) {
 			SC_ServerMessage.send(pc, 242);
 			return;
 		}
@@ -562,16 +561,6 @@ public final class CS_Craft {
 				for (L1PcInstance listener : CWorld.getInstance().getVisiblePlayerFast(pc)) {
 					if (listener.getMapId() == 5554 && !listener.isGm() && !pc.isGm()) {
 						continue;
-					}
-
-					if (!listener.isOutsideChat() && !pc.isGm()) {
-						final CFriends buddyList = CFriendsDb.getInstance().GetFriends(listener.getId());
-						final CParty party = listener.getParty();
-						final L1ChatParty cParty = listener.getChatParty();
-
-						if (!((buddyList != null && buddyList.HasFriend(pc.getId())) || (listener.getClanid() > 0 && listener.getClanid() == pc.getClanid()) || (party != null && party.isMember(pc)) || (cParty != null && cParty.isMember(pc)))) {
-							continue;
-						}
 					}
 
 					if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {

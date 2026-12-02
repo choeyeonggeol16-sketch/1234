@@ -161,7 +161,7 @@ public abstract class L1Map {
 	public boolean isRayTraceable(int startX, int startY, int targetX, int targetY) {
 		return false; 
 	}
-	
+
 	private final AtomicInteger _doorVersion = new AtomicInteger(0);
 
 	public int getDoorVersion() {

@@ -15,11 +15,12 @@ import l1j.server.server.utils.ItemPresentOutStream;
 
 /** Shared set definition. A player's active sets are owned by CUserEquipment. */
 public final class CSetItem {
+    private static final CSetItem[] NO_RELATED_SETS = {};
     private static final Definitions DEFINITIONS = loadSets();
 
     /** Eagerly finish the existing shared set-definition initialization. */
     public static void PostLoad() {
-        definitions(false);
+        // The JVM initializes DEFINITIONS before entering this method.
     }
 
     private final int[] itemIds;
@@ -53,8 +54,10 @@ public final class CSetItem {
         polyId = row.getPolyId();
     }
 
-    static List<CSetItem> definitions(boolean polymorph) {
-        return polymorph ? DEFINITIONS.polymorph() : DEFINITIONS.regular();
+    static CSetItem[] relatedSets(int itemId, boolean polymorph) {
+        final var index = polymorph ? DEFINITIONS.polymorph() : DEFINITIONS.regular();
+        final CSetItem[] sets = index.get(itemId);
+        return sets == null ? NO_RELATED_SETS : sets;
     }
 
     public static void writeTooltip(L1ItemInstance item, ItemPresentOutStream out) {
@@ -88,30 +91,46 @@ public final class CSetItem {
         out.writeRegistFire(fire);
     }
 
-    private record Definitions(List<CSetItem> regular, List<CSetItem> polymorph,
+    private record Definitions(TIntObjectHashMap<CSetItem[]> regular, TIntObjectHashMap<CSetItem[]> polymorph,
                                TIntObjectHashMap<List<CSetItem>> byMainItem) {}
 
     private static Definitions loadSets() {
-        final List<CSetItem> regular = new ArrayList<>();
-        final List<CSetItem> polymorph = new ArrayList<>();
+        final var regular = new TIntObjectHashMap<List<CSetItem>>();
+        final var polymorph = new TIntObjectHashMap<List<CSetItem>>();
         final var byMainItem = new TIntObjectHashMap<List<CSetItem>>();
         for (L1ArmorSets row : CObjectDB.LoadSetItem().getAllList()) {
             try {
                 final CSetItem set = new CSetItem(row);
-                (set.polyId == -1 ? regular : polymorph).add(set);
-                if (set.mainItemId > 0) {
-                    List<CSetItem> group = byMainItem.get(set.mainItemId);
-                    if (group == null) {
-                        group = new ArrayList<>(1);
-                        byMainItem.put(set.mainItemId, group);
-                    }
-                    group.add(set);
-                }
+                final var index = set.polyId == -1 ? regular : polymorph;
+                for (int itemId : set.itemIds) indexSet(index, itemId, set);
+                indexSet(index, set.mainItemId, set);
+                if (set.mainItemId > 0) indexSet(byMainItem, set.mainItemId, set);
             } catch (Exception failure) {
                 failure.printStackTrace();
             }
         }
-        return new Definitions(List.copyOf(regular), List.copyOf(polymorph), byMainItem);
+        return new Definitions(arrayIndex(regular), arrayIndex(polymorph), byMainItem);
+    }
+
+    private static void indexSet(TIntObjectHashMap<List<CSetItem>> index, int itemId, CSetItem set) {
+        List<CSetItem> group = index.get(itemId);
+        if (group == null) {
+            group = new ArrayList<>(1);
+            index.put(itemId, group);
+        } else if (group.getLast() == set) {
+            // A row may repeat a member ID or name that member as its main item.
+            return;
+        }
+        group.add(set);
+    }
+
+    private static TIntObjectHashMap<CSetItem[]> arrayIndex(TIntObjectHashMap<List<CSetItem>> groups) {
+        final var index = new TIntObjectHashMap<CSetItem[]>(groups.size());
+        groups.forEachEntry((itemId, sets) -> {
+            index.put(itemId, sets.toArray(CSetItem[]::new));
+            return true;
+        });
+        return index;
     }
 
     private static int[] parseItemIds(String items) {

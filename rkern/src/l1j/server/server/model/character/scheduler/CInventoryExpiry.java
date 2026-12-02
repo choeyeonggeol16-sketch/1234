@@ -2,8 +2,6 @@ package l1j.server.server.model.character.scheduler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -18,7 +16,7 @@ import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.L1ItemId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
@@ -115,7 +113,7 @@ public final class CInventoryExpiry {
 		if (pc == null || pc.isLogoutStarted() || pc.getInventory() == null) return;
 
 		for (L1ItemInstance item : pc.getInventory().getItems()) {
-			if (item != null && item.getEndTime() != null) {
+			if (item != null && item.HasEndTime()) {
 				scheduleItem(pc, item);
 			}
 		}
@@ -148,17 +146,18 @@ public final class CInventoryExpiry {
     }
 
     public void scheduleItem(L1PcInstance pc, L1ItemInstance item) {
-        if (!accepting || pc == null || item == null || item.getEndTime() == null) return;
+        if (!accepting || pc == null || item == null || !item.HasEndTime()) return;
         // The PC monitor is the per-session admission barrier. Logout marks
         // the PC destroyed *before* unregister(), so every registration that
         // passed the earlier test must finish publishing before unregister
         // drains its heap/index entries. There is no global admission stall.
         synchronized (pc) {
-            if (!accepting || pc.isLogoutStarted() || pc.is무인상점() || item.getEndTime() == null) return;
+            final ItemTime expiry = item.GetEndTimeValue();
+            if (!accepting || pc.isLogoutStarted() || pc.is무인상점() || expiry == null) return;
             if (!beginRegistration()) return;
             try {
                 final int itemId = item.getId();
-                final long end = item.getEndTime().getTime();
+                final long end = expiry.epochMillis();
                 final int session = pc.getSessionStamp();
                 final ExpiryTask published = scheduled.compute(itemId, (key, previous) -> {
                     if (previous != null && previous.pc == pc && previous.item == item
@@ -286,11 +285,12 @@ public final class CInventoryExpiry {
             return;
         }
         final long now = System.currentTimeMillis();
-        if (item.getEndTime() == null) {
+        final ItemTime expiry = item.GetEndTimeValue();
+        if (expiry == null) {
             removeTask(task);
             return;
         }
-        if (item.getEndTime().getTime() > now) {
+        if (expiry.epochMillis() > now) {
             rescheduleChangedDeadline(task, now);
             return;
         }
@@ -336,10 +336,10 @@ public final class CInventoryExpiry {
      * deadline became future again without changing the stored timestamp.
      */
     private void rescheduleChangedDeadline(ExpiryTask task, long now) {
-        final java.sql.Timestamp expiry = task.item.getEndTime();
+        final ItemTime expiry = task.item.GetEndTimeValue();
         if (expiry == null) { removeTask(task); return; }
-        if (expiry.getTime() == task.endTime)
-            retryExpiry(task, Math.max(1000L, expiry.getTime() - now));
+        if (expiry.epochMillis() == task.endTime)
+            retryExpiry(task, Math.max(1000L, expiry.epochMillis() - now));
         else scheduleItem(task.pc, task.item);
     }
 
@@ -349,14 +349,15 @@ public final class CInventoryExpiry {
         final L1ItemInstance item = task.item;
         if (scheduled.get(item.getId()) != task) return false;
         final var session = pc.getNetConnection();
+        final ItemTime expiry = item.GetEndTimeValue();
         if (!pc.isItemTransferSession(session, task.sessionStamp)
                 || pc.getInventory().GetByServerID(item.getId()) != item
-                || item.getEndTime() == null) {
+                || expiry == null) {
             removeTask(task);
             return false;
         }
         final long now = System.currentTimeMillis();
-        if (item.getEndTime().getTime() > now) {
+        if (expiry.epochMillis() > now) {
             rescheduleChangedDeadline(task, now);
             return false;
         }
@@ -410,30 +411,18 @@ public final class CInventoryExpiry {
             SC_ServerMessage.send(pc, 1823);
             break;
 		default:
-			cleanupDollAndSupport(pc, item);
+			cleanupExpiredDoll(pc, item);
 			break;
 		}
 	}
 
-	private void cleanupDollAndSupport(L1PcInstance pc, L1ItemInstance item) {
+	private void cleanupExpiredDoll(L1PcInstance pc, L1ItemInstance item) {
 		// 인형 정리
 		if (item.getItemId() >= 30022 && item.getItemId() <= 30025) {
 			for (L1DollInstance doll : pc.getDollList().values()) {
 				if (doll != null && item.getId() == doll.getItemObjId()) {
 					doll.deleteDoll(false);
 					SC_SkillIconGFX.send(pc, 56, 0);
-				}
-			}
-		}
-		// 서포트 정리
-		int itemId = item.getItemId();
-		if (itemId == 210095 || (itemId >= 2100950 && itemId <= 2100953)) {
-			for (L1SupportInstance support : pc.getSupportList().values()) {
-				if (support != null && item.getId() == support.getItemObjId()) {
-					SC_SkillSound.broadcast(support, support.getId(), 5936);
-					support.deleteSupport();
-					SC_OwnCharStatus.send(pc);
-					pc.setSupporting(false);
 				}
 			}
 		}

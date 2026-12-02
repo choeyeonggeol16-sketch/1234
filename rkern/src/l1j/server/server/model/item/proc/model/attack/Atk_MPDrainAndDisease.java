@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,7 +28,7 @@ public class Atk_MPDrainAndDisease  extends ItemSkillModel{
 /*		if(defender.hasSkillEffect(L1SkillId.DISEASE))
 			return 0D;*/
 		
-		if(GameUtils.isUnbeatable(defender) || !isPlay(attacker, t_item))
+		if(!CCreatureSkillMod.CanGetDamageHP(defender) || !isPlay(attacker, t_item))
 			return 0D;
 		
 		int pure = getProbability(attacker, t_item);

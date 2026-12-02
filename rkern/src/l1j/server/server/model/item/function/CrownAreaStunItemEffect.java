@@ -1,7 +1,5 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
 import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
@@ -34,12 +32,11 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1Character;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1PinkName;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -92,7 +89,7 @@ final class CrownAreaStunItemEffect {
             // One RNG per owner-thread invocation, no per-target Random or
             // 5-element duration array. Duration and hit probability match the
             // original 5-way and 1..100 distributions exactly.
-            for (L1Object obj : CWorld.getInstance().getClusterGrid().queryNearby(pc, 10)) {
+            for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(pc, 10)) {
                 final int stunDuration = 2000 + 500 * GameRandom.nextInt(5);
                 final int probability = GameRandom.nextInt(100) + 1;
 
@@ -100,12 +97,10 @@ final class CrownAreaStunItemEffect {
                     final int _shockStunDuration = stunDuration;
                     if (obj instanceof L1PcInstance) {
                         L1PcInstance target = (L1PcInstance) obj;
-                        L1PinkName.onAction(target, pc);
+                        L1PcInstance.OnVioletAction(target, pc);
                         if ((pc.getClanid() > 0 && (pc.getClanid() == target.getClanid())) || target.isGm()) {
                         } else {
-                            L1Character cha = (L1Character) obj;
-
-                            if (!cha.hasSkillEffect(SHOCK_STUN) && !cha.hasSkillEffect(L1SkillId.EMPIRE) && !cha.hasSkillEffect(EARTH_BIND) && !cha.hasSkillEffect(ICE_LANCE)) {
+                            if (CCreatureSkillMod.CanReceiveCrownStun(target)) {
                                 L1EffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, target.getX(), target.getY(), target.getMapId());
                                 SC_Paralysis.send(target, SC_Paralysis.TYPE_STUN, true);
                                 target.setSkillEffect(SHOCK_STUN, _shockStunDuration);

@@ -71,7 +71,6 @@ public final class ExpGainCalculator {
             double expposion = 1.0;
             double levelupBonus = 1.0;
             double clanBonus = 1.0; 
-            double comboBonus = 1.0;
 
             double comab = 1.0;
 
@@ -107,29 +106,34 @@ public final class ExpGainCalculator {
             // =========================================================
             // Skill effects
             // =========================================================
-            final boolean sk_dragon_set   = pc.hasSkillEffect(L1SkillId.DRAGON_SET);
-            final boolean sk_hunter1      = pc.hasSkillEffect(L1SkillId.HUNTER_BLESS);
-            final boolean sk_hunter3      = pc.hasSkillEffect(L1SkillId.HUNTER_BLESS3);
-            final boolean sk_togo         = pc.hasSkillEffect(L1SkillId.TOGO_BUFF);
-            final boolean sk_comaB        = pc.hasSkillEffect(L1SkillId.COMA_B);
-            final boolean sk_exp_potion   = pc.hasSkillEffect(L1SkillId.EXP_POTION);
-            final boolean sk_tam_fruit5   = pc.hasSkillEffect(L1SkillId.Tam_Fruit5);
-            final boolean sk_exp_buff     = pc.hasSkillEffect(L1SkillId.EXP_BUFF);
-            final boolean sk_levelup      = pc.hasSkillEffect(L1SkillId.레벨업보너스);
-            final boolean sk_combo        = pc.hasSkillEffect(80006);
+            final boolean sk_dragon_set   = pc.hasExperienceBonusSkill(ExpBonusState.DRAGON_SET);
+            final boolean sk_hunter1      = pc.hasExperienceBonusSkill(ExpBonusState.HUNTER_BLESS);
+            final boolean sk_hunter3      = pc.hasExperienceBonusSkill(ExpBonusState.HUNTER_BLESS3);
+            final boolean sk_togo         = pc.hasExperienceBonusSkill(ExpBonusState.TOGO_BUFF);
+            final boolean sk_comaB        = pc.hasExperienceBonusSkill(ExpBonusState.COMA_B);
+            final boolean sk_exp_potion   = pc.hasExperienceBonusSkill(ExpBonusState.EXP_POTION);
+            final boolean sk_tam_fruit5   = pc.hasExperienceBonusSkill(ExpBonusState.TAM_FRUIT_5);
+            final boolean sk_exp_buff    = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BUFF);
+            final boolean sk_levelup     = pc.hasExperienceBonusSkill(ExpBonusState.LEVEL_UP_BONUS);
             
             // 커스텀 스킬 이펙트 2종 
-            final boolean sk_exp10        = pc.hasSkillEffect(L1SkillId.경험치10);
-            final boolean sk_exp20        = pc.hasSkillEffect(L1SkillId.경험치보너스20);
+            final boolean sk_exp10       = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BONUS_10);
+            final boolean sk_exp20       = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BONUS_20);
 
             // (요리류)
-            final boolean cook_1_7  = pc.hasSkillEffect(L1SkillId.COOKING_1_7_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_7_S);
-            final boolean cook_1_15 = pc.hasSkillEffect(L1SkillId.COOKING_1_15_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_15_S) || pc.hasSkillEffect(L1SkillId.BUFF_특별한성장축복);
-            final boolean cook_1_23 = pc.hasSkillEffect(L1SkillId.COOKING_1_23_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_23_S);
-            final boolean cook_soup = pc.hasSkillEffect(L1SkillId.수련자의닭고기스프) || pc.hasSkillEffect(L1SkillId.COOK_GROW) || pc.hasSkillEffect(L1SkillId.COOK_GROW_1);
-            final boolean cook_power= pc.hasSkillEffect(L1SkillId.천하장사버프);
-            final boolean cook_miso = pc.hasSkillEffect(L1SkillId.miso1);
-            final boolean cook_metis= pc.hasSkillEffect(L1SkillId.메티스정성스프);
+            final boolean cook_1_7  = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_7_N)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_7_S);
+            final boolean cook_1_15 = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_15_N)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_15_S)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.SPECIAL_GROWTH_BLESSING);
+            final boolean cook_1_23 = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_23_N)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_23_S);
+            final boolean cook_soup = pc.hasExperienceBonusSkill(ExpBonusState.TRAINING_CHICKEN_SOUP)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOK_GROW)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOK_GROW_1);
+            final boolean cook_power = pc.hasExperienceBonusSkill(ExpBonusState.COOK_POWER);
+            final boolean cook_miso = pc.hasExperienceBonusSkill(ExpBonusState.MISO_SOUP);
+            final boolean cook_metis = pc.hasExperienceBonusSkill(ExpBonusState.METIS_SOUP);
 
             // ---- 적용 ----
             if (sk_dragon_set) dragon_SET_bless += 0.2;
@@ -177,21 +181,17 @@ public final class ExpGainCalculator {
             double beginnerBonus = 1.0;
             if (Config.ALT_BEGINNER_BONUS && level <= 65) beginnerBonus += 0.5;
 
-            // ---- 아인/콤보/에메랄드/드래곤류 ----
+            // ---- 아인/에메랄드/드래곤류 ----
             double einhasadBonus = 1.0;
             double emeraldBonus = 1.0;
 
             // One immutable input for this award. Bonus branches never debit
             // blessing; the accepted award has one settlement point below.
             final boolean hasAin = ainBefore > 10000;
-            final boolean emerald = pc.hasSkillEffect(L1SkillId.EMERALD_YES);
-            final boolean purple = pc.hasSkillEffect(L1SkillId.DRAGON_PUPLE);
-            final boolean topaz = pc.hasSkillEffect(L1SkillId.DRAGON_TOPAZ);
+            final boolean emerald = pc.hasExperienceBonusSkill(ExpBonusState.EMERALD_YES);
+            final boolean purple = pc.hasExperienceBonusSkill(ExpBonusState.DRAGON_PUPLE);
+            final boolean topaz = pc.hasExperienceBonusSkill(ExpBonusState.DRAGON_TOPAZ);
             if (hasAccount) {
-                if (ainBefore > 0 && sk_combo) {
-                    final int cc = pc.getComboCount();
-                    if (cc <= 20) comboBonus += cc * 0.1;
-                }
                 if (hasAin) {
                     if (ainBefore <= 18000000) einhasadBonus += 1.0;
                     else if (ainBefore <= 34000000) einhasadBonus += 1.3;
@@ -234,7 +234,6 @@ public final class ExpGainCalculator {
                     * clanBonus
                     * expposion
                     * comab
-                    * comboBonus
                     * einhasadBonus
                     * emeraldBonus
                     * clanOnlineBonus
@@ -283,8 +282,8 @@ public final class ExpGainCalculator {
             // A single eligible hunting award consumes once. Combo belongs in
             // its base once; PC-room and dragon bonuses do not execute another
             // copy of the identical base debit or clan credit.
-            if (hasAin || (ainBefore > 0 && comboBonus > 1.0)) {
-                final double eligible = Math.max(0.0, exp * comboBonus);
+            if (hasAin) {
+                final double eligible = Math.max(0.0, exp);
                 final double calculated = SC_REST_EXP_INFO_NOTI.calcDecreaseCharacterEinhasad(pc, eligible, ainBefore);
                 final int debit = (int) Math.max(0.0, Math.min(Integer.MAX_VALUE, calculated));
                 final int clanCredit = (int) Math.min(Integer.MAX_VALUE, eligible);

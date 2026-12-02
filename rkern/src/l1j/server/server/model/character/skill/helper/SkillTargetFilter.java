@@ -57,7 +57,7 @@ public enum SkillTargetFilter {
             return false;
         }
 
-        // Doll projections are L1Object, not generic creature skill targets.
+        // Doll projections are CWorldObject, not generic creature skill targets.
 
         // PC가 NPC에게 쓸 때(컨트롤 불가 NPC): PC/컨트롤 대상/서포트 제외
         if (calcType == su.tfCalcTypePcNpc()

@@ -7,7 +7,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import java.util.logging.Logger;
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -60,7 +60,8 @@ final class ItemOptionScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ItemOptionScrollEffects() {}
 
-    static void 옵션부여(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 옵션부여(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
         pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -74,7 +75,7 @@ final class ItemOptionScrollEffects {
         SC_ServerMessage.send(pc, 4302);
         return;
     }
-    final boolean success = GameRandom.nextInt(100) < Config.랜덤부여주문서;
+    final boolean success = GameRandom.nextInt(100) < options.setting("랜덤부여주문서");
     final int nextLevel = success ? 10 + GameRandom.nextInt(17) : 0;
     final String name = target.getLogName();
     try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
@@ -108,7 +109,8 @@ final class ItemOptionScrollEffects {
     }
 }
 
-    static void 품질부여주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 품질부여주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
         pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -122,8 +124,8 @@ final class ItemOptionScrollEffects {
         SC_ServerMessage.send(pc, 4302);
         return;
     }
-    final boolean gate = GameRandom.nextInt(100) < Config.랜덤부여주문서;
-    final int bonus = gate ? qualityBonus(GameRandom.nextInt(100)) : -1;
+    final boolean gate = GameRandom.nextInt(100) < options.setting("랜덤부여주문서");
+    final int bonus = gate ? qualityBonus(GameRandom.nextInt(100), options) : -1;
     final int nextQuality = bonus < 0 ? -1 : GameRandom.nextInt(20) + bonus;
     final boolean success = nextQuality >= 0 && nextQuality > target.get_bless_level2();
     final String name = target.getLogName();

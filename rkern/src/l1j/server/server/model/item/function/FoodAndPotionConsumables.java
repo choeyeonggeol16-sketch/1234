@@ -140,11 +140,11 @@ final class FoodAndPotionConsumables {
     static ItemActionResult handleKarmaPotion(ItemActionContext use) {
         L1PcInstance pc = use.player();
         L1ItemInstance item = use.item();
-        if (pc.getKarma() >= -10000000) {
+        if (pc.GetKarma() >= -10000000) {
             final int karmaDelta = (int) (-15000 * Config.RATE_KARMA);
             UseDurableConsume(pc, item, () -> {
                 try {
-                    pc.addKarma(karmaDelta);
+                    pc.ChangeKarmaByDelta(karmaDelta);
                     sendKarmaNotices(pc);
                 } finally {
                     ItemActionCompletion.finishCommittedConsumable(pc, item);

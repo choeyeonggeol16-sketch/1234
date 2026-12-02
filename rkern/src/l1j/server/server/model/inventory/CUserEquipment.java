@@ -706,7 +706,7 @@ public final class CUserEquipment {
         if (traits.equippedSkill() != 0) _owner.setSkillEffect(traits.equippedSkill(), -1);
         applyArmorStats(armor, item, enchant, classBonus, 1);
         _armors.add(armor);
-        validateSetItem(itemId, true, item.getType() == 9, false);
+        ValidateSetItem(itemId, true, item.getType() == 9, false);
 
         if (traits.has(MAP_BREATH_ICON) && _owner.getMapId() >= 1708 && _owner.getMapId() <= 1712) {
             try { SC_SkillSound.send(_owner, _owner.getId(), 11101); }
@@ -788,7 +788,7 @@ public final class CUserEquipment {
         if (traits.equippedSkill() != 0) _owner.removeSkillEffect(traits.equippedSkill());
         final boolean blessingChangedSpMr = EquipmentBlessing.applyArmor(_owner, armor, -1);
         applyArmorStats(armor, item, enchant, classBonus, -1);
-        validateSetItem(itemId, false, false, false);
+        ValidateSetItem(itemId, false, false, false);
 
         if (traits.has(MAP_BREATH_ICON)) {
             try { SC_PacketBox.send(_owner, SC_PacketBox.UNLIMITED_ICON1, 484, false); }
@@ -818,7 +818,6 @@ public final class CUserEquipment {
     private void applyArmorSlotOptions(L1Item item, EquipmentTraits traits, int enchant, int sign, int equipmentClass) {
         applyElixirRuneBonus(_owner, equipmentClass, traits, sign, null);
         EquipmentEnchantOptions.applyArmorSlotOptions(_owner, item, enchant, sign, null);
-        if (EquipmentEnchantOptions.accessoryHeal(item, enchant) != 0) refreshAccessoryHeal();
     }
 
     private void sendArmorAbility(L1ItemInstance changed, int ability, boolean equipped) {
@@ -862,7 +861,7 @@ public final class CUserEquipment {
 		}
 		if (type == 1) {
 			setWeapon(equipment);
-			validateSetItem(item.getItemId(), true, false, false);
+			ValidateSetItem(item.getItemId(), true, false, false);
 		} else if (type == 2) {
 			setArmor(equipment);
 			try { SC_SPMR.send(_owner); }
@@ -876,7 +875,7 @@ public final class CUserEquipment {
 		// A set polymorph can synchronously unequip gear. Complete this item's
 		// own options and callbacks before exposing that transition.
 		if (equipment.isEquipped()
-				&& validateSetItem(item.getItemId(), true, type == 2 && item.getType() == 9, true)) {
+				&& ValidateSetItem(item.getItemId(), true, type == 2 && item.getType() == 9, true)) {
 			try { SC_SPMR.send(_owner); }
 			catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
 		}
@@ -918,12 +917,12 @@ public final class CUserEquipment {
 		if (type == 1) {
 			removeWeapon(equipment, equipmentClass);
 			_owner.remove_elf_second_brave();
-			validateSetItem(item.getItemId(), false, false, false);
+			ValidateSetItem(item.getItemId(), false, false, false);
 		} else if (type == 2) {
 			removeArmor(equipment, equipmentClass);
 		}
 		onEquipmentChanged(equipment, item, false, equipmentClass);
-		validateSetItem(item.getItemId(), false, false, true);
+		ValidateSetItem(item.getItemId(), false, false, true);
 		if (!equipment.isEquipped()) updateSetItemDisplay(equipment, false);
 	}
 
@@ -1109,9 +1108,6 @@ public final class CUserEquipment {
 		changes[ItemStat.MR.ordinal()] += equipment.getMr() - equipment.getMrAtEnchant(oldEnchant);
 		if (item.getType2() == 2) {
 			changes[ItemStat.AC.ordinal()] += armorDefense(equipment, enchant) - armorDefense(equipment, oldEnchant);
-			if (EquipmentEnchantOptions.accessoryHeal(item, oldEnchant) != EquipmentEnchantOptions.accessoryHeal(item, enchant)) {
-				refreshAccessoryHeal();
-			}
 		}
 		final ItemEffectRegistry.Def definition = ItemEffectRegistry.get(itemId);
 		final boolean registered = definition != null
@@ -1119,18 +1115,6 @@ public final class CUserEquipment {
 		final boolean statChanged = EquipmentEnchantOptions.applyDelta(_owner, changes);
 		ItemBonusHooks.onEnchantChanged(_owner, equipment);
 		return statChanged || registered;
-	}
-
-	private void refreshAccessoryHeal() {
-		for (int i = _armors.size() - 1; i >= 0; i--) {
-			final L1ItemInstance armor = _armors.get(i);
-			if (!armor.isEquipped()) continue;
-			final int heal = EquipmentEnchantOptions.accessoryHeal(armor.getItem(), armor.getEnchantLevel());
-			if (heal == 0) continue;
-			_owner.setAccessoryHeal(heal);
-			return;
-		}
-		_owner.setAccessoryHeal(0);
 	}
 
     private static void applyElixirRuneBonus(L1PcInstance owner, int classType,
@@ -1199,10 +1183,10 @@ public final class CUserEquipment {
 	private void applyArmorStatBonus(L1Item item, int sign) {
 		ItemStat.DMG_RED.apply(_owner, sign * item.get_damage_reduction());
 		ItemStat.WEIGHT.apply(_owner, sign * item.getWeightReduction());
-		_owner.addBowHitRate(sign * item.getBowHitRate());
+		_owner.AddPHitBonus(true, sign * item.getBowHitRate());
 		ItemStat.BOW_DMG.apply(_owner, sign * item.getBowDmgRate());
 		ItemStat.DMG_RATE.apply(_owner, sign * item.getDmgRate());
-		_owner.addHitRate(sign * item.getHitRate());
+		_owner.AddPHitBonus(false, sign * item.getHitRate());
 		final var resistance = _owner;
 		resistance.AddEarthResist(sign * item.get_defense_earth());
 		resistance.AddWindResist(sign * item.get_defense_wind());
@@ -1268,17 +1252,15 @@ public final class CUserEquipment {
 		}
 	}
 
-	void validateSetItemAfterUnequip(int itemId) {
-		validateSetItem(itemId, false, false, false);
-		validateSetItem(itemId, false, false, true);
+	void ValidateSetItemAfterUnequip(int itemId) {
+		ValidateSetItem(itemId, false, false, false);
+		ValidateSetItem(itemId, false, false, true);
 	}
 
-	private boolean validateSetItem(int itemId, boolean equipping, boolean ring, boolean polymorph) {
+	private boolean ValidateSetItem(int itemId, boolean equipping, boolean ring, boolean polymorph) {
 		if (!equipping && activeSets.isEmpty()) return false;
 		boolean changed = false;
-		final List<CSetItem> definitions = CSetItem.definitions(polymorph);
-		for (int i = 0, count = definitions.size(); i < count; i++) {
-			final CSetItem set = definitions.get(i);
+		for (CSetItem set : CSetItem.relatedSets(itemId, polymorph)) {
 			if (!set.containsItem(itemId)) {
 				if (set.mainItemId == itemId) refreshSetItemDisplay(itemId);
 				continue;

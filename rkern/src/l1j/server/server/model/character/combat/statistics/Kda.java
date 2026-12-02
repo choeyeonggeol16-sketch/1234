@@ -345,7 +345,7 @@ public class Kda {
 	private void setLawful(L1PcInstance killer, L1PcInstance victim){
 		int kLaw = killer.getLawful();
 		int vLaw = victim.getLawful(); 
-		if(vLaw >= 0 && !victim.isPinkName()){
+		if(vLaw >= 0 && !victim.IsGuilty()){
 			if(kLaw < 30000){
 				killer.set_PKcount(killer.get_PKcount() + 1);
 				killer.setLastPk();
@@ -357,7 +357,7 @@ public class Kda {
 			killer.setLawful(nLaw);
 			killer.send_lawful();
 		}else
-			victim.setPinkName(false);
+			victim.SetGuilty(false);
 	}
 	
 	public static int calculate_lawful(L1PcInstance killer){ //라우풀 변화량 Neige

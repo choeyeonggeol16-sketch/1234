@@ -14,18 +14,16 @@ import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CFriends;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.L1HauntedHouse;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.L1Racing;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
+import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.combat.statistics.Kda;
 import l1j.server.server.model.character.combat.statistics.KdaLoader;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -33,7 +31,6 @@ import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.survey.SurveySystemLoader;
 import l1j.server.server.model.item.Card.L1CardAdd;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -45,7 +42,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.npc.spawn.boss.BossTeleportInvites;
-import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.model.world.siege.WarFactory;
 import l1j.server.server.shared.GameRandom;
@@ -283,7 +279,7 @@ public final class CS_Attr {
             break;
 		case 3348:
 			if (c == 1) {
-				final L1Object requester = CWorld.getInstance().findObject(pc.getTempID());
+				final CWorldObject requester = CWorld.getInstance().findObject(pc.getTempID());
 				pc.setTempID(0);
 				if (!(requester instanceof L1PcInstance gazePc)) return;
 				L1Clan targetClan = CWorld.getInstance().findClan(gazePc.getClanname());
@@ -345,7 +341,7 @@ public final class CS_Attr {
 					SC_SkillSound.broadcast(pc, pc.getId(), '\346');
 					pc.resurrect(pc.getMaxHp() / 2);
 					pc.setCurrentHp(pc.getMaxHp() / 2);
-					TileOccupancy.getInstance().tryOccupyNow(pc.getMapId(), pc.getX(), pc.getY(), pc.getId());
+					WorldCollisionHash.getInstance().enterCreature(pc);
 					SC_Resurrection.send(pc, pc, resusepc1, 0);
 					SC_Resurrection.broadcast(pc, pc, resusepc1, 0);
 					SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
@@ -362,7 +358,7 @@ public final class CS_Attr {
 					SC_SkillSound.broadcast(pc, pc.getId(), '\346');
 					pc.resurrect(pc.getMaxHp());
 					pc.setCurrentHp(pc.getMaxHp());
-					TileOccupancy.getInstance().tryOccupyNow(pc.getMapId(), pc.getX(), pc.getY(), pc.getId());
+					WorldCollisionHash.getInstance().enterCreature(pc);
 					SC_Resurrection.send(pc, pc, resusepc2, 0);
 					SC_Resurrection.broadcast(pc, pc, resusepc2, 0);
 					SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
@@ -402,8 +398,6 @@ public final class CS_Attr {
 			if (c == 0) {
 				if (target2 != null) {
 					SC_SystemMessage.send(target2, pc.getName() + "님이 친구 요청을 거절하였습니다.");
-				} else if (pc.isSpecialBuff()) {
-					pc.setSpecialBuff(false);
 				}
 			} else if (c == 1) {
 				if (target2 != null) {
@@ -440,11 +434,6 @@ public final class CS_Attr {
 					SC_ServerMessage.send(partner, 790);
 					SC_ServerMessage.send(partner, 655, pc.getName());
 				}
-			}
-			break;
-		case 729:
-			if (c == 1) {
-				callClan(pc);
 			}
 			break;
 		case 738:
@@ -530,75 +519,4 @@ public final class CS_Attr {
 			break;
 		}
 	}
-
-
-	
-
-	private static void callClan(L1PcInstance pc) {
-		L1PcInstance callClanPc = (L1PcInstance) CWorld.getInstance().findObject(pc.getTempID());
-		pc.setTempID(0);
-		if (callClanPc == null) {
-			return;
-		}
-		if (!pc.getMap().isEscapable() && !pc.isGm()) {
-			SC_ServerMessage.send(pc, 647);
-			pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
-			return;
-		}
-		if (pc.getId() != callClanPc.getCallClanId()) {
-			return;
-		}
-
-		boolean isInWarArea = false;
-		int castleId = L1CastleLocation.getCastleIdByArea(callClanPc);
-		if (castleId != 0) {
-			isInWarArea = true;
-			if (CCastleSiegeManager.getInstance().isNowWar(castleId)) {
-				isInWarArea = false;
-			}
-		}
-		short mapId = callClanPc.getMapId();
-		if (mapId != 0 && mapId != 4 && mapId != 304 || isInWarArea) {
-			pc.sendPackets("군주님께서 현재 소환 할 수없는 곳에 계셔서 마법이 실패 하였습니다.");
-			callClanPc.sendPackets("군주님의 위치에서는 혈원을 소환 할 수 없습니다.");
-			return;
-		}
-
-		L1Map map = callClanPc.getMap();
-		int callCalnX = callClanPc.getX();
-		int callCalnY = callClanPc.getY();
-		int locX = 0;
-		int locY = 0;
-		int heading = 0;
-		switch (callClanPc.getCallClanHeading()) {
-		case 0: locX = callCalnX; locY = callCalnY - 1; heading = 4; break;
-		case 1: locX = callCalnX + 1; locY = callCalnY - 1; heading = 5; break;
-		case 2: locX = callCalnX + 1; locY = callCalnY; heading = 6; break;
-		case 3: locX = callCalnX + 1; locY = callCalnY + 1; heading = 7; break;
-		case 4: locX = callCalnX; locY = callCalnY + 1; heading = 0; break;
-		case 5: locX = callCalnX - 1; locY = callCalnY + 1; heading = 1; break;
-		case 6: locX = callCalnX - 1; locY = callCalnY; heading = 2; break;
-		case 7: locX = callCalnX - 1; locY = callCalnY - 1; heading = 3; break;
-		default: break;
-		}
-
-		boolean isExistCharacter = false;
-        L1Character cha = null;
-        for (L1Object object : CWorld.getInstance().getClusterGrid().queryNearby(callClanPc, 1)) {
-            if (object instanceof L1Character) {
-                cha = (L1Character) object;
-                if (cha.getX() == locX && cha.getY() == locY && cha.getMapId() == mapId) {
-                    isExistCharacter = true;
-                    break;
-                }
-            }
-        }
-
-		if (locX == 0 && locY == 0 || !map.isPassable(locX, locY) || isExistCharacter) {
-			SC_ServerMessage.send(pc, 627);
-			return;
-		}
-		pc.TeleportToLocation(locX, locY, mapId, heading, 2235, true, false);
-	}
-
 }

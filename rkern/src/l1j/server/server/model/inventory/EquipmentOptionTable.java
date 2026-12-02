@@ -88,8 +88,30 @@ final class EquipmentOptionTable {
     }
 
     void applyAccessory(L1PcInstance pc, L1Item item, int enchant, int sign, int[] changes) {
-        final int kind = AccessoryKind.forItem(item).ordinal();
-        apply(pc, item.getItemId(), kind * 2 + (item.getBless() == 0 ? 0 : 1), enchant, sign, changes);
+        apply(pc, item.getItemId(), accessoryVariant(item), enchant, sign, changes);
+    }
+
+    private static int accessoryVariant(L1Item item) {
+        return AccessoryKind.forItem(item).ordinal() * 2 + (item.getBless() == 0 ? 0 : 1);
+    }
+
+    int baseArmorClass(L1Item item) {
+        return baseArmorClass(item.getItemId(), 0);
+    }
+
+    int baseAccessoryArmorClass(L1Item item) {
+        return baseArmorClass(item.getItemId(), accessoryVariant(item));
+    }
+
+    private int baseArmorClass(int itemId, int variant) {
+        final Profile profile = findProfile(itemId, variant);
+        final int[] ops = profile == null ? null : profile.forEnchant(0);
+        if (ops == null) return 0;
+        int armorClass = 0;
+        for (int i = 0; i < ops.length; i += OP_WIDTH) {
+            if (ops[i] == ItemStat.AC.ordinal()) armorClass += ops[i + 1];
+        }
+        return armorClass;
     }
 
     private void apply(L1PcInstance pc, int itemId, int variant, int enchant, int sign, int[] changes) {

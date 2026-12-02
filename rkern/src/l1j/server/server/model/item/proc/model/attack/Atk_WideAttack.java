@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.transform.CTransformCombatData;
 
 import java.util.ArrayList;
@@ -8,7 +9,7 @@ import java.util.Collection;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.item.proc.model.ItemSkillModel;
 import l1j.server.server.model.network.core.sc.packet.SC_AreaAttackEffect;
 import l1j.server.server.utils.GameUtils;
@@ -21,18 +22,18 @@ public class Atk_WideAttack extends ItemSkillModel{
 			return 0D;
 		
 		double result = 0D;
-		Collection<L1Object> list = attacker.getKnownObjects();
+		Collection<CWorldObject> list = attacker.getKnownObjects();
 		if(list.size() <= 0)
 			return 0;
 		
 		ArrayList<L1Character> tars = new ArrayList<L1Character>(list.size());
 		tars.add(defender);
-		for(L1Object obj : list){
+		for(CWorldObject obj : list){
 			if(obj == null || !(obj instanceof L1Character) || obj instanceof L1DollInstance)
 				continue;
 			
 			L1Character c = (L1Character)obj;
-			if(c.getMap().isSafetyZone(c.getLocation()))
+			if(c.getMap().isSafetyZone(c.getX(), c.getY()))
 	            continue;
 			if(c.isDead() || GameUtils.getDistance(defender.getX(), defender.getY(), c.getX(), c.getY()) > 3)
 				continue;
@@ -45,11 +46,11 @@ public class Atk_WideAttack extends ItemSkillModel{
 			else if(dmg < min_val) 	dmg = min_val;
 			
 			if(c.getId() == defender.getId()){
-				if(!isCounterMagic(c) && !GameUtils.isUnbeatable(defender))
+				if(!isCounterMagic(c) && CCreatureSkillMod.CanGetDamageHP(defender))
 					result = dmg;
 				continue;
 			}else{
-				if(!isCounterMagic(c) && !GameUtils.isUnbeatable(defender))
+				if(!isCounterMagic(c) && CCreatureSkillMod.CanGetDamageHP(defender))
 					c.receiveDamage(attacker, (int)dmg);
 			}
 			tars.add(c);

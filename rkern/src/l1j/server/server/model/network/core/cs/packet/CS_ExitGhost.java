@@ -19,11 +19,11 @@ public final class CS_ExitGhost {
                 client.getActiveChar();
 
         if (pc == null
-                || !pc.isGhost()) {
+                || !pc.IsObserving()) {
 
             return;
         }
 
-        pc.endGhost();
+        pc.ObserverEnd();
     }
 }

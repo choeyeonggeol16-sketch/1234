@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
 
@@ -47,7 +47,7 @@ public final class TrueTargetManager {
         // =====================================================
         if (oldTargetId != 0) {
 
-            final L1Object oldObj =
+            final CWorldObject oldObj =
                     CWorld.getInstance()
                             .findObject(oldTargetId);
 
@@ -91,7 +91,7 @@ public final class TrueTargetManager {
 
         caster.clearTrueTargetId();
 
-        final L1Object obj =
+        final CWorldObject obj =
                 CWorld.getInstance()
                         .findObject(targetId);
 

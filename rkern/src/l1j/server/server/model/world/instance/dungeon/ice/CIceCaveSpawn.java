@@ -6,7 +6,7 @@ import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,21 +27,22 @@ public final class CIceCaveSpawn {
         npc.setId(IdFactory.getInstance().nextId());
         npc.setMap(mapId);
         if (radius == 0) {
-            npc.getLocation().set(x, y, mapId);
-            npc.getLocation().forward(heading);
+            npc.setLocation(x, y, mapId);
+            npc.forwardPosition(heading);
         } else {
             boolean placed = false;
             for (int attempt = 0; attempt < 50; attempt++) {
                 npc.setX(x + GameRandom.nextInt(radius) - GameRandom.nextInt(radius));
                 npc.setY(y + GameRandom.nextInt(radius) - GameRandom.nextInt(radius));
-                if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+                if (npc.getMap().isInMap(npc.getX(), npc.getY())
+                        && npc.getMap().isPassable(npc.getX(), npc.getY())) {
                     placed = true;
                     break;
                 }
             }
             if (!placed) {
-                npc.getLocation().set(x, y, mapId);
-                npc.getLocation().forward(heading);
+                npc.setLocation(x, y, mapId);
+                npc.forwardPosition(heading);
             }
         }
         if (npc instanceof CDoor door) {
@@ -76,7 +77,7 @@ public final class CIceCaveSpawn {
 
     public static void finish(L1Map map, int exitX, int exitY) {
         final CWorld world = CWorld.getInstance();
-        for (L1Object object : world.snapshotZoneOccupants(map)) {
+        for (CWorldObject object : world.snapshotZoneOccupants(map)) {
             if (object.getMap() != map) continue;
             try {
                 if (object instanceof L1PcInstance pc) {

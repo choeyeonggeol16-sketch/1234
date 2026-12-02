@@ -34,7 +34,7 @@ import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFight
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
@@ -45,7 +45,7 @@ public final class DogFightEnhancementItems {
 	public static void 투견조작(L1PcInstance pc, int targetId, L1ItemInstance item) {
 		SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
 		SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-		L1Object target = CWorld.getInstance().findObject(targetId);
+		CWorldObject target = CWorld.getInstance().findObject(targetId);
 		
 		if (target != null && target instanceof DogFightInstance) {
 			

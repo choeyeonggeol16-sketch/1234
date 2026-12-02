@@ -7,7 +7,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.L1GroundInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.treasure.L1TreasureChest;
 import l1j.server.server.model.map.L1Map;
@@ -33,7 +33,7 @@ public final class MapCleaner implements Runnable {
         // Both registries traverse by object ID. Snapshot only the selected
         // room's items before deleting from its visible registry.
         ArrayList<L1ItemInstance> items = null;
-        for (L1Object object : world.getMapObjects(map.getId())) {
+        for (CWorldObject object : world.getMapObjects(map.getId())) {
             if (object instanceof L1ItemInstance item && item.getMap() == map) {
                 if (items == null) items = new ArrayList<>();
                 items.add(item);
@@ -56,7 +56,7 @@ public final class MapCleaner implements Runnable {
     }
 
     @Override public void run() {
-        for (L1Object object : CWorld.getInstance().snapshotZoneOccupants(map)) {
+        for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(map)) {
             // A copied map ID can already belong to a different room.
             if (object == null || object.getMap() != map || (filter != null && filter.isFilter(object))) continue;
             if (object.instanceOf(L1Type.L1TYPE_NPC)) {

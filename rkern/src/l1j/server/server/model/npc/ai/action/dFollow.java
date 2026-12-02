@@ -32,8 +32,7 @@ public final class dFollow {
         // Preserve L1's 2-tile follow distance. A completed follow must
         // retire the cached goal so old positions cannot survive a teleport,
         // map switch, target replacement, or combat-to-follow transition.
-        if (follower.getLocation()
-                .getTileLineDistance(master.getLocation())
+        if (follower.getTileLineDistance(master)
                 <= CMoveAction.FOLLOW_RADIUS) {
             clear(follower);
             return false;

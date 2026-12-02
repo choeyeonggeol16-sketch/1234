@@ -18,7 +18,7 @@
  */
 package l1j.server.server.model.world.trap;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 public class L1TeleportTrap extends CTrap {
@@ -33,7 +33,7 @@ public class L1TeleportTrap extends CTrap {
 	}
 
 	@Override
-	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, CWorldObject trapObj) {
 		sendEffect(trapObj);
 
 		trodFrom.TeleportToLocation(x, y, mapId, 5, 169, true, false);

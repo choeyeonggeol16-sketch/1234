@@ -18,7 +18,7 @@
  */
 package l1j.server.server.model.world.trap;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -53,12 +53,11 @@ public abstract class CTrap {
 		return _gfxId;
 	}
 
-	protected void sendEffect(L1Object trapObj) {
+	protected void sendEffect(CWorldObject trapObj) {
 		if (getGfxId() == 0) {
 			return;
 		}
-		long effect = SC_EffectLocation.pack(trapObj.getLocation(),
-				getGfxId());
+		long effect = SC_EffectLocation.pack(trapObj.getX(), trapObj.getY(), getGfxId());
 
 		l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(
 				CWorld.getInstance().getRecognizePlayer(trapObj),
@@ -66,9 +65,9 @@ public abstract class CTrap {
 						(int) (effect >> 16) & 0xffff, (int) effect & 0xffff));
 	}
 
-	public abstract void Activate(L1PcInstance trodFrom, L1Object trapObj);
+	public abstract void Activate(L1PcInstance trodFrom, CWorldObject trapObj);
 
-	public void OnDetected(L1PcInstance caster, L1Object trapObj) {
+	public void OnDetected(L1PcInstance caster, CWorldObject trapObj) {
 		if (_isDetectionable) {
 			sendEffect(trapObj);
 		}

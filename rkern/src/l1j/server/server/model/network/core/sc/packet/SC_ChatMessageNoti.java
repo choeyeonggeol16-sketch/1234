@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -59,7 +59,7 @@ public static final int CHAT_NORMAL 			= 0x00;
     }
 
     public static boolean send(L1PcInstance receiver, int type, String msg, SimpleRgb rgb,
-                               String sender, L1Object obj, int rank) {
+                               String sender, CWorldObject obj, int rank) {
         final byte[] rgbBytes = rgb == null ? null : rgb.get_bytes();
         final boolean hasObj = obj != null;
         return sendPrepared(receiver, type, msg, rgbBytes, sender, 1, hasObj,

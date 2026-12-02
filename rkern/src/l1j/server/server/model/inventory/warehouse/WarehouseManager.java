@@ -241,12 +241,39 @@ public class WarehouseManager {
         return (SpecialWarehouse) speciallist.bindWarehouse(name, lease);
     }
 
+    public CPackageWareHouse GetPackageWareHouse(L1PcInstance pc, CUserSocket session,
+            int objectId, int generation) {
+        if (pc == null || session == null) return null;
+        final long lease = pc.getWarehouseCacheLease();
+        final int stamp = pc.getSessionStamp();
+        synchronized (session) {
+            if (lease <= 0L || !currentSession(pc, session, stamp, lease)
+                    || !session.IsPendingWarehouseView(pc, objectId, 10, generation)) return null;
+            final String account = pc.getAccountName();
+            if (account == null || !account.equals(session.getAccountName())) return null;
+            for (;;) {
+                final CPackageWareHouse warehouse = (CPackageWareHouse) packages.findWarehouse(account);
+                if (warehouse.bindSession(lease)) return warehouse;
+                if (!warehouse.isRetired()) return null;
+            }
+        }
+    }
+
+    public CPackageWareHouse findPackageWareHouse(L1PcInstance pc) {
+        if (pc == null) return null;
+        final long lease = pc.getWarehouseCacheLease();
+        if (lease <= 0L) return null;
+        final Warehouse warehouse = packages.findExistingWarehouse(pc.getAccountName());
+        return warehouse != null && warehouse.cacheSessionLease == lease ? (CPackageWareHouse) warehouse : null;
+    }
+
     public void releaseSessionWarehouses(String account, String character, long lease) {
         if (lease <= 0L) return;
         release(plist, account, lease);
         release(elist, account, lease);
         release(supplist, account, lease);
         release(speciallist, character, lease);
+        release(packages, account, lease);
     }
 
     private static void release(WarehouseList list, String name, long lease) {
@@ -265,6 +292,11 @@ public class WarehouseManager {
 	private final ClanWarehouseList clist = new ClanWarehouseList();
 	private final SupplementaryServiceList supplist = new SupplementaryServiceList();
 	private final SpecialWarehouseList speciallist = new SpecialWarehouseList();
+	private final WarehouseList packages = new WarehouseList() {
+		@Override protected Warehouse createWarehouse(String account) {
+			return new CPackageWareHouse(account);
+		}
+	};
 	
 	public static WarehouseManager getInstance() {
 		return INSTANCE;

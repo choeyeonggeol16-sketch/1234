@@ -235,7 +235,7 @@ public class RaidNpcSpawn {
 			
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap((short)mapId);
-			npc.getLocation().forward(0);
+			npc.forwardPosition(0);
 			npc.setX(x);
 			npc.setY(y);
 			npc.setHomeX(x);
@@ -260,7 +260,7 @@ public class RaidNpcSpawn {
 			
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap((short)mapId);
-			npc.getLocation().forward(0);
+			npc.forwardPosition(0);
 			npc.setX(x);
 			npc.setY(y);
 			npc.setHomeX(x);
@@ -285,7 +285,7 @@ public class RaidNpcSpawn {
 					
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap((short)mapId);
-			npc.getLocation().forward(0);
+			npc.forwardPosition(0);
 			npc.setX(x);
 			npc.setY(y);
 			npc.setHomeX(x);
@@ -310,7 +310,7 @@ public class RaidNpcSpawn {
 			
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap((short)mapId);
-			npc.getLocation().forward(0);
+			npc.forwardPosition(0);
 			npc.setX(x);
 			npc.setY(y);
 			npc.setHomeX(x);
@@ -338,7 +338,7 @@ public class RaidNpcSpawn {
 			
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap((short)mapId);
-			npc.getLocation().forward(0);
+			npc.forwardPosition(0);
 			npc.setX(x);
 			npc.setY(y);
 			npc.setHomeX(x);
@@ -372,7 +372,7 @@ public class RaidNpcSpawn {
 				npc = new L1NpcInstance(npcTemp);
 				npc.setId(IdFactory.getInstance().nextId());
 				npc.setMap((short)mapId);
-				npc.getLocation().forward(0);
+				npc.forwardPosition(0);
 				npc.setX(x);
 				npc.setY(y);
 				npc.setHomeX(x);

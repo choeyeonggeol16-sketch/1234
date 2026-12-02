@@ -168,8 +168,8 @@ public final class CTrade {
                 && source.get_bless_level2()==offer.get_bless_level2()
                 && source.get_item_level()==offer.get_item_level()
                 && source.getKeyId()==offer.getKeyId()
-                && Objects.equals(source.getLastUsed(),offer.getLastUsed())
-                && Objects.equals(source.getEndTime(),offer.getEndTime())
+                && Objects.equals(source.GetLastUsedValue(),offer.GetLastUsedValue())
+                && Objects.equals(source.GetEndTimeValue(),offer.GetEndTimeValue())
                 && Objects.equals(source.getHotel_Town(),offer.getHotel_Town());
     }
 

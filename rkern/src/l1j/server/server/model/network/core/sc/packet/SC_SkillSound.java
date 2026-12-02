@@ -104,17 +104,6 @@ public final class SC_SkillSound {
         broadcastFast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastM(l1j.server.server.model.L1Character c, int objectId, int gfxId) {
-        if (c == null) return;
-        CSharedBroadcast.sendFormattedBestEffort(
-                c, CSharedBroadcast.FORMAT_SKILL_SOUND,
-                Opcodes.S_EFFECT, objectId, gfxId, 0, 0, false, -1, pc -> pc.getLinMeff() != 2);
-    }
-
-    public static void broadcastMPacked(l1j.server.server.model.L1Character c, long p) {
-        broadcastM(c, (int) (p >> 32), (int) p & 0xffff);
-    }
-
     public static void broadcastWide(l1j.server.server.model.L1Character c, int objectId, int gfxId) {
         if (c == null) return;
         CSharedBroadcast.sendFormattedBestEffort(

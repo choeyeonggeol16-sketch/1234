@@ -237,7 +237,7 @@ public final class L1SkillProcHelper {
 			final int baseCri = pc.getBaseMeleeCriByLevelClass(); 
 			final int statCri = CPCParamDB.근거리치명타(pc.GetTotalStatStr());
 			final int miscCri = pc.get_melee_critical_rate();
-			chance = baseCri + statCri + miscCri;
+			chance = baseCri + statCri + miscCri + finalBurnCriticalRate(pc);
 
             if (weaponType == 58) {
                 final int basisPoints = criticalChanceBasisPoints(chance, weaponDoubleDmgChance);
@@ -252,20 +252,13 @@ public final class L1SkillProcHelper {
 		return rnd100() <= chance;
 	}
 
-	/**
-	 * 파이널번 치명타 처리
-	 */
-	public static int finalBurnCriticalRate(boolean hasFinalBurnPassive, int hpPercent, int level) {
-		if (!hasFinalBurnPassive || hpPercent > 70) return 0;
-
-		int rate = 5;
-		if (level == 50) {
-			rate = 6;
-		} else if (level > 50) {
-			rate += ((level - 50) / 2);
-		}
-		if (rate > 10) rate = 10;
-		return rate;
+	private static int finalBurnCriticalRate(L1PcInstance pc) {
+		if (!pc.isDarkelf() || !pc.isPassive(PassiveID.FINAL_BURN.toInt())) return 0;
+		final int maxHp = pc.getMaxHp();
+		final int hp = pc.getCurrentHp();
+		if (maxHp <= 0 || hp <= 0 || (long) hp * 10 > (long) maxHp * 7) return 0;
+		final int level = pc.getLevel();
+		return level < 80 ? 5 : 6 + (level - 80) / 2;
 	}
 
 	private static int rnd100() {

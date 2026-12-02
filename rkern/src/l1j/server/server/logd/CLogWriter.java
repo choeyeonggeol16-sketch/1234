@@ -203,7 +203,7 @@ final class CLogWriter {
                 if (event == null) return;
                 CLogRecord.Line line;
                 try {
-                    line = event.format(zone);
+                    line = CLogFormatter.WriteLog(event, zone);
                 } catch (RuntimeException failure) {
                     captureFailed(failure);
                     continue;

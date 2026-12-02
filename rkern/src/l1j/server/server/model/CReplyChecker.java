@@ -348,7 +348,7 @@ public final class CReplyChecker {
         if (p.kind == DUEL) {
             return requester.getFightId() == 0 && replier.getFightId() == 0
                     && !replier.isParalyzed() && requester.getMapId() == replier.getMapId()
-                    && requester.getLocation().getTileLineDistance(replier.getLocation()) <= 1;
+                    && requester.getTileLineDistance(replier) <= 1;
         }
         if (!requester.is_world() || !replier.is_world() || requester.getAutoHunt()) return false;
         if (p.kind == CHAT_PARTY) {

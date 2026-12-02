@@ -1,10 +1,10 @@
 package l1j.server.server.model.character.effect.poison;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.datatables.MonsterParalyzeDelay;
 import l1j.server.server.datatables.MonsterParalyzeDelay.MonsterParalyze;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.ControlSkillEffects;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
@@ -88,10 +88,10 @@ public final class ParalysisPoison extends PoisonEffect {
         if (target instanceof L1PcInstance pc) {
             sendEndNotice(pc);
             if (!pc.isDead() && !pc.isParalyzed()
-                    && !ControlSkillEffects.hasSkillFreeze(pc, -1))
+                    && !CCreatureSkillMod.HasSkillFreeze(pc, -1))
                 SC_Paralysis.send(pc, SC_Paralysis.TYPE_FREEZE, false);
         }
-        if (!target.isParalyzed() && !ControlSkillEffects.hasSkillFreeze(target, -1))
+        if (!target.isParalyzed() && !CCreatureSkillMod.HasSkillFreeze(target, -1))
             target.setPoisonEffect(0);
     }
 

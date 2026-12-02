@@ -15,12 +15,12 @@ final class ShopStock {
         reserved = new int[offers.size()];
     }
 
-    Reservation reserve(List<L1ShopBuyOrder> orders) {
+    Reservation reserve(List<ItemAmountData> orders) {
         int[] rows = new int[orders.size()];
         for (int i = 0; i < rows.length; i++) rows[i] = orders.get(i).getOrderNumber();
         Arrays.sort(rows);
         int[] quantities = new int[rows.length];
-        for (L1ShopBuyOrder order : orders) {
+        for (ItemAmountData order : orders) {
             int row = order.getOrderNumber();
             if (row < 0 || row >= offers.size() || offers.get(row) != order.getItem()) return null;
             int index = Arrays.binarySearch(rows, row);

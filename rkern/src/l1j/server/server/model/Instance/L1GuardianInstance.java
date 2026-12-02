@@ -10,7 +10,7 @@ import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.npc.dialog.L1NpcTalkData;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -152,7 +152,7 @@ public class L1GuardianInstance extends L1NpcInstance {
 		int objid = getId();
 		L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(
 				getNpcTemplate().get_npcId());
-		L1Object object = CWorld.getInstance().findObject(getId());
+		CWorldObject object = CWorld.getInstance().findObject(getId());
 		if (object == null)
 			return;
 		L1NpcInstance target = (L1NpcInstance) object;
@@ -297,13 +297,13 @@ public class L1GuardianInstance extends L1NpcInstance {
 		try {
 			// Guardian still uses the legacy untagged hate input; do not reinterpret it as HP damage.
 			DropItemOnDying(CContributeData.Distribute(this, dropHate, false),
-					player, null, null, getLocation());
+					player, null, null, CopyPosition());
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 
 		// 펫/소환수로 죽인 경우에도 해당 플레이어에게 카르마를 지급한다.
-		player.addKarma((int) (getKarma() * Config.RATE_KARMA));
+		player.ChangeKarmaByDelta((int) (getKarma() * Config.RATE_KARMA));
 		SC_Karma.send(player);
 	}
 

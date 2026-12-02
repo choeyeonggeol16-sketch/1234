@@ -4,7 +4,7 @@ import l1j.server.server.datatables.CObjectDB;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -100,7 +100,7 @@ public class DropItemBuilder {
 		return build(x, y, L1WorldMap.getInstance().getMap(mapId), range);
 	}
 	
-	public L1ItemInstance build(L1Object obj, int range){
+	public L1ItemInstance build(CWorldObject obj, int range){
 		return build(obj.getX(), obj.getY(), obj.getMapId(), range);
 	}
 	

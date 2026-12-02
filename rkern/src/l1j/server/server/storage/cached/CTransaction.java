@@ -12,6 +12,7 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.cached.CItem;
 import l1j.server.server.storage.cached.CItem.ItemSnapshot;
@@ -179,14 +180,14 @@ public final class CTransaction {
             requirePreimageInt(v.id, "bless_level2", r.getInt(15), v.blessLevel2);
             requirePreimageInt(v.id, "item_level", r.getInt(16), v.itemLevel);
             requirePreimageObject(v.id, "Hotel_Town", r.getString(19), v.hotelTown);
-            verifyItemTimestamps(ps, r, v.id, 17, v.lastUsed, 18, v.endTime);
+            verifyItemTimeValues(ps, r, v.id, 17, v.lastUsed, 18, v.endTime);
         }
     }
 
     /** Final check on a selected row. Releases its result set before a native conversion.
      * A zero endIndex means that the table does not store an end time. */
-    public static void verifyItemTimestamps(PreparedStatement select, ResultSet rows, int id,
-            int lastIndex, Timestamp lastUsed, int endIndex, Timestamp endTime) throws SQLException {
+    public static void verifyItemTimeValues(PreparedStatement select, ResultSet rows, int id,
+            int lastIndex, ItemTime lastUsed, int endIndex, ItemTime endTime) throws SQLException {
         Timestamp storedLast = rows.getTimestamp(lastIndex);
         Timestamp storedEnd = endIndex == 0 ? null : rows.getTimestamp(endIndex);
         int lastScale = timestampScale(rows, lastIndex, id, "last_used", storedLast, lastUsed);
@@ -198,8 +199,8 @@ public final class CTransaction {
         String sql = "SELECT CAST(? AS DATETIME(" + Math.max(0, lastScale)
                 + ")), CAST(? AS DATETIME(" + Math.max(0, endScale) + "))";
         try (PreparedStatement cast = select.getConnection().prepareStatement(sql)) {
-            cast.setTimestamp(1, lastScale < 0 ? null : lastUsed);
-            cast.setTimestamp(2, endScale < 0 ? null : endTime);
+            cast.setTimestamp(1, lastScale < 0 ? null : ItemTime.toTimestamp(lastUsed));
+            cast.setTimestamp(2, endScale < 0 ? null : ItemTime.toTimestamp(endTime));
             try (ResultSet normalized = cast.executeQuery()) {
                 if (!normalized.next()) throw new SQLException("Timestamp conversion failed for item " + id);
                 if (lastScale >= 0) requirePreimageObject(id, "last_used", storedLast, normalized.getTimestamp(1));
@@ -209,16 +210,16 @@ public final class CTransaction {
     }
 
     private static int timestampScale(ResultSet rows, int index, int id, String field,
-            Timestamp stored, Timestamp expected) throws SQLException {
-        if (java.util.Objects.equals(stored, expected)) return -1;
-        if (stored != null && expected != null && expected.getNanos() != 0) {
+            Timestamp stored, ItemTime expected) throws SQLException {
+        if (expected == null ? stored == null : expected.matches(stored)) return -1;
+        if (stored != null && expected != null && expected.nanoOfSecond() != 0) {
             ResultSetMetaData meta = rows.getMetaData();
             String type = meta.getColumnTypeName(index);
             int precision = meta.getScale(index);
             if (("DATETIME".equalsIgnoreCase(type) || "TIMESTAMP".equalsIgnoreCase(type))
                     && precision >= 0 && precision <= 6) return precision;
         }
-        throw preimageFailure(id, field, stored, expected);
+        throw preimageFailure(id, field, stored, ItemTime.toTimestamp(expected));
     }
 
     private static SQLException preimageFailure(int id, String field, Object persisted, Object expected) {

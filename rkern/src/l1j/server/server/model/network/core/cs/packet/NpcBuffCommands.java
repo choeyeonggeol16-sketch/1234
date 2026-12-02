@@ -4,7 +4,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_UNDERWATER_BREATH;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -20,7 +20,7 @@ final class NpcBuffCommands {
     private static final int[] CLAN_BUFF_SKILLS = { 14, 26, 42, 54, 48, 79, 160, 206, 211, 216, 158, 168 };
     private static final int[] BASIC_BUFF_SKILLS = { 26, 42, 48, 158 };
 
-	static String birthday(L1PcInstance pc, String s, String htmlid, L1Object obj) {
+	static String birthday(L1PcInstance pc, String s, String htmlid, CWorldObject obj) {
 				L1NpcInstance npc = (L1NpcInstance) obj;
 				if (pc.isInvisble()) {
 					SC_NpcChatPacket.sendNpc(pc, npc, "투명 상태에서 받을 수 없습니다.", 0);

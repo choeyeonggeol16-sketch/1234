@@ -3,7 +3,7 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
@@ -87,14 +87,25 @@ public final class CS_Restart {
         boolean moved = false;
         boolean clientMapReady = false;
         try {
-            final int[] raidExit = RaidSpace.getInstance().getBackLocation(oldMap);
-            final int[] loc = raidExit == null ? Getback.GetBack_Restart(pc)
-                    : Getback.GetBack_Restart(pc, raidExit[2], raidExit[0], raidExit[1]);
-
-            if (!CCharacterTeleport.relocateForRestart(pc, loc[0], loc[1], loc[2])) return false;
+            CSetting settings;
+            try {
+                settings = CSetting.getRestartSettings();
+            } catch (RuntimeException firstLoadFailure) {
+                // A failed initial table lookup used the default death destination.
+                settings = null;
+            }
+            final long point;
+            if (settings == null) {
+                settings = CSetting.getInstance();
+                point = settings.GetRestartPoint(null);
+            } else {
+                point = RaidSpace.getInstance().getRestartPoint(settings, pc, oldMap);
+            }
+            if (!CCharacterTeleport.relocateForRestart(pc, settings.GetRestartX(point),
+                    settings.GetRestartY(point), settings.GetRestartMap(point))) return false;
             moved = true;
             pc.CancelTeleport();
-            if (pc.isGhost()) pc.endGhost();
+            if (pc.IsObserving()) pc.ObserverEnd();
             pc.setCurrentSprite(pc.getClassId());
             final boolean restoreGroundSight = pc.suspendGroundSight();
             pc.removeAllKnownObjects();

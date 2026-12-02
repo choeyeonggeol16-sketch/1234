@@ -1,11 +1,5 @@
 package l1j.server.server;
-import static l1j.server.server.model.character.skill.L1SkillId.BONE_BREAK;
 import static l1j.server.server.model.character.skill.L1SkillId.CURSE_PARALYZE;
-import static l1j.server.server.model.character.skill.L1SkillId.DESPERADO;
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.FOG_OF_SLEEPING;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -21,7 +15,7 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1NeigeSaveChar;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
@@ -77,10 +71,8 @@ public class UserCommands {
                 case "나이" -> setAge(pc, param);
                 case "혈파티", "혈맹파티" -> inviteClanParty(pc, true);
                 case "party" -> inviteClanParty(pc, false);
-                case "멘트" -> setDropMessage(pc, param, false, true);
-                case "ment" -> setDropMessage(pc, param, false, false);
-                case "파티멘트" -> setDropMessage(pc, param, true, true);
-                case "bpment" -> setDropMessage(pc, param, true, false);
+                case "파티멘트" -> setPartyDropMessage(pc, param, true);
+                case "bpment" -> setPartyDropMessage(pc, param, false);
                 case "라이트" -> setLight(pc, param, true);
                 case "light" -> setLight(pc, param, false);
                 case "시세" -> l1j.server.server.appcenter.AppCenterService.registerMarketSearch(pc, param);
@@ -181,34 +173,21 @@ public class UserCommands {
         pc.setQuizTime(now);
     }
 
-    private static void setDropMessage(L1PcInstance pc, String param, boolean party, boolean korean) {
+    private static void setPartyDropMessage(L1PcInstance pc, String param, boolean korean) {
         final boolean enabled;
         if (param.equalsIgnoreCase(korean ? "켬" : "on")) {
             enabled = true;
         } else if (param.equalsIgnoreCase(korean ? "끔" : "off")) {
             enabled = false;
         } else {
-            pc.sendPackets(party
-                    ? (korean ? ".파티멘트 [켬/끔] 입력 하시면 됩니다." : "Usage: .bpment [on/off]")
-                    : (korean ? ".멘트 [켬/끔] 입력 하시면 됩니다." : ".ment on/off"));
+            pc.sendPackets(korean ? ".파티멘트 [켬/끔] 입력 하시면 됩니다." : "Usage: .bpment [on/off]");
             return;
         }
 
-        if (party) {
-            pc.RootMent1 = enabled;
-            pc.sendPackets(korean
-                    ? (enabled ? "\\f:파티드랍멘트가 ON 되었습니다." : "\\f:파티드랍멘트가 OFF 되었습니다.")
-                    : (enabled ? "\\f:Party drop announcements are now ON." : "\\f:Party drop announcements are now OFF."));
-        } else {
-            pc.RootMent = enabled;
-            if (korean) {
-                pc.sendPackets(enabled ? "\\f:드랍멘트가 ON 되었습니다." : "\\f:드랍멘트가 OFF 되었습니다.");
-                pc.sendPackets(enabled ? "\\f:기능: 오토루팅템 멘트가 활성화 되었습니다."
-                        : "\\f:기능: 오토루팅템 멘트가 비활성화 되었습니다.");
-            } else {
-                pc.sendPackets(enabled ? "\\f:dropment on" : "\\f:dropment off");
-            }
-        }
+        pc.RootMent1 = enabled;
+        pc.sendPackets(korean
+                ? (enabled ? "\\f:파티드랍멘트가 ON 되었습니다." : "\\f:파티드랍멘트가 OFF 되었습니다.")
+                : (enabled ? "\\f:Party drop announcements are now ON." : "\\f:Party drop announcements are now OFF."));
     }
 
 /** Consume only the light commands; other chat and commands retain their existing paths. */
@@ -257,16 +236,13 @@ public class UserCommands {
 		}
 		try {
 			if (pc.getMapId() == 781) {
-				if (pc.getLocation().getX() <= 32998 && pc.getLocation().getX() >= 32988
-						&& pc.getLocation().getY() <= 32758 && pc.getLocation().getY() >= 32736) {
+				if (pc.getX() <= 32998 && pc.getX() >= 32988
+						&& pc.getY() <= 32758 && pc.getY() >= 32736) {
 					pc.sendPackets("사용할 수 없는 장소입니다.");
 					return;
 				}
 			}
-			if (pc.hasSkillEffect(SHOCK_STUN) || pc.hasSkillEffect(DESPERADO) || pc.hasSkillEffect(L1SkillId.EMPIRE)
-					|| pc.hasSkillEffect(EARTH_BIND) || pc.hasSkillEffect(CURSE_PARALYZE)
-					|| pc.hasSkillEffect(ICE_LANCE) || pc.hasSkillEffect(FOG_OF_SLEEPING)
-					|| pc.hasSkillEffect(BONE_BREAK)) {
+			if (CCreatureSkillMod.HasInnTeleportRestriction(pc) || pc.hasSkillEffect(CURSE_PARALYZE)) {
 				pc.sendPackets("현재 사용이 불가능한 상태 입니다.");
 				return;
 			}
@@ -277,7 +253,7 @@ public class UserCommands {
 			 * if (CharPosUtil.getZoneType(pc) == 0 && castle_id != 0) { // 공성장 주변에서 불가능
 			 * pc.sendPackets("사용할 수 없는 장소입니다."); return; }
 			 */
-			if (pc.isPinkName() || pc.isDead() || pc.isParalyzed() || pc.isSleeped() || pc.getMapId() == 800
+			if (pc.IsGuilty() || pc.isDead() || CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.getMapId() == 800
 					|| pc.getMapId() == 12150 || pc.getMapId() == 12154 || pc.getMapId() == 5302
 					|| pc.getMapId() == 5153 || pc.getMapId() == 5490) {
 				pc.sendPackets("사용할 수 없는 상태입니다.");
@@ -285,7 +261,6 @@ public class UserCommands {
 			}
 			SC_PacketBox.send(pc, SC_PacketBox.공격가능거리, pc, pc.getWeapon());
 			pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, false);
-			pc.update_lastLocalTellTime();
 			pc.setQuizTime2(curtime);
 		} catch (Exception exception35) {
 		}
@@ -329,7 +304,6 @@ public class UserCommands {
                         || member.isInParty() || member.getAutoHunt()) continue;
                 final CUserSocket connection = member.getNetConnection();
                 if (connection == null || !connection.isConnected()) continue;
-                member.setPartyID(inviterId);
                 CSharedBroadcast.sendRecipient(ynShared, member);
                 CSharedBroadcast.sendRecipient(shared, member);
                 CSharedBroadcast.sendRecipient(noticeShared, member);

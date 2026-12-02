@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -249,7 +249,7 @@ public final class SC_UseArrowSkill {
 	}
 	
 	public static void sendToReceivers(
-			ArrayList<L1Object> receivers,
+			ArrayList<CWorldObject> receivers,
 			int attackerId,
 			int ox,
 			int oy,

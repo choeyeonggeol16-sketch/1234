@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
-import java.sql.Timestamp;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.item.ItemTime;
 
 /** Legacy normal-return charge, last-used and item-delay tail. Early exits never call this. */
 final class ItemActionCompletion {
@@ -35,12 +35,12 @@ final class ItemActionCompletion {
                 && ((l1j.server.server.templates.L1EtcItem) input.getItem()).get_delayEffect() > 0) {
             L1ItemInstance live = pc.getInventory().GetByServerID(input.getId());
             if (live == input) {
-                final Timestamp oldLastUsed = live.getLastUsed();
-                live.setLastUsed(new Timestamp(System.currentTimeMillis()));
+                final ItemTime oldLastUsed = live.GetLastUsedValue();
+                live.SetLastUsedMillis(System.currentTimeMillis());
                 try {
                     pc.getInventory().saveItem(live, CUserInventory.COL_DELAY_EFFECT);
                 } catch (RuntimeException submissionFailure) {
-                    live.setLastUsed(oldLastUsed);
+                    live.SetLastUsedValue(oldLastUsed);
                     throw submissionFailure;
                 }
                 notifyItemState(pc, live, CUserInventory.COL_DELAY_EFFECT);
@@ -66,8 +66,8 @@ final class ItemActionCompletion {
                     item.setChargeCount(0);
                 } else {
                     item.setChargeCount(chargeCount - 1);
-                    final Timestamp oldLastUsed = item.getLastUsed();
-                    item.setLastUsed(new Timestamp(System.currentTimeMillis()));
+                    final ItemTime oldLastUsed = item.GetLastUsedValue();
+                    item.SetLastUsedMillis(System.currentTimeMillis());
                     try {
                         // Both fields changed. Persisting just the charge count
                         // silently lost the updated last-use timestamp.
@@ -75,18 +75,18 @@ final class ItemActionCompletion {
                                 CUserInventory.COL_CHARGE_COUNT | CUserInventory.COL_DELAY_EFFECT);
                     } catch (RuntimeException submissionFailure) {
                         item.setChargeCount(chargeCount);
-                        item.setLastUsed(oldLastUsed);
+                        item.SetLastUsedValue(oldLastUsed);
                         throw submissionFailure;
                     }
                     notifyItemState(pc, item, CUserInventory.COL_CHARGE_COUNT);
                 }
             } else {
-                final Timestamp oldLastUsed = item.getLastUsed();
-                item.setLastUsed(new Timestamp(System.currentTimeMillis()));
+                final ItemTime oldLastUsed = item.GetLastUsedValue();
+                item.SetLastUsedMillis(System.currentTimeMillis());
                 try {
                     pc.getInventory().saveItem(item, CUserInventory.COL_DELAY_EFFECT);
                 } catch (RuntimeException submissionFailure) {
-                    item.setLastUsed(oldLastUsed);
+                    item.SetLastUsedValue(oldLastUsed);
                     throw submissionFailure;
                 }
                 notifyItemState(pc, item, CUserInventory.COL_DELAY_EFFECT);

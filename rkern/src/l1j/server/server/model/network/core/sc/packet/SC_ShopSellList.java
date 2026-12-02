@@ -7,7 +7,7 @@ import java.util.List;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.shop.ShopTable;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1TaxCalculator;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -31,7 +31,7 @@ public final class SC_ShopSellList {
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final L1Object obj = CWorld.getInstance().findObject(objId);
+        final CWorldObject obj = CWorld.getInstance().findObject(objId);
         if (!(obj instanceof L1NpcInstance)) return false;
         final int npcId = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
         final CBuySell shop = ShopTable.getInstance().get(npcId);

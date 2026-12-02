@@ -5,7 +5,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.Config;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.world.residence.L1HouseLocation;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.CDollHandler;
@@ -470,12 +470,12 @@ public final class CRegenController {
 
     private static boolean isPlayerInLifeStream(L1PcInstance pc) {
         try {
-            for (L1Object object : pc.getKnownObjects()) {
+            for (CWorldObject object : pc.getKnownObjects()) {
                 if (!(object instanceof L1EffectInstance)) continue;
 
                 L1EffectInstance effect = (L1EffectInstance) object;
                 if (effect.getNpcId() == 81169
-                        && effect.getLocation().getTileLineDistance(pc.getLocation()) < 4) {
+                        && effect.getTileLineDistance(pc) < 4) {
 
                     return true;
                 }

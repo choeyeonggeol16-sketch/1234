@@ -179,7 +179,7 @@ final class CWorldGroundItems {
             final L1GroundInventory retired;
             synchronized (registry.lockForKey(key)) {
                 if (terrain.findMap(mapId) != expected) return null;
-                final L1Object current = registry.get(key);
+                final CWorldObject current = registry.get(key);
                 if (current == null) {
                     // Only the fresh, unpublished tile's monitor is acquired under this stripe.
                     final var created = new L1GroundInventory(key, x, y, expected);

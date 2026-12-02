@@ -2,6 +2,7 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.nio.charset.Charset;
 import java.util.Arrays;
+import java.util.Objects;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -313,6 +314,16 @@ public final class ProtoWriter implements AutoCloseable {
 		writeArray(b, 0, b.length);
 		return this;
 	}
+
+    /** Copy a valid span immediately, including a present field for an empty span. */
+    public ProtoWriter bytes(int field, byte[] source, int offset, int length) {
+        Objects.checkFromIndexSize(offset, length, source.length);
+        tag(field, 2);
+        if (length == 0) return rawByte(0);
+        varint32(length);
+        writeArray(source, offset, length);
+        return this;
+    }
 
 	public ProtoWriter rawString(int field, byte[] encoded) {
 		tag(field, 2);

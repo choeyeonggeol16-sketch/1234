@@ -39,13 +39,14 @@ public class CharBuffTable {
 			SIDE_OF_ME_BLESSING, RE_START_BLESSING, NEW_START_BLESSING, LIFE_BLESSING, 혈맹버프AC, 혈맹버프마방, 혈맹버프PVP추가, 혈맹버프PVP감소, 혈맹버프HP증가, 혈맹버프올내성, 혈맹버프올적중, 혈맹버프올스텟, 혈맹버프회복,
 			
 			/** 버프저장 패킷 차례 */
-			DECREASE_WEIGHT, DECAY_POTION, SILENCE, VENOM_RESIST, WEAKNESS, DISEASE, 일루션리치, 일루션골렘, 버닝, 이베이젼, 비욘드, 무인혈맹,
+			DECREASE_WEIGHT, DECAY_POTION, SILENCE, VENOM_RESIST, WEAKNESS, DISEASE,
+			IllUSION_LICH, IllUSION_DIAMONDGOLEM, BURNING_SPIRIT, DRESS_EVASION, 비욘드, 무인혈맹,
 			BERSERKERS, NATURES_TOUCH, WIND_SHACKLE, CYCLONE,
 			ERASE_MAGIC, ADDITIONAL_FIRE, ELEMENTAL_FIRE, QUAKE, BLOW_ATTACK,
 			STRIKER_GALE, SOUL_OF_FLAME, POLLUTE_WATER, 
 			CONCENTRATION, INSIGHT, PANIC, COUNTER_MIRROR,
-			MORTAL_BODY, HORROR_OF_DEATH, FEAR, 램페이지, 래스트, 맥시멈, 에볼루션, 아머데스티니, 버서크대기, 포스스턴, 레이징포스, 네메시스, 세인트, 가드피어, 가드피어호러, 솔리드캐리지, 프라이드, 리덕션베테랑, 에테리얼, 어드밴스,
-			PATIENCE, GUARD_BREAK, DRAGON_SKIN, 엠파이어오버로드, 샤이닝아머, 마제스티, 기간틱, 카배마스터, 게일샷, lv90, lv91, lv92, lv93, hp300, mp300, ac5, mr15, 경험치10, 모든속성저항20, 힘3, 덱3, 콘3,
+			MORTAL_BODY, HORROR_OF_DEATH, FEAR, 램페이지, 래스트, 맥시멈, 에볼루션, 아머데스티니, 버서크대기, 포스스턴, 레이징포스, 네메시스, 세인트, 가드피어, 가드피어호러, SOLID_CARRIAGE, PRIDE, 리덕션베테랑, 에테리얼, 어드밴스,
+			PATIENCE, GUARD_BREAK, DRAGON_SKIN, 엠파이어오버로드, SHINING_ARMOR, MAJESTY, GIGANTIC, 카배마스터, 게일샷, hp300, mp300, ac5, mr15, 경험치10, 모든속성저항20, 힘3, 덱3, 콘3,
 			위즈3, 인트3, pvp대미지7, pvp감소7, 근거리대미지5, 원거리대미지5, sp5, 마법적중5, 기술내성8, 정령내성8, 용언내성3, 공포내성3, 모든내성3, 정령적중5, 용언적중5, 공포적중5, 기술적중5, 모든적중3, 경험치보너스20, 대미지감소5, 킬1, 킬2, 킬3, 킬4, 킬5, 엘리멘탈대기,
 			/** 드래곤 버프 **/
 			ANTA_BUFF, FAFU_BUFF, RIND_BUFF, 할파스의신의, 할파스의신의PVP,

@@ -22,7 +22,7 @@ import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomatio
 final class TeleportRandomTravel {
     private TeleportRandomTravel() {}
     static void doRandomTeleport(L1PcInstance pc, int skillId, L1ItemInstance consumeItem) {
-        final L1Location loc = pc.getLocation().randomLocation(200, true);
+        final L1Location loc = pc.randomLocation(200, true);
         final int x = loc.getX();
         final int y = loc.getY();
         final short mapId = (short) loc.getMapId();

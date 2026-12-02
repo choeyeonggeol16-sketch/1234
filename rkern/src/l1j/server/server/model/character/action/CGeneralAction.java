@@ -3,12 +3,12 @@ package l1j.server.server.model.character.action;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.L1PinkName;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -59,7 +59,7 @@ public final class CGeneralAction extends CNewAction {
         if (item == null
                 || owner.is_non_action()
                 || owner.isDead()
-                || GameUtils.isNonAction(owner)
+                || !CCreatureSkillMod.CanUseItem(owner)
                 || owner.isGhost()
                 || owner.get_teleport()) {
             consumeWand(owner, item);
@@ -74,7 +74,7 @@ public final class CGeneralAction extends CNewAction {
             }
         }
 
-        final L1Object obj = CWorld.getInstance().findObject(tId);
+        final CWorldObject obj = CWorld.getInstance().findObject(tId);
 
         if (obj == null
                 || !obj.instanceOf(L1Type.L1TYPE_CHARACTER)
@@ -88,7 +88,7 @@ public final class CGeneralAction extends CNewAction {
         final L1Character target = (L1Character) obj;
 
         if (target.isDead()
-                || GameUtils.isUnbeatable(target)
+                || !CCreatureSkillMod.CanGetDamageHP(target)
                 || target.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
 
             consumeWand(owner, item);
@@ -127,7 +127,7 @@ public final class CGeneralAction extends CNewAction {
             dmg = Math.max(1, dmg);
 
             target.receiveDamage(owner, dmg);
-            L1PinkName.onAction(target, owner);
+            L1PcInstance.OnVioletAction(target, owner);
             return;
         }
 

@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.npc.dialog.L1NpcTalkData;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1AuctionBoardInstance;
 import l1j.server.server.model.Instance.L1BoardInstance;
@@ -34,7 +34,7 @@ public final class CS_Plate {
             return;
         }
 
-        final L1Object object =
+        final CWorldObject object =
                 CWorld
                         .getInstance()
                         .findObject(objectId);

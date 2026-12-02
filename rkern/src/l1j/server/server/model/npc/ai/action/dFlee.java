@@ -1,7 +1,7 @@
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
@@ -28,8 +28,7 @@ public final class dFlee {
         if (!validTarget(creature, target)) {
             return CCreatureController.RESULT_DONE;
         }
-        final int distance = creature.getLocation()
-                .getTileLineDistance(target.getLocation());
+        final int distance = creature.getTileLineDistance(target);
         if (reachedDistance(distance, DEFAULT_DISTANCE_TILES, false)) {
             return CCreatureController.RESULT_DONE;
         }
@@ -43,7 +42,7 @@ public final class dFlee {
         if (creature == null || targetObjectId <= 0) {
             return CCreatureController.RESULT_INVALID;
         }
-        final L1Object object = CWorld.getInstance().findObject(targetObjectId);
+        final CWorldObject object = CWorld.getInstance().findObject(targetObjectId);
         return dFleeEx(creature,
                 object instanceof L1Character ? (L1Character) object : null,
                 fleeDistanceTiles);
@@ -58,8 +57,7 @@ public final class dFlee {
                 || !validActor(creature) || !validTarget(creature, target)) {
             return CCreatureController.RESULT_INVALID;
         }
-        final int distance = creature.getLocation()
-                .getTileLineDistance(target.getLocation());
+        final int distance = creature.getTileLineDistance(target);
         if (reachedDistance(distance, fleeDistanceTiles, true)) {
             return CCreatureController.RESULT_DONE;
         }

@@ -10,7 +10,7 @@ import java.util.logging.Logger;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillInfo;
@@ -73,6 +73,9 @@ public final class CCreatureController {
     private static final int EXEC_CAST_BUFF = 17;
     private static final int EXEC_PRIVATE_STORE = 18;
     private static final int EXEC_BUILDER_PARAMETER = 19;
+    private static final int EXEC_GUILTY = 20;
+    private static final int EXEC_VIOLET_TIMER = 21;
+    private static final int EXEC_OBSERVER_TIMER = 22;
     private static final int EXEC_CANCELLED = 0;
 
     private static final VarHandle EXEC_TAIL;
@@ -152,6 +155,21 @@ public final class CCreatureController {
 
         @Override void apply(CCreatureController owner, L1PcInstance pc) {
             applyCastBuff(pc, skillId, duration, option, gfx, party);
+        }
+    }
+
+    private static final class GuiltyOverflow extends OverflowEvent {
+        final boolean refresh;
+        final boolean visible;
+
+        GuiltyOverflow(boolean refresh, boolean visible, int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.refresh = refresh;
+            this.visible = visible;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            pc.ChangeGuiltyFromController(session, refresh, visible);
         }
     }
 
@@ -324,7 +342,7 @@ public final class CCreatureController {
      * controller serializer as movement, skills, and action timers.
      * No extra worker, Runnable, or command queue is allocated.
      */
-    public boolean ReconcileSight(L1Object observed, boolean leaving) {
+    public boolean ReconcileSight(CWorldObject observed, boolean leaving) {
         if (observed == null) return false;
         final int epoch = actorEpoch;
         final L1PcInstance pc = actor;
@@ -333,6 +351,13 @@ public final class CCreatureController {
         return executeOrPublish(EXEC_SIGHT, 0, leaving ? 1 : 0,
                 0, 0, 0, 0L, 0L, 0, observed, null,
                 pc.getSessionStamp(), epoch);
+    }
+
+    /** The next ReconcileSight would run inline for this same serialized actor. */
+    public boolean IsExecutingActor(L1PcInstance pc) {
+        if (Thread.currentThread() != executionThread) return false;
+        final int epoch = actorEpoch;
+        return (epoch & 1) == 0 && actor == pc && actorEpoch == epoch;
     }
 
     /** Existing generic sight refresh; no item-specific controller ticket. */
@@ -346,6 +371,30 @@ public final class CCreatureController {
     public int ExecutableBacklog() {
         final long count = executionTail - executionHead;
         return (int) Math.max(0L, Math.min(EXECUTION_LIMIT, count));
+    }
+
+    public boolean AddExecutableGuilty(L1PcInstance pc, boolean refresh, boolean visible) {
+        final int epoch = actorEpoch;
+        final int session = pc.getSessionStamp();
+        if ((epoch & 1) != 0 || actor != pc || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_GUILTY, refresh ? 1 : 0, visible ? 1 : 0,
+                session, 0, 0, 0L, 0L, 0, null, null, session, epoch);
+    }
+
+    public boolean AddExecutableVioletBoy(L1PcInstance pc, int session, int shard, long phaseDeadlineMs) {
+        final int epoch = actorEpoch;
+        if ((epoch & 1) != 0 || actor != pc || actorEpoch != epoch || pc.getSessionStamp() != session)
+            return false;
+        return executeOrPublish(EXEC_VIOLET_TIMER, 0, session, shard, 0, 0,
+                phaseDeadlineMs, 0L, 0, null, null, session, epoch);
+    }
+
+    public boolean AddExecutableObserver(L1PcInstance pc, int session, int generation, long smartId) {
+        final int epoch = actorEpoch;
+        if ((epoch & 1) != 0 || actor != pc || actorEpoch != epoch || pc.getSessionStamp() != session)
+            return false;
+        return executeOrPublish(EXEC_OBSERVER_TIMER, 0, session, generation, 0, 0,
+                smartId, 0L, 0, null, null, session, epoch);
     }
 
     /**
@@ -392,6 +441,17 @@ public final class CCreatureController {
             if (tail - executionHead >= EXECUTION_LIMIT) {
                 if (kind == EXEC_SIGHT) {
                     return requestSightRefresh(expectedSession, expectedEpoch);
+                }
+                if (kind == EXEC_GUILTY) {
+                    // A combat producer may own another PC's controller.
+                    // Preserve every refresh without waiting for a full ring.
+                    final L1PcInstance current = actor;
+                    if (actorEpoch != expectedEpoch || current == null
+                            || current.getSessionStamp() != expectedSession) return false;
+                    executionOverflow.offer(new GuiltyOverflow(action != 0, a0 != 0,
+                            expectedSession, expectedEpoch, tail));
+                    signalAndDrain();
+                    return true;
                 }
                 if (kind == EXEC_DAMAGE || kind == EXEC_COUNTER_DAMAGE
                         || kind == EXEC_MAGIC_DAMAGE || kind == EXEC_UNARMED_DAMAGE || kind == EXEC_CAST_BUFF) {
@@ -659,7 +719,7 @@ public final class CCreatureController {
         }
         case EXEC_SIGHT: {
             final L1PcInstance pc = actor;
-            final L1Object observed = (L1Object) o0;
+            final CWorldObject observed = (CWorldObject) o0;
             if (pc != null && observed != null && pc != observed) {
                 try {
                     if (observed.getClusterMapId() < 0 || pc.getClusterMapId() < 0 || pc.isLogoutStarted())
@@ -671,6 +731,21 @@ public final class CCreatureController {
                             failure);
                 }
             }
+            break;
+        }
+        case EXEC_GUILTY: {
+            final L1PcInstance pc = actor;
+            if (pc != null) pc.ChangeGuiltyFromController(a1, action != 0, a0 != 0);
+            break;
+        }
+        case EXEC_VIOLET_TIMER: {
+            final L1PcInstance pc = actor;
+            if (pc != null) pc.ProcessVioletBoy(a0, a1, l0);
+            break;
+        }
+        case EXEC_OBSERVER_TIMER: {
+            final L1PcInstance pc = actor;
+            if (pc != null) pc.OnObserverDeadline(a0, a1, l0);
             break;
         }
         case EXEC_HEADING: {

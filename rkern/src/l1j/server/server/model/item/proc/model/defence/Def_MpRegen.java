@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.defence;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
@@ -11,7 +12,7 @@ import l1j.server.server.utils.GameUtils;
 public class Def_MpRegen extends ItemSkillModel{
 	@Override
 	public double get(L1Character attacker, L1Character defender, L1ItemInstance t_item, double dwd) {
-		if(GameUtils.isBlessed(defender) || GameUtils.isUnbeatable(defender) || !isPlay(defender, t_item))
+		if(GameUtils.isBlessed(defender) || !CCreatureSkillMod.CanGetDamageHP(defender) || !isPlay(defender, t_item))
 			return 0D;
 		
 		if(!(defender instanceof L1PcInstance))

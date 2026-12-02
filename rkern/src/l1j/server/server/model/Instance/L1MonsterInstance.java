@@ -1,5 +1,7 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+
 import l1j.server.server.model.HateInfoList;
 
 import l1j.server.server.model.world.door.CDoor;
@@ -23,7 +25,7 @@ import l1j.server.server.model.world.effect.L1EffectSpawn;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.L1Location;
 import l1j.server.server.model.npc.dialog.L1NpcTalkData;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
@@ -164,6 +166,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 		} else if (appearanceAdmitted && getHiddenStatus() == HIDDEN_STATUS_FLY) {
 			SC_DoActionGFX.send(perceivedFrom.getNetConnection(), getId(), ActionCodes.ACTION_Moveup);
 		}
+		if (appearanceAdmitted) PlaySupport2019.advertiseUnavailableMonster(perceivedFrom, this);
 		onNpcAI();
 		
 	    NpcEventFactory.onSeePlayer(this, perceivedFrom);
@@ -496,7 +499,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 					if (attacker instanceof L1PcInstance) {
 						L1PcInstance pc = (L1PcInstance) attacker;
 						if (pc != null && pc.getMapId() >= 807 && pc.getMapId() <= 813) {
-							L1Location newLocation = pc.getLocation().randomLocation(200, true);
+							L1Location newLocation = pc.randomLocation(200, true);
 							int x = newLocation.getX();
 							int y = newLocation.getY();
 							short mapid = (short) newLocation.getMapId();
@@ -509,7 +512,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 					if (attacker instanceof L1PcInstance) {
 						L1PcInstance pc = (L1PcInstance) attacker;
 						if (pc != null && pc.getMapId() >= 807 && pc.getMapId() <= 813) {
-							L1Location newLocation = pc.getLocation().randomLocation(200, true);
+							L1Location newLocation = pc.randomLocation(200, true);
 							int x = newLocation.getX();
 							int y = newLocation.getY();
 							short mapid = (short) newLocation.getMapId();
@@ -546,7 +549,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 		if (pc == null || getMapId() != pc.getMapId() || pc.get_teleport()) {
 			return;
 		}
-		if (getLocation().getTileLineDistance(pc.getLocation()) > 4) {
+		if (getTileLineDistance(pc) > 4) {
 			int loc_x = this.getX() + CommonUtil.random(-3, 3);
 			int loc_y = this.getY() + CommonUtil.random(-3, 3);
 
@@ -632,7 +635,7 @@ public class L1MonsterInstance extends L1NpcInstance {
         L1NpcInstance Pearl = null;
         L1PcInstance PearlBuff = null;
         Sahel.receiveDamage(Sahel, 1);
-        for (L1Object obj : CWorld.getInstance().getClusterGrid().queryNearby(Sahel, 5)) {
+        for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(Sahel, 5)) {
             if (obj instanceof L1MonsterInstance) {
                 L1MonsterInstance mon = (L1MonsterInstance) obj;
                 if (mon.getNpcTemplate().get_gfxid() == 7684 || mon.getNpcTemplate().get_gfxid() == 7805)
@@ -675,7 +678,7 @@ public class L1MonsterInstance extends L1NpcInstance {
         L1NpcInstance Pap = null;
         L1PcInstance PearlBuff = null;
         // ── 클러스터 기반: 반경 10 조회 ──
-        for (L1Object obj : CWorld.getInstance().getClusterGrid().queryNearby(Pearl, 10)) {
+        for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(Pearl, 10)) {
             if (obj instanceof L1MonsterInstance) {
                 L1MonsterInstance mon = (L1MonsterInstance) obj;
                 if (mon.getNpcTemplate().get_gfxid() == 7864 || mon.getNpcTemplate().get_gfxid() == 7869
@@ -780,7 +783,7 @@ public class L1MonsterInstance extends L1NpcInstance {
         boolean handedOff; // party settlement owns completion, including retries
 
         DeathSettlement(L1Character lastAttacker, int epoch) {
-            super(L1MonsterInstance.this.getLocation());
+            super(L1MonsterInstance.this);
             this.lastAttacker = lastAttacker;
             this.epoch = epoch;
             deadWorldIdentity = CWorld.getInstance().smartIdOf(L1MonsterInstance.this);
@@ -999,7 +1002,7 @@ public class L1MonsterInstance extends L1NpcInstance {
     private void handleExplosionDamage() {
         int npcId = getNpcId();
         if (npcId == 45263 || npcId == 7320176 || npcId == 7320180 || npcId == 7320182) {
-            for (L1Object obj : CWorld.getInstance().getClusterGrid().queryNearby(this, 2)) {
+            for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(this, 2)) {
                 if (obj instanceof L1PcInstance) {
                     L1PcInstance pc = (L1PcInstance) obj;
                     if (!pc.isDead() && !GameUtils.isCounterMagic(pc)) {
@@ -1105,12 +1108,12 @@ public class L1MonsterInstance extends L1NpcInstance {
 		int karma = getKarma();
 		if (karma != 0) {
 			int karmaSign = Integer.signum(karma);
-			int pcKarmaLevel = pc.getKarmaLevel();
+			int pcKarmaLevel = pc.GetKarmaLevel();
 			int pcKarmaLevelSign = Integer.signum(pcKarmaLevel);
 			if (pcKarmaLevelSign != 0 && karmaSign != pcKarmaLevelSign) {
 				karma *= 5;
 			}
-			pc.addKarma((int) (karma * Config.RATE_KARMA));
+			pc.ChangeKarmaByDelta((int) (karma * Config.RATE_KARMA));
 			SC_Karma.send(pc);
 		}
 	}

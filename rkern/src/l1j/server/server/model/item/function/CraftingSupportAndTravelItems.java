@@ -4,6 +4,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.L1TownLocation;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -18,7 +19,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 final class CraftingSupportAndTravelItems {
     private CraftingSupportAndTravelItems() {}
     static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
-        int[] loc = null;
         switch (itemId) {
 		case 820018:
 			SC_NPCTalkReturn.send(pc, pc.getId(), "pureelixir");// 액션창
@@ -26,8 +26,10 @@ final class CraftingSupportAndTravelItems {
 			/** 오만의탑 혼돈부적,변이된 부적 **/
 
 		case 30106: {// 숨겨진 계곡 마을 귀환 부적
-			loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_HIDDEN_VALLEY);
-			pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true,  pc.getAutoHunt());
+			final CSetting settings = CSetting.getInstance();
+			final long point = L1TownLocation.getTownRestartPoint(L1TownLocation.TOWNID_HIDDEN_VALLEY);
+			pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
+					settings.GetRestartMap(point), pc.getHeading(), 169, true, pc.getAutoHunt());
 		}
 		break;
 

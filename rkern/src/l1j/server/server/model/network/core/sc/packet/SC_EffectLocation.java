@@ -97,16 +97,6 @@ public final class SC_EffectLocation {
         broadcastFast(c, (int) (p >> 32) & 0xffff, (int) (p >> 16) & 0xffff, (int) p & 0xffff);
     }
 
-    public static void broadcastM(l1j.server.server.model.L1Character c, int x, int y, int gfxId) {
-        CSharedBroadcast.sendFormattedBestEffort(
-                c, CSharedBroadcast.FORMAT_EFFECT_LOCATION,
-                Opcodes.S_EFFECT_LOC, x, y, gfxId, 0, false, -1, pc -> pc.getLinMeff() != 2);
-    }
-
-    public static void broadcastMPacked(l1j.server.server.model.L1Character c, long p) {
-        broadcastM(c, (int) (p >> 32) & 0xffff, (int) (p >> 16) & 0xffff, (int) p & 0xffff);
-    }
-
     public static void broadcastWide(l1j.server.server.model.L1Character c, int x, int y, int gfxId) {
         CSharedBroadcast.sendFormattedBestEffort(
                 c, CSharedBroadcast.FORMAT_EFFECT_LOCATION,

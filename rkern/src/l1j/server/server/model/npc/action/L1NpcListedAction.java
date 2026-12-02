@@ -25,7 +25,7 @@ import java.util.logging.Logger;
 
 import org.w3c.dom.Element;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.npc.dialog.L1NpcHtml;
 
@@ -60,23 +60,23 @@ public class L1NpcListedAction extends L1NpcXmlAction {
 	}
 
     @Override
-    public L1NpcHtml execute(String name, L1PcInstance pc, L1Object obj, byte[] args) {
+    public L1NpcHtml execute(String name, L1PcInstance pc, CWorldObject obj, byte[] args) {
         throw new IllegalStateException("XML list requires continuation entry");
     }
 
     @Override
-    public L1NpcHtml executeWithAmount(String name, L1PcInstance pc, L1Object obj, int amount) {
+    public L1NpcHtml executeWithAmount(String name, L1PcInstance pc, CWorldObject obj, int amount) {
         throw new IllegalStateException("XML list requires continuation entry");
     }
 
     @Override
-    public L1NpcHtml executeDeferred(String name, L1PcInstance pc, L1Object obj,
+    public L1NpcHtml executeDeferred(String name, L1PcInstance pc, CWorldObject obj,
             byte[] args, Consumer<L1NpcHtml> completion) {
         return run(name, pc, obj, args, 0, 0, null, List.of(), completion);
     }
 
     @Override
-    public L1NpcHtml executeAmountDeferred(String name, L1PcInstance pc, L1Object obj,
+    public L1NpcHtml executeAmountDeferred(String name, L1PcInstance pc, CWorldObject obj,
             int amount, Consumer<L1NpcHtml> completion) {
         return run(name, pc, obj, null, amount, 0, null, List.of(), completion);
     }
@@ -112,14 +112,14 @@ public class L1NpcListedAction extends L1NpcXmlAction {
         return order;
     }
 
-    final L1NpcHtml resumeAfterCraftQuests(String name, L1PcInstance pc, L1Object obj,
+    final L1NpcHtml resumeAfterCraftQuests(String name, L1PcInstance pc, CWorldObject obj,
             byte[] args, List<L1NpcSetQuestAction> stagedQuests, Consumer<L1NpcHtml> completion) {
         return run(name, pc, obj, args, 0, 0, null, stagedQuests, completion);
     }
 
     /** Keep original order, acceptance checks and last non-null HTML. Only
      * suspend at a receipt; no new worker, queue or blocking wait. */
-    private L1NpcHtml run(String name, L1PcInstance pc, L1Object obj, byte[] args,
+    private L1NpcHtml run(String name, L1PcInstance pc, CWorldObject obj, byte[] args,
             int amount, int start, L1NpcHtml result, List<L1NpcSetQuestAction> stagedQuests,
             Consumer<L1NpcHtml> completion) {
         if (hasSplitCraftQuest) return rejectUnsafeQuestReward(pc);

@@ -287,7 +287,7 @@ final class WarehouseDepositTransaction {
                 throw new IllegalStateException("Warehouse transfer missing committed item ID");
 
             // Deposit replay keeps package and expiry from the prepared carry.
-            carryItem.CopyItemAttributesFrom(item, count, item.getChargeCount(), false, false, false);
+            carryItem.CopyItemAttributesFrom(item, count, item.getChargeCount(), false, false);
 
 			ownerInventory.removeItemCountCache(item.getItemId(), count);
 			item.setCount(item.getCount() - count);

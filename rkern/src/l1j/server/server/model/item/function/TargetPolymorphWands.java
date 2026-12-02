@@ -9,7 +9,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
@@ -42,7 +42,7 @@ final class TargetPolymorphWands {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
             }
-            L1Object target = CWorld.getInstance().findObject(spellTargetId);
+            CWorldObject target = CWorld.getInstance().findObject(spellTargetId);
             if (spellTargetId == pc.getId() || (target != null && target instanceof L1Character)) {
                 L1Character cha = spellTargetId == pc.getId() ? pc : (L1Character) target;
                 if (itemId == 40008 || itemId == 140008) {

@@ -28,6 +28,7 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.siege.War;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
 /**
  * Objectless direct serializer for S_WorldPutObject.
@@ -880,6 +881,7 @@ public final class SC_WorldPutObject {
         if(npc.getId()==0)return;
         CSharedBroadcast.sendWritten(npc,
                 bytes -> writeNativeNpc(bytes,npc),true,-1,null);
+        if (npc instanceof L1MonsterInstance monster) PlaySupport2019.broadcastMonsterHuntState(monster);
     }
 
     /** Test version: direct only, no S_WorldPutObject fallback. */

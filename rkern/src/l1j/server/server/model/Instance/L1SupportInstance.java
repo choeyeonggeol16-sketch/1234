@@ -29,7 +29,7 @@ public class L1SupportInstance extends L1NpcInstance {
 			deleteSupport();
 			return true;
 		} else if (_master != null && _master.getMapId() == getMapId()) {
-			if (getLocation().getTileLineDistance(_master.getLocation()) > 2) {
+			if (getTileLineDistance(_master) > 2) {
 				int dir = moveDirection(_master.getX(), _master.getY());
 				if (dir == -1) {
 					if (!isAiRunning()) {
@@ -95,12 +95,9 @@ public class L1SupportInstance extends L1NpcInstance {
 	}
 
 	public void deleteSupport() {
-//		((L1PcInstance) _master).setSupporting(false);
 //		if (isSupport()) {
 //			((L1PcInstance) _master).stopHelpBySupport();
 //		}
-//		_master.getSupportList().remove(getId());
-//		getMap().setPassable(getLocation(), true);
 //		deleteMe();
 	}
 
@@ -226,7 +223,7 @@ public class L1SupportInstance extends L1NpcInstance {
 	//				}
 	//				if (attacker instanceof L1PcInstance && ((L1PcInstance) attacker).isPinkName()) {
 	//					L1GuardInstance guard = null;
-	//					for (L1Object object : CWorld.getInstance().getVisibleObjects(attacker)) {
+	//					for (CWorldObject object : CWorld.getInstance().getVisibleObjects(attacker)) {
 	//						if (object instanceof L1GuardInstance) {
 	//							guard = (L1GuardInstance) object;
 	//							guard.setTarget(((L1PcInstance) attacker));
@@ -262,7 +259,6 @@ public class L1SupportInstance extends L1NpcInstance {
 	//			setStatus(ActionCodes.ACTION_Die);
 	//			setCurrentHp(0);
 	//
-	//			getMap().setPassable(getLocation(), true);
 	//			broadcastPacket(new S_DoActionGFX(getId(), ActionCodes.ACTION_Die));
 	//			L1PcInstance player = null;
 	//			if (lastAttacker instanceof L1PcInstance) {

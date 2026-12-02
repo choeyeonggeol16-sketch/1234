@@ -5,11 +5,11 @@ import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.GameUtils;
 
 /** Consumable active skill for item ID 70710. */
 final class HalphasSkillConsumable {
@@ -22,7 +22,7 @@ final class HalphasSkillConsumable {
                     SC_SystemMessage.send(pc, "\\fY할파스 대기시간 : " + n + "초 후에 사용가능합니다.");
                     return;
                 }
-                if (GameUtils.isNonAction(pc)) {
+                if (!CCreatureSkillMod.CanUseItem(pc)) {
                     return;
                 }
                 if (pc.getInventory().getTypeEquipped(1, 18) < 1) {

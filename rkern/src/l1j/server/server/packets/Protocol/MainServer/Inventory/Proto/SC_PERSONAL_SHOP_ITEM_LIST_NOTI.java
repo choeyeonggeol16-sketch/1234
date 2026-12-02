@@ -9,7 +9,7 @@ import l1j.server.server.datatables.NoTradable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.NpcReissuedItemPolicy;
@@ -353,7 +353,7 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
 
-        final L1Object obj = CWorld.getInstance().findObject(objectId);
+        final CWorldObject obj = CWorld.getInstance().findObject(objectId);
         if (!(obj instanceof L1NpcInstance)) {
             return;
         }

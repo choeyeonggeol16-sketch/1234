@@ -5,7 +5,7 @@ import l1j.server.Config;
 import l1j.server.server.datatables.NpcActionTable;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -56,7 +56,7 @@ final class HtmlCmdHandler {
                 return;
 
         //	System.out.println("Action : " + s);
-            L1Object obj = CWorld.getInstance().findObject(objid);
+            CWorldObject obj = CWorld.getInstance().findObject(objid);
             if (!dispatchTarget(pc, obj, objid, s)) return;
             if (obj instanceof L1NpcInstance npc) trackDialogue(client, npc, false);
             if (dispatchRegisteredAction(pc, obj, s, actionData)) return;
@@ -73,7 +73,7 @@ final class HtmlCmdHandler {
         }
     }
 
-    static void finish(L1PcInstance pc, L1Object obj, int objid, String htmlid,
+    static void finish(L1PcInstance pc, CWorldObject obj, int objid, String htmlid,
             int[] materials, int[] counts, int[] createitem, int[] createcount,
             String success_htmlid, String failure_htmlid, String[] htmldata) {
         if (htmlid != null && htmlid.equalsIgnoreCase("colos2")) {
@@ -114,7 +114,7 @@ final class HtmlCmdHandler {
     }
 
     /** Existing target policy and pre-dispatch side effects; false stops the packet. */
-    private static boolean dispatchTarget(L1PcInstance pc, L1Object obj, int objid, String s) {
+    private static boolean dispatchTarget(L1PcInstance pc, CWorldObject obj, int objid, String s) {
         if (obj != null) {
             if (obj instanceof L1NpcInstance) {
                 L1NpcInstance npc = (L1NpcInstance) obj;
@@ -163,7 +163,7 @@ final class HtmlCmdHandler {
     }
 
     /** Existing inn and XML handlers have the same precedence; true consumes the packet. */
-    private static boolean dispatchRegisteredAction(L1PcInstance pc, L1Object obj, String s, byte[] actionData) {
+    private static boolean dispatchRegisteredAction(L1PcInstance pc, CWorldObject obj, String s, byte[] actionData) {
         if(obj.instanceOf(L1Type.L1TYPE_NPC)){
             if(InnHelperLoader.getInstance().onAction((L1NpcInstance)obj, pc, s))
                 return true;

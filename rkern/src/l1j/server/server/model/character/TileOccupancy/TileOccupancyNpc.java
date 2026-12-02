@@ -5,7 +5,7 @@ import java.lang.invoke.VarHandle;
 import java.util.concurrent.locks.StampedLock;
 import org.agrona.collections.Long2LongHashMap;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -359,11 +359,16 @@ public final class TileOccupancyNpc {
                     || target.isDead() || target.isLogoutStarted() || world.findObject(target.getId()) != target
                     || world.findObject(npc.getId()) != npc) return false;
             final TileOccupancy players = TileOccupancy.getInstance();
-            if (players.getOccupier(mapId, x, y) != target.getId()) return false;
+            final int occupier = players.getOccupier(mapId, x, y);
             final int reserved = players.getReservedBy(mapId, x, y);
+            if (occupier == target.getId()) {
+                if (reserved != 0 && reserved != target.getId()) return false;
+            } else if (occupier != 0 || reserved != 0 || target.isGhost() || target.isGmInvis()
+                    || !target.isPlaySupportHuntingOnMap(mapId)) {
+                return false;
+            }
             final long key = ctx.getKey(x, y);
-            return (reserved == 0 || reserved == target.getId())
-                    && ownReservationClear(ctx, key, npc.getId()) && ctx.tryOccupy(key, npc.getId());
+            return ownReservationClear(ctx, key, npc.getId()) && ctx.tryOccupy(key, npc.getId());
         }
     }
 
@@ -506,7 +511,7 @@ public final class TileOccupancyNpc {
     public boolean isGhostOccupier(int occupierId) {
         if (occupierId == 0) return true;
 
-        L1Object obj = CWorld.getInstance().findObject(occupierId);
+        CWorldObject obj = CWorld.getInstance().findObject(occupierId);
         if (obj == null) return true;
 
         if (obj instanceof L1PcInstance pc) {

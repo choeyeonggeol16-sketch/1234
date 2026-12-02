@@ -2,7 +2,6 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
-import java.sql.Timestamp;
 import java.util.Calendar;
 
 import l1j.server.server.Opcodes;
@@ -259,9 +258,9 @@ public final class SC_DropItem {
 				|| itemId == 140008) && identified) {
 			specialSuffix = true;
 		} else if (itemId == InnHelper.INN_KEYID) {
-			specialSuffix = item.getEndTime() != null;
+			specialSuffix = item.HasEndTime();
 		} else if (itemId == 80500) {
-			specialSuffix = item.getEndTime() != null;
+			specialSuffix = item.HasEndTime();
 		} else {
 			specialSuffix =
 					item.getItem().getLightRange() != 0
@@ -340,10 +339,10 @@ public final class SC_DropItem {
 		}
 
 		if (itemId == InnHelper.INN_KEYID) {
-			final Timestamp endTime = item.getEndTime();
+			final var endTime = item.GetEndTimeValue();
 			if (endTime != null) {
 				final Calendar cal = DATE_CALENDAR.get();
-				cal.setTimeInMillis(endTime.getTime());
+				cal.setTimeInMillis(endTime.epochMillis());
 
 				sb.append(" [");
 				append2(sb, cal.get(Calendar.MONTH) + 1);
@@ -359,10 +358,10 @@ public final class SC_DropItem {
 		}
 
 		if (itemId == 80500) {
-			final Timestamp endTime = item.getEndTime();
+			final var endTime = item.GetEndTimeValue();
 			if (endTime != null) {
 				sb.append(" [")
-						.append(endTime.getTime())
+						.append(endTime.epochMillis())
 						.append(']');
 			}
 			return sb.toString();

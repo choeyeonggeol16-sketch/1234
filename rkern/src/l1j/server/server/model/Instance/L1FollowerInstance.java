@@ -5,7 +5,7 @@ import l1j.server.server.model.character.action.CAttackAction;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.CWorld;
@@ -44,7 +44,7 @@ public class L1FollowerInstance extends L1NpcInstance {
         }
 
         final int followerId = getNpcId();
-        for (L1Object object : CWorld.getInstance().getVisibleObjects(this)) {
+        for (CWorldObject object : CWorld.getInstance().getVisibleObjects(this)) {
             if (!(object instanceof L1NpcInstance recipient) || !validRecipient(recipient)) continue;
             switch (followerId) {
                 case 71093:
@@ -76,7 +76,7 @@ public class L1FollowerInstance extends L1NpcInstance {
             }
         }
 
-        if (getLocation().getTileLineDistance(owner.getLocation()) > 2)
+        if (getTileLineDistance(owner) > 2)
             setSleepTime(setDirectionMove(moveDirection(owner.getX(), owner.getY())));
 		return false;
 	}
@@ -253,7 +253,7 @@ public class L1FollowerInstance extends L1NpcInstance {
 
     private boolean ownerStillNear(L1PcInstance pc) {
         return !pc.isDead() && getMapId() == pc.getMapId() && getMap() == pc.getMap()
-                && getLocation().getTileLineDistance(pc.getLocation()) <= 10;
+                && getTileLineDistance(pc) <= 10;
     }
 
     /** Keep the original recipient IDs, but bind them to the correct escort.
@@ -274,14 +274,14 @@ public class L1FollowerInstance extends L1NpcInstance {
                 && !recipient.isDestroyed() && !recipient.isDead()
                 && recipient.getMapId() == getMapId() && recipient.getMap() == getMap()
                 && matchesHandoffNpc(getNpcId(), recipient.getNpcId())
-                && getLocation().isInScreen(recipient.getLocation());
+                && isInScreen(recipient);
     }
 
     /** Recheck the existing arrival coordinates on the receiving PC owner. */
     private boolean handoffPositionStillValid(L1PcInstance pc, int questId) {
         if (questId == 0) return true;
         if (getMapId() != pc.getMapId()
-                || getLocation().getTileLineDistance(pc.getLocation()) >= 3) return false;
+                || getTileLineDistance(pc) >= 3) return false;
         final int x = pc.getX(), y = pc.getY(), map = pc.getMapId();
         return switch (questId) {
             case CQuestSystem.QUEST_CADMUS -> map == 440 && x >= 32448 && x <= 32452 && y >= 33048 && y <= 33052;

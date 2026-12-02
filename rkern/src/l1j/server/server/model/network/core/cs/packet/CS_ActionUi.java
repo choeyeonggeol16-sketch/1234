@@ -19,6 +19,7 @@ import l1j.server.server.model.L1ClanJoin;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.tam.TamFruitUseService;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
@@ -389,10 +390,7 @@ public final class CS_ActionUi {
             return;
         }
 
-        if (pc.hasSkillEffect(
-                    L1SkillId.쉐도우제약)
-                || pc.hasSkillEffect(
-                    L1SkillId.이터디스)) {
+        if (CCreatureSkillMod.HasEternityOrShadowBinding(pc)) {
 
             SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 

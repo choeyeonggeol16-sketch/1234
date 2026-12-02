@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.attack.L1WeaponAttrEnchantHelper;
@@ -248,7 +249,7 @@ final class EtcItemPresentation {
             case "비전대기시간" -> () -> String.valueOf(Config.비전대기시간);
             case "비전엠피" -> () -> String.valueOf(Config.비전엠피);
             case "쉐도우대기" -> () -> String.valueOf(Config.쉐도우대기);
-            case "악세사리" -> () -> String.valueOf(Config.악세사리);
+            case "악세사리" -> () -> String.valueOf(CEnchantOptionDB.current().setting("악세사리"));
             case "어드밴스대기" -> () -> String.valueOf(Config.어드밴스대기);
             case "어드밴스레벨" -> () -> String.valueOf(Config.어드밴스레벨);
             case "어벤저대기" -> () -> String.valueOf(Config.어벤저대기);

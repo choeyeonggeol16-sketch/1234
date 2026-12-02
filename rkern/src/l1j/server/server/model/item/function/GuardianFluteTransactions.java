@@ -27,7 +27,7 @@ final class GuardianFluteTransactions {
         if (pc == null || flute == null || flute.getItemId() != 40493
                 || pc.getInventory().GetByServerID(flute.getId()) != flute) return;
         boolean guardianPresent = false;
-        for (l1j.server.server.model.L1Object visible : pc.getKnownObjects()) {
+        for (l1j.server.server.model.CWorldObject visible : pc.getKnownObjects()) {
             if (visible instanceof l1j.server.server.model.Instance.L1GuardianInstance guardian
                     && guardian.getNpcTemplate() != null
                     && guardian.getNpcTemplate().get_npcId() == 70850) {

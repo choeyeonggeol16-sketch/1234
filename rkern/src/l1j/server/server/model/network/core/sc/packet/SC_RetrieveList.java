@@ -8,7 +8,6 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.nio.charset.Charset;
 import java.util.List;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.L1DwarfForPackageInventory;
 import l1j.server.server.model.inventory.warehouse.ElfWarehouse;
 import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
@@ -53,8 +52,8 @@ public final class SC_RetrieveList {
         if (client == null) return false;
         final int generation = client.BeginWarehouseView(pc, objId, 10, 0, 0);
         if (generation == 0 || !canView(pc)) return false;
-        L1DwarfForPackageInventory wh = pc.getDwarfForPackageInventory();
-        if (wh == null) return true;
+        final var wh = WarehouseManager.getInstance().GetPackageWareHouse(pc, client, objId, generation);
+        if (wh == null) return false;
         if (!wh.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, wh, generation, () -> {
             if (client.IsPendingWarehouseView(pc, objId, 10, generation) && sendPackage(pc, objId))
                 SC_NPCTalkReturn.send(pc, objId, "noitemret", (String[]) null);

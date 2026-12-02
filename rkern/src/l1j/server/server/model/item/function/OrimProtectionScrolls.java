@@ -33,7 +33,7 @@ import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
 import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
 
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -42,7 +42,8 @@ import l1j.server.server.shared.GameRandom;
 final class OrimProtectionScrolls {
     private OrimProtectionScrolls() {}
 
-	public static void enchant_bless_orim(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void enchant_bless_orim(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
 		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
 		int target_type = target.getItem().getType();
 		int target_enchant = target.getEnchantLevel();
@@ -50,15 +51,12 @@ final class OrimProtectionScrolls {
 			SC_ServerMessage.send(pc, 79);
 			return;
 		}
-		if (target_enchant >= Config.악세사리) {
-			pc.sendPackets("악세사리는 +" + (Config.악세사리) + " 이상은 인챈할 수 없습니다.");
+		if (target_enchant >= options.setting("악세사리")) {
+			pc.sendPackets("악세사리는 +" + (options.setting("악세사리")) + " 이상은 인챈할 수 없습니다.");
 			pc.sendPackets("제한해제시 공지 하겠습니다.");
 			return;
 		}
-
-		int index = target_enchant < 0 ? 0
-				: target_enchant >= Config.bless_orim.length ? Config.bless_orim.length - 1 : target_enchant;
 		ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target,
-				GameRandom.isWinning(100, Config.bless_orim[index]), true);
+				GameRandom.isWinning(100, options.legacyRate("bless_orim", target_enchant)), true);
 	}
 }

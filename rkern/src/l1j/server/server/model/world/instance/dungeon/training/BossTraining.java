@@ -8,7 +8,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.thread.CServerTimer;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -70,7 +70,7 @@ public final class BossTraining implements Runnable {
     @Override
     public void run() {
         CWorld world = CWorld.getInstance();
-        for (L1Object obj : world.snapshotZoneOccupants(zone.map())) {
+        for (CWorldObject obj : world.snapshotZoneOccupants(zone.map())) {
             if (obj.getMap() != zone.map() || CInstantZoneManager.isPlayerCompanion(obj)) continue;
             try {
                 if (obj instanceof L1NpcInstance npc) {

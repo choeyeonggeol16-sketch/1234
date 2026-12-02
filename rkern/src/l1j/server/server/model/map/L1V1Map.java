@@ -718,14 +718,9 @@ public class L1V1Map extends L1Map {
 	        final int targetX,
 	        final int targetY) {
 
-	    if (startX == targetX && startY == targetY) {
-	        return true;
-	    }
-
-	    if (!isInMap(startX, startY)
-	            || !isInMap(targetX, targetY)) {
-	        return false;
-	    }
+	    if (!isInMap(startX, startY)) return false;
+	    if (startX == targetX && startY == targetY) return true;
+	    if (!isInMap(targetX, targetY)) return false;
 
 	    final MemorySegment raw = _map;
 	    final MemorySegment door = _closedDoorCache;

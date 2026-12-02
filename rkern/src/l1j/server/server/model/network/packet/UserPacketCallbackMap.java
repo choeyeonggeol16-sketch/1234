@@ -10,10 +10,11 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.shop.PlayerPrivateStore;
 import l1j.server.server.model.network.buffer.Disassemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -106,7 +107,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_GameTime;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.packets.Protocol.MainServer.Proto.CSProto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Dispatch.CS_ExtendedProto;
-import l1j.server.server.utils.GameUtils;
 
 /**
  * Opcode-indexed packet decoders for CUserSocket READ completion.
@@ -1485,7 +1485,7 @@ public final class UserPacketCallbackMap {
             action2 = readCStringMs949(buffer, cursor, action2End - cursor);
             cursor = action2End + 1;
         } else if (action.equalsIgnoreCase("ent")) {
-            final L1Object obj = CWorld.getInstance().findObject(objid);
+            final CWorldObject obj = CWorld.getInstance().findObject(objid);
             if (obj instanceof L1NpcInstance) {
                 final L1NpcInstance npc = (L1NpcInstance) obj;
                 if (npc.getNpcTemplate().get_npcId() == 80088) {
@@ -4336,7 +4336,7 @@ public final class UserPacketCallbackMap {
                 || pc.isInvisble() || pc.isInvisDelay()) {
 			return;
 		}
-		if (GameUtils.isNonAction(pc)) {
+		if (!CCreatureSkillMod.CanAct(pc)) {
 			return;
 		}
 		if (pc.getOnlineStatus() != 1) {

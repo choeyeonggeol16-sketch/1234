@@ -13,7 +13,7 @@ import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
@@ -51,7 +51,7 @@ public final class CNpcAI {
     public static boolean noTarget(final L1NpcInstance npc) {
         final L1Character master = npc.getMaster();
         if (master != null && master.getMapId() == npc.getMapId()
-                && npc.getLocation().getTileLineDistance(master.getLocation()) > 2) {
+                && npc.getTileLineDistance(master) > 2) {
             return npc.noTargetMaster();
         }
         if (!CWorld.getInstance().hasRecognizePlayerFast(npc)) return true;
@@ -125,9 +125,7 @@ public final class CNpcAI {
                 return npc._nextAllowedTickMs;
             }
 
-            if (npc.isParalyzed()
-                    || npc.isSleeped()
-                    || npc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+            if (!CCreatureSkillMod.CanActNpc(npc)) {
 
                 npc._nextAllowedTickMs = nowMs + 200L;
                 return npc._nextAllowedTickMs;
@@ -189,9 +187,7 @@ public final class CNpcAI {
             return PRE_WAIT;
         }
 
-        if (npc.isParalyzed()
-                || npc.isSleeped()
-                || npc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+        if (!CCreatureSkillMod.CanActNpc(npc)) {
 
             npc.setSleepTime(200L);
             return PRE_WAIT;
@@ -590,9 +586,7 @@ public final class CNpcAI {
 
         if (master != null
                 && master.getMapId() == creature.getMapId()
-                && creature.getLocation()
-                        .getTileLineDistance(
-                                master.getLocation()) > 2) {
+                && creature.getTileLineDistance(master) > 2) {
 
             CCreatureController.submit(
                     creature,
@@ -855,7 +849,7 @@ public final class CNpcAI {
                             && npc.getCurrentHp() == npc.getMaxHp()
                             && (hidden == L1NpcInstance.HIDDEN_STATUS_SINK
                                     || hidden == L1NpcInstance.HIDDEN_STATUS_FLY)
-                            && npc.getLocation().getTileLineDistance(pc.getX(), pc.getY())
+                            && npc.getTileLineDistance(pc.getX(), pc.getY())
                                     <= (hidden == L1NpcInstance.HIDDEN_STATUS_SINK ? 2 : 1)
                             && npc.tryChangeHiddenStatus(hidden, L1NpcInstance.HIDDEN_STATUS_NONE)) {
                         if (hidden == L1NpcInstance.HIDDEN_STATUS_SINK) {

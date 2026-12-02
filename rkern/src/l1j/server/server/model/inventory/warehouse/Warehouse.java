@@ -17,10 +17,10 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1DwarfForPackageInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.logd.CLogD.WarehouseType;
@@ -30,7 +30,7 @@ import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.SQLUtil;
 
-public abstract class Warehouse extends L1Object {
+public abstract class Warehouse extends CWorldObject {
 	private static final long serialVersionUID = 1L;
 	
 	protected final CItemList _items = new CItemList();
@@ -165,7 +165,7 @@ public abstract class Warehouse extends L1Object {
         else if (this instanceof ElfWarehouse) type = ELF_ROWS;
         else if (this instanceof SpecialWarehouse) type = SPECIAL_ROWS;
         else if (this instanceof SupplementaryService) type = SUPPLEMENT_ROWS;
-        else if (this instanceof L1DwarfForPackageInventory) type = PACKAGE_ROWS;
+        else if (this instanceof CPackageWareHouse) type = PACKAGE_ROWS;
         else throw new IllegalStateException("Unsupported lazy warehouse: " + getClass().getName());
         final String sql = "SELECT * FROM " + ROW_TABLE[type] + " WHERE " + OWNER_COLUMN[type] + "=?";
         try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -178,7 +178,7 @@ public abstract class Warehouse extends L1Object {
                     case ELF_ROWS -> ElfWarehouse.readDetachedSnapshot(rows);
                     case SPECIAL_ROWS -> SpecialWarehouse.readDetachedSnapshot(rows);
                     case SUPPLEMENT_ROWS -> SupplementaryService.readDetachedSnapshot(rows);
-                    case PACKAGE_ROWS -> L1DwarfForPackageInventory.readDetachedSnapshot(rows);
+                    case PACKAGE_ROWS -> CPackageWareHouse.readDetachedSnapshot(rows);
                     default -> throw new AssertionError("Invalid lazy warehouse type");
                 };
             }
@@ -214,7 +214,7 @@ public abstract class Warehouse extends L1Object {
         final String owner, itemName, hotel;
         final int id, itemId, count, enchant, identified, durability, charge, remaining;
         final int attr, bless, special, pack, blessLevel, blessQuality, itemLevel;
-        final Timestamp lastUsed, endTime;
+        final ItemTime lastUsed, endTime;
 
         WarehouseRow(String owner, L1ItemInstance item) {
             this.owner = Objects.requireNonNull(owner, "warehouse owner");
@@ -235,8 +235,8 @@ public abstract class Warehouse extends L1Object {
             blessQuality = item.get_bless_level2();
             itemLevel = item.get_item_level();
             hotel = item.getHotel_Town();
-            lastUsed = L1ItemInstance.CopyTimestamp(item.getLastUsed());
-            endTime = L1ItemInstance.CopyTimestamp(item.getEndTime());
+            lastUsed = item.GetLastUsedValue();
+            endTime = item.GetEndTimeValue();
         }
     }
 
@@ -253,7 +253,7 @@ public abstract class Warehouse extends L1Object {
         if (this instanceof ElfWarehouse) return persistenceKey(ELF_ROWS);
         if (this instanceof SpecialWarehouse) return persistenceKey(SPECIAL_ROWS);
         if (this instanceof SupplementaryService) return persistenceKey(SUPPLEMENT_ROWS);
-        if (this instanceof L1DwarfForPackageInventory) return persistenceKey(PACKAGE_ROWS);
+        if (this instanceof CPackageWareHouse) return persistenceKey(PACKAGE_ROWS);
         throw new IllegalStateException("Unsupported warehouse type: " + getClass().getName());
     }
 
@@ -396,7 +396,7 @@ public abstract class Warehouse extends L1Object {
             ps.setInt(++p, row.durability);
             ps.setInt(++p, row.charge);
             ps.setInt(++p, row.remaining);
-            ps.setTimestamp(++p, row.lastUsed);
+            ps.setTimestamp(++p, ItemTime.toTimestamp(row.lastUsed));
             ps.setInt(++p, row.attr);
             if (type != CLAN_ROWS && type != PACKAGE_ROWS) ps.setInt(++p, row.bless);
             ps.setInt(++p, row.special);
@@ -406,7 +406,7 @@ public abstract class Warehouse extends L1Object {
             if (type != SUPPLEMENT_ROWS) {
                 ps.setInt(++p, row.itemLevel);
                 ps.setString(++p, row.hotel);
-                ps.setTimestamp(++p, row.endTime);
+                ps.setTimestamp(++p, ItemTime.toTimestamp(row.endTime));
             }
             if (ps.executeUpdate() != 1)
                 throw new SQLException("Warehouse transfer INSERT failed id=" + row.id);
@@ -472,7 +472,7 @@ public abstract class Warehouse extends L1Object {
                             && (type == SUPPLEMENT_ROWS || (row.itemLevel == rs.getInt("item_level")
                                 && Objects.equals(row.hotel, rs.getString("Hotel_Town"))))) {
                         int endIndex = type == SUPPLEMENT_ROWS ? 0 : rs.findColumn("end_time");
-                        CTransaction.verifyItemTimestamps(ps, rs, row.id, rs.findColumn("last_used"),
+                        CTransaction.verifyItemTimeValues(ps, rs, row.id, rs.findColumn("last_used"),
                                 row.lastUsed, endIndex, row.endTime);
                         return;
                     }
@@ -542,13 +542,13 @@ public abstract class Warehouse extends L1Object {
             submitWarehouseDelete(SPECIAL_ROWS, source);
         } else if (this instanceof SupplementaryService) {
             submitWarehouseDelete(SUPPLEMENT_ROWS, source);
-        } else if (this instanceof L1DwarfForPackageInventory) {
+        } else if (this instanceof CPackageWareHouse) {
             submitWarehouseDelete(PACKAGE_ROWS, source);
         } else throw new IllegalStateException("Unsupported warehouse");
     }
 
     public final void requireWithdrawalTable(CacheD.WarehouseMove move) {
-        if (this instanceof L1DwarfForPackageInventory)
+        if (this instanceof CPackageWareHouse)
             move.stageWarehouseSql(con -> CTransaction.requireTransactionalTables(con, ROW_TABLE[PACKAGE_ROWS]));
     }
 
@@ -644,7 +644,7 @@ public abstract class Warehouse extends L1Object {
     }
 
     private L1ItemInstance prepareWarehouseWithdrawal(L1ItemInstance item, int count,
-            CInventory inventory, int feeItemId, int feeAmount, Timestamp withdrawalEndTime,
+            CInventory inventory, int feeItemId, int feeAmount, ItemTime withdrawalEndTime,
             Runnable onCommitted) {
         final l1j.server.server.model.inventory.CUserInventory pcInventory =
                 (l1j.server.server.model.inventory.CUserInventory) inventory;
@@ -700,7 +700,7 @@ public abstract class Warehouse extends L1Object {
             } else {
                 L1ItemInstance row = characterTransferCopy(carry, carry.getId(),
                         carry.getCount(), carry.getChargeCount());
-                if (withdrawalEndTime != null) row.setEndTime(L1ItemInstance.CopyTimestamp(withdrawalEndTime));
+                if (withdrawalEndTime != null) row.SetEndTimeValue(withdrawalEndTime);
                 move.prepareCharacterWrite(row, true);
             }
             if (fee != null) {
@@ -781,6 +781,11 @@ public abstract class Warehouse extends L1Object {
 
     public L1ItemInstance tradeSupplementaryItem(L1ItemInstance item, int count,
             CInventory inventory, Timestamp endTime, Runnable onCommitted) {
+        return tradeSupplementaryItemWithDeadline(item, count, inventory, ItemTime.fromTimestamp(endTime), onCommitted);
+    }
+
+    public L1ItemInstance tradeSupplementaryItemWithDeadline(L1ItemInstance item, int count,
+            CInventory inventory, ItemTime endTime, Runnable onCommitted) {
         if (!(this instanceof SupplementaryService) || inventory == null) return null;
         synchronized (inventory) {
             synchronized (this) {
@@ -788,14 +793,14 @@ public abstract class Warehouse extends L1Object {
                 if (endTime != null && item != null
                         && (item.isStackable() || chargeMergeItem(item.getItemId()))
                         && inventory.GetFirstItemByClassID(item.getItemId()) != null) return null;
-                return tradePreparedItemLocked(item, count, inventory, 0, 0, L1ItemInstance.CopyTimestamp(endTime), onCommitted);
+                return tradePreparedItemLocked(item, count, inventory, 0, 0, endTime, onCommitted);
             }
         }
     }
 
     // All transfers use inventory -> warehouse. Callers must hold both monitors.
     private L1ItemInstance tradePreparedItemLocked(L1ItemInstance item, int count,
-            CInventory inventory, int feeItemId, int feeAmount, Timestamp withdrawalEndTime,
+            CInventory inventory, int feeItemId, int feeAmount, ItemTime withdrawalEndTime,
             Runnable onCommitted) {
         assert Thread.holdsLock(inventory) && Thread.holdsLock(this);
         assertWarehouseActive();
@@ -841,14 +846,14 @@ public abstract class Warehouse extends L1Object {
             if (carryItem == null)
                 throw new IllegalStateException("Warehouse withdrawal missing committed item ID");
             // Withdrawal replay copies package and expiry without cloning timestamps.
-            carryItem.CopyItemAttributesFrom(item, count, item.getChargeCount(), true, true, false);
+            carryItem.CopyItemAttributesFrom(item, count, item.getChargeCount(), true, true);
 			item.setCount(item.getCount() - count);
 			updateItem(item);
 		}
         L1ItemInstance stored = null;
         RuntimeException transferFailure = null;
         try {
-            if (withdrawalEndTime != null) carryItem.setEndTime(L1ItemInstance.CopyTimestamp(withdrawalEndTime));
+            if (withdrawalEndTime != null) carryItem.SetEndTimeValue(withdrawalEndTime);
             stored = inventory.storeTradeItem(carryItem);
         } catch (RuntimeException e) {
             transferFailure = e;

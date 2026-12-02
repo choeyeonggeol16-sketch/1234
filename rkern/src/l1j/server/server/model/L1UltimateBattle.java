@@ -468,8 +468,10 @@ for (L1PcInstance pc : getMembersArray()) {
 
         private void finish() {
             for (L1PcInstance pc : getMembersArray()) {
-                final int[] loc = Getback.GetBack_Location(pc, true);
-                pc.TeleportToLocation(loc[0], loc[1], loc[2], 5, 169, true, false);
+                final CSetting settings = CSetting.getInstance();
+                final long point = settings.GetEscapePoint(pc);
+                pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
+                        settings.GetRestartMap(point), 5, 169, true, false);
                 removeMember(pc);
             }
             clearColosseum();

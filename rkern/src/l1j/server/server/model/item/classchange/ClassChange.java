@@ -52,9 +52,16 @@ public final class ClassChange {
             L1SkillId.세인트, L1SkillId.리덕션베테랑
         };
 
+    private static final int[] restoredClassBuffs = {
+            L1SkillId.GIGANTIC, L1SkillId.PRIDE, L1SkillId.IllUSION_LICH, L1SkillId.IllUSION_DIAMONDGOLEM,
+            L1SkillId.SOLID_CARRIAGE, L1SkillId.DRESS_EVASION, L1SkillId.BURNING_SPIRIT,
+            L1SkillId.SHINING_ARMOR, L1SkillId.MAJESTY
+        };
+
     
     private static final int[] RETIRED_EFFECTS = IntStream.concat(Arrays.stream(skillsWithIcons),
-            IntStream.concat(Arrays.stream(skillsOnly), IntStream.of(L1SkillId.에테리얼, L1SkillId.SHAPE_CHANGE, L1SkillId.POLY_RING_MASTER))).toArray();
+            IntStream.concat(Arrays.stream(skillsOnly), IntStream.concat(Arrays.stream(restoredClassBuffs),
+                    IntStream.of(L1SkillId.에테리얼, L1SkillId.SHAPE_CHANGE, L1SkillId.POLY_RING_MASTER)))).toArray();
 
     // 클래스 이름
     private static final String[] CLASS_NAMES = { "군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사" };
@@ -63,7 +70,7 @@ public final class ClassChange {
         int targetType = item.getItemId() - 51093;
         if (targetType < 0 || targetType >= CLASS_NAMES.length) return;
         
-        if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
             SC_SystemMessage.send(pc, "이 아이템은 마을에서 사용 할 수 있습니다.");
             return;
         }
@@ -166,6 +173,10 @@ public final class ClassChange {
             if (pc.hasSkillEffect(skillId)) {
                 pc.removeSkillEffect(skillId);
             }
+        }
+
+        for (int skillId : restoredClassBuffs) {
+            pc.removeSkillEffect(skillId);
         }
 
         if (pc.hasSkillEffect(L1SkillId.에테리얼)) {

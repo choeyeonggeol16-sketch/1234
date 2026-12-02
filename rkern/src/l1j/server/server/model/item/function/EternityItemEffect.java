@@ -16,10 +16,11 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
@@ -27,7 +28,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.GameUtils;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class EternityItemEffect {
@@ -37,7 +37,7 @@ final class EternityItemEffect {
     public static void 이터니티(L1PcInstance pc, int targetId, L1ItemInstance item) {
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-        L1Object target = CWorld.getInstance().findObject(targetId);
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
         if ((pc.getType() == 3 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
                 if (target instanceof L1PcInstance) {
@@ -58,7 +58,7 @@ final class EternityItemEffect {
                         SC_SystemMessage.send(pc, "\\fY이터니티 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return;
                     }
-                    if (GameUtils.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -182,7 +182,7 @@ final class EternityItemEffect {
                         SC_SystemMessage.send(pc, "\\fY이터니티 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return;
                     }
-                    if (GameUtils.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {

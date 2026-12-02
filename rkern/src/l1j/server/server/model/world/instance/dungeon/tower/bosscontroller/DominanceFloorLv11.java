@@ -7,7 +7,7 @@ import java.util.Collection;
 import java.util.concurrent.Future;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -103,7 +103,7 @@ public class DominanceFloorLv11 implements Runnable {
 						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(PcCK(),SC_PacketBox.nativeGreenWriter("\\fY$27699"));
 						Thread.sleep(3000);
 						spawn(_mapx, _mapy, (short) _mapid, 0, 8500137, ActionCodes.ACTION_Appear);
-						L1Object effect = encounterNpcs.get(8500137);
+						CWorldObject effect = encounterNpcs.get(8500137);
 						if (effect != null && effect instanceof L1NpcInstance) {
 							L1NpcInstance npc = (L1NpcInstance) effect;
 							deleteNpc(npc);
@@ -178,7 +178,7 @@ public class DominanceFloorLv11 implements Runnable {
 
 	private void Object_Check() {
 		L1NpcInstance mob = null;
-		for (L1Object object : encounterNpcs.values()) {
+		for (CWorldObject object : encounterNpcs.values()) {
 			if (object instanceof L1MonsterInstance) {
 				mob = (L1NpcInstance) object;
 				int npc = mob.getNpcTemplate().get_npcId();
@@ -206,27 +206,27 @@ public class DominanceFloorLv11 implements Runnable {
 			}
 		}
 		if (_event == true && _event2 == true) {
-			L1Object target = encounterNpcs.get(8500301);
+			CWorldObject target = encounterNpcs.get(8500301);
 			if (target != null && target instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) target;
 				deleteNpc(npc);
 			}
-			L1Object passlock = encounterNpcs.get(8500132);
+			CWorldObject passlock = encounterNpcs.get(8500132);
 			if (passlock != null && passlock instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock;
 				deleteNpc(npc);
 			}
-			L1Object passlock2 = encounterNpcs.get(8500133);
+			CWorldObject passlock2 = encounterNpcs.get(8500133);
 			if (passlock2 != null && passlock2 instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock2;
 				deleteNpc(npc);
 			}
-			L1Object passlock3 = encounterNpcs.get(8500134);
+			CWorldObject passlock3 = encounterNpcs.get(8500134);
 			if (passlock3 != null && passlock3 instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock3;
 				deleteNpc(npc);
 			}
-			L1Object passlock4 = encounterNpcs.get(8500135);
+			CWorldObject passlock4 = encounterNpcs.get(8500135);
 			if (passlock4 != null && passlock4 instanceof L1NpcInstance) {
 				L1NpcInstance npc = (L1NpcInstance) passlock4;
 				deleteNpc(npc);

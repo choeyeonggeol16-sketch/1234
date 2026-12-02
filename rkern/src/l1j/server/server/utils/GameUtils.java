@@ -17,7 +17,7 @@ import java.util.Properties;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -552,32 +552,32 @@ public class GameUtils {
 	}
 	
 	
-	public static boolean isInArea(L1Object obj, int x1, int y1, int x2, int y2, int leftRad, int rightRad, int mid){
+	public static boolean isInArea(CWorldObject obj, int x1, int y1, int x2, int y2, int leftRad, int rightRad, int mid){
 		if(x1 < x2)
 			return isInArea(obj, x1 - leftRad, y1 - leftRad, x2 + rightRad, y2 + rightRad, (short)mid);
 		else
 			return isInArea(obj, x2 - leftRad, y2 - leftRad, x1 + rightRad, y1 + rightRad, (short)mid);
 	}
 	
-	public static boolean isInArea(L1Object obj, int x1, int y1, int x2, int y2, int rad, int mid){
+	public static boolean isInArea(CWorldObject obj, int x1, int y1, int x2, int y2, int rad, int mid){
 		if(x1 < x2)
 			return isInArea(obj, x1 - rad, y1 - rad, x2 + rad, y2 + rad, (short)mid);
 		else
 			return isInArea(obj, x2 - rad, y2 - rad, x1 + rad, y1 + rad, (short)mid);
 	}
 	
-	public static boolean isInArea(L1Object obj, int x1, int y1, int x2, int y2, int mid){
+	public static boolean isInArea(CWorldObject obj, int x1, int y1, int x2, int y2, int mid){
 		if(x1 < x2)
 			return isInArea(obj, x1, y1, x2, y2, (short)mid);
 		else
 			return isInArea(obj, x2, y2, x1, y1, (short)mid);
 	}
 	
-	public static boolean isInArea(L1Object obj, int x, int y, int rad, short mid){
+	public static boolean isInArea(CWorldObject obj, int x, int y, int rad, short mid){
 		return isInArea(obj, x - rad, y - rad, x + rad, y + rad, mid);
 	}
 	
-	public static boolean isInArea(L1Object obj, int left, int top, int right, int bottom, short mid){
+	public static boolean isInArea(CWorldObject obj, int left, int top, int right, int bottom, short mid){
 		return (obj.getX() >= left &&
 				obj.getY() >= top &&
 				obj.getX() <= right &&
@@ -589,70 +589,16 @@ public class GameUtils {
 		return list.get(GameRandom.nextInt(list.size()));
 	}
 	
-	public static ArrayList<L1Object> createKnownPlayers(L1PcInstance body){
-		return new ArrayList<L1Object>(body.getKnownPlayers());
+	public static ArrayList<CWorldObject> createKnownPlayers(L1PcInstance body){
+		return new ArrayList<CWorldObject>(body.getKnownPlayers());
 	}
-	
-	public static ArrayList<L1Object> createKnownList(L1PcInstance body){
-		return new ArrayList<L1Object>(body.getKnownObjects());
+
+	public static ArrayList<CWorldObject> createKnownList(L1PcInstance body){
+		return new ArrayList<CWorldObject>(body.getKnownObjects());
 	}
-	
-	public static ArrayDeque<L1Object> createKnownQ(L1PcInstance body){
-		return new ArrayDeque<L1Object>(body.getKnownObjects());
-	}
-	
-	public static boolean isNonAction(L1Character c){ 
-		return (c.hasSkillEffect(L1SkillId.SHOCK_STUN)
-				|| c.hasSkillEffect(L1SkillId.BONE_BREAK)
-				|| c.hasSkillEffect(L1SkillId.MOB_SHOCKSTUN_30)
-				|| c.hasSkillEffect(L1SkillId.Mob_RANGESTUN_30)
-				|| c.hasSkillEffect(L1SkillId.MOB_RANGESTUN_20)
-				|| c.hasSkillEffect(L1SkillId.MOB_RANGESTUN_19)
-				|| c.hasSkillEffect(L1SkillId.MOB_RANGESTUN_18)
-				|| c.hasSkillEffect(L1SkillId.ANTA_SHOCKSTUN)
-				|| c.hasSkillEffect(L1SkillId.OMAN_STUN))
-				|| c.hasSkillEffect(L1SkillId.Maeno_STUN)
-				|| c.hasSkillEffect(L1SkillId.EARTH_BIND) 
-				|| c.hasSkillEffect(L1SkillId.ICE_LANCE) 
-				|| c.hasSkillEffect(L1SkillId.MOB_BASILL)
-				|| c.hasSkillEffect(L1SkillId.MOB_COCA)
-				|| c.hasSkillEffect(L1SkillId.EMPIRE)
-				|| c.isParalyzed() || c.isSleeped();
-	}
-	
-	public static boolean isStunSkill(L1Character c) { 
-		return (c.hasSkillEffect(L1SkillId.SHOCK_STUN)
-				|| c.hasSkillEffect(L1SkillId.BONE_BREAK)
-				|| c.hasSkillEffect(L1SkillId.MOB_SHOCKSTUN_30)
-				|| c.hasSkillEffect(L1SkillId.Mob_RANGESTUN_30)
-				|| c.hasSkillEffect(L1SkillId.MOB_RANGESTUN_20)
-				|| c.hasSkillEffect(L1SkillId.MOB_RANGESTUN_19)
-				|| c.hasSkillEffect(L1SkillId.MOB_RANGESTUN_18)
-				|| c.hasSkillEffect(L1SkillId.ANTA_SHOCKSTUN)
-				|| c.hasSkillEffect(L1SkillId.OMAN_STUN))
-				|| c.hasSkillEffect(L1SkillId.Maeno_STUN)
-				|| c.hasSkillEffect(L1SkillId.EMPIRE);
-	}
-	
-	
-	public static boolean isUnbeatable(L1Character body){
-		return body.hasSkillEffect(L1SkillId.EARTH_BIND) ||
-				body.hasSkillEffect(L1SkillId.ICE_LANCE) ||
-				 body.hasSkillEffect(L1SkillId.MOB_BASILL) ||
-				body.hasSkillEffect(L1SkillId.MOB_COCA);
-	}
-	
-	public static boolean isLock(L1Character body){ 
-		return body.hasSkillEffect(L1SkillId.EARTH_BIND) || 
-				body.hasSkillEffect(L1SkillId.SHOCK_STUN) || 
-				body.hasSkillEffect(L1SkillId.ICE_LANCE) || 
-				body.hasSkillEffect(L1SkillId.CURSE_PARALYZE) ||
-				body.hasSkillEffect(L1SkillId.BONE_BREAK) || 
-				body.hasSkillEffect(L1SkillId.PHANTASM) || 
-				body.hasSkillEffect(L1SkillId.STATUS_FREEZE) ||
-				body.hasSkillEffect(L1SkillId.MOB_BASILL)||
-				body.hasSkillEffect(L1SkillId.EMPIRE)||
-				body.hasSkillEffect(L1SkillId.MOB_COCA);
+
+	public static ArrayDeque<CWorldObject> createKnownQ(L1PcInstance body){
+		return new ArrayDeque<CWorldObject>(body.getKnownObjects());
 	}
 	
 	public static boolean isBlessed(L1Character body){

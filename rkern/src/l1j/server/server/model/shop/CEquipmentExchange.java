@@ -32,7 +32,7 @@ public final class CEquipmentExchange {
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0) return;
         final int index = ticket.getItemId() - FIRST_TICKET;
         if (index < 0 || index >= TYPES || !owned(pc, ticket) || !owned(pc, source)
-                || ticket == source || source.getEndTime() != null
+                || ticket == source || source.HasEndTime()
                 || pc.getInventory().getSize() >= 180 || !allowsSource(index, source.getItemId())) {
             SC_SystemMessage.send(pc, "교환할 수 없는 원본 아이템 또는 변경권입니다.");
             return;
@@ -113,7 +113,7 @@ public final class CEquipmentExchange {
             final L1ItemInstance source = selection.source();
             if (session.getNpcShopView() != view || !view.currentFor(session, pc)
                     || view.currentShop() != shop || !owned(pc, source) || !owned(pc, selection.ticket())
-                    || source.getEndTime() != null
+                    || source.HasEndTime()
                     || !allowsSource(selection.ticket().getItemId() - FIRST_TICKET, source.getItemId())
                     || !tx.debit(source, 1) || !tx.debit(selection.ticket(), 1)) {
                 reject(session, pc, view, "교환에 필요한 원본 장비 또는 변경권을 사용할 수 없습니다.");

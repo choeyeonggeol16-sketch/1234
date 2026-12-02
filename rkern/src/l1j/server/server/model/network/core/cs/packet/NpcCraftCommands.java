@@ -4,7 +4,7 @@ import l1j.server.server.datatables.CObjectDB;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -30,14 +30,14 @@ final class NpcCraftCommands {
         private UnitCounts() {}
     }
 
-    static void execute(L1PcInstance pc, L1Object target, int objid,
+    static void execute(L1PcInstance pc, CWorldObject target, int objid,
             int[] materials, int[] counts, int[] rewards, int[] rewardCounts,
             String success, String failure, String tail, String[] data) {
         execute(pc, target, objid, materials, counts, rewards, rewardCounts,
                 success, failure, tail, data, false, 0);
     }
 
-    private static void execute(L1PcInstance pc, L1Object target, int objid,
+    private static void execute(L1PcInstance pc, CWorldObject target, int objid,
             int[] materials, int[] counts, int[] rewards, int[] rewardCounts,
             String success, String failure, String tail, String[] data,
             boolean resetLyra, int expectedStep) {
@@ -136,7 +136,7 @@ final class NpcCraftCommands {
         }
     }
 
-    static void exchangeTotems(L1PcInstance pc, L1Object npc, int objid, boolean cancelContract) {
+    static void exchangeTotems(L1PcInstance pc, CWorldObject npc, int objid, boolean cancelContract) {
         final String page = cancelContract ? "lyraev4" : "lyraev5";
         final int expectedStep = cancelContract ? pc.getQuest().get_step(CQuestSystem.QUEST_LYRA) : 0;
         final var inventory = pc.getInventory();

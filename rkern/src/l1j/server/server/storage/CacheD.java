@@ -21,6 +21,7 @@ import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import l1j.server.server.model.character.post.PostUtil;
+import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.cached.CAccount;
@@ -2081,16 +2082,47 @@ public final class CacheD {
     public boolean saveItemIfReady(L1ItemInstance item, int expectedOwner, long epoch, long mask) {
         if (item == null || item.getId() <= 0 || expectedOwner <= 0 || mask == 0L) return true;
         synchronized (lock) {
-            final int itemId = item.getId();
-            if (warehouse.itemOwners.get(itemId) != expectedOwner || deletingItemIds.contains(itemId)
-                    || deletingIds.contains(expectedOwner) || deletedIds.contains(expectedOwner)) return true;
-            final CUser active = users.activeUsers.get(expectedOwner);
-            if (!accepting || active == null || active.sessionEpoch != epoch || pendingOwnerReplay(expectedOwner)
-                    || isPersistenceBlocked(expectedOwner)) return false;
-            if (item._cha != null && (item._cha.getId() != expectedOwner
-                    || item._cha.getCacheDSessionEpoch() != epoch)) return true;
-            return captureItemSave(item, expectedOwner, mask);
+            return saveItemIfReadyLocked(item, expectedOwner, epoch, mask);
         }
+    }
+
+    /** Admit one bounded autosave slice. Every row keeps the ordinary owner and queue checks. */
+    public boolean saveItemsIfReady(CItemList membership, L1ItemInstance[] candidates,
+            int start, int end, int expectedOwner, long epoch, long mask) {
+        Objects.checkFromToIndex(start, end, candidates.length);
+        if (end - start > 64) throw new IllegalArgumentException("Autosave slice exceeds 64 items");
+        if (start == end || expectedOwner <= 0 || mask == 0L) return true;
+
+        boolean ready = true;
+        RuntimeException firstFailure = null;
+        synchronized (lock) {
+            for (int i = start; i < end; i++) {
+                final L1ItemInstance item = candidates[i];
+                try {
+                    // Inventory mutation may have continued after autosave preparation.
+                    // This volatile identity read does not acquire an inventory monitor.
+                    if (membership.isLinkedItem(item) && item.getId() > 0
+                            && !saveItemIfReadyLocked(item, expectedOwner, epoch, mask))
+                        ready = false;
+                } catch (RuntimeException failure) {
+                    if (firstFailure == null) firstFailure = failure;
+                }
+            }
+        }
+        if (firstFailure != null) throw firstFailure;
+        return ready;
+    }
+
+    private boolean saveItemIfReadyLocked(L1ItemInstance item, int expectedOwner, long epoch, long mask) {
+        final int itemId = item.getId();
+        if (warehouse.itemOwners.get(itemId) != expectedOwner || deletingItemIds.contains(itemId)
+                || deletingIds.contains(expectedOwner) || deletedIds.contains(expectedOwner)) return true;
+        final CUser active = users.activeUsers.get(expectedOwner);
+        if (!accepting || active == null || active.sessionEpoch != epoch || pendingOwnerReplay(expectedOwner)
+                || isPersistenceBlocked(expectedOwner)) return false;
+        final var source = item._cha;
+        if (source != null && (source.getId() != expectedOwner || source.getCacheDSessionEpoch() != epoch)) return true;
+        return captureItemSave(item, expectedOwner, mask);
     }
 
     private boolean captureItemSave(L1ItemInstance item, int ownerId, long mask) {

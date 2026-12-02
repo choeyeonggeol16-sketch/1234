@@ -161,13 +161,19 @@ final class EquipmentOptionPresentation {
         final L1Item template = item.getItem();
         final boolean weapon = template.getType2() == 1;
         final int enchant = item.getEnchantLevel();
-        EquipmentEnchantOptions.collectTooltipModifiers(item, owner, bonuses);
+        final int acIndex = ItemStat.AC.ordinal();
+        int enchantAc = EquipmentEnchantOptions.collectTooltipModifiers(item, owner, bonuses);
         final ItemEffectRegistry.Def registered = ItemEffectRegistry.get(item.getItemId());
         if (registered != null) {
-            registered.collectModifiers(owner == null ? -1 : owner.getType(), enchant, bonuses);
+            final int classType = owner == null ? -1 : owner.getType();
+            final int previousAc = bonuses[acIndex];
+            registered.collectModifiers(classType, enchant, bonuses);
+            if (!weapon && enchant != 0) {
+                enchantAc += bonuses[acIndex] - previousAc - registered.statValue(ItemStat.AC, classType, 0);
+            }
         }
 
-        writeHeader(item, out, weapon, enchant, bonuses[ItemStat.AC.ordinal()], compact);
+        writeHeader(item, out, weapon, enchant, enchantAc, bonuses[acIndex] - enchantAc, compact);
         final boolean ranged = weapon && (template.getType1() == 20 || template.getType1() == 62);
         final long weaponBonus = weapon ? WeaponAddDamage.getInstance().getTemplateStatsPacked(template) : 0;
         for (Line line : LINES) {
@@ -188,22 +194,25 @@ final class EquipmentOptionPresentation {
     }
 
     private static void writeHeader(L1ItemInstance item, ItemPresentOutStream out, boolean weapon,
-            int enchant, int bonusAc, boolean compact) {
+            int enchant, int enchantAc, int bonusAc, boolean compact) {
         final L1Item template = item.getItem();
+        final int displayedEnchant;
         if (weapon) {
             out.writeDMG(template.getDmgSmall(), template.getDmgLarge());
+            displayedEnchant = enchant;
         } else {
+            final int baseDefense = CUserEquipment.armorDefense(item, 0);
             out.writeC(19);
-            out.writeC(-CUserEquipment.armorDefense(item, 0));
+            out.writeC(-baseDefense);
+            displayedEnchant = baseDefense - CUserEquipment.armorDefense(item, enchant) - enchantAc;
         }
         out.writeC(template.getMaterial());
         if (!weapon) out.writeH(-1);
         out.writeD(item.getWeight());
 
-        final int actualAc = weapon ? 0 : CUserEquipment.armorDefense(item, 0)
-                - CUserEquipment.armorDefense(item, enchant);
-        final int defenseBonus = actualAc - bonusAc;
-        if (weapon && enchant != 0) out.writeNumericOption(2, enchant, 1);
+        // The client applies option 2 to the base weapon damage or armor defense.
+        if (displayedEnchant != 0) out.writeNumericOption(2, displayedEnchant, 1);
+        final int defenseBonus = -bonusAc;
         if (defenseBonus > 0) out.writeAddAc(defenseBonus);
         else if (defenseBonus < 0 && !compact) out.writeText("추가 방어력 " + signed(defenseBonus));
         if (template.isTwohandedWeapon()) out.writeTwoHand();

@@ -1,42 +1,41 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Weapon enchant pipeline: original Phase 10 branch, with unchanged decision order. */
 final class WeaponEnchantLevelLimits {
     private WeaponEnchantLevelLimits() {}
 
-    static ItemActionResult validate(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
-        int itemId = use.itemId();
-        int safe_enchant = targetItem.getItem().get_safeenchant();
-        int weaponId = targetItem.getItem().getItemId();
-        // BEGIN_ORIGINAL_WEAPONENCHANTLEVELLIMITS
-                            int enchant_level = targetItem.getEnchantLevel();
+    static ItemActionResult validate(ItemActionContext use, CEnchantOptionDB options) {
+        int scrollId = use.itemId();
+        if (isAttributeScroll(scrollId)) return ItemActionResult.COMPLETE;
 
-                            if (enchant_level >= Config.무기인첸트 && (!(itemId >= 210064 && itemId <= 210067 || itemId >= 310064 && itemId <= 310068|| itemId >= 560030 &&  itemId <= 560033))) {
-                                SC_SystemMessage.send(pc, "무기는 +" + Config.무기인첸트 + "이상 강화할 수 없습니다.");
-                                return ItemActionResult.STOP;
-                            }
-                            if (safe_enchant == 0) {
-                                if (enchant_level >= Config.무기고급인첸트 && (!(itemId >= 210064 && itemId <= 210067|| itemId >= 310064 && itemId <= 310068 || itemId >= 560030 &&  itemId <= 560033))){
-                                    if (itemId == L1ItemId.C_SCROLL_OF_ENCHANT_WEAPON || itemId == L1ItemId.ENCHANT_WEAPONA) {
-                                        ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, -1, null);
-                                    } else {
-                                        SC_SystemMessage.send(pc, "무기는 +" + Config.무기고급인첸트 + "이상 강화할 수 없습니다.");
-                                    }
-                                    return ItemActionResult.STOP;
-                                }
-                            }
-        // END_ORIGINAL_WEAPONENCHANTLEVELLIMITS
+        L1ItemInstance target = use.targetItem();
+        int level = target.getEnchantLevel();
+        int limit = options.setting("무기인첸트");
+        if (level >= limit) {
+            SC_SystemMessage.send(use.player(), "무기는 +" + limit + "이상 강화할 수 없습니다.");
+            return ItemActionResult.STOP;
+        }
+        if (target.getItem().get_safeenchant() == 0) {
+            int rareLimit = options.setting("무기고급인첸트");
+            if (level >= rareLimit) {
+                if (scrollId == L1ItemId.C_SCROLL_OF_ENCHANT_WEAPON || scrollId == L1ItemId.ENCHANT_WEAPONA) {
+                    ItemReceiptOperations.UseAtomicEnchantSuccess(use.player(), use.item(), target, use.client(), -1, null);
+                } else {
+                    SC_SystemMessage.send(use.player(), "무기는 +" + rareLimit + "이상 강화할 수 없습니다.");
+                }
+                return ItemActionResult.STOP;
+            }
+        }
         return ItemActionResult.COMPLETE;
+    }
+
+    private static boolean isAttributeScroll(int scrollId) {
+        return scrollId >= 210064 && scrollId <= 210067
+                || scrollId >= 310064 && scrollId <= 310068
+                || scrollId >= 560030 && scrollId <= 560033;
     }
 }

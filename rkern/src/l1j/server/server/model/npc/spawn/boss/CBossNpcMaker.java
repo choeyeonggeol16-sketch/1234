@@ -308,25 +308,24 @@ public final class CBossNpcMaker {
     }
 
     static boolean placeBoss(L1MonsterInstance npc, int x, int y, int range) {
-        final var location = npc.getLocation();
-        final var map = location.getMap();
-        location.setX(x);
-        location.setY(y);
+        final var map = npc.getMap();
+        npc.SetPos(x, y);
         // Fixed definitions may deliberately stand on a non-walkable tile.
-        if (range == 0) return map.isInMap(location);
+        if (range == 0) return map.isInMap(x, y);
         if (range < 0) return false;
         for (int i = 0; i < 50; i++) {
-            location.setX(x + GameRandom.nextInt(range) - GameRandom.nextInt(range));
-            location.setY(y + GameRandom.nextInt(range) - GameRandom.nextInt(range));
-            if (map.isInMap(location) && map.isPassable(location)) return true;
+            final int candidateX = x + GameRandom.nextInt(range) - GameRandom.nextInt(range);
+            final int candidateY = y + GameRandom.nextInt(range) - GameRandom.nextInt(range);
+            npc.SetPos(candidateX, candidateY);
+            if (map.isInMap(candidateX, candidateY) && map.isPassable(candidateX, candidateY)) return true;
         }
-        location.setX(x);
-        location.setY(y);
-        location.forward(5);
-        if (map.isInMap(location) && map.isPassable(location)) return true;
-        location.setX(x);
-        location.setY(y);
-        return map.isInMap(location) && map.isPassable(location);
+        npc.SetPos(x, y);
+        npc.forwardPosition(5);
+        final int fallbackX = npc.getX();
+        final int fallbackY = npc.getY();
+        if (map.isInMap(fallbackX, fallbackY) && map.isPassable(fallbackX, fallbackY)) return true;
+        npc.SetPos(x, y);
+        return map.isInMap(x, y) && map.isPassable(x, y);
     }
 
     private static void discardFailedSpawn(L1MonsterInstance npc, RuntimeException failure) {

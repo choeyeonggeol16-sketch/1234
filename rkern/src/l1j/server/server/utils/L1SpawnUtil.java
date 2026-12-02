@@ -15,12 +15,20 @@ import l1j.server.server.model.Instance.L1MerchantInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.shared.GameRandom;
 
 public class L1SpawnUtil {
 	private static Logger _log = Logger.getLogger(L1SpawnUtil.class.getName());
+
+	private static boolean isPassableSpawnTile(L1NpcInstance npc) {
+		final L1Map map = npc.getMap();
+		final int x = npc.getX();
+		final int y = npc.getY();
+		return map.isInMap(x, y) && map.isPassable(x, y);
+	}
 
 	public static L1NpcInstance spawnAndGet(L1PcInstance pc, int npcId, int randomRange, int timeMillisToDelete) {
 		L1NpcInstance npc = null;
@@ -29,22 +37,22 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 			if (randomRange == 0) {
-				npc.getLocation(). set(pc.getLocation());
-				npc.getLocation(). forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
 					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation(). set(pc.getLocation());
-					npc.getLocation(). forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 
@@ -86,22 +94,22 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 			if (randomRange == 0) {
-				npc.getLocation().set(pc.getLocation());
-				npc.getLocation().forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
 					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(pc.getLocation());
-					npc.getLocation().forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 
@@ -141,22 +149,22 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 			if (randomRange == 0) {
-				npc.getLocation(). set(pc.getLocation());
-				npc.getLocation(). forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
 					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation(). set(pc.getLocation());
-					npc.getLocation(). forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 
@@ -196,8 +204,7 @@ public class L1SpawnUtil {
 			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
-			npc.getLocation(). set(pc.getLocation());
-			//npc.getLocation(). forward(pc.getHeading());
+			npc.CopyPositionFrom(pc);
 			
 			npc.setHomeX(pc.getX());
 			npc.setHomeY(pc.getY());
@@ -227,23 +234,23 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(map);
 			if (randomRange == 0) {
-				npc.getLocation().set(x,y,map);
-				npc.getLocation().forward(5);
+				npc.setLocation(x, y, map);
+				npc.forwardPosition(5);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(x + GameRandom.spawnOffset(randomRange));
 					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(x,y,map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				}
 			}
 
@@ -298,21 +305,21 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(MapId);
 			if (randomRange == 0) {
-				npc.getLocation().forward(Heading);
+				npc.forwardPosition(Heading);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(x + GameRandom.spawnOffset(randomRange));
 					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if ((npc.getMap().isInMap(npc.getLocation())) && (npc.getMap().isPassable(npc.getLocation()))) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1L);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().forward(Heading);
+					npc.forwardPosition(Heading);
 				}
 			}
 
@@ -338,23 +345,23 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(map);
 			if (randomRange == 0) {
-				npc.getLocation().set(x,y,map);
-				npc.getLocation().forward(5);
+				npc.setLocation(x, y, map);
+				npc.forwardPosition(5);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(x + GameRandom.spawnOffset(randomRange));
 					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(x,y,map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				}
 			}
 
@@ -438,8 +445,8 @@ public class L1SpawnUtil {
 			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());					
 			npc.setMap(map);
-			npc.getLocation().set(x, y, map);
-			npc.getLocation().forward(heading);
+			npc.setLocation(x, y, map);
+			npc.forwardPosition(heading);
 			
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
@@ -470,21 +477,21 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(MapId);
 			if (randomRange == 0) {
-				npc.getLocation().forward(Heading);
+				npc.forwardPosition(Heading);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(x + GameRandom.spawnOffset(randomRange));
 					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().forward(Heading);
+					npc.forwardPosition(Heading);
 				}
 			}
 
@@ -519,23 +526,23 @@ public class L1SpawnUtil {
 			npc.setMap(pc.getMapId());
 
 			if (randomRange == 0) {
-				npc.getLocation().set(pc.getLocation());
-				npc.getLocation().forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
 					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(pc.getLocation());
-					npc.getLocation().forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 			npc.setHomeX(npc.getX());
@@ -557,23 +564,23 @@ public class L1SpawnUtil {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(map);
 			if (randomRange == 0) {
-				npc.getLocation().set(x, y, map);
-				npc.getLocation().forward(5);
+				npc.setLocation(x, y, map);
+				npc.forwardPosition(5);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(x + GameRandom.spawnOffset(randomRange));
 					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(x, y, map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				}
 			}
 
@@ -602,23 +609,23 @@ public class L1SpawnUtil {
 				npc.setId(IdFactory.getInstance().nextId());
 				npc.setMap(map);
 				if (randomRange == 0) {
-					npc.getLocation().set(x, y, map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				} else {
 					int tryCount = 0;
 					do {
 						tryCount++;
 						npc.setX(x + GameRandom.spawnOffset(randomRange));
 						npc.setY(y + GameRandom.spawnOffset(randomRange));
-						if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+						if (isPassableSpawnTile(npc)) {
 							break;
 						}
 						Thread.sleep(1);
 					} while (tryCount < 50);
 
 					if (tryCount >= 50) {
-						npc.getLocation().set(x, y, map);
-						npc.getLocation().forward(5);
+						npc.setLocation(x, y, map);
+						npc.forwardPosition(5);
 					}
 				}
 
@@ -653,23 +660,23 @@ public class L1SpawnUtil {
 			npc.setMap(pc.getMapId());
 
 			if (randomRange == 0) {
-				npc.getLocation().set(pc.getLocation());
-				npc.getLocation().forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
 					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(pc.getLocation());
-					npc.getLocation().forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 			npc.setHomeX(npc.getX());

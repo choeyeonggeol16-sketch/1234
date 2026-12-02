@@ -21,7 +21,7 @@ import l1j.server.server.storage.CCharacterSaveService;
 import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.Instance.L1ClanJoinInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CEquipmentTimer;
@@ -560,6 +560,21 @@ public final class CIOThreadCallback {
                 task, null, null);
     }
 
+    /** Violet cadence stays on its original wheel when a merchant detaches its socket. */
+    public boolean scheduleVioletBoy(L1PcInstance pc, int session, int shard,
+            long delayMs, long phaseDeadlineMs) {
+        if (pc == null || pc.getSessionStamp() != session || delayMs <= 0L
+                || shard < 0 || shard >= shardCount) return false;
+        return shards[shard].threadLocalTimer.scheduleVioletBoy(delayMs, pc, session, phaseDeadlineMs);
+    }
+
+    public boolean scheduleObserver(L1PcInstance pc, int session, int generation, long delayMs) {
+        final CIOThread owner = shardOf(pc);
+        if (owner == null || delayMs <= 0L || !pc.ObserverTimerCurrent(session, generation)) return false;
+        final long smartId = CWorld.getInstance().smartIdOf(pc);
+        return smartId != 0L && owner.threadLocalTimer.scheduleObserver(delayMs, smartId, session, generation);
+    }
+
     void cancelDistantServerTimer(int shardIndex, CServerTimer timer) {
         shards[shardIndex].threadLocalTimer.cancelDistant(timer);
     }
@@ -783,6 +798,17 @@ public final class CIOThreadCallback {
 		return affinityShardIndex(pc);
 	}
 
+	public boolean canStartReportReuse(int shard) {
+		return shard >= 0 && shard < shardCount && shards[shard].running
+				&& CServerTimer.ownerSignalAdmissionAvailable();
+	}
+
+	/** A stalled owner has not processed the expiry of its former one-shot. */
+	public boolean reportReuseReady(int shard, long deadlineNs) {
+		final CIOThread owner = shards[shard];
+		return !owner.running || owner.lastWheelAtMs * 1_000_000L - deadlineNs >= 0L;
+	}
+
 	public void registerPc(L1PcInstance pc) {
 		if (pc == null) {
 			return;
@@ -806,6 +832,8 @@ public final class CIOThreadCallback {
 			return;
 		}
 
+		final int session = pc.getSessionStamp();
+		if (pc.IsObserving()) pc.CancelObserverDeadline(session);
 		final CIOThread shard = shardOf(pc);
 
 		if (shard != null) {
@@ -813,7 +841,7 @@ public final class CIOThreadCallback {
 							TimerOp.TIMER_SESSION_UNBIND,
 							pc.getId(),
 							0L,
-							pc.getSessionStamp(), 0, 0,
+							session, 0, 0,
 							pc, null, null);
 			return;
 		}
@@ -827,7 +855,7 @@ public final class CIOThreadCallback {
 							TimerOp.TIMER_SESSION_UNBIND,
 							pc.getId(),
 							0L,
-							pc.getSessionStamp(), 0, 0,
+							session, 0, 0,
 							pc, null, null);
 		}
 	}
@@ -845,7 +873,6 @@ public final class CIOThreadCallback {
         final long smartId = CWorld.getInstance().smartIdOf(pc);
         if (smartId == 0L || pc.getSessionStamp() != session
                 || shardOf(pc) != owner
-                || (task instanceof EndGhostTask && ((EndGhostTask) task).stamp != session)
                 || (task instanceof InvisDelayTask && ((InvisDelayTask) task).stamp != session)) {
             handle.cancel();
             return false;
@@ -864,45 +891,6 @@ public final class CIOThreadCallback {
         owner.admitTimer(commandType, pc.getId(), 0L,
                 pc.getSessionStamp(), 0, 0, pc, null, null);
     }
-
-	public Handle scheduleEndGhost(
-			int pcObjId,
-			int sessionStamp,
-			long delayMs) {
-
-		if (pcObjId <= 0 || delayMs <= 0L) {
-			return null;
-		}
-
-		final Object current = CWorld.getInstance().findObject(pcObjId);
-		if (!(current instanceof L1PcInstance)) {
-			return null;
-		}
-
-		final L1PcInstance pc = (L1PcInstance) current;
-        if (pc.getSessionStamp() != sessionStamp) return null;
-		final long smartId = CWorld.getInstance().smartIdOf(pc);
-		if (smartId == 0L) {
-			return null;
-		}
-
-		final CIOThread shard = shardOf(pc);
-		if (shard == null) {
-			return null;
-		}
-
-		final TaskHandle h = new TaskHandle();
-
-		if (!enqueuePcWheelSchedule(shard, pc, delayMs, new EndGhostTask(
-								pcObjId,
-								smartId,
-								sessionStamp,
-								h), h, SlotKind.GHOST_END)) {
-			h.cancel();
-			return null;
-		}
-		return h;
-	}
 
 	public Handle scheduleInvisDelay(
 			int pcObjId,
@@ -1220,7 +1208,13 @@ public final class CIOThreadCallback {
 
 		@Override
 		public void run() {
-			owner.dispatchPcWheelTask(this, actor, h, sessionStamp);
+			try {
+				owner.dispatchPcWheelTask(this, actor, h, sessionStamp);
+			} finally {
+				// The controller can be drained by another producer. The wheel owns
+				// settlement, and dispatch has released its monitor at this point.
+				if (activeSession(actor)) actor.RetryOutstandingLevelGifts();
+			}
 		}
 
 		private void syncGameTimeIfDue(L1PcInstance pc) {
@@ -1351,7 +1345,6 @@ public final class CIOThreadCallback {
                     CSkillEffect_p_aura.AuraSkillBySkill(pc);
                 }
                 pc.RetryVitalPublication();
-                pc.RetryOutstandingLevelGifts();
                 pc.RetryBuilderParameterSave();
 			} finally {
 				finishPcWheelTask(owner, this, 1, USER_TIMER_TICK_MS);
@@ -1361,30 +1354,6 @@ public final class CIOThreadCallback {
 		@Override public boolean isCancelled() {
 			return h.isCancelled();
 		}
-	}
-
-	private static final class EndGhostTask implements WheelTask {
-		final int pcId; final long smartId; final int stamp; final TaskHandle h;
-		EndGhostTask(int pcId, long smartId, int stamp, TaskHandle h) { this.pcId = pcId; this.smartId = smartId; this.stamp = stamp; this.h = h; }
-		@Override public void run() {
-            if (h.isCancelled()) return;
-            final Object live = CWorld.getInstance().findObjectBySmartId(smartId);
-            if (!(live instanceof L1PcInstance)) { h.cancel(); return; }
-            final L1PcInstance pc = (L1PcInstance) live;
-            final CIOThread owner = CIOThreadCallback.getInstance().shardOf(pc);
-            if (owner != null) owner.dispatchPcWheelTask(this, pc, h, stamp);
-            else h.cancel();
-        }
-
-        @Override public void runOnController(L1PcInstance pc) {
-            if (!h.isCancelled() && pc.getId() == pcId && pc.getSessionStamp() == stamp
-                    && CWorld.getInstance().findObjectBySmartId(smartId) == pc) {
-                try { pc.endGhost() ; } catch (Throwable failure) {
-                    LOGGER.log(Level.SEVERE, "PC one-shot timer failed", failure);
-                }
-            }
-        }
-		@Override public boolean isCancelled() { return h.isCancelled(); }
 	}
 
 	private static final class InvisDelayTask implements WheelTask {
@@ -1513,7 +1482,7 @@ public final class CIOThreadCallback {
 		}
 	}
 
-	private enum SlotKind { GHOST_END, INVIS_DELAY, FISHING, HP_BAR, GENERIC }
+	private enum SlotKind { INVIS_DELAY, FISHING, HP_BAR, GENERIC }
 
 
 	static final class CIOThread implements Runnable {
@@ -2044,7 +2013,6 @@ public final class CIOThreadCallback {
                 }
             }
 			st.alive = false;
-			if (st.ghostHandle != null) { st.ghostHandle.cancel(); st.ghostHandle = null; }
 			if (st.invisHandle != null) { st.invisHandle.cancel(); st.invisHandle = null; }
 			if (st.fishingHandle != null) { st.fishingHandle.cancel(); st.fishingHandle = null; }
 			if (st.hpBarHandle != null) { st.hpBarHandle.cancel(); st.hpBarHandle = null; }
@@ -2106,6 +2074,20 @@ public final class CIOThreadCallback {
                 // Do not lose a timer when the 32-slot controller is full.
                 threadLocalTimer.schedule(WHEEL_TICK_MS, task, handle);
             }
+        }
+
+        boolean dispatchObserver(long smartId, int session, int generation) {
+            if (!CServerTimer.ownerSignalsOpen()
+                    || !(CWorld.getInstance().findObjectBySmartId(smartId) instanceof L1PcInstance pc)
+                    || !pc.ObserverTimerCurrent(session, generation)) return false;
+            final CUserSocket socket = pc.getNetConnection();
+            if (socket == null || !socket.isCurrentCharacter(pc)
+                    || CIOThreadCallback.getInstance().shardOf(pc) != this) return false;
+            final CIOState state = states.get(pc.getId());
+            if (state == null || !state.alive || state.sessionActor != pc || state.sessionStamp != session) return false;
+            final CCreatureController controller = pc.getCreatureController();
+            return controller != null && controller.actor() == pc
+                    && !controller.AddExecutableObserver(pc, session, generation, smartId);
         }
 
         void onPcWheelCompletion(WheelTask task, int mode, long delayMs) {
@@ -2359,7 +2341,6 @@ public final class CIOThreadCallback {
             st.alive = true;
 
 			switch (kind) {
-			case GHOST_END: if (st.ghostHandle != null) st.ghostHandle.cancel(); st.ghostHandle = handle; break;
 			case INVIS_DELAY: if (st.invisHandle != null) st.invisHandle.cancel(); st.invisHandle = handle; break;
 			case FISHING: if (st.fishingHandle != null && st.fishingHandle != handle) st.fishingHandle.cancel(); st.fishingHandle = handle; break;
 			case HP_BAR: if (st.hpBarHandle != null && st.hpBarHandle != handle) st.hpBarHandle.cancel(); st.hpBarHandle = handle; break;
@@ -2484,7 +2465,7 @@ public final class CIOThreadCallback {
 		L1PcInstance sessionActor;
 		int sessionStamp;
 		boolean alive;
-		TaskHandle ghostHandle, invisHandle, fishingHandle, hpBarHandle, userTimerHandle, generic[];
+		TaskHandle invisHandle, fishingHandle, hpBarHandle, userTimerHandle, generic[];
 		UserTimerTask userTimerTask;
 		int genericSize;
 
@@ -2551,7 +2532,6 @@ public final class CIOThreadCallback {
             for (int i = 0; i < vals.length; i++) {
                 final CIOState st = vals[i];
                 if (st == null) continue;
-                if (st.ghostHandle != null) st.ghostHandle.cancel();
                 if (st.invisHandle != null) st.invisHandle.cancel();
                 if (st.fishingHandle != null) st.fishingHandle.cancel();
                 if (st.hpBarHandle != null) st.hpBarHandle.cancel();
@@ -2638,9 +2618,7 @@ public final class CIOThreadCallback {
 		}
 		// ── AT (공격력) ──
 		if (ATvalue != pc.LawfulAT) {
-			if (pc.LawfulAT != 0) pc.setBapodmg(pc.LawfulAT * -1);
 			pc.LawfulAT = ATvalue;
-			if (ATvalue != 0) pc.setBapodmg(ATvalue);
 			SC_OwnCharStatus.send(pc);
 		}
 	}
@@ -3070,7 +3048,7 @@ public final class CIOThreadCallback {
 	 * 이미 owner thread 안이면 MPSC command allocation 없이 바로 wheel에 등록한다.
 	 */
     public boolean scheduleItemTimer(int objectId, int timerId, int generation, long delayMs) {
-        final L1Object object = CWorld.getInstance().findObject(objectId);
+        final CWorldObject object = CWorld.getInstance().findObject(objectId);
         return object instanceof L1ItemInstance item
                 && scheduleItemTimer(item, timerId, generation, delayMs);
     }

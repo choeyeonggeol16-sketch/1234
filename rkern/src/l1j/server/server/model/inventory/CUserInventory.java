@@ -128,7 +128,7 @@ public class CUserInventory extends CInventory {
                 _owner.stopEquipmentTimer(original);
                 removeItemCountCache(original.getItemId(), original.getCount());
                 _items.Pop(original);
-                if (original.getEndTime() != null) {
+                if (original.HasEndTime()) {
                     l1j.server.server.model.character.scheduler.CInventoryExpiry
                             .getInstance().cancelItem(_owner, original);
                 }
@@ -177,17 +177,17 @@ public class CUserInventory extends CInventory {
                 original.set_main_set_armor(false);
             }
             // Expiry remains below, after cancellation of the previous timer.
-            original.CopyItemAttributesFrom(image, image.getCount(), image.getChargeCount(), true, false, false);
+            original.CopyItemAttributesFrom(image, image.getCount(), image.getChargeCount(), true, false);
             addItemCountCache(original.getItemId(), original.getCount());
-            final boolean expiryChanged = !java.util.Objects.equals(
-                    original.getEndTime(), image.getEndTime());
-            if (expiryChanged && original.getEndTime() != null) {
+            final var previousExpiry = original.GetEndTimeValue();
+            final var nextExpiry = image.GetEndTimeValue();
+            if (previousExpiry != null && !previousExpiry.equals(nextExpiry)) {
                 l1j.server.server.model.character.scheduler.CInventoryExpiry
                         .getInstance().cancelItem(_owner, original);
             }
-            original.setEndTime(image.getEndTime());
+            original.SetEndTimeValue(nextExpiry);
             original._cha = _owner;
-            if (original.getEndTime() != null && !_owner.isLogoutStarted()) {
+            if (original.HasEndTime() && !_owner.isLogoutStarted()) {
                 l1j.server.server.model.character.scheduler.CInventoryExpiry
                         .getInstance().scheduleItem(_owner, original);
             }
@@ -195,7 +195,7 @@ public class CUserInventory extends CInventory {
                 // The old template's equipment modifiers were removed above.
                 // Reapply the new template without toggling equipped or issuing
                 // an independent inventory SQL update inside receipt replay.
-                equipment.validateSetItemAfterUnequip(oldTemplate);
+                equipment.ValidateSetItemAfterUnequip(oldTemplate);
                 if (original.isEquipped()) equipment.equipItem(original);
                 if (restorePrimary) equipment.restorePrimaryWeapon(original);
             }
@@ -240,7 +240,7 @@ public class CUserInventory extends CInventory {
                 catch (RuntimeException failure) { receiptNoticeFailed("new-item-enchant", failure); }
             }
             if (image.getItemId() == 700024) notifyEconomyBookmark(image);
-            if (image.getEndTime() != null && !_owner.isLogoutStarted()) {
+            if (image.HasEndTime() && !_owner.isLogoutStarted()) {
                 l1j.server.server.model.character.scheduler.CInventoryExpiry
                         .getInstance().scheduleItem(_owner, image);
             }
@@ -516,7 +516,7 @@ public class CUserInventory extends CInventory {
 	        RECEIPT_NOTICE_LOG.log(java.util.logging.Level.WARNING, "Accepted inventory insert notice failed", notice);
 	    }
         // Expiry registration is independent of packet delivery.
-        if (item.getEndTime() != null && !_owner.isLogoutStarted()
+        if (item.HasEndTime() && !_owner.isLogoutStarted()
                 && GetByServerID(item.getId()) == item) {
             try {
                 l1j.server.server.model.character.scheduler.CInventoryExpiry
@@ -713,25 +713,69 @@ public class CUserInventory extends CInventory {
 	}
 
     private static final long ALL_ITEM_SAVE_COLUMNS = (1L << 18) - 1L;
+    private static final int AUTOSAVE_BATCH_SIZE = 8;
 
-    public Iterable<L1ItemInstance> autosaveCandidates() {
-        if (CItemList.AUDIT_PERSISTENCE) return getItemSnapshot();
+    public boolean SendSaveItemInfo(long sessionEpoch) {
+        if (CItemList.AUDIT_PERSISTENCE) return auditAndSaveDirtyItems(sessionEpoch);
         final L1ItemInstance[] candidates = _items.dirtyPersistenceCandidates();
-        return candidates.length == 0 ? java.util.List.of() : java.util.Arrays.asList(candidates);
+        final int ownerId = _owner.getId();
+        boolean ready = true;
+        RuntimeException firstFailure = null;
+        int staged = 0;
+        for (int read = 0; read < candidates.length; read++) {
+            final L1ItemInstance item = candidates[read];
+            RuntimeException preparationFailure = null;
+            try {
+                // Only overwrite entries already consumed by this traversal.
+                if (prepareAutosaveItem(item)) candidates[staged++] = item;
+            } catch (RuntimeException failure) {
+                preparationFailure = failure;
+            }
+            if (staged != 0 && (staged == AUTOSAVE_BATCH_SIZE || preparationFailure != null
+                    || read == candidates.length - 1)) {
+                try {
+                    if (!CacheD.getInstance().saveItemsIfReady(
+                            _items, candidates, 0, staged, ownerId, sessionEpoch, ALL_ITEM_SAVE_COLUMNS))
+                        ready = false;
+                } catch (RuntimeException failure) {
+                    if (firstFailure == null) firstFailure = failure;
+                }
+                staged = 0;
+            }
+            // Admission errors for the preceding rows take priority.
+            if (firstFailure == null && preparationFailure != null) firstFailure = preparationFailure;
+        }
+        if (firstFailure != null) throw firstFailure;
+        return ready;
+    }
+
+    private boolean auditAndSaveDirtyItems(long sessionEpoch) {
+        boolean ready = true;
+        RuntimeException firstFailure = null;
+        for (L1ItemInstance item : getItemSnapshot()) {
+            try {
+                if (prepareAutosaveItem(item) && !CacheD.getInstance().saveItemIfReady(
+                        item, _owner.getId(), sessionEpoch, ALL_ITEM_SAVE_COLUMNS))
+                    ready = false;
+            } catch (RuntimeException failure) {
+                if (firstFailure == null) firstFailure = failure;
+            }
+        }
+        if (firstFailure != null) throw firstFailure;
+        return ready;
     }
 
     /** The autosave membership snapshot may contain an item which has since moved. */
-    public boolean saveDirtyItemIfReady(L1ItemInstance item, long sessionEpoch) {
-        if (item == null) return true;
+    private boolean prepareAutosaveItem(L1ItemInstance item) {
+        if (item == null) return false;
         final long revision = _items.persistenceRevision();
         final int columns = item.getRecordingColumns();
         if (_items.hasMissedPersistenceChange(item, columns, revision) && CItemList.AUDIT_PERSISTENCE) {
             System.getLogger(CUserInventory.class.getName()).log(System.Logger.Level.WARNING,
                     "Dirty audit missed item {0}, columns {1}", item.getId(), columns);
         }
-        if (columns == 0 || !HasItemInstance(item)) return true;
         // A full dirty image keeps reversions while earlier SQL is in flight.
-        return CacheD.getInstance().saveItemIfReady(item, _owner.getId(), sessionEpoch, ALL_ITEM_SAVE_COLUMNS);
+        return columns != 0 && HasItemInstance(item);
     }
 
 	@Override
@@ -778,7 +822,7 @@ public class CUserInventory extends CInventory {
         _itemCountMap.subtract(itemId, item.getCount());
         _items.Pop(item);
 
-        if (item.getEndTime() != null) {
+        if (item.HasEndTime()) {
             try {
                 l1j.server.server.model.character.scheduler.CInventoryExpiry
                         .getInstance().cancelItem(_owner, item);
@@ -868,49 +912,33 @@ public class CUserInventory extends CInventory {
 	}
 
 	public L1ItemInstance getArrow() {
-		return getBullet(0);
+		return AutoEquipArrowOrBolt(0);
 	}
 
 	/** 로봇시스템 **/
 
 	public L1ItemInstance getSting() {
-		return getBullet(15);
+		return AutoEquipArrowOrBolt(15);
 	}
 
-	// 스팅 타입수정
-	private L1ItemInstance getBullet(int type) {
-		L1ItemInstance bullet;
-		int priorityId = 0;
-		if (type == 0) {
-			priorityId = _arrowId;
-		}
-		if (type == 15) {
-			priorityId = _stingId;
-		}
-		if (priorityId > 0) {
-			bullet = GetFirstItemByClassID(priorityId);
-			if (bullet != null) {
-				return bullet;
-			} else {
-				if (type == 0) {
-					_arrowId = 0;
-				}
-				if (type == 15) {
-					_stingId = 0;
-				}
-			}
-		}
-
-        bullet = _items.GetFirstItemByType(type);
-        if (bullet != null) {
-            if (type == 0) _arrowId = bullet.getItem().getItemId();
-            if (type == 15) _stingId = bullet.getItem().getItemId();
-            SC_ItemName.send(_owner, bullet);
-            SC_ServerMessage.send(_owner, 452, bullet.getName());
-            return bullet;
+    private L1ItemInstance AutoEquipArrowOrBolt(int type) {
+        final boolean arrow = type == 0;
+        final int priorityId = arrow ? _arrowId : _stingId;
+        if (priorityId > 0) {
+            final L1ItemInstance selected = _items.GetFirstSelectedAmmunition(priorityId, arrow);
+            if (selected != null) return selected;
+            if (arrow) _arrowId = 0;
+            else _stingId = 0;
         }
-		return null;
-	}
+        final L1ItemInstance bullet = _items.GetFirstItemByType(type);
+        if (bullet == null) return null;
+        final int classId = bullet.getItem().getItemId();
+        if (arrow) _arrowId = classId;
+        else _stingId = classId;
+        SC_ItemName.send(_owner, bullet);
+        SC_ServerMessage.send(_owner, 452, bullet.getName());
+        return bullet;
+    }
 
 	public int getArrowItemId() {
 		return _arrowId;

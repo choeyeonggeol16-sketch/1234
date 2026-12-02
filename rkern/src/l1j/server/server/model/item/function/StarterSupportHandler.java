@@ -33,7 +33,7 @@ public class StarterSupportHandler {
      */
     public void handle(L1PcInstance pc, int itemId, L1ItemInstance item) {
         if (pc == null || item == null) return;
-        if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
             SC_ChatPacket.sendDirect(pc, pc, "이 아이템은 마을에서만 사용 할 수 있습니다.");
             return;
         }

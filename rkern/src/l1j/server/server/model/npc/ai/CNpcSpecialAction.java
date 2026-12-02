@@ -2,7 +2,7 @@ package l1j.server.server.model.npc.ai;
 
 import l1j.server.Config;
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -75,11 +75,11 @@ public final class CNpcSpecialAction {
     }
 
     private static void SandStorm(final L1NpcInstance npc) {
-        for (L1Object obj : npc.getKnownObjects()) {
+        for (CWorldObject obj : npc.getKnownObjects()) {
             if (obj instanceof L1PcInstance pc
                     && !pc.isDead()
-                    && npc.getLocation().getTileLineDistance(pc.getLocation()) <= 2) {
-                final L1Location loc = pc.getLocation().randomLocation(30, true);
+                    && npc.getTileLineDistance(pc) <= 2) {
+                final L1Location loc = pc.randomLocation(30, true);
                 pc.TeleportToLocation(loc.getX(), loc.getY(), (short) loc.getMapId(),
                         pc.getHeading(), 169, true, pc.getAutoHunt());
             }
@@ -87,10 +87,10 @@ public final class CNpcSpecialAction {
     }
 
     private static void FieldTrap(final L1NpcInstance npc) {
-        for (L1Object obj : npc.getKnownObjects()) {
+        for (CWorldObject obj : npc.getKnownObjects()) {
             if (obj instanceof L1PcInstance pc
                     && !pc.isDead()
-                    && npc.getLocation().getTileLineDistance(pc.getLocation()) <= 2) {
+                    && npc.getTileLineDistance(pc) <= 2) {
                 final int chance = GameRandom.nextInt(100) + 1;
                 if (chance < 40) pc.TeleportToLocation(33445, 33130, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
                 else if (chance < 60) pc.TeleportToLocation(33428, 33244, 4, pc.getHeading(), 169, true, pc.getAutoHunt());

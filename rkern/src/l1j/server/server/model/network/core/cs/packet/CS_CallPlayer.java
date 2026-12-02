@@ -43,11 +43,7 @@ public final class CS_CallPlayer {
         }
 
         final L1Location loc =
-                L1Location.randomLocation(
-                        target.getLocation(),
-                        1,
-                        2,
-                        false);
+                target.randomLocation(1, 2, false);
 
         pc.TeleportToLocation(
                 loc.getX(),

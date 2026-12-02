@@ -21,7 +21,7 @@ import l1j.server.server.Account;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.ReportTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.CMerchant;
@@ -313,7 +313,7 @@ public final class CS_Channel {
 
     private static void handleAutoReport(L1PcInstance pc, int objid) {
         if (pc == null || pc.getNetConnection() == null) return;
-        final L1Object obj = CWorld.getInstance().findObject(objid);
+        final CWorldObject obj = CWorld.getInstance().findObject(objid);
         if (!(obj instanceof L1PcInstance)) return;
         final L1PcInstance target = (L1PcInstance) obj;
         if (target.isGm()) {
@@ -365,7 +365,7 @@ for (L1PcInstance gm : CWorld.getInstance().getAllPlayers()) {
                         }
                     }
 }
-                    pc.startReportDeley();
+                    pc.SetStopBotReport();
                 });
             });
         } catch (RuntimeException ex) {
@@ -388,7 +388,7 @@ for (L1PcInstance gm : CWorld.getInstance().getAllPlayers()) {
         String seller=name.strip();
         if (seller.isEmpty() || seller.length()>32) return;
         final L1PcInstance merchant=CWorld.getInstance().getPlayer(seller);
-        final L1Object target;
+        final CWorldObject target;
         if (merchant!=null && merchant!=pc && merchant.getMapId()==800
                 && merchant.isPrivateShop()) {
             target=merchant;

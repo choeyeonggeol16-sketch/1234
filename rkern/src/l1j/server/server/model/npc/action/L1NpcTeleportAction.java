@@ -21,7 +21,7 @@ package l1j.server.server.model.npc.action;
 import org.w3c.dom.Element;
 
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.item.L1ItemId;
@@ -50,7 +50,7 @@ public class L1NpcTeleportAction extends L1NpcXmlAction {
 	}
 
 	@Override
-	public L1NpcHtml execute(String actionName, L1PcInstance pc, L1Object obj, byte[] args) {
+	public L1NpcHtml execute(String actionName, L1PcInstance pc, CWorldObject obj, byte[] args) {
         if (_price < 0 || _heading < 0 || _heading > 7
                 || !_loc.getMap().isInMap(_loc.getX(), _loc.getY())) {
             return L1NpcHtml.HTML_CLOSE;

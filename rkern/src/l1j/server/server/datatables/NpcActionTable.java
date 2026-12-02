@@ -31,7 +31,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.npc.action.L1NpcAction;
 import l1j.server.server.model.npc.action.L1NpcXmlParser;
@@ -85,7 +85,7 @@ public class NpcActionTable {
 		return _instance;
 	}
 
-	public L1NpcAction get(String actionName, L1PcInstance pc, L1Object obj) {
+	public L1NpcAction get(String actionName, L1PcInstance pc, CWorldObject obj) {
 		for (L1NpcAction action : _actions) {
 			if (action.acceptsRequest(actionName, pc, obj)) {
 				return action;
@@ -94,7 +94,7 @@ public class NpcActionTable {
 		return null;
 	}
 
-	public L1NpcAction get(L1PcInstance pc, L1Object obj) {
+	public L1NpcAction get(L1PcInstance pc, CWorldObject obj) {
 		for (L1NpcAction action : _talkActions) {
 			if (action.acceptsRequest("", pc, obj)) {
 				return action;

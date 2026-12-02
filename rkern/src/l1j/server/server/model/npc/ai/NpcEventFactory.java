@@ -14,7 +14,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1ScarecrowInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
@@ -137,7 +137,7 @@ public final class NpcEventFactory {
 	 * NpcAiTicker worker별로 사실상 하나씩 생성되어 계속 재사용.
 	 * 조회할 때마다 ArrayList 만드는 GC 제거.
 	 */
-	private static final ThreadLocal<ArrayList<L1Object>> OBJECT_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(64));
+	private static final ThreadLocal<ArrayList<CWorldObject>> OBJECT_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(64));
     private static final ThreadLocal<ArrayList<L1Character>> HATE_TARGET_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(16));
 
     private static final int RETAIL_CLAN_HELP_RANGE_WORLD = 500;
@@ -373,7 +373,7 @@ public final class NpcEventFactory {
 		int bestDist = Integer.MAX_VALUE;
 		int bestId = Integer.MAX_VALUE;
 
-		for (L1Object obj : npc.getKnownObjects()) {
+		for (CWorldObject obj : npc.getKnownObjects()) {
 			if (!(obj instanceof L1PcInstance)) {
 				continue;
 			}
@@ -389,9 +389,7 @@ public final class NpcEventFactory {
 			}
 
 			final int dist =
-					npc.getLocation()
-							.getTileLineDistance(
-									pc.getLocation());
+					npc.getTileLineDistance(pc);
 
 			final int id =
 					pc.getId();
@@ -469,7 +467,7 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		final L1Object obj =
+		final CWorldObject obj =
 				CWorld.getInstance()
 						.findObject(occupierId);
 
@@ -506,7 +504,7 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		final L1Object obj =
+		final CWorldObject obj =
 				CWorld.getInstance()
 						.findObject(occupierId);
 
@@ -729,7 +727,7 @@ public final class NpcEventFactory {
 				continue;
 			}
 
-			final L1Object obj =
+			final CWorldObject obj =
 					CWorld.getInstance()
 							.findObject(occupierId);
 
@@ -808,9 +806,7 @@ public final class NpcEventFactory {
 	        }
 
 	        final int dist =
-	                npc.getLocation()
-	                        .getTileLineDistance(
-	                                cha.getLocation());
+	                npc.getTileLineDistance(cha);
 
 	        if (dist > range) {
 	            continue;
@@ -1024,12 +1020,12 @@ public final class NpcEventFactory {
         final int sx = source.getX();
         final int sy = source.getY();
         final int mapId = source.getMapId();
-        final ArrayList<L1Object> nearby = OBJECT_BUFFER.get();
+        final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
         try {
             CWorld.getInstance().getClusterGrid().queryNearby(
                     source, CLAN_HELP_RANGE_TILES, nearby);
             for (int i = 0, n = nearby.size(); i < n; i++) {
-                final L1Object object = nearby.get(i);
+                final CWorldObject object = nearby.get(i);
                 if (!(object instanceof L1NpcInstance helper)
                         || !IsClanHelpCandidate(source, sourceTemplate, helper,
                                 sx, sy, mapId, damage)) continue;
@@ -1087,7 +1083,7 @@ public final class NpcEventFactory {
         if (groupId == 0) return;
 
         // Legacy ID-only links have no group object; retain the original query.
-        final ArrayList<L1Object> nearby =
+        final ArrayList<CWorldObject> nearby =
                 OBJECT_BUFFER.get();
 
         CWorld.getInstance()
@@ -1102,7 +1098,7 @@ public final class NpcEventFactory {
                     i < size;
                     i++) {
 
-                final L1Object obj =
+                final CWorldObject obj =
                         nearby.get(i);
 
                 if (!(obj instanceof L1MonsterInstance)) {
@@ -1160,7 +1156,7 @@ public final class NpcEventFactory {
 			return;
 		}
 
-		for (L1Object obj : pc.getKnownObjects()) {
+		for (CWorldObject obj : pc.getKnownObjects()) {
 			if (!(obj instanceof L1MonsterInstance)) {
 				continue;
 			}
@@ -1190,7 +1186,7 @@ public final class NpcEventFactory {
 			return;
 		}
 
-		for (L1Object obj : pc.getKnownObjects()) {
+		for (CWorldObject obj : pc.getKnownObjects()) {
 			if (!(obj instanceof L1MonsterInstance)) {
 				continue;
 			}
@@ -1198,7 +1194,7 @@ public final class NpcEventFactory {
 			if (monster.isDestroyed() || monster.isDead()
 					|| monster.getCurrentHp() <= 0
 					|| monster.getMapId() != pc.getMapId()
-					|| !monster.getLocation().isInScreen(pc.getLocation())) {
+					|| !monster.isInScreen(pc)) {
 				continue;
 			}
 			onSeePlayer(monster, pc);
@@ -1228,12 +1224,11 @@ public final class NpcEventFactory {
 					|| pc.isInvisble()
 					|| pc.isGhost()
 					|| pc.isPrivateShop()
-					|| !monster.getLocation().isInScreen(pc.getLocation())) {
+					|| !monster.isInScreen(pc)) {
 				continue;
 			}
 
-			final int dist = monster.getLocation()
-					.getTileLineDistance(pc.getLocation());
+			final int dist = monster.getTileLineDistance(pc);
 			final int id = pc.getId();
 			if (dist < bestDist || (dist == bestDist && id < bestId)) {
 				best = pc;
@@ -1313,12 +1308,12 @@ public final class NpcEventFactory {
 			return;
 		}
 
-		final ArrayList<L1Object> nearby = OBJECT_BUFFER.get();
+		final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
 		CWorld.getInstance().getClusterGrid().queryNearby(moved, -1, nearby);
 
 		try {
 			for (int i = 0, size = nearby.size(); i < size; i++) {
-				final L1Object obj = nearby.get(i);
+				final CWorldObject obj = nearby.get(i);
 
 				if (obj == null
 						|| obj == moved
@@ -1513,8 +1508,8 @@ public final class NpcEventFactory {
 			}
 		}
 
-		final int ad = npc.getLocation().getTileLineDistance(candidate.getLocation());
-		final int bd = npc.getLocation().getTileLineDistance(current.getLocation());
+		final int ad = npc.getTileLineDistance(candidate);
+		final int bd = npc.getTileLineDistance(current);
 		return ad < bd;
 	}
 
@@ -1562,7 +1557,7 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		final ArrayList<L1Object> nearby = OBJECT_BUFFER.get();
+		final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
 
 		CWorld.getInstance().getClusterGrid().queryNearby(npc, -1, nearby);
 
@@ -1570,7 +1565,7 @@ public final class NpcEventFactory {
 
 		try {
 			for (int i = 0, size = nearby.size(); i < size; i++) {
-				final L1Object obj = nearby.get(i);
+				final CWorldObject obj = nearby.get(i);
 
 				if (!(obj instanceof L1MonsterInstance)
 						&& !(obj instanceof L1ScarecrowInstance)) {
@@ -1711,8 +1706,8 @@ public final class NpcEventFactory {
 				&& (!pc.isInvisble() || agrocoi);
 
 		if (!bypassAgroRule) {
-			if ((karma < 0 && pc.getKarmaLevel() >= 1)
-					|| (karma > 0 && pc.getKarmaLevel() <= -1)) {
+			if ((karma < 0 && pc.GetKarmaLevel() >= 1)
+					|| (karma > 0 && pc.GetKarmaLevel() <= -1)) {
 				return false;
 			}
 
@@ -1783,7 +1778,7 @@ public final class NpcEventFactory {
 	        return;
 	    }
 
-	    final ArrayList<L1Object> nearby =
+	    final ArrayList<CWorldObject> nearby =
 	            OBJECT_BUFFER.get();
 
 	    CWorld.getInstance()
@@ -1802,7 +1797,7 @@ public final class NpcEventFactory {
 	                i < size;
 	                i++) {
 
-	            final L1Object obj = nearby.get(i);
+	            final CWorldObject obj = nearby.get(i);
 
 	            if (!(obj instanceof L1NpcInstance)
 	                    || obj == source) {

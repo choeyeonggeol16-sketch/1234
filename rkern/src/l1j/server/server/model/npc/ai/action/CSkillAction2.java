@@ -4,7 +4,7 @@ import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 
 import java.util.ArrayList;
@@ -22,6 +22,7 @@ import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -336,7 +337,7 @@ public final class CSkillAction2 {
             return false;
         }
 
-        if (attacker.hasSkillEffect(L1SkillId.SILENCE)) {
+        if (!CCreatureSkillMod.CanSpellNpcAction(attacker)) {
             return false;
         }
 
@@ -712,8 +713,7 @@ public final class CSkillAction2 {
             final L1Character mainTarget) {
 
         final int dist =
-                attacker.getLocation()
-                        .getTileLineDistance(mainTarget.getLocation());
+                attacker.getTileLineDistance(mainTarget);
 
         if (dist > e.range) {
             return false;
@@ -736,7 +736,7 @@ public final class CSkillAction2 {
         boolean includesMainTarget = false;
 
         if (e.areaHeight > 0) {
-            final ArrayList<L1Object> olist =
+            final ArrayList<CWorldObject> olist =
                     CWorld.getInstance()
                             .getVisibleBoxObjects(
                                     attacker,
@@ -749,7 +749,7 @@ public final class CSkillAction2 {
                         k < osz;
                         k++) {
 
-                    final L1Object obj = olist.get(k);
+                    final CWorldObject obj = olist.get(k);
 
                     if (!(obj instanceof L1Character)) {
                         continue;
@@ -955,9 +955,7 @@ public final class CSkillAction2 {
 
         if (e.triRange != 0) {
             final int distance =
-                    attacker.getLocation()
-                            .getTileLineDistance(
-                                    target.getLocation());
+                    attacker.getTileLineDistance(target);
 
             final int tr = e.triRange;
 
@@ -996,9 +994,9 @@ public final class CSkillAction2 {
         final int family =
                 attacker.getNpcTemplate().get_family();
 
-        final ArrayList<L1Object> objects = CWorld.getInstance().getVisibleObjects(attacker);
+        final ArrayList<CWorldObject> objects = CWorld.getInstance().getVisibleObjects(attacker);
         for (int i = 0, size = objects.size(); i < size; i++) {
-            final L1Object object = objects.get(i);
+            final CWorldObject object = objects.get(i);
 
             if (!(object instanceof L1NpcInstance)) {
                 continue;
@@ -1095,8 +1093,7 @@ public final class CSkillAction2 {
                             .nextId());
 
             final L1Location loc =
-                    attacker.getLocation()
-                            .randomLocation(8, false);
+                    attacker.randomLocation(8, false);
 
             mob.setX(loc.getX());
             mob.setY(loc.getY());
@@ -1176,9 +1173,9 @@ public final class CSkillAction2 {
             L1Character picked = null;
             int seen = 0;
 
-            final ArrayList<L1Object> objects = CWorld.getInstance().getVisibleObjects(attacker);
+            final ArrayList<CWorldObject> objects = CWorld.getInstance().getVisibleObjects(attacker);
             for (int i = 0, size = objects.size(); i < size; i++) {
-                final L1Object obj = objects.get(i);
+                final CWorldObject obj = objects.get(i);
 
                 if (!(obj instanceof L1Character)) {
                     continue;
@@ -1199,9 +1196,7 @@ public final class CSkillAction2 {
 
                 if (e.triRange != 0) {
                     final int d =
-                            attacker.getLocation()
-                                    .getTileLineDistance(
-                                            cha.getLocation());
+                            attacker.getTileLineDistance(cha);
 
                     final int tr = e.triRange;
 

@@ -4,7 +4,7 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.CParty;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.datatables.KeyTable;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.instance.dungeon.valakasroom.ValakasRoomSystem;
@@ -302,21 +302,21 @@ final class NpcGameEventActions {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(MapId);
 			if (randomRange == 0) {
-				npc.getLocation().set(x, y, MapId);
-				npc.getLocation().forward(Heading);
+				npc.setLocation(x, y, MapId);
+				npc.forwardPosition(Heading);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(x + GameRandom.spawnOffset(randomRange));
 					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					if (npc.getMap().isInMap(npc.getX(), npc.getY()) && npc.getMap().isPassable(npc.getX(), npc.getY())) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 				if (tryCount >= 50) {
-					npc.getLocation().forward(Heading);
+					npc.forwardPosition(Heading);
 				}
 			}
 
@@ -481,7 +481,7 @@ final class NpcGameEventActions {
         SC_SystemMessage.send(pc, "발라카스 인스턴스 입장을 완료하지 못했습니다.");
     }
 
-    static String orim(L1PcInstance pc, L1Object obj, String s, String htmlid) {
+    static String orim(L1PcInstance pc, CWorldObject obj, String s, String htmlid) {
         if (s.equalsIgnoreCase("b")) return enterOrim(pc, (L1NpcInstance) obj, htmlid);
         if (s.equalsIgnoreCase("c")) {
             if (pc.getInventory().HaveItemByClassId(410095, 1)) return "j_html03";

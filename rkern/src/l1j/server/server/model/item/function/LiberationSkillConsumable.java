@@ -6,11 +6,11 @@ import l1j.server.Config;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.GameUtils;
 
 /** Consumable active skill for item ID 70735. */
 final class LiberationSkillConsumable {
@@ -22,7 +22,7 @@ final class LiberationSkillConsumable {
                 SC_SystemMessage.send(pc, "\\fY리버레이션 대기시간 : " + n + "초 후에 사용가능합니다.");
                 return;
             }
-            if (GameUtils.isNonAction(pc)) {
+            if (!CCreatureSkillMod.CanUseItem(pc)) {
                 return;
             }
             if (pc.isInvisble()) {

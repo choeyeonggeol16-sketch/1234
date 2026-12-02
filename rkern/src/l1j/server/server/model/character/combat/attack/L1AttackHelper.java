@@ -76,7 +76,7 @@ public final class L1AttackHelper {
 		return 2;                                  // 일반 근접 1칸
 	}
 
-	public static int calcPcHitH(
+	public static int CalcPcPHit(
 			final L1PcInstance pc,
 			final boolean isRanged,
 			final int weaponAddHit,
@@ -97,20 +97,17 @@ public final class L1AttackHelper {
 
 		int baseHit;
 		int statHit;
-		long miscHit;
 
 		if (isRanged) {
 			baseHit = pc.getBaseBowHitByLevelClass();
 			statHit = CPCParamDB.원거리명중(pc.GetTotalStatDex());
-			miscHit = (long) pc.getBowHitup() + pc.getBowHitRate();
 		} else {
 			baseHit = pc.getBaseMeleeHitByLevelClass();
 			statHit = CPCParamDB.근거리명중(pc.GetTotalStatStr());
-			miscHit = (long) pc.getHitup() + pc.getHitRate();
 		}
 
 		// 최종 H
-		long H = (long) baseHit + statHit + miscHit + wpnPart - weightPenalty - lossPenalty;
+		long H = (long) baseHit + statHit + pc.GetPHitBonus(isRanged) + wpnPart - weightPenalty - lossPenalty;
 
 		if (H < 0) H = 0;
 		if (H > 300) H = 300;

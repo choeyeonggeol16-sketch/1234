@@ -50,14 +50,6 @@ public final class SC_MessageYN {
             if (!committed) conn.abortDirectFrame(frame);
         }
     }
-    public static void broadcast(int type, String message) {
-        CSharedBroadcast.sendWrittenAll(b -> {
-            b.put((byte)Opcodes.S_ASK).putShort((short)0).putInt(0).putShort((short)type);
-            CSharedBroadcast.writeMS949(b,message);
-            b.put((byte)0);
-        });
-    }
-
 
     /** Exact direct-writer S_ASK frame, including original idx, type and
      * MS949 null-terminated message. The idx is not a per-user token.

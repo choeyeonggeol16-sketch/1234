@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.User;
@@ -21,7 +22,7 @@ final class AccountPositionRecoveryItems {
         int[] loc = null;
         switch (itemId) {
 		case 210104:
-			if (pc.isstop() || pc.hasSkillEffect(L1SkillId.DESPERADO) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+			if (!CCreatureSkillMod.CanRecoverPosition(pc)) {
 				SC_SystemMessage.send(pc, "사용할 수 없는 상태입니다.");
 				return;
 			}
@@ -29,7 +30,7 @@ final class AccountPositionRecoveryItems {
 				SC_SystemMessage.send(pc, "여기서는 사용할 수 없습니다.");
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.쉐도우제약) || pc.hasSkillEffect(L1SkillId.이터디스)) {
+			if (CCreatureSkillMod.HasEternityOrShadowBinding(pc)) {
 				SC_SystemMessage.send(pc, "사용할 수 없는 상태입니다.");
 				return;
 			}

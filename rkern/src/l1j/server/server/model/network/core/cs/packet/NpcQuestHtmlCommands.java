@@ -7,7 +7,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
@@ -24,7 +24,7 @@ import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAH
 final class NpcQuestHtmlCommands {
     private NpcQuestHtmlCommands() {}
 
-    static void handle(CUserSocket client, L1PcInstance pc, L1Object obj, int objid,
+    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;
@@ -49,8 +49,8 @@ final class NpcQuestHtmlCommands {
             }
         } else if (templateId == 80049) {
             if (s.equalsIgnoreCase("1")) {
-                if (pc.getKarma() <= -10000000) {
-                    pc.setKarma(1000000);
+                if (pc.GetKarma() <= -10000000) {
+                    pc.SetKarma(1000000);
                     SC_ServerMessage.send(pc, 1078);
                     SC_Karma.send(pc);
                     htmlid = "betray13";
@@ -71,7 +71,7 @@ final class NpcQuestHtmlCommands {
                 if (pc.getInventory().HaveItemByClassId(40066)) {
                     htmlid = "";
                 } else {
-                    if (pc.getKarmaLevel() < -1) {
+                    if (pc.GetKarmaLevel() < -1) {
                         pc.TeleportToLocation(32683, 32895, 608, 5, 169, true, false);
                     }
                 }
@@ -91,7 +91,7 @@ final class NpcQuestHtmlCommands {
                 }
             }
         } else if (templateId == 80053) {
-            int karmaLevel = pc.getKarmaLevel();
+            int karmaLevel = pc.GetKarmaLevel();
             if (s.equalsIgnoreCase("a")) {
                 int aliceMaterialId = 0;
 
@@ -206,7 +206,7 @@ final class NpcQuestHtmlCommands {
             }
         } else if (templateId == 80056) {
             L1NpcInstance npc = (L1NpcInstance) obj;
-            if (pc.getKarma() <= -10000000) {
+            if (pc.GetKarma() <= -10000000) {
                 NpcQuestTransactions.getBloodCrystalByKarma(pc, npc, s);
             }
             htmlid = "";
@@ -246,7 +246,7 @@ final class NpcQuestHtmlCommands {
                  */) {
                     htmlid = "";
                 } else {
-                    if (pc.getKarmaLevel() > 1) {
+                    if (pc.GetKarmaLevel() > 1) {
                         // true);
                         pc.TeleportToLocation(32674, 32832, 602, 2, 169, true, false);
                     }
@@ -254,8 +254,8 @@ final class NpcQuestHtmlCommands {
             }
         } else if (templateId == 80066) {
             if (s.equalsIgnoreCase("1")) {
-                if (pc.getKarma() >= 10000000) {
-                    pc.setKarma(-1000000);
+                if (pc.GetKarma() >= 10000000) {
+                    pc.SetKarma(-1000000);
                     SC_ServerMessage.send(pc, 1079);
                     SC_Karma.send(pc);
                     htmlid = "betray03";
@@ -277,7 +277,7 @@ final class NpcQuestHtmlCommands {
                 }
             }
         } else if (templateId == 80072) {
-            int karmaLevel = pc.getKarmaLevel();
+            int karmaLevel = pc.GetKarmaLevel();
             if (s.equalsIgnoreCase("0")) {
                 htmlid = "lsmitha";
             } else if (s.equalsIgnoreCase("1")) {
@@ -474,15 +474,15 @@ final class NpcQuestHtmlCommands {
             // 라폰스시작
         } else if (templateId == 80074) {
             L1NpcInstance npc = (L1NpcInstance) obj;
-            if (pc.getKarma() >= 10000000) {
+            if (pc.GetKarma() >= 10000000) {
                 NpcQuestTransactions.getSoulCrystalByKarma(pc, npc, s);
             }
             htmlid = "";
         } else if (templateId == 50007) { // 에스메랄다
             NpcTravelCommands.esmeralda(pc, s);
         } else if (templateId == 80057) {
-            htmlid = NpcQuestTransactions.karmaLevelToHtmlId(pc.getKarmaLevel());
-            htmldata = new String[] { String.valueOf(pc.getKarmaPercent()) };
+            htmlid = NpcQuestTransactions.karmaLevelToHtmlId(pc.GetKarmaLevel());
+            htmldata = new String[] { String.valueOf(pc.GetKarmaPercent()) };
         } else if (templateId == 80059
                 || templateId == 80060
                 || templateId == 80061

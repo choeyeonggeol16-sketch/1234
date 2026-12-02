@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import java.sql.Timestamp;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
@@ -28,10 +28,10 @@ final class ItemActionAdmission {
             int delayEffect = ((L1EtcItem) item.getItem()).get_delayEffect();
             if (delayEffect > 0) {
 
-                Timestamp lastUsed = item.getLastUsed();
+                final ItemTime lastUsed = item.GetLastUsedValue();
                 if (lastUsed != null) {
                     final long now = System.currentTimeMillis();
-                    final long remainingSeconds = delayEffect - (now - lastUsed.getTime()) / 1000;
+                    final long remainingSeconds = delayEffect - (now - lastUsed.epochMillis()) / 1000;
                     if (remainingSeconds >= 0) {
                         SC_SystemMessage.send(pc, (remainingSeconds / 60) + "분 "
                                 + (remainingSeconds % 60) + "초 후에 사용할 수 있습니다. ");

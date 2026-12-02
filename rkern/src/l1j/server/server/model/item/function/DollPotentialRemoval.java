@@ -29,9 +29,9 @@ final class DollPotentialRemoval {
     }
 
     private static void removeVitalDefense(L1PcInstance pc) {
+        // The managed stop already removes its HP/MP bonus.
 		if(pc.hasSkillEffect(L1SkillId.hp300)) {
 			pc.removeSkillEffect(L1SkillId.hp300);
-			pc.addMaxHp(-300);	
 			SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
 			SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
             sendEnd(pc, L1SkillId.hp300);
@@ -41,7 +41,6 @@ final class DollPotentialRemoval {
 
 		if(pc.hasSkillEffect(L1SkillId.mp300)) {
 			pc.removeSkillEffect(L1SkillId.mp300);
-			pc.addMaxMp(-300);	
 			SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
 			SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
             sendEnd(pc, L1SkillId.mp300);
@@ -107,14 +106,12 @@ final class DollPotentialRemoval {
 
 		if(pc.hasSkillEffect(L1SkillId.콘3)) {
 			pc.removeSkillEffect(L1SkillId.콘3);
-			pc.AddStatBonusCon((byte) -3);
             sendEnd(pc, L1SkillId.콘3);
 			SC_OwnCharAttrDef.send(pc);
 		}
 
 		if(pc.hasSkillEffect(L1SkillId.위즈3)) {
 			pc.removeSkillEffect(L1SkillId.위즈3);
-			pc.AddStatBonusWis((byte) -3);
             sendEnd(pc, L1SkillId.위즈3);
 			SC_OwnCharAttrDef.send(pc);
 		}

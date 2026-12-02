@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.item.proc.model.ItemSkillModel;
@@ -30,7 +31,7 @@ public class Atk_MPDrainAndGet extends ItemSkillModel{
 		if(eff_id > 0){
 			SC_SkillSound.sendAndBroadcast(defender, defender.getId(), eff_id);
 		}
-		if(GameUtils.isUnbeatable(defender))
+		if(!CCreatureSkillMod.CanGetDamageHP(defender))
 			return 0D;
 		
 		int d = 0;

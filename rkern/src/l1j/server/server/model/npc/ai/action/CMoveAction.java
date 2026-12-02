@@ -4,12 +4,13 @@ import l1j.server.server.shared.GameRandom;
 
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.utils.NpcAiUtil;
@@ -260,7 +261,7 @@ public final class CMoveAction {
             final int y,
             final double distance) {
 
-        if (creature.isSleeped() && distance >= 2D) {
+        if (CCreatureSkillMod.IsAsleep(creature) && distance >= 2D) {
             return DIR_RETRY;
         }
 
@@ -586,7 +587,7 @@ public final class CMoveAction {
     }
 
     public static long GetFollowPosition(
-            final L1Object creature,
+            final CWorldObject creature,
             final L1Character anchor) {
 
         final L1Map map = creature.getMap();

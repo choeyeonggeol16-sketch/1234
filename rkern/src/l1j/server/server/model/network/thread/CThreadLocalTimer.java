@@ -30,6 +30,8 @@ public final class CThreadLocalTimer {
 	private static final byte KIND_NPC_TIMER = 7;
     private static final byte KIND_PC_TELEPORT = 8;
     private static final byte KIND_EQUIPMENT = 9;
+    private static final byte KIND_PC_VIOLET = 10;
+    private static final byte KIND_PC_OBSERVER = 11;
 
     final int tickMs;
     final CSlot[] buckets;
@@ -222,6 +224,29 @@ public final class CThreadLocalTimer {
         node.kind = KIND_EQUIPMENT;
         node.payload = timer;
         node.l0 = generation;
+        publish(node);
+        return true;
+    }
+
+    synchronized boolean scheduleVioletBoy(long delayMs, L1PcInstance pc, int session, long phaseDeadlineMs) {
+        if (closed || !owner.running || !CServerTimer.ownerSignalsOpen()) return false;
+        final Node node = obtainNode(delayMs);
+        node.kind = KIND_PC_VIOLET;
+        node.payload = pc;
+        node.p0 = session;
+        // The wheel can retry delivery at a new dueMs without moving the old one-second phase.
+        node.l0 = phaseDeadlineMs;
+        publish(node);
+        return true;
+    }
+
+    synchronized boolean scheduleObserver(long delayMs, long smartId, int session, int generation) {
+        if (closed || !owner.running || !CServerTimer.ownerSignalsOpen()) return false;
+        final Node node = obtainNode(delayMs);
+        node.kind = KIND_PC_OBSERVER;
+        node.l0 = smartId;
+        node.p0 = session;
+        node.p1 = generation;
         publish(node);
         return true;
     }
@@ -424,6 +449,17 @@ public final class CThreadLocalTimer {
             ((CEquipmentTimer) node.payload).timerExpired(node.l0);
             return false;
         }
+
+        case KIND_PC_VIOLET: {
+            final L1PcInstance pc = (L1PcInstance) node.payload;
+            if (!CServerTimer.ownerSignalsOpen() || !pc.VioletBoyTimerCurrent(node.p0, node.l0)) return false;
+            final CCreatureController controller = pc.getCreatureController();
+            return controller != null && controller.actor() == pc
+                    && !controller.AddExecutableVioletBoy(pc, node.p0, owner.idx, node.l0);
+        }
+
+        case KIND_PC_OBSERVER:
+            return owner.dispatchObserver(node.l0, node.p0, node.p1);
 
         case KIND_PC_TELEPORT: {
             final Object obj = CWorld.getInstance().findObjectBySmartId(node.l0);

@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
@@ -19,7 +20,7 @@ public class Atk_DiceDagger extends ItemSkillModel{
 		if(hp <= 0)
 			return 0D;
 		
-		if(isCounterMagic(defender) || GameUtils.isUnbeatable(defender)){
+		if(isCounterMagic(defender) || !CCreatureSkillMod.CanGetDamageHP(defender)){
 			remove(attacker, t_item);
 			return 0D;
 		}

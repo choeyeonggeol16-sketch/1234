@@ -13,10 +13,10 @@ public final class CItem {
 
     private CItem() {}
 
-    static byte[] assemble(L1ItemInstance item, L1PcInstance owner, boolean compact) {
-        final ItemPresentOutStream out = new ItemPresentOutStream();
+    static void AssembleItemInfoImpl(L1ItemInstance item, L1PcInstance owner, boolean compact,
+            ItemPresentOutStream out) {
         final L1Item template = item.getItem();
-        try (out) {
+        try {
             final int type = template.getType2();
             if (type == 1 || type == 2) {
                 EquipmentOptionPresentation.write(item, owner, out, compact);
@@ -28,25 +28,22 @@ public final class CItem {
         } catch (Exception failure) {
             failure.printStackTrace();
         }
-        return out.getBytes();
     }
 
-    static byte[] assembleBriefItem(L1ItemInstance item) {
-        final ItemPresentOutStream out = new ItemPresentOutStream();
-        try (out) {
+    static void AssembleBriefItemInfoImpl(L1ItemInstance item, ItemPresentOutStream out) {
+        try {
             if (item.getItem().getType2() == 0) EtcItemPresentation.writeBrief(item, out);
             appendExpiry(item, out);
         } catch (Exception failure) {
             failure.printStackTrace();
         }
-        return out.getBytes();
     }
 
     private static void appendExpiry(L1ItemInstance item, ItemPresentOutStream output) {
-        final var endTime = item.getEndTime();
+        final var endTime = item.GetEndTimeValue();
         if (endTime != null && item.isIdentified()) {
             output.writeC(61);
-            output.writeD((endTime.getTime() - LEGACY_TIME_ORIGIN_MS) / 1_000L * 6L);
+            output.writeD((endTime.epochMillis() - LEGACY_TIME_ORIGIN_MS) / 1_000L * 6L);
         }
     }
 }

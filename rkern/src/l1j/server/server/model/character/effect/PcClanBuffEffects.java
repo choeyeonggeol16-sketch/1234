@@ -87,10 +87,11 @@ public final class PcClanBuffEffects {
         if (pc.getClanid() != clanId) return;
         final Kind kind = Kind.fromItemId(itemId);
         if (kind == null || kind.skillId != skillId) return;
-        pc.skillEffectRemoveFromOwner(skillId, true);
+        final boolean refreshing = pc.hasSkillEffect(skillId);
         apply(pc, kind);
-        pc.skillEffectSetFromOwner(skillId, (int) Math.clamp(seconds * 1000L, 0, Integer.MAX_VALUE));
-        SC_InventoryIcon.icoNew(pc, skillId, kind.icon, seconds, true);
+        pc.skillEffectRefreshFromOwner(skillId, (int) Math.clamp(seconds * 1000L, 0, Integer.MAX_VALUE));
+        if (refreshing) SC_InventoryIcon.icoReset(pc, skillId, kind.icon, seconds, true);
+        else SC_InventoryIcon.icoNew(pc, skillId, kind.icon, seconds, true);
         SC_SkillSound.send(pc, pc.getId(), 13566);
         SC_SkillSound.broadcast(pc, pc.getId(), 13566);
         if (kind == Kind.혈맹버프회복) {

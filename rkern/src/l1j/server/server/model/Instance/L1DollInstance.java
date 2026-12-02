@@ -5,7 +5,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.character.animation.CSpriteTiming;
@@ -31,7 +31,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_N
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
 
-public final class L1DollInstance extends L1Object implements CIOThreadCallback.WheelTask {
+public final class L1DollInstance extends CWorldObject implements CIOThreadCallback.WheelTask {
 	private static final long serialVersionUID = 1L;
 
 	// TODO 1단계 마법인형
@@ -241,7 +241,7 @@ public final class L1DollInstance extends L1Object implements CIOThreadCallback.
     long followStep() {
         if (!isActive()) return 500L;
         final L1Map map = getMap();
-        final int distance = getLocation().getTileLineDistance(master.getLocation());
+        final int distance = getTileLineDistance(master);
         if (distance >= 40) {
             relocate(master.getX(), master.getY(), map, getHeading());
             return 300L;

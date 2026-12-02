@@ -66,12 +66,9 @@ public static void useGreenPotion(L1PcInstance pc, int itemId) {
 		sendSound(pc, pc.getId(), 191);
 		broadcastSound(pc, pc.getId(), 191);
 		sendMessage(pc, 183);
-		// XXX:헤이스트아이템 장비시, 취한 상태가 해제되는지 불명
 		if (pc.getHasteItemEquipped() > 0) {
 			return;
 		}
-		// 취한 상태를 해제
-		pc.setDrink(false);
 
 		// 헤이 파업, 그레이터 헤이 파업과는 중복 하지 않는다
 		if (pc.hasSkillEffect(HASTE)) {

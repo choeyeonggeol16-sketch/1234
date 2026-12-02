@@ -3,7 +3,7 @@ package l1j.server.server.model.world.instance.dungeon.orim;
 import java.util.ArrayList;
 import java.util.Iterator;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -136,7 +136,7 @@ class OrimFight extends Thread {
 
 		L1NpcInstance Npc = null;
 
-		Iterator<L1Object> localIterator = CWorld.getInstance().getMapObjects(9101).iterator();
+		Iterator<CWorldObject> localIterator = CWorld.getInstance().getMapObjects(9101).iterator();
 
 		while (localIterator.hasNext()) {
 			Object obj = localIterator.next();

@@ -25,7 +25,7 @@ import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.MessengerInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.world.event.CEvent;
@@ -571,7 +571,7 @@ public final class CBugRace extends CEvent {
 
 	private void doorAction(boolean open) {
 
-		for (L1Object object : CWorld.getInstance().getMapObjects(4)) {
+		for (CWorldObject object : CWorld.getInstance().getMapObjects(4)) {
 			if (!(object instanceof CDoor)) {
 				continue;
 			}

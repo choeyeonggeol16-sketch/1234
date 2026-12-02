@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ClanJoinInstance;
 import l1j.server.server.model.Instance.L1CompanionInstance;
@@ -124,7 +124,7 @@ public enum SkillUseInitializer {
         // Fire Wall derives its direction from the selected tile and limits the path itself.
         if (skillId == L1SkillId.FIRE_WALL) return true;
         final double range = skill.getRanged() < 0 ? 15D : skill.getRanged();
-        return player.getLocation().getLineDistance(x, y) <= range + 4.5D;
+        return player.getLineDistance(x, y) <= range + 4.5D;
     }
 
     /**
@@ -137,7 +137,7 @@ public enum SkillUseInitializer {
             return false;
         }
 
-        final L1Object obj =
+        final CWorldObject obj =
                 CWorld.getInstance().findObject(targetId);
 
         if (obj == null) {

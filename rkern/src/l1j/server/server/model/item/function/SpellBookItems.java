@@ -2,6 +2,7 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.skill.acquire.CSkillBook;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
+import l1j.server.server.model.character.skill.L1SkillId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 
@@ -55,6 +56,26 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class SpellBookItems {
     private SpellBookItems() {}
+
+    static void learnRestored(L1PcInstance pc, L1ItemInstance item, int skillId) {
+        if (pc.HaveSkill(skillId)) {
+            SC_SystemMessage.send(pc, "이미 배운 마법입니다.");
+            return;
+        }
+        if (pc.getType() != L1SkillId.restoredActiveSkillClass(skillId) || pc.getLevel() < 1) {
+            SC_SystemMessage.send(pc, "이 스킬을 배울 수 없는 직업 또는 레벨입니다.");
+            return;
+        }
+        final L1Skills skill = CSkillDB.getInstance().getTemplate(skillId);
+        if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) {
+            SC_SystemMessage.send(pc, "습득할 수 있는 스킬을 찾지 못했습니다.");
+            return;
+        }
+        final int[] levels = new int[30];
+        levels[skill.getSkillLevel() - 1] = skill.getId();
+        CSkillBook.commitLearning(pc, item, skill, levels, 224);
+    }
+
 	public static void useSpellBook(L1PcInstance pc, L1ItemInstance item, int itemId) {
         GeneralSpellbookConsumable.useSpellBook(pc, item, itemId);
     }

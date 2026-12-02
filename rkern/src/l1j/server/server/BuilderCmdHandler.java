@@ -58,7 +58,7 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.rank.L1ClanRanking;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.L1NeigeSaveChar;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.character.combat.statistics.KdaLoadManager;
@@ -68,7 +68,7 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
-import l1j.server.server.model.item.enchant.ItemEnchantSystemLoadManager;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
@@ -135,7 +135,6 @@ import java.lang.reflect.Constructor;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 
-import l1j.server.server.model.L1Question;
 import l1j.server.server.templates.L1ItemSetItem;
 import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.character.skill.CSkillDB;
@@ -182,16 +181,12 @@ import l1j.server.server.model.item.proc.ItemSkillModelLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidCompensatorLoader;
 import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
 import l1j.server.server.model.item.pride.PrideLoadManager;
-import l1j.server.server.datatables.AccessoryEnchantInformationTable;
 import l1j.server.server.datatables.AdenShopTable;
 import l1j.server.server.datatables.AlchemyProbability;
-import l1j.server.server.datatables.ArmorEnchantInformationTable;
-import l1j.server.server.datatables.ArmorEnchantList;
 import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.CraftProbability;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.item.drop.DropItemTable;
-import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.datatables.IncreaseEinhasadMap;
 import l1j.server.server.datatables.NpcMarkTable;
 import l1j.server.server.datatables.MobSkillTable;
@@ -206,12 +201,10 @@ import l1j.server.server.datatables.ResolventTable;
 import l1j.server.server.datatables.UBTable;
 import l1j.server.server.datatables.UserProtectMonsterTable;
 import l1j.server.server.datatables.WeaponAddDamage;
-import l1j.server.server.datatables.WeaponEnchantInformationTable;
-import l1j.server.server.datatables.WeaponEnchantList;
 import l1j.server.server.datatables.WeaponSkillTable;
 import l1j.server.server.model.Beginner;
 import l1j.server.server.model.Dungeon;
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.item.L1TreasureBox;
 import l1j.server.server.model.item.function.L1HealingPotion;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALCHEMY_DESIGN_ACK;
@@ -375,7 +368,6 @@ public final class BuilderCmdHandler {
 		registerLevelCommand(loaded, "불투명", BuilderCmdHandler::BuilderCmd_visible);
 		registerLevelCommand(loaded, "서먼", BuilderCmdHandler::BuilderCmd_summon_servitor);
 		registerLevelCommand(loaded, "선물", BuilderCmdHandler::BuilderCmd_give_present);
-		registerLevelCommand(loaded, "설문", BuilderCmdHandler::BuilderCmd_gm_question);
 		registerLevelCommand(loaded, "세트아이템", BuilderCmdHandler::BuilderCmd_summon_set_item);
 		registerLevelCommand(loaded, "셀엔피씨", BuilderCmdHandler::BuilderCmd_impact_npc);
 		registerLevelCommand(loaded, "셀이펙트", BuilderCmdHandler::BuilderCmd_impact_effect);
@@ -500,21 +492,7 @@ public final class BuilderCmdHandler {
 		registerDirect(loaded, "던전타이머", (gm, cmd, param) -> DUNGEON_TIMER_COMMAND.execute(
 				new CommandArgs().setOwner(gm).setParam(param),
 				new StringBuilder(256).append(DUNGEON_TIMER_COMMAND.to_operation())));
-		registerDirect(loaded, "저주", (gm, cmd, param) -> {
-			CurseCharacter(new CommandArgs().setOwner(gm).setParam(param));
-
-
-		});
-		registerDirect(loaded, "저주초기화", (gm, cmd, param) -> {
-			CurseInitializeCharacter(new CommandArgs().setOwner(gm).setParam(param));
-
-
-		});
-		registerDirect(loaded, "인챈트시스템", (gm, cmd, param) -> {
-			ItemEnchantSystemLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
-
-
-		});
+		registerDirect(loaded, "인챈트시스템", (gm, cmd, param) -> reloadEnchantOptions(gm));
 		registerDirect(loaded, "캡챠", (gm, cmd, param) -> {
 			CaptchaLoadManager.getInstance().execute(new CommandArgs().setOwner(gm).setParam(param));
 
@@ -739,11 +717,6 @@ public final class BuilderCmdHandler {
 		});
 		registerDirect(loaded, "잠재력", (gm, cmd, param) -> {
 			잠재력활성화(gm, param);
-
-
-		});
-		registerDirect(loaded, "밸런스", (gm, cmd, param) -> {
-			CharacterBalance(gm, param);
 
 
 		});
@@ -2346,7 +2319,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 					SC_SystemMessage.send(gm, "이미 잠재력활성화 상태입니다.");
 					return;
 				}
-				for (L1Object object : CWorld.getInstance().getObject()) {
+				for (CWorldObject object : CWorld.getInstance().getObject()) {
 					if (object instanceof L1DollInstance 인형) {
 						if (인형.getMaster() != null) {
 							count++;
@@ -2364,7 +2337,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 					SC_SystemMessage.send(gm, "이미 잠재력은 비활성화상태입니다.");
 					return;
 				}
-				for (L1Object object : CWorld.getInstance().getObject()) {
+				for (CWorldObject object : CWorld.getInstance().getObject()) {
 					if (object instanceof L1DollInstance 인형) {
 						if (인형.getMaster() != null) {
 							count++;
@@ -2381,48 +2354,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 		} catch (Exception eee) {
 			SC_SystemMessage.send(gm, ".잠재력 [켬/끔] 으로 입력하세요.");
 			
-		}
-	}
-
-	private void CharacterBalance(L1PcInstance pc, String param) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-
-		try {
-			StringTokenizer st = new StringTokenizer(param);
-
-			String charName = st.nextToken();
-			int addDamage = Integer.parseInt(st.nextToken());
-			int addDamageRate = Integer.parseInt(st.nextToken());
-			int addReduction = Integer.parseInt(st.nextToken());
-			int addReductionRate = Integer.parseInt(st.nextToken());
-
-			L1PcInstance player = CWorld.getInstance().getPlayer(charName);
-
-			if (player != null) {
-				player.setAddDamage(addDamage);
-				player.setAddDamageRate(addDamageRate);
-				player.setAddReduction(addReduction);
-				player.setAddReductionRate(addReductionRate);
-				player.save();
-			} else {
-				int i = 0;
-				con = DatabaseFactory.getInstance().getConnection();
-				pstm = con.prepareStatement(
-						"update characters set AddDamage = ?, AddDamageRate = ?, AddReduction = ?, AddReductionRate = ? where char_name = ?");
-				pstm.setInt(++i, addDamage);
-				pstm.setInt(++i, addDamageRate);
-				pstm.setInt(++i, addReduction);
-				pstm.setInt(++i, addReductionRate);
-				pstm.setString(++i, charName);
-				pstm.executeQuery();
-			}
-
-		} catch (Exception e) {
-			pc.sendPackets(".밸런스 [캐릭명] [추타] [추타확률] [리덕] [리덕확률]");
-		} finally {
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
 		}
 	}
 
@@ -3200,7 +3131,7 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 
 	public void showObjectList(L1PcInstance gm, String param) {
 		StringBuilder sb = new StringBuilder(256);
-		for (L1Object obj : gm.getKnownObjects()) {
+		for (CWorldObject obj : gm.getKnownObjects()) {
 			if (obj instanceof L1Character) {
 				L1Character c = (L1Character) obj;
 				sb.append(c.getName()).append(" ").append(obj.getX()).append(" ").append(obj.getY()).append("\n");
@@ -3316,66 +3247,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 			args.notify(".캐릭터상태 [캐릭터이름] [상태값]");
 		} finally {
 			args.dispose();
-		}
-	}
-
-	private void CurseCharacter(CommandArgs args) {
-		try {
-			String name = args.nextString();
-			if (name == null || name.equalsIgnoreCase(""))
-				throw new Exception();
-
-			L1PcInstance pc = CWorld.getInstance().getPlayer(name);
-			if (pc == null) {
-				args.notify(String.format("%s을(를) 찾을 수 없습니다.", name));
-				return;
-			}
-
-			pc.add_lateral_damage(args.nextInt());
-			pc.add_lateral_reduction(args.nextInt());
-			pc.add_lateral_magic_rate(args.nextInt());
-			pc.update_lateral_status();
-			args.notify(String.format("%s의 현재 상태 - 대미지:%d, 리덕:%d,마법대미지:%d", name, pc.get_lateral_damage(),
-					pc.get_lateral_reduction(), pc.get_lateral_magic_rate()));
-		} catch (Exception e) {
-			args.notify(".저주 [캐릭터이름] [대미지] [리덕션] [마법대미지]");
-		}
-	}
-
-	private void CurseInitializeCharacter(CommandArgs args) {
-		try {
-			String command_type = args.nextString();
-			if (command_type.equalsIgnoreCase("전체")) {
-				CWorld.getInstance().getAllPlayerStream().filter((L1PcInstance pc) -> {
-					return pc != null;
-				}).forEach((L1PcInstance pc) -> {
-					pc.set_lateral_damage(0);
-					pc.set_lateral_reduction(0);
-					pc.set_lateral_magic_rate(0);
-				});
-				try (var connection = DatabaseFactory.getInstance().getConnection();
-						var statement = connection.prepareStatement("truncate table tb_lateral_status")) {
-					statement.executeUpdate();
-				} catch (Exception failure) {
-					DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "CurseInitializeCharacter", failure);
-				}
-				args.notify("전체 데이터를 초기화했습니다.");
-			} else if (command_type.equalsIgnoreCase("캐릭")) {
-				String name = args.nextString();
-				if (name == null || name.equalsIgnoreCase(""))
-					throw new Exception();
-				L1PcInstance pc = CWorld.getInstance().getPlayer(name);
-				if (pc == null) {
-					args.notify(String.format("%s을(를) 찾을 수 없습니다.", name));
-					return;
-				}
-				pc.delete_lateral_status();
-				args.notify(String.format("%s의 데이터를 초기화했습니다.", name));
-			} else {
-				throw new Exception();
-			}
-		} catch (Exception e) {
-			args.notify(".저주초기화 [전체] | [캐릭(캐릭 메티스)]");
 		}
 	}
 
@@ -3885,6 +3756,16 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 			}
 		} catch (Exception e) {
 			gm.sendPackets(".기운축복 캐릭명 으로 입력해주세요.");
+		}
+	}
+
+	private static void reloadEnchantOptions(L1PcInstance gm) {
+		try {
+			CEnchantOptionDB.reload();
+			gm.sendPackets("리로드: 강화 설정이 갱신되었습니다.");
+		} catch (RuntimeException failure) {
+			_log.log(Level.WARNING, "Enchant options reload failed", failure);
+			gm.sendPackets("리로드: 강화 설정을 불러올 수 없습니다. 기존 설정을 사용합니다.");
 		}
 	}
 
@@ -4872,18 +4753,6 @@ for (L1PcInstance tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 		}
 	}
 
-	private static void BuilderCmd_gm_question(L1PcInstance pc, String cmdName, String arg) {
-		try{
-			if(L1Question.mainstart){
-				SC_SystemMessage.send(pc, "현재 설문조사가 진행중입니다.");
-				SC_SystemMessage.send(pc, "진행중인 설문 내용 : " + L1Question.maintext);
-			}
-			L1Question.getInstance(arg);
-		}catch(Exception e){
-			SC_SystemMessage.send(pc, ".설문 [설문내용] 을 입력 해주세요");
-		}
-	}
-
 	private static void BuilderCmd_summon_set_item(L1PcInstance pc, String cmdName, String arg) {
 		List<L1ItemSetItem> list = BuilderCmdConfig.ITEM_SETS.get(arg.trim());
 		if (list == null || list.isEmpty()) { SC_SystemMessage.send(pc, ".세트아이템 [세트명]"); return; }
@@ -4905,7 +4774,7 @@ for (L1PcInstance tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 		} else if (arg.equalsIgnoreCase("끔")) {
 			pc.removeSkillEffect(L1SkillId.GMSTATUS_SHOWTRAPS);
 
-			for (L1Object obj : pc.getKnownObjects()) {
+			for (CWorldObject obj : pc.getKnownObjects()) {
 				if (obj instanceof CWorldTrap) {
 					pc.removeKnownObject(obj);
 					SC_RemoveObject.send(
@@ -5013,7 +4882,7 @@ for (L1PcInstance tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 	}
 
 	private static void BuilderCmd_clear(L1PcInstance pc, String cmdName, String arg) {
-		for (L1Object obj : CWorld.getInstance().getClusterGrid().queryNearby(pc, -1)) {
+		for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(pc, -1)) {
 			if (!(obj instanceof L1MonsterInstance)) {
 				continue;
 			}
@@ -5119,7 +4988,11 @@ for (L1PcInstance tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 					target.GetSpecialPierce(eKind.FEAR),
 					target.GetSpecialPierce(eKind.ALL))); 
 			
-			SC_ChatPacket.sendDirect(pc, pc, "* 추타: " + target.getDmgup() + "  공성: " + target.getHitup() + "  활타: " + target.getBowDmgup() + "  활명: " + target.getBowHitup() + "  주술: " + target.GetStatSp());
+			SC_ChatPacket.sendDirect(pc, pc, "* 추타: " + target.GetPAttackBonus(false)
+					+ "  공성: " + (int) target.GetPHitBonus(false)
+					+ "  활타: " + target.GetPAttackBonus(true)
+					+ "  활명: " + (int) target.GetPHitBonus(true)
+					+ "  주술: " + target.GetStatSp());
 			SC_ChatPacket.sendDirect(pc, pc, "* 대미지감소: " + target.getDamageReductionByArmor() + " * 근거리치명타: " + target.get_melee_critical_rate());
 			SC_ChatPacket.sendDirect(pc, pc, "* 원거리치명타: " + target.get_missile_critical_rate() + " * 마법치명타: " + target.getBaseMagicCritical());
 			SC_ChatPacket.sendDirect(pc, pc, "* 대미지리덕션무시: " + target.getDamageReductionIgnore());
@@ -5148,7 +5021,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			}
 			CWorld world = CWorld.getInstance();
 			var terrain = pc.getMap();
-			for (L1Object object : all ? world.values() : world.getMapObjects(terrain.getId())) {
+			for (CWorldObject object : all ? world.values() : world.getMapObjects(terrain.getId())) {
 				if (object instanceof L1ItemInstance item) {
 					world.deleteGroundItem(item, all ? item.getMap() : terrain);
 				}
@@ -5598,13 +5471,12 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			newPc.setPartnerId(0);
 			newPc.setAccessLevel((short)0);
 			newPc.setGm(false);
-			newPc.setMonitor(false);
 			newPc.setOnlineStatus(1);
 			newPc.setHomeTownId(0);
 			newPc.setContribution(0);
 
 			newPc.setBanned(false);
-			newPc.setKarma(0);
+			newPc.SetKarma(0);
 			newPc.setReturnStat(0);
 
 			newPc.refresh();
@@ -5809,7 +5681,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 					SC_Lawful.send(target, target.getId(), lawful);
 					SC_Lawful.broadcast(target, target.getId(), lawful);
 				} else if (param.equalsIgnoreCase("우호도")) {
-					target.setKarma(value);
+					target.SetKarma(value);
 				} else if (param.equalsIgnoreCase("지엠")) {
 					if(value == Config.GMCODE){
 						target.setAccessLevel((short) value);
@@ -6001,8 +5873,8 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 
-			npc.getLocation().set(pc.getLocation());
-			npc.getLocation().forward(pc.getHeading());
+			npc.CopyPositionFrom(pc);
+			npc.forwardPosition(pc.getHeading());
 
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
@@ -6217,10 +6089,10 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			 UBTable.reload();
 			gm.sendPackets("ub_settings/ub_manager_npc_id/ub_times/spawnlist_ub/ub_rank 테이블이 리로드 되었습니다.");
 		 } else if (arg.equalsIgnoreCase("겟백")) {
-			 Getback.loadGetBack();
+			 CSetting.loadGetBack();
 			gm.sendPackets("getback 테이블이 리로드 되었습니다.");
 		 } else if (arg.equalsIgnoreCase("겟백리스타트")) {
-			 GetBackRestartTable.reload();
+			 CSetting.loadRestartPoints();
 				gm.sendPackets("getback_restart 테이블이 리로드 되었습니다.");
 		 } else if (arg.equalsIgnoreCase("용드랍")) {
 			 RaidCompensatorLoader.reload();
@@ -6443,24 +6315,13 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		} else if (arg.equalsIgnoreCase("오토드랍")){
 			AutoLoot.reload();
 			gm.sendPackets("리로드: autoloot 테이블이 리로드 되었습니다.");
-		} else if (arg.equalsIgnoreCase("아머인챈트")){
-			ArmorEnchantList.reload();
-			gm.sendPackets("리로드: armor_enchant_list 테이블이 리로드 되었습니다");
-		} else if (arg.equalsIgnoreCase("웨폰인챈트")){
-			WeaponEnchantList.reload();
-			gm.sendPackets("리로드: weapon_enchant_list 테이블이 리로드 되었습니다");
-		} else if (arg.equalsIgnoreCase("엔샵")){
+		} else if (arg.equalsIgnoreCase("인챈트") || arg.equalsIgnoreCase("아머인챈트")
+				|| arg.equalsIgnoreCase("웨폰인챈트") || arg.equalsIgnoreCase("방어구인챈정보")
+				|| arg.equalsIgnoreCase("무기인챈정보") || arg.equalsIgnoreCase("악세인챈정보")) {
+			reloadEnchantOptions(gm);
+		} else if (arg.equalsIgnoreCase("엔샵")) {
 			AdenShopTable.reload();
 			gm.sendPackets("리로드: shop_aden 테이블이 리로드 되었습니다");
-		} else if(arg.equalsIgnoreCase("방어구인챈정보")) {
-			ArmorEnchantInformationTable.reload();
-			gm.sendPackets("리로드: armor_enchant_list 테이블이 리로드 되었습니다");
-		} else if(arg.equalsIgnoreCase("무기인챈정보")) {
-			WeaponEnchantInformationTable.reload();
-			gm.sendPackets("리로드: weapon_enchant_list 테이블이 리로드 되었습니다");
-		} else if(arg.equalsIgnoreCase("악세인챈정보")) {
-			AccessoryEnchantInformationTable.reload();
-			gm.sendPackets("리로드: accessory_enchant_list 테이블이 리로드 되었습니다");
 		} else if(arg.equalsIgnoreCase("세트아이템")) {
 			CObjectDB.ReloadSetItem();
 			gm.sendPackets("리로드: armor_set 테이블이 리로드 되었습니다");
@@ -7469,13 +7330,12 @@ for (L1PcInstance pc2 : players) {
 		newPc.setPartnerId(0);
 		newPc.setAccessLevel((short)0);
 		newPc.setGm(false);
-		newPc.setMonitor(false);
 		newPc.setOnlineStatus(1);
 		newPc.setHomeTownId(0);
 		newPc.setContribution(0);
 
 		newPc.setBanned(false);
-		newPc.setKarma(0);
+		newPc.SetKarma(0);
 		newPc.setReturnStat(0);
 		newPc.refresh();
 		newPc.setMoveSpeed(0);
@@ -7515,7 +7375,7 @@ for (L1PcInstance pc2 : players) {
 			 * 켜는 순간에는 다음 300ms를 기다리지 않고
 			 * 현재 화면의 HP BAR를 즉시 한 번 보낸다.
 			 */
-			for (L1Object obj : pc.getKnownObjects()) {
+			for (CWorldObject obj : pc.getKnownObjects()) {
 				if (L1PcInstance.isHpBarTarget(obj)) {
 					SC_HPMeter.send(pc, (L1Character) obj);
 				}
@@ -7536,7 +7396,7 @@ for (L1PcInstance pc2 : players) {
 			/*
 			 * 현재 클라이언트에 남아 있는 HP BAR 즉시 삭제.
 			 */
-			for (L1Object obj : pc.getKnownObjects()) {
+			for (CWorldObject obj : pc.getKnownObjects()) {
 				if (L1PcInstance.isHpBarTarget(obj)) {
 					SC_HPMeter.send(pc, obj.getId(), 0xFF, 0xFF);
 				}

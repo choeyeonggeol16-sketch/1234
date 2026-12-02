@@ -18,6 +18,7 @@
  */
 package l1j.server.server.model.character.effect.paralysis;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -28,7 +29,6 @@ import l1j.server.server.model.L1Paralysis;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.ControlSkillEffects;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -200,12 +200,12 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
         try {
             if (started && target.getParalysis() == this) {
                 target.setCurseParalyzed(false);
-                if (!target.isParalyzed() && !ControlSkillEffects.hasSkillFreeze(target, -1))
+                if (!target.isParalyzed() && !CCreatureSkillMod.HasSkillFreeze(target, -1))
                     target.setPoisonEffect(0);
                 if (target instanceof L1PcInstance pc) {
                     sendNotice(pc, 0, 0, true);
                     if (!pc.isDead() && !pc.isParalyzed()
-                            && !ControlSkillEffects.hasSkillFreeze(pc, -1))
+                            && !CCreatureSkillMod.HasSkillFreeze(pc, -1))
                         SC_Paralysis.send(pc, SC_Paralysis.TYPE_FREEZE, false);
                 }
                 target.removeSkillEffect(L1SkillId.STATUS_CURSE_PARALYZING);

@@ -4,6 +4,7 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.npc.ai.CDesirePQ;
 import l1j.server.server.model.L1Character;
@@ -328,10 +329,10 @@ public final class CMoveToTargetRelativeAction {
                 && other.aiEngineIsRunning()
                 && !other.isDead() && !other.isDestroyed() && other.getCurrentHp() > 0
                 && other.isMovable() && other.isActionable() && !other.isRest()
-                && !other.isParalyzed() && !other.isSleeped() && other.getParalysisTime() <= 0
-                && !other.발묶임상태() && !other.isCastingSkill()
+                && !other.isParalyzed() && !CCreatureSkillMod.IsAsleep(other) && other.getParalysisTime() <= 0
+                && CCreatureSkillMod.CanMoveNpc(other) && !other.isCastingSkill()
                 && other.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
-                && !other.hasSkillEffect(l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE)
+                && !CCreatureSkillMod.IsFrozen(other)
                 && (!target.isInvisble() || other.getNpcTemplate().is_agrocoi())
                 && !other.isAttackPosition(target, Math.max(1, other.getNpcTemplate().get_ranged()))
                 && !rejectedMeleeAttackPosition(other, target, slotX, slotY, nowMs);

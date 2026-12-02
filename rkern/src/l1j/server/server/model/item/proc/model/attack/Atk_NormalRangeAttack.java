@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.transform.CTransformCombatData;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -52,7 +53,7 @@ public class Atk_NormalRangeAttack extends ItemSkillModel{
 						CTransformCombatData.weaponAction(attacker, t_item) + 1,
 						false);
 			}
-		if(GameUtils.isUnbeatable(defender))
+		if(!CCreatureSkillMod.CanGetDamageHP(defender))
 			return 0D;
 		return dmg;
 	}

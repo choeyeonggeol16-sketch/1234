@@ -100,7 +100,7 @@ public class L1CardAlchemy3 {
 			return false;
 		}
 
-		if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+		if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
 			SC_SystemMessage.send(pc, "안전한 지역에서만 사용할 수 있습니다.");
 			return false;
 		}

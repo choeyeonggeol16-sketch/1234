@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.cleanup.MapCleaner;
@@ -35,7 +35,7 @@ public class ValakasRoomSpawn {
 	private ValakasRoomSpawn() {}
 
     static boolean hasPlayers(CInstantZone<?> zone) {
-        for (L1Object obj : CWorld.getInstance().getMapObjects(zone.mapId())) {
+        for (CWorldObject obj : CWorld.getInstance().getMapObjects(zone.mapId())) {
             if (obj instanceof L1PcInstance && obj.getMap() == zone.map()) return true;
         }
         return false;
@@ -43,7 +43,7 @@ public class ValakasRoomSpawn {
 
     static void clearRoom(CInstantZone<?> zone) {
         CWorld world = CWorld.getInstance();
-        for (L1Object obj : world.snapshotZoneOccupants(zone.map())) {
+        for (CWorldObject obj : world.snapshotZoneOccupants(zone.map())) {
             if (obj.getMap() != zone.map() || CInstantZoneManager.isPlayerCompanion(obj)) continue;
             try {
                 if (obj instanceof L1NpcInstance npc) {

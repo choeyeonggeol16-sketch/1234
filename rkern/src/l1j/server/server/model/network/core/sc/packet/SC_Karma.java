@@ -35,7 +35,7 @@ public final class SC_Karma {
     }
 
     public static boolean send(L1PcInstance pc) {
-        return pc != null && send(pc, pc.getKarma());
+        return pc != null && send(pc, pc.GetKarma());
     }
 
 }

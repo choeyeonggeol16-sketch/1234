@@ -90,8 +90,8 @@ public class NpcCashShopSpawnTable {
 				npc.setId(IdFactory.getInstance().nextId());
 				npc.setMap(shop.getMapId());
 
-				npc.getLocation().set(shop.getX(), shop.getY(), shop.getMapId());
-				npc.getLocation().forward(5);
+				npc.setLocation(shop.getX(), shop.getY(), shop.getMapId());
+				npc.forwardPosition(5);
 
 				npc.setHomeX(npc.getX());
 				npc.setHomeY(npc.getY());

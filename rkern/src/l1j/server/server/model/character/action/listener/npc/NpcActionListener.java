@@ -6,7 +6,7 @@ import java.util.ArrayList;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.action.listener.ActionListener;
 
 public class NpcActionListener implements ActionListener{
@@ -215,7 +215,7 @@ public class NpcActionListener implements ActionListener{
 	}
 	
 	@Override
-	public final String to_action(L1PcInstance pc, L1Object target){
+	public final String to_action(L1PcInstance pc, CWorldObject target){
 		if(!is_opened())
 			return result_un_opened(pc);
 		

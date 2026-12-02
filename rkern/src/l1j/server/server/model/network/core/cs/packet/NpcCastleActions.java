@@ -21,7 +21,7 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
 import l1j.server.server.model.world.residence.L1HouseLocation;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -332,7 +332,7 @@ final class NpcCastleActions {
 	}
 
     /** Tax replies do not terminate subsequent legacy dispatch. */
-    static void sendTaxScreens(L1PcInstance pc, L1Object obj, String s) {
+    static void sendTaxScreens(L1PcInstance pc, CWorldObject obj, String s) {
             // Castle tax NPC screens: serialize the hypertext reply directly.
             if (s.equalsIgnoreCase("andyn3")) {
                 sendTaxScreen(pc, obj.getId(), "andyn3", 1);
@@ -355,7 +355,7 @@ final class NpcCastleActions {
     }
 
 
-    static String catapult(L1PcInstance pc, L1Object obj, String s, String htmlid) {
+    static String catapult(L1PcInstance pc, CWorldObject obj, String s, String htmlid) {
 				if (s.equalsIgnoreCase("0-5") // 외성문 방향으로 발사!
 						|| s.equalsIgnoreCase("0-6") // 내성문 방향으로 발사!
 						|| s.equalsIgnoreCase("0-7") // 수호탑 방향으로 발사!
@@ -543,7 +543,7 @@ final class NpcCastleActions {
 		L1NpcInstance targetNpc = null;
 		L1EffectInstance effect = L1EffectSpawn.getInstance().spawnEffect(81154, 1 * 1000, locx, locy, (short) 4);
 		if (effect == null) return;
-		for (L1Object object : CWorld.getInstance().getVisibleObjects(effect, 3)) {
+		for (CWorldObject object : CWorld.getInstance().getVisibleObjects(effect, 3)) {
 			if (object == null) {
 				continue;
 			}

@@ -33,7 +33,7 @@ import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
 import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
 
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -42,7 +42,8 @@ import l1j.server.server.shared.GameRandom;
 final class EmblemProtectionScrolls {
     private EmblemProtectionScrolls() {}
 
-	public static void enchant_sentence(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void enchant_sentence(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
 		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
 		int target_enchant = target.getEnchantLevel();
 		if (target.getBless() >= 128) {
@@ -53,18 +54,17 @@ final class EmblemProtectionScrolls {
 			pc.sendPackets("문장보호주문서는 +" + (3) + " 사용이 가능합니다.");
 			return;
 		}*/
-		if (target_enchant >= Config.SentenceLevel) {
-			pc.sendPackets("문장은 +" + (Config.SentenceLevel) + " 이상 보호주문서로 인챈트할 수 없습니다.");
+		if (target_enchant >= options.setting("SentenceLevel")) {
+			pc.sendPackets("문장은 +" + (options.setting("SentenceLevel")) + " 이상 보호주문서로 인챈트할 수 없습니다.");
 			pc.sendPackets("제한해제시 공지 하겠습니다.");
 			return;
 		}
-
-		int index = target_enchant < 0 ? 0 : target_enchant >= Config.Sentence.length ? Config.Sentence.length - 1 : target_enchant;
 		ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target,
-				GameRandom.isWinning(100, Config.Sentence[index]), true);
+				GameRandom.isWinning(100, options.legacyRate("Sentence", target_enchant)), true);
 	}
 
-	public static void enchant_sentence1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void enchant_sentence1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
 		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
 		int target_enchant = target.getEnchantLevel();
 		if (target.getBless() >= 128) {
@@ -75,8 +75,8 @@ final class EmblemProtectionScrolls {
 			pc.sendPackets("문장보호주문서는 +" + (3) + " 사용이 가능합니다.");
 			return;
 		}*/
-		if (target_enchant >= Config.SentenceLevel) {
-			pc.sendPackets("문장은 +" + (Config.SentenceLevel) + " 이상 인챈트할 수 없습니다.");
+		if (target_enchant >= options.setting("SentenceLevel")) {
+			pc.sendPackets("문장은 +" + (options.setting("SentenceLevel")) + " 이상 인챈트할 수 없습니다.");
 			pc.sendPackets("제한해제시 공지 하겠습니다.");
 			return;
 		}

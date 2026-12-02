@@ -1,5 +1,6 @@
 package l1j.server.server.model;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 
@@ -24,7 +25,6 @@ import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.CommonUtil;
-import l1j.server.server.utils.GameUtils;
 import l1j.server.server.utils.eKind;
 public class L1Magic { 
 
@@ -317,7 +317,7 @@ public class L1Magic {
 		/*** 신규레벨보호 ***/
 		// if (_calcType == PC_PC) {
 		// if (_targetPc.getLevel() < Config.AUTO_REMOVELEVEL || _pc.getLevel()
-		// < Config.AUTO_REMOVELEVEL && !_pc.isPinkName()) {
+		// < Config.AUTO_REMOVELEVEL && !_pc.IsGuilty()) {
 		// if (skillId != EXTRA_HEAL && skillId != HEAL && skillId !=
 		// GREATER_HEAL && skillId != HEAL_ALL && skillId != FULL_HEAL
 		// && skillId != NATURES_BLESSING) { // 버프계
@@ -331,12 +331,12 @@ public class L1Magic {
 		/** 신규혈맹 공격안되게 **/
 		if (_calcType == PC_PC) {
 			if(!(_pc.is_combat_field() || _targetPc.is_combat_field())){
-			if (_pc.getClanid() == Config.신규혈맹클랜 || _targetPc.getClanid() == Config.신규혈맹클랜 && !_pc.isPinkName()) {
+			if (_pc.getClanid() == Config.신규혈맹클랜 || _targetPc.getClanid() == Config.신규혈맹클랜 && !_pc.IsGuilty()) {
 				if (skillId != EXTRA_HEAL && skillId != HEAL && skillId != GREATER_HEAL && skillId != HEAL_ALL && skillId != FULL_HEAL
 						&& skillId != NATURES_BLESSING) { // 버프계
 
 					boolean attack_ok = false;
-					for (L1Object obj : CWorld.getInstance().getVisibleObjects(_targetPc)) {
+					for (CWorldObject obj : CWorld.getInstance().getVisibleObjects(_targetPc)) {
 						if (!(obj instanceof L1MonsterInstance)) {
 							continue;
 						}
@@ -1545,7 +1545,7 @@ public class L1Magic {
 			}
             // src22 Titan/MortalBody reaction order: Titan Magic cancels the
             // incoming magic hit; Mortal Body reflects but does not cancel it.
-            if (damage > 0 && !GameUtils.isUnbeatable(_targetPc)) {
+            if (damage > 0 && CCreatureSkillMod.CanGetDamageHP(_targetPc)) {
                 final L1Character attacker = _pc != null ? _pc : _npc;
                 if (CCreatureTrigger.TriggerSkillByMagicDamage(attacker, _targetPc)) {
                     return 0;
@@ -1569,27 +1569,6 @@ public class L1Magic {
 		
 		if (_calcType == PC_PC || _calcType == PC_NPC ){
 			
-			int awakeeff1 = 0;
-			int awakeeff2 = 0;
-			int spid = _pc.getCurrentSpriteId();
-			if(spid == 19094 || spid == 19168 || spid == 19995 || spid == 19955 || spid == 18291 
-					|| spid == 18273 || spid == 18269 || spid == 19510 || spid ==  18295){
-				awakeeff1 = 362;
-				awakeeff2 = 4585;
-			}
-			if(spid >= 21258 && spid <= 21310){
-				awakeeff1 = 362;
-				awakeeff2 = 4585;
-			}
-			if(spid == 21082 || spid == 21086 || spid == 19082 || spid == 18942  || spid == 21070
-					|| spid == 21066  || spid == 21049  || spid == 21053  || spid == 21074
-					|| spid == 21078 || spid == 21090 || spid == 21094  || spid == 19086
-					|| spid == 19090  || spid == 21132  || spid == 21136 || spid ==  21404 || spid ==  21409
-					|| spid ==  21413 || spid ==  21417){
-				awakeeff1 = 21165;
-				awakeeff2 = 4177;
-			}
-
 			int chance3 = GameRandom.nextInt(100) + 1;
 			if(_pc.getWeaponSwap() != null){
 				weapon = _pc.getWeaponSwap();
@@ -1627,218 +1606,12 @@ public class L1Magic {
 					}
 				}
 			}
-			if(_pc.getLevel() != 99){
-				if(_pc.getMagicadd() != 1 && _pc.getAccount().getTree_select() == 562){
-					int chancet = GameRandom.nextInt(100) + 1;
-					if(chancet < 3){
-						damage += 15;
-						if(_pc.getLinMeff() != 2){
-							SC_SkillSound.send(_pc, _pc.getId(), 562);
-						}
-						SC_SkillSound.broadcastM(_pc, _pc.getId(), 562);
-					}
-				}
-
-				if(_pc.getMagicadd() == 1){
-					if(_calcType == PC_PC){
-						if(_pc.getAccount().getTree_select() != 0){
-							int chancet = GameRandom.nextInt(100) + 1;
-							int s = _pc.getAccount().getTree_select();
-							if(chancet < 3){
-								if(_pc.getLinMeff() != 2){
-									SC_SkillSound.send(_pc, _targetPc.getId(), s);
-								}
-								SC_SkillSound.broadcastM(_pc, _targetPc.getId(), s);
-								switch (s) {
-								case 569:
-									damage += 15;
-									break;
-								case 580:
-									damage += 15;
-									break;
-								case 600:
-									damage += 20;
-									break;
-								case 589:
-									damage += 20;
-									break;
-								case 562:
-									damage += 30;
-									break;
-								default :
-									break;
-								}
-							}
-						}
-						if(_pc.getAccount().getTree_select2() != 0){
-							int chancet = GameRandom.nextInt(100) + 1;
-							int s = _pc.getAccount().getTree_select2();
-							if(chancet < 3){
-								if(_pc.getLinMeff() != 2){
-									SC_SkillSound.send(_pc, _targetPc.getId(), s);
-								}
-								SC_SkillSound.broadcastM(_pc, _targetPc.getId(), s);
-								switch (s) {
-								case 379:
-									damage += 15;
-									break;
-								case 394:
-									damage += 25;
-									break;
-								case 605:
-									damage += 30;
-									break;
-								default :
-									break;
-								}
-							}
-						}
-						if(_pc.getAccount().getTree_select3() != 0){
-							int chancet = GameRandom.nextInt(100) + 1;
-							int s = _pc.getAccount().getTree_select3();
-							if(chancet < 3){
-								if(_pc.getLinMeff() != 2){
-									SC_SkillSound.send(_pc, _targetPc.getId(), s);
-								}
-								SC_SkillSound.broadcastM(_pc, _targetPc.getId(), s);
-								switch (s) {
-								case 420:
-									damage += 15;
-									break;
-								case 422:
-									damage += 25;
-									break;
-								case 426:
-									damage += 30;
-									break;
-								default :
-									break;
-								}
-							}
-						}
-						if(awakeeff1 != 0){
-							if(chance3 <= 3){
-								damage += 20;
-								SC_SkillSound.send(_pc, _pc.getId(), awakeeff1);
-								SC_SkillSound.broadcast(_pc, _pc.getId(), awakeeff1);
-								SC_SkillSound.send(_pc, _targetPc.getId(), awakeeff2);
-								SC_SkillSound.broadcast(_pc, _targetPc.getId(), awakeeff2);
-							}
-						}
-						if(_pc.getDollskill() == 1){
-							damage += 30;
-							SC_SkillSound.send(_pc, _targetPc.getId(), 21161);
-							SC_SkillSound.broadcast(_pc, _targetPc.getId(), 21161);
-							_pc.setDollskill(0);
-						}
-						if(_pc.getDollskill() == 2){
-							damage += 20;
-							SC_SkillSound.send(_pc, _targetPc.getId(), 374);
-							SC_SkillSound.broadcast(_pc, _targetPc.getId(), 374);
-							_pc.setDollskill(0);
-						}
-					}else{
-						if(_pc.getAccount().getTree_select() != 0){
-							int chancet = GameRandom.nextInt(100) + 1;
-							int s = _pc.getAccount().getTree_select();
-							if(chancet < 3){
-								if(_pc.getLinMeff() != 2){
-									SC_SkillSound.send(_pc, _targetNpc.getId(), s);
-								}
-								SC_SkillSound.broadcastM(_pc, _targetNpc.getId(), s);
-								switch (s) {
-								case 569:
-									damage += 15;
-									break;
-								case 580:
-									damage += 15;
-									break;
-								case 600:
-									damage += 20;
-									break;
-								case 589:
-									damage += 20;
-									break;
-								case 562:
-									damage += 30;
-									break;
-								default :
-									break;
-								}
-							}
-						}
-						if(_pc.getAccount().getTree_select2() != 0){
-							int chancet = GameRandom.nextInt(100) + 1;
-							int s = _pc.getAccount().getTree_select2();
-							if(chancet < 3){
-								if(_pc.getLinMeff() != 2){
-									SC_SkillSound.send(_pc, _targetNpc.getId(), s);
-								}
-								SC_SkillSound.broadcastM(_pc, _targetNpc.getId(), s);
-								switch (s) {
-								case 379:
-									damage += 15;
-									break;
-								case 394:
-									damage += 25;
-									break;
-								case 605:
-									damage += 30;
-									break;
-								default :
-									break;
-								}
-							}
-						}
-						if(_pc.getAccount().getTree_select3() != 0){
-							int chancet = GameRandom.nextInt(100) + 1;
-							int s = _pc.getAccount().getTree_select3();
-							if(chancet < 3){
-								if(_pc.getLinMeff() != 2){
-									SC_SkillSound.send(_pc, _targetNpc.getId(), s);
-								}
-								SC_SkillSound.broadcastM(_pc, _targetNpc.getId(), s);
-								switch (s) {
-								case 420:
-									damage += 15;
-									break;
-								case 422:
-									damage += 25;
-									break;
-								case 426:
-									damage += 30;
-									break;
-								default :
-									break;
-								}
-							}
-						}
-						if(awakeeff1 != 0){
-							if(chance3 <= 3){
-								damage += 20;
-								SC_SkillSound.send(_pc, _pc.getId(), awakeeff1);
-								SC_SkillSound.broadcast(_pc, _pc.getId(), awakeeff1);
-								SC_SkillSound.send(_pc, _targetNpc.getId(), awakeeff2);
-								SC_SkillSound.broadcast(_pc, _targetNpc.getId(), awakeeff2);
-							}
-						}
-						if(_pc.getDollskill() == 1){
-							damage += 30;
-							SC_SkillSound.send(_pc, _targetNpc.getId(), 21161);
-							SC_SkillSound.broadcast(_pc, _targetNpc.getId(), 21161);
-							_pc.setDollskill(0);
-						}
-						if(_pc.getDollskill() == 2){
-							damage += 20;
-							SC_SkillSound.send(_pc, _targetNpc.getId(), 374);
-							SC_SkillSound.broadcast(_pc, _targetNpc.getId(), 374);
-							_pc.setDollskill(0);
-						}
-					}
-
-				}
+			if (_pc.getLevel() != 99 && _pc.getAccount().getTree_select() == 562
+					&& GameRandom.nextInt(100) < 2) {
+				damage += 15;
+				SC_SkillSound.send(_pc, _pc.getId(), 562);
+				SC_SkillSound.broadcast(_pc, _pc.getId(), 562);
 			}
-			_pc.setMagicadd(0);
 		}
 		
         // Original src22 L1Magic triggers doll procs on PC->PC magic hits.
@@ -1968,10 +1741,8 @@ public class L1Magic {
 					dmg -= dmg/5;
 					break;
 				}
-				if(_targetPc.getLinMeff() != 2){
-					SC_SkillSound.send(_targetPc, _targetPc.getId(), a);
-				}
-				SC_SkillSound.broadcastM(_targetPc, _targetPc.getId(), a);
+				SC_SkillSound.send(_targetPc, _targetPc.getId(), a);
+				SC_SkillSound.broadcast(_targetPc, _targetPc.getId(), a);
 			}
 		}
 		
@@ -2142,7 +1913,7 @@ public class L1Magic {
 		// int castle_id = L1CastleLocation.getCastleIdByArea(_pc);
 		// if (castle_id == 0) {
 		// if (_targetPc.getLevel() < Config.AUTO_REMOVELEVEL
-		// || _pc.getLevel() < Config.AUTO_REMOVELEVEL && !_pc.isPinkName()) {
+		// || _pc.getLevel() < Config.AUTO_REMOVELEVEL && !_pc.IsGuilty()) {
 		// dmg /= 2;
 		// _pc.sendPackets(new SC_SystemMessage("신규유저는 대미지의 50%만 가해집니다."));
 		// _targetPc.sendPackets(new SC_SystemMessage("신규유저는 대미지를 50%만 받습니다."));
@@ -2157,7 +1928,7 @@ public class L1Magic {
 //				if(!(_pc.is_combat_field() || _targetPc.is_combat_field())){
 //				if (Config.신규혈맹보호처리) {
 //					boolean attack_ok = false;
-//					for (L1Object obj : CWorld.getInstance().getVisibleObjects(_targetPc)) {
+//					for (CWorldObject obj : CWorld.getInstance().getVisibleObjects(_targetPc)) {
 //						if (!(obj instanceof L1MonsterInstance)) {
 //							continue;
 //						}

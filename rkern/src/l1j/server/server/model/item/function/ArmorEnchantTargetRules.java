@@ -12,12 +12,11 @@ import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sen
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_should;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
-import static l1j.server.server.model.item.function.TransformationItems.RandomELevel;
 
-import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -27,7 +26,7 @@ import l1j.server.server.templates.L1Armor;
 final class ArmorEnchantTargetRules {
     private ArmorEnchantTargetRules() {}
 
-    static ItemActionResult validate(ItemActionContext use) {
+    static ItemActionResult validate(ItemActionContext use, CEnchantOptionDB options) {
         L1PcInstance pc = use.player();
         CUserSocket client = use.client();
         L1ItemInstance item = use.item();
@@ -120,7 +119,7 @@ final class ArmorEnchantTargetRules {
 
             if (itemId == 5991 || itemId == L1ItemId.ENCHANT_TEST4 || itemId == L1ItemId.ENCHANT_TEST44) {
                 if (armorId >= 900081 && armorId <= 900084 ||armorId >= 900152 && armorId <= 900154) {
-                    if (targetItem.getEnchantLevel() >= Config.휘장류) {
+                    if (targetItem.getEnchantLevel() >= options.setting("휘장류")) {
                         SC_ServerMessage.send(pc, 79);
                         return ItemActionResult.STOP;
                     }
@@ -150,14 +149,14 @@ final class ArmorEnchantTargetRules {
 
             if (itemId == 3000517 || itemId == L1ItemId.ENCHANT_TEST3) {
                 int enchant_level = targetItem.getEnchantLevel();
-                if (enchant_level >= Config.accessorytest) {
+                if (enchant_level >= options.setting("accessorytest")) {
                     SC_SystemMessage.send(pc, "해당 인챈 이하의 할파스의 룬 에만 사용 가능합니다.");
                     return ItemActionResult.STOP;
                 }
             }
             if (itemId == 4000517 || itemId == L1ItemId.ENCHANT_TEST33) {
                 int enchant_level = targetItem.getEnchantLevel();
-                if (enchant_level >= Config.accessorytest1) {
+                if (enchant_level >= options.setting("accessorytest1")) {
                     SC_SystemMessage.send(pc, "해당 인챈 이하의 고대의 룬 에만 사용 가능합니다.");
                     return ItemActionResult.STOP;
                 }

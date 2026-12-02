@@ -4,7 +4,7 @@ import java.util.function.Consumer;
 
 import org.w3c.dom.Element;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,7 +27,7 @@ public class L1NpcSetQuestAction extends L1NpcXmlAction {
 	}
 
 	@Override
-	public L1NpcHtml execute(String actionName, L1PcInstance pc, L1Object obj, byte[] args) {
+	public L1NpcHtml execute(String actionName, L1PcInstance pc, CWorldObject obj, byte[] args) {
 		throw new IllegalStateException("XML quest requires continuation entry");
 	}
 
@@ -45,7 +45,7 @@ public class L1NpcSetQuestAction extends L1NpcXmlAction {
     }
 
     @Override
-    public L1NpcHtml executeDeferred(String name, L1PcInstance pc, L1Object obj,
+    public L1NpcHtml executeDeferred(String name, L1PcInstance pc, CWorldObject obj,
             byte[] args, Consumer<L1NpcHtml> completion) {
         final var quest = pc.getQuest();
         final int expected = quest.get_step(_id);

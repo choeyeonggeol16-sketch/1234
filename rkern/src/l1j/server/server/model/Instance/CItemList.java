@@ -22,7 +22,7 @@ import java.util.function.ToIntFunction;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Item;
@@ -49,32 +49,39 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
 
     public static final boolean AUDIT_PERSISTENCE = Boolean.getBoolean("rkern.inventory.auditDirty");
     private static final L1ItemInstance[] NO_CANDIDATES = new L1ItemInstance[0];
-    private transient volatile PersistenceCandidates persistence;
+    private transient volatile UserInventoryState userState;
 
-    private static final class PersistenceCandidates {
+    private static final class UserInventoryState {
         TIntObjectHashMap<L1ItemInstance> rows;
         long revision;
+        L1ItemInstance firstSelectedArrow;
+        L1ItemInstance firstSelectedSting;
 
         void remove(int id, L1ItemInstance item) {
             if (rows == null || rows.get(id) != item) return;
             rows.remove(id);
             if (rows.isEmpty()) rows = null;
         }
+
+        void clearAmmunition() {
+            firstSelectedArrow = null;
+            firstSelectedSting = null;
+        }
     }
 
-    public void enablePersistenceTracking() { persistence = new PersistenceCandidates(); }
+    public void enablePersistenceTracking() { userState = new UserInventoryState(); }
 
-    boolean tracksPersistence() { return persistence != null; }
+    boolean tracksPersistence() { return userState != null; }
 
     void notePersistenceObjectIdChange(L1ItemInstance item, int previousId) {
         assert Thread.holdsLock(this);
-        if (persistence == null) return;
-        persistence.remove(previousId, item);
+        if (userState == null) return;
+        userState.remove(previousId, item);
         notePersistenceChange(item);
     }
 
     synchronized void notePersistenceChange(L1ItemInstance item) {
-        final PersistenceCandidates candidates = persistence;
+        final UserInventoryState candidates = userState;
         if (candidates == null || item.inventoryLinkOwner != this) return;
         if (candidates.rows == null) candidates.rows = new TIntObjectHashMap<>();
         candidates.rows.put(item.getId(), item);
@@ -82,19 +89,19 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
     }
 
     public synchronized long persistenceRevision() {
-        return persistence == null ? 0 : persistence.revision;
+        return userState == null ? 0 : userState.revision;
     }
 
     public synchronized L1ItemInstance[] dirtyPersistenceCandidates() {
-        if (persistence == null || persistence.rows == null) return NO_CANDIDATES;
-        return persistence.rows.values(new L1ItemInstance[persistence.rows.size()]);
+        if (userState == null || userState.rows == null) return NO_CANDIDATES;
+        return userState.rows.values(new L1ItemInstance[userState.rows.size()]);
     }
 
     /** A clean image may retire only if no tracked mutation or SQL acknowledgement overlapped. */
     public synchronized boolean hasMissedPersistenceChange(L1ItemInstance item, int columns, long revision) {
-        final PersistenceCandidates candidates = persistence;
+        final UserInventoryState candidates = userState;
         if (candidates == null || item.inventoryLinkOwner != this || revision != candidates.revision) return false;
-        if (columns == 0 && !item.hasMutablePersistenceTimes()) {
+        if (columns == 0) {
             candidates.remove(item.getId(), item);
             return false;
         }
@@ -206,6 +213,7 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
 
     // The item setters take this monitor and recheck ownership before calling.
     void lookupKeyChanged(L1ItemInstance item, int previousClass, L1Item previousTemplate) {
+        if (userState != null) userState.clearAmmunition();
         final int previousTemplateId = previousTemplate == null ? previousClass : previousTemplate.getItemId();
         final int previousDescription = previousTemplate == null ? 0 : previousTemplate.getItemDescId();
         updateIndex(ItemKey.CLASS, previousClass, item);
@@ -231,6 +239,7 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
     }
 
     synchronized void invalidateLookupAfterDetachedChange() {
+        if (userState != null) userState.clearAmmunition();
         indexes = null;
         distinctTemplateClasses = true;
         carryingWeight = -1L;
@@ -412,9 +421,12 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
         if (indexes != null)
             for (ItemIndex index : indexes)
                 if (index != null) index.add(item);
-        distinctTemplateClasses |= ItemKey.CLASS.of(item) != ItemKey.TEMPLATE.of(item);
+        if (!distinctTemplateClasses && ItemKey.CLASS.of(item) != ItemKey.TEMPLATE.of(item)) {
+            distinctTemplateClasses = true;
+            if (userState != null) userState.clearAmmunition();
+        }
         if (item.isEquipped()) equippedChanged(item);
-        if (persistence != null) notePersistenceChange(item);
+        if (userState != null) notePersistenceChange(item);
     }
 
     /** Reject a still-owned item before any caller changes counts or persistence. */
@@ -488,9 +500,11 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
             indexes = null;
             distinctTemplateClasses = false;
         }
-        if (persistence != null) {
-            persistence.remove(item.getId(), item);
-            persistence.revision++;
+        if (userState != null) {
+            if (userState.firstSelectedArrow == item) userState.firstSelectedArrow = null;
+            if (userState.firstSelectedSting == item) userState.firstSelectedSting = null;
+            userState.remove(item.getId(), item);
+            userState.revision++;
         }
         OWNER.setVolatile(item, null);
     }
@@ -524,9 +538,10 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
         distinctTemplateClasses = false;
         equipped = null;
         equippedDirty = false;
-        if (persistence != null) {
-            persistence.rows = null;
-            persistence.revision++;
+        if (userState != null) {
+            userState.clearAmmunition();
+            userState.rows = null;
+            userState.revision++;
         }
         while (item != null) {
             final L1ItemInstance next = item.inventoryNext;
@@ -548,6 +563,11 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
     }
 
     public synchronized boolean Have(L1ItemInstance item) {
+        return isLinkedItem(item);
+    }
+
+    /** Admission can recheck the published identity without acquiring the list monitor. */
+    public boolean isLinkedItem(L1ItemInstance item) {
         return item != null && item.inventoryLinkOwner == this;
     }
 
@@ -584,7 +604,7 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
 
     /** Registered online item only: no linked-list fallback on stale preset IDs. */
     public L1ItemInstance GetRegisteredItemByServerID(int objectId) {
-        final L1Object object = CWorld.getInstance().findObject(objectId);
+        final CWorldObject object = CWorld.getInstance().findObject(objectId);
         return object instanceof L1ItemInstance item && item.getId() == objectId
                 && Have(item) ? item : null;
     }
@@ -630,6 +650,23 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
         return firstBy(distinctTemplateClasses ? ItemKey.TEMPLATE : ItemKey.CLASS, classId);
     }
 
+    /** The cached row is always the first matching identity under the membership monitor. */
+    public synchronized L1ItemInstance GetFirstSelectedAmmunition(int classId, boolean arrow) {
+        final UserInventoryState state = userState;
+        final boolean byTemplate = distinctTemplateClasses;
+        if (state == null) return firstBy(byTemplate ? ItemKey.TEMPLATE : ItemKey.CLASS, classId);
+        final L1ItemInstance cached = arrow ? state.firstSelectedArrow : state.firstSelectedSting;
+        if (cached != null && cached.getCount() > 0) {
+            final L1Item template = byTemplate ? cached.getItem() : null;
+            final int cachedId = template == null ? cached.getItemId() : template.getItemId();
+            if (cachedId == classId) return cached;
+        }
+        final L1ItemInstance selected = firstBy(byTemplate ? ItemKey.TEMPLATE : ItemKey.CLASS, classId);
+        if (arrow) state.firstSelectedArrow = selected;
+        else state.firstSelectedSting = selected;
+        return selected;
+    }
+
     public synchronized L1ItemInstance GetFirstItemByClassIDs(int firstClassId, int secondClassId) {
         final L1ItemInstance a = firstBy(ItemKey.CLASS, firstClassId);
         final L1ItemInstance b = firstClassId == secondClassId ? a : firstBy(ItemKey.CLASS, secondClassId);
@@ -667,6 +704,18 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
             if (item != incoming && item.getItemId() == classId && item.getCount() > 0
                     && (!ground || !item.isGroundPickupPending()) && L1ItemInstance.CanMergeStack(item, incoming)
                     && (!ground || item.SameGroundLootRights(incoming))) return item;
+        }
+        return null;
+    }
+
+    /** Same inventory order as an ordinary detached stack, before its allocation. */
+    public synchronized L1ItemInstance GetMergeableNewStack(L1Item template, int chargeCount, int remainingTime) {
+        final int classId = template.getItemId();
+        final Object rows = lookup(ItemKey.CLASS, classId);
+        int i = 0;
+        for (L1ItemInstance item = candidate(rows, null, 0); item != null; item = candidate(rows, item, ++i)) {
+            if (item.getItemId() == classId && item.getCount() > 0
+                    && item.CanMergeNewStack(template, chargeCount, remainingTime)) return item;
         }
         return null;
     }
@@ -890,6 +939,7 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
         first = rows[0]; last = rows[rows.length - 1]; snapshot = null;
         nextInventoryOrder = rows.length;
         indexes = null;
+        if (userState != null) userState.clearAmmunition();
         if (equipped != null) equipped.sort(INVENTORY_ORDER);
     }
 

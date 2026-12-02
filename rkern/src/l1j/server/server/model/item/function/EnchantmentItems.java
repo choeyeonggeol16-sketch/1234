@@ -37,59 +37,71 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class EnchantmentItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private EnchantmentItems() {}
-	public static void AttrEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance weapon) {
-		AttributeEnchantScrollEffects.AttrEnchant(pc, scroll, weapon);
+	public static void AttrEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance weapon,
+			CEnchantOptionDB options) {
+		AttributeEnchantScrollEffects.AttrEnchant(pc, scroll, weapon, options);
 	}
 
-	public static void enchant_insignia(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		InsigniaProtectionScrolls.enchant_insignia(pc, scroll, target);
+	public static void enchant_insignia(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		InsigniaProtectionScrolls.enchant_insignia(pc, scroll, target, options);
 	}
 
-	public static void enchant_should(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		ShoulderProtectionScrolls.enchant_should(pc, scroll, target);
+	public static void enchant_should(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		ShoulderProtectionScrolls.enchant_should(pc, scroll, target, options);
 	}
 
-	public static void enchant_sentence(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		EmblemProtectionScrolls.enchant_sentence(pc, scroll, target);
+	public static void enchant_sentence(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		EmblemProtectionScrolls.enchant_sentence(pc, scroll, target, options);
 	}
 
-	public static void enchant_roomtis(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		RoomtisProtectionScrolls.enchant_roomtis(pc, scroll, target);
+	public static void enchant_roomtis(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		RoomtisProtectionScrolls.enchant_roomtis(pc, scroll, target, options);
 	}
 
-	public static void enchant_snapper(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		SnapperProtectionScrolls.enchant_snapper(pc, scroll, target);
-	}
-
-	
-	public static void enchant_insignia1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		InsigniaProtectionScrolls.enchant_insignia1(pc, scroll, target);
-	}
-
-	
-
-	public static void enchant_sentence1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		EmblemProtectionScrolls.enchant_sentence1(pc, scroll, target);
-	}
-
-	public static void enchant_roomtis1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		RoomtisProtectionScrolls.enchant_roomtis1(pc, scroll, target);
-	}
-
-	public static void enchant_snapper1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		SnapperProtectionScrolls.enchant_snapper1(pc, scroll, target);
+	public static void enchant_snapper(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		SnapperProtectionScrolls.enchant_snapper(pc, scroll, target, options);
 	}
 
 	
+	public static void enchant_insignia1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		InsigniaProtectionScrolls.enchant_insignia1(pc, scroll, target, options);
+	}
+
+	
+
+	public static void enchant_sentence1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		EmblemProtectionScrolls.enchant_sentence1(pc, scroll, target, options);
+	}
+
+	public static void enchant_roomtis1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		RoomtisProtectionScrolls.enchant_roomtis1(pc, scroll, target, options);
+	}
+
+	public static void enchant_snapper1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		SnapperProtectionScrolls.enchant_snapper1(pc, scroll, target, options);
+	}
+
 	
 	
-	public static void enchant_bless_orim(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-		OrimProtectionScrolls.enchant_bless_orim(pc, scroll, target);
+	
+	public static void enchant_bless_orim(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+		OrimProtectionScrolls.enchant_bless_orim(pc, scroll, target, options);
 	}
 
 	public static void SuccessEnchant(L1PcInstance pc, L1ItemInstance item, CUserSocket client, int i) {

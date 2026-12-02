@@ -16,11 +16,10 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Item;
 
 import l1j.server.Config;
-import l1j.server.server.model.L1Karma;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -129,7 +128,7 @@ final class NpcQuestTransactions {
         CQuestSystem.StageQuestStep(tx, pc.getId(), questId, expectedStep, nextStep, resetQuestId);
     }
 
-    static void requestQuestPage(L1PcInstance pc, L1Object npc, int objid,
+    static void requestQuestPage(L1PcInstance pc, CWorldObject npc, int objid,
             int questId, int expectedStep, int nextStep, String page) {
         final CUserSocket client = pc.getNetConnection();
         if (client == null) return;
@@ -860,7 +859,7 @@ final class NpcQuestTransactions {
         }
     }
 
-    static String 마르바(L1PcInstance pc, L1Object obj, String s) {
+    static String 마르바(L1PcInstance pc, CWorldObject obj, String s) {
 		String htmlid = "";
 		L1NpcInstance npc = (L1NpcInstance) obj;
 		if (pc.getInventory().HaveItemByClassId(40665)) {
@@ -920,7 +919,7 @@ final class NpcQuestTransactions {
         if (count == 0) return;
         final int delta = (int) ((blood ? 500 : -500) * count * Config.RATE_KARMA);
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
-            final int karma = pc.getKarma();
+            final int karma = pc.GetKarma();
             if (blood ? karma > -10_000_000 : karma < 10_000_000) return;
             final L1ItemInstance reward = tx.grant(blood ? 40718 : 40678, count);
             if (reward == null) {
@@ -995,7 +994,7 @@ final class NpcQuestTransactions {
         final long epoch = pc.getCacheDSessionEpoch();
         tx.requireTables("characters");
         tx.sql(con -> CUserDb.writeKarmaReceipt(
-                con, characterId, L1Karma.clamp(pc.getKarma() + delta)));
+                con, characterId, L1PcInstance.ClampKarma(pc.GetKarma() + delta)));
         // Publish while CacheD still blocks saves from this owner. A new save
         // that already captured the old value is rejected by its revision.
         tx.onDurableCommit(() -> CacheD.getInstance().publishKarmaReceipt(
@@ -1075,7 +1074,7 @@ final class NpcQuestTransactions {
         final int objid = npc.getId();
         final String failurePage = shadow ? "minitos04" : "minicod04";
         final int step = pc.getQuest().get_step(quest);
-        if (step == CQuestSystem.QUEST_END || pc.getKarmaLevel() >= 1) {
+        if (step == CQuestSystem.QUEST_END || pc.GetKarmaLevel() >= 1) {
             SC_NPCTalkReturn.send(pc, objid, "");
             return;
         }
@@ -1085,7 +1084,7 @@ final class NpcQuestTransactions {
         final int version = client.npcDialogueVersion();
         final long target = CWorld.getInstance().smartIdOf(npc);
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, quest)) {
-            if (pc.getQuest().get_step(quest) != step || pc.getKarmaLevel() >= 1) return;
+            if (pc.getQuest().get_step(quest) != step || pc.GetKarmaLevel() >= 1) return;
             if (!NpcExchangeCommands.debitLegacy(tx, pc, essence, 1)) {
                 SC_NPCTalkReturn.send(pc, objid, failurePage);
                 return;

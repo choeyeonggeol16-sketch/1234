@@ -53,12 +53,32 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
         for (int id : keys) _keys.put(id, this);
     }
 
-	public static boolean input(L1ItemInstance item, L1PcInstance pc){
-		InnRoom room = _keys.get(item.getId());
-        if (room != null && room.in(item.getId(), pc)) return true;
-		pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, true, false, false);
-		return false;
-	}
+    public static boolean isUsableKey(L1ItemInstance item) {
+        if (item == null || item.getItemId() != InnHelper.INN_KEYID || item.getCount() <= 0) return false;
+        final var expiry = item.GetEndTimeValue();
+        return expiry != null && expiry.epochMillis() > System.currentTimeMillis();
+    }
+
+    public static boolean hasUsableKey(L1PcInstance pc) {
+        final L1ItemInstance[] items = pc.getInventory().GetItemListByClassID(InnHelper.INN_KEYID);
+        if (items == null) return false;
+        for (L1ItemInstance item : items) {
+            if (isUsableKey(item)) return true;
+        }
+        return false;
+    }
+
+    public static boolean input(L1ItemInstance item, L1PcInstance pc) {
+        final InnRoom room = item == null ? null : _keys.get(item.getId());
+        if (room != null && room.in(item, pc, true)) return true;
+        rejectKeyUse(pc);
+        return false;
+    }
+
+    public static void rejectKeyUse(L1PcInstance pc) {
+        if (!pc.get_teleport()) SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
+        SC_SystemMessage.send(pc, "이 아이템은 사용 할 수 없습니다.");
+    }
 	
 	public static boolean input(L1ItemInstance[] items, L1PcInstance pc){
 		for(L1ItemInstance item : items){
@@ -67,7 +87,7 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 			if(room == null)
 				continue;
 			
-			if (room.in(item.getId(), pc)) return true;
+			if (room.in(item, pc, false)) return true;
 		}
 		return false;
 	}
@@ -84,7 +104,7 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 				continue;
 			
 			if(room._mapInfo.innId == innId){
-				if (room.in(item.getId(), pc)) return true;
+				if (room.in(item, pc, false)) return true;
 			}
 		}
 		return false;
@@ -147,8 +167,8 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
         if (releaseMap) super.notifyObservable();
     }
 
-	private synchronized boolean in(int keyId, L1PcInstance pc){
-        if (closed || _keys.get(keyId) != this) return false;
+	private synchronized boolean in(L1ItemInstance key, L1PcInstance pc, boolean showEffect){
+        if (closed || !isUsableKey(key) || _keys.get(key.getId()) != this) return false;
 		if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			return true;
@@ -168,6 +188,6 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 			return true;
 		}
 		return enterZone(() -> pc.TeleportToLocation(_mapInfo.x, _mapInfo.y, _copyMapId,
-                pc.getHeading(), 169, false, false, false));
+                pc.getHeading(), 169, showEffect, false, false));
 	}
 }

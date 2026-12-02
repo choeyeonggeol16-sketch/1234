@@ -30,7 +30,7 @@ public final class CollectionHandler {
         if (pc == null || item == null || item.getItemId() != expected
                 || pc.getInventory().GetByServerID(item.getId()) != item || pc.getAccount() == null
                 || pc.getAccountName() == null || ESCROW.equalsIgnoreCase(pc.getAccountName())) return false;
-        if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
             SC_SystemMessage.send(pc, "마을에서만 사용하실 수 있습니다.");
             return false;
         }

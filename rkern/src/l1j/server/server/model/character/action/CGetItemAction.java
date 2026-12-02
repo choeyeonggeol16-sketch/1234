@@ -14,7 +14,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.inventory.CUserInventory;
@@ -206,7 +206,7 @@ public final class CGetItemAction extends CNewAction {
          * stale L1ItemInstance 참조를 사용하지 않는다.
          * 현재 ground inventory가 소유한 objectId를 lock 안에서 다시 조회한다.
          */
-        final L1Object obj = pickupGInven.GetByServerID(tId);
+        final CWorldObject obj = pickupGInven.GetByServerID(tId);
         if (!(obj instanceof L1ItemInstance) || obj.getId() != tId) {
             return false;
         }
@@ -322,8 +322,7 @@ public final class CGetItemAction extends CNewAction {
             }
 
             if (m.getMapId() == owner.getMapId()
-                    && m.getLocation().getTileLineDistance(owner.getLocation())
-                            <= Config.PARTY_LOOT_RANGE) {
+                    && m.getTileLineDistance(owner) <= Config.PARTY_LOOT_RANGE) {
                 members.add(m);
             }
         }

@@ -62,6 +62,15 @@ public final class CServerTimer implements CIOThreadCallback.WheelTask {
         ownerSignalsClosed = true;
     }
 
+    /** Other signals on the owner wheel observe the same shutdown fence. */
+    public static boolean ownerSignalsOpen() {
+        return !ownerSignalsClosed;
+    }
+
+    static boolean ownerSignalAdmissionAvailable() {
+        return ownerSignalsOpen() && OWNER_SIGNALS.availablePermits() != 0;
+    }
+
     public static CServerTimer fixedRateOnShard(COwnedWork service, int shard, Runnable action,
             long delayMs, long intervalMs) {
         return register(Objects.requireNonNull(service), shard, action, delayMs, intervalMs, true, null);

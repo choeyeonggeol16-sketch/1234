@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.CWareHouseRequest;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -56,7 +56,7 @@ public final class CS_Result {
             }
         }
 
-		L1Object findObject = CWorld.getInstance().findObject(npcObjectId);
+		CWorldObject findObject = CWorld.getInstance().findObject(npcObjectId);
         // Also handle cancel after the NPC disappeared; only the matching view is affected.
         if (size == 0 && (resultType == 2 || resultType == 3 || resultType == 5
                 || resultType == 8 || resultType == 9 || resultType == 10 || resultType == 20)
@@ -83,7 +83,7 @@ public final class CS_Result {
 				if (gm == pc && pc.isGm() && resultType == 3) {
 					if (hasFirst != 0) {
 						int objectId = param1(packed0, params, 0);
-						L1Object tmp = CWorld.getInstance().findObject(objectId);
+						CWorldObject tmp = CWorld.getInstance().findObject(objectId);
 						if (tmp != null && tmp instanceof L1PcInstance) {
 							pc.TeleportToLocation(tmp.getX(), tmp.getY(), tmp.getMapId(), pc.getHeading(), 169, false, false);
                             return;

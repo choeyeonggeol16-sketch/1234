@@ -4,6 +4,7 @@ import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
@@ -14,7 +15,7 @@ final class WarehouseWithdrawalTransaction {
 
     /** One durable receipt for a selected warehouse withdrawal. */
     static boolean RequestBatch(CInventory ownerInventory, int[] ids, int[] counts,
-            Warehouse source, int feeItemId, int feeEach, java.sql.Timestamp[] deadlines,
+            Warehouse source, int feeItemId, int feeEach, ItemTime[] deadlines,
             Runnable onCommitted) {
         if (!(ownerInventory instanceof CUserInventory) || ids == null || counts == null
                 || ids.length <= 1 || ids.length > 100 || ids.length != counts.length
@@ -171,7 +172,7 @@ final class WarehouseWithdrawalTransaction {
                         } else {
                             L1ItemInstance row = Warehouse.characterTransferCopy(
                                     carries[i], carries[i].getId(), finalCount, finalCharge);
-                            if (deadlines != null && deadlines[i] != null) row.setEndTime(deadlines[i]);
+                            if (deadlines != null && deadlines[i] != null) row.SetEndTimeValue(deadlines[i]);
                             move.prepareCharacterWrite(row, true);
                         }
                     }
@@ -207,7 +208,7 @@ final class WarehouseWithdrawalTransaction {
                                     CacheD.applyCommittedWarehouseMove(move, () -> {
                                         for (int i = 0; i < size; i++) {
                                             final L1ItemInstance result = deadlines != null && deadlines[i] != null
-                                                    ? source.tradeSupplementaryItem(sources[i], counts[i],
+                                                    ? source.tradeSupplementaryItemWithDeadline(sources[i], counts[i],
                                                             ownerInventory, deadlines[i], null)
                                                     : source.tradeItem(sources[i], counts[i],
                                                             ownerInventory, feeItemId, feeEach);

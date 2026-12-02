@@ -34,7 +34,7 @@ public class TowerBuilder {
         GameL1TowerInstance tower = new GameL1TowerInstance(CObjectDB.LoadNPC().getTemplate(_npcid));
 		tower.setId(IdFactory.getInstance().nextId());
 		tower.setMap(_map_id);
-		tower.getLocation().forward(0);
+		tower.forwardPosition(0);
 		tower.setX(_x);
 		tower.setY(_y);
 		tower.setHomeX(_x);

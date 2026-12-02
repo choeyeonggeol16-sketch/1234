@@ -60,7 +60,7 @@ final class L1ObjectFactory {
         return slotLocks[(page ^ (page >>> 8) ^ (page >>> 16)) & (slotLocks.length - 1)];
     }
 
-    void install(L1Object object) {
+    void install(CWorldObject object) {
         if (object == null) throw new NullPointerException("object");
         final int id = object.getId();
         final int slot = slotIndex(id);
@@ -81,7 +81,7 @@ final class L1ObjectFactory {
         }
     }
 
-    boolean remove(L1Object object) {
+    boolean remove(CWorldObject object) {
         if (object == null) return false;
         final int id = object.getId();
         final int slot = slotIndex(id);
@@ -96,13 +96,13 @@ final class L1ObjectFactory {
         }
     }
 
-    L1Object find(int objectId) {
+    CWorldObject find(int objectId) {
         final Page page = pageIfPresent(objectId);
         if (page == null) {
             return null;
         }
 
-        return (L1Object) OBJECT_HANDLE.getAcquire(
+        return (CWorldObject) OBJECT_HANDLE.getAcquire(
                 page.objects,
                 slotIndex(objectId));
     }
@@ -111,11 +111,11 @@ final class L1ObjectFactory {
         return objectId > 0 ? worldIdentityOf(objectId) : 0L;
     }
 
-    long smartIdOf(L1Object object) {
+    long smartIdOf(CWorldObject object) {
         return object != null && object.getId() > 0 ? worldIdentityOf(object) : 0L;
     }
 
-    L1Object findBySmartId(long identity) {
+    CWorldObject findBySmartId(long identity) {
         return (int) identity > 0 ? findByWorldIdentity(identity) : null;
     }
 
@@ -124,11 +124,11 @@ final class L1ObjectFactory {
         return identityOf(id, null);
     }
 
-    long worldIdentityOf(L1Object object) {
+    long worldIdentityOf(CWorldObject object) {
         return object == null ? 0L : identityOf(object.getId(), object);
     }
 
-    private long identityOf(int id, L1Object expected) {
+    private long identityOf(int id, CWorldObject expected) {
         final Page page = pageIfPresent(id);
         if (page == null) return 0L;
         final int slot = slotIndex(id);
@@ -140,7 +140,7 @@ final class L1ObjectFactory {
         return packSmartId(id, generation);
     }
 
-    L1Object findByWorldIdentity(long identity) {
+    CWorldObject findByWorldIdentity(long identity) {
         final int generation = (int) (identity >>> 32);
         if (generation == 0) return null;
         final int id = (int) identity;
@@ -149,14 +149,14 @@ final class L1ObjectFactory {
         final int slot = slotIndex(id);
         if ((int) INT_HANDLE.getAcquire(page.generations, slot) != generation) return null;
         final Object current = OBJECT_HANDLE.getAcquire(page.objects, slot);
-        return (int) INT_HANDLE.getAcquire(page.generations, slot) == generation ? (L1Object) current : null;
+        return (int) INT_HANDLE.getAcquire(page.generations, slot) == generation ? (CWorldObject) current : null;
     }
 
     int size() {
         return objectCount.get();
     }
 
-    Collection<L1Object> values() {
+    Collection<CWorldObject> values() {
         return values;
     }
 
@@ -221,9 +221,9 @@ final class L1ObjectFactory {
                 | Integer.toUnsignedLong(objectId);
     }
 
-    private final class CollectionView extends AbstractCollection<L1Object> {
+    private final class CollectionView extends AbstractCollection<CWorldObject> {
         @Override
-        public Iterator<L1Object> iterator() {
+        public Iterator<CWorldObject> iterator() {
             return new ValueIterator();
         }
 
@@ -233,12 +233,12 @@ final class L1ObjectFactory {
         }
     }
 
-    private final class ValueIterator implements Iterator<L1Object> {
+    private final class ValueIterator implements Iterator<CWorldObject> {
         private int groupIndex;
         private int pageIndex;
         private int slotIndex;
         private Page currentPage;
-        private L1Object next;
+        private CWorldObject next;
 
         ValueIterator() {
             advance();
@@ -250,8 +250,8 @@ final class L1ObjectFactory {
         }
 
         @Override
-        public L1Object next() {
-            final L1Object value = next;
+        public CWorldObject next() {
+            final CWorldObject value = next;
             if (value == null) {
                 throw new NoSuchElementException();
             }
@@ -275,8 +275,8 @@ final class L1ObjectFactory {
                                         currentPage.objects,
                                         slotIndex++);
 
-                        if (value instanceof L1Object) {
-                            next = (L1Object) value;
+                        if (value instanceof CWorldObject) {
+                            next = (CWorldObject) value;
                             return;
                         }
                     }

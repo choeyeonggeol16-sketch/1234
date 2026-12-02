@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -150,14 +150,14 @@ public final class SkillTargetingHelper {
     // =========================================================
 
     public static boolean isControllable(
-            final L1Object obj) {
+            final CWorldObject obj) {
 
         return obj instanceof L1SummonInstance
                 || obj instanceof L1CompanionInstance;
     }
 
     public static boolean isPcOrControllable(
-            final L1Object obj) {
+            final CWorldObject obj) {
 
         return obj instanceof L1PcInstance
                 || isControllable(obj);
@@ -168,7 +168,7 @@ public final class SkillTargetingHelper {
     // =========================================================
 
     public static int getMasterIdOrZero(
-            final L1Object obj) {
+            final CWorldObject obj) {
 
         if (obj == null) {
             return 0;

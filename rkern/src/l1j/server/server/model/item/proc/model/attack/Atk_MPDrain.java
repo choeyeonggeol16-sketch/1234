@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -7,7 +8,6 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.item.proc.model.ItemSkillModel;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.GameUtils;
 
 public class Atk_MPDrain extends ItemSkillModel{
 
@@ -25,7 +25,7 @@ public class Atk_MPDrain extends ItemSkillModel{
 		if(eff_id > 0)
 			SC_SkillSound.sendAndBroadcast(defender, defender.getId(), eff_id);
 		
-		if(GameUtils.isUnbeatable(defender))
+		if(!CCreatureSkillMod.CanGetDamageHP(defender))
 			return 0D;
 		if(t_item.getItemId() == 602){
 			/*

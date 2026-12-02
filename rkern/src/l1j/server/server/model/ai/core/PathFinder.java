@@ -1,6 +1,6 @@
 package l1j.server.server.model.ai.core;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.utils.GameUtils;
@@ -86,7 +86,7 @@ public final class PathFinder {
      * the ordinary atomic WorldCollisionHash reservation/commit.
      */
     public void scanBodyRoute(
-            final L1Object actor,
+            final CWorldObject actor,
             final int goalX,
             final int goalY,
             final boolean stopAtGoal) {
@@ -101,7 +101,7 @@ public final class PathFinder {
      * reserved by this scan: the caller must claim its chosen slot afterwards.
      */
     public void scanBodyRouteToMeleeRing(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int candidateMask) {
@@ -110,7 +110,7 @@ public final class PathFinder {
     }
 
     private void scanBodyRouteInternal(
-            final L1Object actor,
+            final CWorldObject actor,
             final int goalX,
             final int goalY,
             final boolean stopAtGoal,
@@ -163,7 +163,7 @@ public final class PathFinder {
     }
 
     private void scanBodyRouteWindow(
-            final L1Object actor,
+            final CWorldObject actor,
             final int goalX,
             final int goalY,
             final boolean stopAtGoal,
@@ -367,7 +367,7 @@ public final class PathFinder {
      * follow/group movement is not changed by this combat restoration.
      */
     public Node searchTail(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId,
@@ -440,7 +440,7 @@ public final class PathFinder {
      * Return the real target coordinate as the destination.
      */
     private Node searchNativeDirectDestination(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId,
@@ -508,7 +508,7 @@ public final class PathFinder {
      * persistent first destination used by the near chase.
      */
     private Node searchNativeMacroDestination(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId) {
@@ -541,7 +541,7 @@ public final class PathFinder {
      * - once reached, call PathFind again.
      */
     private Node searchNativeDestination(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId,
@@ -653,7 +653,7 @@ public final class PathFinder {
         return nativeDestination;
     }
 
-    private Node searchLegacyStep(L1Object actor, int targetX, int targetY, int mapId, boolean useObjects) {
+    private Node searchLegacyStep(CWorldObject actor, int targetX, int targetY, int mapId, boolean useObjects) {
         lastResult = RESULT_NO_ROUTE;
         lastBlockType = WorldCollisionHash.MOVE_CLEAR;
 
@@ -837,7 +837,7 @@ public final class PathFinder {
     }
 
     public void armInitialChaseAstarTransition(
-            final L1Object actor) {
+            final CWorldObject actor) {
 
         if (!lastNativeAstarBuilt
                 || actor == null
@@ -855,7 +855,7 @@ public final class PathFinder {
     }
 
     public boolean consumeInitialChaseAstarTransition(
-            final L1Object actor) {
+            final CWorldObject actor) {
 
         if (actor == null || actor.getId() == 0) {
             return false;
@@ -875,7 +875,7 @@ public final class PathFinder {
     }
 
     private void observeInitialChaseActor(
-            final L1Object actor) {
+            final CWorldObject actor) {
 
         if (actor == null || actor.getId() == 0) {
             return;
@@ -890,7 +890,7 @@ public final class PathFinder {
         }
     }
 
-    public void invalidate(L1Object actor, int mapId) {
+    public void invalidate(CWorldObject actor, int mapId) {
         if (actor == null || actor.getId() == 0) {
             return;
         }
@@ -912,7 +912,7 @@ public final class PathFinder {
     // ------------------------------------------------------------------
 
     private long getNativeWaypoint(
-            final L1Object actor,
+            final CWorldObject actor,
             final int mapId,
             final int sx,
             final int sy) {
@@ -946,7 +946,7 @@ public final class PathFinder {
     }
 
     private void cacheNativeWaypoint(
-            final L1Object actor,
+            final CWorldObject actor,
             final int mapId,
             final long waypoint) {
 
@@ -963,7 +963,7 @@ public final class PathFinder {
     }
 
     private void clearNativeWaypoint(
-            final L1Object actor,
+            final CWorldObject actor,
             final int mapId) {
 
         final int actorId = actor.getId();
@@ -983,7 +983,7 @@ public final class PathFinder {
     // ------------------------------------------------------------------
 
     private long getCachedWaypoint(
-            L1Object actor,
+            CWorldObject actor,
             int mapId,
             int sx,
             int sy,
@@ -1072,7 +1072,7 @@ public final class PathFinder {
         return waypoint;
     }
 
-    private void cacheWaypoint(L1Object actor, int mapId, int sx, int sy, int targetX, int targetY, long waypoint) {
+    private void cacheWaypoint(CWorldObject actor, int mapId, int sx, int sy, int targetX, int targetY, long waypoint) {
         final int actorId = actor.getId();
 
         if (actorId == 0) {
@@ -1089,7 +1089,7 @@ public final class PathFinder {
     }
 
 
-    private void clearCachedWaypoint(L1Object actor, int mapId) {
+    private void clearCachedWaypoint(CWorldObject actor, int mapId) {
         final int actorId = actor.getId();
 
         if (actorId == 0) {

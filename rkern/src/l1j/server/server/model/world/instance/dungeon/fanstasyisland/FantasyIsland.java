@@ -11,7 +11,7 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -453,7 +453,7 @@ public final class FantasyIsland implements Runnable {
             }
         }
         if (started && ownsPlayer() && !inside()) pc.isInFantasy = false;
-        for (L1Object object : CWorld.getInstance().snapshotZoneOccupants(zone.map())) {
+        for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(zone.map())) {
             if (object == null || object.getMap() != zone.map()) continue;
             try {
                 if (object instanceof L1ItemInstance item) {

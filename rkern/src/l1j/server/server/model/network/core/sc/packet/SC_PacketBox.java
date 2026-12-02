@@ -1009,7 +1009,7 @@ public static void broadcastGreen(String message) {
 				buffer.writeH(0);
 			} else if (_subCode == KARMA) {
 				if (_pc != null) {
-					buffer.writeD(_pc.getKarma());
+					buffer.writeD(_pc.GetKarma());
 				} else {
 					buffer.writeD(0);
 				}

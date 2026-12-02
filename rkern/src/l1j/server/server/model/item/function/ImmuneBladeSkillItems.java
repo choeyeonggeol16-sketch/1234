@@ -9,10 +9,10 @@ import l1j.server.Config;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.GameUtils;
 
 public final class ImmuneBladeSkillItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
@@ -21,7 +21,7 @@ public final class ImmuneBladeSkillItems {
 	public static void UseImmuneBlade(L1PcInstance pc) {
 
 		if (pc.getLevel() >= Config.이뮨투함블레이드레벨) {
-			if (GameUtils.isNonAction(pc)) {
+			if (!CCreatureSkillMod.CanUseItem(pc)) {
 				return;
 			}
 			//			if (pc.hasSkillEffect(L1SkillId.SHOCK_STUN) || pc.hasSkillEffect(L1SkillId.EMPIRE)

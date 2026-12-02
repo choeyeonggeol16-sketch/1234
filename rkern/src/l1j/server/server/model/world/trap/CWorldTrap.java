@@ -24,7 +24,7 @@ import java.util.WeakHashMap;
 
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
@@ -33,7 +33,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_Trap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.types.Point;
 
-public class CWorldTrap extends L1Object {
+public class CWorldTrap extends CWorldObject {
 	/**
 	 * 
 	 */
@@ -54,20 +54,20 @@ public class CWorldTrap extends L1Object {
 			int span) {
 		setId(id);
 		_trap = trap;
-		getLocation().set(loc);
+		CopyPositionFrom(loc);
 		_baseLoc.set(loc);
 		_rndPt.set(rndPt);
 		_span = span;
 		_nameForView = "trap";
 
 		long tile = randomTile();
-		if (tile != -1L) getLocation().set((int) (tile >>> 32), (int) tile);
+		if (tile != -1L) SetPos((int) (tile >>> 32), (int) tile);
 	}
 
 	public CWorldTrap(int id, L1Location loc) {
 		setId(id);
 		_trap = null;
-		getLocation().set(loc);
+		CopyPositionFrom(loc);
 		_span = 0;
 		_nameForView = "trap base";
 	}

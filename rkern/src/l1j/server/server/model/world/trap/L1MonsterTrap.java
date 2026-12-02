@@ -23,8 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -52,7 +51,7 @@ public class L1MonsterTrap extends CTrap {
 		}
 	}
 
-	private List<Point> getSpawnablePoints(L1Location loc, int d) {
+	private List<Point> getSpawnablePoints(CWorldObject loc, int d) {
 		List<Point> result = new ArrayList<Point>();
 		L1Map m = loc.getMap();
 		int x = loc.getX();
@@ -73,10 +72,10 @@ public class L1MonsterTrap extends CTrap {
 		return CObjectDB.CreateNPC(_npcTemp);
 	}
 
-	private void spawn(L1Location loc) throws Exception {
+	private void spawn(Point loc, L1Map map) throws Exception {
 		L1NpcInstance npc = createNpc();
 		npc.setId(IdFactory.getInstance().nextId());
-		npc.getLocation().set(loc);
+		npc.SetPos(loc.getX(), loc.getY(), map);
 		npc.setHomeX(loc.getX());
 		npc.setHomeY(loc.getY());
 		CWorld.getInstance().storeAndEnterWorld(npc);
@@ -87,10 +86,10 @@ public class L1MonsterTrap extends CTrap {
 	}
 
 	@Override
-	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, CWorldObject trapObj) {
 		sendEffect(trapObj);
 
-		List<Point> points = getSpawnablePoints(trapObj.getLocation(), 5);
+		List<Point> points = getSpawnablePoints(trapObj, 5);
 		
 		if (points.isEmpty()) {
 			return;
@@ -100,7 +99,7 @@ public class L1MonsterTrap extends CTrap {
 			int cnt = 0;
 			while (true) {
 				for (Point pt : points) {
-					spawn(new L1Location(pt, trapObj.getMap()));
+					spawn(pt, trapObj.getMap());
 					cnt++;
 					if (_count <= cnt) {
 						return;

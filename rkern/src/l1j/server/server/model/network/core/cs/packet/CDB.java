@@ -138,7 +138,6 @@ public final class CDB {
             WarehouseManager manager = WarehouseManager.getInstance();
             manager.bindPrivateWarehouse(pc.getAccountName(), warehouseLease).prepareLazySession(warehouseLease);
             manager.bindElfWarehouse(pc.getAccountName(), warehouseLease).prepareLazySession(warehouseLease);
-            pc.getDwarfForPackageInventory().prepareLazySession(warehouseLease);
             manager.bindSupplementaryService(pc.getAccountName(), warehouseLease).prepareLazySession(warehouseLease);
             manager.bindSpecialWarehouse(pc.getName(), warehouseLease).prepareLazySession(warehouseLease);
             return loadedEquipment;

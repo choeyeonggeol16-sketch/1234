@@ -10,7 +10,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -29,7 +29,7 @@ final class NpcRemovalWandItems {
 static void useFieldObjectRemovalWand(L1PcInstance pc, int targetId, L1ItemInstance item) {
     SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
     SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-    L1Object target = CWorld.getInstance().findObject(targetId);
+    CWorldObject target = CWorld.getInstance().findObject(targetId);
     if (target != null && target instanceof L1NpcInstance) {
         L1NpcInstance npc = (L1NpcInstance) target;
         NpcSpawnTable.getInstance().removeSpawn(npc);

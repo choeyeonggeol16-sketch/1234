@@ -206,8 +206,8 @@ public final class RankBuff {
             pc.addMaxHp(200 * sign);
             pc.addAc(-3 * sign);
             pc.AddPvpDamageReduction(2 * sign);
-            pc.addDmgupByArmor(sign);
-            pc.addBowDmgupByArmor(sign);
+            pc.AddPAttackBonus(false, sign);
+            pc.AddPAttackBonus(true, sign);
             break;
         case 10:
         case 11:
@@ -219,8 +219,8 @@ public final class RankBuff {
             pc.addMaxHp(200 * sign);
             pc.addAc(-3 * sign);
             pc.AddPvpDamageReduction(2 * sign);
-            pc.addDmgupByArmor(sign);
-            pc.addBowDmgupByArmor(sign);
+            pc.AddPAttackBonus(false, sign);
+            pc.AddPAttackBonus(true, sign);
             break;
         }
     }

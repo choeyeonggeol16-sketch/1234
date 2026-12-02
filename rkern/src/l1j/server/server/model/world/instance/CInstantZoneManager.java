@@ -19,7 +19,7 @@ import l1j.server.server.model.world.cleanup.MapCleanerFilterFactory;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 
@@ -66,12 +66,12 @@ public final class CInstantZoneManager<T> {
         this.maps = Objects.requireNonNull(maps);
     }
 
-    public static boolean isPlayerCompanion(L1Object obj) {
+    public static boolean isPlayerCompanion(CWorldObject obj) {
         return obj instanceof L1CompanionInstance || (obj instanceof L1NpcInstance npc
                 && npc.getMaster() instanceof L1PcInstance);
     }
 
-    public static boolean isProtectedOccupant(L1Object obj) {
+    public static boolean isProtectedOccupant(CWorldObject obj) {
         return obj instanceof L1PcInstance || isPlayerCompanion(obj)
                 || (obj instanceof L1MonsterInstance monster && monster.hasPendingPartyDrop());
     }

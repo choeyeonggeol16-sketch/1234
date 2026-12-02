@@ -41,10 +41,22 @@ public final class EquipmentEnchantOptions {
         return changes;
     }
 
-    public static void collectTooltipModifiers(L1ItemInstance item, L1PcInstance owner, int[] totals) {
+    /** Collect the displayed modifiers and return the signed armor AC change from enchantment. */
+    public static int collectTooltipModifiers(L1ItemInstance item, L1PcInstance owner, int[] totals) {
         final L1Item template = item.getItem();
-        collect(null, template, item.getEnchantLevel(), 1, totals);
-        if (template.getType2() == 2) CUserEquipment.collectArmorTooltipModifiers(item, owner, totals);
+        final int enchant = item.getEnchantLevel();
+        final int initialAc = totals[AC.ordinal()];
+        collect(null, template, enchant, 1, totals);
+        if (template.getType2() != 2) return 0;
+
+        final int enchantAc = enchant == 0 ? 0 : totals[AC.ordinal()] - initialAc
+                - EquipmentOptionTable.ARMOR_PRIMARY.baseArmorClass(template)
+                - EquipmentOptionTable.ARMOR_DODGE.baseArmorClass(template)
+                - EquipmentOptionTable.ARMOR_CASTING.baseArmorClass(template)
+                - EquipmentOptionTable.ARMOR_SLOT.baseArmorClass(template)
+                - EquipmentOptionTable.ACCESSORY.baseAccessoryArmorClass(template);
+        CUserEquipment.collectArmorTooltipModifiers(item, owner, totals);
+        return enchantAc;
     }
 
     private static void collect(L1PcInstance pc, L1Item item, int enchant, int sign, int[] changes) {
@@ -87,23 +99,6 @@ public final class EquipmentEnchantOptions {
         if (changes[EVASION.ordinal()] != 0) sendEvasion(pc);
         if (changes[AC.ordinal()] != 0) sendArmorClass(pc);
         return changes[MR.ordinal()] != 0 || changes[SP.ordinal()] != 0;
-    }
-
-    static int accessoryHeal(L1Item item, int enchant) {
-        final int type = item.getType();
-        if (type != 8 && type != 12) return 0;
-        final int grade = item.getGrade();
-        if (grade < 0 || grade > 2) return 0;
-        final int amount = switch (enchant) {
-            case 5 -> 3;
-            case 6 -> 5;
-            case 7 -> 7;
-            case 8 -> 9;
-            case 9 -> 10;
-            case 10 -> 11;
-            default -> 0;
-        };
-        return type == 12 && amount > 0 ? amount - 1 : amount;
     }
 
     static void sendSpMr(L1PcInstance pc) {

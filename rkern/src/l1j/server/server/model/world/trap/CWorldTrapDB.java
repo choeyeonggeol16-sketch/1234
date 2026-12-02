@@ -18,7 +18,7 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.map.L1Map;
@@ -290,7 +290,7 @@ public class CWorldTrapDB {
         L1Map map = caster.getMap();
         if (!trapMaps.contains(map)) return;
         int x = caster.getX(), y = caster.getY();
-        for (L1Object candidate : CWorld.getInstance().getVisibleObjects(caster)) {
+        for (CWorldObject candidate : CWorld.getInstance().getVisibleObjects(caster)) {
             if (candidate instanceof CWorldTrap trap && trap.isDetectionable())
                 trigger(caster, trap, map, x, y, true);
         }
@@ -302,7 +302,7 @@ public class CWorldTrapDB {
             if (stopped || !trap.isEnable() || !traps.containsKey(trap) || traps.get(trap) != null
                     || player.getMap() != map || player.getX() != x || player.getY() != y
                     || !trap.isPublishedIn(map) || !currentTerrain(map)
-                    || (detection ? !player.getLocation().isInScreen(trap.getLocation())
+                    || (detection ? !player.isInScreen(trap)
                             : trap.getX() != x || trap.getY() != y)) return false;
             cooldown = new Respawn(trap);
             cooldown.applying = true;

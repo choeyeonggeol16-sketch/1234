@@ -18,7 +18,7 @@
  */
 package l1j.server.server.model.world.trap;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.utils.Dice;
 
@@ -36,7 +36,7 @@ public class L1DamageTrap extends CTrap {
 	}
 
 	@Override
-	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, CWorldObject trapObj) {
 		sendEffect(trapObj);
 
 		int dmg = _dice.roll(_diceCount) + _base;

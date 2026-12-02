@@ -1,9 +1,10 @@
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.CNPCServer;
 
 public final class dMoveToTarget {
@@ -26,7 +27,7 @@ public final class dMoveToTarget {
                 || stopDistanceTiles < 0) {
             return false;
         }
-        final L1Object target =
+        final CWorldObject target =
                 CWorld.getInstance().findObject(targetObjectId);
         if (!validTarget(npc, target)) {
             return false;
@@ -47,14 +48,14 @@ public final class dMoveToTarget {
                 || npc._scriptMoveMapId != npc.getMapId()) {
             return CCreatureController.RESULT_INVALID;
         }
-        final L1Object target = CWorld.getInstance()
+        final CWorldObject target = CWorld.getInstance()
                 .findObject(npc._scriptMoveTargetId);
         return dMoveToTarget(npc, target, npc._scriptMoveStopDistance);
     }
 
     public static byte dMoveToTarget(
             final L1NpcInstance npc,
-            final L1Object target,
+            final CWorldObject target,
             final int stopDistanceTiles) {
         if (npc == null || npc.isDestroyed() || npc.isDead()
                 || npc.getCurrentHp() <= 0
@@ -84,7 +85,7 @@ public final class dMoveToTarget {
         if (!npc.isMovable()) {
             return CCreatureController.RESULT_INVALID;
         }
-        if (npc.발묶임상태()) {
+        if (!CCreatureSkillMod.CanMoveNpc(npc)) {
             CCreatureController.sleep(npc, NEXT_MS);
             return CCreatureController.RESULT_RUNNING;
         }
@@ -134,7 +135,7 @@ public final class dMoveToTarget {
         return Math.max(Math.abs(dx), Math.abs(dy)) <= stop;
     }
 
-    static boolean validTarget(final L1NpcInstance npc, final L1Object target) {
+    static boolean validTarget(final L1NpcInstance npc, final CWorldObject target) {
         if (npc == null || target == null
                 || target == npc
                 || npc.getMapId() != target.getMapId()) {

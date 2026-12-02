@@ -8,6 +8,7 @@ import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.character.fishing.CFishingController;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -35,7 +36,6 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.CommonUtil;
 
 public final class User {
     private User() {}
@@ -201,7 +201,8 @@ public final class User {
 			return false;
 		}
 
-		if (CommonUtil.teleport_check(pc, item)) {
+		if (pc.isDead() || CCreatureSkillMod.IsParalyzedOrAsleep(pc)
+                || (CCreatureSkillMod.HasTeleportItemRestriction(pc) && item.getItem().getType() == 17)) {
 			SC_Paralysis.send(pc, 7, false);
 			SC_ServerMessage.send(pc, 647);
 			return false;

@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.L1Location;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -27,7 +28,7 @@ public final class OmanTowerTeleportHandler {
     public void clickItem(L1PcInstance pc, int itemId, L1ItemInstance item) {
         if (pc == null || item == null || item.getItemId() != itemId
                 || pc.getInventory().GetByServerID(item.getId()) != item) return;
-        if (pc.isParalyzed() || pc.isSleeped() || pc.isDead() || !pc.getMap().isEscapable()) return;
+        if (CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead() || !pc.getMap().isEscapable()) return;
 
         final int floor = itemId - 830001;
         if (floor < 0 || floor >= X.length) return;
@@ -36,7 +37,7 @@ public final class OmanTowerTeleportHandler {
         final int y;
         final short map;
         if (pc.getMapId() == destinationMap) {
-            L1Location location = pc.getLocation().randomLocation(200, true);
+            L1Location location = pc.randomLocation(200, true);
             x = location.getX();
             y = location.getY();
             map = (short) location.getMapId();

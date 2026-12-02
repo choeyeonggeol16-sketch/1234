@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.shared.GameRandom;
@@ -12,7 +12,7 @@ final class NpcTemplateCommands {
     private static final Logger LOG = Logger.getLogger(NpcTemplateCommands.class.getName());
     private NpcTemplateCommands() {}
 
-    static String dispatch(L1PcInstance pc, L1Object obj, String s, String htmlid) {
+    static String dispatch(L1PcInstance pc, CWorldObject obj, String s, String htmlid) {
         final L1NpcInstance npc = (L1NpcInstance) obj;
         final int npcid = npc.getNpcId();
         try {

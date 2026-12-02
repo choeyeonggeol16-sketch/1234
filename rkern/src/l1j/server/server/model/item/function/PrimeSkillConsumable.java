@@ -9,20 +9,20 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
-import l1j.server.server.utils.GameUtils;
 
 /** Consumable active skill for item ID 70708. */
 final class PrimeSkillConsumable {
     private PrimeSkillConsumable() {}
 
     static void use(L1PcInstance pc) {
-        if (GameUtils.isNonAction(pc)) return;
+        if (!CCreatureSkillMod.CanUseItem(pc)) return;
         if (pc.getType() != 0 || pc.getLevel() < 85) {
             pc.sendPackets("현재 프라임을 사용할 수 없는 조건입니다.");
             return;

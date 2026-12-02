@@ -5,7 +5,15 @@ import java.nio.file.Path;
 import javax.swing.JTextArea;
 
 import l1j.server.Server;
+import l1j.server.server.logd.CLogRecord.Chat;
+import l1j.server.server.logd.CLogRecord.DirectedChat;
+import l1j.server.server.logd.CLogRecord.ItemAction;
+import l1j.server.server.logd.CLogRecord.ItemOutcome;
 import l1j.server.server.logd.CLogRecord.Kind;
+import l1j.server.server.logd.CLogRecord.Level;
+import l1j.server.server.logd.CLogRecord.Shop;
+import l1j.server.server.logd.CLogRecord.Text;
+import l1j.server.server.logd.CLogRecord.Trade;
 import l1j.server.server.logd.CLogRecord.View;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -36,7 +44,7 @@ public final class CLogD {
     }
 
     public void addShop(String itemName, int count, long price, String npc, String pc) {
-        publish(Kind.SHOP, name(npc), name(pc), name(itemName), count, price);
+        writer.offer(new Shop(name(npc), name(pc), name(itemName), count, price, System.currentTimeMillis()));
     }
 
     public void addChat(ChatType type, L1PcInstance pc, String message) {
@@ -45,44 +53,45 @@ public final class CLogD {
             String character = name(pc.getName());
             String text = bound(message, MAX_TEXT);
             switch (type) {
-                case Clan -> publish(Kind.CLAN, name(pc.getClanname()), character, text);
-                case Alliance, Guardian -> publish(Kind.CLAN_CHANNEL, character, text);
-                case Global, Normal, Shouting -> publish(Kind.GLOBAL, character, text);
-                case Party, Group -> publish(Kind.PARTY, character, text);
+                case Clan -> writer.offer(new DirectedChat(Kind.CLAN, name(pc.getClanname()), character,
+                        text, System.currentTimeMillis()));
+                case Alliance, Guardian -> writeChat(Kind.CLAN_CHANNEL, character, text);
+                case Global, Normal, Shouting -> writeChat(Kind.GLOBAL, character, text);
+                case Party, Group -> writeChat(Kind.PARTY, character, text);
             }
         } catch (RuntimeException failure) {
             writer.captureFailed(failure);
         }
     }
 
+    private void writeChat(Kind kind, String character, String message) {
+        writer.offer(new Chat(kind, character, message, System.currentTimeMillis()));
+    }
+
     public void addWhisper(L1PcInstance from, L1PcInstance to, String message) {
         if (from == null || to == null) return;
         try {
-            publish(Kind.WHISPER, name(from.getName()), name(to.getName()), bound(message, MAX_TEXT));
+            writer.offer(new DirectedChat(Kind.WHISPER, name(from.getName()), name(to.getName()),
+                    bound(message, MAX_TEXT), System.currentTimeMillis()));
         } catch (RuntimeException failure) {
             writer.captureFailed(failure);
         }
     }
 
     public void addCommand(String message) {
-        publish(Kind.COMMAND, bound(message, MAX_TEXT));
+        writeText(Kind.COMMAND, bound(message, MAX_TEXT));
     }
 
     public void addConnection(String message) {
-        publish(Kind.CONNECTION, bound(message, MAX_TEXT));
+        writeText(Kind.CONNECTION, bound(message, MAX_TEXT));
     }
 
     public void addError(String message) {
-        publish(Kind.ERROR, bound(message, MAX_TEXT));
+        writeText(Kind.ERROR, bound(message, MAX_TEXT));
     }
 
     public void addEnchant(L1PcInstance pc, L1ItemInstance item, boolean success) {
-        if (pc == null || item == null) return;
-        try {
-            publish(Kind.ENCHANT, account(pc), name(pc.getName()), success ? "성공" : "실패", item(item, 1));
-        } catch (RuntimeException failure) {
-            writer.captureFailed(failure);
-        }
+        itemOutcome(Kind.ENCHANT, success ? "성공" : "실패", pc, item, 1);
     }
 
     public void addTrade(boolean success, L1PcInstance from, L1PcInstance to, L1ItemInstance item, int count) {
@@ -100,16 +109,24 @@ public final class CLogD {
     private void trade(Kind kind, String result, L1PcInstance from, L1PcInstance to, L1ItemInstance item, int count) {
         if (from == null || to == null || item == null) return;
         try {
-            publish(kind, result, account(from), name(from.getName()), item(item, count), account(to), name(to.getName()));
+            writer.offer(new Trade(kind, result, account(from), name(from.getName()),
+                    item.getId(), item.getEnchantLevel(), name(item.getName()), item.isStackable(), count,
+                    account(to), name(to.getName()), System.currentTimeMillis()));
         } catch (RuntimeException failure) {
             writer.captureFailed(failure);
         }
     }
 
     public void addWarehouse(WarehouseType type, boolean put, L1PcInstance pc, L1ItemInstance item, int count) {
+        itemOutcome(Kind.WAREHOUSE, put ? "맡기기" : "찾기", pc, item, count);
+    }
+
+    private void itemOutcome(Kind kind, String result, L1PcInstance pc, L1ItemInstance item, int count) {
         if (pc == null || item == null) return;
         try {
-            publish(Kind.WAREHOUSE, put ? "맡기기" : "찾기", account(pc), name(pc.getName()), item(item, count));
+            writer.offer(new ItemOutcome(kind, result, account(pc), name(pc.getName()),
+                    item.getId(), item.getEnchantLevel(), name(item.getName()), item.isStackable(), count,
+                    System.currentTimeMillis()));
         } catch (RuntimeException failure) {
             writer.captureFailed(failure);
         }
@@ -119,8 +136,9 @@ public final class CLogD {
         if (pc == null || item == null || type == null) return;
         try {
             Kind kind = type == ItemActionType.Pickup ? Kind.PICKUP : Kind.ITEM;
-            publish(kind, type.name(), account(pc), name(pc.getName()), item(item, count),
-                    new CLogRecord.MapName(pc.getMapId()));
+            writer.offer(new ItemAction(kind, type.name(), account(pc), name(pc.getName()),
+                    item.getId(), item.getEnchantLevel(), name(item.getName()), item.isStackable(), count,
+                    pc.getMapId(), System.currentTimeMillis()));
         } catch (RuntimeException failure) {
             writer.captureFailed(failure);
         }
@@ -129,7 +147,7 @@ public final class CLogD {
     public void addLevel(L1PcInstance pc, int level) {
         if (pc == null) return;
         try {
-            publish(Kind.LEVEL, account(pc), name(pc.getName()), level);
+            writer.offer(new Level(account(pc), name(pc.getName()), level, System.currentTimeMillis()));
         } catch (RuntimeException failure) {
             writer.captureFailed(failure);
         }
@@ -137,17 +155,12 @@ public final class CLogD {
 
     public void addCmd(String message) {
         if (message == null || message.isEmpty()) return;
-        publish(Kind.CONSOLE, message.length() > MAX_TEXT
+        writeText(Kind.CONSOLE, message.length() > MAX_TEXT
                 ? bound(message, MAX_TEXT - 2) + "\r\n" : message);
     }
 
-    private void publish(Kind kind, Object... fields) {
-        writer.offer(new CLogRecord(kind, System.currentTimeMillis(), fields));
-    }
-
-    private static CLogRecord.Item item(L1ItemInstance item, int count) {
-        return new CLogRecord.Item(item.getId(), item.getEnchantLevel(), name(item.getName()),
-                item.isStackable(), count);
+    private void writeText(Kind kind, String text) {
+        writer.offer(new Text(kind, text, System.currentTimeMillis()));
     }
 
     private static String account(L1PcInstance pc) {

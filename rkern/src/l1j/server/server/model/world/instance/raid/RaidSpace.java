@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.instance.CInstantZone;
@@ -71,21 +72,30 @@ public final class RaidSpace {
     }
 
     public void getBackPc(L1PcInstance pc) {
-        final int[] exit = getBackLocation(pc.getMapId());
-        if (exit == null) return;
-        pc.setX(exit[0]);
-        pc.setY(exit[1]);
-        pc.setMap((short) exit[2]);
+        final int mapId = pc.getMapId();
+        if (!isInInstance(mapId)) return;
+        final RaidType type = getRaidType(mapId);
+        final int x = type == null ? RaidLoadManager.MRS_ERRBACK_X : type.getOutX();
+        final int y = type == null ? RaidLoadManager.MRS_ERRBACK_Y : type.getOutY();
+        final int exitMap = type == null ? RaidLoadManager.MRS_ERRBACK_MAPID : type.getOutMapId();
+        pc.setX(x);
+        pc.setY(y);
+        pc.setMap((short) exitMap);
     }
 
     /** The restart path resolves the raid exit without moving the published character. */
-    public int[] getBackLocation(int mapId) {
-        if (!isInInstance(mapId)) return null;
-        RaidObject raid = rooms.get(mapId);
-        RaidType type = raid == null ? null : raid.getRaidType();
-        return type == null
-                ? new int[] { RaidLoadManager.MRS_ERRBACK_X, RaidLoadManager.MRS_ERRBACK_Y, RaidLoadManager.MRS_ERRBACK_MAPID }
-                : new int[] { type.getOutX(), type.getOutY(), type.getOutMapId() };
+    public long getRestartPoint(CSetting settings, L1PcInstance pc, int mapId) {
+        if (!isInInstance(mapId)) return settings.GetRestartPoint(pc);
+        final RaidType type = getRaidType(mapId);
+        final int x = type == null ? RaidLoadManager.MRS_ERRBACK_X : type.getOutX();
+        final int y = type == null ? RaidLoadManager.MRS_ERRBACK_Y : type.getOutY();
+        final int exitMap = type == null ? RaidLoadManager.MRS_ERRBACK_MAPID : type.getOutMapId();
+        return settings.GetRestartPoint(pc, exitMap, x, y);
+    }
+
+    private RaidType getRaidType(int mapId) {
+        final RaidObject raid = rooms.get(mapId);
+        return raid == null ? null : raid.getRaidType();
     }
 
     public int getIdenMap(int id) {

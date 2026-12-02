@@ -414,7 +414,7 @@ public class CParty {
     private boolean CheckRouteCond(L1Location origin, CContributeData snap, L1PcInstance member) {
         if (member == null || member.getParty() != this || member.isDead()
                 || member.getMap() != origin.getMap()
-                || member.getLocation().getTileLineDistance(origin) > Config.PARTY_LOOT_RANGE) return false;
+                || member.getTileLineDistance(origin) > Config.PARTY_LOOT_RANGE) return false;
         if (Config.PARTY_LOOT_ELIGIBILITY != 0) return true;
         if (snap == null) return false;
         return snap.IsRouteContributor(member.getId());
@@ -426,7 +426,7 @@ public class CParty {
 
     public boolean Route(L1NpcInstance npc, CInventory source, L1ItemInstance item,
             CContributeData snap, L1PcInstance primaryOwner) {
-        return npc != null && Route(npc.getLocation(), source, item, snap, primaryOwner, null);
+        return npc != null && Route(npc.CopyPosition(), source, item, snap, primaryOwner, null);
     }
 
     /** Queued drops retain the original party, roster and death position. */

@@ -249,10 +249,10 @@ public final class PlayerShopTransactions {
 
     public static boolean canTransfer(L1PcInstance seller, L1ItemInstance item, DynamicShopItem listing,
             int count, long now) {
-        final var expiry = item == null ? null : item.getEndTime();
+        final var expiry = item == null ? null : item.GetEndTimeValue();
         return seller != null && listing != null && item != null && count > 0 && count <= item.getCount()
                 && !NoTradable.blocksPlayerTransfer(seller.isGm(), item.getItemId())
-                && (expiry == null || expiry.getTime() > now)
+                && (expiry == null || expiry.epochMillis() > now)
                 && item.getItem() != null && !item.isEquipped() && item.getItem().isTradable() && item.getBless() < 128
                 && item.getItemdelay3() < now && matchesListing(item, listing)
                 && (item.isStackable() || count == 1)

@@ -9,7 +9,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
@@ -34,7 +34,7 @@ final class ResurrectionConsumables {
             return ItemActionResult.STOP;
         }
 
-        final L1Object candidate = CWorld.getInstance().findObject(spellTargetId);
+        final CWorldObject candidate = CWorld.getInstance().findObject(spellTargetId);
         if (candidate instanceof L1Character resobject) {
             if (resobject != null) {
                 if (resobject instanceof L1PcInstance) {
@@ -127,13 +127,12 @@ final class ResurrectionConsumables {
         return ItemActionResult.COMPLETE;
     }
 
-    private static boolean hasLivingOccupant(L1Object target) {
+    private static boolean hasLivingOccupant(CWorldObject target) {
         final int id = target.getId();
         final int map = target.getMapId();
-        final var point = target.getLocation();
         for (L1PcInstance other : CWorld.getInstance().getAllPlayers()) {
             if (other != null && other.getId() != id && other.getMapId() == map
-                    && point.isSamePoint(other.getLocation()) && !other.isDead())
+                    && target.isSamePoint(other) && !other.isDead())
                 return true;
         }
         return false;

@@ -5,7 +5,7 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import java.util.logging.Logger;
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -58,7 +58,8 @@ final class WeaponEvolutionScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private WeaponEvolutionScrollEffects() {}
 
-    static void 집행진화주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 집행진화주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
 		if (scroll == null || target == null || scroll == target
 				|| pc.getInventory().GetByServerID(scroll.getId()) != scroll
 				|| pc.getInventory().GetByServerID(target.getId()) != target) return;
@@ -70,8 +71,9 @@ final class WeaponEvolutionScrollEffects {
 			SC_ServerMessage.send(pc, 4302);
 			return;
 		}
-		if (target.getEnchantLevel() < Config.qqq) {
-			pc.sendPackets("+" + Config.qqq + "이하 인첸트는 진화 불가 합니다.");
+		final int minimumLevel = options.setting("qqq");
+		if (target.getEnchantLevel() < minimumLevel) {
+			pc.sendPackets("+" + minimumLevel + "이하 인첸트는 진화 불가 합니다.");
 			return;
 		}
 

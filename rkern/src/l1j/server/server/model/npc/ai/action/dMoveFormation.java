@@ -3,6 +3,7 @@ package l1j.server.server.model.npc.ai.action;
 import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.L1Map;
 
 public final class dMoveFormation {
@@ -93,7 +94,7 @@ public final class dMoveFormation {
             if (npc != null) CCreatureController.sleep(npc, 500L);
             return false;
         }
-        if (npc.발묶임상태()) {
+        if (!CCreatureSkillMod.CanMoveNpc(npc)) {
             CCreatureController.sleep(npc, 500L);
             return false;
         }
@@ -123,7 +124,7 @@ public final class dMoveFormation {
         }
         // Validate the membership/leader again before committing a movement step.
         if (!sameGroup(npc, group, leader) || !npc.isMovable() || npc.isRest()
-                || npc.발묶임상태()) {
+                || !CCreatureSkillMod.CanMoveNpc(npc)) {
             clear(npc);
             CCreatureController.sleep(npc, 500L);
             return false;

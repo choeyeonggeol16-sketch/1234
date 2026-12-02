@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.proc.model.attack;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.item.proc.model.ItemSkillModel;
@@ -12,7 +13,7 @@ public class Atk_DamagePoison extends ItemSkillModel{
 
 	@Override
 	public double get(L1Character attacker, L1Character defender, L1ItemInstance t_item, double dwd) {
-		if(GameUtils.isUnbeatable(defender) || !isPlay(attacker, t_item))
+		if(!CCreatureSkillMod.CanGetDamageHP(defender) || !isPlay(attacker, t_item))
 			return 0D;
 		
 		int pure = getProbability(attacker, t_item);

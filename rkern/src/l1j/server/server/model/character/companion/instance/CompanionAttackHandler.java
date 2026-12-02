@@ -1,9 +1,6 @@
 package l1j.server.server.model.character.companion.instance;
 
-import static l1j.server.server.model.character.skill.L1SkillId.ABSOLUTE_BARRIER;
 import static l1j.server.server.model.character.skill.L1SkillId.DRAGON_SKIN;
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
 import static l1j.server.server.model.character.skill.L1SkillId.IllUSION_AVATAR;
 import static l1j.server.server.model.character.skill.L1SkillId.PHANTASM;
 import static l1j.server.server.model.character.skill.L1SkillId.REDUCTION_ARMOR;
@@ -19,6 +16,7 @@ import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEffect;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.shared.GameRandom;
@@ -81,10 +79,7 @@ public final class CompanionAttackHandler {
 	}
 	
 	private static int do_calculate_attacker_damage(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
-		if (target.hasSkillEffect(ABSOLUTE_BARRIER) ||
-				target.hasSkillEffect(ICE_LANCE) || 
-				target.hasSkillEffect(EARTH_BIND)) 
-			return 0;
+		if (!CCreatureSkillMod.CanGetDamageFromCompanion(target)) return 0;
 
 		double dmg = attacker.getLevel() * CompanionSettings.DMG_BY_LEVEL;
 		dmg += ((attacker.getLevel() - target.getLevel()) * CompanionSettings.DMG_BY_LEVEL_DIFF);

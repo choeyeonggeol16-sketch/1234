@@ -112,11 +112,6 @@ public class L1BuffUtil {
 
 			if (target.isDead()) continue;
 
-			if (target.noPlayerRobot) {
-				sendRobotBuffSounds(target, buffList);
-				continue;
-			}
-
 			for (int i = 0; i < buffList.length; i++) {
 				final int originalSkillId = buffList[i];
 				final int skillId = resolveSkillId(target, originalSkillId);
@@ -229,14 +224,6 @@ public class L1BuffUtil {
 
 			target.setBuffnoch(1);
 			try {
-				if (target.noPlayerRobot) {
-					final L1Skills skill = CSkillDB.getInstance().getTemplate(eachSkillId);
-					if (skill != null) {
-						SC_SkillSound.broadcast(target, target.getId(), skill.getCastGfx());
-					}
-					return true;
-				}
-
 				if (eachSkillId <= SKILLS_END) {
 					L1SkillUse.cast(target, eachSkillId, target.getId(), target.getX(), target.getY(), null, 0, L1SkillUse.TYPE_GMBUFF);
 				} else {
@@ -314,13 +301,4 @@ public class L1BuffUtil {
 		return skillId;
 	}
 
-	private static void sendRobotBuffSounds(L1PcInstance target, int[] buffList) {
-		final int objId = target.getId();
-		for (int i = 0; i < buffList.length; i++) {
-			final L1Skills skill = CSkillDB.getInstance().getTemplate(buffList[i]);
-			if (skill == null) continue;
-
-			SC_SkillSound.broadcast(target, objId, skill.getCastGfx());
-		}
-	}
 }

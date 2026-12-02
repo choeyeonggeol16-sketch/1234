@@ -1,6 +1,6 @@
 package l1j.server.server.model.ai.core;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -672,7 +672,6 @@ public final class WorldCollisionHash {
         return value < 0L ? -value : value;
     }
 
-    /* PC movement reservation/commit facade. Keep legacy TileOccupancy semantics. */
     public boolean reservePcMove(int mapId, int x, int y, int actorId, long ttlMs) {
         return pc.canMoveTo(mapId, x, y, actorId, ttlMs);
     }
@@ -706,18 +705,16 @@ public final class WorldCollisionHash {
     }
 
     /** World registration collision hook. AOI/visibility does not belong here. */
-    public void enterCreature(L1Object object) {
+    public void enterCreature(CWorldObject object) {
         if (object == null) {
             return;
         }
 
         if (object instanceof L1PcInstance) {
             final L1PcInstance actor = (L1PcInstance) object;
-            pc.tryOccupyNow(
-                    actor.getMap(),
-                    actor.getX(),
-                    actor.getY(),
-                    actor.getId());
+            if (!actor.isPlaySupportHuntingOnMap(actor.getMapId())) {
+                pc.tryOccupyNow(actor.getMap(), actor.getX(), actor.getY(), actor.getId());
+            }
             return;
         }
 
@@ -742,11 +739,11 @@ public final class WorldCollisionHash {
     }
 
     /** World removal collision hook. AOI/visibility does not belong here. */
-    public void leaveCreature(L1Object object) {
+    public void leaveCreature(CWorldObject object) {
         if (object != null) leaveCreature(object, object.getMap(), object.getX(), object.getY());
     }
 
-    public void leaveCreature(L1Object object, L1Map terrain, int x, int y) {
+    public void leaveCreature(CWorldObject object, L1Map terrain, int x, int y) {
         if (object instanceof L1PcInstance) {
             pc.releaseNow(terrain, x, y, object.getId());
         } else if (object instanceof L1NpcInstance actor && actor.shouldUseNpcOccupancy()) {
@@ -755,7 +752,7 @@ public final class WorldCollisionHash {
     }
 
     /** CWorld can retire an actor after its public location has already changed. */
-    public void leaveCreature(L1Object object, int mapId, int x, int y) {
+    public void leaveCreature(CWorldObject object, int mapId, int x, int y) {
         if (object instanceof L1PcInstance) {
             pc.releaseNow((short) mapId, x, y, object.getId());
         } else if (object instanceof L1NpcInstance actor && actor.shouldUseNpcOccupancy()) {

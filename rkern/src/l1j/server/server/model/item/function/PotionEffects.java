@@ -141,7 +141,7 @@ public final class PotionEffects {
 
     private static boolean useExperiencePotion(L1PcInstance pc, L1ItemInstance item, int itemId) {
         switch (itemId) {
-        case 40858 -> UseDurableConsume(pc, item, () -> pc.setDrink(true));
+        case 40858 -> UseDurableConsume(pc, item, null);
         case 708 -> UseDurableConsume(pc, item, () -> UseExpPotion1(pc, itemId));
         case 3000456, 30105, 210094 ->
                 UseDurableConsume(pc, item, () -> UseExpPotion(pc, itemId));

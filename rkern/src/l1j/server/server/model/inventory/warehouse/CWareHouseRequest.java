@@ -1,13 +1,12 @@
 package l1j.server.server.model.inventory.warehouse;
 
-import java.sql.Timestamp;
-
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_Result;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -61,7 +60,7 @@ public final class CWareHouseRequest {
             case 2, 3 -> manager.getPrivateWarehouse(pc.getAccountName());
             case 4, 5 -> manager.getClanWarehouse(membership.getClanName());
             case 8, 9 -> manager.getElfWarehouse(pc.getAccountName());
-            case 10 -> pc.getDwarfForPackageInventory();
+            case 10 -> manager.findPackageWareHouse(pc);
             case 20 -> manager.getSupplementaryService(pc.getAccountName());
             default -> null;
         };
@@ -178,7 +177,7 @@ public final class CWareHouseRequest {
 
         final int[] ids = new int[size];
         final int[] counts = new int[size];
-        Timestamp[] deadlines = null;
+        ItemTime[] deadlines = null;
         for (int i = 0; i < size; i++) {
             final int id = CS_Result.param1(first, rest, i);
             ids[i] = id;
@@ -192,9 +191,9 @@ public final class CWareHouseRequest {
             if (deposit && !CWareHouseDeposit.CanDeposit(pc, kind, warehouse, item, count, now)) return;
             counts[i] = count;
             if (kind == 20) {
-                final Timestamp deadline = CWareHouseWithdraw.SupplementaryDeadline(item, now);
+                final ItemTime deadline = CWareHouseWithdraw.SupplementaryDeadline(item, now);
                 if (deadline != null) {
-                    if (deadlines == null) deadlines = new Timestamp[size];
+                    if (deadlines == null) deadlines = new ItemTime[size];
                     deadlines[i] = deadline;
                 }
             }

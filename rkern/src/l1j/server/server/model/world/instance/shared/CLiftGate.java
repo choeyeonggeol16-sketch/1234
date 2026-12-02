@@ -4,7 +4,7 @@ import java.util.List;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SupportInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -19,7 +19,7 @@ import l1j.server.server.shared.L1Type;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.utils.BytesOutputStream;
 
-public class CLiftGate extends L1Object{
+public class CLiftGate extends CWorldObject{
 	private static final long serialVersionUID = 1L;
 	public static final int LIFT_OPEN 	= 28;
 	public static final int LIFT_CLOSE 	= 29;

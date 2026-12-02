@@ -1,11 +1,10 @@
 package l1j.server.server.model.inventory.warehouse;
 
-import java.sql.Timestamp;
-
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_ClanWareHouseHistory;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -37,14 +36,14 @@ public final class CWareHouseWithdraw {
     }
 
     static void Request(L1PcInstance pc, int kind, Warehouse warehouse, int feeItem, int feeEach,
-            L1ItemInstance item, int count, Timestamp deadline) {
+            L1ItemInstance item, int count, ItemTime deadline) {
         final var inventory = pc.getInventory();
         if (inventory.CheckAddable(item, count) != CInventory.OK) {
             SC_ServerMessage.send(pc, 270);
             return;
         }
         L1ItemInstance admitted = deadline == null ? warehouse.tradeItem(item, count, inventory, feeItem, feeEach, null)
-                : warehouse.tradeSupplementaryItem(item, count, inventory, deadline, null);
+                : warehouse.tradeSupplementaryItemWithDeadline(item, count, inventory, deadline, null);
         if (admitted == null) {
             if (kind == 9) SC_ServerMessage.send(pc, 337, "$767");
             else SC_ServerMessage.send(pc, 189);
@@ -52,12 +51,13 @@ public final class CWareHouseWithdraw {
     }
 
     static void Request(L1PcInstance pc, Warehouse warehouse, int[] ids, int[] counts,
-            int feeItem, int feeEach, Timestamp[] deadlines) {
-        if (!pc.getInventory().tradeWarehouseWithdrawalBatch(ids, counts, warehouse, feeItem, feeEach, deadlines, null))
+            int feeItem, int feeEach, ItemTime[] deadlines) {
+        if (!pc.getInventory().tradeWarehouseWithdrawalBatchWithDeadlines(ids, counts, warehouse,
+                feeItem, feeEach, deadlines, null))
             SC_SystemMessage.send(pc, "창고 아이템을 한 번에 찾을 수 없습니다. 무게와 소지 칸을 확인해 주세요.");
     }
 
-    static Timestamp SupplementaryDeadline(L1ItemInstance item, long now) {
+    static ItemTime SupplementaryDeadline(L1ItemInstance item, long now) {
         int minutes = switch (item.getItemId()) {
             case 3000214 -> 8640;
             case 3000213, 758, 759, 760, 761 -> 4320;
@@ -65,7 +65,7 @@ public final class CWareHouseWithdraw {
             case 210095, 2100950 -> 180;
             default -> 0;
         };
-        return minutes == 0 ? null : new Timestamp(now + 60_000L * minutes);
+        return minutes == 0 ? null : ItemTime.ofMillis(now + 60_000L * minutes);
     }
 
     public static boolean IsListCommand(String s) {

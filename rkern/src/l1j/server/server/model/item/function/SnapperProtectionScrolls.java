@@ -33,7 +33,7 @@ import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
 import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
 
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -42,7 +42,8 @@ import l1j.server.server.shared.GameRandom;
 final class SnapperProtectionScrolls {
     private SnapperProtectionScrolls() {}
 
-	public static void enchant_snapper(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void enchant_snapper(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
 		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
 		int target_type = target.getItem().getType();
 		int target_enchant = target.getEnchantLevel();
@@ -54,19 +55,17 @@ final class SnapperProtectionScrolls {
 			pc.sendPackets("스냅퍼보호주문서는 +" + (3) + " 사용이 가능합니다.");
 			return;
 		}*/
-		if (target_enchant >= Config.SnapperLevel) {
-			pc.sendPackets("스냅퍼류 악세사리는 +" + (Config.SnapperLevel) + " 이상 보호주문서로 인챈트할 수 없습니다.");
+		if (target_enchant >= options.setting("SnapperLevel")) {
+			pc.sendPackets("스냅퍼류 악세사리는 +" + (options.setting("SnapperLevel")) + " 이상 보호주문서로 인챈트할 수 없습니다.");
 			pc.sendPackets("제한해제시 공지 하겠습니다.");
 			return;
 		}
-
-		int index = target_enchant < 0 ? 0
-				: target_enchant >= Config.Sanpper.length ? Config.Sanpper.length - 1 : target_enchant;
 		ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target,
-				GameRandom.isWinning(100, Config.Sanpper[index]), true);
+				GameRandom.isWinning(100, options.legacyRate("Sanpper", target_enchant)), true);
 	}
 
-	public static void enchant_snapper1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void enchant_snapper1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
 		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
 		int target_type = target.getItem().getType();
 		int target_enchant = target.getEnchantLevel();
@@ -78,8 +77,8 @@ final class SnapperProtectionScrolls {
 			pc.sendPackets("스냅퍼보호주문서는 +" + (3) + " 사용이 가능합니다.");
 			return;
 		}*/
-		if (target_enchant >= Config.SnapperLevel) {
-			pc.sendPackets("스냅퍼류 악세사리는 +" + (Config.SnapperLevel) + " 이상 인챈트할 수 없습니다.");
+		if (target_enchant >= options.setting("SnapperLevel")) {
+			pc.sendPackets("스냅퍼류 악세사리는 +" + (options.setting("SnapperLevel")) + " 이상 인챈트할 수 없습니다.");
 			pc.sendPackets("제한해제시 공지 하겠습니다.");
 			return;
 		}

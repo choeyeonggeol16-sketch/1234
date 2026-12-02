@@ -166,12 +166,12 @@ public final class CBuySell {
         return result == null ? List.of() : result;
     }
 
-    public L1ShopBuyOrderList newBuyOrderList() { return new L1ShopBuyOrderList(this); }
+    public ItemAmountDataStruct newBuyOrderList() { return new ItemAmountDataStruct(this); }
     public L1ShopSellOrderList newSellOrderList(L1PcInstance pc) { return new L1ShopSellOrderList(this, pc); }
 
-    public void sellItems(L1PcInstance pc, L1ShopBuyOrderList orderList) { sellItems(pc, orderList, null); }
+    public void sellItems(L1PcInstance pc, ItemAmountDataStruct orderList) { sellItems(pc, orderList, null); }
 
-    public void sellItems(L1PcInstance pc, L1ShopBuyOrderList orderList, Runnable afterCommitted) {
+    public void sellItems(L1PcInstance pc, ItemAmountDataStruct orderList, Runnable afterCommitted) {
         if (npcId != 7320055 && pc != null && orderList != null && orderList.readyFor(this))
             NpcShopSettlement.purchase(this, pc, orderList, afterCommitted);
     }

@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.combat.titan;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.shared.GameRandom;
 
 
@@ -10,7 +11,6 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.GameUtils;
 
 /** src22 TitanProcEngine: victim passive, HP threshold, probability, catalyst,
  * counter damage and original-hit cancellation. No per-hit callback or state map. */
@@ -27,7 +27,7 @@ public final class TitanProcEngine {
     /** true: proc succeeded and caller must cancel the incoming HP commit. */
     public static boolean tryProc(L1Character attacker, L1PcInstance defender, Mode mode, int chance) {
         if (attacker == null || defender == null || mode == null || attacker == defender
-                || defender.isDead() || GameUtils.isUnbeatable(defender)
+                || defender.isDead() || !CCreatureSkillMod.CanGetDamageHP(defender)
                 || SkillUseHelper.isSkillBlock(defender)) return false;
 
         final int passive, effect;

@@ -29,6 +29,7 @@ import l1j.server.server.model.character.combat.statistics.Kda;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
@@ -54,7 +55,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPECIAL_RESISTANCE_NOTI;
 import l1j.server.server.utils.eKind;
 import l1j.server.server.model.inventory.CInventory;
-public class L1Character extends L1Object {
+public class L1Character extends CWorldObject {
 	private static final long serialVersionUID = 1L;
     private static final int[] NO_ACQUIRED_SKILLS = {};
     private static final AtomicReferenceFieldUpdater<L1Character, int[]> ACQUIRED_SKILLS =
@@ -554,7 +555,7 @@ public class L1Character extends L1Object {
         if (actor instanceof L1MonsterInstance) {
             final int position = actor.GetMyPositionFrom(this);
             final int leaderId = GetAttackLeaderId(position);
-            final L1Object leaderObject = leaderId == 0
+            final CWorldObject leaderObject = leaderId == 0
                     ? null : CWorld.getInstance().findObject(leaderId);
             if (leaderObject instanceof L1MonsterInstance
                     && leaderObject != actor) {
@@ -793,7 +794,7 @@ public class L1Character extends L1Object {
     }
 
 	public boolean isSleeped() {
-		return hasAnySkillEffect(L1SkillId.DARK_BLIND, L1SkillId.PHANTASM, L1SkillId.FOG_OF_SLEEPING);
+		return CCreatureSkillMod.IsAsleep(this);
 	}
 
 	public boolean isParalyzed() {
@@ -877,8 +878,12 @@ public class L1Character extends L1Object {
 	}
 
 	public int targetDirection(int tx, int ty) {
-		float dis_x = Math.abs(getX() - tx);
-		float dis_y = Math.abs(getY() - ty);
+		return targetDirection(getX(), getY(), tx, ty);
+	}
+
+	public int targetDirection(int fromX, int fromY, int tx, int ty) {
+		float dis_x = Math.abs(fromX - tx);
+		float dis_y = Math.abs(fromY - ty);
 		float dis = Math.max(dis_x, dis_y);
 
 		if (dis == 0)
@@ -890,11 +895,11 @@ public class L1Character extends L1Object {
 		int dir_x = 0;
 		int dir_y = 0;
 
-		if (getX() < tx) dir_x = 1;
-		if (getX() > tx) dir_x = -1;
+		if (fromX < tx) dir_x = 1;
+		if (fromX > tx) dir_x = -1;
 
-		if (getY() < ty) dir_y = 1;
-		if (getY() > ty) dir_y = -1;
+		if (fromY < ty) dir_y = 1;
+		if (fromY > ty) dir_y = -1;
 
 		if (avg_x == 0) dir_x = 0;
 		if (avg_y == 0) dir_y = 0;
@@ -922,10 +927,10 @@ public class L1Character extends L1Object {
 
 	public boolean isAttackPosition(int x, int y, int range) {
 		if (range >= 7) {
-			if (getLocation().getTileDistance(x, y) > range)
+			if (getTileDistance(x, y) > range)
 				return false;
 		} else {
-			if (getLocation().getTileLineDistance(x, y) > range)
+			if (getTileLineDistance(x, y) > range)
 				return false;
 		}
 		return glanceCheck(x, y);
@@ -933,10 +938,10 @@ public class L1Character extends L1Object {
 
 	public boolean isAttackPosition(L1Character target, int range) {
 		if (range >= 7) {
-			if (getLocation().getTileDistance(target.getLocation()) > range)
+			if (getTileDistance(target) > range)
 				return false;
 		} else {
-			if (getLocation().getTileLineDistance(target.getLocation()) > range)
+			if (getTileLineDistance(target) > range)
 				return false;
 		}
 		return glanceCheck(target.getX(), target.getY()) && target.glanceCheck(getX(), getY());
@@ -986,14 +991,15 @@ public class L1Character extends L1Object {
 		return effects != null && effects.contains(skillId);
 	}
 
-	protected boolean hasAnySkillEffect(int first, int second, int third) {
-		final SkillEffectContainer effects = skillEffects(false);
-		return effects != null && effects.containsAny(first, second, third);
+	/** Experience rewards read each flag in their original order, including across owners. */
+	public final boolean hasExperienceBonusSkill(int bit) {
+		return hasIndexedSkillEffect(bit);
 	}
 
-	public boolean hasSkillEffectMatching(java.util.function.IntPredicate matchesSkillId, int exceptSkillId) {
+	/** Probe the existing effect index without creating a container on an idle creature. */
+	public final boolean hasIndexedSkillEffect(long mask) {
 		final SkillEffectContainer effects = skillEffects(false);
-		return effects != null && effects.containsMatching(matchesSkillId, exceptSkillId);
+		return effects != null && effects.containsActiveSkillFlag(mask);
 	}
 
     public SkillEffectContainer.ActiveSnapshot snapshotSkillEffects(java.util.function.IntPredicate include,
@@ -1067,16 +1073,20 @@ public class L1Character extends L1Object {
 					effects.remove(skillId, false);
 				}
 
-				effects.put(skillId, timeMillis);
-
-				if (timeMillis > 0) {
-					CIOThreadCallback.getInstance()
-							.ensureCharacterSkillHeartbeatFromOwner(this);
-				}
+				putSkillEffectFromOwner(effects, skillId, timeMillis);
 			}
 			return;
 		}
 
+		putSkillEffectFromOwner(effects, skillId, timeMillis);
+	}
+
+	/** Replace the lifetime of a recast effect without running its expiration handler. */
+	public final void skillEffectRefreshFromOwner(int skillId, int timeMillis) {
+		putSkillEffectFromOwner(skillEffects(true), skillId, timeMillis);
+	}
+
+	private void putSkillEffectFromOwner(SkillEffectContainer effects, int skillId, int timeMillis) {
 		effects.put(skillId, timeMillis);
 
 		if (timeMillis > 0) {
@@ -1186,13 +1196,13 @@ public class L1Character extends L1Object {
 	}
 
 	public int getZoneType() {
-		if (getMap().isSafetyZone(getLocation())) {
+		if (getMap().isSafetyZone(getX(), getY())) {
 			if (getMapId() == 5153) {
 				return -1;
 			} else {
 				return 1;
 			}
-		} else if (getMap().isCombatZone(getLocation())) {
+		} else if (getMap().isCombatZone(getX(), getY())) {
 			return -1;
 		} else {
 			return 0;
@@ -1207,11 +1217,11 @@ public class L1Character extends L1Object {
 		_exp = exp;
 	}
 
-	public boolean knownsObject(L1Object obj) {
+	public boolean knownsObject(CWorldObject obj) {
 		final CKnownObjectContainer known = knownContainer(false);
 		return known != null && known.contains(obj);
 	}
-	public Set<L1Object> getKnownObjects() {
+	public Set<CWorldObject> getKnownObjects() {
 		final CKnownObjectContainer known = knownContainer(false);
 		return known == null ? Collections.emptySet() : known.objectsView();
 	}
@@ -1220,12 +1230,12 @@ public class L1Character extends L1Object {
 		return known == null ? Collections.emptySet() : known.playersView();
 	}
 	/** Scoped recognition scan. Always release in finally on this thread. */
-	public List<L1Object> borrowKnownObjects() {
+	public List<CWorldObject> borrowKnownObjects() {
 		final CKnownObjectContainer index = knownContainer(false);
 		return (index == null ? CKnownObjectContainer.CLOSED : index).borrowObjects();
 	}
 
-	public void releaseKnownObjects(List<L1Object> items) {
+	public void releaseKnownObjects(List<CWorldObject> items) {
 		CKnownObjectContainer.releaseObjects(items);
 	}
 
@@ -1238,14 +1248,14 @@ public class L1Character extends L1Object {
 		CKnownObjectContainer.releasePlayers(players);
 	}
 
-	public void addKnownObject(L1Object obj) {
+	public void addKnownObject(CWorldObject obj) {
 		if (obj == null) return;
 		knownContainer(true).add(obj);
 	}
-	public void removeKnownObject(L1Object obj) {
+	public void removeKnownObject(CWorldObject obj) {
 		forgetKnownObject(obj);
 	}
-	protected final boolean forgetKnownObject(L1Object obj) {
+	protected final boolean forgetKnownObject(CWorldObject obj) {
 		final CKnownObjectContainer known = knownContainer(false);
 		return known != null && known.remove(obj);
 	}
@@ -2678,22 +2688,6 @@ public class L1Character extends L1Object {
 		return m_nOrgMeleeCriticalProb;
 	}
 
-	public int get_final_burn_critical_rate() {
-		if(!isPassive(PassiveID.FINAL_BURN.toInt()) || getCurrentHpPercent() > 70)
-			return 0;
-		int level = getLevel();
-		int rate = 5;
-		if(level == 50) 
-			rate = 6;
-		
-		if(level > 50)
-			rate += ((level - 50) / 2);
-		if(rate > 10){
-			rate = 10;
-		}
-		return rate;
-	}
-	
 	public int add_melee_critical_rate(int rate) {
 		return m_nOrgMeleeCriticalProb += rate;
 	}

@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -21,7 +21,7 @@ public final class SC_RemoveObject {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Object obj) {
+			CWorldObject obj) {
 
 		return send(
 				client,
@@ -70,7 +70,7 @@ public final class SC_RemoveObject {
 		}
 	}
 
-	public static void broadcast(L1Object obj) {
+	public static void broadcast(CWorldObject obj) {
 		if (obj == null) {
 			return;
 		}
@@ -81,7 +81,7 @@ public final class SC_RemoveObject {
 	}
 
 	public static void broadcast(
-			L1Object anchor,
+			CWorldObject anchor,
 			int objectId) {
 
 		if (anchor == null) {

@@ -4,7 +4,7 @@ import java.util.Random;
 
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.core.MagicEffectApplier;
@@ -970,9 +970,9 @@ public class L1SkillUse {
 	public boolean tfBaseTargetByTargetTo(L1Character cha) {
 	    return SkillTargetingHelper.baseTargetByTargetTo(this, cha);
 	}
-	public boolean tfIsControllable(L1Object obj) { return SkillTargetingHelper.isControllable(obj); }
-	public boolean tfIsPcOrControllable(L1Object obj) { return SkillTargetingHelper.isPcOrControllable(obj); }
-	public int tfGetMasterIdOrZero(L1Object obj) { return SkillTargetingHelper.getMasterIdOrZero(obj); }
+	public boolean tfIsControllable(CWorldObject obj) { return SkillTargetingHelper.isControllable(obj); }
+	public boolean tfIsPcOrControllable(CWorldObject obj) { return SkillTargetingHelper.isPcOrControllable(obj); }
+	public int tfGetMasterIdOrZero(CWorldObject obj) { return SkillTargetingHelper.getMasterIdOrZero(obj); }
 
 	// =====================================================
 	// Skill execution

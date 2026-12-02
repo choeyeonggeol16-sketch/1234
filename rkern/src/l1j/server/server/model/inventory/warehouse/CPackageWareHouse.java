@@ -1,4 +1,4 @@
-package l1j.server.server.model;
+package l1j.server.server.model.inventory.warehouse;
 
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
@@ -11,25 +11,24 @@ import java.util.List;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.warehouse.Warehouse;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.SQLUtil;
 import l1j.server.server.model.inventory.CInventory;
 
-public class L1DwarfForPackageInventory extends Warehouse {
+public final class CPackageWareHouse extends Warehouse {
     private static final long serialVersionUID = 1L;
-    private final L1PcInstance owner;
 
-    public L1DwarfForPackageInventory(L1PcInstance owner) {
-        super("package");
-        this.owner = owner;
+    CPackageWareHouse(String account) {
+        super(account);
     }
 
-    @Override
-    public String getName() {
-        return owner.getAccountName();
+    synchronized boolean bindSession(long lease) {
+        if (isRetired() || (cacheSessionLease != 0L && cacheSessionLease != lease)) return false;
+        // A new entry is already cold. It is never rebound while a previous lease
+        // is active or awaiting retirement, so its loaded snapshot is safe to reuse.
+        cacheSessionLease = lease;
+        return true;
     }
 
     @Override
@@ -38,23 +37,14 @@ public class L1DwarfForPackageInventory extends Warehouse {
     }
 
     @Override
-    public synchronized void loadItems() {
+    public void loadItems() {
+        assertWarehouseActive();
         assertWarehouseReadsCurrent(PACKAGE_ROWS);
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement query = con.prepareStatement(
-                     "SELECT * FROM character_package_warehouse WHERE account_name=?")) {
-            query.setString(1, getName());
-            try (ResultSet rows = query.executeQuery()) {
-                loadItemsFromSnapshot(rows);
-            }
+        try {
+            installLoadedSnapshot(readLazySnapshot());
         } catch (SQLException failure) {
             throw new IllegalStateException("Package warehouse load failed: " + getName(), failure);
         }
-    }
-
-    public synchronized void loadItemsFromSnapshot(ResultSet rows) throws SQLException {
-        if (rows == null) return;
-        installLoadedSnapshot(readDetachedSnapshot(rows));
     }
 
     /** Read detached items only; no warehouse/world mutation or JDBC writes. */

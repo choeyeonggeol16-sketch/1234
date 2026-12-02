@@ -7,9 +7,9 @@ import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.ControlSkillEffects;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -21,6 +21,8 @@ public enum SkillUsabilityPolicy {
 	INSTANCE;
 
 	public boolean checkUsabilityByType(L1SkillUse su, int type) {
+		// Legacy active spell 108 is retired for players. Final Burn uses passive 18.
+		if (su != null && su.hdSkillId() == L1SkillId.FINAL_BURN && su.hdUser() instanceof L1PcInstance) return false;
 		if (type == L1SkillUse.TYPE_NORMAL) {
 			return canCastNormal(su);
 		}
@@ -40,7 +42,7 @@ public enum SkillUsabilityPolicy {
 
 		final L1PcInstance pc = su.hdPlayer();
 
-		if (ControlSkillEffects.blocksCast(pc)) return false;
+		if (!CCreatureSkillMod.CanSpell(pc)) return false;
 		if ((pc.isInvisble() || pc.isInvisDelay() && !SkillUseHelper.canCastWithInvis(su.hdSkillId()))) {
 			return false;
 		}
@@ -62,8 +64,11 @@ public enum SkillUsabilityPolicy {
 			final L1PcInstance pc = su.hdPlayer();
 			final int skillId = su.hdSkillId();
 
+			final int skillClass = L1SkillId.restoredActiveSkillClass(skillId);
+			if (skillClass >= 0 && pc.getType() != skillClass) return false;
+
 			// 행동 불가
-			if (ControlSkillEffects.blocksCast(pc)) return false;
+			if (!CCreatureSkillMod.CanSpell(pc)) return false;
 
 			// 변신 상태 스킬 사용 가능 여부
 			final CTransform poly = CTransformDB.getInstance().find(pc.getCurrentSpriteId());
@@ -86,7 +91,7 @@ public enum SkillUsabilityPolicy {
 
 			// 세이프존 제한
 			final L1Map map = pc.getMap();
-			if (map != null && map.isSafetyZone(pc.getLocation()) && SkillUseHelper.isBlockedInSafetyZone(skillId)) {
+			if (map != null && map.isSafetyZone(pc.getX(), pc.getY()) && SkillUseHelper.isBlockedInSafetyZone(skillId)) {
 				SC_SystemMessage.send(pc, "이 마법은 마을에서는 사용할 수 없습니다.");
 				return false;
 			}
@@ -106,15 +111,10 @@ public enum SkillUsabilityPolicy {
 			}
 
 			// 침묵
-			if (skillId != L1SkillId.TRUE_TARGET) {
-				final boolean silenced = pc.hasSkillEffect(L1SkillId.SILENCE)
-						|| pc.hasSkillEffect(L1SkillId.AREA_OF_SILENCE)
-						|| pc.hasSkillEffect(L1SkillId.STATUS_POISON_SILENCE);
-
-				if (silenced && !SkillUseHelper.canUseWhileSilenced(skillId)) {
-					SC_ServerMessage.send(pc, 285);
-					return false;
-				}
+			if (skillId != L1SkillId.TRUE_TARGET && CCreatureSkillMod.HasSpellSilence(pc)
+					&& !SkillUseHelper.canUseWhileSilenced(skillId)) {
+				SC_ServerMessage.send(pc, 285);
+				return false;
 			}
 
 			// 무기 제한
@@ -138,7 +138,7 @@ public enum SkillUsabilityPolicy {
 			}
 
 			// 컨퓨전
-			if (pc.hasSkillEffect(L1SkillId.CONFUSION)) {
+			if (CCreatureSkillMod.HasConfusion(pc)) {
 				SC_ServerMessage.send(pc, 285);
 				return false;
 			}
@@ -156,11 +156,11 @@ public enum SkillUsabilityPolicy {
 			if (su.hdSkillId() != L1SkillId.TRUE_TARGET) {
 				final L1Character u = su.hdUser();
 
-				if (u.hasSkillEffect(L1SkillId.CONFUSION)) {
+				if (CCreatureSkillMod.HasConfusion(u)) {
 					u.removeSkillEffect(L1SkillId.CONFUSION);
 					return false;
 				}
-				if (u.hasSkillEffect(L1SkillId.SILENCE)) {
+				if (CCreatureSkillMod.HasSilence(u)) {
 					u.removeSkillEffect(L1SkillId.SILENCE);
 					return false;
 				}
@@ -233,16 +233,6 @@ public enum SkillUsabilityPolicy {
 		}
 
 		// -----------------------------------------------------
-		// 패시브로 변형된 스킬
-		// -----------------------------------------------------
-		if (isPassiveConvertedSkill(skillId)) {
-			final String msg = "\\f3패시브로 변형 된 스킬입니다.";
-			pc.sendPackets(msg);
-			SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, msg);
-			return false;
-		}
-
-		// -----------------------------------------------------
 		// 디스트로이로 대체
 		// -----------------------------------------------------
 		if (skillId == L1SkillId.FEAR || skillId == L1SkillId.HORROR_OF_DEATH) {
@@ -271,26 +261,6 @@ public enum SkillUsabilityPolicy {
 		}
 
 		return true;
-	}
-
-	// =========================================================
-	// 패시브 전환 스킬
-	// =========================================================
-	private boolean isPassiveConvertedSkill(int skillId) {
-		switch (skillId) {
-		case L1SkillId.IllUSION_LICH:
-		case L1SkillId.IllUSION_DIAMONDGOLEM:
-		case L1SkillId.SOLID_CARRIAGE:
-		case L1SkillId.PRIDE:
-		case L1SkillId.DRESS_EVASION:
-		case L1SkillId.BURNING_SPIRIT:
-		case L1SkillId.SHINING_ARMOR:
-		case L1SkillId.MAJESTY:
-		case L1SkillId.GIGANTIC:
-			return true;
-		default:
-			return false;
-		}
 	}
 
 	// =========================================================

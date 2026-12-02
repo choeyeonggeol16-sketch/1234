@@ -1,5 +1,7 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.List;
@@ -38,7 +40,7 @@ import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
-import l1j.server.server.model.character.skill.ControlSkillEffects;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
@@ -183,7 +185,7 @@ public class L1NpcInstance extends L1Character {
     private volatile boolean inventoryRetired;
 	
 	public volatile L1Character _target = null;
-    public L1PcInstance _master = null;
+    public volatile L1PcInstance _master = null;
     private volatile boolean _deathProcessing = false;
     // Only reward-bearing deaths publish their existing worker task here.
     // The existing coalesced NPC wake delivers it after the final hate batch.
@@ -395,11 +397,7 @@ public class L1NpcInstance extends L1Character {
 
     @Override
     public boolean isParalyzed() {
-        return super.isParalyzed() || ControlSkillEffects.hasNpcControl(this);
-    }
-
-    public boolean 발묶임상태() {
-        return hasAnySkillEffect(L1SkillId.STATUS_FREEZE, L1SkillId.POWERRIP, L1SkillId.DESPERADO);
+        return super.isParalyzed() || CCreatureSkillMod.HasNpcControl(this);
     }
 
     private String Spawn_Location;
@@ -683,9 +681,7 @@ public class L1NpcInstance extends L1Character {
                 && !target.isDead()
                 && target.getCurrentHp() > 0
                 && GetHateInfoListOrEmpty().ContainsNonPositiveHate(target)
-                && !getLocation()
-                        .isInScreen(
-                                target.getLocation());
+                && !isInScreen(target);
     }
 
     private void clearTargetReferenceOnly() {
@@ -714,9 +710,7 @@ public class L1NpcInstance extends L1Character {
                         (L1MonsterInstance) this))
                 && NpcEventFactory.usesEventTargeting(this)
                 && GetHateInfoListOrEmpty().ContainsNonPositiveHate(t)
-                && !getLocation()
-                        .isInScreen(
-                                t.getLocation())) {
+                && !isInScreen(t)) {
 
             return false;
         }
@@ -754,8 +748,8 @@ public class L1NpcInstance extends L1Character {
             return;
         }
 
-        if (isSleeped()
-                && getLocation().getTileLineDistance(target.getLocation()) > 1) {
+        if (CCreatureSkillMod.IsAsleep(this)
+                && getTileLineDistance(target) > 1) {
             if (_target == target) {
                 tagertClear();
             }
@@ -1636,13 +1630,13 @@ public class L1NpcInstance extends L1Character {
         }
         if (getHiddenStatus() == HIDDEN_STATUS_SINK) {
             if (getCurrentHp() == getMaxHp()) {
-                if (pc.getLocation().getTileLineDistance(this.getLocation()) <= 2) {
+                if (pc.getTileLineDistance(this) <= 2) {
                     appearOnGround(pc);
                 }
             }
         } else if (getHiddenStatus() == HIDDEN_STATUS_FLY) {
             if (getCurrentHp() == getMaxHp()) {
-                if (pc.getLocation().getTileLineDistance(this.getLocation()) <= 1) {
+                if (pc.getTileLineDistance(this) <= 1) {
                     appearOnGround(pc);
                 }
             } else {
@@ -1693,6 +1687,9 @@ public class L1NpcInstance extends L1Character {
                 return walkInterval;
             NpcEventFactory.onNpcWorldEvent(this);
             SC_MoveChar.broadcast(this);
+            if (this instanceof L1MonsterInstance monster && fromMap != 5153
+                    && terrain.isSafetyZone(fromX, fromY) != terrain.isSafetyZone(toX, toY))
+                PlaySupport2019.broadcastMonsterHuntState(monster);
             if (handleSeadunShipIfArrived()) {
                 return dir;
             }
@@ -1731,7 +1728,7 @@ public class L1NpcInstance extends L1Character {
                 && !(this instanceof L1MerchantInstance)) {
             return;
         }
-        if (getLocation().getLineDistance(getHomeX(), getHomeY()) > getMovementDistance()) {
+        if (getLineDistance(getHomeX(), getHomeY()) > getMovementDistance()) {
             teleport(getHomeX(), getHomeY(), getHeading());
         }
     }

@@ -6,7 +6,6 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.SpecialConsumableRouter.nowTimestamp;
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
 
 final class MaanSkillConsumables {
@@ -32,7 +31,7 @@ final class MaanSkillConsumables {
             int skillId) {
 
         castSelf(pc, skillId);
-        item.setLastUsed(nowTimestamp());
+        item.SetLastUsedMillis(System.currentTimeMillis());
     }
 
     static void castSelf(

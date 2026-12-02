@@ -9,7 +9,7 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.npc.dialog.L1NpcTalkData;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -89,7 +89,7 @@ public class L1PeopleInstance extends L1NpcInstance {
 			pauseForDialog();
 		}
 
-		L1Object obj = CWorld.getInstance().findObject(objid);
+		CWorldObject obj = CWorld.getInstance().findObject(objid);
 		String npcName = ((L1NpcInstance) obj).getNpcTemplate().get_name();
 
 		if (talking != null) {

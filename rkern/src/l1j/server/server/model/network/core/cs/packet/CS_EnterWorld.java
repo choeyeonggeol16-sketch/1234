@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -22,26 +23,26 @@ import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.model.monsterbook.UserMonsterBookDB;
 import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.DungeonRandom;
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1ExcludingList;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.statistics.KdaLoader;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
 import l1j.server.server.model.character.login.skill.BuffRestoreRegistry;
 import l1j.server.server.model.character.login.skill.BuffRestoreRegistryInit;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -103,7 +104,6 @@ import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.observer.CopyMapObservable;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.BookmarkSlot;
-import l1j.server.server.templates.L1GetBackRestart;
 import l1j.server.server.templates.CItemBookmark;
 import l1j.server.server.utils.CheckInitStat;
 import l1j.server.swing.chocco;
@@ -170,7 +170,6 @@ public final class CS_EnterWorld {
         long tamSnapshot;
         int[] questSteps;
         int[] levelGiftLevels;
-        int[] lateralValues;
         UserMonsterBook bqs;
         ArrayList<BookmarkSlot> bookmarks;
         ArrayList<BookmarkSlot> templateOrbBookmarks;
@@ -345,7 +344,6 @@ public final class CS_EnterWorld {
         data.tamSnapshot = TamFruitUseService.readLoginSnapshot(data.pc.getAccountName());
         data.questSteps = CQuestSystem.readSnapshot(data.pc.getId());
         data.levelGiftLevels = L1PcInstance.readLevelGiftSnapshot(data.pc.getId());
-        data.lateralValues = readLateralSnapshot(data.pc.getId());
         data.bqs = UserMonsterBookDB.readSnapshot(data.pc.getId());
         data.bqs.realloc_decks(data.pc);
         UserMonsterBookDB.UpdateMonsterBookToDB(data.bqs, false);
@@ -360,16 +358,35 @@ public final class CS_EnterWorld {
     }
 
     private static void readLoginSkillsAndInbox(EnterData data) throws SQLException {
-        // Serial reads on one checkout, with the same autocommit and order.
+        // Keep the skill and buff snapshot together on the ordered login job.
         final int charId = data.pc.getId();
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             data.acquiredSkills = CSkillAcquireStorage.load(con, charId);
-            data.skills = CSkillAcquisition.skillListPacket(data.acquiredSkills);
             data.buffs = loadBuff(con, charId);
+            restoreConvertedSkills(con, data);
+            data.skills = CSkillAcquisition.skillListPacket(data.acquiredSkills);
             data.unreadMail = hasUnreadMail(con, data.pc.getName());
             data.excludes = readExcludeList(con, charId);
             data.passiveIds = CSkillAcquireStorage.loadPassives(con, charId);
         }
+    }
+
+    private static void restoreConvertedSkills(Connection con, EnterData data) throws SQLException {
+        final int classType = data.pc.getType();
+        final int charId = data.pc.getId();
+        boolean reload = false;
+        for (BuffInfo buff : data.buffs) {
+            // The legacy skillbook transaction persisted a permanent 0/0 row as its entitlement.
+            if (buff.remainTime != 0 || buff.polyId != 0) continue;
+            final int normalId = L1SkillId.normalSkillForRemovedPassive(buff.skillId);
+            if (normalId == 0 || L1SkillId.restoredActiveSkillClass(normalId) != classType
+                    || Arrays.binarySearch(data.acquiredSkills, normalId) >= 0) continue;
+            final var skill = CSkillDB.getInstance().getTemplate(normalId);
+            if (skill == null) throw new SQLException("Missing restored skill definition: " + normalId);
+            CSkillAcquireStorage.restoreConvertedSkill(con, charId, buff.skillId, classType, skill);
+            reload = true;
+        }
+        if (reload) data.acquiredSkills = CSkillAcquireStorage.load(con, charId);
     }
 
     private static void discardEnterData(EnterData data) {
@@ -542,18 +559,16 @@ public final class CS_EnterWorld {
         if (pc.getLevel() == 1) {
             pc.setExp(ExpTable.getExpByLevel(Config.Start_Char_Level));
         }
-        L1GetBackRestart gbr = GetBackRestartTable.getInstance().getRestartInfo(pc.getMapId());
-        if (gbr != null) {
-            pc.setX(gbr.getLocX());
-            pc.setY(gbr.getLocY());
-            pc.setMap((short) gbr.getMapId());
-        } else if (pc.getMapId() != 4 && pc.getMapId() != 3 && pc.getMapId() != 0
-                && pc.getMapId() != 445 && pc.getMapId() != 63) {
-            int[] loc = Getback.GetBack_Location(pc, true);
-            pc.setX(loc[0]);
-            pc.setY(loc[1]);
-            pc.setMap((short) loc[2]);
+        final int mapId = pc.getMapId();
+        final CSetting settings = CSetting.getRestartSettings();
+        long point = settings.GetRestartPointForMap(mapId);
+        if (point == CSetting.NO_RESTART_POINT) {
+            if (mapId == 4 || mapId == 3 || mapId == 0 || mapId == 445 || mapId == 63) return;
+            point = settings.GetEscapePoint(pc);
         }
+        pc.setX(settings.GetRestartX(point));
+        pc.setY(settings.GetRestartY(point));
+        pc.setMap((short) settings.GetRestartMap(point));
     }
     
     private static void registerToWorld(L1PcInstance pc, CUserSocket client) {
@@ -690,7 +705,7 @@ public final class CS_EnterWorld {
         // One-time canonical scene reconciliation at login. The owner-local
         // spatial replica can lag canonical NPC/signboard publication; known
         // objects are not retransmitted, and failed sends remain retryable.
-        for (L1Object visible : CWorld.getInstance().getVisibleObjects(pc)) {
+        for (CWorldObject visible : CWorld.getInstance().getVisibleObjects(pc)) {
             if (visible != null) {
                 pc.reconcileSight(visible);
             }
@@ -827,15 +842,11 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         SC_SLOT_CHANGE.sendCreate(pc, SC_SLOT_CHANGE.SLOT_CHANGE, pc);
 
         applySealScroll(pc);
-        if (pc.getLevel() >= 90) pc.레벨버프();
         if (pc.getReturnStat() != 0) applyReturnStatReset(pc, true);
 
         applyLevelBuff(pc);
 
         notifySupplementaryWarehouse(pc, data.supplementaryItems);
-        pc.add_lateral_damage(data.lateralValues[0]);
-        pc.add_lateral_reduction(data.lateralValues[1]);
-        pc.add_lateral_magic_rate(data.lateralValues[2]);
         pc.onWorldMove(pc.getMapId(), pc.getX(), pc.getY());
         
         if (Config.USE_ATTENDANCE_SYSTEM && pc.getLevel() >= 50) {
@@ -1115,7 +1126,8 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	        // Zero is a legitimate persisted permanent buff. Negative values are not:
 	        // a stale -1 or an overflowing millisecond conversion must not resurrect
 	        // an invalid row as a permanent status on this character.
-	        if (skillid <= 0 || remaining_time < 0) continue;
+	        if (skillid <= 0 || remaining_time < 0 || L1SkillId.isRemovedPassiveConversion(skillid)) continue;
+	        if (remaining_time == 0 && L1SkillId.restoredActiveSkillClass(skillid) >= 0) continue;
 	        if (skillid == L1SkillId.SHAPE_CHANGE) {
 	            shape = buffInfo;
 	            continue;
@@ -1170,24 +1182,6 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             }
         }
         return rows;
-    }
-
-    private static int[] readLateralSnapshot(int characterId) throws SQLException {
-        final int[] values = new int[3];
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "select lateral_damage, lateral_reduction, lateral_magic_rate "
-                     + "from tb_lateral_status where character_id=?")) {
-            ps.setInt(1, characterId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    values[0] += rs.getInt(1);
-                    values[1] += rs.getInt(2);
-                    values[2] += rs.getInt(3);
-                }
-            }
-        }
-        return values;
     }
 
     private static long[] readNBuffSnapshot(int charId, int accountId) throws SQLException {

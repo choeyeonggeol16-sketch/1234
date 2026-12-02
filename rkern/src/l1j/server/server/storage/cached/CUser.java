@@ -131,7 +131,7 @@ public final class CUser extends CPendingState {
         public final int characterReceiptRevision;
         public final CTownMembership.Snapshot homeTown;
         private final int onlineStatus;
-        private final int[] values = new int[63];
+        private final int[] values = new int[57];
         private final String[] strings = new String[5];
         private final Timestamp[] times = new Timestamp[4];
 
@@ -206,12 +206,6 @@ public final class CUser extends CPendingState {
             values[ni++] = pc.getSurvivalGauge();
             values[ni++] = pc.getMark_count();
             values[ni++] = pc.getAge();
-            values[ni++] = pc.getAddDamage();
-            values[ni++] = pc.getAddDamageRate();
-            values[ni++] = pc.getAddReduction();
-            values[ni++] = pc.getAddReductionRate();
-            values[ni++] = pc.getBug_check();
-            values[ni++] = pc.getKir_time();
             values[ni++] = pc.getBcol_y();
             values[ni++] = pc.getBcol_m();
             values[ni++] = pc.getBcol_l();
@@ -316,12 +310,6 @@ public final class CUser extends CPendingState {
                 ps.setInt(++index, values[ni++]);
                 ps.setInt(++index, values[ni++]);
                 ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
-                ps.setInt(++index, values[ni++]);
                 ps.setTimestamp(++index, times[ti++]);
                 ps.setInt(++index, values[ni++]);
                 ps.setString(++index, strings[si++]);
@@ -355,6 +343,6 @@ public final class CUser extends CPendingState {
 				+ ", OnlineStatus=?, HomeTownID=IF(?,HomeTownID,?), Contribution=IF(?,Contribution,?), Banned=?, Karma=?, LastPk=?"
 				+ ", DeleteTime=?, ReturnStat=?, sealScrollTime=?, sealScrollCount=?, lastLogoutTime = IF(? = 0, NOW(), lastLogoutTime)"
 				+ ", AinState=?, SurvivalGauge=?"
-				+ ", Mark_Count=?, Age=?, AddDamage=?, AddDamageRate=?, AddReduction=?, AddReductionRate=?, bug_check=?, kir_time=?, col_y=?, col_m=?, col_l=?, col_h=?, level_q=?,"
+				+ ", Mark_Count=?, Age=?, col_y=?, col_m=?, col_l=?, col_h=?, level_q=?,"
 				+ " TamEndTime=?, SpecialSize=?, FishingShopBuyTime_1=?, slot_number=?, elf_attrinit_count=?, last_topBless=?, hp_mp_growth=? WHERE objid=?";
 }

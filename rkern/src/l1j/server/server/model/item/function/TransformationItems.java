@@ -70,9 +70,6 @@ public final class TransformationItems {
 		LevelPolymorphScrollEffects.useLevelPolyScroll(pc, itemId);
 	}
 
-	public static int RandomELevel(L1ItemInstance item, int itemId) {
-		return RandomEnchantLevelEffects.RandomELevel(item, itemId);
-	}
 
 	public static void polyAction(L1PcInstance attacker, L1Character cha, int itemId, String s) {
 		TargetPolymorphEffects.polyAction(attacker, cha, itemId, s);

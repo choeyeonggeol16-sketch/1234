@@ -178,8 +178,7 @@ public class L1CastleLocation {
 
 	public static int getCastleIdByArea(L1Character cha) {
 		if (cha == null) return 0;
-		L1Location loc = cha.getLocation();
-		return (loc != null) ? getCastleIdByArea(loc) : 0;
+		return getCastleIdByArea(cha.getX(), cha.getY(), cha.getMapId());
 	}
 
 	public static int getCastleIdByArea(int x, int y, short mapId) {
@@ -204,8 +203,7 @@ public class L1CastleLocation {
 	}
 
 	public static boolean checkInWarArea(int castleId, L1Character cha) {
-		if (cha == null) return false;
-		return checkInWarArea(castleId, cha.getLocation());
+		return cha != null && castleId == getCastleIdByArea(cha);
 	}
 
 	public static boolean checkInAllWarArea(L1Location loc) {
@@ -243,20 +241,18 @@ public class L1CastleLocation {
 		return loc;
 	}
 
-	public static int[] getCastleLoc(int castleId) {
-		int[] loc = new int[3];
-		switch (castleId) {
-		case KENT_CASTLE_ID:  loc[0] = 32731; loc[1] = 32810; loc[2] = 15;  break;
-		case OT_CASTLE_ID:    loc[0] = 32800; loc[1] = 32277; loc[2] = 4;   break;
-		case WW_CASTLE_ID:    loc[0] = 32730; loc[1] = 32814; loc[2] = 29;  break;
-		case GIRAN_CASTLE_ID: loc[0] = 32724; loc[1] = 32827; loc[2] = 52;  break;
-		case HEINE_CASTLE_ID: loc[0] = 32568; loc[1] = 32855; loc[2] = 64;  break;
-		case DOWA_CASTLE_ID:  loc[0] = 32853; loc[1] = 32810; loc[2] = 66;  break;
-		case ADEN_CASTLE_ID:  loc[0] = 32892; loc[1] = 32572; loc[2] = 300; break;
-		case DIAD_CASTLE_ID:  loc[0] = 32733; loc[1] = 32985; loc[2] = 330; break;
-		default: break;
-		}
-		return loc;
+	public static long getCastleRestartPoint(int castleId) {
+		return switch (castleId) {
+		case KENT_CASTLE_ID -> CSetting.PackRestartPoint(32731, 32810, 15);
+		case OT_CASTLE_ID -> CSetting.PackRestartPoint(32800, 32277, 4);
+		case WW_CASTLE_ID -> CSetting.PackRestartPoint(32730, 32814, 29);
+		case GIRAN_CASTLE_ID -> CSetting.PackRestartPoint(32724, 32827, 52);
+		case HEINE_CASTLE_ID -> CSetting.PackRestartPoint(32568, 32855, 64);
+		case DOWA_CASTLE_ID -> CSetting.PackRestartPoint(32853, 32810, 66);
+		case ADEN_CASTLE_ID -> CSetting.PackRestartPoint(32892, 32572, 300);
+		case DIAD_CASTLE_ID -> CSetting.PackRestartPoint(32733, 32985, 330);
+		default -> 0L;
+		};
 	}
 
 	public static int[] getGetBackLoc(int castleId) {

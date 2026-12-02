@@ -55,8 +55,6 @@ public final class CSkillInfo {
         registerManaged(SCALES_RINDVIOR_DRAGON, CSkillEffectActivation::startScalesEvasion, DG);
         registerManaged(FREEZEENG_ARMOR, CSkillEffectActivation::startEvasionBuff, ER);
         registerManaged(SHINING_ARMOR, CSkillEffectActivation::startEvasionBuff, ER);
-        // 9483 is a separate externally granted passive from spell 116.
-        registerManaged(샤이닝아머, null, fixed(ER, 10));
         registerManaged(루돌프의버프, null, fixed(PRIMARY_STATS, 1L << 24));
         registerManaged(USER_WANTED, null,
                 fixed(WEAPON_DAMAGE_RATE, 3), fixed(MELEE_HIT, 3),
@@ -117,8 +115,6 @@ public final class CSkillInfo {
         registerManaged(INSIGHT, CSkillEffectActivation::startCommonStatBuff, PRIMARY_STATS);
         registerManaged(MIRROR_IMAGE, CSkillEffectActivation::startCommonStatBuff, DG);
         registerManaged(UNCANNY_DODGE, CSkillEffectActivation::startCommonStatBuff, DG);
-        registerManaged(기간틱, null, MAX_HP);
-        registerManaged(프라이드, null, MAX_HP);
         registerManaged(포텐셜, null, MAX_HP, MAX_MP, CSkillEffect.Potential.MR,
                 CSkillEffect.Potential.SP, CSkillEffect.Potential.ER, CSkillEffect.Potential.DG);
         registerManaged(God_buff, CSkillEffectActivation::startGodBuff, MELEE_HIT,
@@ -146,6 +142,7 @@ public final class CSkillInfo {
         registerManaged(HORROR_OF_DEATH, CSkillEffectActivation::startCommonStatBuff, PRIMARY_PENALTY);
         registerManaged(PANIC, CSkillEffectActivation::startCommonStatBuff, PRIMARY_PENALTY);
         registerNotifiedTimer(MAJESTY, 9518, 0, 5893, 5893, 0);
+        registerManaged(BURNING_SPIRIT, CSkillEffectActivation::applySkillEffectSec);
         registerNotifiedTimer(ABSOLUTE_BARRIER, 717, 10, 700, 700, 2179);
         registerNotifiedTimer(ABSOLUTE_BLADE, 7432, 0, 4735, 4735, 4742);
         registerNotifiedTimer(REDUCTION_ARMOR, 1889, 0, 1043, 1043, 2197);
@@ -239,7 +236,7 @@ public final class CSkillInfo {
         registerManagedPlayerBuff(BUFF_CRAY, CSkillEffectActivation::startNpcBloodBuff, crayBlood);
         registerManagedPlayerBuff(BUFF_Vala, CSkillEffectActivation::startNpcBloodBuff, crayBlood);
         registerManagedPlayerBuff(DRAGON_SET, CSkillEffectActivation::startDragonSet, fixed(MELEE_DAMAGE, 3L << 32),
-                fixed(WEAPON_DAMAGE_RATE, 3), fixed(RANGED_DAMAGE, 3), fixed(RANGED_HIT, 3), fixed(AC, -3), fixed(SP, 2));
+                fixed(RANGED_DAMAGE, 3), fixed(RANGED_HIT, 3), fixed(AC, -3), fixed(SP, 2));
         registerManagedPlayerBuff(SOUL_BARRIER, CSkillEffectActivation::startTimedInventoryIcon);
         registerManagedPlayerBuff(TITANL_RISING, CSkillEffectActivation::startTimedInventoryIcon);
         registerNotifiedTimer(STRIKER_GALE, 2357, 10, 1084, 1084, 2200);
@@ -314,10 +311,6 @@ public final class CSkillInfo {
         registerManaged(잠재력저지먼트4, null, new CSkillEffect.SpecialPenalty(eKind.FEAR.value(), -15));
         registerManaged(잠재력저지먼트5, null, fixed(MR, -15L << 32));
         registerManaged(어드밴스, null, MAX_HP, MAX_MP);
-        registerManaged(일루션리치, null, fixed(SP, 4));
-        registerManaged(일루션골렘, null, fixed(AC, -10));
-        registerManaged(솔리드캐리지, null, fixed(ER, 15));
-        registerManaged(이베이젼, null, fixed(ER, 18));
         registerManaged(STATUS_WISDOM_POTION, null, fixed(SP, 2), fixed(MP_REGEN, 2));
         // The master polymorph ring grants fixed bonuses independent of other sources.
         registerManaged(POLY_RING_MASTER, null, fixed(MAX_HP, 200),

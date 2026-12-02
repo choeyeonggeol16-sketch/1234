@@ -15,7 +15,7 @@ import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.world.residence.L1HouseLocation;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.CWareHouseWithdraw;
@@ -36,6 +36,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_TaxRate;
+import l1j.server.server.model.world.instance.inn.InnRoom;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.residence.L1House;
@@ -45,7 +46,7 @@ import l1j.server.server.model.item.function.StatReset;
 final class NpcServiceHtmlCommands {
     private NpcServiceHtmlCommands() {}
 
-    static void handle(CUserSocket client, L1PcInstance pc, L1Object obj, int objid,
+    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;
@@ -188,6 +189,10 @@ final class NpcServiceHtmlCommands {
                     SC_SystemMessage.send(pc, "대여한 방 또는 홀이 없습니다.");
                 }
             } else if (s.equalsIgnoreCase("enter")) {
+                if (!InnRoom.hasUsableKey(pc)) {
+                    SC_SystemMessage.send(pc, "사용할 수 있는 여관 열쇠가 없습니다.");
+                    return;
+                }
                 int nowX = pc.getX();
                 int nowY = pc.getY();
                 short map = pc.getMapId();

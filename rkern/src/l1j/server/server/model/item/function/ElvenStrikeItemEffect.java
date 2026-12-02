@@ -14,11 +14,12 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.attack.L1AttackHelper;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
@@ -26,7 +27,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.GameUtils;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class ElvenStrikeItemEffect {
@@ -38,7 +38,7 @@ final class ElvenStrikeItemEffect {
         if (pc == null || item == null || item.getItemId() != 70888
                 || pc.getInventory().GetByServerID(item.getId()) != item
                 || pc.isDead() || pc.get_teleport()) return false;
-        L1Object target = CWorld.getInstance().findObject(targetId);
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
         if (!validTarget(pc, target)) return false;
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
@@ -70,7 +70,7 @@ final class ElvenStrikeItemEffect {
                         SC_SystemMessage.send(pc, "\\fY엘븐스트라이크 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return false;
                     }
-                    if (GameUtils.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return false;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -180,7 +180,7 @@ final class ElvenStrikeItemEffect {
                         SC_SystemMessage.send(pc, "\\fY엘븐스트라이크 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return false;
                     }
-                    if (GameUtils.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return false;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -247,7 +247,7 @@ final class ElvenStrikeItemEffect {
 
     // Match the existing attack/skill target rules rather than treating any
     // globally resolved object as a legal attack target.
-    private static boolean validTarget(L1PcInstance pc, L1Object target) {
+    private static boolean validTarget(L1PcInstance pc, CWorldObject target) {
         if (!(target instanceof L1Character ch) || ch == pc || ch.isDead()
                 || ch.getMapId() != pc.getMapId() || ch.isInvisble()) return false;
         if (ch instanceof L1PcInstance other) {

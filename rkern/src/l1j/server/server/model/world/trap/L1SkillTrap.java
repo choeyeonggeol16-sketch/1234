@@ -17,7 +17,7 @@
  */
 package l1j.server.server.model.world.trap;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillUse;
 
@@ -33,7 +33,7 @@ public class L1SkillTrap extends CTrap {
 	}
 
 	@Override
-	public void Activate(L1PcInstance trodFrom, L1Object trapObj) {
+	public void Activate(L1PcInstance trodFrom, CWorldObject trapObj) {
 		sendEffect(trapObj);
 
 		L1SkillUse.cast(

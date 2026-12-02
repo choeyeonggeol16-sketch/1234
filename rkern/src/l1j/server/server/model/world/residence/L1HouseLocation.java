@@ -3,6 +3,7 @@ package l1j.server.server.model.world.residence;
 import java.util.ArrayList;
 import java.util.List;
 
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.types.Point;
 
@@ -183,78 +184,76 @@ public final class L1HouseLocation {
     }
 
     // =========================
-    // getHouseLoc / getBasementLoc 유지 
+    // House return and basement points
     // =========================
-    public static int[] getHouseLoc(int houseId) {
-        int[] loc = new int[3];
-        switch (houseId) {
-            case 262145: loc[0]=33371; loc[1]=32652; loc[2]=4; break;
-            case 262146: loc[0]=33384; loc[1]=32655; loc[2]=4; break;
-            case 262147: loc[0]=33395; loc[1]=32656; loc[2]=4; break;
-            case 262148: loc[0]=33428; loc[1]=32659; loc[2]=4; break;
-            case 262149: loc[0]=33439; loc[1]=32666; loc[2]=4; break;
-            case 262150: loc[0]=33457; loc[1]=32654; loc[2]=4; break;
-            case 262151: loc[0]=33477; loc[1]=32668; loc[2]=4; break;
-            case 262152: loc[0]=33471; loc[1]=32679; loc[2]=4; break;
-            case 262153: loc[0]=33459; loc[1]=32700; loc[2]=4; break;
-            case 262154: loc[0]=33424; loc[1]=32691; loc[2]=4; break;
-            case 262155: loc[0]=33409; loc[1]=32675; loc[2]=4; break;
-            case 262156: loc[0]=33420; loc[1]=32709; loc[2]=4; break;
-            case 262157: loc[0]=33375; loc[1]=32698; loc[2]=4; break;
-            case 262158: loc[0]=33363; loc[1]=32684; loc[2]=4; break;
-            case 262159: loc[0]=33360; loc[1]=32670; loc[2]=4; break;
-            case 262160: loc[0]=33341; loc[1]=32661; loc[2]=4; break;
-            case 262161: loc[0]=33346; loc[1]=32675; loc[2]=4; break;
-            case 262162: loc[0]=33341; loc[1]=32710; loc[2]=4; break;
-            case 262163: loc[0]=33355; loc[1]=32734; loc[2]=4; break;
-            case 262164: loc[0]=33366; loc[1]=32714; loc[2]=4; break;
-            case 262165: loc[0]=33381; loc[1]=32715; loc[2]=4; break;
-            case 262166: loc[0]=33404; loc[1]=32739; loc[2]=4; break;
-            case 262167: loc[0]=33424; loc[1]=32718; loc[2]=4; break;
-            case 262168: loc[0]=33449; loc[1]=32732; loc[2]=4; break;
-            case 262169: loc[0]=33405; loc[1]=32757; loc[2]=4; break;
-            case 262170: loc[0]=33366; loc[1]=32761; loc[2]=4; break;
-            case 262171: loc[0]=33351; loc[1]=32775; loc[2]=4; break;
-            case 262172: loc[0]=33358; loc[1]=32789; loc[2]=4; break;
-            case 262173: loc[0]=33372; loc[1]=32792; loc[2]=4; break;
-            case 262174: loc[0]=33384; loc[1]=32776; loc[2]=4; break;
-            case 262175: loc[0]=33403; loc[1]=32794; loc[2]=4; break;
-            case 262176: loc[0]=33485; loc[1]=32794; loc[2]=4; break;
-            case 262177: loc[0]=33499; loc[1]=32804; loc[2]=4; break;
-            case 262178: loc[0]=33382; loc[1]=32804; loc[2]=4; break;
-            case 262179: loc[0]=33376; loc[1]=32828; loc[2]=4; break;
-            case 262180: loc[0]=33399; loc[1]=32813; loc[2]=4; break;
-            case 262181: loc[0]=33397; loc[1]=32822; loc[2]=4; break;
-            case 262182: loc[0]=33437; loc[1]=32844; loc[2]=4; break;
-            case 262183: loc[0]=33459; loc[1]=32840; loc[2]=4; break;
-            case 262184: loc[0]=33391; loc[1]=32851; loc[2]=4; break;
-            case 262185: loc[0]=33399; loc[1]=32860; loc[2]=4; break;
-            case 262186: loc[0]=33415; loc[1]=32853; loc[2]=4; break;
-            case 262187: loc[0]=33375; loc[1]=32873; loc[2]=4; break;
-            case 262188: loc[0]=33428; loc[1]=32871; loc[2]=4; break;
-            case 262189: loc[0]=33443; loc[1]=32870; loc[2]=4; break;
+    public static long getHouseRestartPoint(int houseId) {
+        return switch (houseId) {
+            case 262145 -> CSetting.PackRestartPoint(33371, 32652, 4);
+            case 262146 -> CSetting.PackRestartPoint(33384, 32655, 4);
+            case 262147 -> CSetting.PackRestartPoint(33395, 32656, 4);
+            case 262148 -> CSetting.PackRestartPoint(33428, 32659, 4);
+            case 262149 -> CSetting.PackRestartPoint(33439, 32666, 4);
+            case 262150 -> CSetting.PackRestartPoint(33457, 32654, 4);
+            case 262151 -> CSetting.PackRestartPoint(33477, 32668, 4);
+            case 262152 -> CSetting.PackRestartPoint(33471, 32679, 4);
+            case 262153 -> CSetting.PackRestartPoint(33459, 32700, 4);
+            case 262154 -> CSetting.PackRestartPoint(33424, 32691, 4);
+            case 262155 -> CSetting.PackRestartPoint(33409, 32675, 4);
+            case 262156 -> CSetting.PackRestartPoint(33420, 32709, 4);
+            case 262157 -> CSetting.PackRestartPoint(33375, 32698, 4);
+            case 262158 -> CSetting.PackRestartPoint(33363, 32684, 4);
+            case 262159 -> CSetting.PackRestartPoint(33360, 32670, 4);
+            case 262160 -> CSetting.PackRestartPoint(33341, 32661, 4);
+            case 262161 -> CSetting.PackRestartPoint(33346, 32675, 4);
+            case 262162 -> CSetting.PackRestartPoint(33341, 32710, 4);
+            case 262163 -> CSetting.PackRestartPoint(33355, 32734, 4);
+            case 262164 -> CSetting.PackRestartPoint(33366, 32714, 4);
+            case 262165 -> CSetting.PackRestartPoint(33381, 32715, 4);
+            case 262166 -> CSetting.PackRestartPoint(33404, 32739, 4);
+            case 262167 -> CSetting.PackRestartPoint(33424, 32718, 4);
+            case 262168 -> CSetting.PackRestartPoint(33449, 32732, 4);
+            case 262169 -> CSetting.PackRestartPoint(33405, 32757, 4);
+            case 262170 -> CSetting.PackRestartPoint(33366, 32761, 4);
+            case 262171 -> CSetting.PackRestartPoint(33351, 32775, 4);
+            case 262172 -> CSetting.PackRestartPoint(33358, 32789, 4);
+            case 262173 -> CSetting.PackRestartPoint(33372, 32792, 4);
+            case 262174 -> CSetting.PackRestartPoint(33384, 32776, 4);
+            case 262175 -> CSetting.PackRestartPoint(33403, 32794, 4);
+            case 262176 -> CSetting.PackRestartPoint(33485, 32794, 4);
+            case 262177 -> CSetting.PackRestartPoint(33499, 32804, 4);
+            case 262178 -> CSetting.PackRestartPoint(33382, 32804, 4);
+            case 262179 -> CSetting.PackRestartPoint(33376, 32828, 4);
+            case 262180 -> CSetting.PackRestartPoint(33399, 32813, 4);
+            case 262181 -> CSetting.PackRestartPoint(33397, 32822, 4);
+            case 262182 -> CSetting.PackRestartPoint(33437, 32844, 4);
+            case 262183 -> CSetting.PackRestartPoint(33459, 32840, 4);
+            case 262184 -> CSetting.PackRestartPoint(33391, 32851, 4);
+            case 262185 -> CSetting.PackRestartPoint(33399, 32860, 4);
+            case 262186 -> CSetting.PackRestartPoint(33415, 32853, 4);
+            case 262187 -> CSetting.PackRestartPoint(33375, 32873, 4);
+            case 262188 -> CSetting.PackRestartPoint(33428, 32871, 4);
+            case 262189 -> CSetting.PackRestartPoint(33443, 32870, 4);
 
-            case 327681: loc[0]=33609; loc[1]=33217; loc[2]=4; break;
-            case 327682: loc[0]=33630; loc[1]=33209; loc[2]=4; break;
-            case 327683: loc[0]=33628; loc[1]=33226; loc[2]=4; break;
-            case 327684: loc[0]=33633; loc[1]=33248; loc[2]=4; break;
-            case 327685: loc[0]=33619; loc[1]=33265; loc[2]=4; break;
-            case 327686: loc[0]=33575; loc[1]=33233; loc[2]=4; break;
-            case 327687: loc[0]=33584; loc[1]=33306; loc[2]=4; break;
-            case 327688: loc[0]=33581; loc[1]=33338; loc[2]=4; break;
-            case 327689: loc[0]=33620; loc[1]=33381; loc[2]=4; break;
-            case 327690: loc[0]=33625; loc[1]=33398; loc[2]=4; break;
-            case 327691: loc[0]=33625; loc[1]=33445; loc[2]=4; break;
+            case 327681 -> CSetting.PackRestartPoint(33609, 33217, 4);
+            case 327682 -> CSetting.PackRestartPoint(33630, 33209, 4);
+            case 327683 -> CSetting.PackRestartPoint(33628, 33226, 4);
+            case 327684 -> CSetting.PackRestartPoint(33633, 33248, 4);
+            case 327685 -> CSetting.PackRestartPoint(33619, 33265, 4);
+            case 327686 -> CSetting.PackRestartPoint(33575, 33233, 4);
+            case 327687 -> CSetting.PackRestartPoint(33584, 33306, 4);
+            case 327688 -> CSetting.PackRestartPoint(33581, 33338, 4);
+            case 327689 -> CSetting.PackRestartPoint(33620, 33381, 4);
+            case 327690 -> CSetting.PackRestartPoint(33625, 33398, 4);
+            case 327691 -> CSetting.PackRestartPoint(33625, 33445, 4);
 
-            case 524289: loc[0]=32564; loc[1]=32675; loc[2]=4; break;
-            case 524290: loc[0]=32549; loc[1]=32707; loc[2]=4; break;
-            case 524291: loc[0]=32538; loc[1]=32782; loc[2]=4; break;
-            case 524292: loc[0]=32558; loc[1]=32786; loc[2]=4; break;
-            case 524293: loc[0]=32536; loc[1]=32809; loc[2]=4; break;
-            case 524294: loc[0]=32554; loc[1]=32819; loc[2]=4; break;
-            default: break;
-        }
-        return loc;
+            case 524289 -> CSetting.PackRestartPoint(32564, 32675, 4);
+            case 524290 -> CSetting.PackRestartPoint(32549, 32707, 4);
+            case 524291 -> CSetting.PackRestartPoint(32538, 32782, 4);
+            case 524292 -> CSetting.PackRestartPoint(32558, 32786, 4);
+            case 524293 -> CSetting.PackRestartPoint(32536, 32809, 4);
+            case 524294 -> CSetting.PackRestartPoint(32554, 32819, 4);
+            default -> 0L;
+        };
     }
 
     public static int[] getBasementLoc(int houseId) {

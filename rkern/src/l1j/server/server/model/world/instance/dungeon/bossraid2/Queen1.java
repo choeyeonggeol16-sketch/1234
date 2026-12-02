@@ -9,7 +9,7 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveSpawn;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -138,7 +138,7 @@ public final class Queen1 {
 				}
 			}
 		} else {
-			for (L1Object obj : CWorld.getInstance().getMapObjects(_map)) {
+			for (CWorldObject obj : CWorld.getInstance().getMapObjects(_map)) {
 				if (obj instanceof L1PcInstance) {
 					L1PcInstance pc = (L1PcInstance) obj;
 					String clanname = pc.getClanname();

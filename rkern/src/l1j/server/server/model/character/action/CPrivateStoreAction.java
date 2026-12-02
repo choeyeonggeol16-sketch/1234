@@ -1,10 +1,10 @@
 package l1j.server.server.model.character.action;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.GameUtils;
 
 /** Reusable execution for private-store requests held by the controller's queue. */
 final class CPrivateStoreAction {
@@ -45,7 +45,7 @@ final class CPrivateStoreAction {
 
     private boolean canStart(L1PcInstance pc) {
         if (pc.isDead() || pc.isGhost() || pc.get_teleport() || pc.is_non_action()
-                || GameUtils.isNonAction(pc) || pc.GetTrade() != null || CTrade.HasPendingTradeBlocker(pc)) return false;
+                || !CCreatureSkillMod.CanAct(pc) || pc.GetTrade() != null || CTrade.HasPendingTradeBlocker(pc)) return false;
         if (controller.currentActionType() != CCreatureController.ACTION_SKILL) return true;
         SC_SystemMessage.send(pc, "스킬 사용 중에는 개인상점을 열 수 없습니다.");
         return false;

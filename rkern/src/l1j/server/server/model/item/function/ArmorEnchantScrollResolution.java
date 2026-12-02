@@ -10,12 +10,13 @@ import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sen
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_should;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
-import static l1j.server.server.model.item.function.TransformationItems.RandomELevel;
+import static l1j.server.server.model.item.function.RandomEnchantLevelEffects.RandomELevel;
 
-import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB.Kind;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -23,7 +24,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Armor;
 import l1j.server.server.utils.CommonUtil;
 
-/** Armor enchant domain: extracted unchanged from the Phase 9 item handler. */
+/** Resolves armor and accessory scroll results before submitting the inventory receipt. */
 final class ArmorEnchantScrollResolution {
     private ArmorEnchantScrollResolution() {}
 
@@ -35,7 +36,7 @@ final class ArmorEnchantScrollResolution {
         }
     }
 
-    static ItemActionResult apply(ItemActionContext use) {
+    static ItemActionResult apply(ItemActionContext use, CEnchantOptionDB options) {
         L1PcInstance pc = use.player();
         CUserSocket client = use.client();
         L1ItemInstance item = use.item();
@@ -43,7 +44,7 @@ final class ArmorEnchantScrollResolution {
         int itemId = use.itemId();
         int safe_enchant = ((L1Armor) targetItem.getItem()).get_safeenchant();
         int armorId = targetItem.getItem().getItemId();
-        int armortype = targetItem.getItem().getType();
+        Kind kind = ArmorEnchantChanceCalculation.kindFor(targetItem.getItem().getType());
         int enchant_level = targetItem.getEnchantLevel();
         // BEGIN_ORIGINAL_ARMORENCHANTSCROLLRESOLUTION
             if (itemId == L1ItemId.C_SCROLL_OF_ENCHANT_ARMOR || itemId == L1ItemId.Inadril_T_ScrollC
@@ -51,56 +52,61 @@ final class ArmorEnchantScrollResolution {
                     || itemId == L1ItemId.B_SCROLL_OF_ENCHANT_ARMOR5) {
 
                 final int roll = GameRandom.nextInt(100) + 1;
-                if ((safe_enchant == 0 && roll <= 30) || enchant_level < -1) {
+                if ((safe_enchant == 0 && roll <= options.setting("armorCurseFailure")) || enchant_level < -1) {
                     ItemReceiptOperations.useAtomicEnchantFailure(pc, item, targetItem, null);
                 } else {
                     ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, -1, null);
                 }
                 return ItemActionResult.STOP;
             } else if (itemId == 810013) {
-                enchant_bless_orim(pc, item, targetItem);
+                int result = options.roll(kind, itemId, armorId, safe_enchant, enchant_level);
+                if (result == CEnchantOptionDB.UNDEFINED
+                        || (result == CEnchantOptionDB.MISSING_LEVEL && enchant_level < 0)) {
+                    enchant_bless_orim(pc, item, targetItem, options);
+                } else if (result == CEnchantOptionDB.MISSING_LEVEL) {
+                    SC_ServerMessage.send(pc, 79);
+                } else {
+                    applyScriptedResult(pc, item, targetItem, client, result);
+                }
                 return ItemActionResult.STOP;
             } else if (itemId == 3000428) {
-                enchant_snapper(pc, item, targetItem);
+                enchant_snapper(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
             } else if (itemId == 3000430) {
-                enchant_roomtis(pc, item, targetItem);
+                enchant_roomtis(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
             } else if (itemId == 3000546) {
-                enchant_insignia(pc, item, targetItem);
+                enchant_insignia(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
             } else if (itemId == 3000547) {
-                enchant_sentence(pc, item, targetItem);
+                enchant_sentence(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
 
             } else if (itemId == 4000428) {
-                enchant_snapper1(pc, item, targetItem);
+                enchant_snapper1(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
             } else if (itemId == 4000430) {
-                enchant_roomtis1(pc, item, targetItem);
+                enchant_roomtis1(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
             } else if (itemId == 4000546) {
-                enchant_insignia1(pc, item, targetItem);
+                enchant_insignia1(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
             } else if (itemId == 4000547) {
-                enchant_sentence1(pc, item, targetItem);
+                enchant_sentence1(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
 
             } else if (itemId == 4100034) {
-                enchant_should(pc, item, targetItem);
+                enchant_should(pc, item, targetItem, options);
                 return ItemActionResult.STOP;
 
             } else if (itemId == 98077) {
                 if (targetItem != null && targetItem.getItem().getType2() == 2 && ( targetItem.getItem().getItemId() == 123111 ||
                              targetItem.getItem().getItemId() == 123112 ||  targetItem.getItem().getItemId() == 123113) ) {
-                    if (enchant_level >= Config.할파스갑옷) {
+                    if (enchant_level >= options.setting("할파스갑옷")) {
                         SC_SystemMessage.send(pc, "더 이상 인챈이 불가능합니다.");
                         return ItemActionResult.STOP;
                     }
-
-                    int enchant = enchant_level < 0 ? 0
-                            : enchant_level >= Config.할파스갑옷인챈.length ? Config.할파스갑옷인챈.length - 1 : enchant_level;
-                    if (GameRandom.isWinning(100, Config.할파스갑옷인챈[enchant])) {
+                    if (GameRandom.isWinning(100, options.legacyRate("할파스갑옷인챈", enchant_level))) {
                         ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client,
                                 () -> resultNotice(pc, "순간 강렬하게 빛을 내어 인챈트에 성공 하였습니다."));
                         return ItemActionResult.STOP;
@@ -114,7 +120,7 @@ final class ArmorEnchantScrollResolution {
                 }
             } else if (itemId == 68077) {
                 if (targetItem != null && targetItem.getItem().getType2() == 2) {
-                    if (enchant_level >= Config.armorLevel) {
+                    if (enchant_level >= options.setting("armorLevel")) {
                         SC_SystemMessage.send(pc, "더 이상 인챈이 불가능합니다.");
                         return ItemActionResult.STOP;
                     }
@@ -124,14 +130,7 @@ final class ArmorEnchantScrollResolution {
                         return ItemActionResult.STOP;
                     }
 
-                    int enchant = enchant_level < 0 ? 0
-                            : targetItem.getItem().get_safeenchant() == 0
-                                    ? enchant_level >= Config.armor1.length ? Config.armor1.length - 1
-                                            : enchant_level
-                                    : enchant_level >= Config.armor.length ? Config.armor.length - 1
-                                            : enchant_level;
-                    int dice = targetItem.getItem().get_safeenchant() == 0 ? Config.armor1[enchant]
-                            : Config.armor[enchant];
+                    int dice = options.legacyRate(safe_enchant == 0 ? "armor1" : "armor", enchant_level);
                     if (GameRandom.isWinning(100, dice)) {
                         ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client,
                                 () -> resultNotice(pc, "순간 강렬하게 빛을내어 인챈트에 성공 하였습니다."));
@@ -147,45 +146,39 @@ final class ArmorEnchantScrollResolution {
                 }
             } else if (itemId == 3000380) {
                 if (targetItem != null) {
-                    if (enchant_level >= Config.accessoryLevel) {
+                    if (enchant_level >= options.setting("accessoryLevel")) {
                         SC_SystemMessage.send(pc, "더 이상 인챈이 불가능합니다.");
                         return ItemActionResult.STOP;
                     }
-                    int k3 = CommonUtil.random(100);
-
-                    int enchant = enchant_level < 0 ? 0
-                            : enchant_level >= Config.accessory.length ? Config.accessory.length - 1
-                                    : enchant_level;
-
-                            int rnd = GameRandom.nextInt(100) + 1;
-                            if (rnd <= Config.accessory[enchant]) {
-                                ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, () -> {
-                                    resultNotice(pc, "순간 강렬하게 빛을내어 인챈트에 성공 하였습니다.");
-                                    if (pc.isGm()) resultNotice(pc, "\\fY[확률: " + rnd + "] [+" + enchant
-                                            + " 악세 확률범위: 1~" + Config.accessory[enchant] + "] \\f2[성공]");
-                                });
-                            } else {
-                                ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
-                                    ItemActionCompletion.finishCommittedConsumable(pc, item);
-                                    resultNotice(pc, "한 순간 강렬하게 빛났지만 인챈트에 실패 하였습니다.");
-                                    if (pc.isGm()) resultNotice(pc, "\\fY[확률: " + rnd + "] [+" + enchant
-                                            + " 악세 확률범위: 1~" + Config.accessory[enchant] + "] [실패]");
-                                });
-                            }
-                            return ItemActionResult.STOP;
+                    CommonUtil.random(100);
+                    int enchant = options.legacyRateIndex("accessory", enchant_level);
+                    int chance = options.legacyRate("accessory", enchant);
+                    int rnd = GameRandom.nextInt(100) + 1;
+                    if (rnd <= chance) {
+                        ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, () -> {
+                            resultNotice(pc, "순간 강렬하게 빛을내어 인챈트에 성공 하였습니다.");
+                            if (pc.isGm()) resultNotice(pc, "\\fY[확률: " + rnd + "] [+" + enchant
+                                    + " 악세 확률범위: 1~" + chance + "] \\f2[성공]");
+                        });
+                    } else {
+                        ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
+                            ItemActionCompletion.finishCommittedConsumable(pc, item);
+                            resultNotice(pc, "한 순간 강렬하게 빛났지만 인챈트에 실패 하였습니다.");
+                            if (pc.isGm()) resultNotice(pc, "\\fY[확률: " + rnd + "] [+" + enchant
+                                    + " 악세 확률범위: 1~" + chance + "] [실패]");
+                        });
+                    }
+                    return ItemActionResult.STOP;
                 }
             } else if (itemId == 4000518) {
                 if (targetItem != null) {
 
-                    if (enchant_level >= Config.accessorytest1) {
+                    if (enchant_level >= options.setting("accessorytest1")) {
                         SC_SystemMessage.send(pc, "해당 인챈 이하의 고대의 룬 에만 사용 가능합니다.");
                         return ItemActionResult.STOP;
                     }
 
-                    int enchant = enchant_level < 0 ? 0
-                            : enchant_level >= Config.ancient2.length ? Config.ancient2.length - 1
-                                    : enchant_level;
-                    if (GameRandom.isWinning(100, Config.ancient2[enchant])) {
+                    if (GameRandom.isWinning(100, options.legacyRate("ancient2", enchant_level))) {
                         ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client,
                                 () -> resultNotice(pc, "순간 강렬하게 빛을내어 인챈트에 성공 하였습니다."));
                         return ItemActionResult.STOP;
@@ -201,24 +194,22 @@ final class ArmorEnchantScrollResolution {
             } else if (itemId == 3000518) {
                 if (targetItem != null) {
 
-                    if (enchant_level >= Config.accessorytest) {
+                    if (enchant_level >= options.setting("accessorytest")) {
                         SC_SystemMessage.send(pc, "해당 인챈 이하의 할파스의 룬 에만 사용 가능합니다.");
                         return ItemActionResult.STOP;
                     }
 
-                    int enchant = enchant_level < 0 ? 0
-                            : enchant_level >= Config.ancient.length ? Config.ancient.length - 1
-                                    : enchant_level;
-                    if (GameRandom.isWinning(100, Config.ancient[enchant])) {
+                    int enchant = options.legacyRateIndex("ancient", enchant_level);
+                    if (GameRandom.isWinning(100, options.legacyRate("ancient", enchant))) {
                         ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, () -> {
                             resultNotice(pc, "순간 강렬하게 빛을내어 인챈트에 성공 하였습니다.");
-                            if (pc.isGm()) resultNotice(pc, targetItem.getName() + " \\f:확률: " + Config.ancient1[enchant]);
+                            if (pc.isGm()) resultNotice(pc, targetItem.getName() + " \\f:확률: " + options.legacyRate("ancient1", enchant));
                         });
                     } else {
                         ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
                             ItemActionCompletion.finishCommittedConsumable(pc, item);
                             resultNotice(pc, "한 순간 강렬하게 빛났지만 인챈트에 실패 하였습니다.");
-                            if (pc.isGm()) resultNotice(pc, targetItem.getName() + " \\f:확률: " + Config.ancient1[enchant]);
+                            if (pc.isGm()) resultNotice(pc, targetItem.getName() + " \\f:확률: " + options.legacyRate("ancient1", enchant));
                         });
                     }
                     return ItemActionResult.STOP;
@@ -226,18 +217,15 @@ final class ArmorEnchantScrollResolution {
             } else if (itemId == 3000517) {
                 if (targetItem != null) {
 
-                    if (enchant_level >= Config.accessorytest) {
+                    if (enchant_level >= options.setting("accessorytest")) {
                         SC_SystemMessage.send(pc, "해당 인챈 이하의 할파스의 룬 에만 사용 가능합니다.");
                         return ItemActionResult.STOP;
                     }
 
-                    int enchant = enchant_level < 0 ? 0
-                            : enchant_level >= Config.ancient1.length ? Config.ancient1.length - 1
-                                    : enchant_level;
-                    if (GameRandom.isWinning(100, Config.ancient1[enchant])) {
+                    if (GameRandom.isWinning(100, options.legacyRate("ancient1", enchant_level))) {
                         ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, () -> {
                             resultNotice(pc, "순간 강렬하게 빛을내어 인챈트에 성공 하였습니다.");
-                            if (pc.isGm()) resultNotice(pc, targetItem.getName() + " \\f:확률: " + Config.ancient1[enchant]);
+                            if (pc.isGm()) resultNotice(pc, targetItem.getName() + " \\f:확률: " + options.legacyRate("ancient1", enchant_level));
                         });
                         return ItemActionResult.STOP;
                     } else {
@@ -247,7 +235,7 @@ final class ArmorEnchantScrollResolution {
                         // exact objects in one existing CacheD receipt instead.
                         final String destroyedName = targetItem.getName();
                         final boolean gm = pc.isGm();
-                        final int chance = Config.ancient1[enchant];
+                        final int chance = options.legacyRate("ancient1", enchant_level);
                         ItemReceiptOperations.UseDurableConsumeTwoInput(pc, item, targetItem, () -> {
                             // The original scroll may no longer have an inventory row.
                             // Start the item delay only after successful commit.
@@ -271,20 +259,34 @@ final class ArmorEnchantScrollResolution {
                     }
 
                 }
-            } else if (enchant_level < safe_enchant) {
-                ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client,
-                        RandomELevel(targetItem, itemId), null);
-                return ItemActionResult.STOP;
             } else {
+                if ((!pc._EnchantArmorSuccess || enchant_level < safe_enchant)
+                        && !options.hasBonus(kind, armorId, enchant_level)) {
+                    int result = options.roll(kind, itemId, armorId, safe_enchant, enchant_level);
+                    if (result == CEnchantOptionDB.MISSING_LEVEL) {
+                        if (enchant_level >= 0) {
+                            SC_ServerMessage.send(pc, 79);
+                            return ItemActionResult.STOP;
+                        }
+                    } else if (result != CEnchantOptionDB.UNDEFINED) {
+                        applyScriptedResult(pc, item, targetItem, client, result);
+                        return ItemActionResult.STOP;
+                    }
+                }
+                if (enchant_level < safe_enchant) {
+                    ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client,
+                            RandomELevel(targetItem, itemId, options), null);
+                    return ItemActionResult.STOP;
+                }
                 final int roll = GameRandom.nextInt(100) + 1;
                 final int chance = ArmorEnchantChanceCalculation.calculate(
-                        pc, targetItem, armorId, armortype, enchant_level, roll);
+                        options, pc, targetItem, armorId, kind, enchant_level, roll);
 
                 if (pc._EnchantArmorSuccess) {
                     ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client,
-                            RandomELevel(targetItem, itemId), () -> pc._EnchantArmorSuccess = false);
+                            RandomELevel(targetItem, itemId, options), () -> pc._EnchantArmorSuccess = false);
                 } else if (roll < chance) {
-                    final int randomLevel = RandomELevel(targetItem, itemId);
+                    final int randomLevel = RandomELevel(targetItem, itemId, options);
                     final boolean limitedStep = (enchant_level >= 0 && armorId >= 22000 && armorId <= 22003)
                             || (armorId >= 22254 && armorId <= 22256) || armorId == 22252 || armorId == 20190
                             || (enchant_level >= 1 && armorId == 900188) || armorId == 900121
@@ -308,4 +310,31 @@ final class ArmorEnchantScrollResolution {
         // END_ORIGINAL_ARMORENCHANTSCROLLRESOLUTION
         return ItemActionResult.COMPLETE;
     }
+
+    private static void applyScriptedResult(L1PcInstance pc, L1ItemInstance scroll,
+            L1ItemInstance target, CUserSocket client, int result) {
+        switch (result) {
+            case CEnchantOptionDB.KEEP -> {
+                if (scroll.getItemId() == 810013) {
+                    ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target, false, true);
+                } else if (scroll.getItemId() == 810012 && target.getEnchantLevel() == 0) {
+                    ItemReceiptOperations.useEnchantScrollOnly(pc, scroll, null);
+                } else {
+                    ItemReceiptOperations.useEnchantScrollOnly(pc, scroll, () ->
+                            SC_ServerMessage.send(pc, 160, target.getLogName(), "$245", "$248"));
+                }
+            }
+            case CEnchantOptionDB.DESTROY, CEnchantOptionDB.RESET ->
+                    ItemReceiptOperations.useAtomicEnchantFailure(pc, scroll, target,
+                            result == CEnchantOptionDB.RESET, null);
+            default -> {
+                if (scroll.getItemId() == 810013 && result == 1) {
+                    ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target, true, true);
+                } else {
+                    ItemReceiptOperations.UseAtomicEnchantSuccess(pc, scroll, target, client, result, null);
+                }
+            }
+        }
+    }
+
 }

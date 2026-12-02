@@ -1,6 +1,7 @@
 package l1j.server.server.model.Instance;
 
-import java.lang.ref.WeakReference;
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.concurrent.RejectedExecutionException;
@@ -9,46 +10,23 @@ import l1j.server.Config;
 import l1j.server.server.model.inventory.EquipmentTraits;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.world.residence.L1HouseLocation;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.assembly.CItemAssembler;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.templates.CItemBookmark;
-import l1j.server.server.types.Point;
 import l1j.server.server.utils.BytesOutputStream;
 import l1j.server.server.utils.ItemPresentOutStream;
 
-public class L1ItemInstance extends L1Object {
-
-	// Immutable internal defaults. Real map 0 and the null map have the same
-	// numeric ID, but retain their exact identities until materialization.
-	private static final class ImplicitLocation extends L1Location {
-		ImplicitLocation(L1Map map) {
-			super(0, 0, map);
-		}
-
-		@Override public void set(L1Location location) { throw new UnsupportedOperationException(); }
-		@Override public void set(Point point) { throw new UnsupportedOperationException(); }
-		@Override public void set(int x, int y) { throw new UnsupportedOperationException(); }
-		@Override public void setX(int x) { throw new UnsupportedOperationException(); }
-		@Override public void setY(int y) { throw new UnsupportedOperationException(); }
-		@Override public void setMap(L1Map map) { throw new UnsupportedOperationException(); }
-		@Override public void setMap(int mapId) { throw new UnsupportedOperationException(); }
-		@Override public void forward(int heading) { throw new UnsupportedOperationException(); }
-		@Override public void backward(int heading) { throw new UnsupportedOperationException(); }
-	}
-
-	private static final ImplicitLocation DEFAULT_LOCATION = new ImplicitLocation(L1Map.newNull());
-	private static volatile WeakReference<ImplicitLocation> zeroMapLocation;
+public class L1ItemInstance extends CWorldObject {
 
 	// Intrusive list membership; only CItemList may modify these links.
 	transient volatile CItemList inventoryLinkOwner;
@@ -240,9 +218,9 @@ public class L1ItemInstance extends L1Object {
 
 	private int _remainingTime;
 
-	private Timestamp _lastUsed = null;
-
-	private Timestamp _endTime = null;
+	// Object accepts legacy serialized Timestamp fields. Live values are immutable ItemTime.
+	private volatile Object _lastUsed;
+	private volatile Object _endTime;
 
 	/** 패키지상점 **/
 	private boolean _isPackage = false;
@@ -259,7 +237,6 @@ public class L1ItemInstance extends L1Object {
 	public L1PcInstance _cha;
 
 	public L1ItemInstance() {
-		super(DEFAULT_LOCATION);
 		_count = 1;
 		_enchantLevel = 0;
 		_specialEnchant = 0;
@@ -275,98 +252,10 @@ public class L1ItemInstance extends L1Object {
 		this(item, 1);
 	}
 
-	@Override
-	public L1Location getLocation() {
-		for (;;) {
-			final L1Location current = storedLocation();
-			if (!(current instanceof ImplicitLocation)) return current;
-			final L1Location location = new L1Location(current);
-			if (replaceStoredLocation(current, location)) return location;
-		}
-	}
-
-	@Override
-	public int getX() { return storedLocation().getX(); }
-
-	@Override
-	public int getY() { return storedLocation().getY(); }
-
-	@Override
-	public L1Map getMap() { return storedLocation().getMap(); }
-
-	@Override
-	public short getMapId() { return (short) getMap().getId(); }
-
-	@Override
-	public void setX(int x) {
-		final L1Location current = storedLocation();
-		if (!(current instanceof ImplicitLocation)) current.setX(x);
-		else if (x != 0) getLocation().setX(x);
-	}
-
-	@Override
-	public void setY(int y) {
-		final L1Location current = storedLocation();
-		if (!(current instanceof ImplicitLocation)) current.setY(y);
-		else if (y != 0) getLocation().setY(y);
-	}
-
-	@Override
-	public void setMap(short mapId) {
-		setMap(L1WorldMap.getInstance().getMap(mapId));
-	}
-
-	@Override
-	public void setMap(L1Map map) {
-		if (map == null) throw new NullPointerException();
-		for (;;) {
-			final L1Location current = storedLocation();
-			if (!(current instanceof ImplicitLocation)) {
-				current.setMap(map);
-				return;
-			}
-			if (current.getMap() == map
-					|| replaceStoredLocation(current, itemLocation(0, 0, map))) return;
-		}
-	}
-
-	@Override
-	public void setLocation(L1Location location) {
-		setLocation(location.getX(), location.getY(), location.getMapId());
-	}
-
-	@Override
-	public void setLocation(int x, int y, int mapId) {
-		setItemLocation(x, y, L1WorldMap.getInstance().getMap((short) mapId));
-	}
-
 	/** Put the item on this exact terrain generation or restore its previous position. */
 	public void setItemLocation(int x, int y, L1Map map) {
 		if (map == null) throw new NullPointerException();
-		for (;;) {
-			final L1Location current = storedLocation();
-			if (!(current instanceof ImplicitLocation)) {
-				current.set(x, y, map);
-				return;
-			}
-			if ((x == 0 && y == 0 && current.getMap() == map)
-					|| replaceStoredLocation(current, itemLocation(x, y, map))) return;
-		}
-	}
-
-	private static L1Location itemLocation(int x, int y, L1Map map) {
-		if (x == 0 && y == 0) {
-			if (map == L1Map.newNull()) return DEFAULT_LOCATION;
-			if (map.getId() == 0) {
-				final WeakReference<ImplicitLocation> reference = zeroMapLocation;
-				final ImplicitLocation existing = reference == null ? null : reference.get();
-				if (existing != null && existing.getMap() == map) return existing;
-				final ImplicitLocation location = new ImplicitLocation(map);
-				zeroMapLocation = new WeakReference<>(location);
-				return location;
-			}
-		}
-		return new L1Location(x, y, map);
+		SetPos(x, y, map);
 	}
 
 	/** 인형 착용 여부 **/
@@ -386,10 +275,6 @@ public class L1ItemInstance extends L1Object {
 	}
 
     // Existing item APIs expose mutable timestamps, including aliases supplied to their setters.
-    boolean hasMutablePersistenceTimes() {
-        return _lastUsed != null || _endTime != null;
-    }
-
     /** A write can make a previously reverted live image dirty again when it commits. */
     public void persistedImageChanged() {
         notePersistenceChange();
@@ -473,8 +358,21 @@ public class L1ItemInstance extends L1Object {
                 && a.getChargeCount()==b.getChargeCount() && a.getRemainingTime()==b.getRemainingTime()
                 && a.get_bless_level()==b.get_bless_level() && a.get_bless_level2()==b.get_bless_level2()
                 && a.get_item_level()==b.get_item_level() && a.isPackage()==b.isPackage()
-                && java.util.Objects.equals(a.getEndTime(),b.getEndTime()) && java.util.Objects.equals(a.getLastUsed(),b.getLastUsed())
+                && java.util.Objects.equals(a.GetEndTimeValue(), b.GetEndTimeValue())
+                && java.util.Objects.equals(a.GetLastUsedValue(), b.GetLastUsedValue())
                 && java.util.Objects.equals(a.getHotel_Town(),b.getHotel_Town());
+    }
+
+    /** Matches the initialized image of an ordinary new stack without an expiry timestamp. */
+    public boolean CanMergeNewStack(L1Item template, int chargeCount, int remainingTime) {
+        return template != null && !isEquipped() && isStackable() && template.isStackable()
+                && getItemId() == template.getItemId() && isIdentified() && get_durability() == 0
+                && getKeyId() == 0 && getEnchantLevel() == 0 && getBless() == template.getBless()
+                && getAttrEnchantLevel() == 0 && getSpecialEnchant() == 0
+                && getChargeCount() == chargeCount && getRemainingTime() == remainingTime
+                && get_bless_level() == 0 && get_bless_level2() == 0
+                && get_item_level() == 0 && !isPackage()
+                && !HasEndTime() && !HasLastUsed() && getHotel_Town() == null;
     }
 
     /** Source-side quantity/equipment admission only. Caller owns the source lock.
@@ -645,39 +543,39 @@ public class L1ItemInstance extends L1Object {
 
     /** Initial charge for a newly created row, not an existing transfer. */
     public int GetInitialChargeCount(int classId) {
-        return classId == 20383 ? 50 : getItem().getMaxChargeCount();
+        return GetInitialChargeCount(getItem(), classId);
     }
 
-    public static Timestamp CopyTimestamp(Timestamp time) {
-        if (time == null) return null;
-        Timestamp copy = new Timestamp(time.getTime());
-        copy.setNanos(time.getNanos());
-        return copy;
+    public static int GetInitialChargeCount(L1Item template) {
+        return GetInitialChargeCount(template, template.getItemId());
+    }
+
+    private static int GetInitialChargeCount(L1Item template, int classId) {
+        return classId == 20383 ? 50 : template.getMaxChargeCount();
     }
 
     /**
      * Copy the shared persistent item attributes, not owner, identity, template,
      * equipment state, key ID or inventory membership.
-     * A detached SQL image clones last-used time; live replay retains the
-     * existing timestamp reference policy. Expiry is optional because PC
-     * replay must cancel the old timer before changing it.
+     * Time values are immutable. Expiry is optional because PC replay must
+     * cancel the old timer before changing it.
      */
     public final void CopyItemAttributesFrom(L1ItemInstance source, int count, int charge,
-            boolean copyPackage, boolean copyExpiry, boolean snapshotLastUsed) {
+            boolean copyPackage, boolean copyExpiry) {
         setCount(count);
         setEnchantLevel(source.getEnchantLevel());
         setIdentified(source.isIdentified());
         set_durability(source.get_durability());
         setChargeCount(charge);
         setRemainingTime(source.getRemainingTime());
-        setLastUsed(snapshotLastUsed ? CopyTimestamp(source.getLastUsed()) : source.getLastUsed());
+        SetLastUsedValue(source.GetLastUsedValue());
         setBless(source.getBless());
         setAttrEnchantLevel(source.getAttrEnchantLevel());
         setSpecialEnchant(source.getSpecialEnchant());
         if (copyPackage) setPackage(source.isPackage());
         set_bless_level(source.get_bless_level());
         set_bless_level2(source.get_bless_level2());
-        if (copyExpiry) setEndTime(source.getEndTime());
+        if (copyExpiry) SetEndTimeValue(source.GetEndTimeValue());
         set_item_level(source.get_item_level());
         setHotel_Town(source.getHotel_Town());
     }
@@ -689,9 +587,9 @@ public class L1ItemInstance extends L1Object {
         L1ItemInstance result = new L1ItemInstance();
         result.setId(id);
         result.setItem(getItem());
-        result.CopyItemAttributesFrom(this, count, charge, true, false, true);
+        result.CopyItemAttributesFrom(this, count, charge, true, false);
         result.setKeyId(getKeyId());
-        result.setEndTime(CopyTimestamp(getEndTime()));
+        result.SetEndTimeValue(GetEndTimeValue());
         return result;
     }
 
@@ -714,12 +612,22 @@ public class L1ItemInstance extends L1Object {
 	}
 
 	public void setLastUsed(Timestamp t) {
-		_lastUsed = t;
-		notePersistenceChange();
+		SetLastUsedValue(ItemTime.fromTimestamp(t));
 	}
 
 	public Timestamp getLastUsed() {
-		return _lastUsed;
+		return ItemTime.toTimestamp(GetLastUsedValue());
+	}
+
+	public final boolean HasLastUsed() { return _lastUsed != null; }
+
+	public final ItemTime GetLastUsedValue() { return (ItemTime) _lastUsed; }
+
+	public final void SetLastUsedMillis(long millis) { SetLastUsedValue(ItemTime.ofMillis(millis)); }
+
+	public final void SetLastUsedValue(ItemTime time) {
+		if (_lastUsed != time) _lastUsed = time;
+		notePersistenceChange();
 	}
 
 	public int getBless() {
@@ -739,159 +647,78 @@ public class L1ItemInstance extends L1Object {
 		_lastWeight = weight;
 	}
 
-	/** New-item initialization only: transfers must preserve existing lifetime and fuel. */
-	public static void InitializeNewItemLifetimeAndFuel(L1ItemInstance item, boolean ordinary) {
-		final int itemId = item.getItemId();
-		switch (itemId) {
-		// 호랑이/진돗개
-		case 3000048: // 꼬마 요정의 마음
-			SetDeleteTime(item, 1439); // 24시간 -1분
-			break;
-		case L1ItemId.KILLTON_CONTRACT:
-		case L1ItemId.MERIN_CONTRACT:
-			SetDeleteTime(item, 60);
-			break;
-		default:
-			if (ordinary) SetOrdinaryItemDeleteTime(item, itemId);
-			break;
-		}
+    private static final long NO_INITIAL_EXPIRY = Long.MIN_VALUE;
 
-		if (item.getItem().getType2() == 0 && item.getItem().getType() == 2) { // light
-			item.setRemainingTime(item.getItem().getLightFuel());
-		} else {
-			item.setRemainingTime(item.getItem().getMaxUseTime());
-		}
-	}
+    /** A zero or negative configured duration still creates an expiry timestamp. */
+    public static boolean HasOrdinaryNewItemExpiry(int itemId) {
+        return GetInitialLifetimeMillis(itemId, true) != NO_INITIAL_EXPIRY;
+    }
 
-	private static void SetOrdinaryItemDeleteTime(L1ItemInstance item, int itemId) {
-		switch (itemId) {
-		case 80500:
-			SetDeleteTime(item, 120);
-			break;
-		case 555000:
-		case 555001: // 마법인형: 레데그
-		case 555002: // 마법인형: 엘레그
-		case 555003: // 마법인형: 그레그
-			SetDeleteTime(item, Config.영웅유물); // 5시간
-			break;
-		// case L1ItemId.MERIN_CONTRACT:
-		// SetDeleteTime(item, 60);
-		// break;
-		case 100036:
-		case 500210: // 테베,쿠쿨 제단 열쇠
-		case L1ItemId.DRAGON_KEY: // 드래곤키
-		case 490012:
-		case 490013:
-		case 490014:
-		case 40312:
-			SetDeleteTime(item, 180); // 3시간
-			break;
-		case 30022: // 마법인형: 블레그
-		case 30023: // 마법인형: 레데그
-		case 30024: // 마법인형: 엘레그
-		case 30025: // 마법인형: 그레그
-			SetDeleteTime(item, 300); // 5시간
-			break;
-		case 22328: // 베테르랑 방어구
-		case 22329:
-		case 22330:
-		case 22331:
-		case 22332:
-		case 22333:
-		case 22334:
-		case 22335:
-		case 1126: // 베테르랑 무기
-		case 1127:
-		case 1128:
-		case 1129:
-		case 1130:
-		case 1131:
-		case 1132:
-		case 1133:
-			SetDeleteTime(item, 4320); // 3일
-			break;
-		case 20282: // 수련자의 방어구
-		case 7: // 수련자의 무기
-		case 105:
-		case 120:
-		case 156:
-		case 174:
-		case 224:
-		case 203012:
-			SetDeleteTime(item, 4320); // 3일
-			break;
-		case 3000213:// 자동사냥 3일
-			SetDeleteTime(item, 4320);// 자동사냥 3일
-			break;
-		case 45453: // 마법인형: 그레그
-			SetDeleteTime(item, 360); // 5시간
-			break;
-		case 45451: // 마법인형: 그레그
-			SetDeleteTime(item, 1440); // 5시간
-			break;
-		case 45452: // 마법인형: 그레그
-			SetDeleteTime(item, 4320); // 5시간
-			break;
-		case 41922:
-		case 41923:
-		case 41924:
-		case 41925:
-		case 3000209: // 자동사냥 1일
-		case 775:
-		case 774:
-		case 773:
-		case 772:
-			SetDeleteTime(item, 1440); // 1일
-			break;
-		case 3000214:// 자동사냥 7일
-			SetDeleteTime(item, 8640); // 7일
-			break;
-		case 210095:
-		case 2100950:
-		case 2100951:
-		case 2100952:
-		case 2100953:// 쫄사냥
-			SetDeleteTime(item, 180); // 3일
-			break;
-		/** 신규 초보자 무기 **/
-		case 7000137:
-		case 7000138:
-		case 7000139:
-		case 7000140:
-		case 7000141:
-		case 7000142:
-		case 7000143:
-		case 7000144:
-		case 505001:
-		case 505002:
-		case 505003:
-		case 505004:
-		case 505005:
-		case 505006:
-		case 505007:
-		case 505008:
-			SetDeleteTime1(item, 1440); // 3일
-			break;
-		default:
-			break;
-		}
-	}
+    public static int GetInitialRemainingTime(L1Item template) {
+        return template.getType2() == 0 && template.getType() == 2
+                ? template.getLightFuel() : template.getMaxUseTime();
+    }
 
-	private static void SetDeleteTime(L1ItemInstance item, int minute) {
-		item.setEndTime(new Timestamp(Math.addExact(System.currentTimeMillis(), 60000L * minute)));
-	}
+    /** New-item initialization only: transfers must preserve existing lifetime and fuel. */
+    public static void InitializeNewItemLifetimeAndFuel(L1ItemInstance item, boolean ordinary) {
+        final long lifetime = GetInitialLifetimeMillis(item.getItemId(), ordinary);
+        if (lifetime != NO_INITIAL_EXPIRY) {
+            item.SetEndTimeMillis(Math.addExact(System.currentTimeMillis(), lifetime));
+        }
+        item.setRemainingTime(GetInitialRemainingTime(item.getItem()));
+    }
 
-	private static void SetDeleteTime1(L1ItemInstance item, int minute) {
-		item.setEndTime(new Timestamp(Math.addExact(System.currentTimeMillis(), 20000L * minute)));
-	}
+    private static long GetInitialLifetimeMillis(int itemId, boolean ordinary) {
+        return switch (itemId) {
+            case 3000048 -> 60_000L * 1439; // 꼬마 요정의 마음
+            case L1ItemId.KILLTON_CONTRACT, L1ItemId.MERIN_CONTRACT -> 60_000L * 60;
+            default -> ordinary ? GetOrdinaryItemLifetimeMillis(itemId) : NO_INITIAL_EXPIRY;
+        };
+    }
+
+    private static long GetOrdinaryItemLifetimeMillis(int itemId) {
+        return switch (itemId) {
+            case 80500 -> 60_000L * 120;
+            case 555000, 555001, 555002, 555003 -> 60_000L * Config.영웅유물;
+            case 100036, 500210, L1ItemId.DRAGON_KEY, 490012, 490013, 490014, 40312 -> 60_000L * 180;
+            case 30022, 30023, 30024, 30025 -> 60_000L * 300;
+            case 22328, 22329, 22330, 22331, 22332, 22333, 22334, 22335,
+                    1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133,
+                    20282, 7, 105, 120, 156, 174, 224, 203012, 3000213, 45452 -> 60_000L * 4320;
+            case 45453 -> 60_000L * 360;
+            case 45451, 41922, 41923, 41924, 41925, 3000209, 775, 774, 773, 772 -> 60_000L * 1440;
+            case 3000214 -> 60_000L * 8640;
+            case 210095, 2100950, 2100951, 2100952, 2100953 -> 60_000L * 180;
+            // 신규 초보자 무기
+            case 7000137, 7000138, 7000139, 7000140, 7000141, 7000142, 7000143, 7000144,
+                    505001, 505002, 505003, 505004, 505005, 505006, 505007, 505008 -> 20_000L * 1440;
+            default -> NO_INITIAL_EXPIRY;
+        };
+    }
 
 	public Timestamp getEndTime() {
-		return _endTime;
+		return ItemTime.toTimestamp(GetEndTimeValue());
 	}
 
 	public void setEndTime(Timestamp t) {
-		_endTime = t;
+		SetEndTimeValue(ItemTime.fromTimestamp(t));
+	}
+
+	public final boolean HasEndTime() { return _endTime != null; }
+
+	public final ItemTime GetEndTimeValue() { return (ItemTime) _endTime; }
+
+	public final void SetEndTimeMillis(long millis) { SetEndTimeValue(ItemTime.ofMillis(millis)); }
+
+	public final void SetEndTimeValue(ItemTime time) {
+		if (_endTime != time) _endTime = time;
 		notePersistenceChange();
+	}
+
+	private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+		in.defaultReadObject();
+		if (_lastUsed instanceof Timestamp time) _lastUsed = ItemTime.fromTimestamp(time);
+		if (_endTime instanceof Timestamp time) _endTime = ItemTime.fromTimestamp(time);
 	}
 
 	/** 패키지상점 **/
@@ -968,13 +795,13 @@ public class L1ItemInstance extends L1Object {
 		public int durability;
 		public int chargeCount;
 		public int remainingTime;
-		public Timestamp lastUsed = null;
+		public ItemTime lastUsed;
 		public int bless;
 		public int attrenchantLevel;
 		public int specialEnchant;
 		public int bless_level;
 		public int bless_level2;
-		public Timestamp endTime = null;
+		public ItemTime endTime;
 		/** 특수 인챈트 시스템 **/
 		public int item_level;
 		/** 여관 열쇠 리뉴얼 **/
@@ -990,11 +817,11 @@ public class L1ItemInstance extends L1Object {
 			durability = get_durability();
 			chargeCount = getChargeCount();
 			remainingTime = getRemainingTime();
-			lastUsed = CopyTimestamp(getLastUsed());
+			lastUsed = GetLastUsedValue();
 			bless = getBless();
 			attrenchantLevel = getAttrEnchantLevel();
 			specialEnchant = getSpecialEnchant();
-			endTime = CopyTimestamp(getEndTime());
+			endTime = GetEndTimeValue();
 			bless_level = get_bless_level();
 			bless_level2 = get_bless_level2();
 			_isPackage = isPackage();
@@ -1040,7 +867,7 @@ public class L1ItemInstance extends L1Object {
 		}
 
 		public void updateLastUsed() {
-			lastUsed = CopyTimestamp(getLastUsed());
+			lastUsed = GetLastUsedValue();
 		}
 
 		public void updateBless() {
@@ -1052,7 +879,7 @@ public class L1ItemInstance extends L1Object {
 		}
 
 		public void updateEndTime() {
-			endTime = CopyTimestamp(getEndTime());
+			endTime = GetEndTimeValue();
 		}
 
 		public void update_bless_level() {
@@ -1105,7 +932,7 @@ public class L1ItemInstance extends L1Object {
 			if (getEnchantLevel() != snapshot.enchantLevel) column |= CUserInventory.COL_ENCHANTLVL;
 			if (get_durability() != snapshot.durability) column |= CUserInventory.COL_DURABILITY;
 			if (getChargeCount() != snapshot.chargeCount) column |= CUserInventory.COL_CHARGE_COUNT;
-			if (!java.util.Objects.equals(getLastUsed(), snapshot.lastUsed))
+			if (!java.util.Objects.equals(GetLastUsedValue(), snapshot.lastUsed))
 				column |= CUserInventory.COL_DELAY_EFFECT;
 			if (isIdentified() != snapshot.isIdentified) column |= CUserInventory.COL_IS_ID;
 			if (getRemainingTime() != snapshot.remainingTime) column |= CUserInventory.COL_REMAINING_TIME;
@@ -1114,7 +941,7 @@ public class L1ItemInstance extends L1Object {
 			if (getSpecialEnchant() != snapshot.specialEnchant) column |= CUserInventory.COL_SPECIAL_ENCHANT;
 			if (get_bless_level() != snapshot.bless_level) column |= CUserInventory.COL_BLESS_LEVEL;
 			if (get_bless_level2() != snapshot.bless_level2) column |= CUserInventory.COL_BLESS_LEVEL2;
-			if (!java.util.Objects.equals(getEndTime(), snapshot.endTime))
+			if (!java.util.Objects.equals(GetEndTimeValue(), snapshot.endTime))
 				column |= CUserInventory.COL_END_TIME;
 			if (isPackage() != snapshot._isPackage) column |= CUserInventory.COL_PACKAGE;
 			if (get_item_level() != snapshot.item_level) column |= CUserInventory.COL_ITEM_LEVEL;
@@ -1125,7 +952,7 @@ public class L1ItemInstance extends L1Object {
 	}
 
     public String getNumberedViewName(int count) {
-        return CItemAssembler.AssembleViewName(this, count);
+        return CItemAssemblerSendToCLNT.AssembleViewName(this, count);
     }
 
 	public String getViewName() {
@@ -1137,20 +964,20 @@ public class L1ItemInstance extends L1Object {
 	}
 
     public String getNumberedName(int count) {
-        return CItemAssembler.AssembleNumberedName(this, count);
+        return CItemAssemblerSendToCLNT.AssembleNumberedName(this, count);
     }
 
 	public static int presentationCode = 0;
 
 	public byte[] getStatusBytes2() {
-		return CItemAssembler.AssembleBriefImpl(this);
+		return CItemAssemblerSendToCLNT.AssembleBriefItemInfo(this);
 	}
 	
 	
 
 	@SuppressWarnings("deprecation")
 	public byte[] getStatusBytes() {
-		return CItemAssembler.AssembleImpl(this);
+		return CItemAssemblerSendToCLNT.AssembleItemInfo(this);
 	}
 
 
@@ -1293,7 +1120,7 @@ public class L1ItemInstance extends L1Object {
 	}
 
 	public byte[] getStatusBytes(L1PcInstance pc) {
-		return CItemAssembler.AssembleItemForPc(this, pc);
+		return CItemAssemblerSendToCLNT.AssembleItemForPc(this, pc);
 	}
 
 	

@@ -1,11 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
@@ -14,6 +11,7 @@ import l1j.server.server.model.world.residence.L1HouseLocation;
 import l1j.server.server.model.L1TownLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -27,7 +25,6 @@ final class ClanInnReturnScrollUse {
     private ClanInnReturnScrollUse() {}
 
     static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
-        int[] loc = null;
         switch (itemId) {
 		case 40124:
 		case 30086:// 혈맹 귀환 스크롤
@@ -49,12 +46,7 @@ final class ClanInnReturnScrollUse {
 				SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
-
-			if (pc.hasSkillEffect(L1SkillId.이터디스)) {
+			if (CCreatureSkillMod.HasEternityOrShadowBinding(pc)) {
 				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 				return;
 			}
@@ -67,17 +59,19 @@ final class ClanInnReturnScrollUse {
 				}
 			}
 			final boolean clanOwnedReturn = castle_id != 0 || house_id != 0;
+			final CSetting settings = CSetting.getInstance();
+			final long point;
 			if (castle_id != 0) { // 성주 크란원
-				loc = L1CastleLocation.getCastleLoc(castle_id);
+				point = L1CastleLocation.getCastleRestartPoint(castle_id);
 			} else if (house_id != 0) { // 아지트 소유 크란원
-				loc = L1HouseLocation.getHouseLoc(house_id);
+				point = L1HouseLocation.getHouseRestartPoint(house_id);
 			} else if (pc.getHomeTownId() > 0) {
-				loc = L1TownLocation.getGetBackLoc(pc.getHomeTownId());
+				point = L1TownLocation.getTownRestartPoint(pc.getHomeTownId());
 			} else {
-				loc = Getback.GetBack_Location(pc, true);
+				point = settings.GetEscapePoint(pc);
 			}
-			if (loc == null || loc.length < 3) return;
-			final int returnX = loc[0], returnY = loc[1], returnMap = loc[2];
+			final int returnX = settings.GetRestartX(point), returnY = settings.GetRestartY(point);
+			final int returnMap = settings.GetRestartMap(point);
 			TeleportItemPayment.use(pc, l1iteminstance, returnX, returnY, returnMap, pc.getAutoHunt(), () -> {
 				if (!clanOwnedReturn) {
 					SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
@@ -87,20 +81,21 @@ final class ClanInnReturnScrollUse {
 			break;
 
 		case InnHelper.INN_KEYID:
-			if (pc.isParalyzed() || pc.isSleeped() || pc.isDead()) {
+			if (!InnRoom.isUsableKey(l1iteminstance)) {
+				InnRoom.rejectKeyUse(pc);
 				return;
 			}
-			if ((pc.hasSkillEffect(L1SkillId.SHOCK_STUN)) || pc.hasSkillEffect(L1SkillId.EMPIRE)
-					|| (pc.hasSkillEffect(L1SkillId.ICE_LANCE)) || (pc.hasSkillEffect(L1SkillId.BONE_BREAK))
-					|| (pc.hasSkillEffect(L1SkillId.EARTH_BIND) || pc.hasSkillEffect(L1SkillId.DESPERADO))
-					|| (pc.hasSkillEffect(L1SkillId.FOG_OF_SLEEPING))) {
+			if (CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead()) {
+				return;
+			}
+			if (CCreatureSkillMod.HasInnTeleportRestriction(pc)) {
 				return;
 			}
 			if (pc.getMapId() == 13005) {
 				pc.setCurrentHp(pc.getMaxHp() / 5);
 				pc.setCurrentMp(pc.getMaxMp() / 5);
 				pc.TeleportToLocation(33431, 32798, 4, 5, 169, true, pc.getAutoHunt());
-
+				if (pc.get_teleport()) break;
 			}	
 			InnRoom.input(l1iteminstance, pc);
 			break;

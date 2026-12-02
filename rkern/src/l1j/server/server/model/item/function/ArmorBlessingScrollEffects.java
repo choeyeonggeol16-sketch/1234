@@ -7,7 +7,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import java.util.logging.Logger;
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -60,7 +60,8 @@ final class ArmorBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ArmorBlessingScrollEffects() {}
 
-    static void 방어구축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 방어구축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
         pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -77,7 +78,7 @@ final class ArmorBlessingScrollEffects {
     }
     final int roll = GameRandom.nextInt(100);
     final int nextLevel;
-    if (roll < Config.방어구축복6단) nextLevel = 6; else if (roll < Config.방어구축복5단) nextLevel = 5; else nextLevel = 4;
+    if (roll < options.setting("방어구축복6단")) nextLevel = 6; else if (roll < options.setting("방어구축복5단")) nextLevel = 5; else nextLevel = 4;
     final String targetName = target.getLogName();
     try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
             User.CheckAndSetPendingUseETCItem(pc,
@@ -110,7 +111,8 @@ final class ArmorBlessingScrollEffects {
     }
 }
 
-    static void 방어구축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 방어구축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
         pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -127,7 +129,7 @@ final class ArmorBlessingScrollEffects {
     }
     final int roll = GameRandom.nextInt(100);
     final int nextLevel;
-    if (roll < Config.방어구축복1단) nextLevel = 1; else if (roll < Config.방어구축복2단) nextLevel = 2; else if (roll < Config.방어구축복3단) nextLevel = 3; else nextLevel = 0;
+    if (roll < options.setting("방어구축복1단")) nextLevel = 1; else if (roll < options.setting("방어구축복2단")) nextLevel = 2; else if (roll < options.setting("방어구축복3단")) nextLevel = 3; else nextLevel = 0;
     final String targetName = target.getLogName();
     try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
             User.CheckAndSetPendingUseETCItem(pc,

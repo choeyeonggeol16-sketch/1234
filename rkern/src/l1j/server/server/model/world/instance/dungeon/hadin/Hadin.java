@@ -14,7 +14,7 @@ import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1Map;
@@ -665,7 +665,7 @@ public final class Hadin implements Runnable {
             HT = null;
         }
         if (!returnRequested) RETURN_TEL();
-        for (L1Object object : CWorld.getInstance().snapshotZoneOccupants(zone.map())) {
+        for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(zone.map())) {
             if (object == null || object.getMap() != zone.map()) continue;
             try {
                 if (object instanceof L1ItemInstance item) {

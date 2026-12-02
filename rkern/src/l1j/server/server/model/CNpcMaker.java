@@ -396,7 +396,7 @@ public class CNpcMaker {
         boolean storedInWorld = false;
 
         try {
-            final L1Object obj = CWorld.getInstance().findObject(objectId);
+            final CWorldObject obj = CWorld.getInstance().findObject(objectId);
             if (obj != null && obj.instanceOf(L1Type.L1TYPE_MONSTER)) {
                 final L1MonsterInstance old = (L1MonsterInstance) obj;
                 if (!old.isDead()) {

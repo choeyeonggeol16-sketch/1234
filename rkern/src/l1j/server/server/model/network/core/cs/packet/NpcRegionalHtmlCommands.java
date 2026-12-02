@@ -4,7 +4,7 @@ import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -16,7 +16,7 @@ import l1j.server.server.shared.GameRandom;
 final class NpcRegionalHtmlCommands {
     private NpcRegionalHtmlCommands() {}
 
-    static void handle(CUserSocket client, L1PcInstance pc, L1Object obj, int objid,
+    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;

@@ -555,7 +555,7 @@ final class NpcTravelCommands {
     static void esmeralda(L1PcInstance pc, String command) {
         if (!"journey".equalsIgnoreCase(command)) return;
         int index = GameRandom.nextInt(GHOST_LOC[0].length);
-        pc.beginGhost(GHOST_LOC[0][index], GHOST_LOC[1][index], (short) GHOST_LOC[2][index], 8);
+        pc.ObserverStart(GHOST_LOC[0][index], GHOST_LOC[1][index], (short) GHOST_LOC[2][index], 8);
     }
 
     private static final int[] TOWER_X = {32800,32800,32800,32800,32796,32720,32720,32724,32722,32731};

@@ -1,6 +1,5 @@
 package l1j.server.server.model.item.function;
 
-import java.sql.Timestamp;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -10,7 +9,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.L1EtcItem;
 
-import static l1j.server.server.model.item.function.SpecialConsumableRouter.nowTimestamp;
 
 /** Domain-specific item handler; original transaction ordering preserved. */
 final class ResolventSettlement {
@@ -36,8 +34,8 @@ final class ResolventSettlement {
             // never update a removed one-count solvent.
             if (solvent.getCount() > 1 && solvent.getItem() instanceof L1EtcItem
                     && ((L1EtcItem) solvent.getItem()).get_delayEffect() > 0) {
-                final Timestamp used = nowTimestamp();
-                tx.change(solvent, image -> image.setLastUsed(used));
+                final long used = System.currentTimeMillis();
+                tx.change(solvent, image -> image.SetLastUsedMillis(used));
             }
             // The original bonus branch stored extra crystals first, then
             // the main reward. Both deposits share the same durable receipt.

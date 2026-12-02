@@ -9,9 +9,10 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -21,7 +22,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.GameUtils;
 import l1j.server.server.utils.eKind;
 
 /** Item-specific effect extracted without changing its original execution body. */
@@ -34,7 +34,7 @@ final class DemolitionItemEffect {
                 || pc.isDead() || pc.get_teleport()) return false;
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-        L1Object target = CWorld.getInstance().findObject(targetId);
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
         int rnd = GameRandom.nextInt(100) + 1;
         if ((pc.getType() == 7 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
@@ -61,7 +61,7 @@ final class DemolitionItemEffect {
                         SC_SystemMessage.send(pc, "세이프티존에서는 사용할 수 없습니다.");
                         return false;
                     }
-                    if (GameUtils.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return false;
                     }
                     if (pc.isInvisble()) {

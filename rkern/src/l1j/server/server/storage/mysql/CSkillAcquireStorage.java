@@ -11,7 +11,7 @@ import java.util.List;
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
 import l1j.server.server.templates.L1Skills;
 
-/** SQL for permanent skills. Mutations are staged in the caller's CacheD receipt. */
+/** Permanent skill SQL for CacheD receipts and ordered character login. */
 public final class CSkillAcquireStorage {
     private static final int[] EMPTY = {};
     private static final String INSERT = "INSERT INTO character_skills "
@@ -108,18 +108,19 @@ public final class CSkillAcquireStorage {
         statement.setString(3, passive.getPassiveName());
     }
 
-    public static void insertPermanentEffects(Connection con, int charId, int[] effects) throws SQLException {
-        if (effects.length == 0) return;
+    public static void restoreConvertedSkill(Connection con, int charId, int legacyId, int classType,
+            L1Skills skill) throws SQLException {
         try (PreparedStatement insert = con.prepareStatement(
-                "INSERT INTO character_buff (char_obj_id,skill_id,remaining_time,poly_id) VALUES (?,?,0,0) "
-                + "ON DUPLICATE KEY UPDATE remaining_time=0,poly_id=0")) {
-            for (int effect : effects) {
-                insert.setInt(1, charId);
-                insert.setInt(2, effect);
-                insert.addBatch();
-            }
-            for (int count : insert.executeBatch())
-                if (count == Statement.EXECUTE_FAILED) throw new SQLException("Permanent effect insert failed: " + charId);
+                "INSERT INTO character_skills (char_obj_id,skill_id,skill_name,is_active,activetimeleft) "
+                + "SELECT b.char_obj_id,?,?,0,0 FROM character_buff b JOIN characters c ON c.objid=b.char_obj_id "
+                + "WHERE b.char_obj_id=? AND b.skill_id=? AND b.remaining_time=0 AND b.poly_id=0 AND c.Type=? "
+                + "ON DUPLICATE KEY UPDATE skill_id=character_skills.skill_id")) {
+            insert.setInt(1, skill.getSkillId());
+            insert.setString(2, skill.getName());
+            insert.setInt(3, charId);
+            insert.setInt(4, legacyId);
+            insert.setInt(5, classType);
+            insert.executeUpdate();
         }
     }
 

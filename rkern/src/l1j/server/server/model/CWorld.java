@@ -86,7 +86,7 @@ public final class CWorld {
     }
 
     private final L1ObjectFactory objectFactory = new L1ObjectFactory();
-    private final Collection<L1Object> allObjects = Collections.unmodifiableCollection(objectFactory.values());
+    private final Collection<CWorldObject> allObjects = Collections.unmodifiableCollection(objectFactory.values());
     private final LocalWorldMap clusterGrid = new LocalWorldMap();
     private final WorldCollisionHash collision = WorldCollisionHash.getInstance();
 
@@ -100,27 +100,27 @@ public final class CWorld {
     private static final int EXEC_ITEM_TIMER = 7;
 
     /** World jobs are admitted without routing through the CIO command FIFO. */
-    public boolean AsyncStoreObject(L1Object object) {
+    public boolean AsyncStoreObject(CWorldObject object) {
         return publishWorld(EXEC_STORE, object, 0, 0, null);
     }
 
-    public boolean AsyncRemoveObject(L1Object object) {
+    public boolean AsyncRemoveObject(CWorldObject object) {
         return publishWorld(EXEC_REMOVE, object, 0, 0, null);
     }
 
-    public boolean AsyncStoreAndEnterWorld(L1Object object) {
+    public boolean AsyncStoreAndEnterWorld(CWorldObject object) {
         return publishWorld(EXEC_STORE_ENTER, object, 0, 0, null);
     }
 
-    public boolean AsyncEnterWorld(L1Object object) {
+    public boolean AsyncEnterWorld(CWorldObject object) {
         return publishWorld(EXEC_ENTER, object, 0, 0, null);
     }
 
-    public boolean AsyncLeaveWorld(L1Object object) {
+    public boolean AsyncLeaveWorld(CWorldObject object) {
         return publishWorld(EXEC_LEAVE, object, 0, 0, null);
     }
 
-    public boolean AsyncMove(L1Object object, int x, int y, int mapId) {
+    public boolean AsyncMove(CWorldObject object, int x, int y, int mapId) {
         return object != null && publishWorld(EXEC_MOVE, object, x, y, L1WorldMap.getInstance().findMap(mapId));
     }
 
@@ -133,11 +133,11 @@ public final class CWorld {
         return execution.backlog();
     }
 
-    private boolean publishWorld(int operation, L1Object object, int x, int y, L1Map destination) {
+    private boolean publishWorld(int operation, CWorldObject object, int x, int y, L1Map destination) {
         return object != null && execution.submit(operation, object, x, y, destination, objectFactory.worldIdentityOf(object));
     }
 
-    void executeWorld(int operation, L1Object object, int x, int y, L1Map destination, long identity) {
+    void executeWorld(int operation, CWorldObject object, int x, int y, L1Map destination, long identity) {
         // A queued STORE followed by ENTER may have been admitted before the first
         // registration existed. Bind that dependency now, then validate under the
         // factory stripe at the actual mutation (same Java object can be reinstalled).
@@ -189,19 +189,19 @@ public final class CWorld {
         return objectFactory.smartIdOf(objectId);
     }
 
-    public long smartIdOf(L1Object object) {
+    public long smartIdOf(CWorldObject object) {
         return objectFactory.smartIdOf(object);
     }
 
-    public L1Object findObjectBySmartId(long smartId) {
+    public CWorldObject findObjectBySmartId(long smartId) {
         return objectFactory.findBySmartId(smartId);
     }
 
-    public L1Object findObject(int objectId) {
+    public CWorldObject findObject(int objectId) {
         return objectFactory.find(objectId);
     }
 
-    public Collection<L1Object> values() {
+    public Collection<CWorldObject> values() {
         return objectFactory.values();
     }
 
@@ -221,21 +221,21 @@ public final class CWorld {
     // World object identity and its secondary registries must change in one
     // serial operation. Reuse the factory's existing ID writer monitor instead
     // of creating a global lock, worker, task object, or new queue.
-    public void storeObject(L1Object object) {
+    public void storeObject(CWorldObject object) {
         installObject(object, 0L);
     }
 
     /** Synchronous registration and entry; callers can use the actor immediately. */
-    public void storeAndEnterWorld(L1Object object) {
+    public void storeAndEnterWorld(CWorldObject object) {
         installAndEnterWorld(object, 0L);
     }
 
     /** Remove the identity and its visibility as one generation transition. */
-    public void leaveAndRemoveObject(L1Object object) {
+    public void leaveAndRemoveObject(CWorldObject object) {
         leaveAndRemoveObject(object, 0L);
     }
 
-    private void leaveAndRemoveObject(L1Object object, long expected) {
+    private void leaveAndRemoveObject(CWorldObject object, long expected) {
         if (object == null) {
             throw new NullPointerException("object");
         }
@@ -272,23 +272,23 @@ public final class CWorld {
     // The previous actor must be captured under the same ID writer lock
     // used for replacement; a read outside the lock can miss an intervening
     // registration and strand its visible entry on another map.
-    private void installAndEnterWorld(L1Object object, long expected) {
+    private void installAndEnterWorld(CWorldObject object, long expected) {
         final long installed = installObject(object, expected);
         if (installed != 0) addVisibleObject0(object, true, installed);
     }
 
-    private long installObject(L1Object object, long expected) {
+    private long installObject(CWorldObject object, long expected) {
         if (object == null) {
             throw new NullPointerException();
         }
 
-        final L1Object previous;
+        final CWorldObject previous;
         final long installed;
         synchronized (objectFactory.slotLock(object.getId())) {
             if (expected != 0 && objectFactory.findByWorldIdentity(expected) != object) return 0L;
             final int id = object.getId();
-            final L1Object registered = objectFactory.find(id);
-            final L1Object local = mapObjects.mapOnlyOwner(id);
+            final CWorldObject registered = objectFactory.find(id);
+            final CWorldObject local = mapObjects.mapOnlyOwner(id);
             if (local != null) mapObjects.forgetMapOnly(local);
             previous = registered != null ? registered : local;
             if (registered != null && registered != object) removeSecondary(registered);
@@ -312,7 +312,7 @@ public final class CWorld {
     // replacement's delayed visibility cleanup runs. In that case it is live
     // again and its occupancy/view must not be removed. Recheck the canonical
     // ID under the same per-object -> ID stripe order used by relocation.
-    private void retireReplacedVisible(L1Object previous) {
+    private void retireReplacedVisible(CWorldObject previous) {
         long oldPos = -1L;
         synchronized (previous) {
             synchronized (objectFactory.slotLock(previous.getId())) {
@@ -328,11 +328,11 @@ public final class CWorld {
         }
     }
 
-    public void removeObject(L1Object object) {
+    public void removeObject(CWorldObject object) {
         leaveAndRemoveObject(object);
     }
 
-    private void installSecondary(L1Object object) {
+    private void installSecondary(CWorldObject object) {
         if (object instanceof L1PcInstance) {
             final L1PcInstance pc = (L1PcInstance) object;
             users.register(pc);
@@ -341,7 +341,7 @@ public final class CWorld {
         }
     }
 
-    private void removeSecondary(L1Object object) {
+    private void removeSecondary(CWorldObject object) {
         if (object instanceof L1PcInstance) {
             final L1PcInstance pc = (L1PcInstance) object;
             users.remove(pc);
@@ -360,6 +360,11 @@ public final class CWorld {
 
         public DropOrigin(L1Location position) {
             super(position);
+            generation = CInstantZoneManager.destination(getMapId());
+        }
+
+        public DropOrigin(CWorldObject object) {
+            super(object.getX(), object.getY(), object.getMap());
             generation = CInstantZoneManager.destination(getMapId());
         }
 
@@ -397,11 +402,11 @@ public final class CWorld {
         return groundItems.getGroundInventory(x, y, mapId);
     }
 
-    public void addVisibleObject(L1Object object) {
+    public void addVisibleObject(CWorldObject object) {
         addVisibleObject0(object, false, 0L);
     }
 
-    private void addVisibleObject0(L1Object object, boolean registeredOnly, long expected) {
+    private void addVisibleObject0(CWorldObject object, boolean registeredOnly, long expected) {
         if (object == null)
             return;
 
@@ -415,13 +420,13 @@ public final class CWorld {
                 final int id = object.getId();
                 synchronized (objectFactory.slotLock(id)) {
                     if (expected != 0 && objectFactory.findByWorldIdentity(expected) != object) return;
-                    final L1Object owner = objectFactory.find(id);
+                    final CWorldObject owner = objectFactory.find(id);
                     // Traps and certain item publications legitimately have no factory entry.
                     // A registered actor's late enter must never displace its replacement.
                     final boolean canonical = owner == object;
                     if (!canonical && (registeredOnly || object instanceof L1PcInstance || object instanceof L1NpcInstance || object instanceof L1DollInstance))
                         return;
-                    final L1Object local = canonical ? null : mapObjects.mapOnlyOwner(id);
+                    final CWorldObject local = canonical ? null : mapObjects.mapOnlyOwner(id);
                     if ((!canonical && owner != null) || (local != null && local != object)
                             || !mapObjects.enter(object, canonical)) {
                         // The inventory insertion path uses failure to undo the staged item and its timer.
@@ -453,11 +458,11 @@ public final class CWorld {
         clusterGrid.reconcileEnter(object, newPos);
     }
 
-    public void removeVisibleObject(L1Object object) {
+    public void removeVisibleObject(CWorldObject object) {
         removeVisibleObject(object, 0L);
     }
 
-    private void removeVisibleObject(L1Object object, long expected) {
+    private void removeVisibleObject(CWorldObject object, long expected) {
         if (object == null) return;
         final long oldPos;
         synchronized (object) {
@@ -475,7 +480,7 @@ public final class CWorld {
 
     // Called under the object monitor. Keep numeric collision ownership and map membership
     // ordered with ID replacements, while ground tiles require no factory page.
-    private long removeVisibleObjectLocked(L1Object object) {
+    private long removeVisibleObjectLocked(CWorldObject object) {
         if (object instanceof L1GroundInventory) {
             mapObjects.remove(object, object.getClusterMapId());
             return clusterGrid.leaveSilently(object);
@@ -488,7 +493,7 @@ public final class CWorld {
                 int map = LocalWorldMap.positionMap(old);
                 boolean removed = mapObjects.remove(object, map);
                 if (object instanceof L1PcInstance || object instanceof L1NpcInstance) {
-                    final L1Object current = removed ? null : objectFactory.find(object.getId());
+                    final CWorldObject current = removed ? null : objectFactory.find(object.getId());
                     // The collision table stores numeric IDs. Retiring an old actor at
                     // the replacement's exact tile must preserve the new occupancy.
                     if (current == null || LocalWorldMap.publishedPosition(current) != old
@@ -509,14 +514,14 @@ public final class CWorld {
                 if (mapObjects.mapOnlyOwner(trap.getId()) != trap || !trap.isPublishedIn(map)
                         || L1WorldMap.getInstance().findMap(map.getId()) != map
                         || !mapObjects.move(trap, map.getId(), x, y)) return false;
-                trap.getLocation().set(x, y, map);
+                trap.SetPos(x, y, map);
                 clusterGrid.relocateSilently(trap);
                 return true;
             }
         }
     }
 
-    public void moveVisibleObject(L1Object object, int newMap) {
+    public void moveVisibleObject(CWorldObject object, int newMap) {
         if (object == null) return;
         final L1Map destination = L1WorldMap.getInstance().findMap(newMap);
         synchronized (object) {
@@ -524,13 +529,13 @@ public final class CWorld {
         }
     }
 
-    public void relocateVisibleObject(L1Object object, int x, int y, int mapId) {
+    public void relocateVisibleObject(CWorldObject object, int x, int y, int mapId) {
         if (object != null)
             relocateVisibleObject(object, x, y, L1WorldMap.getInstance().findMap(mapId));
     }
 
     /** A delayed caller holding a recycled terrain reference cannot enter the replacement. */
-    public boolean relocateVisibleObject(L1Object object, int x, int y, L1Map destination) {
+    public boolean relocateVisibleObject(CWorldObject object, int x, int y, L1Map destination) {
         return relocateVisibleObject(object, x, y, destination, 0L);
     }
 
@@ -551,14 +556,23 @@ public final class CWorld {
                 final L1Map sourceMap = LocalWorldMap.publishedTerrain(actor);
                 final int oldX = LocalWorldMap.positionX(source), oldY = LocalWorldMap.positionY(source);
                 final boolean sameTile = sourceMap == destination && oldX == x && oldY == y;
-                if (!collision.claimTeleportTile(actor, destination, x, y)) return TeleportResult.OCCUPIED;
+                final boolean useOccupancy = !(sourceMap == destination && actor instanceof L1PcInstance pc
+                        && pc.isPlaySupportHuntingOnMap(destination.getId()));
+                if (useOccupancy && !collision.claimTeleportTile(actor, destination, x, y))
+                    return TeleportResult.OCCUPIED;
                 if (!mapObjects.move(actor, destination.getId(), x, y)) {
-                    if (!sameTile) collision.leaveCreature(actor, destination, x, y);
+                    if (useOccupancy && !sameTile) collision.leaveCreature(actor, destination, x, y);
                     return TeleportResult.REFUSED;
                 }
-                actor.getLocation().set(x, y, destination);
+                actor.SetPos(x, y, destination);
                 clusterGrid.relocateSilently(actor);
-                if (!sameTile) collision.leaveCreature(actor, sourceMap, oldX, oldY);
+                if (!sameTile || !useOccupancy) collision.leaveCreature(actor, sourceMap, oldX, oldY);
+                // Crossing a map boundary always checks the landing. If a
+                // still-installed lease applies there, release the landing claim.
+                if (sourceMap != destination && actor instanceof L1PcInstance pc
+                        && pc.isPlaySupportHuntingOnMap(destination.getId())) {
+                    collision.leaveCreature(pc, destination, x, y);
+                }
             }
         }
         if (actor instanceof L1PcInstance pc) pc.InvalidateWarehouseAccess();
@@ -568,10 +582,32 @@ public final class CWorld {
     public boolean canClaimTeleportTile(L1PcInstance actor, int x, int y, L1Map destination) {
         return canRelocate(actor, x, y, destination, 0L)
                 && mapObjects.canMove(actor, destination.getId())
-                && collision.canEnter((short) destination.getId(), x, y, actor.getId());
+                && ((actor.getMap() == destination && actor.isPlaySupportHuntingOnMap(destination.getId()))
+                    || collision.canEnter((short) destination.getId(), x, y, actor.getId()));
     }
 
-    private boolean relocateVisibleObject(L1Object object, int x, int y, L1Map destination, long expected) {
+    /** Apply a PSS start or stop at the actor's current published tile. */
+    public void refreshPlaySupportOccupancy(L1PcInstance pc, CUserSocket session) {
+        synchronized (pc) {
+            synchronized (objectFactory.slotLock(pc.getId())) {
+                final L1Map terrain = LocalWorldMap.publishedTerrain(pc);
+                if (terrain == null || terrain != pc.getMap() || objectFactory.find(pc.getId()) != pc
+                        || !session.isGameSessionReady() || !session.isCurrentCharacter(pc)
+                        || pc.isDead() || pc.isGhost() || pc.isLogoutStarted()) return;
+                final long position = LocalWorldMap.publishedPosition(pc);
+                if (position == LocalWorldMap.NO_POSITION
+                        || LocalWorldMap.positionX(position) != pc.getX()
+                        || LocalWorldMap.positionY(position) != pc.getY()) return;
+                if (pc.isPlaySupportHuntingOnMap(terrain.getId())) {
+                    collision.leaveCreature(pc, terrain, pc.getX(), pc.getY());
+                } else {
+                    collision.enterCreature(pc);
+                }
+            }
+        }
+    }
+
+    private boolean relocateVisibleObject(CWorldObject object, int x, int y, L1Map destination, long expected) {
         if (object == null) return false;
         synchronized (object) {
             if (!relocateLocked(object, x, y, destination, expected)) return false;
@@ -581,7 +617,7 @@ public final class CWorld {
     }
 
     /** Move with the ordinary old/new visibility notification after the structural locks are released. */
-    public boolean moveVisibleObject(L1Object object, int x, int y, L1Map destination) {
+    public boolean moveVisibleObject(CWorldObject object, int x, int y, L1Map destination) {
         if (object == null) return false;
         final long previous, current;
         final L1Map unchangedTerrain;
@@ -596,23 +632,23 @@ public final class CWorld {
         return true;
     }
 
-    private boolean relocateLocked(L1Object object, int x, int y, L1Map destination) {
+    private boolean relocateLocked(CWorldObject object, int x, int y, L1Map destination) {
         return relocateLocked(object, x, y, destination, 0L);
     }
 
-    private boolean relocateLocked(L1Object object, int x, int y, L1Map destination, long expected) {
+    private boolean relocateLocked(CWorldObject object, int x, int y, L1Map destination, long expected) {
         if (destination == null) return false;
         synchronized (objectFactory.slotLock(object.getId())) {
             if (!canRelocate(object, x, y, destination, expected)) return false;
             if (!mapObjects.move(object, destination.getId(), x, y)) return false;
-            object.getLocation().set(x, y, destination);
+            object.SetPos(x, y, destination);
             if (object instanceof CDoor door) door.EnterWorld();
             clusterGrid.relocateSilently(object);
             return true;
         }
     }
 
-    private boolean canRelocate(L1Object object, int x, int y, L1Map destination, long expected) {
+    private boolean canRelocate(CWorldObject object, int x, int y, L1Map destination, long expected) {
         return destination != null
                 && (expected != 0 ? objectFactory.findByWorldIdentity(expected) : objectFactory.find(object.getId())) == object
                 && LocalWorldMap.publishedPosition(object) != LocalWorldMap.NO_POSITION
@@ -624,10 +660,10 @@ public final class CWorld {
      * Commit a same-map PC step with the existing object/slot lock order.
      * All fallible map/identity checks precede the occupancy commit; a refused
      * world move cannot leave the actor occupying its rejected destination.
-     * The caller already owns the PC Action serializer and destination lease.
+     * The caller owns the PC action serializer and reserves the destination for an ordinary walk.
      */
     public boolean commitPcWalk(L1PcInstance pc, CUserSocket session, int stamp, int teleportEpoch,
-            L1Map terrain, int sx, int sy, int nx, int ny, int heading) {
+            L1Map terrain, int sx, int sy, int nx, int ny, int heading, boolean playSupportHunting) {
         if (pc == null || session == null || terrain == null || (heading & ~7) != 0
                 || Math.max(Math.abs(nx - sx), Math.abs(ny - sy)) != 1) return false;
         final long previous, current;
@@ -639,6 +675,7 @@ public final class CWorld {
                         || pc.teleportTimerEpoch() != teleportEpoch || pc.getMap() != terrain
                         || pc.getX() != sx || pc.getY() != sy
                         || pc.getClusterMapId() != terrain.getId()
+                        || playSupportHunting != pc.isPlaySupportHuntingOnMap(terrain.getId())
                         || !canRelocate(pc, nx, ny, terrain, 0L)) return false;
                 previous = LocalWorldMap.publishedPosition(pc);
                 if (LocalWorldMap.publishedTerrain(pc) != terrain
@@ -646,9 +683,10 @@ public final class CWorld {
                         || LocalWorldMap.positionY(previous) != sy
                         || !mapObjects.move(pc, terrain.getId(), nx, ny)) return false;
                 // Same-map mapObjects.move is a pure admission predicate.
-                if (!collision.commitPcMove(terrain.getId(), sx, sy, nx, ny, pc.getId())) return false;
+                if (!playSupportHunting && !collision.commitPcMove(terrain.getId(), sx, sy, nx, ny, pc.getId()))
+                    return false;
                 pc.setHeading(heading);
-                pc.getLocation().set(nx, ny);
+                pc.SetPos(nx, ny);
                 current = clusterGrid.relocateSilently(pc);
             }
         }
@@ -657,7 +695,7 @@ public final class CWorld {
         catch (RuntimeException failure) { failure.printStackTrace(); }
         try { pc.CheckWarehouseRange(); }
         catch (RuntimeException failure) { failure.printStackTrace(); }
-        try { clusterGrid.reconcileMove(pc, previous, current, terrain); }
+        try { clusterGrid.reconcileWalk(pc, previous, current, terrain); }
         catch (RuntimeException failure) { failure.printStackTrace(); }
         return true;
     }
@@ -686,7 +724,7 @@ public final class CWorld {
                         || !mapObjects.move(npc, mapId, nx, ny)) return false;
                 // Same-map move above is a predicate, not a new membership.
                 if (!npc.commitNpcMove(sx, sy, nx, ny)) return false;
-                npc.getLocation().set(nx, ny);
+                npc.SetPos(nx, ny);
                 current = clusterGrid.relocateSilently(npc);
             }
             // Keep the passing trail ordered with a competing teleport/reset.
@@ -700,7 +738,7 @@ public final class CWorld {
     }
 
     /** Caller has already updated its location; reconcile from the last published tile. */
-    public void moveTo(L1Object object, int oldMap, int oldX, int oldY) {
+    public void moveTo(CWorldObject object, int oldMap, int oldX, int oldY) {
         if (object == null) return;
         final long previous, current;
         final L1Map unchangedTerrain;
@@ -714,7 +752,7 @@ public final class CWorld {
                 unchangedTerrain = before == destination ? before : null;
                 if ((destination != before && L1WorldMap.getInstance().findMap(destination.getId()) != destination)
                         || !mapObjects.move(object, object.getMapId(), object.getX(), object.getY())) {
-                    object.getLocation().set(LocalWorldMap.positionX(previous), LocalWorldMap.positionY(previous), before);
+                    object.SetPos(LocalWorldMap.positionX(previous), LocalWorldMap.positionY(previous), before);
                     return;
                 }
                 if (object instanceof CDoor door) door.EnterWorld();
@@ -725,15 +763,15 @@ public final class CWorld {
         clusterGrid.reconcileMove(object, previous, current, unchangedTerrain);
     }
 
-    public L1Object findObject(String name) {
+    public CWorldObject findObject(String name) {
         return users.find(name);
     }
 
-    public Collection<L1Object> getObject() {
+    public Collection<CWorldObject> getObject() {
         return allObjects;
     }
 
-    private L1IntRegistry<L1Object> visibleMap(int mapId, boolean create) {
+    private L1IntRegistry<CWorldObject> visibleMap(int mapId, boolean create) {
         return mapObjects.registry(mapId, create);
     }
 
@@ -769,20 +807,39 @@ public final class CWorld {
     }
 
 
-    public ArrayList<L1Object> getVisibleLineObjects(L1Object src, L1Object target) {
+    public ArrayList<CWorldObject> getVisibleLineObjects(CWorldObject src, CWorldObject target) {
         final L1Map map = target.getMap();
-        final L1IntRegistry<L1Object> visible = visibleMap((short) map.getId(), false);
+        final L1IntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
         if (visible == null || visible.isEmpty()) return null;
-        final ArrayList<L1Object> result = clusterGrid.queryLine(map, src, target);
+        final ArrayList<CWorldObject> result = clusterGrid.queryLine(map, src, target);
         sortByWorldId(result);
         return result;
     }
 
-    public ArrayList<L1Object> getVisibleBoxObjects(L1Object object, int heading, int width, int height) {
-        final L1Map map = object.getMap();
-        final L1IntRegistry<L1Object> visible = visibleMap((short) map.getId(), false);
+    /** Borrow the same ordered line snapshot for a scoped skill query. */
+    public List<CWorldObject> borrowVisibleLineObjects(CWorldObject source, CWorldObject target) {
+        final L1Map map = target.getMap();
+        final L1IntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
         if (visible == null || visible.isEmpty()) return null;
-        final ArrayList<L1Object> result = clusterGrid.queryBox(map, object, heading, width, height);
+        final List<CWorldObject> result = clusterGrid.borrowLine(map, source, target);
+        try {
+            sortByWorldId(result);
+            return result;
+        } catch (RuntimeException | Error failure) {
+            clusterGrid.releaseNearby(result);
+            throw failure;
+        }
+    }
+
+    public void releaseVisibleLineObjects(List<CWorldObject> result) {
+        clusterGrid.releaseNearby(result);
+    }
+
+    public ArrayList<CWorldObject> getVisibleBoxObjects(CWorldObject object, int heading, int width, int height) {
+        final L1Map map = object.getMap();
+        final L1IntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
+        if (visible == null || visible.isEmpty()) return null;
+        final ArrayList<CWorldObject> result = clusterGrid.queryBox(map, object, heading, width, height);
         sortByWorldId(result);
         return result;
     }
@@ -801,12 +858,12 @@ public final class CWorld {
     }
 
     /** Snapshot one terrain generation before running actor callbacks outside the registry. */
-    public List<L1Object> snapshotZoneOccupants(L1Map expected) {
+    public List<CWorldObject> snapshotZoneOccupants(L1Map expected) {
         if (expected == null) throw new NullPointerException("expected");
-        final L1IntRegistry<L1Object> visible = visibleMap(expected.getId(), false);
+        final L1IntRegistry<CWorldObject> visible = visibleMap(expected.getId(), false);
         if (visible == null || visible.isEmpty()) return Collections.emptyList();
-        final ArrayList<L1Object> result = new ArrayList<>();
-        for (L1Object object : visible.values()) {
+        final ArrayList<CWorldObject> result = new ArrayList<>();
+        for (CWorldObject object : visible.values()) {
             if (object.getMap() == expected) result.add(object);
         }
         return result;
@@ -826,11 +883,11 @@ public final class CWorld {
      * Always pair with releaseVisiblePlayerFast() in finally. Nested
      * broadcasts use distinct lists, and each worker reuses its own lists.
      */
-    public List<L1PcInstance> borrowVisiblePlayerFast(L1Object object) {
+    public List<L1PcInstance> borrowVisiblePlayerFast(CWorldObject object) {
         return borrowVisiblePlayerFast(object, -1);
     }
 
-    public List<L1PcInstance> borrowVisiblePlayerFast(L1Object object, int radius) {
+    public List<L1PcInstance> borrowVisiblePlayerFast(CWorldObject object, int radius) {
         final VisibleScratch scratch = VISIBLE_SCRATCH.get();
         final int depth = scratch.depth;
         if (depth == scratch.lists.length) {
@@ -865,7 +922,7 @@ public final class CWorld {
         list.clear();
     }
 
-    public List<L1PcInstance> getVisiblePlayerFast(L1Object object) {
+    public List<L1PcInstance> getVisiblePlayerFast(CWorldObject object) {
         return clusterGrid.queryScreenPlayers(object);
     }
 
@@ -875,55 +932,63 @@ public final class CWorld {
 
     // The map registry enumerates unsigned world IDs. Skills that choose the
     // first matching target must see the same order after a spatial lookup.
-    private static void sortByWorldId(List<L1Object> objects) {
+    private static void sortByWorldId(List<CWorldObject> objects) {
         if (objects.size() > 1) {
             objects.sort((left, right) -> Integer.compareUnsigned(left.getId(), right.getId()));
         }
     }
 
-    public ArrayList<L1Object> getVisibleObjects(L1Object object) {
+    public ArrayList<CWorldObject> getVisibleObjects(CWorldObject object) {
         return getVisibleObjects(object, -1);
     }
 
-    public ArrayList<L1Object> getVisibleObjects(L1Object object, int radius) {
-        final ArrayList<L1Object> result = new ArrayList<>();
+    public ArrayList<CWorldObject> getVisibleObjects(CWorldObject object, int radius) {
+        final ArrayList<CWorldObject> result = new ArrayList<>();
         clusterGrid.collectVisibleObjects(object, radius, result);
         sortByWorldId(result);
         return result;
     }
 
-    public ArrayList<L1Object> getVisiblePoint(L1Location loc, int radius) {
-        final ArrayList<L1Object> result = new ArrayList<>();
+    public ArrayList<CWorldObject> getVisiblePoint(L1Location loc, int radius) {
+        final ArrayList<CWorldObject> result = new ArrayList<>();
         clusterGrid.queryPoint(loc, radius, result);
         sortByWorldId(result);
         return result;
     }
 
-    public ArrayList<L1PcInstance> getVisiblePlayer(L1Object object) {
+    public ArrayList<CWorldObject> getVisiblePoint(CWorldObject object, int radius) {
+        if (object == null || radius < 0) return new ArrayList<>();
+        final ArrayList<CWorldObject> result = new ArrayList<>();
+        clusterGrid.queryPoint(object.getMap(), object.getX(), object.getY(), radius, result);
+        sortByWorldId(result);
+        return result;
+    }
+
+    public ArrayList<L1PcInstance> getVisiblePlayer(CWorldObject object) {
         return getVisiblePlayer(object, -1);
     }
 
-    public ArrayList<L1PcInstance> getVisiblePlayer(L1Object object, int radius) {
+    public ArrayList<L1PcInstance> getVisiblePlayer(CWorldObject object, int radius) {
         final ArrayList<L1PcInstance> result = new ArrayList<>();
         collectVisiblePlayers(object, radius, result);
         return result;
     }
 
     /** Replace the destination with players currently present in the visible cells. */
-    public void collectVisiblePlayers(L1Object object, int radius, List<L1PcInstance> result) {
+    public void collectVisiblePlayers(CWorldObject object, int radius, List<L1PcInstance> result) {
         clusterGrid.collectVisiblePlayers(object, radius, result);
     }
 
     /** Legacy overload returns all spatial object types within a tile radius. */
-    public ArrayList<L1Object> getVisiblePlayer(L1Object object, int radius, int unused) {
+    public ArrayList<CWorldObject> getVisiblePlayer(CWorldObject object, int radius, int unused) {
         return radius < 0 ? new ArrayList<>() : getVisibleObjects(object, radius);
     }
 
-    public boolean hasRecognizePlayerFast(L1Object obj) {
+    public boolean hasRecognizePlayerFast(CWorldObject obj) {
         return getClusterGrid().hasNearbyPlayer(obj, -1);
     }
 
-    public ArrayList<L1PcInstance> getRecognizePlayer(L1Object object) {
+    public ArrayList<L1PcInstance> getRecognizePlayer(CWorldObject object) {
         return getVisiblePlayer(object, Config.PC_RECOGNIZE_RANGE);
     }
 
@@ -989,11 +1054,11 @@ public final class CWorld {
     }
 
     /** Map-wide, read-only ID-order traversal. A read of a cold map does not allocate a registry. */
-    public Collection<L1Object> getMapObjects(int mapId) {
+    public Collection<CWorldObject> getMapObjects(int mapId) {
         return mapObjects.members(mapId);
     }
 
-    public final L1IntRegistry<L1Object> getVisibleObjects(int mapId) {
+    public final L1IntRegistry<CWorldObject> getVisibleObjects(int mapId) {
         return mapObjects.legacyRegistry(mapId);
     }
 
@@ -1053,8 +1118,8 @@ public final class CWorld {
         return _worldChatEnabled;
     }
 
-    public L1Object[] getObject2() {
-        return allObjects.toArray(L1Object[]::new);
+    public CWorldObject[] getObject2() {
+        return allObjects.toArray(CWorldObject[]::new);
     }
 
     /** Compatibility entry point for administrative spawn reloads. */
@@ -1101,16 +1166,16 @@ public final class CWorld {
         }
     }
 
-    public Stream<L1Object> createVisibleObjectsStream(int mapId) {
-        Collection<L1Object> objects = getMapObjects(mapId);
+    public Stream<CWorldObject> createVisibleObjectsStream(int mapId) {
+        Collection<CWorldObject> objects = getMapObjects(mapId);
         return objects.size() > 1024 ? objects.parallelStream() : objects.stream();
     }
 
     public void fillVisibleObjectsLimit(
-            L1Object origin,
+            CWorldObject origin,
             int radius,
             int limit,
-            List<L1Object> out) {
+            List<CWorldObject> out) {
 
         if (out != null) clusterGrid.queryNearby(origin, radius, limit, out);
     }

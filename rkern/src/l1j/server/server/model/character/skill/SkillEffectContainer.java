@@ -4,9 +4,12 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
+import l1j.server.server.model.item.Exp.ExpBonusState;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
+import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 /**
  * Character-owned skill effect lifetime state.
@@ -36,8 +39,8 @@ public final class SkillEffectContainer {
 
 	private int size;
 	private int timedCount;
-	// Published under the same revision as the authoritative active IDs.
-	private int activeTriggerMask;
+	// Trigger, experience and restriction bits share the active-ID revision.
+	private volatile long activeSkillMask;
 
 	private int heartbeatGeneration;
 	private boolean heartbeatArmed;
@@ -62,8 +65,256 @@ public final class SkillEffectContainer {
     public void setActiveAura(CSkillEffect_p_aura source) { activeAura = source; }
     public void setReceivedAura(CSkillEffect_p_aura source) { receivedAura = source; }
 
-	/** Only allocated for characters with an applied, migrated effect. */
-	static final class CCreatureSkillMod {
+	/** Restriction sources use the container's active IDs without instantiating a modifier. */
+	public static final class CCreatureSkillMod {
+        // The trigger and experience indexes use bits 0–30.
+        private static final long SHOCK_STUN_BIT = 1L << 31;
+        private static final long BONE_BREAK_BIT = 1L << 32;
+        private static final long EMPIRE_BIT = 1L << 33;
+        private static final long MOB_SHOCKSTUN_30_BIT = 1L << 34;
+        private static final long MOB_RANGESTUN_18_BIT = 1L << 35;
+        private static final long MOB_RANGESTUN_19_BIT = 1L << 36;
+        private static final long MOB_RANGESTUN_20_BIT = 1L << 37;
+        private static final long MOB_RANGESTUN_30_BIT = 1L << 38;
+        private static final long ANTA_SHOCKSTUN_BIT = 1L << 39;
+        private static final long OMAN_STUN_BIT = 1L << 40;
+        private static final long MAENO_STUN_BIT = 1L << 41;
+        private static final long ANTA_MESSAGE_6_BIT = 1L << 42;
+        private static final long ANTA_MESSAGE_7_BIT = 1L << 43;
+        private static final long ANTA_MESSAGE_8_BIT = 1L << 44;
+        private static final long EARTH_BIND_BIT = 1L << 45;
+        private static final long ICE_LANCE_BIT = 1L << 46;
+        private static final long MOB_BASILL_BIT = 1L << 47;
+        private static final long MOB_COCA_BIT = 1L << 48;
+        private static final long STATUS_FREEZE_BIT = 1L << 49;
+        private static final long DARK_BLIND_BIT = 1L << 50;
+        private static final long PHANTASM_BIT = 1L << 51;
+        private static final long FOG_OF_SLEEPING_BIT = 1L << 52;
+        private static final long THUNDER_GRAB_BIT = 1L << 53;
+        private static final long POWERRIP_BIT = 1L << 54;
+        private static final long DESPERADO_BIT = 1L << 55;
+        private static final long DESERT_SKILL2_BIT = 1L << 56;
+        private static final long SILENCE_BIT = 1L << 57;
+        private static final long AREA_OF_SILENCE_BIT = 1L << 58;
+        private static final long POISON_SILENCE_BIT = 1L << 59;
+        private static final long CONFUSION_BIT = 1L << 60;
+        private static final long ABSOLUTE_BARRIER_BIT = 1L << 61;
+        private static final long ETERNITY_BIT = 1L << 62;
+        private static final long SHADOW_BINDING_BIT = 1L << 63;
+
+        private static final long PLAYER_STUN = SHOCK_STUN_BIT | BONE_BREAK_BIT | EMPIRE_BIT
+                | MOB_SHOCKSTUN_30_BIT | MOB_RANGESTUN_18_BIT | MOB_RANGESTUN_19_BIT
+                | MOB_RANGESTUN_20_BIT | MOB_RANGESTUN_30_BIT | ANTA_SHOCKSTUN_BIT
+                | OMAN_STUN_BIT | MAENO_STUN_BIT;
+        private static final long STUN = PLAYER_STUN
+                | ANTA_MESSAGE_6_BIT | ANTA_MESSAGE_7_BIT | ANTA_MESSAGE_8_BIT;
+        private static final long SKILL_FREEZE = EARTH_BIND_BIT | ICE_LANCE_BIT;
+        private static final long FREEZE_PROTECTION = SKILL_FREEZE | MOB_BASILL_BIT | MOB_COCA_BIT;
+        private static final long SLEEP = DARK_BLIND_BIT | PHANTASM_BIT | FOG_OF_SLEEPING_BIT;
+        private static final long PLAYER_ACTION = PLAYER_STUN | FREEZE_PROTECTION;
+        private static final long REACTION = STUN | FREEZE_PROTECTION | DESERT_SKILL2_BIT;
+        private static final long MOVEMENT = STUN | FREEZE_PROTECTION | THUNDER_GRAB_BIT
+                | FOG_OF_SLEEPING_BIT | POWERRIP_BIT | DESPERADO_BIT;
+        private static final long NPC_CONTROL = STUN | SKILL_FREEZE;
+        private static final long NPC_MOVEMENT = STATUS_FREEZE_BIT | POWERRIP_BIT | DESPERADO_BIT;
+        private static final long CAST = NPC_CONTROL | STATUS_FREEZE_BIT;
+        private static final long SPELL_SILENCE = SILENCE_BIT | AREA_OF_SILENCE_BIT | POISON_SILENCE_BIT;
+        private static final long STOPPED_TELEPORT = NPC_CONTROL
+                & ~(MOB_RANGESTUN_18_BIT | MOB_RANGESTUN_20_BIT | MOB_RANGESTUN_30_BIT);
+        private static final long TELEPORT_ITEM = SHOCK_STUN_BIT | EMPIRE_BIT | BONE_BREAK_BIT
+                | SKILL_FREEZE | DESPERADO_BIT;
+        private static final long SPELLBOOK_TELEPORT = (TELEPORT_ITEM & ~DESPERADO_BIT)
+                | THUNDER_GRAB_BIT | ETERNITY_BIT | SHADOW_BINDING_BIT;
+
+        private static long restrictionBit(int skillId) {
+            return switch (skillId) {
+                case SHOCK_STUN -> SHOCK_STUN_BIT;
+                case BONE_BREAK -> BONE_BREAK_BIT;
+                case EMPIRE -> EMPIRE_BIT;
+                case MOB_SHOCKSTUN_30 -> MOB_SHOCKSTUN_30_BIT;
+                case MOB_RANGESTUN_18 -> MOB_RANGESTUN_18_BIT;
+                case MOB_RANGESTUN_19 -> MOB_RANGESTUN_19_BIT;
+                case MOB_RANGESTUN_20 -> MOB_RANGESTUN_20_BIT;
+                case Mob_RANGESTUN_30 -> MOB_RANGESTUN_30_BIT;
+                case ANTA_SHOCKSTUN -> ANTA_SHOCKSTUN_BIT;
+                case OMAN_STUN -> OMAN_STUN_BIT;
+                case Maeno_STUN -> MAENO_STUN_BIT;
+                case ANTA_MESSAGE_6 -> ANTA_MESSAGE_6_BIT;
+                case ANTA_MESSAGE_7 -> ANTA_MESSAGE_7_BIT;
+                case ANTA_MESSAGE_8 -> ANTA_MESSAGE_8_BIT;
+                case EARTH_BIND -> EARTH_BIND_BIT;
+                case ICE_LANCE -> ICE_LANCE_BIT;
+                case MOB_BASILL -> MOB_BASILL_BIT;
+                case MOB_COCA -> MOB_COCA_BIT;
+                case STATUS_FREEZE -> STATUS_FREEZE_BIT;
+                case DARK_BLIND -> DARK_BLIND_BIT;
+                case PHANTASM -> PHANTASM_BIT;
+                case FOG_OF_SLEEPING -> FOG_OF_SLEEPING_BIT;
+                case THUNDER_GRAB -> THUNDER_GRAB_BIT;
+                case POWERRIP -> POWERRIP_BIT;
+                case DESPERADO -> DESPERADO_BIT;
+                case DESERT_SKILL2 -> DESERT_SKILL2_BIT;
+                case SILENCE -> SILENCE_BIT;
+                case AREA_OF_SILENCE -> AREA_OF_SILENCE_BIT;
+                case STATUS_POISON_SILENCE -> POISON_SILENCE_BIT;
+                case CONFUSION -> CONFUSION_BIT;
+                case ABSOLUTE_BARRIER -> ABSOLUTE_BARRIER_BIT;
+                case 이터디스 -> ETERNITY_BIT;
+                case 쉐도우제약 -> SHADOW_BINDING_BIT;
+                default -> 0L;
+            };
+        }
+
+        static long PumpStart(long active, int skillId) {
+            return active | restrictionBit(skillId);
+        }
+
+        static long PumpEnd(long active, int skillId) {
+            return active & ~restrictionBit(skillId);
+        }
+
+        public static boolean CanAct(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(PLAYER_ACTION) && !IsParalyzedOrAsleep(creature);
+        }
+
+        public static boolean CanAttack(L1Character creature) {
+            return CanAct(creature);
+        }
+
+        public static boolean CanContinueAutoAttack(L1PcInstance player) {
+            return !player.is_non_action() && !player.hasIndexedSkillEffect(PLAYER_STUN);
+        }
+
+        public static boolean CanMove(L1Character creature) {
+            return !IsParalyzedOrAsleep(creature) && CanMoveBySkill(creature);
+        }
+
+        public static boolean CanMoveBySkill(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(MOVEMENT);
+        }
+
+        public static boolean CanActNpc(L1Character creature) {
+            return !IsParalyzedOrAsleep(creature) && !IsFrozen(creature);
+        }
+
+        public static boolean CanMoveNpc(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(NPC_MOVEMENT);
+        }
+
+        public static boolean CanSpell(L1Character creature) {
+            return !IsParalyzedOrAsleep(creature) && !creature.hasIndexedSkillEffect(CAST);
+        }
+
+        public static boolean CanSpellNpcAction(L1Character creature) {
+            return !HasSilence(creature);
+        }
+
+        public static boolean CanUseItem(L1Character creature) {
+            return CanAct(creature);
+        }
+
+        public static boolean CanChat(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(SPELL_SILENCE | CONFUSION_BIT)
+                    && !creature.hasSkillEffect(STATUS_CHAT_PROHIBITED);
+        }
+
+        public static boolean CanReactBySkill(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(REACTION);
+        }
+
+        public static boolean CanGetDamageHP(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(FREEZE_PROTECTION);
+        }
+
+        public static boolean CanGetDamageFromCompanion(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(ABSOLUTE_BARRIER_BIT | SKILL_FREEZE);
+        }
+
+        public static boolean CanVisionTeleport(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(
+                    STOPPED_TELEPORT | DESPERADO_BIT | ETERNITY_BIT | SHADOW_BINDING_BIT)
+                    && !creature.hasSkillEffect(버닝샷);
+        }
+
+        public static boolean CanRecoverPosition(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(STOPPED_TELEPORT | DESPERADO_BIT | STATUS_FREEZE_BIT);
+        }
+
+        public static boolean CanUseBlazeStun(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(SHOCK_STUN_BIT | EMPIRE_BIT | EARTH_BIND_BIT | BONE_BREAK_BIT);
+        }
+
+        public static boolean CanReceiveCrownStun(L1Character creature) {
+            return !creature.hasIndexedSkillEffect(SHOCK_STUN_BIT | EMPIRE_BIT | SKILL_FREEZE);
+        }
+
+        public static boolean HasEternityOrShadowBinding(L1Character creature) {
+            return creature.hasIndexedSkillEffect(ETERNITY_BIT | SHADOW_BINDING_BIT);
+        }
+
+        public static boolean HasTeleportItemRestriction(L1Character creature) {
+            return creature.hasIndexedSkillEffect(TELEPORT_ITEM);
+        }
+
+        public static boolean HasInnTeleportRestriction(L1Character creature) {
+            return creature.hasIndexedSkillEffect(TELEPORT_ITEM | FOG_OF_SLEEPING_BIT);
+        }
+
+        public static boolean HasSpellbookTeleportRestriction(L1Character creature) {
+            return creature.hasIndexedSkillEffect(SPELLBOOK_TELEPORT);
+        }
+
+        public static boolean IsParalyzedOrAsleep(L1Character creature) {
+            return creature.isParalyzed() || creature.isSleeped();
+        }
+
+        public static boolean IsAsleep(L1Character creature) {
+            return creature.hasIndexedSkillEffect(SLEEP);
+        }
+
+        public static boolean IsFrozen(L1Character creature) {
+            return creature.hasIndexedSkillEffect(STATUS_FREEZE_BIT);
+        }
+
+        public static boolean HasNpcControl(L1Character creature) {
+            return creature.hasIndexedSkillEffect(NPC_CONTROL);
+        }
+
+        public static boolean HasSpellSilence(L1Character creature) {
+            return creature.hasIndexedSkillEffect(SPELL_SILENCE);
+        }
+
+        public static boolean HasSilence(L1Character creature) {
+            return creature.hasIndexedSkillEffect(SILENCE_BIT);
+        }
+
+        public static boolean HasConfusion(L1Character creature) {
+            return creature.hasIndexedSkillEffect(CONFUSION_BIT);
+        }
+
+        public static boolean HasStun(L1Character creature, int endingSkill) {
+            return creature.hasIndexedSkillEffect(STUN & ~restrictionBit(endingSkill));
+        }
+
+        public static boolean HasSkillFreeze(L1Character creature, int endingSkill) {
+            return creature.hasIndexedSkillEffect(SKILL_FREEZE & ~restrictionBit(endingSkill));
+        }
+
+        public static boolean HasOtherSleep(L1Character creature, int endingSkill) {
+            return creature.hasIndexedSkillEffect(SLEEP & ~restrictionBit(endingSkill));
+        }
+
+        public static boolean IsSkillFreeze(int skillId) {
+            return skillId == ICE_LANCE || skillId == EARTH_BIND;
+        }
+
+        public static boolean IsNpcDedicatedControl(int skillId) {
+            return (restrictionBit(skillId) & (NPC_CONTROL | SLEEP | POWERRIP_BIT | DESPERADO_BIT)) != 0;
+        }
+
+        // Created only for a stat modifier application or its initialization checks.
+        CCreatureSkillMod() {}
+
 		// Two words per source, starting with the numeric ID.
 		long[] applied = new long[4];
 		int count;
@@ -220,7 +471,7 @@ public final class SkillEffectContainer {
 			if (owner instanceof L1PcInstance pc) {
 				carryChanged = pc.setPumpedCarryArmorAndAccuracy(0);
 				pc.setPumpedRegenAndWeaponRates(0);
-				pc.setPumpedBowRates(0L);
+				pc.SetRangedSkillCombatBonuses(0L);
 				pc.setPumpedPvPMagicDamageReduction(0);
 			}
 			if (notify) owner.NotifyPumpedSkillModifiers(changed, specialChanged, carryChanged);
@@ -250,7 +501,7 @@ public final class SkillEffectContainer {
                     | ((state.weaponDamageRate & 0xffffL) << 32)
                     | ((state.mpRegen & 0xffffL) << 16) | (state.hpRegen & 0xffffL);
             pc.setPumpedRegenAndWeaponRates(regenAndWeaponRates);
-            pc.setPumpedBowRates(((long) state.bowHitRate << 32)
+            pc.SetRangedSkillCombatBonuses(((long) state.bowHitRate << 32)
                     | Integer.toUnsignedLong(state.bowDamageRate));
             pc.setPumpedPvPMagicDamageReduction(state.pvpMagicReduction);
 		}
@@ -259,39 +510,24 @@ public final class SkillEffectContainer {
 
 	public boolean contains(int skillId) {
         final int bit = CCreatureTrigger.GetBuffTriggerBit(skillId);
-        if (bit == 0) return containsAny(skillId, skillId, skillId);
+        if (bit != 0) return containsActiveSkillFlag(bit);
         for (;;) {
             final int before = revision;
             if ((before & 1) != 0) { Thread.onSpinWait(); continue; }
-            final boolean found = (activeTriggerMask & bit) != 0;
+            final boolean found = indexOf(skillId) >= 0;
             if (before == revision) return found;
         }
-	}
+    }
 
-	public boolean containsAny(int first, int second, int third) {
-		for (;;) {
-			final int before = revision;
-			if ((before & 1) != 0) {
-				Thread.onSpinWait();
-				continue;
-			}
-
-			final int n = size;
-			boolean found = false;
-
-			for (int i = 0; i < n; i++) {
-				final int id = skillIds[i];
-				if (id == first || id == second || id == third) {
-					found = true;
-					break;
-				}
-			}
-
-			if (before == revision) {
-				return found;
-			}
-		}
-	}
+    /** Read one indexed effect with the same revision check as the ID lookup. */
+    public boolean containsActiveSkillFlag(long mask) {
+        for (;;) {
+            final int before = revision;
+            if ((before & 1) != 0) { Thread.onSpinWait(); continue; }
+            final boolean found = (activeSkillMask & mask) != 0;
+            if (before == revision) return found;
+        }
+    }
 
 	public boolean isEmpty() {
 		for (;;) {
@@ -306,26 +542,6 @@ public final class SkillEffectContainer {
 			if (before == revision) {
 				return empty;
 			}
-		}
-	}
-
-	public boolean containsMatching(java.util.function.IntPredicate matchesSkillId, int exceptSkillId) {
-		for (;;) {
-			final int before = revision;
-			if ((before & 1) != 0) {
-				Thread.onSpinWait();
-				continue;
-			}
-			final int count = size;
-			boolean found = false;
-			for (int i = 0; i < count; i++) {
-				final int id = skillIds[i];
-				if (id != exceptSkillId && matchesSkillId.test(id)) {
-					found = true;
-					break;
-				}
-			}
-			if (before == revision) return found;
 		}
 	}
 
@@ -428,7 +644,8 @@ public final class SkillEffectContainer {
 			remainingSeconds[size] = newRemaining;
 			nextTickAtMillis[size] = nextTick;
 			size++;
-			activeTriggerMask = CCreatureTrigger.PumpStart(activeTriggerMask, skillId);
+			activeSkillMask = CCreatureSkillMod.PumpStart(
+					CCreatureTrigger.PumpStart(activeSkillMask, skillId), skillId) | experienceSkillBit(skillId);
 
 			if (newRemaining >= 0) {
 				timedCount++;
@@ -483,9 +700,10 @@ public final class SkillEffectContainer {
         receivedAura = null;
 		beginWrite();
 		try {
+			if (owner instanceof L1PcInstance pc) pc.setLastImmuneLevel(0, 0);
 			size = 0;
 			timedCount = 0;
-			activeTriggerMask = 0;
+			activeSkillMask = 0;
 			invalidateHeartbeat();
 		} finally {
 			endWrite();
@@ -630,6 +848,7 @@ public final class SkillEffectContainer {
 		 * Stop handlers may re-enter skill-effect APIs. We are still on the
 		 * same CIO owner, so those mutations execute directly and remain ordered.
 		 */
+		final int expiryRevision = expiredCount == 0 ? 0 : revision;
 		boolean invisibilityExpired = false;
 		for (int i = 0; i < expiredCount; i++) {
 			final int expiredId = expiredScratch[i];
@@ -653,14 +872,16 @@ public final class SkillEffectContainer {
 			NpcEventFactory.onPlayerVisibilityRestored(pc);
 		}
 
-		// End handlers may mutate or replace timers on the same character.
-		// Refresh nextDue only after expirations, not on ordinary ticks.
+		// The expiry pass already found the next survivor tick. Revisit it only
+		// if cleanup changed the active effects, while always validating generation.
 		if (expiredCount != 0) {
 			if (!isHeartbeatValid(generation)) return 0L;
-			nextDue = Long.MAX_VALUE;
-			for (int j = 0; j < size; j++) {
-				if (remainingSeconds[j] >= 0 && nextTickAtMillis[j] < nextDue)
-					nextDue = nextTickAtMillis[j];
+			if (expiryRevision != revision) {
+				nextDue = Long.MAX_VALUE;
+				for (int j = 0; j < size; j++) {
+					if (remainingSeconds[j] >= 0 && nextTickAtMillis[j] < nextDue)
+						nextDue = nextTickAtMillis[j];
+				}
 			}
 		}
 		if (nextDue == Long.MAX_VALUE) {
@@ -693,8 +914,11 @@ public final class SkillEffectContainer {
 	}
 
 	private int indexOf(int skillId) {
-		for (int i = 0; i < size; i++) {
-			if (skillIds[i] == skillId) {
+		final int count = size;
+		final int[] ids = skillIds;
+		if (count > ids.length) return -1;
+		for (int i = 0; i < count; i++) {
+			if (ids[i] == skillId) {
 				return i;
 			}
 		}
@@ -703,7 +927,10 @@ public final class SkillEffectContainer {
 
 	private void removeAt(int index) {
 		// Both explicit removal and timer expiry use this path before publishing the revision.
-		activeTriggerMask = CCreatureTrigger.PumpEnd(activeTriggerMask, skillIds[index]);
+		final int skillId = skillIds[index];
+		if (skillId == L1SkillId.IMMUNE_TO_HARM && owner instanceof L1PcInstance pc) pc.setLastImmuneLevel(0, 0);
+		activeSkillMask = CCreatureSkillMod.PumpEnd(
+				CCreatureTrigger.PumpEnd(activeSkillMask, skillId), skillId) & ~((long) experienceSkillBit(skillId));
 		if (remainingSeconds[index] >= 0) {
 			timedCount--;
 		}
@@ -719,6 +946,10 @@ public final class SkillEffectContainer {
 		skillIds[last] = 0;
 		remainingSeconds[last] = 0;
 		nextTickAtMillis[last] = 0L;
+	}
+
+	private int experienceSkillBit(int skillId) {
+		return owner instanceof L1PcInstance ? ExpBonusState.activeSkillBit(skillId) : 0;
 	}
 
 	private void invalidateHeartbeat() {

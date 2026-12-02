@@ -3309,26 +3309,39 @@ public final class CUserSocket extends CSocket {
 
     public boolean tryClaimAutomation(ClientAutomationSession requested) {
         if (requested == null) throw new NullPointerException("requested");
-        if (requested.clientDriven() && (!isConnected() || !_gameSessionReady)) return false;
-        if (!AUTOMATION.compareAndSet(this, null, requested)) return false;
-        if (requested.clientDriven()) clientPssMapRules = true;
-        if (requested.clientDriven() && (!isConnected() || !_gameSessionReady)) {
-            AUTOMATION.compareAndSet(this, requested, null);
+        if (!requested.clientDriven()) return AUTOMATION.compareAndSet(this, null, requested);
+        if (!isConnected() || !_gameSessionReady || !changePlaySupportAutomation(null, requested)) return false;
+        clientPssMapRules = true;
+        if (!isConnected() || !_gameSessionReady) {
+            changePlaySupportAutomation(requested, null);
             return false;
         }
         return true;
     }
 
     public boolean releaseAutomation(ClientAutomationSession expected) {
-        return expected != null && AUTOMATION.compareAndSet(this, expected, null);
+        return expected != null && (expected.clientDriven()
+                ? changePlaySupportAutomation(expected, null) : AUTOMATION.compareAndSet(this, expected, null));
     }
 
     /** CAS replacement keeps PSS running while the persisted daily lease rotates. */
     public boolean replaceAutomation(ClientAutomationSession expected, ClientAutomationSession next) {
         return expected != null && next != null && expected.clientDriven()
-                && next.clientDriven() && AUTOMATION.compareAndSet(this, expected, next);
+                && next.clientDriven() && changePlaySupportAutomation(expected, next);
     }
 
+    private boolean changePlaySupportAutomation(ClientAutomationSession expected, ClientAutomationSession next) {
+        final L1PcInstance pc = getActiveChar();
+        if (pc == null || !_gameSessionReady) return AUTOMATION.compareAndSet(this, expected, next);
+        // A walk commits under this same monitor, so it cannot leave the
+        // pre-PSS tile before we release that tile's claim.
+        synchronized (pc) {
+            if (!AUTOMATION.compareAndSet(this, expected, next)) return false;
+            if (_gameSessionReady && isCurrentCharacter(pc))
+                CWorld.getInstance().refreshPlaySupportOccupancy(pc, this);
+            return true;
+        }
+    }
 
     public boolean isGameSessionReady() {
         return _gameSessionReady;

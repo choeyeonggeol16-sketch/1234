@@ -12,7 +12,7 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -157,7 +157,7 @@ public class CalcExp {
 		if (n <= 0) return;
 		
 
-		final L1Object obj = CWorld.getInstance().findObject(targetid);
+		final CWorldObject obj = CWorld.getInstance().findObject(targetid);
 		if (!(obj instanceof L1NpcInstance)) return;
 		final L1NpcInstance npc = (L1NpcInstance) obj;
 

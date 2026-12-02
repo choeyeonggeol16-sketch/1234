@@ -13,7 +13,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1TownLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.listener.ActionListener;
@@ -45,7 +45,7 @@ final class NpcEventHtmlCommands {
         return String.format(locale, "a%d", classId);
     }
 
-    static void handle(CUserSocket client, L1PcInstance pc, L1Object obj, int objid,
+    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;
@@ -397,7 +397,7 @@ final class NpcEventHtmlCommands {
             // 다크엘프 생존자
         } else if (templateId == 5131) {
             if (s.equals("exitghost")) {
-                pc.endGhost();
+                pc.ObserverEnd();
             }
             // 수호병사 OUT
         } else if (templateId == 5128) {
@@ -416,7 +416,7 @@ final class NpcEventHtmlCommands {
             // 감시자의 눈
         } else if (templateId == 5133) {
             if (s.equals("exitghost")) {
-                pc.endGhost();
+                pc.ObserverEnd();
             }
             // 비자야
         } else if (templateId == 470000350) {

@@ -8,7 +8,7 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
@@ -60,16 +60,17 @@ public enum SkillTargetListBuilder {
 
         // ===== LIGHTNING: 선형 타겟 =====
         if (su.tlSkillId() == L1SkillId.LIGHTNING) {
-            final List<L1Object> olist = CWorld.getInstance().getVisibleLineObjects(user, target);
-            if (olist == null || olist.isEmpty()) return;
+            final CWorld world = CWorld.getInstance();
+            final List<CWorldObject> objects = world.borrowVisibleLineObjects(user, target);
+            if (objects == null) return;
 
-            for (int i = 0, n = olist.size(); i < n; i++) {
-                final L1Object obj = olist.get(i);
-                if (!(obj instanceof L1Character)) continue;
-
-                final L1Character cha = (L1Character) obj;
-                if (!su.tlIsTarget(cha)) continue;
-                su.tlAddTarget(cha, true);
+            try {
+                for (int i = 0, n = objects.size(); i < n; i++) {
+                    if (objects.get(i) instanceof L1Character character && su.tlIsTarget(character))
+                        su.tlAddTarget(character, true);
+                }
+            } finally {
+                world.releaseVisibleLineObjects(objects);
             }
             return;
         }
@@ -128,7 +129,7 @@ public enum SkillTargetListBuilder {
         if (added >= cap) return;
 
         final LocalWorldMap grid;
-        final List<L1Object> objects;
+        final List<CWorldObject> objects;
         try {
             grid = CWorld.getInstance().getClusterGrid();
             objects = grid.borrowNearby(area == -1 ? user : target, area, cap);
@@ -139,7 +140,7 @@ public enum SkillTargetListBuilder {
         try {
             // Limit the inspected positions, including entries rejected below.
             for (int i = 0, n = objects.size(); i < n; i++) {
-                final L1Object obj = objects.get(i);
+                final CWorldObject obj = objects.get(i);
                 if (!(obj instanceof L1Character)) continue;
 
                 final L1Character cha = (L1Character) obj;
@@ -195,9 +196,9 @@ public enum SkillTargetListBuilder {
         try {
             final int ranged = su.tlSkill().getRanged();
             if (ranged != -1) {
-                return from.getLocation().getTileLineDistance(to.getLocation()) <= ranged;
+                return from.getTileLineDistance(to) <= ranged;
             }
-            return from.getLocation().isInScreen(to.getLocation());
+            return from.isInScreen(to);
         } catch (Throwable t) {
             return false;
         }

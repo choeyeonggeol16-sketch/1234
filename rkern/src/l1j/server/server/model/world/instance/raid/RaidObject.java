@@ -19,7 +19,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.instance.raid.CRaidDoor;
 import l1j.server.server.model.Instance.L1RaidPortalInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.map.L1Map;
@@ -519,7 +519,7 @@ public abstract class RaidObject implements Runnable{
         synchronized (_lock) { if (!closing) stopScripts(); }
         final var room = zone;
         try {
-            for (L1Object object : CWorld.getInstance().snapshotZoneOccupants(room.map())) {
+            for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(room.map())) {
                 if (object instanceof L1PcInstance pc) {
                     try { _type.outRaid(pc); }
                     catch (RuntimeException failure) {
@@ -629,7 +629,7 @@ public abstract class RaidObject implements Runnable{
     }
 
     protected void resetRaid() {
-        for (L1Object object : CWorld.getInstance().snapshotZoneOccupants(_copyMap)) {
+        for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(_copyMap)) {
             if (object instanceof L1NpcInstance npc
                     && !(npc instanceof L1SummonInstance)
                     && !CInstantZoneManager.isPlayerCompanion(npc)

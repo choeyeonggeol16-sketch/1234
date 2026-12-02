@@ -979,7 +979,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80057:
-				switch (player.getKarmaLevel()) {
+				switch (player.GetKarmaLevel()) {
 				case 0:
 					htmlid = "alfons1";
 					break;
@@ -1047,7 +1047,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80059:
-				if (player.getKarmaLevel() >= 3) {
+				if (player.GetKarmaLevel() >= 3) {
 					htmlid = "cpass03";
 				} else if (player.getInventory().HaveItemByClassId(40921)) {
 					htmlid = "wpass02";
@@ -1071,7 +1071,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80060:
-				if (player.getKarmaLevel() >= 3) {
+				if (player.GetKarmaLevel() >= 3) {
 					htmlid = "cpass03";
 				} else if (player.getInventory().HaveItemByClassId(40921)) {
 					htmlid = "wpass02";
@@ -1095,7 +1095,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80061:
-				if (player.getKarmaLevel() >= 3) {
+				if (player.GetKarmaLevel() >= 3) {
 					htmlid = "cpass03";
 				} else if (player.getInventory().HaveItemByClassId(40921)) {
 					htmlid = "wpass02";
@@ -1119,7 +1119,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80062:
-				if (player.getKarmaLevel() >= 3) {
+				if (player.GetKarmaLevel() >= 3) {
 					htmlid = "cpass03";
 				} else if (player.getInventory().HaveItemByClassId(40921)) {
 					htmlid = "wpass02";
@@ -1143,35 +1143,35 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80065:
-				if (player.getKarmaLevel() < 3) {
+				if (player.GetKarmaLevel() < 3) {
 					htmlid = "uturn0";
 				} else {
 					htmlid = "uturn1";
 				}
 				break;
 			case 80047:
-				if (player.getKarmaLevel() > -3) {
+				if (player.GetKarmaLevel() > -3) {
 					htmlid = "uhelp1";
 				} else {
 					htmlid = "uhelp2";
 				}
 				break;
 			case 80049:
-				if (player.getKarma() <= -10000000) {
+				if (player.GetKarma() <= -10000000) {
 					htmlid = "betray11";
 				} else {
 					htmlid = "betray12";
 				}
 				break;
 			case 80050:
-				if (player.getKarmaLevel() > -1) {
+				if (player.GetKarmaLevel() > -1) {
 					htmlid = "meet103";
 				} else {
 					htmlid = "meet101";
 				}
 				break;
 			case 80053:
-				int karmaLevel = player.getKarmaLevel();
+				int karmaLevel = player.GetKarmaLevel();
 				if (karmaLevel == 0) {
 					htmlid = "aliceyet";
 				} else if (karmaLevel >= 1) {
@@ -1238,28 +1238,28 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80056:
-				if (player.getKarma() <= -10000000) {
+				if (player.GetKarma() <= -10000000) {
 					htmlid = "infamous11";
 				} else {
 					htmlid = "infamous12";
 				}
 				break;
 			case 80064:
-				if (player.getKarmaLevel() < 1) {
+				if (player.GetKarmaLevel() < 1) {
 					htmlid = "meet003";
 				} else {
 					htmlid = "meet001";
 				}
 				break;
 			case 80066:
-				if (player.getKarma() >= 10000000) {
+				if (player.GetKarma() >= 10000000) {
 					htmlid = "betray01";
 				} else {
 					htmlid = "betray02";
 				}
 				break;
 			case 80072:
-				int karmaLevel1 = player.getKarmaLevel();
+				int karmaLevel1 = player.GetKarmaLevel();
 				if (karmaLevel1 == 1) {
 					htmlid = "lsmith0";
 				} else if (karmaLevel1 == 2) {
@@ -1281,7 +1281,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 				}
 				break;
 			case 80074:
-				if (player.getKarma() >= 10000000) {
+				if (player.GetKarma() >= 10000000) {
 					htmlid = "infamous01";
 				} else {
 					htmlid = "infamous02";
@@ -2017,7 +2017,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 			case 80067: // 첩보원(욕망의 동굴)
 				if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == CQuestSystem.QUEST_END) {
 					htmlid = "minicod10";
-				} else if (player.getKarmaLevel() >= 1) {
+				} else if (player.GetKarmaLevel() >= 1) {
 					htmlid = "minicod07";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_DESIRE) == 1 && player.getCurrentSpriteId() == 6034) { // 코라프프리스트
 																														// 변신
@@ -2084,7 +2084,7 @@ public class L1MerchantInstance extends L1NpcInstance {
 			case 81202: // 첩보원(그림자의 신전)
 				if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == CQuestSystem.QUEST_END) {
 					htmlid = "minitos10";
-				} else if (player.getKarmaLevel() <= -1) {
+				} else if (player.GetKarmaLevel() <= -1) {
 					htmlid = "minitos07";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_SHADOWS) == 1 && player.getCurrentSpriteId() == 6035) { // 렛서데이몬
 																														// 변신

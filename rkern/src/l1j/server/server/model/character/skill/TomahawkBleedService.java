@@ -2,7 +2,7 @@ package l1j.server.server.model.character.skill;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -75,7 +75,7 @@ public final class TomahawkBleedService {
             return;
         }
 
-        final L1Object obj =
+        final CWorldObject obj =
                 CWorld.getInstance().findObject(targetId);
 
         if (obj instanceof L1Character) {
@@ -128,7 +128,7 @@ public final class TomahawkBleedService {
          * 월드에서 사라졌거나 objectId가 다른 객체로 바뀐 경우 종료.
          * node가 target 참조를 가지고 있으므로 identity까지 확인한다.
          */
-        final L1Object live =
+        final CWorldObject live =
                 CWorld.getInstance().findObject(target.getId());
 
         if (live != target) {
@@ -149,7 +149,7 @@ public final class TomahawkBleedService {
 
         L1PcInstance attacker = null;
         if (attackerId != 0) {
-            final L1Object ao =
+            final CWorldObject ao =
                     CWorld.getInstance().findObject(attackerId);
 
             if (ao instanceof L1PcInstance) {

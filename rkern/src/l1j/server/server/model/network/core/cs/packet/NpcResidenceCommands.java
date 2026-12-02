@@ -3,7 +3,7 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.datatables.TownTable;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1TownLocation;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.L1ItemId;
@@ -15,7 +15,7 @@ import l1j.server.server.model.world.town.CResidenceSettlement;
 final class NpcResidenceCommands {
     private NpcResidenceCommands() {}
 
-    static boolean handle(L1PcInstance pc, L1Object object, int objectId, String command) {
+    static boolean handle(L1PcInstance pc, CWorldObject object, int objectId, String command) {
         boolean enroll = "set".equalsIgnoreCase(command);
         boolean leave = "clear".equalsIgnoreCase(command);
         if (!enroll && !leave && !"ask".equalsIgnoreCase(command)) return false;

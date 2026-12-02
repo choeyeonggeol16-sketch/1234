@@ -3,6 +3,7 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 /**
@@ -22,7 +23,7 @@ public class OmanAmuletHandler {
     public void clickItem(L1PcInstance pc, int itemId) {
         // 1. 기본 안전성 체크
         if (pc == null) return;
-        if (pc.isParalyzed() || pc.isSleeped() || pc.isDead()) return;
+        if (CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead()) return;
         
         // 2. 텔레포트 금지 스킬 체크 
         if (isTeleportBlocked(pc)) {

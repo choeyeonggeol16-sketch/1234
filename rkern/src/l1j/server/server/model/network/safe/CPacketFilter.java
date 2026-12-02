@@ -1,5 +1,6 @@
 package l1j.server.server.model.network.safe;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.ArrayDeque;
@@ -11,7 +12,6 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.GameUtils;
 
 public class CPacketFilter {
@@ -139,12 +139,12 @@ public class CPacketFilter {
 	    }
 	    
 	    // 이동중 불가
-	    if ((flg & FILTER_NONMOVABLE) != 0 && CommonUtil.isnonMoveSkill(pc)) {
+	    if ((flg & FILTER_NONMOVABLE) != 0 && !CCreatureSkillMod.CanMoveBySkill(pc)) {
 	    	 return RESULT_FILTER;
 	    }
 
 	    // 마비 상태 체크
-	    if ((flg & FILTER_PARALYZED) != 0 && (pc.isParalyzed() || pc.isSleeped())) {
+	    if ((flg & FILTER_PARALYZED) != 0 && CCreatureSkillMod.IsParalyzedOrAsleep(pc)) {
 	        return RESULT_FILTER;
 	    }
 

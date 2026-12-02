@@ -5,13 +5,20 @@ import java.sql.SQLException;
 import java.util.HexFormat;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.logging.Level;
+import l1j.server.server.Account;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.L1Character;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 import java.util.logging.Logger;
+import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_PssNativeWindow;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
@@ -151,6 +158,7 @@ public final class PlaySupport2019 {
         }
         // Nonblocking: DB lease admission happens on the existing ordered CacheD lane.
         if (!client.tryBeginPssClaim()) return;
+        final PssOwner owner = new PssOwner(client, pc);
         final int charId = pc.getId();
         try {
             CacheD.getInstance().submitDbJobOrdered(charId, () -> {
@@ -172,7 +180,7 @@ public final class PlaySupport2019 {
                 }
                 final AtomicBoolean accepted = new AtomicBoolean();
                 final AtomicBoolean settled = new AtomicBoolean();
-                CIOThreadCallback.getInstance().completeSession(client, () -> {
+                owner.complete(() -> {
                     try {
                         if (player(client) != pc || PssConfig.get() != admissionSettings
                                 || !admissionSettings.permits(pc)
@@ -205,6 +213,10 @@ public final class PlaySupport2019 {
                         }
                         accepted.set(true);
                         client.invalidatePssCache();
+                        for (CWorldObject known : pc.getKnownObjects()) {
+                            if (known instanceof L1MonsterInstance monster)
+                                advertiseUnavailableMonster(pc, monster);
+                        }
                     } finally {
                         client.endPssClaim();
                         if (!accepted.get()) settleLease(charId, lease, settled);
@@ -221,6 +233,59 @@ public final class PlaySupport2019 {
             sendStartPlaySupportAck(client, UNKNOWN_ERROR);
             LOG.log(Level.WARNING, "[PSS] CacheD admission rejected player=" + charId, rejected);
         }
+    }
+
+    /** Check an owner-thread movement/attack request without suppressing ordinary manual combat. */
+    public static boolean rejectHuntTarget(L1PcInstance hunter, int targetId, CWorldObject target) {
+        if (targetId <= 0) return false;
+        final CUserSocket client = hunter.getNetConnection();
+        final ClientAutomationSession session = clientHuntSession(hunter, client);
+        if (session == null) return false;
+        final int state = huntTargetState(hunter, target);
+        if (state == SC_PssNativeWindow.TARGET_AVAILABLE) return false;
+        SC_PssNativeWindow.huntTargetState(client, hunter, session, targetId, session.mapId(), state);
+        return true;
+    }
+
+    /** Native pursuit can begin before an attack packet reaches the server. */
+    public static void advertiseUnavailableMonster(L1PcInstance hunter, L1MonsterInstance target) {
+        final CUserSocket client = hunter.getNetConnection();
+        final ClientAutomationSession session = clientHuntSession(hunter, client);
+        if (session == null || target.getMap() != hunter.getMap()) return;
+        final int state = huntTargetState(hunter, target);
+        if (state != SC_PssNativeWindow.TARGET_AVAILABLE)
+            SC_PssNativeWindow.huntTargetState(client, hunter, session, target.getId(), session.mapId(), state);
+    }
+
+    /** Used by monster visibility publications and real safety-tile changes. */
+    public static void broadcastMonsterHuntState(L1MonsterInstance monster) {
+        for (L1PcInstance hunter : CWorld.getInstance().getVisiblePlayerFast(monster)) {
+            final CUserSocket client = hunter.getNetConnection();
+            final ClientAutomationSession session = clientHuntSession(hunter, client);
+            if (session == null || monster.getMap() != hunter.getMap() || !hunter.knownsObject(monster)) continue;
+            SC_PssNativeWindow.huntTargetState(client, hunter, session, monster.getId(), session.mapId(),
+                    huntTargetState(hunter, monster));
+        }
+    }
+
+    private static ClientAutomationSession clientHuntSession(L1PcInstance hunter, CUserSocket client) {
+        if (client == null) return null;
+        final ClientAutomationSession session = client.getAutomationSession();
+        return session != null && session.clientDriven() && session.playerStamp() == hunter.getSessionStamp()
+                && session.mapId() == hunter.getMapId() ? session : null;
+    }
+
+    static int huntTargetState(L1PcInstance hunter, CWorldObject object) {
+        if (!(object instanceof L1Character target) || target.isDead() || target.isInvisble()
+                || target.getMap() == null || target.getMap() != hunter.getMap())
+            return SC_PssNativeWindow.TARGET_RETRY;
+        if (target instanceof L1NpcInstance npc) {
+            if (npc.isDestroyed()) return SC_PssNativeWindow.TARGET_RETRY;
+            if (npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE)
+                return SC_PssNativeWindow.TARGET_BLOCKED;
+        }
+        return target instanceof L1MonsterInstance && target.getZoneType() == 1
+                ? SC_PssNativeWindow.TARGET_BLOCKED : SC_PssNativeWindow.TARGET_AVAILABLE;
     }
 
     private static void failClaim(CUserSocket client, L1PcInstance expected, String message) {
@@ -377,13 +442,17 @@ public final class PlaySupport2019 {
             if (client == null) continue;
             final ClientAutomationSession session = client.getAutomationSession();
             if (session == null || !session.clientDriven()) continue;
-            CIOThreadCallback.getInstance().completeSession(client, () -> {
+            new PssOwner(client, pc).complete(() -> {
                 client.invalidatePssCache();
                 final L1PcInstance live = player(client);
                 if (live != null && client.getAutomationSession() == session) {
                     if (!PssConfig.get().permits(live)) checkSession(client, live, session, System.nanoTime());
                     else refreshLease(client, live, session);
                 }
+            }, failure -> {
+                if (failure != null)
+                    Logger.getLogger(CIOThreadCallback.class.getName())
+                            .log(Level.WARNING, "CIO session completion failed", failure);
             });
         }
     }
@@ -445,6 +514,7 @@ public final class PlaySupport2019 {
     private static void refreshLease(CUserSocket client, L1PcInstance pc,
             ClientAutomationSession old) {
         if (client.getAutomationSession() != old || !client.tryBeginPssClaim()) return;
+        final PssOwner owner = new PssOwner(client, pc);
         final PssConfig.Settings settings = PssConfig.get();
         final int charId = old.quotaCharId();
         try {
@@ -456,12 +526,12 @@ public final class PlaySupport2019 {
                             settings.resetMinuteOfDay(), settings.resetNotBeforeMs());
                 } catch (SQLException | RuntimeException failure) {
                     LOG.log(Level.WARNING, "[PSS] lease rollover DB failed player=" + charId, failure);
-                    failRenewal(client, old);
+                    failRenewal(owner, old);
                     return;
                 }
                 final AtomicBoolean installed = new AtomicBoolean();
                 final AtomicBoolean settled = new AtomicBoolean();
-                CIOThreadCallback.getInstance().completeSession(client, () -> {
+                owner.complete(() -> {
                     ClientAutomationSession replacement = null;
                     try {
                         if (player(client) != pc || client.getAutomationSession() != old) return;
@@ -496,7 +566,7 @@ public final class PlaySupport2019 {
                         client.endPssClaim();
                         if (!installed.get()) {
                             if (next != null) settleLease(charId, next, settled);
-                            failRenewal(client, old);
+                            failRenewal(owner, old);
                         }
                     }
                 });
@@ -504,18 +574,43 @@ public final class PlaySupport2019 {
         } catch (RuntimeException rejected) {
             client.endPssClaim();
             LOG.log(Level.WARNING, "[PSS] lease rollover admission rejected player=" + charId, rejected);
-            failRenewal(client, old);
+            failRenewal(owner, old);
         }
     }
 
-    private static void failRenewal(CUserSocket client, ClientAutomationSession old) {
-        CIOThreadCallback.getInstance().completeSession(client, () -> {
+    private static void failRenewal(PssOwner owner, ClientAutomationSession old) {
+        final CUserSocket client = owner.client();
+        owner.complete(() -> {
             client.endPssClaim();
             if (client.releaseAutomation(old)) {
                 enqueueLeaseClose(old.quotaCharId(), old.quotaDayStartMs(), old.quotaToken(), null, false);
                 sendForceFinishPlaySupportNoti(client, UNKNOWN_ERROR);
             }
         }, failure -> { if (failure != null) client.endPssClaim(); });
+    }
+
+    // Lease changes can take the actor monitor to update tile occupancy. The
+    // owner shard serializes game actions without holding the socket monitor.
+    private record PssOwner(CUserSocket client, CWorld world, Account account, L1PcInstance actor,
+            int stamp, CConnectionState state, int shard) {
+        PssOwner(CUserSocket client, L1PcInstance actor) {
+            this(client, CWorld.getInstance(), client.getAccount(), actor, actor.getSessionStamp(),
+                    client.getConnectionState(), client.affinityShard());
+        }
+
+        void complete(Runnable action, Consumer<Throwable> completion) {
+            if (!client.isConnected()) {
+                completion.accept(new IllegalStateException("Session completion unavailable"));
+                return;
+            }
+            CIOThreadCallback.getInstance().completeOnShard(shard, () -> {
+                if (world != CWorld.getInstance() || client.getAccount() != account
+                        || client.getConnectionState() != state || client.affinityShard() != shard
+                        || player(client) != actor || actor.getSessionStamp() != stamp)
+                    throw new IllegalStateException("Stale session owner completion");
+                action.run();
+            }, completion);
+        }
     }
 
     private static L1PcInstance player(CUserSocket client) {

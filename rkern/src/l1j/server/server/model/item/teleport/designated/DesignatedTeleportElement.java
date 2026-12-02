@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.teleport.designated;
 
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.sql.ResultSet;
@@ -8,7 +9,6 @@ import java.sql.SQLException;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.shared.geometry.GamePoint;
-import l1j.server.server.utils.GameUtils;
 
 public class DesignatedTeleportElement{
 	public static DesignatedTeleportElement newInstance(ResultSet rs) throws SQLException{
@@ -118,7 +118,7 @@ public class DesignatedTeleportElement{
 			
 		return pc.getMap().isEscapable() 
 				&& !pc.isDead() 
-				&& !GameUtils.isNonAction(pc) 
+				&& CCreatureSkillMod.CanAct(pc)
 				&& !pc.get_teleport() 
 				&& !pc.isGhost() 
 				&& !pc.is_non_action()

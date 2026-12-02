@@ -10,9 +10,10 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.PathNodeWorld;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.npc.ai.CDesirePQ;
@@ -152,9 +153,7 @@ public final class CMoveToTargetAction {
             }
 
             final int targetDistance =
-                    creature.getLocation()
-                            .getTileLineDistance(
-                                    target.getLocation());
+                    creature.getTileLineDistance(target);
 
             if (targetDistance >= TARGET_CLEAR_DISTANCE) {
                 // The onEnd guard protects a newer target's ownership.
@@ -194,7 +193,7 @@ public final class CMoveToTargetAction {
             return CCreatureController.RESULT_INVALID;
         }
 
-        if (creature.발묶임상태()) {
+        if (!CCreatureSkillMod.CanMoveNpc(creature)) {
             creature._pathFindFailCount = 0;
             return CCreatureController.RESULT_RUNNING;
         }
@@ -940,7 +939,7 @@ public final class CMoveToTargetAction {
         if (oldId == 0 || (currentTarget != null && oldId == currentTarget.getId())) {
             return;
         }
-        final L1Object object = l1j.server.server.model.CWorld.getInstance()
+        final CWorldObject object = l1j.server.server.model.CWorld.getInstance()
                 .findObject(oldId);
         if (object instanceof L1Character) {
             ((L1Character) object).AbandonAttackLeaderOf(monster);
@@ -963,7 +962,7 @@ public final class CMoveToTargetAction {
             return;
         }
         if (existingId != 0) {
-            final L1Object object = l1j.server.server.model.CWorld.getInstance()
+            final CWorldObject object = l1j.server.server.model.CWorld.getInstance()
                     .findObject(existingId);
             if (object instanceof L1MonsterInstance) {
                 final L1MonsterInstance previous = (L1MonsterInstance) object;
@@ -1089,7 +1088,7 @@ public final class CMoveToTargetAction {
         L1Character best = null;
         int bestDistance = Integer.MAX_VALUE;
 
-        for (L1Object obj : creature.getKnownObjects()) {
+        for (CWorldObject obj : creature.getKnownObjects()) {
             if (!(obj instanceof L1MonsterInstance)) {
                 continue;
             }
@@ -1106,9 +1105,7 @@ public final class CMoveToTargetAction {
             }
 
             final int distance =
-                    creature.getLocation()
-                            .getTileLineDistance(
-                                    candidate.getLocation());
+                    creature.getTileLineDistance(candidate);
 
             if (distance >= bestDistance) {
                 continue;
@@ -1157,7 +1154,7 @@ public final class CMoveToTargetAction {
             return false;
         }
 
-        final int distance = npc.getLocation().getTileDistance(target.getLocation());
+        final int distance = npc.getTileDistance(target);
         if (npc.firstFound && distance > 3 && distance < 15) {
             if (TeleportToUser(npc, target)) {
                 npc.firstFound = false;

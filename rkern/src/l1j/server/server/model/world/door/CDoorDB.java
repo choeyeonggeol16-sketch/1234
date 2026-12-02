@@ -52,7 +52,7 @@ public final class CDoorDB {
             door.setId(IdFactory.getInstance().nextId());
             door.setDoorId(id);
             door.setCurrentSprite(sprite);
-            door.getLocation().set(x, y, map);
+            door.SetPos(x, y, map);
             door.setHomeX(x);
             door.setHomeY(y);
             door.setDirection(direction);

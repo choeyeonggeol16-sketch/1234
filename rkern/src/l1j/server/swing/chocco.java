@@ -88,7 +88,7 @@ public class chocco extends JFrame {
     public static javax.swing.JLayeredPane layout1;
     private javax.swing.JLayeredPane layout2, layout3, layout4, layout5;
     private javax.swing.JInternalFrame iframe, iframe2, iframe3;
-    private JTextField chat, name, exp, lawful, karma, adena, item, enweapon, enarmor, weightlimit, chatlvl, maxuser;
+    private JTextField chat, name, exp, lawful, karma, adena, item, weightlimit, chatlvl, maxuser;
     private JTabbedPane tabframe, chocco;
     private JScrollPane spGlobalChat, spClanChat, spPartyChat, spWhisper, spShop, spTrade, spWarehouse, spEnchant, spPickup, spUserList;
 
@@ -98,7 +98,7 @@ public class chocco extends JFrame {
     private JMenuItem menu1, menu2, menu3, menu4, menu5, menu6, menu7;
 
     public static JFrame setting;
-    private JLabel exp1, lawful1, karma1, adena1, item1, enweapon1, enarmor1, weightlimit1, chatlvl1, maxuser1;
+    private JLabel exp1, lawful1, karma1, adena1, item1, weightlimit1, chatlvl1, maxuser1;
 
     private JFrame userFrame;
     private JTextArea statusArea;
@@ -589,8 +589,6 @@ public class chocco extends JFrame {
         weightlimit = new JTextField("", 5);
         lawful = new JTextField("", 5);
         karma = new JTextField("", 5);
-        enweapon = new JTextField("", 5);
-        enarmor = new JTextField("", 5);
         set = new JButton("설정 저장");
 
         chatlvl1 = new JLabel(" 채팅 레벨");
@@ -601,8 +599,6 @@ public class chocco extends JFrame {
         weightlimit1 = new JLabel("무게 최대치");
         lawful1 = new JLabel("라우풀 배율");
         karma1 = new JLabel("카르마 배율");
-        enweapon1 = new JLabel("무기 인챈율");
-        enarmor1 = new JLabel("방어 인챈율");
 
         JPanel panel = new JPanel(new GridLayout(0, 2, 5, 3));
         panel.setBackground(WIN_FACE);
@@ -615,8 +611,6 @@ public class chocco extends JFrame {
         panel.add(weightlimit1); panel.add(weightlimit);
         panel.add(lawful1); panel.add(lawful);
         panel.add(karma1); panel.add(karma);
-        panel.add(enweapon1); panel.add(enweapon);
-        panel.add(enarmor1); panel.add(enarmor);
 
         set.setMargin(new Insets(2, 8, 2, 8));
         set.addActionListener(e -> setMouseClicked(null));
@@ -646,8 +640,6 @@ public class chocco extends JFrame {
         weightlimit.setText(String.valueOf(Config.RATE_WEIGHT_LIMIT));
         lawful.setText(String.valueOf(Config.RATE_LAWFUL));
         karma.setText(String.valueOf(Config.RATE_KARMA));
-        enweapon.setText(String.valueOf(Config.ENCHANT_CHANCE_WEAPON));
-        enarmor.setText(String.valueOf(Config.ENCHANT_CHANCE_ARMOR));
 
         setting.setLocation(getX() + 120, getY() + 100);
         setting.setVisible(true);
@@ -831,15 +823,12 @@ public class chocco extends JFrame {
 			Config.RATE_WEIGHT_LIMIT = Double.parseDouble(weightlimit.getText());
 			Config.RATE_LAWFUL = Double.parseDouble(lawful.getText());
 			Config.RATE_KARMA = Double.parseDouble(karma.getText());
-			Config.ENCHANT_CHANCE_ARMOR = Integer.parseInt(enarmor.getText());
-			Config.ENCHANT_CHANCE_WEAPON = Integer.parseInt(enweapon.getText());
 
 			appendLog(txtGlobalChat, "\n        [   서버 설정   ]");
 			appendLog(txtGlobalChat, "    [설정] 채팅 레벨 : " + Config.GLOBAL_CHAT_LEVEL);
 			appendLog(txtGlobalChat, "    [설정] 최대 접속 인원 : " + Config.MAX_ONLINE_USERS);
 			appendLog(txtGlobalChat, "    [설정] 경험치 : " + Config.RATE_XP + " - 아데나 : " + Config.RATE_DROP_ADENA + " - 아이템 : " + Config.RATE_DROP_ITEMS);
 			appendLog(txtGlobalChat, "    [설정] 무게 : " + Config.RATE_WEIGHT_LIMIT + " - 라우풀 : " + Config.RATE_LAWFUL + " - 카르마 : " + Config.RATE_KARMA);
-			appendLog(txtGlobalChat, "    [설정] [인챈트] 무기 : " + Config.ENCHANT_CHANCE_WEAPON + " - 방어구 : " + Config.ENCHANT_CHANCE_ARMOR);
 			appendLog(txtGlobalChat, "       [  서버 설정 완료  ]");
 			setting.setVisible(false);
 		} catch (Exception e) {

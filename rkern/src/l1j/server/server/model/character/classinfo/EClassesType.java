@@ -67,6 +67,10 @@ public enum EClassesType {
 		EClassesType t = _gfxToClass.get(gfx);
 		return t == null ? PRINCE : t;
 	}
+
+	public static boolean isKnownGfx(int gfx) {
+		return _gfxToClass.containsKey(gfx);
+	}
 	
 	public static EClassesType fromRand(){
 		EClassesType[] types = EClassesType.values();

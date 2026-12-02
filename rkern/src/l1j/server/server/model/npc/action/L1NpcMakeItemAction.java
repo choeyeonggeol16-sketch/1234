@@ -34,7 +34,7 @@ import org.w3c.dom.NodeList;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.L1ObjectAmount;
 import l1j.server.server.model.inventory.CUserInventory;
@@ -240,17 +240,17 @@ public class L1NpcMakeItemAction extends L1NpcXmlAction {
     }
 
     @Override
-    public L1NpcHtml execute(String name, L1PcInstance pc, L1Object obj, byte[] args) {
+    public L1NpcHtml execute(String name, L1PcInstance pc, CWorldObject obj, byte[] args) {
         throw new IllegalStateException("XML craft requires continuation entry");
     }
 
     @Override
-    public L1NpcHtml executeWithAmount(String name, L1PcInstance pc, L1Object obj, int amount) {
+    public L1NpcHtml executeWithAmount(String name, L1PcInstance pc, CWorldObject obj, int amount) {
         throw new IllegalStateException("XML craft requires continuation entry");
     }
 
     @Override
-    public L1NpcHtml executeDeferred(String name, L1PcInstance pc, L1Object obj,
+    public L1NpcHtml executeDeferred(String name, L1PcInstance pc, CWorldObject obj,
             byte[] args, Consumer<L1NpcHtml> completion) {
         if (!(obj instanceof L1NpcInstance)) return L1NpcHtml.HTML_CLOSE;
         if (!supportsSuccessQuests(pc)) return rejectUnsafeQuestReward(pc);
@@ -263,7 +263,7 @@ public class L1NpcMakeItemAction extends L1NpcXmlAction {
     }
 
     @Override
-    public L1NpcHtml executeAmountDeferred(String name, L1PcInstance pc, L1Object obj,
+    public L1NpcHtml executeAmountDeferred(String name, L1PcInstance pc, CWorldObject obj,
             int amount, Consumer<L1NpcHtml> completion) {
         if (!(obj instanceof L1NpcInstance npc)) return L1NpcHtml.HTML_CLOSE;
         if (!supportsSuccessQuests(pc)) return rejectUnsafeQuestReward(pc);
@@ -278,7 +278,7 @@ public class L1NpcMakeItemAction extends L1NpcXmlAction {
     }
 
     private static L1NpcHtml outcome(L1NpcAction branch, String name, L1PcInstance pc,
-            L1Object obj, Consumer<L1NpcHtml> completion) {
+            CWorldObject obj, Consumer<L1NpcHtml> completion) {
         if (branch == null) return L1NpcHtml.HTML_CLOSE;
         L1NpcHtml result = branch.executeDeferred(name, pc, obj, EMPTY_ARGS,
                 html -> completion.accept(html == null ? L1NpcHtml.HTML_CLOSE : html));
@@ -286,7 +286,7 @@ public class L1NpcMakeItemAction extends L1NpcXmlAction {
     }
 
     private static void completeOutcome(L1NpcAction branch, String name, L1PcInstance pc,
-            L1Object obj, Consumer<L1NpcHtml> completion) {
+            CWorldObject obj, Consumer<L1NpcHtml> completion) {
         L1NpcHtml result = outcome(branch, name, pc, obj, completion);
         if (result != DEFERRED) completion.accept(result);
     }

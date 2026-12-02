@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.datatables.CObjectDB.CNpcClassDropData;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.drop.ItemDropStruct;
@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.shared.GameRandom;
 
-public class L1Npc extends L1Object implements Cloneable {
+public class L1Npc extends CWorldObject implements Cloneable {
 
 	private static final long serialVersionUID = 1L;
 

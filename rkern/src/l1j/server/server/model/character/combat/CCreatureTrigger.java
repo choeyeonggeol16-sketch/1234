@@ -25,12 +25,12 @@ public final class CCreatureTrigger {
     }
 
     /** PumpStart and PumpEnd run in the existing CIO-owned effect mutation. */
-    public static int PumpStart(int activeMask, int skillId) {
+    public static long PumpStart(long activeMask, int skillId) {
         return activeMask | GetBuffTriggerBit(skillId);
     }
 
-    public static int PumpEnd(int activeMask, int skillId) {
-        return activeMask & ~GetBuffTriggerBit(skillId);
+    public static long PumpEnd(long activeMask, int skillId) {
+        return activeMask & ~((long) GetBuffTriggerBit(skillId));
     }
 
     /** Called exactly once after physical hit confirmation, before HP commit.

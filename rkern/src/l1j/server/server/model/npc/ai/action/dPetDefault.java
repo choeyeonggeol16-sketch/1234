@@ -40,8 +40,7 @@ public final class dPetDefault {
         if (mode == EXTEND) {
             // L1's extend command keeps its original 4..7-tile band.
             dFollow.clear(creature);
-            final int distance = creature.getLocation()
-                    .getTileLineDistance(master.getLocation());
+            final int distance = creature.getTileLineDistance(master);
             if (distance < 4) {
                 int dir = creature.targetReverseDirection(
                         master.getX(), master.getY());
@@ -96,8 +95,7 @@ public final class dPetDefault {
             return true;
         }
 
-        final boolean close = creature.getLocation()
-                .getTileLineDistance(master.getLocation()) <= CMoveAction.FOLLOW_RADIUS;
+        final boolean close = creature.getTileLineDistance(master) <= CMoveAction.FOLLOW_RADIUS;
         final boolean stopped = dFollow.follow(creature, master);
         if (close && !stopped) {
             CCreatureController.sleep(creature, 500L);

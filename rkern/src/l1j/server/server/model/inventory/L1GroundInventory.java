@@ -4,7 +4,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -31,7 +31,7 @@ public class L1GroundInventory extends CInventory {
     /** CWorld performs the first publication under the map tile's stable key lock. */
     public L1GroundInventory(int objectId, int x, int y, L1Map terrain) {
         setId(objectId);
-        getLocation().set(x, y, terrain);
+        SetPos(x, y, terrain);
     }
 
     /** A ground item's visible identity is the item, not this tile bucket. */
@@ -67,7 +67,7 @@ public class L1GroundInventory extends CInventory {
         if (!ready(viewer, epoch) || !viewer.knownsObject(item)) return;
         final var client = viewer.getNetConnection();
         if (client == null || client.getActiveChar() != viewer) return;
-        final L1Object current = CWorld.getInstance().findObject(item.getId());
+        final CWorldObject current = CWorld.getInstance().findObject(item.getId());
         if (current instanceof L1ItemInstance replacement && replacement != item
                 && viewer.knownsObject(replacement) && isVisibleGroundItem(viewer, replacement)) {
             viewer.removeKnownObject(item);

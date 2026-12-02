@@ -32,7 +32,7 @@ public final class StatReset {
             SC_SystemMessage.send(pc, "스텟초기화는 51레벨 이상만 가능합니다.");
             return;
         }
-        if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
             SC_SystemMessage.send(pc, "안전한 지역에서만 사용할 수 있습니다.");
             return;
         }

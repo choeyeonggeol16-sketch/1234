@@ -34,12 +34,17 @@ public final class ItemReceiptOperations {
 
     static void UseAtomicEnchantSuccess(L1PcInstance pc, L1ItemInstance scroll,
             L1ItemInstance target, CUserSocket client, int delta, Runnable afterCommitted) {
-        submitEnchant(pc, scroll, target, client, delta, false, afterCommitted);
+        submitEnchant(pc, scroll, target, client, delta, false, false, afterCommitted);
     }
 
     static void useAtomicEnchantFailure(L1PcInstance pc, L1ItemInstance scroll,
             L1ItemInstance target, Runnable afterCommitted) {
-        submitEnchant(pc, scroll, target, null, 0, true, afterCommitted);
+        useAtomicEnchantFailure(pc, scroll, target, target != null && EnchantmentOutcomeEffects.resetsOnFailure(target), afterCommitted);
+    }
+
+    static void useAtomicEnchantFailure(L1PcInstance pc, L1ItemInstance scroll,
+            L1ItemInstance target, boolean reset, Runnable afterCommitted) {
+        submitEnchant(pc, scroll, target, null, 0, true, reset, afterCommitted);
     }
 
     static void useEnchantScrollOnly(L1PcInstance pc, L1ItemInstance scroll, Runnable afterCommitted) {
@@ -55,10 +60,9 @@ public final class ItemReceiptOperations {
     }
 
     private static void submitEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
-            CUserSocket client, int delta, boolean failure, Runnable afterCommitted) {
+            CUserSocket client, int delta, boolean failure, boolean reset, Runnable afterCommitted) {
         if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
         final int previous = target.getEnchantLevel();
-        final boolean reset = failure && EnchantmentOutcomeEffects.resetsOnFailure(target);
         try (L1InventoryTransaction tx = beginEnchantReceipt(pc, scroll, target)) {
             if (!tx.debit(scroll, 1)) return;
             if (failure) tx.stageEnchantFailure(target, previous, reset);

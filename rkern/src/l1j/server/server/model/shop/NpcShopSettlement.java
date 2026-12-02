@@ -35,7 +35,7 @@ final class NpcShopSettlement {
 
     private NpcShopSettlement() {}
 
-    static void purchase(CBuySell shop, L1PcInstance pc, L1ShopBuyOrderList orders, Runnable afterCommitted) {
+    static void purchase(CBuySell shop, L1PcInstance pc, ItemAmountDataStruct orders, Runnable afterCommitted) {
         ShopPolicy policy = shop.policy();
         int npcId = shop.getNpcId();
         int price = policy == ShopPolicy.ADENA ? orders.getTotalPriceTaxIncluded() : orders.getTotalPrice();
@@ -56,13 +56,18 @@ final class NpcShopSettlement {
             default -> ownerShopLane(pc.getId());
         };
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, orderKey)) {
-            for (L1ShopBuyOrder order : orders.orders()) {
-                if (!shop.canOffer(order.getItem(), pc)) return;
-                if (policy == ShopPolicy.CHECK && Config.IS_CHECKBOX_RULES_USE) {
-                    int itemId = order.getItem().getItemId();
-                    if (itemId >= 4100251 && itemId <= 4100253) {
-                        SC_SystemMessage.send(pc, order.getItem().getItem().getName() + "는 이벤트기간에만 구매가능 합니다.");
-                        return;
+            for (ItemAmountData order : orders.orders()) {
+                final var offer = order.getItem();
+                // Stock and time-limited offers may change between checks.
+                final int checks = order.isStackable() ? 1 : order.getCount();
+                for (int i = 0; i < checks; i++) {
+                    if (!shop.canOffer(offer, pc)) return;
+                    if (policy == ShopPolicy.CHECK && Config.IS_CHECKBOX_RULES_USE) {
+                        int itemId = offer.getItemId();
+                        if (itemId >= 4100251 && itemId <= 4100253) {
+                            SC_SystemMessage.send(pc, offer.getItem().getName() + "는 이벤트기간에만 구매가능 합니다.");
+                            return;
+                        }
                     }
                 }
             }
@@ -99,9 +104,13 @@ final class NpcShopSettlement {
                         } else if (reservation != null) reservation.release();
                     });
                 }
-                for (L1ShopBuyOrder order : orders.orders()) {
-                    L1ItemInstance item = ShopDelivery.create(npcId, policy, order);
-                    if (tx.grant(item) == null) throw new IllegalStateException("Shop grant rejected");
+                for (ItemAmountData order : orders.orders()) {
+                    final int entries = order.isStackable() ? 1 : order.getCount();
+                    final int amount = order.isStackable() ? order.getCount() : 1;
+                    for (int i = 0; i < entries; i++) {
+                        L1ItemInstance item = ShopDelivery.create(npcId, policy, order.getItem(), amount);
+                        if (tx.grant(item) == null) throw new IllegalStateException("Shop grant rejected");
+                    }
                 }
                 if (mileage > 0) grant(tx, 131300, mileage);
 
@@ -178,11 +187,13 @@ final class NpcShopSettlement {
         return false;
     }
 
-    private static CBugRace.Sale reserveRaceTickets(L1ShopBuyOrderList orders) {
-        final int[] skus = new int[orders.orders().size()];
+    private static CBugRace.Sale reserveRaceTickets(ItemAmountDataStruct orders) {
+        final var rows = orders.orders();
+        final int[] skus = new int[rows.size()];
         final int[] quantities = new int[skus.length];
+        // ReserveSale validates all rows under one race monitor and totals by lane.
         for (int i = 0; i < skus.length; i++) {
-            final L1ShopBuyOrder order = orders.orders().get(i);
+            final ItemAmountData order = rows.get(i);
             skus[i] = order.getItem().getItemId();
             quantities[i] = order.getCount();
         }
@@ -206,7 +217,7 @@ final class NpcShopSettlement {
         return CacheD.accountOrderKey("npc-shop:", ownerId);
     }
 
-    private static int taxOrderKey(int npcId, L1ShopBuyOrderList orders, int ownerId) {
+    private static int taxOrderKey(int npcId, ItemAmountDataStruct orders, int ownerId) {
         L1TaxCalculator calc = orders.getTaxCalculator();
         int castleId = L1CastleLocation.getCastleIdByNpcid(npcId);
         boolean taxable = castleId != 0 && calc.calcCastleTaxPrice(orders.getTotalPrice()) > 0
@@ -214,7 +225,7 @@ final class NpcShopSettlement {
         return taxable ? CacheD.accountOrderKey("$castle-treasury-global") : ownerShopLane(ownerId);
     }
 
-    private static Runnable stageTax(L1InventoryTransaction tx, int npcId, L1ShopBuyOrderList orders) {
+    private static Runnable stageTax(L1InventoryTransaction tx, int npcId, ItemAmountDataStruct orders) {
         L1TaxCalculator calc = orders.getTaxCalculator();
         int price = orders.getTotalPrice();
         int castleId = L1CastleLocation.getCastleIdByNpcid(npcId);

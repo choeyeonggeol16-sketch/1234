@@ -5,7 +5,7 @@ import java.util.List;
 import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -122,9 +122,9 @@ public final class CGetItemAction {
         L1ItemInstance found = null;
         int nearest = AIR_FOOD_RADIUS + 1;
         final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
-        final List<L1Object> nearby = grid.borrowNearby(npc, AIR_FOOD_RADIUS);
+        final List<CWorldObject> nearby = grid.borrowNearby(npc, AIR_FOOD_RADIUS);
         try {
-            for (L1Object obj : nearby) {
+            for (CWorldObject obj : nearby) {
                 if (!(obj instanceof L1GroundInventory)) continue;
                 final L1GroundInventory ground = (L1GroundInventory) obj;
                 for (L1ItemInstance item : ground.getItems()) {
@@ -237,9 +237,9 @@ public final class CGetItemAction {
         int nearestDistance = maxDistance + 1;
 
         final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
-        final List<L1Object> nearby = grid.borrowNearby(creature, maxDistance);
+        final List<CWorldObject> nearby = grid.borrowNearby(creature, maxDistance);
         try {
-            for (L1Object obj : nearby) {
+            for (CWorldObject obj : nearby) {
                 if (!(obj instanceof L1GroundInventory)) {
                     continue;
                 }

@@ -5,7 +5,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -38,7 +38,7 @@ public final class CS_GiveItem {
             return;
         }
 
-        final L1Object object = CWorld.getInstance().findObject(targetId);
+        final CWorldObject object = CWorld.getInstance().findObject(targetId);
 
         if (!(object instanceof L1NpcInstance)) {
             return;
@@ -51,7 +51,7 @@ public final class CS_GiveItem {
         // 서버 좌표 기준: 같은 맵 + 인접 1칸 이내만 아이템 주기 허용.
         if (target.isDead()
                 || target.getMapId() != pc.getMapId()
-                || pc.getLocation().getTileLineDistance(target.getLocation()) > 2) {
+                || pc.getTileLineDistance(target) > 2) {
             return;
         }
 

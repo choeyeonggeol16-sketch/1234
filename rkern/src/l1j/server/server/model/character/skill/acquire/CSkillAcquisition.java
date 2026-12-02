@@ -7,6 +7,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
@@ -27,6 +28,7 @@ public final class CSkillAcquisition {
         CSkillDB definitions = CSkillDB.getInstance();
         int[] levels = new int[30];
         for (int skillId : acquiredIds) {
+            if (skillId == L1SkillId.FINAL_BURN) continue;
             L1Skills skill = definitions.getTemplate(skillId);
             if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) continue;
             int slot = skillId == 234 ? skill.getSkillLevel() : skill.getSkillLevel() - 1;

@@ -11,9 +11,10 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -22,7 +23,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.GameUtils;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class ShadowBindingItemEffect {
@@ -32,7 +32,7 @@ final class ShadowBindingItemEffect {
     public static void 쉐도우(L1PcInstance pc, int targetId, L1ItemInstance item) {
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-        L1Object target = CWorld.getInstance().findObject(targetId);
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
         if ((pc.getType() == 4 && pc.getLevel() >= 80) || pc.isGm()) {
             if (target != null) {
                 if (target instanceof L1PcInstance) {
@@ -53,7 +53,7 @@ final class ShadowBindingItemEffect {
                         SC_SystemMessage.send(pc, "\\fY쉐도우스탭 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return;
                     }
-                    if (GameUtils.isNonAction(pc) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
                         return;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -149,7 +149,7 @@ final class ShadowBindingItemEffect {
                         SC_SystemMessage.send(pc, "\\fY쉐도우스탭 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return;
                     }
-                    if (GameUtils.isNonAction(pc) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
                         return;
                     }
                     if (pc.isInvisble()) {

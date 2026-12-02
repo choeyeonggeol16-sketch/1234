@@ -50,7 +50,7 @@ public class MonsterSpawnBuilder {
 		L1MonsterInstance m = new L1MonsterInstance(npc);
 		m.setId(IdFactory.getInstance().nextId());
 		m.setMap(mapid);
-		m.getLocation().forward(0);
+		m.forwardPosition(0);
 		m.setX(x); m.setHomeX(x);
 		m.setY(y); m.setHomeY(y);
 		m.setHeading(GameRandom.nextInt(8));

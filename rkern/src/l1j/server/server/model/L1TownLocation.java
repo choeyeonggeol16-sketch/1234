@@ -347,32 +347,19 @@ public class L1TownLocation {
 	private L1TownLocation() {}
 
 	public static int[] getGetBackLoc(int town_id) {
-		final int[] loc = new int[3];
-
-		if (town_id < 0 || town_id > MAX_TOWN_ID) {
-			return fillDefaultSilverKnight(loc);
-		}
-		final Point[] candidates = GETBACK_LOCS_BY_TOWN[town_id];
-		if (candidates == null || candidates.length == 0) {
-			return fillDefaultSilverKnight(loc);
-		}
-
-		final int rnd = GameRandom.nextInt(candidates.length);
-		final Point p = candidates[rnd];
-		loc[0] = p.getX();
-		loc[1] = p.getY();
-		loc[2] = GETBACK_MAP_BY_TOWN[town_id];
-		return loc;
+		final long point = getTownRestartPoint(town_id);
+		return new int[] {LocalWorldMap.positionX(point), LocalWorldMap.positionY(point),
+				LocalWorldMap.positionMap(point)};
 	}
 
-	private static int[] fillDefaultSilverKnight(int[] loc) {
-		final Point[] candidates = GETBACK_LOC_SILVER_KNIGHT_TOWN;
-		final int rnd = GameRandom.nextInt(candidates.length);
-		final Point p = candidates[rnd];
-		loc[0] = p.getX();
-		loc[1] = p.getY();
-		loc[2] = GETBACK_MAP_SILVER_KNIGHT_TOWN;
-		return loc;
+	public static long getTownRestartPoint(int townId) {
+		if (townId < 0 || townId > MAX_TOWN_ID || GETBACK_LOCS_BY_TOWN[townId] == null
+				|| GETBACK_LOCS_BY_TOWN[townId].length == 0) {
+			townId = TOWNID_SILVER_KNIGHT_TOWN;
+		}
+		final Point[] candidates = GETBACK_LOCS_BY_TOWN[townId];
+		final Point point = candidates[GameRandom.nextInt(candidates.length)];
+		return CSetting.PackRestartPoint(point.getX(), point.getY(), GETBACK_MAP_BY_TOWN[townId]);
 	}
 
 	public static int getTownTaxRateByNpcid(int npcid) {

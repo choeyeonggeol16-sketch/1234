@@ -14,9 +14,10 @@ import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.search.inventory.InventoryFindItemFilter;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -28,7 +29,7 @@ import l1j.server.server.shared.L1Type;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1Item;
 
-public class CInventory extends L1Object {
+public class CInventory extends CWorldObject {
 	private static final long serialVersionUID = 1L;
 
 	protected final CItemList _items = new CItemList();
@@ -255,19 +256,24 @@ public class CInventory extends L1Object {
 
 	/** Preserve legacy constructor, identification and enchant ordering for each overload. */
 	private L1ItemInstance CreateOrAddItem(int id, int count, boolean withEnchant, boolean identified, int enchant) {
-		if (rejectPendingItemTransfer())
-			throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
+		RequireItemMutationAllowed();
 		if (count <= 0 || count > MAX_AMOUNT) return null;
 		final L1Item template = CObjectDB.GetItem(id);
 		if (template == null) return null;
-        if (this instanceof CUserInventory && (long) GetItemAmount(id) + count > MAX_AMOUNT) return null;
+        final boolean userInventory = this instanceof CUserInventory;
+        final int existingCount = userInventory ? GetItemAmount(id) : 0;
+        if (userInventory && (long) existingCount + count > MAX_AMOUNT) return null;
 		if (template.isStackable()) {
+            final int classId = template.getItemId();
+            if (existingCount > 0 && !Warehouse.chargeMergeItem(classId)
+                    && !L1ItemInstance.HasOrdinaryNewItemExpiry(classId) && !CacheD.isItemTransferReplaying()) {
+                return CreateOrAddOrdinaryStack(template, count);
+            }
 			final L1ItemInstance item = new L1ItemInstance(template, count);
 			if (!withEnchant) item.setIdentified(identified);
-            // Initialize before matching. Allocate an ID only for a new row.
 			return AddItemToInventory(item, false, false, 0, true);
 		}
-        final int limit = this instanceof CUserInventory ? CUserInventory.MAX_SIZE : Config.MAX_NPC_ITEM;
+        final int limit = userInventory ? CUserInventory.MAX_SIZE : Config.MAX_NPC_ITEM;
         // Charge-based objects can merge into an existing row; do not apply
         // a per-instance slot limit to those legacy refill items.
         if (count > limit || (!Warehouse.chargeMergeItem(id) && (long) getSize() + count > limit)) return null;
@@ -286,6 +292,23 @@ public class CInventory extends L1Object {
 		}
 		return result;
 	}
+
+    private L1ItemInstance CreateOrAddOrdinaryStack(L1Item template, int count) {
+        // Match the second admission check in AddItemToInventory while holding the inventory monitor.
+        RequireItemMutationAllowed();
+        if ((long) GetItemAmount(template.getItemId()) + count > MAX_AMOUNT) return null;
+        final int chargeCount = L1ItemInstance.GetInitialChargeCount(template);
+        final int remainingTime = L1ItemInstance.GetInitialRemainingTime(template);
+        final L1ItemInstance target = _items.GetMergeableNewStack(template, chargeCount, remainingTime);
+        if (target != null) {
+            changeStackCount(target, count);
+            return target;
+        }
+        final L1ItemInstance created = new L1ItemInstance(template, count);
+        positionItem(created);
+        InitializeIncomingItem(created, chargeCount, false, false, 0);
+        return RegisterLocalNewItem(created);
+    }
 
 	/** The newly allocated object belongs to this creation path until insertion succeeds. */
 	private L1ItemInstance registerCreatedItem(L1ItemInstance item) {
@@ -385,18 +408,7 @@ public class CInventory extends L1Object {
 			}
 		}
 
-		item.setChargeCount(chargeCount);
-
-		L1ItemInstance.InitializeNewItemLifetimeAndFuel(item, !treasure);
-
-		if (!treasure) {
-			item.setBless(explicitBless ? bless : item.getItem().getBless());
-			item.setIdentified(true);
-			item.set_bless_level(item.get_bless_level());
-			item.set_item_level(item.get_item_level());
-		} else {
-			item.setBless(item.getBless());
-		}
+        InitializeIncomingItem(item, chargeCount, treasure, explicitBless, bless);
         if (item.isStackable()) {
             final L1ItemInstance target = findMergeItem(item);
             if (target != null) {
@@ -404,19 +416,37 @@ public class CInventory extends L1Object {
                 return target;
             }
         }
-        if (localNew) {
-            item.setId(IdFactory.getInstance().nextId());
-            final CWorld world = CWorld.getInstance();
-            try {
-                world.storeObject(item);
-                insertLinkedItem(item);
-            } catch (RuntimeException failure) {
-                if (!_items.Have(item)) world.removeObject(item);
-                throw failure;
-            }
-        } else insertLinkedItem(item);
+		if (localNew) return RegisterLocalNewItem(item);
+        insertLinkedItem(item);
 		return item;
 	}
+
+    private static void InitializeIncomingItem(L1ItemInstance item, int chargeCount,
+            boolean treasure, boolean explicitBless, int bless) {
+        item.setChargeCount(chargeCount);
+        L1ItemInstance.InitializeNewItemLifetimeAndFuel(item, !treasure);
+        if (!treasure) {
+            item.setBless(explicitBless ? bless : item.getItem().getBless());
+            item.setIdentified(true);
+            item.set_bless_level(item.get_bless_level());
+            item.set_item_level(item.get_item_level());
+        } else {
+            item.setBless(item.getBless());
+        }
+    }
+
+    private L1ItemInstance RegisterLocalNewItem(L1ItemInstance item) {
+        item.setId(IdFactory.getInstance().nextId());
+        final CWorld world = CWorld.getInstance();
+        try {
+            world.storeObject(item);
+            insertLinkedItem(item);
+        } catch (RuntimeException failure) {
+            if (!_items.Have(item)) world.removeObject(item);
+            throw failure;
+        }
+        return item;
+    }
 
     protected final boolean rejectPendingItemTransfer() {
         if (!(this instanceof CUserInventory)) return false;
@@ -429,6 +459,11 @@ public class CInventory extends L1Object {
         return !CacheD.isItemTransferReplaying();
     }
 
+    private void RequireItemMutationAllowed() {
+        if (rejectPendingItemTransfer())
+            throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
+    }
+
 	protected void persistTransferCount(L1ItemInstance item) {
 	}
 
@@ -437,8 +472,7 @@ public class CInventory extends L1Object {
 
     /** Shared admission only; each caller retains its own merge and initialization rules. */
     private boolean ValidateIncomingItem(L1ItemInstance item) {
-        if (rejectPendingItemTransfer())
-            throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
+        RequireItemMutationAllowed();
         if (item == null || item.getCount() <= 0 || item.getCount() > MAX_AMOUNT
                 || (!item.isStackable() && item.getCount() != 1)) return false;
         CItemList.requireDetached(item);
@@ -660,6 +694,21 @@ public class CInventory extends L1Object {
     /** One durable receipt for a selected warehouse withdrawal. */
     public synchronized boolean tradeWarehouseWithdrawalBatch(int[] ids, int[] counts,
             Warehouse source, int feeItemId, int feeEach, java.sql.Timestamp[] deadlines,
+            Runnable onCommitted) {
+        final ItemTime[] values;
+        if (deadlines == null) {
+            values = null;
+        } else {
+            if (ids == null || deadlines.length != ids.length || deadlines.length > 100) return false;
+            values = new ItemTime[deadlines.length];
+            for (int i = 0; i < deadlines.length; i++) values[i] = ItemTime.fromTimestamp(deadlines[i]);
+        }
+        return WarehouseWithdrawalTransaction.RequestBatch(this, ids, counts, source, feeItemId, feeEach,
+                values, onCommitted);
+    }
+
+    public synchronized boolean tradeWarehouseWithdrawalBatchWithDeadlines(int[] ids, int[] counts,
+            Warehouse source, int feeItemId, int feeEach, ItemTime[] deadlines,
             Runnable onCommitted) {
         return WarehouseWithdrawalTransaction.RequestBatch(this, ids, counts, source, feeItemId, feeEach,
                 deadlines, onCommitted);

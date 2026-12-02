@@ -141,7 +141,7 @@ public class L1CardAlchemy1 {
             SC_SystemMessage.send(pc, "합성에 필요한 아데나가 부족합니다.");
             return false;
         }
-        if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
             SC_SystemMessage.send(pc, "안전한 지역에서만 사용할 수 있습니다.");
             return false;
         }

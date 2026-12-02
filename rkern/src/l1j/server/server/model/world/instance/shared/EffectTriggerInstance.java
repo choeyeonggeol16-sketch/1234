@@ -2,14 +2,14 @@ package l1j.server.server.model.world.instance.shared;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 
-public class EffectTriggerInstance extends L1Object{
+public class EffectTriggerInstance extends CWorldObject{
 
 	public static EffectTriggerInstance newInstance(int identity, int sprite, int action, int x, int y, short map_id){
 		EffectTriggerInstance trigger = new EffectTriggerInstance();

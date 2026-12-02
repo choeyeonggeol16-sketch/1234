@@ -2,7 +2,7 @@ package l1j.server.server.model.item.treasure;
 
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
@@ -11,7 +11,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.utils.BytesOutputStream;
 
-public class L1TreasureChest extends L1Object {
+public class L1TreasureChest extends CWorldObject {
 	private static final long 	serialVersionUID 	= 1L;
 	public static final int 	CHEST_OPEN 			= 28;
 	public static final int 	CHEST_CLOSE 		= 29;

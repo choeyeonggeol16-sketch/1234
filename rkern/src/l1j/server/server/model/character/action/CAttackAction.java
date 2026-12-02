@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.action;
 
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.logging.Level;
@@ -21,7 +23,7 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1ScarecrowInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.character.transform.CTransformCombatData;
 import l1j.server.server.model.CWorld;
@@ -46,7 +48,11 @@ import l1j.server.server.model.character.companion.instance.CompanionAttackHandl
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.helper.WeakExposeHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.map.CGeoData;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackCritical;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackMissPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
@@ -60,11 +66,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_UseArrowSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.L1Type;
+import l1j.server.server.types.Point;
 import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.GameUtils;
 import l1j.server.server.utils.TYUtil;
@@ -127,7 +135,7 @@ public final class CAttackAction extends CNewAction {
             return true;
         }
 
-        if (isAuto && (owner.is_non_action() || GameUtils.isStunSkill(owner))) {
+        if (isAuto && !CCreatureSkillMod.CanContinueAutoAttack(owner)) {
             AddTimer(5);
             return false;
         }
@@ -170,15 +178,19 @@ public final class CAttackAction extends CNewAction {
         if (controller.HasPendingAction()) {
             return false;
         }
-        final L1Object targetObj = CWorld.getInstance().findObject(tId);
+        final CWorldObject targetObj = CWorld.getInstance().findObject(tId);
+        if (PlaySupport2019.rejectHuntTarget(owner, tId, targetObj)) return false;
         if (!(targetObj instanceof L1Character target)) {
             return false;
         }
 
-        if (target.isDead()
-                || owner.getMapId() != target.getMapId()
-                || target.isInvisble()
-                || !owner.getLocation().isInScreen(target.getLocation())) {
+        final L1Map terrain = owner.getMap();
+        final long origin = owner.publishedTileOn(terrain);
+        final long destination = target.publishedTileOn(terrain);
+        if (target.isDead() || target.isInvisble()
+                || origin == CWorldObject.NO_PUBLISHED_TILE || destination == CWorldObject.NO_PUBLISHED_TILE
+                || !Point.isInScreen(CWorldObject.tileX(origin), CWorldObject.tileY(origin),
+                        CWorldObject.tileX(destination), CWorldObject.tileY(destination))) {
             return false;
         }
         return !(target instanceof L1PcInstance targetPc) || !targetPc.get_teleport();
@@ -194,7 +206,8 @@ public final class CAttackAction extends CNewAction {
             return false;
         }
 
-        final L1Object obj = CWorld.getInstance().findObject(tId);
+        final CWorldObject obj = CWorld.getInstance().findObject(tId);
+        if (PlaySupport2019.rejectHuntTarget(owner, tId, obj)) return false;
         if (obj == null || !obj.instanceOf(L1Type.L1TYPE_CHARACTER)) {
             if (!isAuto) {
                 BroadcastEmptyAttack(owner, x, y);
@@ -267,7 +280,7 @@ public final class CAttackAction extends CNewAction {
         }
 
         if (owner.hasSkillEffect(L1SkillId.BLIND_HIDING)
-                || GameUtils.isNonAction(owner)) {
+                || !CCreatureSkillMod.CanAttack(owner)) {
             return false;
         }
 
@@ -298,7 +311,7 @@ public final class CAttackAction extends CNewAction {
 
     private boolean CheckAttackable(
             L1PcInstance owner,
-            L1Object obj,
+            CWorldObject obj,
             int x,
             int y,
             boolean isAuto) {
@@ -369,16 +382,20 @@ public final class CAttackAction extends CNewAction {
 
         final L1Character target = (L1Character) obj;
 
-        if (target.isDead() || owner.getMapId() != target.getMapId() || target.isInvisble()) {
+        if (target.isDead() || target.isInvisble()) {
             return false;
         }
 
-        if (!owner.getLocation().isInScreen(target.getLocation())) {
+        final L1Map terrain = owner.getMap();
+        final long origin = owner.publishedTileOn(terrain);
+        final long destination = target.publishedTileOn(terrain);
+        if (origin == CWorldObject.NO_PUBLISHED_TILE || destination == CWorldObject.NO_PUBLISHED_TILE) {
             return false;
         }
 
-        final int ox = owner.getX();
-        final int oy = owner.getY();
+        final int ox = CWorldObject.tileX(origin), oy = CWorldObject.tileY(origin);
+        final int targetX = CWorldObject.tileX(destination), targetY = CWorldObject.tileY(destination);
+        if (!Point.isInScreen(ox, oy, targetX, targetY)) return false;
 
         final CSpriteTiming sInfo = target.getCurrentSprite();
 
@@ -398,9 +415,6 @@ public final class CAttackAction extends CNewAction {
                             1,
                             sInfo.getHeight());
         }
-
-        final int targetX = target.getX();
-        final int targetY = target.getY();
 
         final int dx =
                 Math.abs(
@@ -530,8 +544,7 @@ public final class CAttackAction extends CNewAction {
     }
 
     private static void OnHitTarget(AttackTargetDataType attack) {
-        // Broadcasting can invalidate a hit (e.g. bow visibility). Commit
-        // must observe the final hit state, not the preparation-time state.
+        // Position or door changes before animation may invalidate the hit.
         attack.commit();
     }
 
@@ -717,6 +730,13 @@ public final class CAttackAction extends CNewAction {
 
 	private int _targetY;
 
+    private long pcWorldIdentity, targetWorldIdentity;
+    private L1Map attackTerrain;
+    private long attackOrigin, attackDestination;
+    private int sightDoorVersion;
+    private boolean sightChecked, sightClear;
+    private boolean reactionGeometryInvalidated;
+
 	private int _statusDamage = 0;
 
 
@@ -829,6 +849,10 @@ public final class CAttackAction extends CNewAction {
         _arrow = null;
         _sting = null;
         nTargetId = _targetX = _targetY = 0;
+        pcWorldIdentity = targetWorldIdentity = 0L;
+        attackTerrain = null;
+        sightChecked = false;
+        reactionGeometryInvalidated = false;
         _statusDamage = _hitRate = _calcType = 0;
         bIsHit = bIsCritical = false;
         _edoryuDouble = _doubleBreak = _burning = _cycloneProc = false;
@@ -882,6 +906,7 @@ public final class CAttackAction extends CNewAction {
 				if (_weaponType == 20) { // 아로의 취득
 					_arrow = _pc.getInventory().getArrow();
 					if (_arrow != null) {
+						_weaponAddHit += _arrow.getItem().getHitModifier();
 						_weaponBless = _arrow.getItem().getBless();
 						_weaponMaterial = _arrow.getItem().getMaterial();
 					}
@@ -889,6 +914,7 @@ public final class CAttackAction extends CNewAction {
 				if (_weaponType == 62) { // 스팅의 취득
 					_sting = _pc.getInventory().getSting();
 					if (_sting != null) {
+						_weaponAddHit += _sting.getItem().getHitModifier();
 						_weaponBless = _sting.getItem().getBless();
 						_weaponMaterial = _sting.getItem().getMaterial();
 					}
@@ -909,8 +935,14 @@ public final class CAttackAction extends CNewAction {
 		}
 		_target = target;
 		nTargetId = target.getId();
-		_targetX = target.getX();
-		_targetY = target.getY();
+		if (_pc != null) {
+            final CWorld world = CWorld.getInstance();
+            pcWorldIdentity = world.smartIdOf(_pc);
+            targetWorldIdentity = world.smartIdOf(target);
+        } else {
+            _targetX = target.getX();
+            _targetY = target.getY();
+        }
 	}
 
 	/* ■■■■■■■■■■■■■■■■ 명중 판정 ■■■■■■■■■■■■■■■■ */
@@ -958,26 +990,7 @@ public final class CAttackAction extends CNewAction {
         // 특정 무기들 무조건 miss
         if (itemId == 247 || itemId == 248 || itemId == 249) return false;
 
-        // 2) 시야 체크
-        if (!_pc.glanceCheck(_targetX, _targetY) || !_target.glanceCheck(_pc.getX(), _pc.getY())) {
-            return false;
-        }
-        
-        // Keylink uses the live weapon range resolved for the character.
-        // A guaranteed hit must never bypass range, visibility or PvP rules.
-        final int range = (_weaponType2 == 17)
-                ? Math.max(1, _pc.getAttackRang())
-                : L1AttackHelper.weaponRangeByType(type1);
-        if (_pc.getLocation().getTileLineDistance(_target.getLocation()) > range + 1) return false;
-        if (!_pc.getLocation().isInScreen(_target.getLocation())) return false;
-
-        // Reject an out-of-range Burning Shot before rolling damage or procs.
-        if (_pc.hasSkillEffect(L1SkillId.버닝샷)
-                && (Math.abs(_pc.getX() - _targetX) > Config.버닝샷칸
-                || Math.abs(_pc.getY() - _targetY) > Config.버닝샷칸)) {
-            SC_SystemMessage.send(_pc, "\\f3버닝샷: 사정거리 밖이여서 공격할 수 없습니다.");
-            return false;
-        }
+        if (!capturePcAttackTiles() || !hasPcAttackSight() || !isPcAttackInRange(true)) return false;
         
         // 3) 타입별 실제 명중 계산
         if (_calcType == PC_PC) {
@@ -1007,6 +1020,86 @@ public final class CAttackAction extends CNewAction {
         }
         // PC_NPC
         return calcPcNpcHit();
+    }
+
+    private boolean hasLivePcAttackParticipants() {
+        final CWorld world = CWorld.getInstance();
+        return world.findObjectBySmartId(pcWorldIdentity) == _pc
+                && world.findObjectBySmartId(targetWorldIdentity) == _target
+                && !_pc.isDead() && !_pc.get_teleport() && !_pc.isLogoutStarted()
+                && !_target.isDead() && !_target.isInvisble()
+                && (_targetPc == null || (!_targetPc.get_teleport() && !_targetPc.isLogoutStarted()))
+                && (_targetNpc == null || (!_targetNpc.isDestroyed()
+                        && _targetNpc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE));
+    }
+
+    private boolean capturePcAttackTiles() {
+        final L1Map terrain = _pc.getMap();
+        if (terrain == null || (attackTerrain != null && attackTerrain != terrain)
+                || L1WorldMap.getInstance().findMap(terrain.getId()) != terrain
+                || !hasLivePcAttackParticipants()) return false;
+        final long origin = _pc.publishedTileOn(terrain);
+        final long destination = _target.publishedTileOn(terrain);
+        if (origin == CWorldObject.NO_PUBLISHED_TILE || destination == CWorldObject.NO_PUBLISHED_TILE
+                || _pc.publishedTileOn(terrain) != origin) return false;
+        if (attackTerrain != terrain || attackOrigin != origin || attackDestination != destination) {
+            attackTerrain = terrain;
+            attackOrigin = origin;
+            attackDestination = destination;
+            _targetX = CWorldObject.tileX(destination);
+            _targetY = CWorldObject.tileY(destination);
+            sightChecked = false;
+        }
+        return true;
+    }
+
+    private boolean hasPcAttackSight() {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            final int doorVersion = attackTerrain.getDoorVersion();
+            if (sightChecked && sightDoorVersion == doorVersion) return sightClear;
+
+            final boolean clear = CGeoData.CanSee(attackTerrain, CWorldObject.tileX(attackOrigin),
+                    CWorldObject.tileY(attackOrigin), _targetX, _targetY, _targetNpc instanceof CDoor);
+            if (attackTerrain.getDoorVersion() != doorVersion) continue;
+            sightClear = clear;
+            sightDoorVersion = doorVersion;
+            sightChecked = true;
+            return clear;
+        }
+        sightChecked = false;
+        return false;
+    }
+
+    private int pcAttackHeading() {
+        return _pc.targetDirection(CWorldObject.tileX(attackOrigin),
+                CWorldObject.tileY(attackOrigin), _targetX, _targetY);
+    }
+
+    private boolean validatePcReactionGeometry() {
+        if (capturePcAttackTiles()) {
+            final boolean endpointsChanged = !sightChecked;
+            if (hasPcAttackSight() && (!endpointsChanged || isPcAttackInRange(false))) return true;
+        }
+        reactionGeometryInvalidated = true;
+        bIsHit = false;
+        return false;
+    }
+
+    private boolean isPcAttackInRange(boolean notifyBurningShot) {
+        final int fromX = CWorldObject.tileX(attackOrigin), fromY = CWorldObject.tileY(attackOrigin);
+        final int range = _weaponType2 == 17 ? Math.max(1, _pc.getAttackRang())
+                : L1AttackHelper.weaponRangeByType(_weaponType);
+        if (Point.tileLineDistance(fromX, fromY, _targetX, _targetY) > range + 1
+                || !Point.isInScreen(fromX, fromY, _targetX, _targetY)) return false;
+
+        if (_pc.hasSkillEffect(L1SkillId.버닝샷)
+                && (Math.abs(fromX - _targetX) > Config.버닝샷칸
+                || Math.abs(fromY - _targetY) > Config.버닝샷칸)) {
+            if (notifyBurningShot)
+                SC_SystemMessage.send(_pc, "\\f3버닝샷: 사정거리 밖이여서 공격할 수 없습니다.");
+            return false;
+        }
+        return true;
     }
 
 	/** 엔피시 -> 플레이어 명중 판정 **/
@@ -1058,7 +1151,7 @@ public final class CAttackAction extends CNewAction {
         
         final int loss = weapon != null ? weapon.get_durability() : 0;
 
-        _hitRate = L1AttackHelper.calcPcHitH(_pc, isRanged, wpnHit, wpnEnchant, loss);
+        _hitRate = L1AttackHelper.CalcPcPHit(_pc, isRanged, wpnHit, wpnEnchant, loss);
         
         // ===== AC / DG / ER  =====
         final int acDef = HitEvasionModel.defenseAc(_targetPc.getAc());
@@ -1095,7 +1188,7 @@ public final class CAttackAction extends CNewAction {
 			
 		 final int loss = weapon != null ? weapon.get_durability() : 0;
 
-		_hitRate = L1AttackHelper.calcPcHitH(_pc, isRanged, wpnHit, wpnEnchant, loss);
+		_hitRate = L1AttackHelper.CalcPcPHit(_pc, isRanged, wpnHit, wpnEnchant, loss);
 		
 		// ===== AC =====
         final int acDef = HitEvasionModel.defenseAc(_targetNpc.getAc());
@@ -1561,8 +1654,8 @@ public final class CAttackAction extends CNewAction {
         final int B = _weaponAddDmg;
         // C: 인챈트 수
         final int C = _weaponEnchant;
-        // E: 캐릭에 대한 마법 효과
-        int E = ranged ? _pc.getBowDmgup() : _pc.getDmgup();
+        // E: 장비·버프 등 캐릭터의 추가 타격
+        int E = _pc.GetPAttackBonus(ranged);
         
         // 화살데미지 처리
         if (type1 == 20 && _arrow != null && _arrow.getItem() != null) {
@@ -1749,20 +1842,24 @@ public final class CAttackAction extends CNewAction {
     // ●●●● 플레이어의 공격 모션 송신 ●●●●
     private void actionPc() {
         // A rejected bow-only morph must not emit even a missed fist swing.
-        if (isUnarmedPcAttack()
-                && !CTransform.canAttackWithoutWeapon(_pc.getCurrentSpriteId())) {
+        if ((isUnarmedPcAttack()
+                && !CTransform.canAttackWithoutWeapon(_pc.getCurrentSpriteId()))
+                || !capturePcAttackTiles()) {
             bIsHit = false;
             return;
         }
         final int spriteId = _pc.getCurrentSpriteId();
-        _pc.setHeading(_pc.targetDirection(_targetX, _targetY));
+        _pc.setHeading(pcAttackHeading());
 
-        if (_weaponType == 20) {
-            if (!_pc.glanceCheck(_targetX, _targetY)
-                    || !_target.glanceCheck(_pc.getX(), _pc.getY())) {
+        final boolean bow = _weaponType == 20;
+        final boolean changedTiles = !sightChecked;
+        final boolean visible = !(bow || bIsHit) || hasPcAttackSight();
+        if (bIsHit && (!visible || (changedTiles && !isPcAttackInRange(false)))) bIsHit = false;
+
+        if (bow) {
+            if (!visible) {
                 SC_UseArrowSkill.sendAndBroadcast(_pc, nTargetId, ActionCodes.ACTION_BowAttack,
                         _targetX, _targetY, false);
-                bIsHit = false;
                 return;
             }
             int gfx;
@@ -1882,9 +1979,7 @@ public final class CAttackAction extends CNewAction {
     		_npc.setHeading(heading);
     	}
 
-    	boolean isLongRange =
-    			_npc.getLocation()
-    				.getTileLineDistance(_target.getLocation()) > 1;
+        boolean isLongRange = _npc.getTileLineDistance(_target) > 1;
 
     	bowActId = _npc.getNpcTemplate().getBowActId();
 
@@ -1940,7 +2035,9 @@ public final class CAttackAction extends CNewAction {
 	}
 
 	public void commit() {
-		if (bIsHit) {
+		if (bIsHit && (_pc == null || (attackTerrain != null && hasLivePcAttackParticipants()
+                && attackTerrain == _pc.getMap() && attackTerrain == _target.getMap()
+                && L1WorldMap.getInstance().findMap(attackTerrain.getId()) == attackTerrain))) {
 			try {
 				if (_calcType == PC_PC || _calcType == NPC_PC) {
 					commitPc(0);
@@ -1959,12 +2056,12 @@ public final class CAttackAction extends CNewAction {
 	// ●●●● 플레이어에 계산 결과를 반영 ●●●●
 	private void commitPc(int dmg) {
 		if (_calcType == PC_PC) {
-			if (GameUtils.isUnbeatable(_targetPc))
+			if (!CCreatureSkillMod.CanGetDamageHP(_targetPc))
 				nDamage = 0;
             if (isUnarmedPcAttack()) _targetPc.receiveUnarmedPhysicalDamage(_pc, nDamage + dmg);
             else _targetPc.receiveDamage(_pc, nDamage + dmg);
 		} else if (_calcType == NPC_PC) {
-			if (GameUtils.isUnbeatable(_targetPc))
+			if (!CCreatureSkillMod.CanGetDamageHP(_targetPc))
 				nDamage = 0;
 			_targetPc.receiveDamage(_npc, nDamage + dmg);
 		}
@@ -1972,12 +2069,12 @@ public final class CAttackAction extends CNewAction {
 
 	private void commitNpc(int dmg) {
 		if (_calcType == PC_NPC) {
-			if (GameUtils.isUnbeatable(_targetNpc))
+			if (!CCreatureSkillMod.CanGetDamageHP(_targetNpc))
 				nDamage = 0;
 			damageNpcWeaponDurability(); // 무기를 손상시킨다.
 			_targetNpc.receiveDamage(_pc, nDamage + dmg);
 		} else if (_calcType == NPC_NPC) {
-			if (GameUtils.isUnbeatable(_targetNpc))
+			if (!CCreatureSkillMod.CanGetDamageHP(_targetNpc))
 				nDamage = 0;
 			_targetNpc.receiveDamage(_npc, nDamage + dmg);
 		}
@@ -1991,13 +2088,13 @@ public final class CAttackAction extends CNewAction {
 
     public void actionCounterBarrier(boolean animateNormalAttack) {
 		if (_calcType == PC_PC) {
-			if (_pc == null)
+			if (_pc == null || !validatePcReactionGeometry())
 				return;
 			if (_targetPc.hasSkillEffect(L1SkillId.SHOCK_STUN) || _targetPc.hasSkillEffect(L1SkillId.EMPIRE)
 					|| _targetPc.hasSkillEffect(L1SkillId.EARTH_BIND)) {
 				return;
 			}
-			_pc.setHeading(_pc.targetDirection(_targetX, _targetY)); // 방향세트
+			_pc.setHeading(pcAttackHeading());
 			SC_AttackMissPacket.send(_pc.getNetConnection(), _pc, nTargetId);
 			SC_AttackMissPacket.broadcast(_pc, nTargetId);
 			SC_DoActionGFX.send(_pc.getNetConnection(), _pc.getId(), ActionCodes.ACTION_Damage);
@@ -2031,10 +2128,10 @@ public final class CAttackAction extends CNewAction {
 	}
 
 	public void NpcactionCounterBarrier(L1Character attacker, L1PcInstance pc) {
-		if (pc == null || _target == null)
+		if (pc == null || _target == null || (_pc != null && !validatePcReactionGeometry()))
 			return;
 		int actId = 0;
-		pc.setHeading(pc.targetDirection(_targetX, _targetY)); // 방향세트
+		pc.setHeading(pc == _pc ? pcAttackHeading() : pc.targetDirection(_targetX, _targetY));
 		if (getActId() > 0) {
 			actId = getActId();
 		} else {
@@ -2056,9 +2153,9 @@ public final class CAttackAction extends CNewAction {
 
     public void actionMortalBody(boolean animateNormalAttack) {
 		if (_calcType == PC_PC) {
-			if (_pc == null || _target == null)
+			if (_pc == null || _target == null || !validatePcReactionGeometry())
 				return;
-			_pc.setHeading(_pc.targetDirection(_targetX, _targetY)); // 방향세트
+			_pc.setHeading(pcAttackHeading());
 			SC_UseAttackSkill.sendAndBroadcast(
 					_pc,
 					_target.getId(),
@@ -2111,6 +2208,7 @@ public final class CAttackAction extends CNewAction {
 
 	// ■■■■ 카운터 배리어의 대미지를 반영 ■■■■
 	public void commitCounterBarrier() {
+		if (reactionGeometryInvalidated) return;
 		int damage = calcCounterBarrierDamage();
 
 		if (damage == 0) {
@@ -2127,7 +2225,7 @@ public final class CAttackAction extends CNewAction {
 
 	// ■■■■ 모탈바디의 대미지를 반영 ■■■■
 	public void commitMortalBody() {
-        if (_targetPc == null) return;
+        if (_targetPc == null || reactionGeometryInvalidated) return;
         final L1Character attacker = _pc != null ? _pc : _npc;
         if (attacker == null) return;
         final int damage = MortalBodyProcEngine.calcReflectDamage(attacker, _targetPc);
@@ -2158,10 +2256,6 @@ public final class CAttackAction extends CNewAction {
 			_targetPc.setCurrentHp(_targetPc.getCurrentHp() + 최종회복);
 			SC_SkillSound.send(_targetPc, _targetPc.getId(), 6590);
 			SC_SkillSound.broadcastFast(_targetPc, _targetPc.getId(), 6590);
-			if (_targetPc.마스터) {
-				SC_SystemMessage.send(_targetPc, "\\f9카운터배리어(마스터): HP \\f3" + 최종회복 + "\\f9을 회복하였습니다.");
-			}
-
 		}
 		return (int) damage;
 	}
@@ -2200,8 +2294,9 @@ public final class CAttackAction extends CNewAction {
         }
 
 	    if (_calcType == PC_PC || _calcType == PC_NPC) {
+	        if (!validatePcReactionGeometry()) return;
 	        // 공격자(PC) 처리
-	        _pc.setHeading(_pc.targetDirection(_targetX, _targetY));
+	        _pc.setHeading(pcAttackHeading());
 	        
 	        // 패킷 송신 통합 (나와 주변에 보냄)
 	        long skillSound = SC_SkillSound.pack(nTargetId, gfxId);
@@ -2240,6 +2335,7 @@ public final class CAttackAction extends CNewAction {
 	 * 요정 인페르노 대미지 적용
 	 */
 	public void commitInferno(int step) {
+		if (reactionGeometryInvalidated) return;
 		int damage = calcInfernoDamage(step);
 		
 		if (damage <= 0) return;

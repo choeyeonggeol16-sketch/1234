@@ -18,12 +18,12 @@ final class CWorldMapObjects {
             new AtomicReferenceArray<>((CWorld.MAX_MAP_ID >>> PAGE_BITS) + 1);
     // Some traps and items enter before receiving a factory registration; their IDs
     // must still retire across maps on replacement. Tile inventories are local to a map.
-    private final L1IntRegistry<L1Object> mapOnly = new L1IntRegistry<>();
+    private final L1IntRegistry<CWorldObject> mapOnly = new L1IntRegistry<>();
     private final BitSet configured = new BitSet();
     private final L1ObjectFactory identities;
 
     private static final class MapMembers {
-        final L1IntRegistry<L1Object> objects = new L1IntRegistry<>();
+        final L1IntRegistry<CWorldObject> objects = new L1IntRegistry<>();
         volatile L1IntRegistry<L1PcInstance> players;
 
         // The actor's factory ID stripe serializes changes to this identity across both
@@ -83,7 +83,7 @@ final class CWorldMapObjects {
         return members;
     }
 
-    L1IntRegistry<L1Object> registry(int mapId, boolean create) {
+    L1IntRegistry<CWorldObject> registry(int mapId, boolean create) {
         final var members = slot(mapId, create);
         return members == null ? null : members.objects;
     }
@@ -113,49 +113,49 @@ final class CWorldMapObjects {
         return false;
     }
 
-    L1IntRegistry<L1Object> legacyRegistry(int mapId) {
+    L1IntRegistry<CWorldObject> legacyRegistry(int mapId) {
         return registry(mapId, valid(mapId) && configured.get(mapId));
     }
 
-    Collection<L1Object> members(int mapId) {
+    Collection<CWorldObject> members(int mapId) {
         var map = registry(mapId, false);
         return map == null ? List.of() : map.values();
     }
 
-    boolean remove(L1Object object, int mapId) {
+    boolean remove(CWorldObject object, int mapId) {
         final var members = slot(mapId, false);
         if (members == null || !members.objects.remove(object.getId(), object)) return false;
         if (object instanceof L1PcInstance pc) members.removePlayer(pc);
         return true;
     }
 
-    L1Object mapOnlyOwner(int id) {
+    CWorldObject mapOnlyOwner(int id) {
         return mapOnly.get(id);
     }
 
     /** All map-only owner changes are made under the same factory page as registration. */
-    void rememberMapOnly(L1Object object) {
+    void rememberMapOnly(CWorldObject object) {
         mapOnly.put(object.getId(), object);
     }
 
-    void forgetMapOnly(L1Object object) {
+    void forgetMapOnly(CWorldObject object) {
         if (mapOnly.get(object.getId()) == object) mapOnly.remove(object.getId(), object);
     }
 
     /** Caller holds the actor monitor; identity-registered actors also hold their factory page. */
-    boolean enter(L1Object object, boolean canonical) {
+    boolean enter(CWorldObject object, boolean canonical) {
         int mapId = object.getMapId();
         if (!LocalWorldMap.isSanePosition(mapId, object.getX(), object.getY())) return false;
         return publish(object, mapId, canonical);
     }
 
-    private boolean publish(L1Object object, int mapId, boolean canonical) {
+    private boolean publish(CWorldObject object, int mapId, boolean canonical) {
         int previousMap = object.getClusterMapId();
         final var members = slot(mapId, true);
         if (members == null) return false;
         final var map = members.objects;
         int id = object.getId();
-        final L1Object previous;
+        final CWorldObject previous;
         synchronized (map.lockForKey(id)) {
             previous = map.get(id);
             if (previous != null && previous != object && (!canonical || previous instanceof L1GroundInventory))
@@ -171,17 +171,17 @@ final class CWorldMapObjects {
     }
 
     /** Source membership follows the last published position, even after the actor location has changed. */
-    boolean move(L1Object object, int mapId, int x, int y) {
+    boolean move(CWorldObject object, int mapId, int x, int y) {
         int previousMap = object.getClusterMapId();
         return valid(mapId) && LocalWorldMap.isSanePosition(mapId, x, y)
                 && (previousMap == mapId || publish(object, mapId, false));
     }
 
-    boolean canMove(L1Object object, int mapId) {
+    boolean canMove(CWorldObject object, int mapId) {
         if (!valid(mapId)) return false;
         if (object.getClusterMapId() == mapId) return true;
         final var members = slot(mapId, false);
-        final L1Object occupant = members == null ? null : members.objects.get(object.getId());
+        final CWorldObject occupant = members == null ? null : members.objects.get(object.getId());
         return occupant == null || occupant == object;
     }
 }

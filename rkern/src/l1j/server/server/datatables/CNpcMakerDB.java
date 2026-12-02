@@ -10,7 +10,7 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.templates.L1Npc;
@@ -44,8 +44,8 @@ public class CNpcMakerDB {
         getInstance().reload(mapId);
     }
 
-    public static void despawnForReload(Iterable<L1Object> members, int mapId) {
-        for (L1Object member : members) {
+    public static void despawnForReload(Iterable<CWorldObject> members, int mapId) {
+        for (CWorldObject member : members) {
             if (member instanceof L1MonsterInstance monster && monster.getMapId() == mapId
                     && monster.getHiddenStatus() == 0 && !monster.isDead()) {
                 monster.re();

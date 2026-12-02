@@ -21,10 +21,11 @@ import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1WarSpawn;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
@@ -40,7 +41,6 @@ import l1j.server.server.model.world.siege.WarFactory.WAR_TYPE;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SIEGE_INJURY_TIME_NOIT;
 import l1j.server.server.shared.SimpleRgb;
-import l1j.server.server.utils.GameUtils;
 
 public final class CCastle extends War {
     private static final Logger _log = Logger.getLogger(CCastle.class.getName());
@@ -116,13 +116,13 @@ public final class CCastle extends War {
 
     boolean hasGuardianTowerNear(L1PcInstance pc) {
         if (pc.isGmInvis() || pc.isGhost() || pc.isDead() || pc.isLogoutStarted()) return false;
-        for (L1Object object : CWorld.getInstance().getClusterGrid().queryNearby(pc, GUARDIAN_TOWER_REVEAL_RANGE)) {
+        for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(pc, GUARDIAN_TOWER_REVEAL_RANGE)) {
             if (!(object instanceof L1TowerInstance tower) || tower.isDestroyed() || tower.isDead()
                     || tower.getCurrentHp() <= 0 || tower.getMap() != pc.getMap()) continue;
             if (tower.isSubTower()) {
                 if (_castleId == L1CastleLocation.ADEN_CASTLE_ID
                         && L1CastleLocation.checkInWarArea(_castleId, tower)) return true;
-            } else if (L1CastleLocation.getCastleId(tower.getLocation()) == _castleId) {
+            } else if (L1CastleLocation.getCastleId(tower.getX(), tower.getY(), tower.getMapId()) == _castleId) {
                 return true;
             }
         }
@@ -339,7 +339,7 @@ public final class CCastle extends War {
     }
 
     private void teleport(L1PcInstance pc, int x, int y, int mid) {
-        boolean effect = !GameUtils.isNonAction(pc) && !pc.hasSkillEffect(L1SkillId.DESPERADO)
+        boolean effect = CCreatureSkillMod.CanAct(pc) && !pc.hasSkillEffect(L1SkillId.DESPERADO)
                 && !pc.hasSkillEffect(L1SkillId.SHOCK_STUN);
         pc.TeleportToLocation(x, y, mid, pc.getHeading(), 169, effect, false);
     }
@@ -486,18 +486,18 @@ public final class CCastle extends War {
         if (innerMap != 0) deleteTowers(CWorld.getInstance().getMapObjects(innerMap));
     }
 
-    private void deleteTowers(Iterable<L1Object> objects) {
-        for (L1Object object : objects) {
+    private void deleteTowers(Iterable<CWorldObject> objects) {
+        for (CWorldObject object : objects) {
             if (object instanceof L1TowerInstance tower && L1CastleLocation.checkInWarArea(_castleId, tower)) {
                 tower.deleteMe();
             }
         }
     }
 
-    private List<L1Object> fieldObjects() {
+    private List<CWorldObject> fieldObjects() {
         int[] area = L1CastleLocation.getWarArea(_castleId);
         var terrain = L1WorldMap.getInstance().findMap(area[4]);
-        List<L1Object> objects = new ArrayList<>();
+        List<CWorldObject> objects = new ArrayList<>();
         CWorld.getInstance().getClusterGrid().queryRectangle(terrain, area[0], area[2], area[1], area[3], objects);
         return objects;
     }
@@ -608,7 +608,7 @@ public final class CCastle extends War {
                     _log.log(Level.WARNING, "Siege cleanup failed for player " + pc.getId(), failure);
                 }
             }
-            for (L1Object obj : fieldObjects()) {
+            for (CWorldObject obj : fieldObjects()) {
                 if (!(obj instanceof L1FieldObjectInstance || obj instanceof L1CrownInstance
                         || obj instanceof L1TowerInstance)) continue;
                 L1NpcInstance npc = (L1NpcInstance) obj;

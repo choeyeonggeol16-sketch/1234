@@ -10,6 +10,7 @@ import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.actionValidator.WalkDelayValidator;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
@@ -20,7 +21,6 @@ import l1j.server.server.model.world.instance.inn.InnRoom;
 import l1j.server.server.model.world.instance.inn.loader.InnMapInfoLoader;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.observer.CopyMapObservable;
-import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.GameUtils;
 
 public final class CMoveAction extends CNewAction {
@@ -94,17 +94,22 @@ public final class CMoveAction extends CNewAction {
             if (wait > 0) return wait;
         }
 
+        final boolean playSupportHunting = pc.isPlaySupportHuntingOnMap(moveMap);
         if (!canWalkTile(map, heading, sx, sy, nextX, nextY)
-                || !WORLD_COLLISION.reservePcMove(moveMap, nextX, nextY, pc.getId(), 140L)) {
+                || (!playSupportHunting && !WORLD_COLLISION.reservePcMove(moveMap, nextX, nextY, pc.getId(), 140L))) {
             return rejectStep(pc, predictedByClient, BLOCKED);
         }
 
         boolean committed = false;
         try {
-            final int pcOccupier = WORLD_COLLISION.getPcOccupier(moveMap, nextX, nextY);
-            if ((pcOccupier != 0 && pcOccupier != pc.getId())
-                    || WORLD_COLLISION.getNpcOccupier(moveMap, nextX, nextY) != 0
-                    || !stillAtOrigin(pc, session, stamp, teleportEpoch, map, sx, sy)) {
+            if (!playSupportHunting) {
+                final int pcOccupier = WORLD_COLLISION.getPcOccupier(moveMap, nextX, nextY);
+                if ((pcOccupier != 0 && pcOccupier != pc.getId())
+                        || WORLD_COLLISION.getNpcOccupier(moveMap, nextX, nextY) != 0) {
+                    return rejectStep(pc, predictedByClient, BLOCKED);
+                }
+            }
+            if (!stillAtOrigin(pc, session, stamp, teleportEpoch, map, sx, sy)) {
                 return rejectStep(pc, predictedByClient, BLOCKED);
             }
 
@@ -116,13 +121,12 @@ public final class CMoveAction extends CNewAction {
             if (!pc.hasSkillEffect(L1SkillId.비욘드)) {
                 pc.killSkillEffectTimer(L1SkillId.MEDITATION);
             }
-            pc.setCallClanId(0);
             pc.offFishing();
             if (usesMapTransition(pc, moveMap, nextX, nextY)) return BLOCKED;
 
             if (isMovementRestricted(pc) || !stillAtOrigin(pc, session, stamp, teleportEpoch, map, sx, sy)
                     || !CWorld.getInstance().commitPcWalk(pc, session, stamp, teleportEpoch,
-                            map, sx, sy, nextX, nextY, heading)) {
+                            map, sx, sy, nextX, nextY, heading, playSupportHunting)) {
                 return rejectStep(pc, predictedByClient, BLOCKED);
             }
             committed = true;
@@ -135,7 +139,7 @@ public final class CMoveAction extends CNewAction {
             publishStep(pc, session, sx, sy, heading, predictedByClient);
             return MOVED;
         } finally {
-            if (!committed) WORLD_COLLISION.cancelPcMove(map, nextX, nextY, pc.getId());
+            if (!playSupportHunting && !committed) WORLD_COLLISION.cancelPcMove(map, nextX, nextY, pc.getId());
         }
     }
 
@@ -155,7 +159,7 @@ public final class CMoveAction extends CNewAction {
     }
 
     private static boolean isMovementRestricted(L1PcInstance pc) {
-        return pc.isParalyzed() || pc.isSleeped() || CommonUtil.isnonMoveSkill(pc);
+        return !CCreatureSkillMod.CanMove(pc);
     }
 
     public boolean OnStopMove() {

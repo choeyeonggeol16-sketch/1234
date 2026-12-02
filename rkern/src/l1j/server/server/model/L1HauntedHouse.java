@@ -373,7 +373,7 @@ for (L1PcInstance player : getMembersArray()) {
 					npc.setHeading(0);
 
 					CWorld.getInstance().storeAndEnterWorld(npc);
-					L1Object object = CWorld.getInstance().findObject(npc.getId());
+					CWorldObject object = CWorld.getInstance().findObject(npc.getId());
 					_fire = (L1FieldObjectInstance) object;
 					_fire.onNpcAI();
 					_fire.refreshLight();

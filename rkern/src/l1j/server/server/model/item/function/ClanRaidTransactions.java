@@ -1,7 +1,6 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.Timestamp;
 import l1j.server.Config;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -9,7 +8,6 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.L1SpawnUtil;
-import static l1j.server.server.model.item.function.SpecialConsumableRouter.nowTimestamp;
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
 
 final class ClanRaidTransactions {
@@ -31,7 +29,7 @@ final class ClanRaidTransactions {
         final int rnd = GameRandom.nextInt(1000);
         if (!(rnd > 900 && pc.getMapId() == requiredMapId)) {
             pc.sendPackets("\\aH이곳이 아닌것 같다. 다른곳을 찾아보자");
-            item.setLastUsed(nowTimestamp());
+            item.SetLastUsedMillis(System.currentTimeMillis());
             return Result.RETURN;
         }
 
@@ -60,8 +58,8 @@ final class ClanRaidTransactions {
             // A stack retains its original item identity. Update its delay
             // within the same durable receipt, never on a failed use.
             if (item.getCount() > 1) {
-                final Timestamp used = nowTimestamp();
-                tx.change(item, image -> image.setLastUsed(used));
+                final long used = System.currentTimeMillis();
+                tx.change(item, image -> image.SetLastUsedMillis(used));
             }
             TeleportItemPayment.checkBeforeCharge(tx, pc, teleport);
             tx.onFailure(() -> {

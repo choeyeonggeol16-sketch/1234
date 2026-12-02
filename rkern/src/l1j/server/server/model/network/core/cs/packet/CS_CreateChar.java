@@ -237,7 +237,6 @@ public final class CS_CreateChar {
 		pc.set_food(39);
 		pc.setAccessLevel((short) 0);
 		pc.setGm(false);
-		pc.setMonitor(false);
 		pc.setGmInvis(false);
 		pc.setExp(0);
         pc.setLevel(1);
@@ -256,7 +255,7 @@ public final class CS_CreateChar {
 		pc.setHomeTownId(0);
 		pc.setContribution(0);
 		pc.setBanned(false);
-		pc.setKarma(0);
+		pc.SetKarma(0);
 		pc.setReturnStat(0);
 		pc.setMark_count(60);
 

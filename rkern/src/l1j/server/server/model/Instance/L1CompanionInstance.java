@@ -21,9 +21,8 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.L1PinkName;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.combat.statistics.Kda;
@@ -403,7 +402,7 @@ public class L1CompanionInstance extends L1NpcInstance{
     private int m_control_object_id;
     private CompanionClassInfo m_class_info;
     private volatile eCommand m_command_state;
-    private L1PcInstance m_master;
+    private volatile L1PcInstance m_master;
     private volatile long companionRegenerationAt;
     private int companionRegenerationGeneration;
     private int m_master_id;
@@ -1073,7 +1072,7 @@ public class L1CompanionInstance extends L1NpcInstance{
         if(m_master != null){
             return m_master.getInventory();
         }
-        L1Object obj = CWorld.getInstance().findObject(m_master_id);
+        CWorldObject obj = CWorld.getInstance().findObject(m_master_id);
         if(obj != null && obj instanceof L1PcInstance){
             L1PcInstance pc = (L1PcInstance)obj;
             if(pc.getNetConnection() != null && pc.getNetConnection().isConnected())
@@ -1291,7 +1290,7 @@ public class L1CompanionInstance extends L1NpcInstance{
         }
 
         final boolean awayFromMaster =
-                getLocation().getTileLineDistance(m_master.getLocation()) > 2;
+                getTileLineDistance(m_master) > 2;
         dPetDefault.follow(this, m_master);
         if (awayFromMaster && m_command_state.equals(eCommand.TM_GetItem)) {
             do_drain_items();
@@ -1311,7 +1310,7 @@ public class L1CompanionInstance extends L1NpcInstance{
                 deleteMe();
                 return;
             }
-            L1PinkName.onAction(m_master, attacker);
+            L1PcInstance.OnVioletAction(m_master, attacker);
         }
         
         if(getCurrentHp() <= 0) return;

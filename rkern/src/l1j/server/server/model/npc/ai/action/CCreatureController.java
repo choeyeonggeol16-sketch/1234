@@ -5,7 +5,7 @@ import l1j.server.server.model.Instance.L1GuardInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CDesirePQ;
 import l1j.server.server.model.npc.ai.CNPCServer;
@@ -256,9 +256,7 @@ public final class CCreatureController {
                 return;
             }
 
-            if (creature.isParalyzed()
-                    || creature.isSleeped()
-                    || creature.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+            if (!CCreatureSkillMod.CanActNpc(creature)) {
 
                 creature.setSleepTime(200L);
                 armNext(creature, generation, nowMs);

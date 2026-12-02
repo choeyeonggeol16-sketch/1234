@@ -1,17 +1,18 @@
 package l1j.server.server.model.shop;
 
-import l1j.server.Config;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.L1ShopItem;
 
 final class ShopDelivery {
     private ShopDelivery() {}
 
-    static L1ItemInstance create(int npcId, ShopPolicy policy, L1ShopBuyOrder order) {
-        int id = order.getItem().getItemId();
+    static L1ItemInstance create(int npcId, ShopPolicy policy, L1ShopItem offer, int count) {
+        int id = offer.getItemId();
         if (ShopPolicy.isRace(npcId)) {
             var ticket = CBugRace.getInstance().find_ticket_info(id);
             if (ticket != null) id = ticket.converter_itemid;
@@ -20,12 +21,12 @@ final class ShopDelivery {
         if (template == null) throw new IllegalStateException("Missing shop item template " + id);
 
         // The receipt allocates a world object ID only if a new row is needed.
-        L1ItemInstance item = new L1ItemInstance(template, order.getCount());
+        L1ItemInstance item = new L1ItemInstance(template, count);
         item.setBless(template.getBless());
         item.setIdentified(policy.delivery != ShopPolicy.Delivery.UNIDENTIFIED && npcId != 7310126);
         item.setPackage(policy.delivery == ShopPolicy.Delivery.PACKAGED);
         int enchant = switch (policy.delivery) {
-            case CONFIGURED, PACKAGED -> order.getItem().getEnchant();
+            case CONFIGURED, PACKAGED -> offer.getEnchant();
             default -> 0;
         };
         if (policy == ShopPolicy.FEATHER) {
@@ -39,11 +40,11 @@ final class ShopDelivery {
     }
 
     private static int resolveEnchant(int npcId, int fallback) {
-        if (npcId >= 810151 && npcId <= 810159) return configured(Config.방어구인첸트, fallback);
+        if (npcId >= 810151 && npcId <= 810159) return configured(CEnchantOptionDB.current().setting("방어구인첸트"), fallback);
         return switch (npcId) {
-            case 810150 -> configured(Config.무기고급인첸트, fallback);
-            case 810160 -> configured(Config.악세사리, fallback);
-            case 810161 -> configured(Config.룸티스, fallback);
+            case 810150 -> configured(CEnchantOptionDB.current().setting("무기고급인첸트"), fallback);
+            case 810160 -> configured(CEnchantOptionDB.current().setting("악세사리"), fallback);
+            case 810161 -> configured(CEnchantOptionDB.current().setting("룸티스"), fallback);
             case 70068, 70020, 70056 -> commonRoll(GameRandom.next(1, 150));
             case 7310103, 7310199 -> luckyRoll(GameRandom.next(1, 100), fallback);
             case 900173 -> eventRoll(GameRandom.next(1, 170), fallback);

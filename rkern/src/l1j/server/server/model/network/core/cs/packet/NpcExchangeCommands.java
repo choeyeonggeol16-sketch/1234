@@ -3,7 +3,7 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CInventory;
 import java.util.Random;
 import java.util.logging.Level;
@@ -442,7 +442,7 @@ final class NpcExchangeCommands {
         return chosen != null && tx.debit(pc, chosen, 1);
     }
 
-    static String fireGolem(L1PcInstance pc, L1Object obj, String command, String tail) {
+    static String fireGolem(L1PcInstance pc, CWorldObject obj, String command, String tail) {
         if (command.length() != 1 || command.charAt(0) < 'A' || command.charAt(0) > 'P')
             return fireGolemWeapon(pc, obj.getId(), command, tail);
         final L1NpcInstance npc = (L1NpcInstance) obj;

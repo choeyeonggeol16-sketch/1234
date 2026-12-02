@@ -20,7 +20,7 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.map.L1Map;
@@ -666,7 +666,7 @@ public final class GludioInstanceDungeon {
     private void cleanup(Room r) {
         synchronized(this) {
             if(r.mapId==0) return;
-            for(L1Object obj:CWorld.getInstance().getMapObjects(r.mapId))
+            for(CWorldObject obj:CWorld.getInstance().getMapObjects(r.mapId))
                 if(obj instanceof L1PcInstance) {
                     LOG.warning("[Gludio-Indun] Player still on map; cleanup deferred="+r.mapId);
                     scheduleCleanup(r,15000L);return;

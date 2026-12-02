@@ -5,6 +5,7 @@ import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAH
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Location;
@@ -22,7 +23,6 @@ final class IslandReturnScrollUse {
     private IslandReturnScrollUse() {}
 
     static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
-        int[] loc = null;
         switch (itemId) {
 		case 3000147:// 테베대항전
             final int tebeX = 32769 + CommonUtil.random(-5, 5);
@@ -34,16 +34,10 @@ final class IslandReturnScrollUse {
 			break;
 
 		case 202099: {// 클라우디아 마을
-			// if (pc.get_DuelLine() != 0) {
-			// pc.sendPackets(new SC_SystemMessage("배틀존지역에서 사용할 수 없습니다."));
-			// return;
-			// }
-			// if (pc.getMap().isEscapable() || pc.isGm()) {
-			// int[]
-			loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_claudia);
-			// pc.getHeading(), true);
-			pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, pc.getAutoHunt());
-			// }
+			final CSetting settings = CSetting.getInstance();
+			final long point = L1TownLocation.getTownRestartPoint(L1TownLocation.TOWNID_claudia);
+			pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
+					settings.GetRestartMap(point), pc.getHeading(), 169, true, pc.getAutoHunt());
 		}
 		break;
 

@@ -28,11 +28,8 @@ import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
-import l1j.server.server.datatables.AccessoryEnchantInformationTable;
 import l1j.server.server.datatables.AlchemyProbability;
 import l1j.server.server.datatables.AlchemyProbabilityBox;
-import l1j.server.server.datatables.ArmorEnchantInformationTable;
-import l1j.server.server.datatables.ArmorEnchantList;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.world.residence.AuctionBoardTable;
 import l1j.server.server.storage.CUserDb;
@@ -42,7 +39,6 @@ import l1j.server.server.datatables.CraftProbability;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.item.drop.DropItemTable;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.datatables.GetBackRestartTable;
 import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.datatables.IncreaseEinhasadMap;
 import l1j.server.server.datatables.IpTable;
@@ -69,12 +65,10 @@ import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.datatables.UBSpawnTable;
 import l1j.server.server.datatables.UserProtectMonsterTable;
 import l1j.server.server.datatables.WeaponAddDamage;
-import l1j.server.server.datatables.WeaponEnchantInformationTable;
-import l1j.server.server.datatables.WeaponEnchantList;
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Dungeon;
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
@@ -98,12 +92,12 @@ import l1j.server.server.model.item.L1TreasureBox;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.item.EquipmentBlessing;
-import l1j.server.server.model.item.assembly.CItemAssembler;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.doll.DollRegistry;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.effects.ItemEffectBootstrap;
-import l1j.server.server.model.item.enchant.ItemEnchantSystemLoadManager;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.function.L1HealingPotion;
 import l1j.server.server.model.item.proc.ItemSkillModelLoader;
 import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
@@ -155,12 +149,13 @@ public class GameServer {
 
 	private void loadGameData() throws Exception {
 		EquipmentEnchantOptions.loadDefinitions();
+		CEnchantOptionDB.reload();
 		EquipmentBlessing.initialize();
 		ItemEffectBootstrap.loadAll();
 		CookingRegistry.initialize();
 		DollRegistry.initialize();
 		DollPotentialEffects.initialize();
-		CItemAssembler.initialize();
+		CItemAssemblerSendToCLNT.initialize();
 		
 		CPacketFilter.getInstance().load();
 		// 나누기
@@ -192,8 +187,6 @@ public class GameServer {
 		
 		KeyTable.initBossKey();
 
-		ArmorEnchantList.getInstance(); // 방어구 인챈 정보 리스트
-		WeaponEnchantList.getInstance(); // 무기 인챈 정보 리스트
 
 		/** 로그파일저장 **/
 		CLogD.getInstance();
@@ -239,11 +232,11 @@ public class GameServer {
 		ClanTable.getInstance().createTutorialClan();
 		
 		L1CastleLocation.setCastleTaxRate(); 
-		GetBackRestartTable.getInstance();
+		CSetting.loadRestartPoints();
 		CDoorDB.getInstance().Reload();
 		NpcActionTable.load();
 		BuilderCmdConfig.load();
-		Getback.loadGetBack();
+		CSetting.loadGetBack();
 		L1TreasureBox.load();
 		L1HealingPotion.load();
 		DominanceDataLoader.Initialize();
@@ -257,9 +250,6 @@ public class GameServer {
 		CObjectDB.PostLoad();
 		MapUserTeleportTable.getInstance();
 
-		ArmorEnchantInformationTable.getInstance();
-		WeaponEnchantInformationTable.getInstance();
-		AccessoryEnchantInformationTable.getInstance();
 
 
 		ReportTable.getInstance(); // 신고 테이블
@@ -289,7 +279,6 @@ public class GameServer {
 
 		CombatLoadManager.getInstance().load();
 		CaptchaLoadManager.getInstance().load();
-		ItemEnchantSystemLoadManager.getInstance().load();
 
 		DesignatedTeleportLoader.getInstance();
 

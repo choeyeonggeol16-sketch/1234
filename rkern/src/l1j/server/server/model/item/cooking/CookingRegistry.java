@@ -68,7 +68,7 @@ public final class CookingRegistry {
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeShortDMG(v); }
         },
         BOW_HIT_RATE(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addBowHitRate(v); }
+            @Override void apply(L1PcInstance pc, int v) { pc.AddPHitBonus(true, v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeLongHIT(v); }
         },
         BOW_HIT(UPD_STATUS) {

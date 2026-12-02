@@ -6,7 +6,7 @@ import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.connection.CIOBufferEx;
@@ -68,12 +68,12 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
     }
 
     final boolean sendScoped(CUserSocket target, L1PcInstance recipient, L1Map terrain,
-            L1Object anchor, int radius, Integer teamId, boolean optional) {
+            CWorldObject anchor, int radius, Integer teamId, boolean optional) {
         return send(target, recipient.getId(), optional, recipient, terrain, anchor, radius, teamId, 0, null);
     }
 
     final boolean sendGroundScoped(CUserSocket target, L1PcInstance recipient, L1Map terrain,
-            L1Object item, int sightEpoch, boolean optional) {
+            CWorldObject item, int sightEpoch, boolean optional) {
         return send(target, recipient.getId(), optional, recipient, terrain, item, 0, null, sightEpoch, null);
     }
 
@@ -82,7 +82,7 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
     }
 
     private boolean send(CUserSocket target, int recipientId, boolean optional, L1PcInstance recipient,
-            L1Map terrain, L1Object anchor, int radius, Integer teamId, int groundSightEpoch, L1Clan clan) {
+            L1Map terrain, CWorldObject anchor, int radius, Integer teamId, int groundSightEpoch, L1Clan clan) {
         final Source frozen;
         synchronized (this) {
             if (closed) throw new IllegalStateException("broadcast already closed");

@@ -2,18 +2,18 @@ package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.core.SkillUseInitializer;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Skills;
-import l1j.server.server.utils.GameUtils;
 
 public final class CSkillAction extends CNewAction {
 
@@ -116,7 +116,7 @@ public final class CSkillAction extends CNewAction {
         	return false;
         }
  
-        if (GameUtils.isNonAction(owner)) {
+        if (!CCreatureSkillMod.CanAct(owner)) {
             return false;
         }
 
@@ -139,10 +139,10 @@ public final class CSkillAction extends CNewAction {
         }
         range += 4.5D;
 
-        final L1Object target = CWorld.getInstance().findObject(tId);
+        final CWorldObject target = CWorld.getInstance().findObject(tId);
         if (target != null) {
             if (target.instanceOf(L1Type.L1TYPE_CHARACTER)) {
-                if (owner.getMapId() != target.getMapId() || owner.getLocation().getLineDistance(target.getLocation()) > range) {
+                if (owner.getMapId() != target.getMapId() || owner.getLineDistance(target) > range) {
                     return false;
                 }
             }
@@ -177,7 +177,7 @@ public final class CSkillAction extends CNewAction {
             return true;
         }
 
-        final L1Object target = CWorld.getInstance().findObject(tId);
+        final CWorldObject target = CWorld.getInstance().findObject(tId);
         return target == null || !(target instanceof L1PcInstance);
     }
 }

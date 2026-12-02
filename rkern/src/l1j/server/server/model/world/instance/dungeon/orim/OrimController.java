@@ -8,7 +8,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1EffectInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
@@ -423,7 +423,7 @@ public class OrimController extends Thread {
 		L1EffectInstance efNpc = null;
 		L1NpcInstance Npc = null;
 
-		Iterator<L1Object> localIterator = CWorld.getInstance().getMapObjects(9101).iterator();
+		Iterator<CWorldObject> localIterator = CWorld.getInstance().getMapObjects(9101).iterator();
 	
 		while (localIterator.hasNext()) {
 			Object obj = localIterator.next();

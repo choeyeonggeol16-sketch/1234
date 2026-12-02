@@ -26,12 +26,14 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 	private static final int MODE_PC_STAT_CHANGE = 2;
 	private static final int MODE_STAT_REFRESH   = 3;
 	private static final int MODE_STAT_VIEW      = 4;
+	private static final int NO_BASE_MAXIMUM = -1;
 
 	private final int _mode;
 	private final int _type;
 	private final int _value;
 
 	private final int _v1, _v2, _v3, _v4, _v5, _v6;
+	private final int _baseMaximum;
 
 
 	public static SC_CHAR_STAT create(CUserSocket client, StatContext stx) {
@@ -172,7 +174,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 				MODE_PC_STAT_CHANGE,
 				statType,
 				settingType,
-				v1, v2, v3, v4, v5, v6
+				v1, v2, v3, v4, v5, v6, baseMaximum(pc, statType)
 		);
 	}
 
@@ -211,7 +213,11 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 
 	private SC_CHAR_STAT(int mode, int type, int value,
 			int v1, int v2, int v3, int v4, int v5, int v6) {
+		this(mode, type, value, v1, v2, v3, v4, v5, v6, NO_BASE_MAXIMUM);
+	}
 
+	private SC_CHAR_STAT(int mode, int type, int value,
+			int v1, int v2, int v3, int v4, int v5, int v6, int baseMaximum) {
 		_mode  = mode;
 		_type  = type;
 		_value = value;
@@ -222,6 +228,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		_v4 = v4;
 		_v5 = v5;
 		_v6 = v6;
+		_baseMaximum = baseMaximum;
 	}
 
 
@@ -247,7 +254,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		switch (_mode) {
 		case MODE_CLIENT_ALLOC:
 		case MODE_PC_STAT_CHANGE:
-			writeStatDetail(w);
+			writeStatDetail(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, _baseMaximum);
 			break;
 
 		case MODE_STAT_REFRESH:
@@ -261,7 +268,8 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 	}
 
 
-	private void writeStatDetail(ProtoWriter w) {
+	private static void writeStatDetail(ProtoWriter w, int _mode, int _type, int _value,
+			int _v1, int _v2, int _v3, int _v4, int _v5, int _v6, int baseMaximum) {
 		w.int32(1, _value);
 
 		final int statIndex = _mode == MODE_PC_STAT_CHANGE
@@ -296,6 +304,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 			w.int32(4, _v4);
 			w.int32(5, _v5);
 			w.int32(6, _v6);
+			if (baseMaximum != NO_BASE_MAXIMUM) w.int32(7, baseMaximum);
 			w.end();
 			break;
 
@@ -316,6 +325,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 			w.int32(3, _v3);
 			w.int32(4, _v4);
 			w.int32(5, _v6);
+			if (baseMaximum != NO_BASE_MAXIMUM) w.int32(6, baseMaximum);
 			w.end();
 			break;
 
@@ -431,14 +441,27 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 		return hp ? pc.rst.upHp : pc.rst.upMp;
 	}
 
+	/** Character-sheet baseline, including permanent CON/WIS threshold gains. */
+	private static int baseMaximum(L1PcInstance pc, int statType) {
+		if (pc == null || (statType != Stat_Con && statType != Stat_Wis) || pc.getReturnStat() != 0)
+			return NO_BASE_MAXIMUM;
+		return statType == Stat_Con
+				? Math.min(32767, pc.getBaseMaxHp() + CPCParamDB.pureHpMpBonus(pc.GetStatCon()))
+				: Math.min(32767, pc.getBaseMaxMp() + CPCParamDB.pureHpMpBonus(pc.GetStatWis()));
+	}
+
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
+        writeFields(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, NO_BASE_MAXIMUM);
+    }
+
+    private static void writeFields(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6, int baseMaximum) {
         switch (_mode) {
             case MODE_CLIENT_ALLOC:
 
             case MODE_PC_STAT_CHANGE:
-                writeStatDetailDirect(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6);
+                writeStatDetail(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, baseMaximum);
                 break;
 
             case MODE_STAT_REFRESH:
@@ -474,10 +497,14 @@ public final class SC_CHAR_STAT extends ProtoPacket {
     }
 
     public static boolean sendFields(CUserSocket recipient, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
+        return sendFields(recipient, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, NO_BASE_MAXIMUM);
+    }
+
+    private static boolean sendFields(CUserSocket recipient, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6, int baseMaximum) {
         final ProtoWriter writer = Proto.begin(recipient, messageIdFields(_mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6), Proto.capacityBound(1024L));
         if (writer == null) return false;
         try {
-            writeFields(writer, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6);
+            writeFields(writer, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, baseMaximum);
             return Proto.commit(writer);
         } finally {
             Proto.abort(writer);
@@ -488,69 +515,6 @@ public final class SC_CHAR_STAT extends ProtoPacket {
         final ProtoWriter writer = ProtoWriter.tl();
         writeFields(writer, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6);
         return writer.finishWithTrailer(messageIdFields(_mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6));
-    }
-
-    private static void writeStatDetailDirect(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
-        w.int32(1, _value);
-            final int statIndex = _mode == MODE_PC_STAT_CHANGE ? (_type - 40) / 8 : _type;
-            switch (statIndex) {
-            case Str:
-                w.msg(2);
-                w.int32(1, _v1);
-                w.int32(2, _v2);
-                w.int32(3, _v3);
-                w.int32(4, _v4);
-                w.end();
-                break;
-
-            case Int:
-                w.msg(3);
-                w.int32(1, _v1);
-                w.int32(2, _v2);
-                w.int32(3, _v3);
-                w.int32(4, _v4);
-                w.int32(5, _v5);
-                w.end();
-                break;
-
-            case Wis:
-                w.msg(4);
-                w.int32(1, _v1);
-                w.int32(2, _v2);
-                w.int32(3, _v3);
-                w.int32(4, _v4);
-                w.int32(5, _v5);
-                w.int32(6, _v6);
-                w.end();
-                break;
-
-            case Dex:
-                w.msg(5);
-                w.int32(1, _v1);
-                w.int32(2, _v2);
-                w.int32(3, _v3);
-                w.int32(4, _v4);
-                w.int32(5, _v5);
-                w.end();
-                break;
-
-            case Con:
-                w.msg(6);
-                w.int32(1, _v1);
-                w.int32(2, _v2);
-                w.int32(3, _v3);
-                w.int32(4, _v4);
-                w.int32(5, _v6);
-                w.end();
-                break;
-
-            case Cha:
-                w.msg(7);
-                w.int32(1, 0);
-                w.end();
-                break;
-
-            }
     }
 
     private static void writeStatRefreshDirect(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
@@ -760,7 +724,8 @@ public final class SC_CHAR_STAT extends ProtoPacket {
                     }
                 }
 
-                return sendCtor(protoRecipient, MODE_PC_STAT_CHANGE, statType, settingType, v1, v2, v3, v4, v5, v6);
+                return sendFields(protoRecipient, MODE_PC_STAT_CHANGE, statType, settingType,
+                        v1, v2, v3, v4, v5, v6, baseMaximum(pc, statType));
     }
 
     public static boolean sendCreate(L1PcInstance protoRecipient, L1PcInstance pc, int settingType, int statType) {

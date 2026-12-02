@@ -54,7 +54,7 @@ final class CWorldExecutionSerializer {
     }
 
     private static final class ExecutionPage {
-        final L1Object[] objects = new L1Object[EXEC_PAGE_SIZE];
+        final CWorldObject[] objects = new CWorldObject[EXEC_PAGE_SIZE];
         final L1Map[] destinations = new L1Map[EXEC_PAGE_SIZE];
         final long[] coordinates = new long[EXEC_PAGE_SIZE];
         final long[] identities = new long[EXEC_PAGE_SIZE];
@@ -126,7 +126,7 @@ final class CWorldExecutionSerializer {
         }
     }
 
-    boolean submit(int operation, L1Object object,
+    boolean submit(int operation, CWorldObject object,
             int x, int y, L1Map destination, long identity) {
         if (Thread.currentThread() == executionThread) {
             run(operation, object, x, y, destination, identity);
@@ -227,7 +227,7 @@ final class CWorldExecutionSerializer {
         }
     }
 
-    private void run(int operation, L1Object object, int x, int y, L1Map destination, long identity) {
+    private void run(int operation, CWorldObject object, int x, int y, L1Map destination, long identity) {
         if (++executionDepth > 4) {
             EXEC_LOG.warning("CWorld nested executable depth=" + executionDepth);
         }

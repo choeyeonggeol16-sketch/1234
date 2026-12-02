@@ -502,41 +502,22 @@ public final class CUserDb {
 				pc.setPartnerId(rs.getInt("PartnerID"));
 				pc.setAccessLevel(rs.getShort("AccessLevel"));
 
-				if (pc.getAccessLevel() == Config.GMCODE || pc.getAccessLevel() == Config.SUB_GMCODE) {
-					pc.setGm(true);
-					pc.setMonitor(false);
-				} else if (pc.getAccessLevel() == 100) {
-					pc.setGm(false);
-					pc.setMonitor(true);
-				} else {
-					pc.setGm(false);
-					pc.setMonitor(false);
-				}
+				pc.setGm(pc.getAccessLevel() == Config.GMCODE || pc.getAccessLevel() == Config.SUB_GMCODE);
 
 				pc.setOnlineStatus(rs.getInt("OnlineStatus"));
                 pc.restoreHomeTown(rs.getInt("HomeTownID"), rs.getInt("Contribution"),
                         CResidenceSettlement.period());
 				pc.setBanned(rs.getBoolean("Banned"));
-				pc.setKarma(rs.getInt("Karma"));
+				pc.SetKarma(rs.getInt("Karma"));
 				pc.setLastPk(rs.getTimestamp("LastPk"));
 				pc.setDeleteTime(rs.getTimestamp("DeleteTime"));
 				pc.setReturnStat(rs.getInt("ReturnStat"));
-				pc.setSealingPW(rs.getString("sealingPW"));
 				pc.setSealScrollTime(rs.getInt("sealScrollTime"));
 				pc.setSealScrollCount(rs.getInt("sealScrollCount"));
-				pc.setLastLoginTime(rs.getTimestamp("lastLoginTime"));
 				pc.setAinState(rs.getInt("AinState"));
 				pc.setSurvivalGauge(rs.getInt("SurvivalGauge"));
 				pc.setMark_count(rs.getInt("Mark_Count"));
 				pc.setAge(rs.getInt("Age"));
-
-				/** 캐릭별 추가데미지, 추가리덕션, 확률 **/
-				pc.setAddDamage(rs.getInt("AddDamage"));
-				pc.setAddDamageRate(rs.getInt("AddDamageRate"));
-				pc.setAddReduction(rs.getInt("AddReduction"));
-				pc.setAddReductionRate(rs.getInt("AddReductionRate"));
-				pc.setBug_check(rs.getInt("bug_check"));
-				pc.setKir_time(rs.getInt("kir_time"));
 
 				/**컬렉션**/
 				pc.setBcol_y(rs.getInt("col_y"));
@@ -602,7 +583,7 @@ public final class CUserDb {
 				+ ", Lawful=?, Title=?, ClanID=?, Clanname=?, ClanRank=?, notes=?, BonusStatus=?, ElixirStatus=?, ElfAttr=?"
 				+ ", PKcount=?, ExpRes=?, PartnerID=?, AccessLevel=?, OnlineStatus=?, HomeTownID=?, Contribution=?"
 				+ ", Pay=?, Banned=?, Karma=?, LastPk=?, DeleteTime=?, ReturnStat=?, lastLoginTime=now(), AinState=?, SurvivalGauge=?, BirthDay=?"
-				+ ", Mark_Count=?, Age=?, AddDamage=?, AddDamageRate=?, AddReduction=?, AddReductionRate=?, bug_check=?, kir_time=?, col_y=?, col_m=?, col_l=?, col_h=?, level_q=?"
+				+ ", Mark_Count=?, Age=?, col_y=?, col_m=?, col_l=?, col_h=?, level_q=?"
 				+ ", TamEndTime=?, SpecialSize=?, FishingShopBuyTime_1=?, slot_number=?, elf_attrinit_count=?, hp_mp_growth=?";
 
 		try (PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -661,7 +642,7 @@ public final class CUserDb {
 			pstm.setInt(++i, pc.getContribution());
 			pstm.setInt(++i, 0);
 			pstm.setBoolean(++i, pc.isBanned());
-			pstm.setInt(++i, pc.getKarma());
+			pstm.setInt(++i, pc.GetKarma());
 			pstm.setTimestamp(++i, pc.getLastPk());
 			pstm.setTimestamp(++i, pc.getDeleteTime());
 			pstm.setInt(++i, pc.getReturnStat());
@@ -670,13 +651,6 @@ public final class CUserDb {
 			pstm.setInt(++i, pc.getBirthDay());
 			pstm.setInt(++i, pc.getMark_count());
 			pstm.setInt(++i, pc.getAge());
-
-			pstm.setInt(++i, pc.getAddDamage());
-			pstm.setInt(++i, pc.getAddDamageRate());
-			pstm.setInt(++i, pc.getAddReduction());
-			pstm.setInt(++i, pc.getAddReductionRate());
-			pstm.setInt(++i, pc.getBug_check());
-			pstm.setInt(++i, pc.getKir_time());
 
 			pstm.setInt(++i, pc.getBcol_y());
 			pstm.setInt(++i, pc.getBcol_m());

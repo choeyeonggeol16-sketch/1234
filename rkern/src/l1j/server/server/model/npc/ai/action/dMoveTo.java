@@ -4,6 +4,7 @@ import l1j.server.Config;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.ai.core.PathNodeWorld;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.CNPCEvent;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.npc.ai.CNPCServer;
@@ -81,7 +82,7 @@ public final class dMoveTo {
                 : (npc.getMaxHp() >= 100000 ? Config.Boss_Location : Config.Npc_Location);
         final int x = npc.getHomeX();
         final int y = npc.getHomeY();
-        if (radius <= 0 || npc.getLocation().getLineDistance(x, y) <= radius) {
+        if (radius <= 0 || npc.getLineDistance(x, y) <= radius) {
             return false;
         }
         final L1Map map = npc.getMap();
@@ -179,7 +180,7 @@ public final class dMoveTo {
         if (!npc.isMovable()) {
             return CCreatureController.RESULT_INVALID;
         }
-        if (npc.발묶임상태()) {
+        if (!CCreatureSkillMod.CanMoveNpc(npc)) {
             CCreatureController.sleep(npc, NEXT_MS);
             return CCreatureController.RESULT_RUNNING;
         }

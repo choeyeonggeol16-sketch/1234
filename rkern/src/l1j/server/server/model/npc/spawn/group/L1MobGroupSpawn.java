@@ -120,8 +120,10 @@ public class L1MobGroupSpawn {
 	}
 
 	private boolean isDoSpawn(L1NpcInstance mob, boolean isRespawnScreen) {
-		if (mob.getMap().isInMap(mob.getLocation())
-				&& mob.getMap().isPassable(mob.getLocation())) {
+		final var map = mob.getMap();
+		final int x = mob.getX();
+		final int y = mob.getY();
+		if (map.isInMap(x, y) && map.isPassable(x, y)) {
 			if (isRespawnScreen) {
 				return true;
 			}

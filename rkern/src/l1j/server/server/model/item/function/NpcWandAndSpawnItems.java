@@ -136,21 +136,21 @@ public final class NpcWandAndSpawnItems {
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(MapId);
 			if (randomRange == 0) {
-				npc.getLocation().set(x, y, MapId);
-				npc.getLocation().forward(Heading);
+				npc.setLocation(x, y, MapId);
+				npc.forwardPosition(Heading);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
 					npc.setX(x + GameRandom.spawnOffset(randomRange));
 					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					if (npc.getMap().isInMap(npc.getX(), npc.getY()) && npc.getMap().isPassable(npc.getX(), npc.getY())) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 				if (tryCount >= 50) {
-					npc.getLocation().forward(Heading);
+					npc.forwardPosition(Heading);
 				}
 			}
 			if (npc instanceof CDoor) {

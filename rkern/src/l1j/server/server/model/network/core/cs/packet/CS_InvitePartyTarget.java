@@ -1,6 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -55,7 +55,7 @@ public final class CS_InvitePartyTarget {
 
 	private static void handleNormalPartyInvite(L1PcInstance pc, int type, int targetId, String targetName) {
 
-		L1Object targetObject;
+		CWorldObject targetObject;
 
 		/*
 		 * 4/5 = 이름 기반 초대
@@ -146,7 +146,7 @@ public final class CS_InvitePartyTarget {
 
 	private static void handlePassLeader(L1PcInstance pc, int targetId) {
 
-		final L1Object targetObject = CWorld.getInstance().findObject(targetId);
+		final CWorldObject targetObject = CWorld.getInstance().findObject(targetId);
 
 		if (!(targetObject instanceof L1PcInstance)) {
 			return;
@@ -172,7 +172,7 @@ public final class CS_InvitePartyTarget {
 			return;
 		}
 
-		if (pc.getLocation().getTileLineDistance(targetPc.getLocation()) >= 16) {
+		if (pc.getTileLineDistance(targetPc) >= 16) {
 			SC_ServerMessage.send(pc, 1695);
 			return;
 		}

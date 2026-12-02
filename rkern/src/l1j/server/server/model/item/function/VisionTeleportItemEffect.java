@@ -31,6 +31,7 @@ import static l1j.server.server.model.item.function.TransformationItems.*;
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -52,7 +53,7 @@ final class VisionTeleportItemEffect {
 	int diffLocX = Math.abs(pc.getX() - spellsc_x);
 	int diffLocY = Math.abs(pc.getY() - spellsc_y);
 	
-	if (pc.isstop() || pc.hasSkillEffect(L1SkillId.SHOCK_STUN) || pc.hasSkillEffect(L1SkillId.DESPERADO) || pc.hasSkillEffect(L1SkillId.쉐도우제약)|| pc.hasSkillEffect(L1SkillId.이터디스) || pc.hasSkillEffect(L1SkillId.버닝샷) ) {
+	if (!CCreatureSkillMod.CanVisionTeleport(pc)) {
 		SC_SystemMessage.send(pc, "\\fY사용할 수 없는 상태입니다.");
 		return;
 	}
