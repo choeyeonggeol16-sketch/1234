@@ -175,13 +175,13 @@ public final class CUserEquipment {
             SC_ServerMessage.send(_owner, 150);
             return;
         }
-        if (!weapon.startEquipmentTimer(_owner)) return;
+        if (!_owner.startEquipmentTimer(weapon)) return;
         try {
             applyEquipment(inventory, current, false, false, true);
             if (secondary != null) applyEquipment(inventory, secondary, false, false, true);
             equipSelectedWeapon(inventory, weapon);
         } finally {
-            if (!weapon.isEquipped()) weapon.stopEquipmentTimer();
+            if (!weapon.isEquipped()) _owner.stopEquipmentTimer(weapon);
         }
     }
 
@@ -232,14 +232,14 @@ public final class CUserEquipment {
             if (type == 2 && getSecondWeapon() != null
                     && (template.getType() == 7 || template.getType() == 13)) return;
             if (invisibleGear && isInvisibilityEquipCoolingDown()) return;
-            if (type != 0 && !item.startEquipmentTimer(_owner)) return;
+            if (type != 0 && !_owner.startEquipmentTimer(item)) return;
             try {
                 if (template.getType() != 4) clearArrowSelection(inventory);
                 item.setEquipped(true);
                 inventory.SetEquippedCount(itemId, true);
                 equipItem(item);
             } finally {
-                if (!item.isEquipped()) item.stopEquipmentTimer();
+                if (!item.isEquipped()) _owner.stopEquipmentTimer(item);
             }
             // A set polymorph may synchronously remove the newly applied item.
             if (!item.isEquipped()) return;
@@ -250,7 +250,7 @@ public final class CUserEquipment {
         } else {
             beforeUnequip(inventory, template, invisibleGear, loaded, weapon);
             item.setEquipped(false);
-            item.stopEquipmentTimer();
+            _owner.stopEquipmentTimer(item);
             inventory.SetEquippedCount(itemId, false);
             unequipItem(item, equipmentClass);
         }

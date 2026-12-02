@@ -138,7 +138,7 @@ public final class SwapSlotItems {
             // second weapons, before touching the currently equipped state.
             if (!EquipRules.canEquipPreset(owner, inventory, plannedBuffer, plannedCount)) return;
             for (int i = 0; i < equipCount; i++) {
-                if (!equipBuffer[i].startEquipmentTimer(owner)) return;
+                if (!owner.startEquipmentTimer(equipBuffer[i])) return;
             }
 
             mutated = true;
@@ -166,7 +166,7 @@ public final class SwapSlotItems {
                 try {
                     for (int i = 0; i < equipCount; i++) {
                         final L1ItemInstance item = equipBuffer[i];
-                        if (item != null && !item.isEquipped()) item.stopEquipmentTimer();
+                        if (item != null && !item.isEquipped()) owner.stopEquipmentTimer(item);
                     }
                 } finally {
                     clearPlan();

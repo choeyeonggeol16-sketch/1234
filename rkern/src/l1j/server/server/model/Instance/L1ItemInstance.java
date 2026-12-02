@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.concurrent.RejectedExecutionException;
 
 import l1j.server.Config;
-import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.inventory.EquipmentTraits;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.world.residence.L1HouseLocation;
@@ -1065,43 +1064,6 @@ public class L1ItemInstance extends L1Object {
 		if (Config.잠재력활성화) DollPotentialEffects.writeTooltip(템, get_item_level());
 	}
 	
-	private volatile CEquipmentTimer _equipmentTimer;
-
-	public boolean startEquipmentTimer(L1PcInstance pc) {
-		if (getRemainingTime() <= 0) return getItem().getMaxUseTime() <= 0;
-		if (pc.isLogoutStarted()) return false;
-		final CEquipmentTimer timer;
-		synchronized (this) {
-			if (_equipmentTimer != null && _equipmentTimer.isActive()) return true;
-			timer = new CEquipmentTimer(pc, this);
-			_equipmentTimer = timer;
-		}
-		try {
-			timer.scheduleNext();
-			return timer.isActive();
-		} catch (RejectedExecutionException unavailable) {
-			return false;
-		}
-	}
-
-	public void stopEquipmentTimer() {
-		if (_equipmentTimer == null) return;
-		final CEquipmentTimer timer;
-		synchronized (this) {
-			timer = _equipmentTimer;
-			_equipmentTimer = null;
-		}
-		if (timer != null) timer.cancel();
-	}
-
-	public boolean ownsEquipmentTimer(CEquipmentTimer timer) {
-		return _equipmentTimer == timer;
-	}
-
-	public synchronized void clearEquipmentTimer(CEquipmentTimer timer) {
-		if (_equipmentTimer == timer) _equipmentTimer = null;
-	}
-
 	private boolean _isNowLighting = false;
 
 	public boolean isNowLighting() {

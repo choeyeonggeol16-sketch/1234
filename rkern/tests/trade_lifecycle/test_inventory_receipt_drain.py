@@ -47,11 +47,15 @@ public final class InventoryReceiptDrain {
         L1PcInstance getActiveChar() { return actor; }
         void onItemTransferFinished(L1PcInstance pc) { }
     }
+    static class CEquipmentTimer {
+        void retireAfterAdmissionFailure() { }
+    }
     static class L1PcInstance {
         final int id;
         int stamp = 1, quarantines;
         boolean logout, merchant;
         Object logoutOwner;
+        CEquipmentTimer equipmentTimer;
         CUserSocket socket = new CUserSocket();
         L1PcInstance(int id) {
             this.id = id;

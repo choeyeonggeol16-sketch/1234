@@ -125,7 +125,7 @@ public class CUserInventory extends CInventory {
                 throw new IllegalStateException("Economy source object changed");
             if (image == null) {
                 retireCommittedEquipment(original);
-                original.stopEquipmentTimer();
+                _owner.stopEquipmentTimer(original);
                 removeItemCountCache(original.getItemId(), original.getCount());
                 _items.Pop(original);
                 if (original.getEndTime() != null) {

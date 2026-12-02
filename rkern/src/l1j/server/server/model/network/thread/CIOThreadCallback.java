@@ -24,6 +24,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
@@ -446,12 +447,24 @@ public final class CIOThreadCallback {
      * No extra scheduler, worker or queue.
      */
     public boolean scheduleEquipmentTick(L1PcInstance pc, int expectedSession,
-            WheelTask task, long delayMs) {
-        if (pc == null || task == null || delayMs <= 0L
-                || pc.getSessionStamp() != expectedSession) return false;
+            CEquipmentTimer timer, long generation, long delayMs) {
+        try {
+            if (pc.getSessionStamp() != expectedSession) return false;
+            final CIOThread owner = shardOf(pc);
+            if (owner == null) return false;
+            synchronized (owner) {
+                return owner.running && pc.getSessionStamp() == expectedSession
+                        && owner.threadLocalTimer.scheduleEquipmentTick(delayMs, timer, generation);
+            }
+        } catch (RuntimeException failure) {
+            LOGGER.log(Level.SEVERE, "Timed equipment tick admission failed: pcId=" + pc.getId(), failure);
+            return false;
+        }
+    }
+
+    public boolean hasEquipmentTickOwner(L1PcInstance pc, int expectedSession) {
         final CIOThread owner = shardOf(pc);
-        return owner != null && owner.running && pc.getSessionStamp() == expectedSession
-                && owner.admitTimer(TimerOp.RAW_TIMER, 0, delayMs, task, null, null);
+        return owner != null && owner.running && pc.getSessionStamp() == expectedSession;
     }
 
     /**

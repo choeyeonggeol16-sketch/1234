@@ -53,6 +53,7 @@ import l1j.server.server.model.L1ChatParty;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1DwarfForPackageInventory;
 import l1j.server.server.model.inventory.CUserEquipment;
+import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.L1HauntedHouse;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
@@ -720,6 +721,8 @@ public class L1PcInstance extends L1Character {
     }
 
     private void signalItemTransferFinished() {
+        final CEquipmentTimer timer = equipmentTimer;
+        if (timer != null) timer.retireAfterAdmissionFailure();
         final CUserSocket session = getNetConnection();
         if (session != null) session.onItemTransferFinished(this);
     }
@@ -1057,11 +1060,41 @@ public class L1PcInstance extends L1Character {
 		CIOThreadCallback.getInstance().registerPc(this);
 	}
 
-	public void stopEquipmentTimer() {
-		for (L1ItemInstance item : getInventory().getItems()) {
-			if (item != null) item.stopEquipmentTimer();
-		}
-	}
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, CEquipmentTimer> EQUIPMENT_TIMER =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, CEquipmentTimer.class, "equipmentTimer");
+    private transient volatile CEquipmentTimer equipmentTimer;
+
+    public boolean startEquipmentTimer(L1ItemInstance item) {
+        if (item.getRemainingTime() <= 0) return item.getItem().getMaxUseTime() <= 0;
+        if (isLogoutStarted() || getInventory().GetByServerID(item.getId()) != item) return false;
+        while (!isLogoutStarted()) {
+            final int stamp = _sessionStamp;
+            final CEquipmentTimer timer = equipmentTimer;
+            if (timer != null) {
+                if (timer.isForSession(stamp)) return timer.register(item);
+                if (_sessionStamp != stamp) continue;
+                timer.cancel();
+            } else {
+                final CEquipmentTimer created = new CEquipmentTimer(this, stamp);
+                if (EQUIPMENT_TIMER.compareAndSet(this, null, created)) return created.register(item);
+            }
+        }
+        return false;
+    }
+
+    public void stopEquipmentTimer(L1ItemInstance item) {
+        final CEquipmentTimer timer = equipmentTimer;
+        if (timer != null) timer.unregister(item);
+    }
+
+    public void clearEquipmentTimer(CEquipmentTimer expected) {
+        EQUIPMENT_TIMER.compareAndSet(this, expected, null);
+    }
+
+    public void stopEquipmentTimer() {
+        final CEquipmentTimer timer = EQUIPMENT_TIMER.getAndSet(this, null);
+        if (timer != null) timer.cancel();
+    }
 
 	public void onChangeExp() {
 		int level = ExpTable.getLevelByExp(getExp());
@@ -6292,9 +6325,14 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	private transient volatile int _sessionStamp = 0;
 	public int nextSessionStamp() {
         final int stamp;
+        final CEquipmentTimer previousEquipmentTimer;
         synchronized (this) {
             abandonTeleport();
             stamp = ++_sessionStamp;
+            previousEquipmentTimer = equipmentTimer;
+        }
+        if (previousEquipmentTimer != null && !previousEquipmentTimer.isForSession(stamp)) {
+            previousEquipmentTimer.cancel();
         }
         retireBossTeleportInvitation();
         InvalidateWarehouseAccess();

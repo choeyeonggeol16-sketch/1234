@@ -9,6 +9,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -28,6 +29,7 @@ public final class CThreadLocalTimer {
 	private static final byte KIND_CHARACTER_SKILL = 5;
 	private static final byte KIND_NPC_TIMER = 7;
     private static final byte KIND_PC_TELEPORT = 8;
+    private static final byte KIND_EQUIPMENT = 9;
 
     final int tickMs;
     final CSlot[] buckets;
@@ -211,6 +213,16 @@ public final class CThreadLocalTimer {
     synchronized boolean schedulePartyAura(long delayMs, WheelTask task) {
         if (closed || !owner.running) return false;
         schedule(delayMs, task, null);
+        return true;
+    }
+
+    synchronized boolean scheduleEquipmentTick(long delayMs, CEquipmentTimer timer, long generation) {
+        if (closed) return false;
+        final Node node = obtainNode(delayMs);
+        node.kind = KIND_EQUIPMENT;
+        node.payload = timer;
+        node.l0 = generation;
+        publish(node);
         return true;
     }
 
@@ -407,6 +419,11 @@ public final class CThreadLocalTimer {
 			}
 			return false;
 		}
+
+        case KIND_EQUIPMENT: {
+            ((CEquipmentTimer) node.payload).timerExpired(node.l0);
+            return false;
+        }
 
         case KIND_PC_TELEPORT: {
             final Object obj = CWorld.getInstance().findObjectBySmartId(node.l0);
