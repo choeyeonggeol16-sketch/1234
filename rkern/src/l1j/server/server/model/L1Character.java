@@ -44,7 +44,6 @@ import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.shared.L1Type;
-import l1j.server.server.types.Point;
 import l1j.server.server.utils.CPCParamDB;
 import l1j.server.server.utils.IntRange;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
@@ -894,10 +893,10 @@ public class L1Character extends L1Object {
 
 	public boolean isAttackPosition(int x, int y, int range) {
 		if (range >= 7) {
-			if (getLocation().getTileDistance(new Point(x, y)) > range)
+			if (getLocation().getTileDistance(x, y) > range)
 				return false;
 		} else {
-			if (getLocation().getTileLineDistance(new Point(x, y)) > range)
+			if (getLocation().getTileLineDistance(x, y) > range)
 				return false;
 		}
 		return glanceCheck(x, y);
