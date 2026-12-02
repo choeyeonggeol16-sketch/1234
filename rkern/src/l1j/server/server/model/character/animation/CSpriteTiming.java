@@ -96,6 +96,23 @@ public final class CSpriteTiming {
         put(action.withLevelRates(rates));
     }
 
+    /** Finalize a new generation after all XML rates and exceptions have been applied.
+     * Copy on change, so even a reader of the old array sees an intact snapshot.
+     */
+    public synchronized void shareLoadedTimings(CActionTiming.LoadInterner interner) {
+        CActionTiming[] current = actions;
+        CActionTiming[] shared = current;
+        for (int i = 0; i < current.length; i++) {
+            CActionTiming action = current[i];
+            if (action == null) continue;
+            CActionTiming canonical = interner.share(action);
+            if (canonical == action) continue;
+            if (shared == current) shared = current.clone();
+            shared[i] = canonical;
+        }
+        if (shared != current) actions = shared;
+    }
+
     /** Same non-companion walk decoration for a non-Creature doll projection. */
     public double getDollWalkInterval(int moveSpeed, int braveSpeed) {
         double interval = timing(EActionCodes.walk).baseMillis();

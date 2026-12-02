@@ -103,6 +103,10 @@ public final class CSpriteTimingTable {
             loadActionRates(document, sprites);
             loadExceptionActionRates(document, sprites);
         }
+        // Final values only: normal XML rates and exception overrides are already applied.
+        // The maps are local to this load, never retained by the published generation.
+        var interner = new CActionTiming.LoadInterner();
+        for (CSpriteTiming sprite : sprites.valueCollection()) sprite.shareLoadedTimings(interner);
         return new SpriteData(sprites, levelIndices);
     }
 

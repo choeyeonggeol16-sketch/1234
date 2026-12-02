@@ -1,7 +1,7 @@
 name: HateInfoList reference and Java 21 verification
 on:
   push:
-    branches: ['rkern/nc-hateinfo-lock-min-20261202', 'rkern/town-stamp-npc-attack-lazy-20261202', 'rkern/dogfight-history-memory-20261202', 'rkern/npc-inventory-lazy-20261202']
+    branches: ['rkern/nc-hateinfo-lock-min-20261202', 'rkern/town-stamp-npc-attack-lazy-20261202', 'rkern/dogfight-history-memory-20261202', 'rkern/npc-inventory-lazy-20261202', 'rkern/sprite-timing-share-20261202']
 permissions:
   contents: read
 jobs:
@@ -87,6 +87,12 @@ jobs:
           print("Production sources:", len(sources), flush=True)
           subprocess.run(["javac","-J-Xmx2g","-encoding","UTF-8","-source","21","-target","21","--enable-preview","-cp",cp,"-d",str(classes),"@"+str(args)],check=True,timeout=300)
           print("PASS Java 21 compile",flush=True)
+          regression = root / "tests/sprite_timing/SpriteTimingRegression.java"
+          fixture = root / "tests/skill/SkillDefinitionFixture.java"
+          subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),str(fixture),str(regression)],check=True)
+          sprite_work = work / "sprite-timing"
+          sprite_work.mkdir(exist_ok=True)
+          subprocess.run(["java","-ea","--enable-preview","-cp",cp,"l1j.server.server.model.character.animation.SpriteTimingRegression",str(root.parent/"database/Net.sql")],cwd=sprite_work,check=True,timeout=120)
           regression = root / "tests/dogfight/DogFightHistoryMemoryRegression.java"
           subprocess.run(["javac","-encoding","UTF-8","--enable-preview","--release","21","-cp",cp,"-d",str(classes),str(regression)],check=True)
           subprocess.run(["java","-ea","--enable-preview","-cp",cp,"l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistoryMemoryRegression"],check=True,timeout=120)

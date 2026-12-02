@@ -10,6 +10,12 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 import javax.sql.rowset.CachedRowSet;
 import javax.sql.rowset.RowSetMetaDataImpl;
@@ -42,6 +48,8 @@ public final class SpriteTimingRegression {
         try (var pool = new SpriteDb()) {
             factoryPool.set(null, pool);
             assertPrecomputedArithmetic();
+            assertSharing();
+            if (args.length > 0) assertDatabaseSharing(Path.of(args[0]));
             assertReloads(pool);
             System.out.println("PASS SPR base times, aliases, PC/NPC overloads, status changes and concurrent reloads");
         } finally {
@@ -65,10 +73,108 @@ public final class SpriteTimingRegression {
         }
     }
 
+    private static CActionTiming[] actions(CSpriteTiming sprite) throws Exception {
+        var field = CSpriteTiming.class.getDeclaredField("actions");
+        field.setAccessible(true);
+        return (CActionTiming[]) field.get(sprite);
+    }
+
+    private static double[] levels(CActionTiming timing) throws Exception {
+        var field = CActionTiming.class.getDeclaredField("levelMillis");
+        field.setAccessible(true);
+        return (double[]) field.get(timing);
+    }
+
+    private static void assertSharing() throws Exception {
+        var interner = new CActionTiming.LoadInterner();
+        var base = CActionTiming.fromRate(0, 20, 20);
+        var duplicate = CActionTiming.fromRate(0, 20, 20);
+        var sameBaseDifferentFrames = CActionTiming.fromRate(0, 40, 40);
+        check(interner.share(base) == interner.share(duplicate), "same timing shared");
+        check(interner.share(sameBaseDifferentFrames) != base, "frame count must not disappear");
+        check(interner.share(CActionTiming.fromRate(1, 20, 20)) != base, "action id must not disappear");
+        var rated = base.withLevelRates(new Double[]{25.0, 50.0, null});
+        var ratedCopy = duplicate.withLevelRates(new Double[]{25.0, 50.0, null});
+        check(interner.share(rated) == interner.share(ratedCopy), "equal levels shared");
+        var anotherAction = interner.share(CActionTiming.fromRate(1, 20, 20)
+                .withLevelRates(new Double[]{25.0, 50.0, null}));
+        check(anotherAction != rated && levels(anotherAction) == levels(interner.share(rated)), "share equal level arrays independently");
+        check(interner.share(base.withLevelRates(new Double[]{25.0, 51.0, null})) != rated,
+                "different level overrides never merged");
+        check(interner.share(base.withLevelRates(new Double[0])) != base, "empty level data distinct from absent");
+        check(interner.share(CActionTiming.fromRate(0, -0.0, 24))
+                != interner.share(CActionTiming.fromRate(0, 0.0, 24)), "signed zero preserved");
+        check(interner.share(CActionTiming.fromRate(0, Double.longBitsToDouble(0x7ff8000000000001L), 24))
+                != interner.share(CActionTiming.fromRate(0, Double.longBitsToDouble(0x7ff8000000000002L), 24)),
+                "raw NaN frame bits preserved");
+        var left = new CSpriteTiming(21, 1, 1, 1, new int[128], List.of(base));
+        var right = new CSpriteTiming(22, 1, 1, 1, new int[128], List.of(duplicate));
+        left.shareLoadedTimings(interner);
+        right.shareLoadedTimings(interner);
+        check(actions(left)[0] == actions(right)[0], "two sprite tables share action");
+        right.registerLevelRates(0, new Double[]{13.0});
+        check(actions(left)[0] == base && actions(right)[0] != base
+                && actions(right)[0].baseMillis(0) == 260.0, "copy-on-write preserves other sprite");
+        check(new CActionTiming.LoadInterner().share(duplicate) == duplicate, "independent load generations");
+        System.out.println("PASS immutable action sharing, level array sharing, exact keys, isolated overrides and load generations");
+    }
+
+    /** Audit the real installer, not a manufactured duplicate distribution. */
+    private static void assertDatabaseSharing(Path database) throws Exception {
+        Map<Integer, List<CActionTiming>> bySprite = new HashMap<>();
+        Pattern row = Pattern.compile("^\\s*\\((-?\\d+),(-?\\d+),.*?,(-?\\d+|NULL),(-?\\d+|NULL),(-?\\d+|NULL)\\)[,;]?\\s*$");
+        int count = 0;
+        boolean inAction = false;
+        try (var reader = Files.newBufferedReader(database)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("INSERT INTO `spr_action` VALUES")) {
+                    inAction = true;
+                    continue;
+                }
+                if (!inAction) continue;
+                if (line.isBlank()) continue;
+                var m = row.matcher(line);
+                check(m.matches(), "unexpected SPR installer row");
+                int sprite = Integer.parseInt(m.group(1));
+                int action = Integer.parseInt(m.group(2));
+                double frames = m.group(3).equals("NULL") ? 0.0 : Double.parseDouble(m.group(3));
+                double fps = m.group(4).equals("NULL") ? 0.0 : Double.parseDouble(m.group(4));
+                if (action >= 0 && action < 256) {
+                    bySprite.computeIfAbsent(sprite, k -> new ArrayList<>()).add(CActionTiming.fromRate(action, frames, fps));
+                    count++;
+                }
+                if (line.endsWith(";")) inAction = false;
+            }
+        }
+        check(!inAction && count > 50000, "complete installer SPR action data");
+        var interner = new CActionTiming.LoadInterner();
+        var identities = new IdentityHashMap<CActionTiming, Boolean>();
+        int[] levelIndices = new int[128];
+        for (var entry : bySprite.entrySet()) {
+            var sprite = new CSpriteTiming(entry.getKey(), 0, 0, entry.getValue().size(), levelIndices, entry.getValue());
+            sprite.shareLoadedTimings(interner);
+            CActionTiming[] shared = actions(sprite);
+            for (var original : entry.getValue()) {
+                CActionTiming actual = shared[original.actionId()];
+                sameBits(original.baseMillis(), actual.baseMillis());
+                check(original.actionId() == actual.actionId() && !actual.usesLevelRates(), "base action identity fields");
+                // Applying an independent rate proves that frame counts were not merged by base time alone.
+                sameBits(original.withLevelRates(new Double[]{13.0}).baseMillis(0),
+                        actual.withLevelRates(new Double[]{13.0}).baseMillis(0));
+                identities.put(actual, Boolean.TRUE);
+            }
+        }
+        check(identities.size() < count, "installer has real deduplication");
+        System.out.println("PASS installer spr_action rows=" + count + " unique shared timings=" + identities.size()
+                + " removed duplicate objects=" + (count - identities.size()));
+    }
+
     private static void assertReloads(SpriteDb pool) throws Exception {
         var table = CSpriteTimingTable.getInstance();
         writeXml(50, 20, 40);
         check(table.reloadSprites() && CSpriteLevelBoundary.reload() && table.reloadSpellDelayInformation(), "initial loader");
+        check(actions(table.get(NORMAL))[0] == actions(table.get(SPECIAL))[0], "loader shares final XML timings");
         var actor = new Player();
         actor.setCurrentSprite(DEFAULT);
         check(actor.getCurrentSprite() != null, "default is initialized on a fresh actor");
@@ -111,6 +217,8 @@ public final class SpriteTimingRegression {
         pool.fail = "";
         check(table.reloadSprites() && actor.getCurrentSprite() != old, "same sprite id refreshes after reload");
         check(actor.getCurrentSpriteInterval(EActionCodes.walk) == 2000L, "new rates and level indices published together");
+        check(actions(table.get(NORMAL))[0] == actions(table.get(SPECIAL))[0], "new generation shares final XML timings");
+        check(actions(old)[0] != actions(table.get(NORMAL))[0], "changed timing not shared with old generation");
         check((long) old.getInterval(actor, EActionCodes.walk) == 500L, "in-flight reader may still use previous SPR");
 
         pool.boundary = 99;
