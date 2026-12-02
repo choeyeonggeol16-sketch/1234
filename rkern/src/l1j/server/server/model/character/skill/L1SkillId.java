@@ -149,7 +149,6 @@ public class L1SkillId {
 	public static final int 수배자의가호 = 77282;//미소피아 공격축복
 	public static final int vip의축복 = 77283;//미소피아 공격축복
 	/** 미소피아 버프 **/
-	public static final int 포커스3단 = 131313;//미소피아 공격축복
 	public static final int TOP_RANKER = 40005;
 	public static final int 정상의가호 = 80004;
 	public static final int 할파스의신의 = 2329;

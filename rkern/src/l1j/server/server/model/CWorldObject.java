@@ -33,6 +33,8 @@ public class CWorldObject implements Serializable {
 	private transient volatile L1Map _clusterTerrain;
 	private transient volatile int _clusterTerrainRevision;
 
+	public final int terrainPublicationRevision() { return _clusterTerrainRevision; }
+
 	final long clusterPosition() { return _clusterPosition - 1L; }
 	private void setClusterPosition(long position) { _clusterPosition = position + 1L; }
 

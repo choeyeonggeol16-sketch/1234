@@ -132,7 +132,9 @@ public enum EActionCodes {
 		this.actId = actId;
 		this.defaultAmount = defaultAmount;
 		this.chaDecorator = chaDecorator;
-		this.pcDecorator = pcDecorator;
+		this.pcDecorator = pcDecorator == ActionIntervalDecoratorFactory.PC_ATT_DECORATOR
+				&& (action_type & (EActionConstruct.ACTION_TYPE_ATTACK | EActionConstruct.ACTION_TYPE_ATTACK_ALT)) == 0
+				? ActionIntervalDecoratorFactory.PC_NON_ATTACK_DECORATOR : pcDecorator;
 		this.action_type = action_type;
 	}
 	

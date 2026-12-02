@@ -169,6 +169,8 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DA
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.mysql.CharacterStatReceipt;
@@ -1433,6 +1435,7 @@ public class L1PcInstance extends L1Character {
 	public void setClassId(int i) {
 		_classId = i;
 		if (!EClassesType.isKnownGfx(i)) throw new IllegalArgumentException();
+		if (focusWaveLevel != 0 && !isElf()) removeSkillEffect(L1SkillId.FOCUS_WAVE);
 		ValidateParameters(VB_PDEFEND);
 	}
 
@@ -3567,9 +3570,79 @@ for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 	public boolean isElfBraveMagicLong() {
 		return hasSkillEffect(L1SkillId.HURRICANE);
 	}
-	public boolean istest() {
-		return hasSkillEffect(L1SkillId.FOCUS_WAVE);
-	}
+
+    // Progress belongs to the same PC owner as the parent effect and normal attacks.
+    private transient volatile byte focusWaveLevel;
+    private transient int focusWaveSession;
+    private transient long focusWaveOwnerLife;
+    private transient long focusWaveTargetIdentity;
+    private transient long focusWaveTargetLife;
+
+    public int getFocusWaveLevel() {
+        final int level = focusWaveLevel;
+        if (level == 0 || focusWaveSession != getSessionStamp() || !isElf() || isDead()
+                || isLogoutStarted() || !hasSkillEffect(L1SkillId.FOCUS_WAVE)) return 0;
+        return focusWaveOwnerLife == focusWaveLifeOf(this) ? level : 1;
+    }
+
+    public int getFocusWaveBraveMode() {
+        final int level = getFocusWaveLevel();
+        return level == 0 ? 0 : level + 9;
+    }
+
+    public void startFocusWaveFromOwner() {
+        focusWaveSession = getSessionStamp();
+        focusWaveOwnerLife = focusWaveLifeOf(this);
+        focusWaveTargetIdentity = focusWaveTargetLife = 0L;
+        focusWaveLevel = 1;
+    }
+
+    public void clearFocusWaveFromOwner() {
+        focusWaveLevel = 0;
+        focusWaveTargetIdentity = focusWaveTargetLife = 0L;
+    }
+
+    public static long focusWaveLifeOf(L1Character target) {
+        // SmartID identifies a world registration; these revisions detect reuse within it.
+        final int life = switch (target) {
+            case L1PcInstance pc -> pc._deathTaskGeneration;
+            case L1NpcInstance npc -> npc.npcEventEpoch();
+            default -> 0;
+        };
+        return ((long) target.terrainPublicationRevision() << 32) | Integer.toUnsignedLong(life);
+    }
+
+    public void onFocusWaveHitFromOwner(long targetIdentity, long targetLife) {
+        final int level = getFocusWaveLevel();
+        if (level == 0 || targetIdentity == 0L) return;
+
+        final long ownerLife = focusWaveLifeOf(this);
+        int next = 1;
+        if (focusWaveOwnerLife != ownerLife || focusWaveTargetIdentity != targetIdentity
+                || focusWaveTargetLife != targetLife) {
+            focusWaveOwnerLife = ownerLife;
+            focusWaveTargetIdentity = targetIdentity;
+            focusWaveTargetLife = targetLife;
+        } else {
+            final AttackSkillChanceConfig.Settings rates = AttackSkillChanceConfig.get();
+            final int chance = switch (level) {
+                case 1 -> rates.focusWave1Chance();
+                case 2 -> rates.focusWave2Chance();
+                case 3 -> rates.focusWave3Chance();
+                default -> 0;
+            };
+            if (chance == 0 || (chance < 100 && GameRandom.nextInt(100) >= chance)) return;
+            next = level == 3 ? 1 : level + 1;
+        }
+
+        if (focusWaveLevel != next) {
+            final int remain = getSkillEffectTimeSec(L1SkillId.FOCUS_WAVE);
+            if (remain < 0) return;
+            focusWaveLevel = (byte) next;
+            SC_SkillBrave.send(this, getId(), next + 9, remain);
+            SC_SkillBrave.broadcastFast(this, getId(), next + 9, 0);
+        }
+    }
 	public boolean isDragonPearl() {
 		return (hasSkillEffect(L1SkillId.STATUS_DRAGON_PEARL) || hasSkillEffect(L1SkillId.잠재력진주)||  getPearl() == 1);
 	}

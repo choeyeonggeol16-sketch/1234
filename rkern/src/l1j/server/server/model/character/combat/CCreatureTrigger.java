@@ -33,16 +33,10 @@ public final class CCreatureTrigger {
         return activeMask & ~((long) GetBuffTriggerBit(skillId));
     }
 
-    /** Called exactly once after physical hit confirmation, before HP commit.
-     * A true result means this dispatcher already finalized that hit. */
+    /** Called after physical hit confirmation. A true result means the hit is already finalized.
+     * NPC physical AoE selects normal animation only for its primary target. */
     public static boolean TriggerSkillByDamage(AttackTargetDataType hit, L1Character attacker,
-                                        L1Character defender) {
-        return TriggerSkillByDamage(hit, attacker, defender, true);
-    }
-
-    /** NPC physical AoE sends the ordinary attack animation only for its primary target. */
-    public static boolean TriggerSkillByDamage(AttackTargetDataType hit, L1Character attacker,
-                                        L1Character defender, boolean animateNormalAttack) {
+                                        L1Character defender, boolean animateNormalAttack, long focusTargetLife) {
         if (attacker == null || attacker == defender || !(defender instanceof L1PcInstance pc)
                 || pc.isDead()) return false;
 
@@ -70,19 +64,19 @@ public final class CCreatureTrigger {
         }
 
         if (MortalBodyProcEngine.tryProc(pc, chances.mortalBodyChance())) {
-            hit.calcDamage();
+            final boolean reducedPhysicalHit = hit.calculateReactionDamage(false);
             hit.actionMortalBody(animateNormalAttack);
             hit.commitMortalBody();
-            hit.commit();
+            hit.commitOriginalAttack(reducedPhysicalHit, focusTargetLife);
             return true;
         }
 
         final int step = InfernoProcEngine.rollStep(pc, melee, chances.infernoChance());
         if (step != 0) {
-            hit.calcDamage(true);
+            final boolean reducedPhysicalHit = hit.calculateReactionDamage(true);
             hit.actionInferno(step, animateNormalAttack);
             hit.commitInferno(step);
-            hit.commit();
+            hit.commitOriginalAttack(reducedPhysicalHit, focusTargetLife);
             return true;
         }
         return false;

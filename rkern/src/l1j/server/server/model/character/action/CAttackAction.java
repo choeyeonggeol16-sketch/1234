@@ -144,7 +144,9 @@ public final class CAttackAction extends CNewAction {
          * 서버가 계산한 최종 공격 interval이 유일한 공속 기준이다.
          * 변신/무기/공속 물약/버프 등의 보정은 getCurrentSpriteInterval() 내부에서 끝난다.
          */
-        final long intervalMs = owner.getCurrentSpriteInterval(EActionCodes.fromInt(owner.getCurrentWeapon() + 1));
+        final EActionCodes attackMotion = EActionCodes.fromInt(owner.getCurrentWeapon() + 1);
+        final int focusLevel = owner.getFocusWaveLevel();
+        long intervalMs = owner.getCurrentSpriteInterval(attackMotion);
 
         if (intervalMs <= 0L) {
             return true;
@@ -164,8 +166,17 @@ public final class CAttackAction extends CNewAction {
         final int y = controller.i2();
 
         nextAttackTimeMs = nowMs + intervalMs;
-        if (!OnHitTime(owner, tId, x, y, isAuto)
-                || !isAuto || tId <= 0 || !CanContinueAttack(owner, tId)) {
+        if (!OnHitTime(owner, tId, x, y, isAuto)) return true;
+
+        // The hit already consumed its deadline. The changed stage owns the new wait.
+        if (focusLevel != 0 && focusLevel != owner.getFocusWaveLevel()) {
+            final long nextInterval = owner.getCurrentSpriteInterval(attackMotion);
+            if (nextInterval > 0) {
+                intervalMs = nextInterval;
+                nextAttackTimeMs = nowMs + intervalMs;
+            }
+        }
+        if (!isAuto || tId <= 0 || !CanContinueAttack(owner, tId)) {
             return true;
         }
 
@@ -507,8 +518,10 @@ public final class CAttackAction extends CNewAction {
     private static final int ATTACK_HANDLED = 0;
     private static final int ATTACK_BROADCAST_ONLY = 1;
     private static final int ATTACK_COMMIT = 2;
+    private static final int ATTACK_COMMIT_REDUCED_HIT = 3;
 
-    private static int GenerateAttackTargetData(AttackTargetDataType attack, boolean poison) {
+    private static int GenerateAttackTargetData(AttackTargetDataType attack, boolean poison,
+            long focusTargetLife) {
         if (!attack.calcHit()) return ATTACK_COMMIT;
 
         final int type = attack._calcType;
@@ -519,24 +532,25 @@ public final class CAttackAction extends CNewAction {
                     attack.set_hit(false);
                     return ATTACK_BROADCAST_ONLY;
                 }
-            } else if (CCreatureTrigger.TriggerSkillByDamage(attack, attack._pc, attack._targetPc)) {
+            } else if (CCreatureTrigger.TriggerSkillByDamage(attack, attack._pc, attack._targetPc,
+                    true, focusTargetLife)) {
                 return ATTACK_HANDLED;
             }
             attack._pc.set_pet_target(attack._targetPc);
         } else if (type == AttackTargetDataType.NPC_PC || type == AttackTargetDataType.NPC_NPC) {
-            if (CCreatureTrigger.TriggerSkillByDamage(attack, attack._npc, attack._target)) {
+            if (CCreatureTrigger.TriggerSkillByDamage(attack, attack._npc, attack._target, true, 0L)) {
                 return ATTACK_HANDLED;
             }
         }
 
-        attack.calcDamage();
+        final boolean reducedPhysicalHit = attack.calculateDamage();
         if (type == AttackTargetDataType.PC_PC) {
             if (attack.bIsHit && attack._weaponType2 != 17)
                 attack.addPcPoisonAttack(attack._pc, attack._targetPc);
         } else if (type == AttackTargetDataType.PC_NPC && poison && attack.bIsHit) {
             attack.addPcPoisonAttack(attack._pc, attack._targetNpc);
         }
-        return ATTACK_COMMIT;
+        return reducedPhysicalHit ? ATTACK_COMMIT_REDUCED_HIT : ATTACK_COMMIT;
     }
 
     private static void ActionBroadcastAttack(AttackTargetDataType attack) {
@@ -551,10 +565,13 @@ public final class CAttackAction extends CNewAction {
     private static void DoAttack(L1Character attacker, L1Character target, boolean poison) {
         final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
-            final int result = GenerateAttackTargetData(attack, poison);
+            final long focusTargetLife = attack.focusTargetLife();
+            final int result = GenerateAttackTargetData(attack, poison, focusTargetLife);
             if (result == ATTACK_HANDLED) return;
             ActionBroadcastAttack(attack);
-            if (result == ATTACK_COMMIT) OnHitTarget(attack);
+            if (result != ATTACK_BROADCAST_ONLY) {
+                attack.commitOriginalAttack(result == ATTACK_COMMIT_REDUCED_HIT, focusTargetLife);
+            }
         } finally {
             attack.EndAttack();
         }
@@ -641,7 +658,7 @@ public final class CAttackAction extends CNewAction {
                 // The same victim reaction boundary also applies to physical
                 // AoE, without sending a normal attack animation per secondary.
                 if (CCreatureTrigger.TriggerSkillByDamage(attack, attacker, target,
-                        primaryTarget)) {
+                        primaryTarget, 0L)) {
                     if (primaryTarget && gfxId > 0) {
                         SC_SkillSound.broadcast(attacker, attacker.getId(), gfxId);
                     }
@@ -1258,11 +1275,17 @@ public final class CAttackAction extends CNewAction {
 
 	
 	public int calcDamage() {
+		calculateDamage();
+		return nDamage;
+	}
 
+    /** True when a confirmed physical hit computes zero damage without a calculation failure. */
+    private boolean calculateDamage() {
         if (isUnarmedPcAttack()
                 && !CTransform.canAttackWithoutWeapon(_pc.getCurrentSpriteId())) {
             bIsHit = false;
-            return (nDamage = 0);
+            nDamage = 0;
+            return false;
         }
 		final int calcType = _calcType;
 		int dmg = 0;
@@ -1292,7 +1315,8 @@ public final class CAttackAction extends CNewAction {
             bIsCritical = false;
             _edoryuDouble = _doubleBreak = _burning = _cycloneProc = false;
             _crash = _fury = _burningSlashProc = false;
-            dmg = 0;
+            nDamage = 0;
+            return false;
         }
         // src22 doll proc: roll once, only after a valid successful PC physical hit.
         if (dmg > 0 && bIsHit && !isUnarmedPcAttack()
@@ -1304,7 +1328,7 @@ public final class CAttackAction extends CNewAction {
 		if (dmg < 0) dmg = 0;
 
 		nDamage = dmg;
-		return dmg;
+        return dmg == 0 && _pc != null && weapon != null && _weaponType2 != 17;
 	}
 
 	/** 플레이어 -> 플레이어 대미지 판정 **/
@@ -1790,10 +1814,10 @@ public final class CAttackAction extends CNewAction {
 			DamagePoison.doInfection(attacker, target, 3000, 30, false, 30000);
 		}
 	}
-    public int calcDamage(boolean inferno) {
-        final int damage = calcDamage();
-        if (inferno) nDamage = Math.max(0, damage / 2);
-        return nDamage;
+    public boolean calculateReactionDamage(boolean inferno) {
+        final boolean reducedPhysicalHit = calculateDamage();
+        if (inferno) nDamage = Math.max(0, nDamage / 2);
+        return reducedPhysicalHit;
     }
 
 
@@ -2035,9 +2059,31 @@ public final class CAttackAction extends CNewAction {
 	}
 
 	public void commit() {
-		if (bIsHit && (_pc == null || (attackTerrain != null && hasLivePcAttackParticipants()
+		commit(false, false, 0L);
+	}
+
+    private long focusTargetLife() {
+        return _pc != null && weapon != null && _weaponType2 != 17 && _pc.getFocusWaveLevel() != 0
+                ? L1PcInstance.focusWaveLifeOf(_target) : 0L;
+    }
+
+    public void commitOriginalAttack(boolean reducedPhysicalHit, long focusTargetLife) {
+        commit(true, reducedPhysicalHit, focusTargetLife);
+    }
+
+    private void commit(boolean normalAttack, boolean reducedPhysicalHit, long focusTargetLife) {
+        final boolean hit = bIsHit && (_pc == null || (attackTerrain != null && hasLivePcAttackParticipants()
                 && attackTerrain == _pc.getMap() && attackTerrain == _target.getMap()
-                && L1WorldMap.getInstance().findMap(attackTerrain.getId()) == attackTerrain))) {
+                && L1WorldMap.getInstance().findMap(attackTerrain.getId()) == attackTerrain));
+        final boolean focusHit = normalAttack && (hit || reducedPhysicalHit) && _pc != null
+                && !reactionGeometryInvalidated
+                && weapon != null && _weaponType2 != 17 && _pc.getWeapon() == weapon
+                && _pc.getFocusWaveLevel() != 0 && focusTargetLife == L1PcInstance.focusWaveLifeOf(_target)
+                && _pc.getCreatureController().IsExecutingActor(_pc)
+                && CCreatureSkillMod.CanGetDamageHP(_target)
+                // Damage reduction preserves the old miss visual. Validate this hit independently.
+                && (hit || (capturePcAttackTiles() && hasPcAttackSight() && isPcAttackInRange(false)));
+        if (hit) {
 			try {
 				if (_calcType == PC_PC || _calcType == NPC_PC) {
 					commitPc(0);
@@ -2051,6 +2097,7 @@ public final class CAttackAction extends CNewAction {
             }
 		}
 
+        if (focusHit) _pc.onFocusWaveHitFromOwner(targetWorldIdentity, focusTargetLife);
 	}
 
 	// ●●●● 플레이어에 계산 결과를 반영 ●●●●

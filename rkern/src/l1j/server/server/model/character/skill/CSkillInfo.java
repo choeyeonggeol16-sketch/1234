@@ -273,7 +273,7 @@ public final class CSkillInfo {
         registerManaged(MOVING_ACCELERATION, CSkillEffectActivation::startBraveSpeed);
         registerManaged(BLOOD_LUST, CSkillEffectActivation::startBraveSpeed);
         registerManagedPlayerBuff(HURRICANE, CSkillEffectActivation::startBraveVisual);
-        registerManagedPlayerBuff(FOCUS_WAVE, CSkillEffectActivation::startBraveVisual);
+        registerManagedPlayerBuff(FOCUS_WAVE, CSkillEffectActivation::startFocusWave);
         registerManagedPlayerBuff(SAND_STORM, CSkillEffectActivation::startBraveVisual);
         registerManagedPlayerBuff(DANCING_BLADES, CSkillEffectActivation::startBraveVisual);
         registerContextual(WIND_SHACKLE, CSkillEffectActivation::castWindShackle, CSkillEffectActivation::startWindShackle);

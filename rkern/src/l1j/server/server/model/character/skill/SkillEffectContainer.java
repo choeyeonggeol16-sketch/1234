@@ -700,7 +700,10 @@ public final class SkillEffectContainer {
         receivedAura = null;
 		beginWrite();
 		try {
-			if (owner instanceof L1PcInstance pc) pc.setLastImmuneLevel(0, 0);
+			if (owner instanceof L1PcInstance pc) {
+				pc.setLastImmuneLevel(0, 0);
+				pc.clearFocusWaveFromOwner();
+			}
 			size = 0;
 			timedCount = 0;
 			activeSkillMask = 0;

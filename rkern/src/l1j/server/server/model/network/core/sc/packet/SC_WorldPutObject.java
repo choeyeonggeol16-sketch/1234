@@ -1100,11 +1100,7 @@ public final class SC_WorldPutObject {
             return 0x09;
         }
 
-        if (pc.istest()) {
-            return pc.get_focus_wave_level() + 9;
-        }
-
-        return 0;
+        return pc.getFocusWaveBraveMode();
     }
 
     private static String computePcDesc(

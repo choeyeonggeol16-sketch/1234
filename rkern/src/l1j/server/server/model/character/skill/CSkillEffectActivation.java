@@ -2156,18 +2156,21 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	static void startBraveVisual(L1PcInstance pc, int skillId, int iconDuration) {
 		final int mode = switch (skillId) {
 			case L1SkillId.HURRICANE -> 9;
-			case L1SkillId.FOCUS_WAVE -> 10;
 			default -> 1;
 		};
 		final int duration = iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId);
-		if (skillId == L1SkillId.FOCUS_WAVE) {
-			resetEffect(pc, skillId);
-			pc.set_focus_wave_level(1);
-		}
 		// Client icon and speed-mode duration must match the installed timer.
 		sendBraveMode(pc, mode, duration);
 		if (skillId == L1SkillId.DANCING_BLADES) SC_SkillIconAura.send(pc, 154, duration);
 		applySkillEffectSec(pc, skillId, duration);
+	}
+
+	static void startFocusWave(L1PcInstance pc, int skillId, int iconDuration) {
+		if (!pc.isElf()) return;
+		final int duration = iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId);
+		refreshSkillEffectSecFromOwner(pc, skillId, duration);
+		pc.startFocusWaveFromOwner();
+		sendBraveMode(pc, 10, duration);
 	}
 
 	private static void sendBraveMode(L1PcInstance pc, int mode, int duration) {

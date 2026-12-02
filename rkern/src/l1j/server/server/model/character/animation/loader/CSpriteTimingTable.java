@@ -253,6 +253,6 @@ public final class CSpriteTimingTable {
     public long getUseSpellInterval(L1PcInstance pc, int skillId) {
         TIntLongMap delays = spellDelays;
         if (delays == null || !delays.containsKey(skillId)) return 0L;
-        return (long) ActionIntervalDecoratorFactory.PC_ATT_DECORATOR.decoration(pc, delays.get(skillId));
+        return (long) ActionIntervalDecoratorFactory.PC_NON_ATTACK_DECORATOR.decoration(pc, delays.get(skillId));
     }
 }

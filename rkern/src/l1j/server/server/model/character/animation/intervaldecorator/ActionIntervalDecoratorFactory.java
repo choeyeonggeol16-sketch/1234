@@ -31,6 +31,10 @@ public class ActionIntervalDecoratorFactory {
 	public static final double HASTE_ACCELERATION = 1D / HASTE_RETARDATION;
 	public static final double BRAVE_ACCELERATION = 1D / BRAVE_RETARDATION;
 	public static final double THIRD_ACCELERATION = 1D / THIRD_RETARDATION;
+
+	private static final double FOCUS_WAVE_STAGE_1_ACCELERATION = 1D / 1.12D;
+	private static final double FOCUS_WAVE_STAGE_2_ACCELERATION = 1D / (1.12D * 1.22D);
+	private static final double FOCUS_WAVE_STAGE_3_ACCELERATION = 1D / (1.12D * 1.32D);
 	
 	
 	
@@ -45,7 +49,7 @@ public class ActionIntervalDecoratorFactory {
 			}
 			// 2단가속, 블러드러스트, 허리케인, 댄싱, 와퍼, 홀리, 
 			if(owner.isBrave() || owner.isBlood_lust() || owner.isElfBraveMagicShort() || owner.isElfBraveMagicLong() || 
-					owner.isElfBrave() || owner.isFastMovable() || owner.isFruit() || owner.istest()) {
+					owner.isElfBrave() || owner.isFastMovable() || owner.isFruit() || owner.getFocusWaveLevel() != 0) {
 				interval *= BRAVE_WALK_ACCELERATION;
 			}
 			if(owner.isDragonPearl()) {
@@ -60,45 +64,50 @@ public class ActionIntervalDecoratorFactory {
 		}
 	};
 	
-	public static final ActionIntervalDecorator<L1PcInstance> PC_ATT_DECORATOR = new ActionIntervalDecorator<L1PcInstance>(){
-		@Override
-		public double decoration(L1PcInstance owner, double interval) {
-			if(owner.isHaste()) {
-				interval *= HASTE_ACCELERATION;
-			}
-			else if(owner.hasSkillEffect(L1SkillId.SLOW)) {
-				interval *= HASTE_RETARDATION;
-			}
-			if(owner.istest()){
-				for(int i=owner.get_focus_wave_level() - 1; i>=0; --i) {
-					interval *= THIRD_ACCELERATION;
-				}
-			}  
-			if (owner.isFruit() && owner.isPassive(PassiveID.DARK_HORSE.toInt())) {
-				interval *= THIRD_ACCELERATION;
-			}
-			
-			if(owner.isBrave() || owner.isBlood_lust() || owner.isElfBraveMagicShort() || owner.isElfBraveMagicLong()) {
-				interval *= BRAVE_ACCELERATION;
-			}
-			if(owner.isElfBrave()) {
-				interval *= ELF_ACCELERATION;
-			}
-			if(owner.isDragonPearl()) {
-				interval *= THIRD_ACCELERATION;
-			}
-			if(owner.hasSkillEffect(L1SkillId.WIND_SHACKLE)) {
-				interval *= HASTE_WALK_RETERADATION;
-			}
-			
-			if(Config.USE_ACTION_TIME_LOGGING){
-			    final double d = interval;
-			    _log.fine(() -> String.format("공격속도 : %.2fms", d));
-			}
+	public static final ActionIntervalDecorator<L1PcInstance> PC_ATT_DECORATOR =
+			(owner, interval) -> decoratePcAction(owner, interval, true);
+	public static final ActionIntervalDecorator<L1PcInstance> PC_NON_ATTACK_DECORATOR =
+			(owner, interval) -> decoratePcAction(owner, interval, false);
 
-			return interval;	
+	private static double decoratePcAction(L1PcInstance owner, double interval, boolean weaponAttack) {
+		if (owner.isHaste()) {
+			interval *= HASTE_ACCELERATION;
+		} else if (owner.hasSkillEffect(L1SkillId.SLOW)) {
+			interval *= HASTE_RETARDATION;
 		}
-	};
+		final int focusLevel = owner.getFocusWaveLevel();
+		if (weaponAttack) {
+			switch (focusLevel) {
+			case 1 -> interval *= FOCUS_WAVE_STAGE_1_ACCELERATION;
+			case 2 -> interval *= FOCUS_WAVE_STAGE_2_ACCELERATION;
+			case 3 -> interval *= FOCUS_WAVE_STAGE_3_ACCELERATION;
+			default -> { }
+			}
+		} else if (focusLevel != 0) {
+			// Spell, damage and other animations retain their existing Focus multiplier.
+			interval *= THIRD_ACCELERATION;
+		}
+		if (owner.isFruit() && owner.isPassive(PassiveID.DARK_HORSE.toInt())) {
+			interval *= THIRD_ACCELERATION;
+		}
+		if (owner.isBrave() || owner.isBlood_lust() || owner.isElfBraveMagicShort() || owner.isElfBraveMagicLong()) {
+			interval *= BRAVE_ACCELERATION;
+		}
+		if (owner.isElfBrave()) {
+			interval *= ELF_ACCELERATION;
+		}
+		if (owner.isDragonPearl()) {
+			interval *= THIRD_ACCELERATION;
+		}
+		if (owner.hasSkillEffect(L1SkillId.WIND_SHACKLE)) {
+			interval *= HASTE_WALK_RETERADATION;
+		}
+		if (Config.USE_ACTION_TIME_LOGGING) {
+			final double duration = interval;
+			_log.fine(() -> String.format("공격속도 : %.2fms", duration));
+		}
+		return interval;
+	}
 	
 	public static final ActionIntervalDecorator<L1Character> CHA_WALK_DECORATOR = new ActionIntervalDecorator<L1Character>(){
 		@Override

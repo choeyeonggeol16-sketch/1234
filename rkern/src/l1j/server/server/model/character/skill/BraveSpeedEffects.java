@@ -17,8 +17,11 @@ public final class BraveSpeedEffects {
     private BraveSpeedEffects() {}
 
     public static void cancelTimer(L1PcInstance pc, int skillId) {
+        if (skillId == FOCUS_WAVE) {
+            pc.removeSkillEffect(skillId);
+            return;
+        }
         pc.killSkillEffectTimer(skillId);
-        if (skillId == FOCUS_WAVE) pc.set_focus_wave_level(0);
         onEnd(pc, skillId);
     }
 
@@ -38,18 +41,17 @@ public final class BraveSpeedEffects {
         target.setBraveSpeed(speed);
         if (!(target instanceof L1PcInstance pc) || target.getId() == 0) return;
 
+        final int focusMode = pc.getFocusWaveBraveMode();
         if (source != STATUS_FRUIT) {
             for (int id : VISUAL_ONLY) {
-                if (id != ending && pc.hasSkillEffect(id)) {
+                if (id != ending && (id == FOCUS_WAVE ? focusMode != 0 : pc.hasSkillEffect(id))) {
                     source = id;
                     break;
                 }
             }
         }
         final int mode = switch (source) {
-            // A different speed timer may end while focus stage three remains active.
-            case FOCUS_WAVE -> pc.get_focus_wave_level() > 1
-                    && pc.hasSkillEffect(포커스3단) ? 12 : 10;
+            case FOCUS_WAVE -> focusMode;
             case HURRICANE -> 9;
             case BLOOD_LUST -> 6;
             case STATUS_ELFBRAVE -> 3;

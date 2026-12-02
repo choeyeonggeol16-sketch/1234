@@ -31,7 +31,8 @@ public final class AttackSkillChanceConfig {
             int titanRockChance, int titanBlitzChance, int titanMagicChance,
             int maanEvadeChance, int maanDamageChance,
             int absoluteBladeOneHandCap, int absoluteBladeTwoHandCap,
-            int weakExposeBaseChance) {}
+            int weakExposeBaseChance,
+            int focusWave1Chance, int focusWave2Chance, int focusWave3Chance) {}
 
     // Default values preserve the prior external rates except Mortal Body (22%
     // from src22). Operations may override every value in SkillChance.properties.
@@ -40,7 +41,8 @@ public final class AttackSkillChanceConfig {
             33, 75, 5, 1, 85, 5, 1,
             10, 2, 20, 22, 20,
             30, 30, 30,
-            10, 10, 8, 16, 13);
+            10, 10, 8, 16, 13,
+            30, 10, 10);
 
     static {
         try {
@@ -107,7 +109,10 @@ public final class AttackSkillChanceConfig {
                 number(props,"MaanDamageChance",10,0,100),
                 number(props,"AbsoluteBladeOneHandCap",8,0,100),
                 number(props,"AbsoluteBladeTwoHandCap",16,0,100),
-                number(props,"WeakExposeBaseChance",13,0,100));
+                number(props,"WeakExposeBaseChance",13,0,100),
+                number(props,"FocusWave1Chance",30,0,100),
+                number(props,"FocusWave2Chance",10,0,100),
+                number(props,"FocusWave3Chance",10,0,100));
         current = next;
         return next;
     }
@@ -121,7 +126,8 @@ public final class AttackSkillChanceConfig {
                  "FuryChance", "CounterBarrierChance", "MortalBodyChance", "InfernoChance",
                  "TitanRockChance", "TitanBlitzChance", "TitanMagicChance", "MaanEvadeChance",
                  "MaanDamageChance", "AbsoluteBladeOneHandCap", "AbsoluteBladeTwoHandCap",
-                 "WeakExposeBaseChance" -> true;
+                 "WeakExposeBaseChance", "FocusWave1Chance", "FocusWave2Chance",
+                 "FocusWave3Chance" -> true;
             default -> false;
         };
     }

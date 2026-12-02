@@ -37,7 +37,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.eKind;
 
-import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 import l1j.server.server.model.network.core.sc.packet.SC_Poison;
 import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
@@ -150,7 +149,6 @@ public final class CSkillEffectPumpEnd {
 		register(L1SkillId.DRAGON_PUPLE,     CSkillEffectPumpEnd::offDragonPuple);
 		register(L1SkillId.DRAGON_TOPAZ,     CSkillEffectPumpEnd::offDragonTopaz);
 
-		register(L1SkillId.포커스3단,        CSkillEffectPumpEnd::offFocus3);
 
 		register(L1SkillId.TOMAHAWK,   CSkillEffectPumpEnd::offMiso1);
 		register(L1SkillId.완력빙수,   CSkillEffectPumpEnd::offStrIce);
@@ -876,32 +874,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offFocus3(L1Character cha, int skillId) {
-		if (!(cha instanceof L1PcInstance pc)) return StopResult.NOT_HANDLED;
-
-		// A child cooldown can expire after its parent visual was removed.
-		// Only restore stage-1 FOCUS_WAVE if that parent is still active.
-		if (!pc.hasSkillEffect(L1SkillId.FOCUS_WAVE)) {
-			if (pc.get_focus_wave_level() != 0) {
-				pc.set_focus_wave_level(0);
-				BraveSpeedEffects.onEnd(pc, skillId);
-			}
-			return StopResult.HANDLED;
-		}
-		if (pc.get_focus_wave_level() != 1) {
-			SC_SkillSound.send(pc, pc.getId(), 16540);
-			SC_SkillSound.broadcastFast(pc, pc.getId(), 16540);
-
-			SC_SkillBrave.send(pc, pc.getId(), 10,
-					Math.max(0, pc.getSkillEffectTimeSec(L1SkillId.FOCUS_WAVE)));
-			SC_SkillBrave.broadcastFast(pc, pc.getId(), 10, 0);
-
-			pc.set_focus_wave_level(1);
-		}
-		return StopResult.HANDLED;
-	}
-
-
 	private static StopResult offStrIce(L1Character cha, int skillId) {
 		if (cha instanceof L1PcInstance pc) {
 			pc.removeSkillModifierFromOwner(skillId);
@@ -1141,9 +1113,8 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	// FOCUS_WAVE는 원래 fall-through로 아래 brave reset까지 같이 탐
 	private static StopResult offFocusWave(L1Character cha, int skillId) {
-		cha.set_focus_wave_level(0);
+		if (cha instanceof L1PcInstance pc) pc.clearFocusWaveFromOwner();
 		return offBraveSpeedReset(cha, skillId);
 	}
 

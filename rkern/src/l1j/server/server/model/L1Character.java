@@ -2733,24 +2733,6 @@ public class L1Character extends CWorldObject {
 		SC_Lawful.broadcastFast(this, getId(), lawful);
 	}
 
-	private int _focus_wave_level;
-
-	public void set_focus_wave_level(int focus_wave_level) {
-		_focus_wave_level = focus_wave_level;
-	}
-
-	public int get_focus_wave_level() {
-		return _focus_wave_level;
-	}
-
-	public int inc_focus_wave_level() {
-		return ++_focus_wave_level;
-	}
-
-	public int dec_focus_wave_level() {
-		return --_focus_wave_level;
-	}
-
 	private static final int[] _elf_skill_braves = new int[] { 
 		L1SkillId.DANCING_BLADES, L1SkillId.SAND_STORM, L1SkillId.HURRICANE, L1SkillId.FOCUS_WAVE, 
 	};
