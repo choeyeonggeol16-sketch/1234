@@ -204,8 +204,12 @@ public final class SetMoving {
             return AT_DISTANCE;
         }
 
-        prepareMoveKey(creature,
-                pointKey(creature.getMapId(), slotX, slotY));
+        // A speculative melee recovery must not replace the active wander
+        // vector before a physical step succeeds. The body-route workspace
+        // below does not depend on the cached static movement key.
+        if (CCreatureController.currentAction(creature) != CCreatureController.ACTION_MOVE_AROUND_NATIVE) {
+            prepareMoveKey(creature, pointKey(creature.getMapId(), slotX, slotY));
+        }
         final PathFinder pathFinder = AstarProvider.get();
         pathFinder.scanBodyRoute(creature, slotX, slotY, true);
         final int heading = pathFinder.bodyRouteFirstHeadingTo(slotX, slotY);
@@ -875,6 +879,9 @@ public final class SetMoving {
             final L1NpcInstance creature,
             final int movementHeading) {
 
+        final boolean wander = CCreatureController.currentAction(creature)
+                == CCreatureController.ACTION_MOVE_AROUND_NATIVE;
+        final int generation = wander ? creature.npcActionGeneration() : 0;
         final boolean previousCollision =
                 (creature._moveCollision & 0x01) != 0
                         && validHeading(creature._moveHeading);
@@ -934,6 +941,10 @@ public final class SetMoving {
                     creature,
                     movementHeading)) {
 
+                if (wander && (generation != creature.npcActionGeneration()
+                        || CCreatureController.currentAction(creature) != CCreatureController.ACTION_MOVE_AROUND_NATIVE)) {
+                    return RUNNING;
+                }
                 consumeSegmentStep(creature);
                 final boolean contacted =
                         WorldCollisionHash.moveProbeCollided(probe);
@@ -961,6 +972,13 @@ public final class SetMoving {
                             + " newResp=" + creature._moveHeading
                             + " sleep=" + creature.getSleepTime());
                 }
+                return RUNNING;
+            }
+
+            // A clear probe followed by no movement can be a special NPC
+            // animation as well as a raced commit. On wander, let the caller
+            // discard the vector and retry after the returned action delay.
+            if (wander) {
                 return RUNNING;
             }
 
@@ -1008,6 +1026,12 @@ public final class SetMoving {
 
         if (!WorldCollisionHash.moveProbeCollided(probe)) {
             clearCollisionResponse(creature);
+            if (action == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                    && blockType == WorldCollisionHash.MOVE_RESERVED) {
+                // No body-contact flag is required for a reserved tile to
+                // block this wander vector. Let MOVE_AROUND re-roll now.
+                return DYNAMIC_BLOCKED;
+            }
             // A reservation-only race without a bypass is still a short retry,
             // not proof of a body-blocked attack lane.
             CCreatureController.sleep(creature, CALC_MID_MIN_MS);

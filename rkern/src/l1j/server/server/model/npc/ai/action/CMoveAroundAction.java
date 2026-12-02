@@ -136,7 +136,9 @@ public final class CMoveAroundAction {
          * grant priority across all NPCs merely by their wakeup order.
          */
         if (CDesirePQ.hasBlockedAttack(monster)) {
+            final int generation = monster.npcActionGeneration();
             final byte recovery = tryResumeBlockedAttack(monster);
+            if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
             if (recovery != CCreatureController.RESULT_BLOCKED) return recovery;
         }
 
@@ -196,6 +198,8 @@ public final class CMoveAroundAction {
             final long now) {
 
 
+        final int generation = monster.npcActionGeneration();
+        final var terrain = monster.getMap();
         for (int attempt = 0;
              attempt < DESTINATION_ATTEMPTS;
              attempt++) {
@@ -216,7 +220,13 @@ public final class CMoveAroundAction {
                             monster._desireMoveAroundTargetX,
                             monster._desireMoveAroundTargetY);
 
-            if (move == SetMoving.RUNNING) {
+            if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
+            if (monster.getMap() != terrain) {
+                clearRuntime(monster);
+                return CCreatureController.RESULT_RUNNING;
+            }
+            if (move == SetMoving.RUNNING
+                    || monster.getX() != beforeX || monster.getY() != beforeY) {
                 return afterRunningStep(
                         monster,
                         beforeX,
@@ -382,6 +392,8 @@ public final class CMoveAroundAction {
                     now);
         }
 
+        final int generation = monster.npcActionGeneration();
+        final var terrain = monster.getMap();
         final int beforeX = monster.getX();
         final int beforeY = monster.getY();
 
@@ -391,7 +403,13 @@ public final class CMoveAroundAction {
                         tx,
                         ty);
 
-        if (move == SetMoving.RUNNING) {
+        if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
+        if (monster.getMap() != terrain) {
+            clearRuntime(monster);
+            return CCreatureController.RESULT_RUNNING;
+        }
+        if (move == SetMoving.RUNNING
+                || monster.getX() != beforeX || monster.getY() != beforeY) {
             return afterRunningStep(
                     monster,
                     beforeX,
@@ -434,6 +452,14 @@ public final class CMoveAroundAction {
         final int afterX = monster.getX();
         final int afterY = monster.getY();
         if (afterX == beforeX && afterY == beforeY) {
+            // RUNNING may mean a path/commit wait, not a physical step.
+            // Do not pin this vector indefinitely, or count a failed step.
+            // Preserve a longer animation/special-action delay; do not execute
+            // a second move in this tick when no-progress has an unknown cause.
+            clearDestination(monster);
+            SetMoving.clear(monster);
+            scheduleDecision(monster, now,
+                    Math.max(BLOCKED_RETRY_MS, monster.getSleepTime()), WAIT_RETRY);
             return CCreatureController.RESULT_RUNNING;
         }
 
@@ -460,6 +486,12 @@ public final class CMoveAroundAction {
         // SetMoving handles a genuinely blocked next step; only that failure
         // returns to startRandomMove() for a new vector.
         return CCreatureController.RESULT_RUNNING;
+    }
+
+    private static boolean ownsWander(final L1MonsterInstance monster, final int generation) {
+        return monster.npcActionGeneration() == generation
+                && CCreatureController.currentAction(monster) == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                && !monster.isDead() && !monster.isDestroyed() && monster.getCurrentHp() > 0;
     }
 
     private static byte restAfterMove(
@@ -592,7 +624,16 @@ public final class CMoveAroundAction {
         }
 
         if (ownsClaim) CMoveToTargetAction.clearReservedAttackSlot(monster);
-        if (moved) return CCreatureController.RESULT_RUNNING;
+        if (moved) {
+            // A failed hand-off may have consumed a real movement interval.
+            // Never reuse the pre-step wander segment or move again this tick.
+            if (monster.getMap() != terrain || chebyshev(sx, sy, monster.getX(), monster.getY()) != 1) {
+                clearRuntime(monster);
+            } else {
+                SetMoving.clear(monster);
+            }
+            return CCreatureController.RESULT_RUNNING;
+        }
         // Failed reserve/commit can change heading before moving. Retain the
         // current wander segment/rest and its original facing on failure.
         if (monster.getTarget() == target && monster.getMap() == terrain)
