@@ -1,6 +1,7 @@
 package l1j.server.server.model;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -11,12 +12,17 @@ import java.util.concurrent.TimeUnit;
 
 import l1j.server.Config;
 import l1j.server.TextMapReader;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.MapsTable;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.Instance.L1MerchantInstance;
+import l1j.server.server.model.Instance.L1NpcCashShopInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.templates.L1Npc;
 import sun.misc.Unsafe;
 
@@ -27,6 +33,16 @@ public final class WorldNpcLookupRegression {
     }
 
     public static void main(String[] args) throws Exception {
+        try {
+            run();
+        } finally {
+            final var cio = CIOThreadCallback.getInstance();
+            cio.shutdown();
+            check(cio.awaitTermination(5, TimeUnit.SECONDS), "NPC lookup fixture stopped the CIO owners");
+        }
+    }
+
+    private static void run() throws Exception {
         final Unsafe unsafe = (Unsafe) field(Unsafe.class, "theUnsafe").get(null);
         final MapsTable table = (MapsTable) unsafe.allocateInstance(MapsTable.class);
         field(MapsTable.class, "_maps").set(table, Map.of());
@@ -35,14 +51,15 @@ public final class WorldNpcLookupRegression {
         Config.CACHE_MAP_FILES = false;
         field(NpcSpeedData.class, "m_npc_speed_data").set(null, new HashMap<>());
         typedViews(unsafe);
+        merchantState();
         final CWorld world = CWorld.getInstance();
         final var allNpcs = world.getAllNpc();
         final var allShops = world.getAllShopNpc();
         final L1Npc first = prototype(101, "K");
         final L1Npc other = prototype(101, "k");
         final MorphNpc npc = new MorphNpc(first);
-        final L1NpcShopInstance shop = new L1NpcShopInstance(first);
-        final L1NpcShopInstance negative = new L1NpcShopInstance(other);
+        final CMerchant shop = new CMerchant(first);
+        final CMerchant negative = new CMerchant(other);
         enter(world, negative, -7);
         enter(world, shop, 20);
         enter(world, npc, 10);
@@ -84,6 +101,52 @@ public final class WorldNpcLookupRegression {
         System.out.println("PASS NPC template/name/shop lookup, unsigned order, Unicode, live mutation and replacement");
     }
 
+    private static void merchantState() {
+        final L1Npc template = prototype(404, "Dynamic merchant");
+        for (String alias : List.of("L1NpcShop", "L1NpcShopInstance", "CMerchant")) {
+            template.setImpl(alias);
+            check(CObjectDB.CreateNPC(template) instanceof CMerchant, "dynamic merchant factory alias " + alias);
+        }
+        template.setImpl("L1Merchant");
+        final L1NpcInstance ordinary = CObjectDB.CreateNPC(template);
+        check(ordinary instanceof L1MerchantInstance && ordinary.getShopName() == null
+                && ordinary.getSellings() == null && ordinary.getPurchasings() == null,
+                "ordinary merchant does not acquire dynamic listings");
+        template.setImpl("L1NpcCashShop");
+        final var cashShop = (L1NpcCashShopInstance) CObjectDB.CreateNPC(template);
+        cashShop.setShopName("Cash");
+        check(cashShop.getShopName().equals("Cash")
+                && cashShop.getSellings() == null && cashShop.getPurchasings() == null,
+                "cash shop keeps separate title and listing behavior");
+
+        template.setImpl("CMerchant");
+        final var shop = (CMerchant) CObjectDB.CreateNPC(template);
+        final var replacement = (CMerchant) CObjectDB.CreateNPC(template);
+        final L1NpcInstance npc = shop;
+        check(npc.getSellings() == null && npc.getPurchasings() == null, "fresh dynamic listings are absent");
+        final var sale = new DynamicShopItem();
+        sale.objId = 1;
+        final var purchase = new DynamicShopItem();
+        purchase.objId = 2;
+        shop.setShopName("Dynamic");
+        shop.addSellings(sale);
+        shop.addPurchasings(purchase);
+        check(npc.getShopName().equals("Dynamic") && shop.findSellings(1) == sale
+                && shop.findPurchasings(2) == purchase, "dynamic title and exact row lookup");
+        check(replacement.getShopName() == null
+                && replacement.getSellings() == null && replacement.getPurchasings() == null,
+                "fresh merchant has independent state");
+
+        final var oldSales = npc.getSellings();
+        shop.setSellings(new ArrayList<>());
+        shop.setPurchasings(new ArrayList<>());
+        check(npc.getSellings().isEmpty() && npc.getPurchasings().isEmpty() && oldSales.get(0) == sale,
+                "refill publishes fresh lists and distinguishes empty from absent");
+        npc.dispose();
+        check(npc.getSellings() == null && npc.getPurchasings() == null,
+                "generic NPC disposal releases dynamic lists");
+    }
+
     private static void typedViews(Unsafe unsafe) throws Exception {
         final var directory = new CWorldNpcIndex();
         final var companions = directory.allCompanions;
@@ -108,7 +171,7 @@ public final class WorldNpcLookupRegression {
         check(companions.isEmpty() && summons.isEmpty() && directory.all.isEmpty(), "live typed views after removal");
     }
 
-    private static void churn(CWorld world, MorphNpc npc, L1Npc prototype, L1NpcShopInstance shop) throws Exception {
+    private static void churn(CWorld world, MorphNpc npc, L1Npc prototype, CMerchant shop) throws Exception {
         final var pool = Executors.newFixedThreadPool(3);
         final CountDownLatch start = new CountDownLatch(1);
         try {

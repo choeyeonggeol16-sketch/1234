@@ -203,6 +203,8 @@
 package l1j.server.server.model;
 
 import java.io.Serializable;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SupportInstance;
@@ -215,8 +217,33 @@ import l1j.server.server.shared.L1Type;
  */
 public class L1Object implements Serializable {
 	private static final long serialVersionUID = 1L;
-	private L1Location _loc = new L1Location();
+	private static final VarHandle LOCATION;
+	static {
+		try {
+			LOCATION = MethodHandles.lookup().findVarHandle(L1Object.class, "_loc", L1Location.class);
+		} catch (ReflectiveOperationException failure) {
+			throw new ExceptionInInitializerError(failure);
+		}
+	}
+
+	private L1Location _loc;
 	private int _id = 0;
+
+	public L1Object() {
+		this(new L1Location());
+	}
+
+	protected L1Object(L1Location initialLocation) {
+		_loc = initialLocation;
+	}
+
+	protected final L1Location storedLocation() {
+		return (L1Location) LOCATION.getAcquire(this);
+	}
+
+	protected final boolean replaceStoredLocation(L1Location previous, L1Location next) {
+		return LOCATION.compareAndSet(this, previous, next);
+	}
 
 	/**
 	 * 오브젝트가 존재하는 MAP의 MAP ID를 돌려준다

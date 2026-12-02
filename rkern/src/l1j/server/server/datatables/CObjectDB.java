@@ -45,7 +45,7 @@ import l1j.server.server.model.Instance.L1MobTrapInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcCashShopInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PeopleInstance;
 import l1j.server.server.model.Instance.L1QuestInstance;
 import l1j.server.server.model.world.instance.raid.CRaidDoor;
@@ -324,7 +324,7 @@ public final class CObjectDB {
             case "L1FieldObject", "L1FieldObjectInstance" -> NPC_L1FIELDOBJECT;
             case "L1Guard", "L1GuardInstance" -> NPC_L1GUARD;
             case "L1Effect", "L1EffectInstance" -> NPC_L1EFFECT;
-            case "L1NpcShop", "L1NpcShopInstance" -> NPC_L1NPCSHOP;
+            case "L1NpcShop", "L1NpcShopInstance", "CMerchant" -> NPC_L1NPCSHOP;
             case "L1Dwarf", "L1DwarfInstance" -> NPC_L1DWARF;
             case "L1CastleGuard", "L1CastleGuardInstance" -> NPC_L1CASTLEGUARD;
             case "L1People", "L1PeopleInstance" -> NPC_L1PEOPLE;
@@ -375,7 +375,7 @@ public final class CObjectDB {
                 case NPC_L1FIELDOBJECT -> new L1FieldObjectInstance(template);
                 case NPC_L1GUARD -> new L1GuardInstance(template);
                 case NPC_L1EFFECT -> new L1EffectInstance(template);
-                case NPC_L1NPCSHOP -> new L1NpcShopInstance(template);
+                case NPC_L1NPCSHOP -> new CMerchant(template);
                 case NPC_L1DWARF -> new L1DwarfInstance(template);
                 case NPC_L1CASTLEGUARD -> new L1CastleGuardInstance(template);
                 case NPC_L1PEOPLE -> new L1PeopleInstance(template);

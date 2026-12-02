@@ -15,7 +15,7 @@ import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.Instance.L1SummonInstance;
@@ -967,11 +967,11 @@ public final class CWorld {
         return users.find(name);
     }
 
-    public L1NpcShopInstance getShopNpc(String name) {
+    public CMerchant getShopNpc(String name) {
         return npcLookup.findShop(name);
     }
 
-    public Collection<L1NpcShopInstance> getAllShopNpc() {
+    public Collection<CMerchant> getAllShopNpc() {
         return npcLookup.allShops;
     }
 

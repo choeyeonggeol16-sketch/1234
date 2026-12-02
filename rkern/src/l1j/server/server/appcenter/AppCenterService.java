@@ -32,7 +32,7 @@ import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.L1TaxCalculator;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.model.shop.NpcShopManager;
@@ -615,10 +615,10 @@ public final class AppCenterService {
             }
             if (result.size() >= MAX_SHOP_ROWS) break;
         }
-        // Offline/stationary shops are L1NpcShopInstance, not L1PcInstance.
+        // Dynamic NPC shops are indexed by their merchant object.
         // They are registered separately in CWorld and otherwise never appear
         // in market search despite having active stock.
-        for (L1NpcShopInstance npc : CWorld.getInstance().getAllShopNpc()) {
+        for (CMerchant npc : CWorld.getInstance().getAllShopNpc()) {
             if (npc == null || npc.getState() != 1 || npc.getMapId() != 800) continue;
             String seller=validText(npc.getName(),32);
             if(seller.isEmpty()) continue;

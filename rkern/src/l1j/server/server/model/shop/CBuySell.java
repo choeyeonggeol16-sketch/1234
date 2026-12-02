@@ -13,7 +13,7 @@ import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcCashShopInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1TaxCalculator;
 import l1j.server.server.model.inventory.CInventory;
@@ -58,13 +58,13 @@ public final class CBuySell {
     }
 
     public static boolean is_normal_shop(L1NpcInstance npc) {
-        return !(npc instanceof L1NpcShopInstance) && ShopTable.getInstance().get(npc.getNpcId()) != null;
+        return !(npc instanceof CMerchant) && ShopTable.getInstance().get(npc.getNpcId()) != null;
     }
 
     public static CBuySell find_shop(L1NpcInstance npc) {
         if (npc instanceof L1NpcCashShopInstance) return null;
         int npcId = npc.getNpcId();
-        CBuySell shop = npc instanceof L1NpcShopInstance
+        CBuySell shop = npc instanceof CMerchant
                 ? NpcShopManager.getInstance().getShop(npcId) : ShopTable.getInstance().get(npcId);
         if (shop == null) LOG.warning("NPC shop catalog missing for template " + npcId);
         return shop;

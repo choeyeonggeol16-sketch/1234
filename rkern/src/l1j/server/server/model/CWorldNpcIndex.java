@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentSkipListMap;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.templates.L1Npc;
 
@@ -43,11 +43,11 @@ final class CWorldNpcIndex {
     }
 
     private final L1IntRegistry<L1NpcInstance> byId = new L1IntRegistry<>();
-    private final L1IntRegistry<L1NpcShopInstance> shopsById = new L1IntRegistry<>();
+    private final L1IntRegistry<CMerchant> shopsById = new L1IntRegistry<>();
     private final L1IntRegistry<L1CompanionInstance> companionsById = new L1IntRegistry<>();
     private final L1IntRegistry<L1SummonInstance> summonsById = new L1IntRegistry<>();
     final Collection<L1NpcInstance> all = Collections.unmodifiableCollection(byId.values());
-    final Collection<L1NpcShopInstance> allShops = Collections.unmodifiableCollection(shopsById.values());
+    final Collection<CMerchant> allShops = Collections.unmodifiableCollection(shopsById.values());
     final Collection<L1CompanionInstance> allCompanions = Collections.unmodifiableCollection(companionsById.values());
     final Collection<L1SummonInstance> allSummons = Collections.unmodifiableCollection(summonsById.values());
     final CWorldFurniture furniture = new CWorldFurniture();
@@ -66,7 +66,7 @@ final class CWorldNpcIndex {
             if (npc instanceof L1FurnitureInstance placed) furniture.install(placed);
         }
         if (npc instanceof L1SummonInstance summon) summonsById.put(id, summon);
-        else if (npc instanceof L1NpcShopInstance shop) shopsById.put(id, shop);
+        else if (npc instanceof CMerchant shop) shopsById.put(id, shop);
         else if (npc instanceof L1CompanionInstance companion) companionsById.put(id, companion);
     }
 
@@ -99,11 +99,11 @@ final class CWorldNpcIndex {
         if (nameChanged) {
             if (previous != null && previous.name != null) {
                 remove(names, previous.name, npc);
-                if (npc instanceof L1NpcShopInstance) remove(shops, previous.name, npc);
+                if (npc instanceof CMerchant) remove(shops, previous.name, npc);
             }
             if (name != null) {
                 add(names, name, npc);
-                if (npc instanceof L1NpcShopInstance) add(shops, name, npc);
+                if (npc instanceof CMerchant) add(shops, name, npc);
             }
         }
         if (idChanged) {
@@ -127,7 +127,7 @@ final class CWorldNpcIndex {
         byId.remove(id, npc);
         removeKeys(npc);
         if (npc instanceof L1SummonInstance summon) summonsById.remove(id, summon);
-        else if (npc instanceof L1NpcShopInstance shop) shopsById.remove(id, shop);
+        else if (npc instanceof CMerchant shop) shopsById.remove(id, shop);
         else if (npc instanceof L1CompanionInstance companion) companionsById.remove(id, companion);
     }
 
@@ -138,7 +138,7 @@ final class CWorldNpcIndex {
         if (keys.template != null) removeTemplate(keys.templateId, npc);
         if (keys.name != null) {
             remove(names, keys.name, npc);
-            if (npc instanceof L1NpcShopInstance) remove(shops, keys.name, npc);
+            if (npc instanceof CMerchant) remove(shops, keys.name, npc);
         }
         release(keys);
     }
@@ -177,9 +177,9 @@ final class CWorldNpcIndex {
         return bucket == null ? null : bucket.first;
     }
 
-    L1NpcShopInstance findShop(String name) {
+    CMerchant findShop(String name) {
         final Bucket bucket = shops.get(name);
-        return bucket == null ? null : (L1NpcShopInstance) bucket.first;
+        return bucket == null ? null : (CMerchant) bucket.first;
     }
 
     List<L1NpcInstance> findAll(int templateId) {

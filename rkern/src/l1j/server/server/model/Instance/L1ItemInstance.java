@@ -1,5 +1,6 @@
 package l1j.server.server.model.Instance;
 
+import java.lang.ref.WeakReference;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.concurrent.RejectedExecutionException;
@@ -9,20 +10,45 @@ import l1j.server.server.model.inventory.EquipmentTraits;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.world.residence.L1HouseLocation;
 import l1j.server.server.model.L1Object;
+import l1j.server.server.model.L1Location;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.assembly.CItemAssembler;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.templates.CItemBookmark;
+import l1j.server.server.types.Point;
 import l1j.server.server.utils.BytesOutputStream;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 public class L1ItemInstance extends L1Object {
+
+	// Immutable internal defaults. Real map 0 and the null map have the same
+	// numeric ID, but retain their exact identities until materialization.
+	private static final class ImplicitLocation extends L1Location {
+		ImplicitLocation(L1Map map) {
+			super(0, 0, map);
+		}
+
+		@Override public void set(L1Location location) { throw new UnsupportedOperationException(); }
+		@Override public void set(Point point) { throw new UnsupportedOperationException(); }
+		@Override public void set(int x, int y) { throw new UnsupportedOperationException(); }
+		@Override public void setX(int x) { throw new UnsupportedOperationException(); }
+		@Override public void setY(int y) { throw new UnsupportedOperationException(); }
+		@Override public void setMap(L1Map map) { throw new UnsupportedOperationException(); }
+		@Override public void setMap(int mapId) { throw new UnsupportedOperationException(); }
+		@Override public void forward(int heading) { throw new UnsupportedOperationException(); }
+		@Override public void backward(int heading) { throw new UnsupportedOperationException(); }
+	}
+
+	private static final ImplicitLocation DEFAULT_LOCATION = new ImplicitLocation(L1Map.newNull());
+	private static volatile WeakReference<ImplicitLocation> zeroMapLocation;
 
 	// Intrusive list membership; only CItemList may modify these links.
 	transient volatile CItemList inventoryLinkOwner;
@@ -233,6 +259,7 @@ public class L1ItemInstance extends L1Object {
 	public L1PcInstance _cha;
 
 	public L1ItemInstance() {
+		super(DEFAULT_LOCATION);
 		_count = 1;
 		_enchantLevel = 0;
 		_specialEnchant = 0;
@@ -246,6 +273,100 @@ public class L1ItemInstance extends L1Object {
 
 	public L1ItemInstance(L1Item item) {
 		this(item, 1);
+	}
+
+	@Override
+	public L1Location getLocation() {
+		for (;;) {
+			final L1Location current = storedLocation();
+			if (!(current instanceof ImplicitLocation)) return current;
+			final L1Location location = new L1Location(current);
+			if (replaceStoredLocation(current, location)) return location;
+		}
+	}
+
+	@Override
+	public int getX() { return storedLocation().getX(); }
+
+	@Override
+	public int getY() { return storedLocation().getY(); }
+
+	@Override
+	public L1Map getMap() { return storedLocation().getMap(); }
+
+	@Override
+	public short getMapId() { return (short) getMap().getId(); }
+
+	@Override
+	public void setX(int x) {
+		final L1Location current = storedLocation();
+		if (!(current instanceof ImplicitLocation)) current.setX(x);
+		else if (x != 0) getLocation().setX(x);
+	}
+
+	@Override
+	public void setY(int y) {
+		final L1Location current = storedLocation();
+		if (!(current instanceof ImplicitLocation)) current.setY(y);
+		else if (y != 0) getLocation().setY(y);
+	}
+
+	@Override
+	public void setMap(short mapId) {
+		setMap(L1WorldMap.getInstance().getMap(mapId));
+	}
+
+	@Override
+	public void setMap(L1Map map) {
+		if (map == null) throw new NullPointerException();
+		for (;;) {
+			final L1Location current = storedLocation();
+			if (!(current instanceof ImplicitLocation)) {
+				current.setMap(map);
+				return;
+			}
+			if (current.getMap() == map
+					|| replaceStoredLocation(current, itemLocation(0, 0, map))) return;
+		}
+	}
+
+	@Override
+	public void setLocation(L1Location location) {
+		setLocation(location.getX(), location.getY(), location.getMapId());
+	}
+
+	@Override
+	public void setLocation(int x, int y, int mapId) {
+		setItemLocation(x, y, L1WorldMap.getInstance().getMap((short) mapId));
+	}
+
+	/** Put the item on this exact terrain generation or restore its previous position. */
+	public void setItemLocation(int x, int y, L1Map map) {
+		if (map == null) throw new NullPointerException();
+		for (;;) {
+			final L1Location current = storedLocation();
+			if (!(current instanceof ImplicitLocation)) {
+				current.set(x, y, map);
+				return;
+			}
+			if ((x == 0 && y == 0 && current.getMap() == map)
+					|| replaceStoredLocation(current, itemLocation(x, y, map))) return;
+		}
+	}
+
+	private static L1Location itemLocation(int x, int y, L1Map map) {
+		if (x == 0 && y == 0) {
+			if (map == L1Map.newNull()) return DEFAULT_LOCATION;
+			if (map.getId() == 0) {
+				final WeakReference<ImplicitLocation> reference = zeroMapLocation;
+				final ImplicitLocation existing = reference == null ? null : reference.get();
+				if (existing != null && existing.getMap() == map) return existing;
+				final ImplicitLocation location = new ImplicitLocation(map);
+				zeroMapLocation = new WeakReference<>(location);
+				return location;
+			}
+		}
+		return new L1Location(x, y, map);
 	}
 
 	/** 인형 착용 여부 **/
@@ -1032,7 +1153,6 @@ public class L1ItemInstance extends L1Object {
 		return CItemAssembler.AssembleImpl(this);
 	}
 
-	private L1PcInstance _owner;
 
 	public static boolean 추타2무기(int itemId) {
 		switch (itemId) {
@@ -1351,7 +1471,6 @@ public class L1ItemInstance extends L1Object {
 	}
 
 	private boolean not_pick_up_item = false;
-	private L1PcInstance _bonusitemOwner;
 
 	public boolean is_Not_PickUp_Item() {
 		return this.not_pick_up_item;
@@ -1359,14 +1478,6 @@ public class L1ItemInstance extends L1Object {
 
 	public void set_Not_PickUp_Item(boolean is_not) {
 		this.not_pick_up_item = is_not;
-	}
-
-	public L1PcInstance getBonusItemOwner() {
-		return this._bonusitemOwner;
-	}
-
-	public void setBonusItemOwner(L1PcInstance pc) {
-		this._bonusitemOwner = pc;
 	}
 
 	public boolean isUndeadDmg() {

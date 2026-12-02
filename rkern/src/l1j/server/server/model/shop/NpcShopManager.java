@@ -22,7 +22,7 @@ import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CEventTimer;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcShopAction;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
@@ -222,10 +222,14 @@ public class NpcShopManager {
     }
 
     private void spawnOne(L1NpcShop shop) {
-        L1NpcInstance npc = null;
+        CMerchant npc = null;
         boolean published = false;
         try {
-            npc = CObjectDB.CreateNPC(shop.getNpcId());
+            if (!(CObjectDB.CreateNPC(shop.getNpcId()) instanceof CMerchant merchant)) {
+                _log.warning("[NpcShop] 동적 상점 NPC 템플릿이 아님: " + shop.getNpcId());
+                return;
+            }
+            npc = merchant;
             npc.setId(IdFactory.getInstance().nextId());
             npc.setMap(shop.getMapId());
             npc.getLocation().set(shop.getX(), shop.getY(), shop.getMapId());
@@ -235,12 +239,11 @@ public class NpcShopManager {
             npc.setHeading(shop.getHeading());
             npc.setName(shop.getName());
             npc.setTitle(shop.getTitle());
-            L1NpcShopInstance obj = (L1NpcShopInstance) npc;
-            obj.setShopName(shop.getShopName());
+            npc.setShopName(shop.getShopName());
             CWorld.getInstance().storeAndEnterWorld(npc);
             published = true;
             npc.refreshLight();
-            obj.setState(1);
+            npc.setState(1);
             SC_NpcShopAction.broadcast(npc, npc.getId(), ActionCodes.ACTION_Shop, shop.getShopName());
             refillOne(npc);
             _spawned.add(npc);
@@ -277,8 +280,7 @@ public class NpcShopManager {
     }
     /** 새 리스트 만들어 통째 교체 — add 누적 소멸 */
     private void refillOne(L1NpcInstance npcInstance) {
-        if (!(npcInstance instanceof L1NpcShopInstance)) return;
-        L1NpcShopInstance npc = (L1NpcShopInstance) npcInstance;
+        if (!(npcInstance instanceof CMerchant npc)) return;
 
         Catalog current = catalog;
         List<ShopEntry> entries = current.entries().get(npc.getNpcId());

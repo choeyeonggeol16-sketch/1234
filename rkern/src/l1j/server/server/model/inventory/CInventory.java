@@ -375,9 +375,7 @@ public class CInventory extends L1Object {
 		}
 
 		
-		item.setX(getX());
-		item.setY(getY());
-		item.setMap(getMapId());
+		positionItem(item);
 		final int chargeCount = item.GetInitialChargeCount(itemId);
 		if (!treasure && Warehouse.chargeMergeItem(itemId)) {
 			L1ItemInstance findItem = findMergeItem(item);
@@ -470,12 +468,17 @@ public class CInventory extends L1Object {
 				return findItem;
 			}
 		}
-		item.setX(getX());
-		item.setY(getY());
-		item.setMap(getMapId());
+		positionItem(item);
 		insertLinkedItem(item);
 
 		return item;
+	}
+
+	private void positionItem(L1ItemInstance item) {
+		if (this instanceof L1GroundInventory)
+			item.setItemLocation(getX(), getY(), getMap());
+		else
+			item.setLocation(getX(), getY(), getMapId());
 	}
 
     public synchronized boolean DeleteItemInInventory(int itemid, int count) {
@@ -854,7 +857,7 @@ public class CInventory extends L1Object {
             return dropWithStagedGround(pc, ground, item, count);
 
         final int oldX = item.getX(), oldY = item.getY();
-        final short oldMap = item.getMapId();
+        final var oldMap = item.getMap();
 		L1ItemInstance carryItem;
 		if (count == item.getCount()) {
             if (this instanceof L1GroundInventory ground) {
@@ -905,9 +908,7 @@ public class CInventory extends L1Object {
         // If compensation itself fails, preserve both errors and fail closed.
         try {
             if (carryItem == item) {
-                item.setX(oldX);
-                item.setY(oldY);
-                item.setMap(oldMap);
+                item.setItemLocation(oldX, oldY, oldMap);
                 if (this instanceof L1GroundInventory ground)
                     ground.restoreAfterFailedTransfer(item);
                 else insertLinkedItem(item);
@@ -951,7 +952,7 @@ public class CInventory extends L1Object {
         final CWorld world = CWorld.getInstance();
         final boolean full = count == item.getCount();
         final int oldX = item.getX(), oldY = item.getY();
-        final short oldMap = item.getMapId();
+        final var oldMap = item.getMap();
         final L1ItemInstance carry = full ? item : allocateTransferCarry(item, count, true);
         final boolean stack = item.isStackable();
         final L1ItemInstance merge = stack || Warehouse.chargeMergeItem(item.getItemId())
@@ -975,9 +976,7 @@ public class CInventory extends L1Object {
                 detached = true; // source count index is not changed yet
             }
             if (merge == null) {
-                carry.setX(ground.getX());
-                carry.setY(ground.getY());
-                carry.setMap(ground.getMapId());
+                carry.setItemLocation(ground.getX(), ground.getY(), ground.getMap());
                 if (!full) {
                     world.storeObject(carry);
                     registered = true;
@@ -999,9 +998,7 @@ public class CInventory extends L1Object {
                         && (registered || world.findObject(carry.getId()) == carry))
                     world.removeObject(carry);
                 if (detached && !dest._items.Have(item)) {
-                    item.setX(oldX);
-                    item.setY(oldY);
-                    item.setMap(oldMap);
+                    item.setItemLocation(oldX, oldY, oldMap);
                     _items.Push(item);
                 }
             } catch (RuntimeException e) {

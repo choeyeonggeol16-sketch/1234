@@ -11,7 +11,7 @@ import l1j.server.server.model.world.instance.dungeon.ice.queen.QueenSystem;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.L1TownLocation;
@@ -317,7 +317,7 @@ final class NpcEventHtmlCommands {
                    pc.setFindMerchantId(targetShop.getId());
                    pc.TeleportToLocation(targetShop.getX() - 1, targetShop.getY() + 1, targetShop.getMapId(), 1, 169, true, false);
                 }else{
-                   L1NpcShopInstance nn = CWorld.getInstance().getShopNpc(s2);
+                   CMerchant nn = CWorld.getInstance().getShopNpc(s2);
                    if (nn != null && nn.getMapId() == 800 && nn.getState() == 1) {
                       pc.setFindMerchantId(nn.getId());
                       pc.TeleportToLocation(nn.getX() + CommonUtil.random(3)-1, nn.getY() + CommonUtil.random(3)-1, nn.getMapId(), 0, 169, false, false);

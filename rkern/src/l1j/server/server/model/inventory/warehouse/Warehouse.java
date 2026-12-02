@@ -620,18 +620,14 @@ public abstract class Warehouse extends L1Object {
 			}
 		}
         final int oldX = item.getX(), oldY = item.getY();
-        final short oldMap = item.getMapId();
+        final var oldMap = item.getMap();
         _items.Push(item);
         try {
-            item.setX(getX());
-            item.setY(getY());
-            item.setMap(getMapId());
+            item.setLocation(getX(), getY(), getMapId());
             insertItem(item);
         } catch (RuntimeException e) {
             _items.Pop(item);
-            item.setX(oldX);
-            item.setY(oldY);
-            item.setMap(oldMap);
+            item.setItemLocation(oldX, oldY, oldMap);
             throw e;
         }
         // The object now belongs to the warehouse, not its former PC.

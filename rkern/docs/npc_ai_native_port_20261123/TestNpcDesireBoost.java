@@ -37,6 +37,9 @@ public final class TestNpcDesireBoost {
         CDesirePQ queue = ctor.newInstance(System.currentTimeMillis());
         owner._desirePQ = queue;
 
+        Method ensureCapacity = CDesirePQ.class.getDeclaredMethod("ensureCapacity", int.class);
+        ensureCapacity.setAccessible(true);
+        ensureCapacity.invoke(queue, 4);
         byte[] states = (byte[]) field("states").get(queue);
         int[] targets = (int[]) field("targetIds").get(queue);
         float[] values = (float[]) field("values").get(queue);
@@ -96,9 +99,6 @@ public final class TestNpcDesireBoost {
         check(targets[0] == 100 && boosted[0], "removeAt compaction marker");
         check(!boosted[1], "removed slot cleared");
 
-        Method ensureCapacity = CDesirePQ.class.getDeclaredMethod(
-                "ensureCapacity", int.class);
-        ensureCapacity.setAccessible(true);
         ensureCapacity.invoke(queue, 10);
         boosted = (boolean[]) field("boosted").get(queue);
         check(boosted.length >= 10 && boosted[0], "capacity growth preserves marker");
@@ -216,7 +216,6 @@ public final class TestNpcDesireBoost {
         final int winnerB = 888101;
         owner._desireBlockedAttackTargetId = blockedA;
         owner._desireResumeAttackTargetId = winnerB;
-        owner._desireResumeAttackMapId = 1;
         owner._desireResumeAttackPos = 0; // no real world/map in this fixture
         CDesirePQ.removeAttack(owner, blockedA);
         check(owner._desireBlockedAttackTargetId == 0,

@@ -1,6 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
@@ -70,7 +70,7 @@ public final class CS_QueryPersonalShop {
         /*
          * NPC 개인상점
          */
-        if (shopObject instanceof L1NpcShopInstance) {
+        if (shopObject instanceof CMerchant) {
             if (pc.isDead() || pc.getMapId() != shopObject.getMapId()
                     || Math.abs((long) pc.getX() - shopObject.getX()) > 12
                     || Math.abs((long) pc.getY() - shopObject.getY()) > 12) return;

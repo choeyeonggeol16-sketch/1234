@@ -5,7 +5,7 @@ import java.util.List;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
@@ -47,7 +47,7 @@ public final class NpcShopView {
         this.resultId = resultId;
         shopId = shop == null ? (npc == null ? 0 : npc.getNpcId()) : shop.getNpcId();
         this.buying = buying;
-        dynamic = npc instanceof L1NpcShopInstance;
+        dynamic = npc instanceof CMerchant;
         catalogRevision = shop == null ? 0 : shop.revision();
         this.offers = offers;
         this.saleIds = saleIds;

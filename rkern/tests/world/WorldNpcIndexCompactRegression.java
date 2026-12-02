@@ -4,7 +4,7 @@ import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.templates.L1Npc;
 import sun.misc.Unsafe;
 
@@ -28,7 +28,7 @@ public final class WorldNpcIndexCompactRegression {
         @Override public String getName() { return name; }
         @Override public L1Npc getNpcTemplate() { return template; }
     }
-    private static final class Shop extends L1NpcShopInstance {
+    private static final class Shop extends CMerchant {
         String name;
         L1Npc template;
         Shop() { super(null); }

@@ -24,7 +24,7 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.packet.CServerPacket;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -394,7 +394,7 @@ for (L1PcInstance gm : CWorld.getInstance().getAllPlayers()) {
             target=merchant;
         } else {
             // Preserve the existing NPC merchant-search behavior as well.
-            L1NpcShopInstance npc=CWorld.getInstance().getShopNpc(seller);
+            CMerchant npc=CWorld.getInstance().getShopNpc(seller);
             if (npc==null || npc.getMapId()!=800 || npc.getState()!=1) {
                 SC_SystemMessage.send(pc,"상인찾기 : 현재 판매 중인 상인이 없습니다.");
                 return;
