@@ -17,7 +17,7 @@ abstract class L1GuardNpcInstance extends L1NpcInstance {
 
     public void setTarget(L1PcInstance targetPlayer) {
         if (targetPlayer != null) {
-            _hateList.AddHateInfo(targetPlayer, 0);
+            GetHateInfoList().AddHateInfo(targetPlayer, 0);
             _target = targetPlayer;
         }
     }
@@ -66,7 +66,7 @@ abstract class L1GuardNpcInstance extends L1NpcInstance {
                     && !candidate.isDead()
                     && (!candidate.isInvisble()
                             || getNpcTemplate().is_agrocoi()
-                            || _hateList.ContainsCreature(candidate))
+                            || GetHateInfoListOrEmpty().ContainsCreature(candidate))
                     && (!(candidate instanceof L1NpcInstance)
                             || !((L1NpcInstance) candidate).isDestroyed())) {
                 return;
@@ -74,7 +74,7 @@ abstract class L1GuardNpcInstance extends L1NpcInstance {
             if (candidate != null) {
                 tagertClear();
             }
-            _target = _hateList.GetMaxElement();
+            _target = GetHateInfoListOrEmpty().GetMaxElement();
             if (_target == null) {
                 return;
             }

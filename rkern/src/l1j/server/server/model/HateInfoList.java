@@ -7,6 +7,12 @@ import java.lang.invoke.VarHandle;
 import l1j.server.server.model.character.CYieldLock;
 
 public final class HateInfoList {
+    private static final HateInfoList EMPTY = new HateInfoList();
+
+    public static HateInfoList orEmpty(HateInfoList list) {
+        return list == null ? EMPTY : list;
+    }
+
     // One lazy open-addressed table per list. One CYieldLock protects BOTH arrays
     // and both signed 32-bit metrics; no character/controller lock is acquired.
     private L1Character[] keys;
@@ -22,6 +28,7 @@ public final class HateInfoList {
     private CYieldLock writeLock() {
         CYieldLock l = lock;
         if (l != null) return l;
+        if (this == EMPTY) throw new UnsupportedOperationException("Cannot add to the shared empty hate list");
         CYieldLock candidate = new CYieldLock();
         l = (CYieldLock) LOCK.compareAndExchange(this, null, candidate);
         return l == null ? candidate : l;

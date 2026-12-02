@@ -350,7 +350,7 @@ public final class NpcEventFactory {
                 npc, blocker, nowMs)) {
             return null;
         }
-        npc._hateList.EnsureHateInfo(blocker);
+        npc.GetHateInfoList().EnsureHateInfo(blocker);
         return blocker;
 	}
 
@@ -411,7 +411,7 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		npc._hateList.EnsureHateInfo(best);
+		npc.GetHateInfoList().EnsureHateInfo(best);
 
 		CDesirePQ.ensureAttackCandidate(
 				npc,
@@ -639,7 +639,7 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		npc._hateList.EnsureHateInfo(candidate);
+		npc.GetHateInfoList().EnsureHateInfo(candidate);
 
 		npc._target = candidate;
 
@@ -770,7 +770,7 @@ public final class NpcEventFactory {
 	 * blocker 자체가 공격 불가였을 때의 fallback.
 	 *
 	 * Monster는 이미 SEE_CREATURE owner drain에서 공격 가능한 후보를
-	 * _hateList에 0 hate로 retained 하고 있다.
+	 * 헤이트 목록에 0 값으로 남아 있다.
 	 *
 	 * 따라서 BLOCKED_RETARGET에서 knownObjects를 다시 뒤지지 않는다.
 	 * 현재 target만 제외하고 retained target 후보 중 가장 가까운 visible 대상을 고른다.
@@ -781,14 +781,14 @@ public final class NpcEventFactory {
 	        int range,
 	        long nowMs) {
 
-	    if (npc._hateList.IsEmpty()) {
+	    if (npc.GetHateInfoListOrEmpty().IsEmpty()) {
 	        return null;
 	    }
 
 	    final ArrayList<L1Character> cached = HATE_TARGET_BUFFER.get();
         final ArrayList<L1Character> retained = cached.isEmpty() ? cached : new ArrayList<>();
         try {
-            npc._hateList.CopyCreaturesTo(retained);
+            npc.GetHateInfoListOrEmpty().CopyCreaturesTo(retained);
 
 	    L1Character best = null;
 	    int bestDist = Integer.MAX_VALUE;
@@ -890,7 +890,7 @@ public final class NpcEventFactory {
 //				return false;
 //			}
 
-			if (npc._hateList.ContainsCreature(pc)) {
+			if (npc.GetHateInfoListOrEmpty().ContainsCreature(pc)) {
 				return true;
 			}
 
@@ -1642,7 +1642,7 @@ public final class NpcEventFactory {
 	 * onPerceive()로 이미 들어온 PC 한 명만 기존 선공 규칙으로 검사한다.
 	 *
 	 * 중요:
-	 * - _hateList / _target은 여기서 건드리지 않는다.
+	 * - 헤이트 목록과 현재 대상은 여기서 바꾸지 않는다.
 	 * - 외부 thread에서 호출되어도 NPC owner state를 직접 변경하지 않는다.
 	 * - 실제 target 반영은 setHate() -> CNpcAI owner drain에서 수행한다.
 	 */

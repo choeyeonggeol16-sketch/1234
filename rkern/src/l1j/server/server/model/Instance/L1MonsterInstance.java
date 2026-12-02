@@ -1065,7 +1065,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 			pc = (L1PcInstance) ((L1SummonInstance) lastAttacker).getMaster();
 		}
 		if (pc != null && !pc.noPlayerCK && !pc.noPlayerck2 && !pc.isDead()) {
-			final HateInfoList.Snapshot hate = _hateList.CopySnapshot();
+			final HateInfoList.Snapshot hate = GetHateInfoListOrEmpty().CopySnapshot();
 			
 			int exp = getExp();
 			CalcExp.calcExp(pc, getId(), hate, exp);
@@ -1075,7 +1075,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 		} else if (lastAttacker instanceof L1EffectInstance)
 
 		{
-			final HateInfoList.Snapshot hate = _hateList.CopySnapshot();
+			final HateInfoList.Snapshot hate = GetHateInfoListOrEmpty().CopySnapshot();
 			if (hate.GetCount() != 0) {
 				int maxHate = 0;
 				for (int i = hate.GetCount() - 1; i >= 0; i--) {
@@ -1105,7 +1105,7 @@ public class L1MonsterInstance extends L1NpcInstance {
             int npcId = getNpcTemplate().get_npcId();
             if (npcId == 45640 && getCurrentSpriteId() != 2332) return false;
             if (!BeforeDropItemOnDying(job)) return false;
-            final CContributeData snap = CContributeData.Distribute(this, _dropHateList.CopySnapshot(), true);
+            final CContributeData snap = CContributeData.Distribute(this, GetDropHateInfoListOrEmpty().CopySnapshot(), true);
             if (TryQueuePartyDrop(job, pc, snap)) return true;
             if (isCurrentDeath(job.epoch)) DropItemOnDying(snap, pc, null, null, job);
         } catch (Exception failure) {

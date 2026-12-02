@@ -388,7 +388,7 @@ public final class CNpcAI {
         /*
          * Retail warrior desire dispatch.
          *
-         * A target may deliberately stay in _target/_hateList while
+         * A target may deliberately stay selected and on the hate list while
          * MOVE_AROUND is the highest desire. Therefore target presence alone
          * must not force MOVE_TO_TARGET.
          */
@@ -774,8 +774,8 @@ public final class CNpcAI {
             hate += npc.getMaxHp() / 10;
             npc.setFirstAttack(true);
         }
-        npc._hateList.AddHateInfo(cha, hate);
-        npc._dropHateList.AddDropContribution(cha, hate, damage);
+        npc.GetHateInfoList().AddHateInfo(cha, hate);
+        npc.GetDropHateInfoList().AddDropContribution(cha, hate, damage);
     }
 
     private static boolean HandleEvent(
@@ -864,7 +864,7 @@ public final class CNpcAI {
                             SC_WorldPutObject.broadcastNpc(npc);
                         }
                         if (!pc.isGm()) {
-                            npc._hateList.AddHateInfo(pc, 0);
+                            npc.GetHateInfoList().AddHateInfo(pc, 0);
                             npc._target = pc;
                             if (npc instanceof L1MonsterInstance) {
                                 CDesirePQ.ensureAttackCandidate((L1MonsterInstance) npc, pc, nowMs);
@@ -892,7 +892,7 @@ public final class CNpcAI {
                         continue;
                     }
 
-                    npc._hateList.EnsureHateInfo(cha);
+                    npc.GetHateInfoList().EnsureHateInfo(cha);
 
                     if (npc instanceof L1MonsterInstance) {
                         final L1MonsterInstance monster =
@@ -925,7 +925,7 @@ public final class CNpcAI {
 
                 if (eventValue == L1NpcInstance.HATE_EVENT_GROUP_LINK) {
                     // Awareness is owner-only and never accumulates damage hate.
-                    if (!npc._hateList.IsEmpty() || cha == npc || cha.isDead()
+                    if (!npc.GetHateInfoListOrEmpty().IsEmpty() || cha == npc || cha.isDead()
                             || cha.getCurrentHp() <= 0 || cha.getMapId() != npc.getMapId()
                             || (cha instanceof L1NpcInstance helper && helper.isDestroyed())
                             || (cha.isInvisble() && !npc.getNpcTemplate().is_agrocoi())) {
@@ -934,15 +934,15 @@ public final class CNpcAI {
                     if (npc instanceof L1MonsterInstance
                             && CDesirePQ.ensureAttackCandidate(
                                     (L1MonsterInstance) npc, cha, nowMs)) {
-                        npc._hateList.AddHateInfo(cha, 0);
-                        npc._dropHateList.AddHateInfo(cha, 0);
+                        npc.GetHateInfoList().AddHateInfo(cha, 0);
+                        npc.GetDropHateInfoList().AddHateInfo(cha, 0);
                         changed = true;
                         attackDesireChanged = true;
                         sightDesireChanged = true;
                     } else if (npc instanceof L1GuardianInstance) {
                         // Former Guardian.setLink wrote hate/checkTarget off-owner.
                         // Preserve its idle-only, non-drop-hate behavior.
-                        npc._hateList.AddHateInfo(cha, 0);
+                        npc.GetHateInfoList().AddHateInfo(cha, 0);
                         changed = true;
                     }
                     continue;
@@ -965,12 +965,12 @@ public final class CNpcAI {
                     // Do not manufacture +200 hate for the nearest visible
                     // player or override the recorded desire priorities.
                     CDesirePQ.removeAttack(monster, cha);
-                    npc._hateList.RemoveByCreature(cha);
+                    npc.GetHateInfoListOrEmpty().RemoveByCreature(cha);
 
                     final L1Character alternate =
                             CDesirePQ.GetTopDesire(monster, cha.getId());
 
-                    if (alternate != null) npc._hateList.EnsureHateInfo(alternate);
+                    if (alternate != null) npc.GetHateInfoList().EnsureHateInfo(alternate);
                     npc._target = alternate;
 
                     changed = true;
@@ -1026,7 +1026,7 @@ public final class CNpcAI {
                                 damage,
                                 nowMs)) {
 
-                            npc._hateList.EnsureHateInfo(cha);
+                            npc.GetHateInfoList().EnsureHateInfo(cha);
 
                             changed = true;
                             attackDesireChanged = true;
@@ -1104,13 +1104,13 @@ public final class CNpcAI {
                 } else if (realHateChanged
                         && npc._target == null) {
                     npc._target =
-                            npc._hateList
+                            npc.GetHateInfoListOrEmpty()
                                     .GetMaxElement();
                 }
 
             } else if (realHateChanged) {
                 npc._target =
-                        npc._hateList
+                        npc.GetHateInfoListOrEmpty()
                                 .GetMaxElement();
             }
 

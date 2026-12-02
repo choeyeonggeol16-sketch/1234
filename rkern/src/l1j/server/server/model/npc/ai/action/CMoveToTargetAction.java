@@ -565,7 +565,7 @@ public final class CMoveToTargetAction {
                     // failed entry; never clear the current target's state.
                     CDesirePQ.removeAttack(
                             (L1MonsterInstance) creature, target);
-                    creature._hateList.RemoveByCreature(target);
+                    creature.GetHateInfoListOrEmpty().RemoveByCreature(target);
                 }
             } else if ((creature instanceof L1GuardInstance
                     || creature instanceof L1CastleGuardInstance)
@@ -1101,7 +1101,7 @@ public final class CMoveToTargetAction {
                     || candidate.isDead()
                     || candidate.getCurrentHp() <= 0
                     || candidate.getMapId() != creature.getMapId()
-                    || candidate.GetHateInfoList().GetHateValue(master) <= 0) {
+                    || candidate.GetHateInfoListOrEmpty().GetHateValue(master) <= 0) {
                 continue;
             }
 

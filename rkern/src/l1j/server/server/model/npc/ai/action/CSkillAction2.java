@@ -1221,7 +1221,7 @@ public final class CSkillAction2 {
                     continue;
                 }
 
-                if (!attacker.GetHateInfoList()
+                if (!attacker.GetHateInfoListOrEmpty()
                         .ContainsCreature(cha)) {
                     continue;
                 }

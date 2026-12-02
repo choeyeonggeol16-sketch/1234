@@ -174,8 +174,12 @@ public class L1NpcInstance extends L1Character {
     private boolean _actived = false;
     private boolean _firstAttack = false;
     private long _sleep_time;
-    public final HateInfoList _hateList = new HateInfoList();
-    public final HateInfoList _dropHateList = new HateInfoList();
+    private static final AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> HATE_LIST =
+            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, HateInfoList.class, "hateList");
+    private static final AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> DROP_HATE_LIST =
+            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, HateInfoList.class, "dropHateList");
+    private volatile HateInfoList hateList;
+    private volatile HateInfoList dropHateList;
     
     private volatile CInventory _inventory;
     // A transferred or disposed inventory must never be recreated by a late reader.
@@ -637,18 +641,18 @@ public class L1NpcInstance extends L1Character {
                 if (_aiAction == CCreatureController.ACTION_MOVE_AROUND_NATIVE
                         && this instanceof L1MonsterInstance) {
                     CDesirePQ.removeAttack((L1MonsterInstance) this, _target);
-                    _hateList.RemoveByCreature(_target);
+                    GetHateInfoListOrEmpty().RemoveByCreature(_target);
                     _target = null;
                 } else {
                     tagertClear();
                 }
             }
 
-            if (_hateList.IsEmpty()) {
+            if (GetHateInfoListOrEmpty().IsEmpty()) {
                 return;
             }
 
-            _target = _hateList.GetMaxElement();
+            _target = GetHateInfoListOrEmpty().GetMaxElement();
         }
     }
 
@@ -668,7 +672,7 @@ public class L1NpcInstance extends L1Character {
                 && target.getMapId() == getMapId()
                 && !target.isDead()
                 && target.getCurrentHp() > 0
-                && _hateList.ContainsNonPositiveHate(target)
+                && GetHateInfoListOrEmpty().ContainsNonPositiveHate(target)
                 && !getLocation()
                         .isInScreen(
                                 target.getLocation());
@@ -699,7 +703,7 @@ public class L1NpcInstance extends L1Character {
                 && CDesirePQ.isActive(
                         (L1MonsterInstance) this))
                 && NpcEventFactory.usesEventTargeting(this)
-                && _hateList.ContainsNonPositiveHate(t)
+                && GetHateInfoListOrEmpty().ContainsNonPositiveHate(t)
                 && !getLocation()
                         .isInScreen(
                                 t.getLocation())) {
@@ -1153,7 +1157,7 @@ public class L1NpcInstance extends L1Character {
                         (L1MonsterInstance) this,
                         _target);
             }
-            _hateList.RemoveByCreature(_target);
+            GetHateInfoListOrEmpty().RemoveByCreature(_target);
         }
         _target = null;
         clearNativeMoveState();
@@ -1170,7 +1174,7 @@ public class L1NpcInstance extends L1Character {
                     (L1MonsterInstance) this,
                     target);
         }
-        _hateList.RemoveByCreature(target);
+        GetHateInfoListOrEmpty().RemoveByCreature(target);
         if (_target != null && _target.equals(target)) {
             _target = null;
             _aiEventFlags = 0;
@@ -1197,8 +1201,8 @@ public class L1NpcInstance extends L1Character {
             CDesirePQ.clear(
                     (L1MonsterInstance) this);
         }
-        _hateList.RemoveAllHateInfo();
-        _dropHateList.RemoveAllHateInfo();
+        GetHateInfoListOrEmpty().RemoveAllHateInfo();
+        GetDropHateInfoListOrEmpty().RemoveAllHateInfo();
         _target = null;
         _targetItem = null;
         clearNativeMoveState();
@@ -1227,8 +1231,30 @@ public class L1NpcInstance extends L1Character {
         CItemRefine.RefineItem(this);
     }
 
+    /** Writable list. Queries and removals can use the shared empty view. */
     public HateInfoList GetHateInfoList() {
-        return _hateList;
+        final HateInfoList list = hateList;
+        return list != null ? list : createHateInfoList(HATE_LIST);
+    }
+
+    public final HateInfoList GetHateInfoListOrEmpty() {
+        return HateInfoList.orEmpty(hateList);
+    }
+
+    public final HateInfoList GetDropHateInfoList() {
+        final HateInfoList list = dropHateList;
+        return list != null ? list : createHateInfoList(DROP_HATE_LIST);
+    }
+
+    protected final HateInfoList GetDropHateInfoListOrEmpty() {
+        return HateInfoList.orEmpty(dropHateList);
+    }
+
+    // Keep the published holder stable so an in-flight writer can never lose
+    // its update to a detached list when a target is cleared.
+    private HateInfoList createHateInfoList(AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> slot) {
+        final HateInfoList list = new HateInfoList();
+        return slot.compareAndSet(this, null, list) ? list : slot.get(this);
     }
 
     private int _paralysisTime = 0;

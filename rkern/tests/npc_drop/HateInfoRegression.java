@@ -2,6 +2,7 @@ package l1j.server.server.model;
 import java.lang.reflect.Field;
 import java.util.*;
 import java.util.concurrent.*;
+import l1j.server.server.model.Instance.L1NpcInstance;
 import sun.misc.Unsafe;
 public final class HateInfoRegression {
     private static final class Actor extends L1Character {
@@ -12,10 +13,63 @@ public final class HateInfoRegression {
         @Override public int getCurrentHp(){ return dead ? 0 : 100; }
     }
     static void check(boolean ok,String m){if(!ok)throw new AssertionError(m);}
+
+    private static void verifyNpcLists(Actor[] actors) throws Exception {
+        Field hate = L1NpcInstance.class.getDeclaredField("hateList");
+        Field drop = L1NpcInstance.class.getDeclaredField("dropHateList");
+        hate.setAccessible(true);
+        drop.setAccessible(true);
+        L1NpcInstance idle = new L1NpcInstance(null);
+        idle.checkTarget();
+        idle.targetRemove(actors[0]);
+        idle.allTargetClear();
+        check(idle.GetHateInfoListOrEmpty().CopySnapshot().GetCount() == 0
+                && hate.get(idle) == null && drop.get(idle) == null, "idle queries and clears leave both lists absent");
+        try {
+            idle.GetHateInfoListOrEmpty().EnsureHateInfo(actors[0]);
+            throw new AssertionError("shared empty list accepted a write");
+        } catch (UnsupportedOperationException expected) {
+            // A caller must acquire the NPC's writable list before adding an entry.
+        }
+        idle.GetHateInfoList().EnsureHateInfo(actors[0]);
+        check(idle.GetHateInfoListOrEmpty().ContainsNonPositiveHate(actors[0])
+                && drop.get(idle) == null, "zero hate allocates only the targeting list");
+
+        L1NpcInstance racing = new L1NpcInstance(null);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            var jobs = new ArrayList<Future<?>>();
+            for (int i = 0; i < 8; i++) {
+                Actor target = actors[i];
+                jobs.add(pool.submit(() -> {
+                    start.await();
+                    racing.GetHateInfoList().AddHateInfo(target, 1);
+                    racing.GetDropHateInfoList().AddDropContribution(target, 2, 3);
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (var job : jobs) job.get(10, TimeUnit.SECONDS);
+        }
+        HateInfoList targeting = racing.GetHateInfoListOrEmpty();
+        HateInfoList contribution = racing.GetDropHateInfoList();
+        check(targeting.GetCount() == 8 && contribution.GetCount() == 8, "concurrent first writes retain all entries");
+        for (int i = 0; i < 8; i++) {
+            check(targeting.GetHateValue(actors[i]) == 1
+                    && contribution.GetHateValue(actors[i]) == 2
+                    && contribution.GetHateValue(actors[i], 1) == 3, "targeting and drop counters stay separate");
+        }
+        racing.allTargetClear();
+        check(hate.get(racing) == targeting && drop.get(racing) == contribution
+                && targeting.IsEmpty() && contribution.IsEmpty(), "clear keeps published list identities");
+        System.out.println("PASS lazy NPC hate and drop lists, empty reads, concurrent first writers and clearing");
+    }
+
     public static void main(String[] args)throws Exception{
         Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);Unsafe u=(Unsafe)f.get(null);
         Actor[] a=new Actor[80];
         for(int i=0;i<a.length;i++){a[i]=(Actor)u.allocateInstance(Actor.class);a[i].hash=3+(i%4)*4;a[i].setId(i+1);}
+        verifyNpcLists(a);
         HateInfoList h=new HateInfoList();Field lk=HateInfoList.class.getDeclaredField("lock");lk.setAccessible(true);
         check(h.IsEmpty()&&lk.get(h)==null&&!h.ContainsNonPositiveHate(a[0]),"idle");
         Random rnd=new Random(20261202);IdentityHashMap<Actor,Integer> model=new IdentityHashMap<>();

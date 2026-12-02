@@ -291,9 +291,9 @@ public class L1GuardianInstance extends L1NpcInstance {
 			return;
 		}
 
-		CalcExp.calcExp(player, getId(), _hateList.CopySnapshot(), getExp());
+		CalcExp.calcExp(player, getId(), GetHateInfoListOrEmpty().CopySnapshot(), getExp());
 
-		final HateInfoList.Snapshot dropHate = _dropHateList.CopySnapshot();
+		final HateInfoList.Snapshot dropHate = GetDropHateInfoListOrEmpty().CopySnapshot();
 		try {
 			// Guardian still uses the legacy untagged hate input; do not reinterpret it as HP damage.
 			DropItemOnDying(CContributeData.Distribute(this, dropHate, false),
