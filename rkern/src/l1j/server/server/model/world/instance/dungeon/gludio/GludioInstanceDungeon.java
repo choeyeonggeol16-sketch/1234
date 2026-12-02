@@ -126,7 +126,6 @@ public final class GludioInstanceDungeon {
         }
         if(loaded.isEmpty()) {LOG.warning("[Gludio-Indun] Empty spawn table");initialized=false;return;}
         spawns=loaded.toArray(new Spawn[0]);
-        LOG.info("[Gludio-Indun] Loaded "+spawns.length+" spawn entries; maps are checked on entry");
     }
 
     public boolean available() {return spawns!=null;}

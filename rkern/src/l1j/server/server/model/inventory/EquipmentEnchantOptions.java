@@ -24,7 +24,6 @@ public final class EquipmentEnchantOptions {
             final Throwable cause = failure.getCause();
             throw new IllegalStateException("Unable to load equipment options: " + cause.getMessage(), cause);
         }
-        NOTICE_LOG.info("Loaded equipment options from " + EquipmentOptionScript.source());
     }
 
     private static final java.util.logging.Logger NOTICE_LOG =

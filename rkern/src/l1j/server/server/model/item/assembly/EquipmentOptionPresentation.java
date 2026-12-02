@@ -167,7 +167,6 @@ final class EquipmentOptionPresentation {
             registered.collectModifiers(owner == null ? -1 : owner.getType(), enchant, bonuses);
         }
 
-        if (!compact) out.writeText("\\aG[안전인챈:+" + Math.max(0, template.get_safeenchant()) + "]");
         writeHeader(item, out, weapon, enchant, bonuses[ItemStat.AC.ordinal()], compact);
         final boolean ranged = weapon && (template.getType1() == 20 || template.getType1() == 62);
         final long weaponBonus = weapon ? WeaponAddDamage.getInstance().getTemplateStatsPacked(template) : 0;
@@ -179,7 +178,7 @@ final class EquipmentOptionPresentation {
         final int potion = bonuses[ItemStat.POTION_AMT.ordinal()];
         out.writePotionrecovery(potion, potion);
         out.writeHealDefence(bonuses[ItemStat.HEAL_DEF.ordinal()]);
-        out.writeUseLevel(template.getMinLevel());
+        if (template.getMinLevel() > 0) out.writeUseLevel(template.getMinLevel());
         if (template.getMaxLevel() > 0) out.writeLimitLevel(template.getMinLevel(), template.getMaxLevel());
         if (template.isHasteItem()) out.writeHaste();
         if (!compact) {

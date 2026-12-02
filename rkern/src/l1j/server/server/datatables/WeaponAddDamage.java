@@ -97,8 +97,6 @@ public final class WeaponAddDamage {
         entryCount = count;
         hitCount = hits;
         damageCount = damages;
-        LOG.info("Weapon bonuses loaded: " + count + " weapons, hit bonuses="
-                + hits + ", damage bonuses=" + damages);
     }
 
     private static String queryForSchema(Connection con) throws SQLException {

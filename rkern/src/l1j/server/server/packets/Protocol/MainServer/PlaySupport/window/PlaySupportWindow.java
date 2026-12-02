@@ -39,9 +39,7 @@ public final class PlaySupportWindow {
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (pc == null || player(client) != pc) return false;
         final boolean queued = SC_PssNativeWindow.send(client, pc);
-        if (queued) {
-            LOG.info("[PSS-INBAND] window command queued player=" + pc.getId());
-        } else {
+        if (!queued) {
             LOG.warning("[PSS-INBAND] window command rejected player=" + pc.getId());
             if (player(client) == pc)
                 SC_SystemMessage.send(pc, "PSS 게임 연결로 설정창 요청을 전송하지 못했습니다.");
@@ -60,7 +58,6 @@ public final class PlaySupportWindow {
 
     /** Compatibility with current server lifecycle: no auxiliary port is bound. */
     public static boolean startIndependent() {
-        LOG.info("[PSS-INBAND] settings window uses the existing game connection");
         return true;
     }
 

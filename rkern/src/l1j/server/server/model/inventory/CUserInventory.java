@@ -584,7 +584,7 @@ public class CUserInventory extends CInventory {
 	private static final int MASK_STATUS  = COL_EQUIPPED | COL_BLESS_LEVEL | COL_BLESS_LEVEL2 | COL_DURABILITY
 			| COL_ENCHANTLVL | COL_ATTRENCHANTLVL | COL_IS_ID | COL_ITEMID;
 
-	private static final int MASK_NAME    = COL_SPECIAL_ENCHANT
+	private static final int MASK_NAME    = COL_EQUIPPED | COL_SPECIAL_ENCHANT
 			| COL_REMAINING_TIME | COL_CHARGE_COUNT;
 
 	private static final int MASK_COLOR   = COL_BLESS | COL_BLESS2 | COL_IS_ID | COL_ITEMID;
