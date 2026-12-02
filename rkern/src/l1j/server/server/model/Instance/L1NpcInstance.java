@@ -1872,7 +1872,6 @@ public class L1NpcInstance extends L1Character {
     private boolean _Agrososc;
     private int _homeX;
     private int _homeY;
-    private int _homeRnd;
     private boolean _reSpawn;
     private int _lightSize;
     private boolean _weaponBreaked;
@@ -2682,15 +2681,6 @@ public class L1NpcInstance extends L1Character {
         return num;
     }
 
-    public int getHomeRnd() {
-        return _homeRnd;
-    }
-
-    public void setHomeRnd(int i)
-    {
-        this._homeRnd = i;
-    }
-
     public void deleteRe() {
         synchronized (this) {
             if (_destroyed) {
@@ -2737,12 +2727,6 @@ public class L1NpcInstance extends L1Character {
         // onDecay(false);
 
     }
-
-    public L1NpcInstance CastleTarget = null;
-
-    public long skillDelayTime = 0;
-    public int castgfx = 0;
-    public long isMentTime = 0;
 
     private boolean _isPassObject = true;
 

@@ -14,6 +14,54 @@ public final class HateInfoRegression {
     }
     static void check(boolean ok,String m){if(!ok)throw new AssertionError(m);}
 
+    private static void expectInvalidSnapshotIndex(Runnable read) {
+        try {
+            read.run();
+            throw new AssertionError("snapshot accepted an invalid index");
+        } catch (ArrayIndexOutOfBoundsException expected) {
+        }
+    }
+
+    private static void verifySnapshots(Actor first, Actor second) {
+        HateInfoList list = new HateInfoList();
+        HateInfoList.Snapshot empty = list.CopySnapshot();
+        list.AddHateInfo(first, -17, Integer.MIN_VALUE, false);
+        HateInfoList.Snapshot solo = list.CopySnapshot();
+        list.AddHateInfo(second, Integer.MAX_VALUE, -9, false);
+        HateInfoList.Snapshot group = list.CopySnapshot();
+        ArrayList<L1Character> order = new ArrayList<>();
+        list.CopyCreaturesTo(order);
+        list.RemoveByCreature(first);
+        HateInfoList.Snapshot remaining = list.CopySnapshot();
+        list.RemoveAllHateInfo();
+
+        check(empty == list.CopySnapshot() && empty.GetCount() == 0, "shared empty snapshot");
+        check(solo.GetCount() == 1 && solo.GetCreature(0) == first && solo.GetHateValue(0) == -17
+                && solo.GetTemp(0) == Integer.MIN_VALUE, "immutable signed singleton snapshot");
+        check(group.GetCount() == 2 && group.GetCreature(0) == order.get(0)
+                && group.GetCreature(1) == order.get(1), "group snapshot preserves table order");
+        for (int i = 0; i < group.GetCount(); i++) {
+            boolean isFirst = group.GetCreature(i) == first;
+            check(group.GetHateValue(i) == (isFirst ? -17 : Integer.MAX_VALUE)
+                    && group.GetTemp(i) == (isFirst ? Integer.MIN_VALUE : -9), "immutable signed group pair");
+        }
+        check(remaining.GetCount() == 1 && remaining.GetCreature(0) == second
+                && remaining.GetHateValue(0) == Integer.MAX_VALUE && remaining.GetTemp(0) == -9,
+                "snapshot after shrinking from a group to one attacker");
+        HateInfoList.Snapshot absent = HateInfoList.Snapshot.Single(null, -1, 2);
+        check(absent.GetCount() == 1 && absent.GetCreature(0) == null && absent.GetHateValue(0) == -1
+                && absent.GetTemp(0) == 2, "explicit singleton with null actor");
+        for (int index : new int[]{-1, 1}) {
+            expectInvalidSnapshotIndex(() -> solo.GetCreature(index));
+            expectInvalidSnapshotIndex(() -> solo.GetHateValue(index));
+            expectInvalidSnapshotIndex(() -> solo.GetTemp(index));
+        }
+        expectInvalidSnapshotIndex(() -> empty.GetCreature(0));
+        expectInvalidSnapshotIndex(() -> empty.GetHateValue(0));
+        expectInvalidSnapshotIndex(() -> empty.GetTemp(0));
+        System.out.println("PASS empty, singleton and group snapshot immutability, order, signed values and indexes");
+    }
+
     private static void verifyNpcLists(Actor[] actors) throws Exception {
         Field hate = L1NpcInstance.class.getDeclaredField("hateList");
         Field drop = L1NpcInstance.class.getDeclaredField("dropHateList");
@@ -69,6 +117,7 @@ public final class HateInfoRegression {
         Field f=Unsafe.class.getDeclaredField("theUnsafe");f.setAccessible(true);Unsafe u=(Unsafe)f.get(null);
         Actor[] a=new Actor[80];
         for(int i=0;i<a.length;i++){a[i]=(Actor)u.allocateInstance(Actor.class);a[i].hash=3+(i%4)*4;a[i].setId(i+1);}
+        verifySnapshots(a[0], a[1]);
         verifyNpcLists(a);
         HateInfoList h=new HateInfoList();Field lk=HateInfoList.class.getDeclaredField("lock");lk.setAccessible(true);
         check(h.IsEmpty()&&lk.get(h)==null&&!h.ContainsNonPositiveHate(a[0]),"idle");

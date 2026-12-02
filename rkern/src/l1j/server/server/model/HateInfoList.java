@@ -266,7 +266,7 @@ public final class HateInfoList {
         final int n = snapshot.GetCount();
         if (n == 0) return null;
         final long[] ranks = new long[n];
-        for (int i = 0; i < n; i++) ranks[i] = pack(metric(snapshot.pairs[i], mode), i);
+        for (int i = 0; i < n; i++) ranks[i] = pack(metric(snapshot.getPair(i), mode), i);
         // NC sorts its copied HateInfo vector outside the critical section.
         Arrays.sort(ranks);
         final int nth = Math.min(index, n - 1);
@@ -335,25 +335,77 @@ public final class HateInfoList {
     }
     private Snapshot snapshotLocked() {
         if (size == 0) return Snapshot.EMPTY;
+        if (size == 1) {
+            int slot = 0;
+            while (keys[slot] == null) slot++;
+            return new SingleSnapshot(keys[slot], values[slot]);
+        }
         L1Character[] actors = new L1Character[size];
         long[] pairs = new long[size];
         int n = 0;
         for (int i = 0; i < keys.length; i++) {
             if (keys[i] != null) { actors[n] = keys[i]; pairs[n++] = values[i]; }
         }
-        return new Snapshot(actors, pairs);
+        return new ArraySnapshot(actors, pairs);
     }
-    public static final class Snapshot {
-        private static final Snapshot EMPTY = new Snapshot(new L1Character[0], new long[0]);
+
+    public static sealed abstract class Snapshot {
+        private static final Snapshot EMPTY = new ArraySnapshot(new L1Character[0], new long[0]);
+
+        private Snapshot() {}
+
+        public static Snapshot Single(L1Character actor, int hate, int temp) {
+            return new SingleSnapshot(actor, pack(hate, temp));
+        }
+
+        public abstract int GetCount();
+        public abstract L1Character GetCreature(int index);
+
+        abstract long getPair(int index);
+
+        public final int GetHateValue(int index) { return first(getPair(index)); }
+        public final int GetTemp(int index) { return second(getPair(index)); }
+    }
+
+    private static final class SingleSnapshot extends Snapshot {
+        private final L1Character actor;
+        private final long pair;
+
+        private SingleSnapshot(L1Character actor, long pair) {
+            this.actor = actor;
+            this.pair = pair;
+        }
+
+        @Override public int GetCount() { return 1; }
+
+        @Override public L1Character GetCreature(int index) {
+            checkIndex(index);
+            return actor;
+        }
+
+        @Override long getPair(int index) {
+            checkIndex(index);
+            return pair;
+        }
+
+        private static void checkIndex(int index) {
+            if (index != 0) {
+                throw new ArrayIndexOutOfBoundsException("Index " + index + " out of bounds for length 1");
+            }
+        }
+    }
+
+    private static final class ArraySnapshot extends Snapshot {
         private final L1Character[] actors;
         private final long[] pairs;
-        private Snapshot(L1Character[] actors, long[] pairs) { this.actors = actors; this.pairs = pairs; }
-        public static Snapshot Single(L1Character actor, int hate, int temp) {
-            return new Snapshot(new L1Character[]{actor}, new long[]{pack(hate, temp)});
+
+        private ArraySnapshot(L1Character[] actors, long[] pairs) {
+            this.actors = actors;
+            this.pairs = pairs;
         }
-        public int GetCount() { return actors.length; }
-        public L1Character GetCreature(int i) { return actors[i]; }
-        public int GetHateValue(int i) { return first(pairs[i]); }
-        public int GetTemp(int i) { return second(pairs[i]); }
+
+        @Override public int GetCount() { return actors.length; }
+        @Override public L1Character GetCreature(int index) { return actors[index]; }
+        @Override long getPair(int index) { return pairs[index]; }
     }
 }

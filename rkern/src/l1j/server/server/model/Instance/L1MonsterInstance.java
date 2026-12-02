@@ -1347,17 +1347,6 @@ public class L1MonsterInstance extends L1NpcInstance {
         deleteRe();
     }
 
-	// 오림 인던 관련
-	private boolean _isCurseMimic;
-
-	public void setCurseMimic(boolean curseMimic) {
-		_isCurseMimic = curseMimic;
-	}
-
-	public boolean isCurseMimic() {
-		return _isCurseMimic;
-	}
-
 	private static int _instanceType = -1;
 
 	@Override

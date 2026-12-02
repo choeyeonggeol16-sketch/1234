@@ -341,7 +341,8 @@ public class L1Character extends L1Object {
     private static final int NC_PASSING_CAPACITY = 15;
     private static final VarHandle NC_LEADER_SLOT =
             MethodHandles.arrayElementVarHandle(int[].class);
-    private transient long[] _ncPassingPos;
+    // Most NPC tile coordinates fit in two unsigned 16-bit halves.
+    private transient Object _ncPassingPos; // int[] for compact tiles, long[] for full coordinates
     private transient int _ncPassingNext;
     private transient int _ncPassingCount;
     private transient int _ncPassingMap = -1;
@@ -359,9 +360,18 @@ public class L1Character extends L1Object {
     public final synchronized void AddPassingPos(final int fromX,
             final int fromY, final int toX, final int toY, final int mapId) {
         if (fromX == toX && fromY == toY) return;
-        long[] passing = _ncPassingPos;
+        Object passing = _ncPassingPos;
+        final boolean fits = ((fromX | fromY | toX | toY) >>> 16) == 0;
         if (passing == null) {
-            passing = new long[NC_PASSING_CAPACITY];
+            passing = fits && this instanceof L1NpcInstance
+                    ? new int[NC_PASSING_CAPACITY] : new long[NC_PASSING_CAPACITY];
+            _ncPassingPos = passing;
+        } else if (!fits && passing instanceof int[] compact) {
+            final long[] wide = new long[NC_PASSING_CAPACITY];
+            for (int i = 0; i < wide.length; i++) {
+                wide[i] = unpackPassingTile(compact[i]);
+            }
+            passing = wide;
             _ncPassingPos = passing;
         }
         final long from = PathNodeWorld.pack(fromX, fromY);
@@ -369,12 +379,12 @@ public class L1Character extends L1Object {
         final int previous = (_ncPassingNext + NC_PASSING_CAPACITY - 1)
                 % NC_PASSING_CAPACITY;
         if (_ncPassingMap != mapId || _ncPassingCount == 0
-                || passing[previous] != from) {
+                || readPassingPos(passing, previous) != from) {
             // A teleport or an intervening relocation invalidates old paths.
             _ncPassingMap = mapId;
             _ncPassingNext = 1;
             _ncPassingCount = 1;
-            passing[0] = from;
+            writePassingPos(passing, 0, from);
         }
 
         final int prev = (_ncPassingNext + NC_PASSING_CAPACITY - 1)
@@ -382,8 +392,9 @@ public class L1Character extends L1Object {
         final int older = (_ncPassingNext + NC_PASSING_CAPACITY - 2)
                 % NC_PASSING_CAPACITY;
         if (_ncPassingCount >= 2) {
-            final int olderX = PathNodeWorld.unpackX(passing[older]);
-            final int olderY = PathNodeWorld.unpackY(passing[older]);
+            final long olderPos = readPassingPos(passing, older);
+            final int olderX = PathNodeWorld.unpackX(olderPos);
+            final int olderY = PathNodeWorld.unpackY(olderPos);
             final long dx = (long) fromX - toX;
             final long dy = (long) fromY - toY;
             // The original threshold is 1024 world units, or 64 L1 tiles.
@@ -391,26 +402,44 @@ public class L1Character extends L1Object {
                 final L1Map map = getMap();
                 if (map != null && PathNodeWorld.moveStraight(
                         map, olderX, olderY, toX, toY)) {
-                    passing[prev] = to;
+                    writePassingPos(passing, prev, to);
                     return;
                 }
             }
         }
 
-        passing[_ncPassingNext] = to;
+        writePassingPos(passing, _ncPassingNext, to);
         _ncPassingNext = (_ncPassingNext + 1) % NC_PASSING_CAPACITY;
         if (_ncPassingCount < NC_PASSING_CAPACITY) ++_ncPassingCount;
     }
 
+    private static long unpackPassingTile(int tile) {
+        return PathNodeWorld.pack(tile >>> 16, tile & 0xffff);
+    }
+
+    private static long readPassingPos(Object passing, int index) {
+        return passing instanceof int[] compact
+                ? unpackPassingTile(compact[index]) : ((long[]) passing)[index];
+    }
+
+    private static void writePassingPos(Object passing, int index, long position) {
+        if (passing instanceof int[] compact) {
+            compact[index] = (PathNodeWorld.unpackX(position) << 16) | PathNodeWorld.unpackY(position);
+        } else {
+            ((long[]) passing)[index] = position;
+        }
+    }
+
     public final synchronized int GetPassingPosList(final long[] output) {
+        final Object passing = _ncPassingPos;
         if (output == null || output.length < NC_PASSING_CAPACITY
-                || _ncPassingPos == null || _ncPassingCount == 0
+                || passing == null || _ncPassingCount == 0
                 || _ncPassingMap != getMapId()) {
             return 0;
         }
         final int last = (_ncPassingNext + NC_PASSING_CAPACITY - 1)
                 % NC_PASSING_CAPACITY;
-        final long current = _ncPassingPos[last];
+        final long current = readPassingPos(passing, last);
         // Do not surface pre-teleport history if relocation skipped Reset().
         if (Math.max(Math.abs(PathNodeWorld.unpackX(current) - getX()),
                      Math.abs(PathNodeWorld.unpackY(current) - getY())) > 1) {
@@ -418,7 +447,7 @@ public class L1Character extends L1Object {
         }
         int index = last;
         for (int i = 0; i < _ncPassingCount; i++) {
-            output[i] = _ncPassingPos[index];
+            output[i] = readPassingPos(passing, index);
             index = (index + NC_PASSING_CAPACITY - 1) % NC_PASSING_CAPACITY;
         }
         return _ncPassingCount;
