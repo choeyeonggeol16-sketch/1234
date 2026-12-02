@@ -4,17 +4,24 @@ import java.sql.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.TextMapReader;
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.*;
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.L1Location;
+import l1j.server.server.model.L1Object;
 import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.model.map.L1V1Map;
+import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_Serchdrop2;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.templates.L1Npc.DropDefinition;
@@ -178,6 +185,78 @@ public final class NpcDropRegression {
         check(d.GetItemDropCount()==2&&d.GetItemDrop(0).dropMin()==v&&d.GetItemDrop(1).dropMin()==v
             &&d.GetAdenaDrop().dropMin()==v,"mixed/incomplete definition");
     }
+
+    private static void verifyPartyDropDoesNotBlockWorld(L1Npc template) throws Exception {
+        Config.MAX_PT = 8;
+        Config.PARTY_LOOT_ENABLE = true;
+        Config.PARTY_LOOT_RANGE = 16;
+        Config.AUTO_LOOT = 1;
+        Config.MAX_NPC_ITEM = 128;
+        Config.RATE_WEIGHT_LIMIT_PET = 1;
+        Config.ALT_ITEM_DELETION_TYPE = "disabled";
+        final int x = 32770;
+        final int y = 32770;
+        final var world = CWorld.getInstance();
+        final int objectsBefore = world.objectCount();
+        final var terrain = new L1V1Map(2600, new byte[16][16], x - 3, y - 3,
+                false, false, false, false, false, false, false, false, false, true, true, false);
+        L1WorldMap.getInstance().addMap(terrain);
+        final var killer = new L1PcInstance();
+        killer.setId(2_000_401_010);
+        killer.getLocation().set(x, y, terrain);
+        killer.setMaxHp(100);
+        killer.setCurrentHp(100);
+        final var routing = new CountDownLatch(1);
+        final var party = new CParty() {
+            @Override
+            public boolean Route(L1Location origin, CInventory source, L1ItemInstance item,
+                    CContributeData contribution, L1PcInstance primary, L1PcInstance[] members) {
+                routing.countDown();
+                return super.Route(origin, source, item, contribution, primary, members);
+            }
+        };
+        check(party.tryAddMember(killer), "party established for the drop");
+
+        final var monster = new L1MonsterInstance(template);
+        monster.setId(2_000_401_011);
+        monster.getLocation().set(x, y, terrain);
+        monster.set_storeDroped(true);
+        world.storeAndEnterWorld(monster);
+        final var item = new L1ItemInstance(CObjectDB.GetItem(A), 1);
+        item.setId(2_000_401_012);
+        world.storeObject(item);
+        check(monster.getInventory().CreateOrAddItem(item) == item, "corpse will have one drop");
+
+        final var unrelated = new L1Object();
+        unrelated.setId(2_000_401_013);
+        unrelated.getLocation().set(x, y, terrain);
+        final boolean worldProgressed;
+        synchronized (killer.autoSaveLifecycleLock()) {
+            monster.receiveDamage(killer, monster.getCurrentHp());
+            monster.DispatchDeathSettlement();
+            check(routing.await(5, TimeUnit.SECONDS) && monster.hasPendingPartyDrop(),
+                    "death worker reaches party routing with the recipient lock held");
+            check(world.AsyncStoreAndEnterWorld(unrelated)
+                            && world.AsyncMove(unrelated, x + 1, y, terrain.getId()),
+                    "unrelated world work admitted");
+            worldProgressed = world.findObject(unrelated.getId()) == unrelated && unrelated.getX() == x + 1;
+        }
+
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (monster.isDeathProcessing() && System.nanoTime() < deadline) LockSupport.parkNanos(100_000L);
+        final var tile = world.findGroundInventory(x, y, (short) terrain.getId());
+        check(!monster.isDeathProcessing() && !monster.hasPendingPartyDrop()
+                        && tile != null && tile.GetByServerID(item.getId()) == item
+                        && monster.getInventory().getItems().isEmpty(),
+                "death settles the exact stack once after the recipient lock is released");
+        check(worldProgressed, "world registration and movement wait behind a party drop");
+        check(world.deleteGroundItem(item, terrain), "settled drop cleanup");
+        world.removeObject(unrelated);
+        monster.deleteMe();
+        check(world.objectCount() == objectsBefore, "world objects retired after the drop");
+        System.out.println("PASS unrelated world registration and movement while a lethal hit's party drop waits");
+    }
+
     public static void main(String[] args) {
         try {
             run();
@@ -322,5 +401,6 @@ public final class NpcDropRegression {
         check(world.objectCount()==base&&reject.getItems().isEmpty()&&fail.getItems().isEmpty(),"rejected and failed item registration cleaned");
         check(queries.get()>0,"loader executed");
         System.out.println("PASS real chance boundaries, multipliers, 1000 merges, zero rates, standby, rejected/failed insertion; assertions="+assertions.get());
+        verifyPartyDropDoesNotBlockWorld(empty);
     }
 }

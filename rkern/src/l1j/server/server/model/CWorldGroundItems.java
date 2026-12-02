@@ -69,12 +69,7 @@ final class CWorldGroundItems {
                 && session != null && session.isConnected() && session.getActiveChar() == recipient;
     }
 
-    /**
-     * Delivery phase of DoAsyncPickItem, executed in the already admitted world
-     * job (or its mandatory synchronous fallback). Do not enqueue a second
-     * ticket: completion belongs to the outer NPC settlement.
-     * Caller holds the recipient's existing logout/save lifecycle monitor.
-     */
+    /** Caller holds the recipient's existing logout/save lifecycle monitor. */
     private boolean addToInventory(CInventory source, L1ItemInstance item, int count,
             L1PcInstance recipient) {
         final CInventory dest = recipient.getInventory();

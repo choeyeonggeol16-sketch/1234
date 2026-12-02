@@ -3,6 +3,7 @@ import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
 import l1j.server.server.model.monsterbook.*;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -32,6 +33,43 @@ public final class MonsterBookOwnershipRegression {
     }
     static UserMonsterBook book(int id){
         var b=UserMonsterBook.newInstance();b.set_object_id(id);return b;
+    }
+    static void ordinaryCompletionDefersSnapshot(Unsafe unsafe)throws Exception{
+        var definition=card(33,97,-1,1,2,3);
+        var script=(MonsterBookScript)unsafe.allocateInstance(MonsterBookScript.class);
+        var byNpc=new TIntObjectHashMap<List<MonsterBookCard>>();
+        byNpc.put(definition.getNpcId(),List.of(definition));
+        field(MonsterBookScript.class,"byNpc").set(script,byNpc);
+        var instance=field(MonsterBookScript.class,"instance");
+        var original=instance.get(null);
+        boolean updateBooks=MonsterBookManager.BQS_IS_ONUPDATE_BOOKS;
+        try{
+            instance.set(null,script);
+            MonsterBookManager.BQS_IS_ONUPDATE_BOOKS=true;
+            var pc=(L1PcInstance)unsafe.allocateInstance(L1PcInstance.class);
+            field(L1Object.class,"_id").setInt(pc,81);
+            var b=book(81);
+            pc.SetMonsterBook(b);
+            var snapshots=new AtomicInteger();
+            b.set_decks(new ArrayList<MonsterBookV2Info.DeckT>(){
+                @Override public Iterator<MonsterBookV2Info.DeckT> iterator(){
+                    snapshots.incrementAndGet();
+                    throw new IllegalStateException("Injected snapshot failure before CacheD admission");
+                }
+            });
+            b.IncrementMonsterCardKillCount(pc,definition.getNpcId());
+            var needsSave=field(UserMonsterBook.class,"m_NeedCompletionSave");
+            check(snapshots.get()==0&&needsSave.getBoolean(b),"ordinary completion must defer full snapshot");
+            check(b.get_progress(33).getCurrentQuantity()==1&&b.get_achievement(97)!=null,"completion immediately authoritative");
+            b.MergeMonsterBook(pc);
+            check(snapshots.get()==1&&needsSave.getBoolean(b),"heartbeat attempts snapshot and retains failed admission");
+            b.set_decks(new ArrayList<>());
+            check(method("BeginReward",L1PcInstance.class,MonsterBookCard.class,int.class)
+                    .invoke(b,pc,definition,97)==null,"a completed card can be claimed before standalone saving");
+        }finally{
+            instance.set(null,original);
+            MonsterBookManager.BQS_IS_ONUPDATE_BOOKS=updateBooks;
+        }
     }
     static void run()throws Exception{
         var accumulate=method("AccumulateCard",MonsterBookCard.class);
@@ -70,6 +108,7 @@ public final class MonsterBookOwnershipRegression {
         }
         check(race.get_progress(99).getCurrentQuantity()==100000&&((TIntHashSet)dirty.get(race)).size()==1,"100000 kills, one dirty criterion");
         var unsafe=(Unsafe)field(Unsafe.class,"theUnsafe").get(null);
+        ordinaryCompletionDefersSnapshot(unsafe);
         var pc=(L1PcInstance)unsafe.allocateInstance(L1PcInstance.class);
         field(L1Object.class,"_id").setInt(pc,78);pc.SetMonsterBook(race);
         race.IncrementMonsterCardKillCount(pc,card(101,301,-1,5,10,15));

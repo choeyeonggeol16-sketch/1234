@@ -766,7 +766,7 @@ public class L1MonsterInstance extends L1NpcInstance {
                 && isDeathProcessing() && _dropRemovalRequest == 0;
     }
 
-    /** Reuse the existing per-death Runnable as the post-pickup continuation. */
+    /** Owns a single death through reward routing and any pickup recovery. */
     private final class DeathSettlement extends CWorld.DropOrigin implements Runnable {
         final L1Character lastAttacker;
         final int epoch;
@@ -777,12 +777,10 @@ public class L1MonsterInstance extends L1NpcInstance {
         CInventory source;
         boolean claimed; // guarded by NPC monitor
         boolean dropPrepared; // guarded by NPC monitor; never reroll on retry
-        boolean routed; // only the claimed dispatcher may run the initial drop
+        boolean routed; // only the claimed worker may run the initial drop
         boolean retryArmed; // guarded by NPC monitor
         int retryAttempts; // guarded by NPC monitor
-        boolean handedOff; // initial worker only
-        volatile boolean afterPickup;
-        byte removalMode;
+        boolean handedOff; // party settlement owns completion, including retries
 
         DeathSettlement(L1Character lastAttacker, int epoch) {
             super(L1MonsterInstance.this.getLocation());
@@ -792,23 +790,6 @@ public class L1MonsterInstance extends L1NpcInstance {
 
         @Override
         public void run() {
-            if (afterPickup) {
-                try {
-                    if (removalMode != 0) {
-                        ApplyDeferredDropRemoval(removalMode);
-                        return;
-                    }
-                    if (!isCurrentDeath(epoch)) return;
-                    giveKarma(rewardPc);
-                    processDeathAfterDrop(lastAttacker, epoch);
-                } catch (Exception e) {
-                    DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Party death continuation failed", e);
-                } finally {
-                    FinishMonsterDeath(epoch);
-                }
-                return;
-            }
-
             try {
                 if (!isCurrentDeath(epoch)) return;
                 handleExplosionDamage();
@@ -825,6 +806,22 @@ public class L1MonsterInstance extends L1NpcInstance {
                 DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Monster death settlement failed", e);
             } finally {
                 if (!handedOff) FinishMonsterDeath(epoch);
+            }
+        }
+
+        void finishPartyPickup(byte removalMode) {
+            try {
+                if (removalMode != 0) {
+                    ApplyDeferredDropRemoval(removalMode);
+                    return;
+                }
+                if (!isCurrentDeath(epoch)) return;
+                giveKarma(rewardPc);
+                processDeathAfterDrop(lastAttacker, epoch);
+            } catch (Exception e) {
+                DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Party death continuation failed", e);
+            } finally {
+                FinishMonsterDeath(epoch);
             }
         }
     }
@@ -845,7 +842,7 @@ public class L1MonsterInstance extends L1NpcInstance {
         }
     }
 
-    private boolean TryQueuePartyDrop(DeathSettlement job, L1PcInstance pc, CContributeData snap) {
+    private boolean TrySettlePartyDrop(DeathSettlement job, L1PcInstance pc, CContributeData snap) {
         if (!Config.PARTY_LOOT_ENABLE || Config.STANDBY_SERVER || (snap == null || !snap.HasRouteCandidates())
                 || (Config.BOSS_DROP_GROUND_ENABLE && CBossNpcMakerDB.isBossTemplate(getNpcId()))) return false;
         final L1PcInstance owner = snap.GetPrimaryOwner(pc);
@@ -862,18 +859,13 @@ public class L1MonsterInstance extends L1NpcInstance {
             job.handedOff = true;
             _pendingPartyDrop = job;
         }
-        // Never publish while holding the NPC monitor: the existing serializer
-        // may execute immediately on this producer or drain on another thread.
-        try {
-            if (!CWorld.getInstance().AsyncPickItem(this, job.epoch)) DispatchPartyDrop(job.epoch);
-        } catch (RuntimeException failure) {
-            DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Party pickup admission failed", failure);
-            DispatchPartyDrop(job.epoch);
-        }
+        // Recipient inventory and session locks can wait. Keep that work on
+        // the death worker so it cannot hold the world movement and entry FIFO.
+        DispatchPartyDrop(job.epoch);
         return true;
     }
 
-    /** Called by the existing CWorld serializer, or the same job on admission rejection. */
+    /** Claim the exact admitted death on its settlement worker or retry. */
     public final void DispatchPartyDrop(int epoch) {
         final DeathSettlement job;
         synchronized (this) {
@@ -933,7 +925,7 @@ public class L1MonsterInstance extends L1NpcInstance {
     /** Exceptional path only. Retain the existing job and source until drained. */
     private void SchedulePartyDropRetry(DeathSettlement job) {
         // Keep claimed=true until the retry callback admits a new attempt.
-        // Late/duplicate world tickets cannot bypass the delay.
+        // Duplicate dispatches cannot bypass the delay.
         final int attempt;
         synchronized (this) {
             if (_pendingPartyDrop != job || !job.claimed || job.retryArmed) return;
@@ -946,7 +938,7 @@ public class L1MonsterInstance extends L1NpcInstance {
                     + ", epoch=" + job.epoch + ", remaining=" + job.source.getItems().size());
         }
         // At most one delayed task per failed settlement, using the existing
-        // scheduler. Never block the world serializer or spin on a full tile.
+        // scheduler, so a full tile cannot keep the death worker spinning.
         final long delayMs = Math.min(30_000L, 250L << Math.min(7, attempt - 1));
         try {
             CWorldWork.scheduleRequired(() -> RetryPartyDrop(job, attempt), delayMs);
@@ -968,31 +960,21 @@ public class L1MonsterInstance extends L1NpcInstance {
             job.retryArmed = false;
             job.claimed = false;
         }
-        try {
-            if (!CWorld.getInstance().AsyncPickItem(this, job.epoch)) DispatchPartyDrop(job.epoch);
-        } catch (RuntimeException failure) {
-            DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Party pickup retry admission failed", failure);
-            DispatchPartyDrop(job.epoch);
-        }
+        DispatchPartyDrop(job.epoch);
     }
 
     private void CompletePartyDrop(DeathSettlement job) {
+        final byte removalMode;
         synchronized (this) {
             if (_pendingPartyDrop != job) return;
-            job.removalMode = _dropRemovalRequest;
+            removalMode = _dropRemovalRequest;
             _pendingPartyDrop = null;
         }
         job.snapshot = null;
         job.party = null;
         job.members = null;
         job.source = null;
-        job.afterPickup = true;
-        // Keep scripts and death completion out of the normal CWorld drain.
-        try {
-            CWorldWork.execute(job);
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            job.run();
-        }
+        job.finishPartyPickup(removalMode);
     }
 
     private void processDeathAfterDrop(L1Character lastAttacker, int deathEpoch) {
@@ -1099,14 +1081,14 @@ public class L1MonsterInstance extends L1NpcInstance {
 		return null;
 	}
 
-    /** Returns true only when the mandatory continuation belongs to the world job. */
+    /** Returns true when party settlement has taken ownership of death completion. */
     private boolean distributeDrop(DeathSettlement job, L1PcInstance pc) {
         try {
             int npcId = getNpcTemplate().get_npcId();
             if (npcId == 45640 && getCurrentSpriteId() != 2332) return false;
             if (!BeforeDropItemOnDying(job)) return false;
             final CContributeData snap = CContributeData.Distribute(this, GetDropHateInfoListOrEmpty().CopySnapshot(), true);
-            if (TryQueuePartyDrop(job, pc, snap)) return true;
+            if (TrySettlePartyDrop(job, pc, snap)) return true;
             if (isCurrentDeath(job.epoch)) DropItemOnDying(snap, pc, null, null, job);
         } catch (Exception failure) {
             DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Monster drop preparation failed", failure);

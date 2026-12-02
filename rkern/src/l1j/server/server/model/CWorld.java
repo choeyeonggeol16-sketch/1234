@@ -13,7 +13,6 @@ import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1NpcShopInstance;
@@ -99,7 +98,6 @@ public final class CWorld {
     private static final int EXEC_LEAVE = 5;
     private static final int EXEC_MOVE = 6;
     private static final int EXEC_ITEM_TIMER = 7;
-    private static final int EXEC_PICK_ITEM = 9;
 
     /** World jobs are admitted without routing through the CIO command FIFO. */
     public boolean AsyncStoreObject(L1Object object) {
@@ -131,15 +129,6 @@ public final class CWorld {
         return publishWorld(EXEC_ITEM_TIMER, item, timerId, generation, null);
     }
 
-    /** One existing serializer ticket per party death, not per recipient or item. */
-    public boolean AsyncPickItem(L1MonsterInstance npc, int deathEpoch) {
-        return publishWorld(EXEC_PICK_ITEM, npc, deathEpoch, 0, null);
-    }
-
-    private void DoAsyncPickItem(L1Object object, int deathEpoch) {
-        if (object instanceof L1MonsterInstance npc) npc.DispatchPartyDrop(deathEpoch);
-    }
-
     public int ExecutableBacklog() {
         return execution.backlog();
     }
@@ -149,13 +138,6 @@ public final class CWorld {
     }
 
     void executeWorld(int operation, L1Object object, int x, int y, L1Map destination, long identity) {
-        // The NPC owns an admitted settlement until this callback releases it.
-        // Do not discard this ticket at the ordinary world-identity gate:
-        // an explicit removal must still complete/release the admitted drop.
-        if (operation == EXEC_PICK_ITEM) {
-            DoAsyncPickItem(object, x);
-            return;
-        }
         // A queued STORE followed by ENTER may have been admitted before the first
         // registration existed. Bind that dependency now, then validate under the
         // factory stripe at the actual mutation (same Java object can be reinstalled).

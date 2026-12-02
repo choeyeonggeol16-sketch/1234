@@ -184,26 +184,27 @@ public class UserMonsterBook {
     public synchronized void IncrementMonsterCardKillCount(L1PcInstance pc, int npcId) {
         if (!Owns(pc)) return;
         final var cards = MonsterBookScript.getInstance().GetCardsByNpcId(npcId);
-        boolean completed = false;
-        for (int i = 0, size = cards.size(); i < size; i++)
-            completed |= ApplyCardKill(pc, cards.get(i));
-        if (completed) MergeMonsterBook(pc);
+        boolean weeklyCompleted = false;
+        for (int i = 0, size = cards.size(); i < size; i++) {
+            final MonsterBookCard card = cards.get(i);
+            AccumulateCard(card);
+            weeklyCompleted |= onDeck(pc, card);
+        }
+        // Ordinary claims can carry live progress in their receipt. The
+        // user timer saves and sends it. Weekly claims read the stored deck.
+        if (weeklyCompleted) MergeMonsterBook(pc);
     }
 
     /** GM progression uses the same checked mutation and completion path. */
     public synchronized void IncrementMonsterCardKillCount(L1PcInstance pc, MonsterBookCard card) {
         if (!Owns(pc) || card == null) return;
-        if (ApplyCardKill(pc, card)) MergeMonsterBook(pc);
+        final boolean completed = AccumulateCard(card);
+        if (onDeck(pc, card) || completed) MergeMonsterBook(pc);
     }
 
     private boolean Owns(L1PcInstance pc) {
         return pc != null && !pc.isLogoutStarted() && pc.GetMonsterBook() == this
                 && has_object_id() && _object_id == pc.getId();
-    }
-
-    private boolean ApplyCardKill(L1PcInstance pc, MonsterBookCard card) {
-        final boolean complete = AccumulateCard(card);
-        return onDeck(pc, card) || complete;
     }
 
     private boolean onDeck(L1PcInstance pc, MonsterBookCard card) {
