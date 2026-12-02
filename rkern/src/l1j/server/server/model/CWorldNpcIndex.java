@@ -1,12 +1,13 @@
 package l1j.server.server.model;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 import l1j.server.server.model.Instance.L1CompanionInstance;
@@ -18,7 +19,28 @@ import l1j.server.server.templates.L1Npc;
 
 /** Secondary keys for registered NPCs. Name and template may both change while spawned. */
 final class CWorldNpcIndex {
-    private record Keys(String name, L1Npc template, int templateId) {}
+    /** Shared registration state. The key is immutable; refs is index-monitor owned. */
+    private static final class Keys {
+        final String name;
+        final L1Npc template;
+        final int templateId;
+        int refs;
+
+        Keys(String name, L1Npc template, int templateId) {
+            this.name = name;
+            this.template = template;
+            this.templateId = templateId;
+        }
+
+        @Override public int hashCode() {
+            return 31 * (31 * Objects.hashCode(name) + System.identityHashCode(template)) + templateId;
+        }
+
+        @Override public boolean equals(Object other) {
+            return this == other || other instanceof Keys k
+                    && template == k.template && templateId == k.templateId && Objects.equals(name, k.name);
+        }
+    }
 
     private final L1IntRegistry<L1NpcInstance> byId = new L1IntRegistry<>();
     private final L1IntRegistry<L1NpcShopInstance> shopsById = new L1IntRegistry<>();
@@ -30,6 +52,8 @@ final class CWorldNpcIndex {
     final Collection<L1SummonInstance> allSummons = Collections.unmodifiableCollection(summonsById.values());
     final CWorldFurniture furniture = new CWorldFurniture();
     private final IdentityHashMap<L1NpcInstance, Keys> registrations = new IdentityHashMap<>();
+    // Only live registration tuples are retained; identical spawn keys share one record.
+    private final HashMap<Keys, Keys> sharedKeys = new HashMap<>();
     private final L1IntRegistry<Bucket> templates = new L1IntRegistry<>();
     private final Map<String, Bucket> names = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
     private final Map<String, Bucket> shops = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -90,7 +114,12 @@ final class CWorldNpcIndex {
                 else bucket.add(npc);
             }
         }
-        registrations.put(npc, new Keys(name, template, templateId));
+        final Keys candidate = new Keys(name, template, templateId);
+        final Keys existing = sharedKeys.putIfAbsent(candidate, candidate);
+        final Keys current = existing == null ? candidate : existing;
+        ++current.refs;
+        registrations.put(npc, current);
+        if (previous != null) release(previous);
     }
 
     void remove(L1NpcInstance npc) {
@@ -111,11 +140,16 @@ final class CWorldNpcIndex {
             remove(names, keys.name, npc);
             if (npc instanceof L1NpcShopInstance) remove(shops, keys.name, npc);
         }
+        release(keys);
+    }
+
+    private void release(Keys key) {
+        if (--key.refs == 0) sharedKeys.remove(key, key);
     }
 
     private void removeTemplate(int id, L1NpcInstance npc) {
         final Bucket bucket = templates.get(id);
-        if (bucket.remove(npc)) templates.remove(id, bucket);
+        if (bucket != null && bucket.remove(npc)) templates.remove(id, bucket);
     }
 
     private static boolean sameName(String left, String right) {
@@ -130,7 +164,7 @@ final class CWorldNpcIndex {
 
     private static <K> void remove(Map<K, Bucket> index, K key, L1NpcInstance npc) {
         final Bucket bucket = index.get(key);
-        if (bucket.remove(npc)) index.remove(key);
+        if (bucket != null && bucket.remove(npc)) index.remove(key);
     }
 
     L1NpcInstance find(int templateId) {
@@ -154,39 +188,84 @@ final class CWorldNpcIndex {
     }
 
     private static final class Bucket {
-        private static final Comparator<L1NpcInstance> BY_ID =
-                (a, b) -> Integer.compareUnsigned(a.getId(), b.getId());
-
+        // One NPC needs no backing array. Multiple NPCs use a sorted dense array.
+        // Mutations retain the old bucket monitor; find() still reads a volatile first.
         private volatile L1NpcInstance first;
-        private TreeSet<L1NpcInstance> sorted;
+        private L1NpcInstance[] sorted;
+        private int size = 1;
         private List<L1NpcInstance> cached;
 
         Bucket(L1NpcInstance npc) { first = npc; }
 
-        synchronized void add(L1NpcInstance npc) {
-            if (sorted == null) {
-                sorted = new TreeSet<>(BY_ID);
-                sorted.add(first);
+        private int search(int id) {
+            int low = 0, high = size - 1;
+            while (low <= high) {
+                int mid = (low + high) >>> 1;
+                int cmp = Integer.compareUnsigned(sorted[mid].getId(), id);
+                if (cmp < 0) low = mid + 1;
+                else if (cmp > 0) high = mid - 1;
+                else return mid;
             }
-            sorted.add(npc);
-            first = sorted.first();
+            return ~low;
+        }
+
+        synchronized void add(L1NpcInstance npc) {
+            final int id = npc.getId();
+            if (sorted == null) {
+                if (size == 0) {
+                    first = npc;
+                    size = 1;
+                } else {
+                    final int cmp = Integer.compareUnsigned(first.getId(), id);
+                    if (cmp == 0) return; // TreeSet comparator identity
+                    sorted = cmp < 0 ? new L1NpcInstance[]{first, npc}
+                            : new L1NpcInstance[]{npc, first};
+                    size = 2;
+                    first = sorted[0];
+                }
+            } else {
+                final int lastCmp = Integer.compareUnsigned(sorted[size - 1].getId(), id);
+                final int pos = lastCmp < 0 ? ~size : search(id);
+                if (pos >= 0) return;
+                final int insert = ~pos;
+                if (size == sorted.length)
+                    sorted = Arrays.copyOf(sorted, size + Math.max(1, size >>> 1));
+                if (insert < size)
+                    System.arraycopy(sorted, insert, sorted, insert + 1, size - insert);
+                sorted[insert] = npc;
+                ++size;
+                first = sorted[0];
+            }
             cached = null;
         }
 
         synchronized boolean remove(L1NpcInstance npc) {
-            cached = null;
+            final int id = npc.getId();
             if (sorted == null) {
+                if (size == 0) return true;
+                if (first.getId() != id) return false;
+                size = 0;
                 first = null;
+                cached = null;
                 return true;
             }
-            sorted.remove(npc);
-            first = sorted.first();
-            if (sorted.size() == 1) sorted = null;
+            final int pos = search(id);
+            if (pos < 0) return false;
+            final int last = --size;
+            if (pos < last)
+                System.arraycopy(sorted, pos + 1, sorted, pos, last - pos);
+            sorted[last] = null;
+            first = sorted[0];
+            if (size == 1) sorted = null;
+            else if (size <= (sorted.length >>> 2))
+                sorted = Arrays.copyOf(sorted, sorted.length >>> 1);
+            cached = null;
             return false;
         }
 
         synchronized List<L1NpcInstance> snapshot() {
-            if (cached == null) cached = sorted != null ? List.copyOf(sorted)
+            if (cached == null) cached = sorted != null
+                    ? List.copyOf(Arrays.asList(sorted).subList(0, size))
                     : first == null ? List.of() : List.of(first);
             return cached;
         }
