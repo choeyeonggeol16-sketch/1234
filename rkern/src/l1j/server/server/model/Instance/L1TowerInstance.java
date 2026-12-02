@@ -292,9 +292,8 @@ public class L1TowerInstance extends L1NpcInstance {
 
 		_destroyed = true;
 
-		if (getInventory() != null) {
-			getInventory().clearItems();
-		}
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
 
 		allTargetClear();
 

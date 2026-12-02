@@ -1,7 +1,7 @@
 name: HateInfoList reference and Java 21 verification
 on:
   push:
-    branches: ['rkern/nc-hateinfo-lock-min-20261202', 'rkern/town-stamp-npc-attack-lazy-20261202', 'rkern/dogfight-history-memory-20261202']
+    branches: ['rkern/nc-hateinfo-lock-min-20261202', 'rkern/town-stamp-npc-attack-lazy-20261202', 'rkern/dogfight-history-memory-20261202', 'rkern/npc-inventory-lazy-20261202']
 permissions:
   contents: read
 jobs:

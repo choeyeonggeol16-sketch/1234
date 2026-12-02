@@ -200,20 +200,22 @@ public class L1MonsterInstance extends L1NpcInstance {
     private synchronized boolean PrepareLiveDropInventory(boolean transformed) {
         if (_destroyed || isDead() || isDeathProcessing() || _dropRemovalRequest != 0) return false;
         if (m_DropState != DROP_UNPREPARED) return true;
-        final CInventory source = getInventory();
-        if (source == null) return false;
+        if (isInventoryRetired()) return false;
+        CInventory source = getInventoryIfPresent();
         final L1Npc template = getNpcTemplate();
         final DropDefinition definition = template.GetDropDefinition();
         final int id = template.get_npcId();
         if (definition.RequiresLiveInventory() || isPickupItem() || template.get_digestitem() > 0
                 || id == 45032 || id == 81069 || id == 45166 || id == 45167
                 || (transformed && isResurrect())) {
+            if (source == null) source = getInventory();
+            if (source == null) return false;
             m_DropState = DROP_PREPARED;
             DropItemToInventory(source, definition);
         } else {
             m_DropState = DROP_DEFERRED;
         }
-        source.shuffle();
+        if (source != null) source.shuffle();
         return true;
     }
 
@@ -253,7 +255,7 @@ public class L1MonsterInstance extends L1NpcInstance {
         if (item == null || isDestroyed() || isDead()) return;
         final int before = item.getCount();
         RefineItem();
-        final CInventory inventory = getInventory();
+        final CInventory inventory = getInventoryIfPresent();
         if (inventory == null) return;
         inventory.shuffle();
         if (inventory.GetByServerID(item.getId()) == item) {
@@ -603,7 +605,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 
     @Override
     public synchronized void setInventory(CInventory inventory) {
-        if (_pendingPartyDrop != null && inventory != getInventory()) {
+        if (_pendingPartyDrop != null && inventory != getInventoryIfPresent()) {
             throw new IllegalStateException("Party drop owns the NPC inventory");
         }
         super.setInventory(inventory);
@@ -851,12 +853,12 @@ public class L1MonsterInstance extends L1NpcInstance {
         if (party == null) return false;
         final L1PcInstance[] members = party.getMembers();
         synchronized (this) {
-            if (!isCurrentDeath(job.epoch) || _pendingPartyDrop != null || getInventory() == null
+            if (!isCurrentDeath(job.epoch) || _pendingPartyDrop != null || getInventoryIfPresent() == null
                     || owner.getParty() != party) return false;
             job.snapshot = snap;
             job.party = party;
             job.members = members;
-            job.source = getInventory();
+            job.source = getInventoryIfPresent();
             job.handedOff = true;
             _pendingPartyDrop = job;
         }
@@ -882,7 +884,7 @@ public class L1MonsterInstance extends L1NpcInstance {
 
         boolean complete = false;
         try {
-            if (getInventory() != job.source || _destroyed || !isDead()) {
+            if (getInventoryIfPresent() != job.source || _destroyed || !isDead()) {
                 throw new IllegalStateException("Admitted NPC drop source changed");
             }
             if (!job.routed) {
@@ -1250,8 +1252,9 @@ public class L1MonsterInstance extends L1NpcInstance {
 		if(_transformHandler != null)
 			_transformHandler.onTransFormNotify(this);
 		super.transform(template);
-        if (getInventory() == null) return;
-		getInventory().clearItems();
+        if (isInventoryRetired()) return;
+        final CInventory inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
         m_DropState = DROP_UNPREPARED;
         PrepareLiveDropInventory(true);
 	}

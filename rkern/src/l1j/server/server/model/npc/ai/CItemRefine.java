@@ -27,9 +27,11 @@ public final class CItemRefine {
             default -> null;
         };
         if (recipes == null) return;
+        final CInventory inventory = npc.getInventoryIfPresent();
+        if (inventory == null) return;
         for (int offset = 0; offset < recipes.length;) {
             final int end = offset + 4 + (recipes[offset + 3] << 1);
-            Refine(npc, npc.getInventory(), recipes, offset, end);
+            Refine(npc, inventory, recipes, offset, end);
             offset = end;
         }
     }

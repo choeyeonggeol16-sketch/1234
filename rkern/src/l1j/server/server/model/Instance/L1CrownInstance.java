@@ -70,9 +70,8 @@ public class L1CrownInstance extends L1NpcInstance {
 	@Override
 	public void deleteMe() {
 		_destroyed = true;
-		if (getInventory() != null) {
-			getInventory().clearItems();
-		}
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
 		allTargetClear();
 		_master = null;
 		CWorld.getInstance().removeVisibleObject(this);

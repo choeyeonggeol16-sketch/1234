@@ -15,7 +15,8 @@ final class CLight {
     static int calculate(L1Character character) {
         final int npcRadius = character instanceof L1NpcInstance npc ? npc.getLightSize() : 0;
         final int radius = character.hasSkillEffect(L1SkillId.LIGHT) ? LIGHT_SPELL_RADIUS : npcRadius;
-        final CInventory inventory = character.getInventory();
+        final CInventory inventory = character instanceof L1NpcInstance npc
+                ? npc.getInventoryIfPresent() : character.getInventory();
         return inventory == null ? radius : inventory.getLightRadius(radius);
     }
 

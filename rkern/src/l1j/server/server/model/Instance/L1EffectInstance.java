@@ -111,9 +111,8 @@ public class L1EffectInstance extends L1NpcInstance {
     @Override
     public void deleteMe() {
     	_destroyed = true;
-		if (getInventory() != null) {
-			getInventory().clearItems();
-		}
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
 		allTargetClear();
 		CWorld.getInstance().removeVisibleObject(this);
 		CWorld.getInstance().removeObject(this);

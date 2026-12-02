@@ -112,6 +112,56 @@ public final class NpcDropRegression {
         t.setType2(0);t.setType(type);t.setBless(1);t.set_stackable(stack);
         CObjectDB.LoadItem().getAllTemplates().put(id,t);
     }
+    static void verifyLazyInventory(L1Npc template)throws Exception {
+        final int count=34523;
+        L1NpcInstance[] idle=new L1NpcInstance[count];
+        for(int i=0;i<count;i++) {
+            L1NpcInstance npc=idle[i]=new L1NpcInstance(null);
+            check(npc.getInventoryIfPresent()==null&&!npc.isInventoryRetired(),"idle allocation");
+        }
+        CInventory blank=new CInventory();
+        L1ItemInstance probe=new L1ItemInstance(CObjectDB.GetItem(A),1);
+        for(int n:new int[]{-1,0,1,2,100,2000000000,Integer.MAX_VALUE})
+            check(CInventory.CheckAddableToEmptyNpcInventory(probe,n)==blank.CheckAddable(probe,n),"empty admission "+n);
+        check(CInventory.CheckAddableToEmptyNpcInventory(null,1)==blank.CheckAddable((L1ItemInstance)null,1),"null admission");
+        var lightClass=Class.forName("l1j.server.server.model.CLight");
+        Method light=method(lightClass,"calculate",L1Character.class);
+        for(int i=0;i<count;i+=17){
+            var npc=idle[i];npc.setLightSize(3);
+            check((int)light.invoke(null,npc)==3,"template light");
+            check(!l1j.server.server.model.npc.ai.CNpcItemUse.UseItem(npc,0,100),"empty heal");
+            check(!l1j.server.server.model.npc.ai.CNpcItemUse.UseItem(npc,1,100),"empty haste");
+            check(npc.getInventoryIfPresent()==null,"read allocated inventory");
+        }
+        try(var pool=Executors.newFixedThreadPool(8)){
+            for(int i=0;i<128;i++){
+                final L1NpcInstance npc=idle[i];
+                CountDownLatch go=new CountDownLatch(1);
+                var calls=new ArrayList<Future<CInventory>>();
+                for(int t=0;t<8;t++)calls.add(pool.submit(()->{go.await();return npc.getInventory();}));
+                go.countDown();
+                CInventory first=calls.getFirst().get(5,TimeUnit.SECONDS);
+                check(first!=null,"first inventory");
+                for(var call:calls)check(call.get(5,TimeUnit.SECONDS)==first,"one inventory publication");
+                check(npc.getInventoryIfPresent()==first&&npc.getInventory()==first,"stable inventory");
+                npc.setInventory(null);
+                check(npc.isInventoryRetired()&&npc.getInventory()==null&&npc.getInventoryIfPresent()==null,"detached cannot recreate");
+                npc.setInventory(first);
+                check(!npc.isInventoryRetired()&&npc.getInventory()==first,"explicit reattach");
+            }
+        }
+        L1NpcInstance destroyed=idle[count-1];
+        destroyed._destroyed=true;
+        check(destroyed.getInventory()==null,"destroyed cannot allocate");
+        Mob morph=new Mob(template);
+        check(prepare(morph,false)&&morph.getInventoryIfPresent()==null,"deferred before morph");
+        morph.morph(template);
+        check(morph.getInventoryIfPresent()==null&&!morph.is_storeDroped(),"deferred after morph");
+        int retained=0;
+        for(var npc:idle)if(npc.getInventoryIfPresent()!=null)retained++;
+        check(retained==128,"only 128 of 34523 NPCs hold inventory");
+        System.out.println("PASS lazy NPC inventory: 34523 constructors, 1024 concurrent first access calls, no light/potion allocation, detach/reattach and deferred morph");
+    }
     static int amount(CInventory inv,int id){return inv.GetItemAmount(id);}
     static boolean prepare(Mob m,boolean transform)throws Exception{return (Boolean)PREP.invoke(m,transform);}
     static Object job(Mob m,int epoch)throws Exception{
@@ -205,11 +255,14 @@ public final class NpcDropRegression {
 
         data=generation(3,0);CObjectDB.ReloadNPCDropData();
         CWorld world=CWorld.getInstance();int base=world.objectCount();
-        Mob ordinary=new Mob(original);CInventory inv=ordinary.getInventory();
-        check(prepare(ordinary,false)&&!ordinary.is_storeDroped()&&inv.getItems().isEmpty(),"ordinary drop deferred");
+        Mob ordinary=new Mob(original);
+        check(ordinary.getInventoryIfPresent()==null,"ordinary constructor is lazy");
+        check(prepare(ordinary,false)&&!ordinary.is_storeDroped()&&ordinary.getInventoryIfPresent()==null,"ordinary drop deferred without allocation");
         Object stale=job(ordinary,99);Object current=dying(ordinary,100);
-        check(!death(ordinary,stale)&&inv.getItems().isEmpty(),"stale death rejected");
-        check(death(ordinary,current)&&ordinary.is_storeDroped()&&amount(inv,A)==6&&amount(inv,B)==0&&amount(inv,ADENA)==9,"death reward exactly once");
+        check(!death(ordinary,stale)&&ordinary.getInventoryIfPresent()==null,"stale death rejected without allocation");
+        check(death(ordinary,current),"first death prepares rewards");
+        CInventory inv=ordinary.getInventoryIfPresent();
+        check(inv!=null&&ordinary.is_storeDroped()&&amount(inv,A)==6&&amount(inv,B)==0&&amount(inv,ADENA)==9,"death reward exactly once");
         for(int i=0;i<100;i++)check(death(ordinary,current)&&amount(inv,A)==6&&amount(inv,ADENA)==9,"duplicate death retry");
         // Submit competing first attempts for the same death job, not just retries.
         Mob racing=new Mob(original);prepare(racing,false);Object racingJob=dying(racing,106);
@@ -241,7 +294,8 @@ public final class NpcDropRegression {
         check(!morph.is_storeDroped()&&morph.getInventory().getItems().isEmpty(),"transform clears old loot");
         check(death(morph,dying(morph,104))&&amount(morph.getInventory(),A)==6&&amount(morph.getInventory(),ADENA)==9,"transformed reward uses new template");morph.getInventory().clearItems();
         Mob noinv=new Mob(original);noinv.setInventory(null);
-        check(!prepare(noinv,false)&&!death(noinv,dying(noinv,105)),"null inventory guarded");
+        check(!prepare(noinv,false)&&!death(noinv,dying(noinv,105))&&noinv.getInventory()==null,"detached inventory guarded");
+        verifyLazyInventory(original);
         check(world.objectCount()==base,"no retained objects after lifecycle tests");
         System.out.println("PASS actual NPC live/deferred death, stale/duplicate jobs, pickup, digest, taming, resurrection, transform and inventory cleanup");
 

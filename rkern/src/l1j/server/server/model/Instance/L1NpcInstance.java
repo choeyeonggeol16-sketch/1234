@@ -177,7 +177,9 @@ public class L1NpcInstance extends L1Character {
     public final HateInfoList _hateList = new HateInfoList();
     public final HateInfoList _dropHateList = new HateInfoList();
     
-	protected CInventory _inventory = new CInventory();
+    private volatile CInventory _inventory;
+    // A transferred or disposed inventory must never be recreated by a late reader.
+    private volatile boolean inventoryRetired;
 	
 	public volatile L1Character _target = null;
     public L1PcInstance _master = null;
@@ -1251,9 +1253,24 @@ public class L1NpcInstance extends L1Character {
     }
 
     @Override
-	public CInventory getInventory() {
-		return _inventory;
-	}
+    public CInventory getInventory() {
+        CInventory inventory = _inventory;
+        if (inventory != null || isInventoryRetired()) return inventory;
+        synchronized (this) {
+            inventory = _inventory;
+            if (inventory == null && !isInventoryRetired()) {
+                inventory = new CInventory();
+                if (isInventoryRetired()) return null;
+                _inventory = inventory;
+            }
+            return inventory;
+        }
+    }
+
+    /** Read-only lookup: an unused NPC must not acquire an empty inventory. */
+    public final CInventory getInventoryIfPresent() { return _inventory; }
+
+    public final boolean isInventoryRetired() { return inventoryRetired || _destroyed; }
 
 
     private static final java.util.logging.Logger DROP_LOG =
@@ -1333,7 +1350,8 @@ public class L1NpcInstance extends L1Character {
     public final void DropItemOnDying(CContributeData contribute, L1PcInstance lastAttacker,
             CParty admittedParty, L1PcInstance[] admittedMembers, L1Location origin) {
         if (Config.STANDBY_SERVER || lastAttacker == null || origin == null) return;
-        final CInventory source = getInventory();
+        final CInventory source = this instanceof L1MonsterInstance
+                ? getInventoryIfPresent() : getInventory();
         if (source == null) return;
         final CWorld world = CWorld.getInstance();
         final var log = java.util.logging.Logger.getLogger(L1NpcInstance.class.getName());
@@ -1406,8 +1424,9 @@ public class L1NpcInstance extends L1Character {
         world.PickNpcDrop(origin, source, item, primary);
     }
 
-    public void setInventory(CInventory inventory) {
-		_inventory = inventory;
+    public synchronized void setInventory(CInventory inventory) {
+        inventoryRetired = inventory == null;
+        _inventory = inventory;
     }
 
     public L1Npc getNpcTemplate() {
@@ -1470,7 +1489,10 @@ public class L1NpcInstance extends L1Character {
         CloseNpcEvents();
         OnEffectThread.cancelNpc(this);
         _mobGroupInfo = null;
-        _inventory = null;
+        synchronized (this) {
+            inventoryRetired = true;
+            _inventory = null;
+        }
 
         if (getNpcTemplate().get_npcId() != 8500138) {
             CSkillAction2.dispose(this);
@@ -1557,7 +1579,9 @@ public class L1NpcInstance extends L1Character {
 
     public void onGetItem(L1ItemInstance item) {
         RefineItem();
-        getInventory().shuffle();
+        final CInventory inventory = getInventoryIfPresent();
+        if (inventory == null) return;
+        inventory.shuffle();
         if (getNpcTemplate().get_digestitem() > 0) {
             setDigestItem(item);
         }
@@ -2430,12 +2454,12 @@ public class L1NpcInstance extends L1Character {
 
     private CItemDigest GetItemDigest() {
         if (_destroyed || isDead() || isDeathProcessing() || getCurrentHp() <= 0
-                || getInventory() == null) return null;
+                || getInventoryIfPresent() == null) return null;
         CItemDigest d = _itemDigest;
         if (d == null) {
             synchronized (this) {
                 if (_destroyed || isDead() || isDeathProcessing() || getCurrentHp() <= 0
-                        || getInventory() == null) return null;
+                        || getInventoryIfPresent() == null) return null;
                 d = _itemDigest;
                 if (d == null) _itemDigest = d = new CItemDigest(this);
             }

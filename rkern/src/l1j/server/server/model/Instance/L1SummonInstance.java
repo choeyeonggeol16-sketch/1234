@@ -252,6 +252,7 @@ public class L1SummonInstance extends L1NpcInstance {
     private synchronized void finishSummonDeath() {
         if (_destroyed || !isDead() || !isDeathProcessing()) return;
         boolean settled = false;
+        final CInventory source = getInventoryIfPresent();
         try {
             final L1Character master = _master;
             // A later retry may run after the owner's old session was removed.
@@ -259,14 +260,14 @@ public class L1SummonInstance extends L1NpcInstance {
             final CInventory masterInventory = master instanceof L1PcInstance pc
                     && CWorld.getInstance().getPlayer(pc.getName()) == pc
                     ? pc.getInventory() : null;
-            while (!_inventory.getItems().isEmpty()) {
-                final L1ItemInstance item = _inventory.getItems().get(0);
+            while (source != null && !source.getItems().isEmpty()) {
+                final L1ItemInstance item = source.getItems().get(0);
                 if (item == null) return;
                 final int count = item.getCount();
                 if (count <= 0) return;
                 if (masterInventory != null
                         && masterInventory.CheckAddable(item, count) == CInventory.OK
-                        && _inventory.tradeItem(item, count, masterInventory) != null) {
+                        && source.tradeItem(item, count, masterInventory) != null) {
                     if (master instanceof L1PcInstance pc) {
                         try {
                             SC_ServerMessage.send(pc, 143, getName(), item.getLogName());
@@ -276,13 +277,13 @@ public class L1SummonInstance extends L1NpcInstance {
                     }
                 } else {
                     final CInventory ground = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
-                    if (_inventory.tradeItem(item, count, ground) == null) return;
+                    if (source.tradeItem(item, count, ground) == null) return;
                 }
                 // This is a full-stack transfer. A reported success that did
                 // not retire the exact source must not spin on the same item.
-                if (_inventory.GetByServerID(item.getId()) == item) return;
+                if (source.GetByServerID(item.getId()) == item) return;
             }
-            settled = _inventory.getItems().isEmpty();
+            settled = source == null || source.getItems().isEmpty();
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Summon death settlement failed id=" + getId(), failure);
         } finally {
@@ -316,15 +317,16 @@ public class L1SummonInstance extends L1NpcInstance {
 		_isReturnToNature = true;
 		if (!_tamed) {
 			CInventory targetInventory = _master.getInventory();
-			List<L1ItemInstance> items = _inventory.getItems();
+			final CInventory source = getInventoryIfPresent();
+			List<L1ItemInstance> items = source == null ? List.of() : source.getItems();
 			for (L1ItemInstance item : items) {
 				if(item == null) continue;
 				if (_master.getInventory().CheckAddable( item, item.getCount()) == CInventory.OK) {
-					_inventory.tradeItem(item, item.getCount(), targetInventory);
+					source.tradeItem(item, item.getCount(), targetInventory);
 					SC_ServerMessage.send(((L1PcInstance) _master), 143, getName(), item.getLogName());
 				} else {
 					targetInventory = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
-					_inventory.tradeItem(item, item.getCount(), targetInventory);
+					source.tradeItem(item, item.getCount(), targetInventory);
 				}
 			}
 			deleteMe();
@@ -336,7 +338,8 @@ public class L1SummonInstance extends L1NpcInstance {
     @Override
     public synchronized void deleteMe() {
         if (_destroyed) return;
-        if (isDead() && _inventory != null && !_inventory.getItems().isEmpty()) {
+        final CInventory source = getInventoryIfPresent();
+        if (isDead() && source != null && !source.getItems().isEmpty()) {
             // External deletion must not discard an unsettled dead servant.
             return;
         }

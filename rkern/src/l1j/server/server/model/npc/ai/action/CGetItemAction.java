@@ -110,10 +110,15 @@ public final class CGetItemAction {
         return type == 6 || type == 7;
     }
 
+    private static int checkAddable(CInventory inventory, L1ItemInstance item) {
+        return inventory == null ? CInventory.CheckAddableToEmptyNpcInventory(item, item.getCount())
+                : inventory.CheckAddable(item, item.getCount());
+    }
+
     static void searchItemFromAir(final L1NpcInstance npc) {
         if (!canSearchFromAir(npc)) return;
-        final CInventory inventory = npc.getInventory();
-        if (inventory == null) return;
+        if (npc.isInventoryRetired()) return;
+        final CInventory inventory = npc.getInventoryIfPresent();
         L1ItemInstance found = null;
         int nearest = AIR_FOOD_RADIUS + 1;
         final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
@@ -127,7 +132,7 @@ public final class CGetItemAction {
                             || item.getMapId() != npc.getMapId() || item.getCount() <= 0) continue;
                     final int distance = chebyshev(npc.getX(), npc.getY(), item.getX(), item.getY());
                     if (distance >= nearest || distance > AIR_FOOD_RADIUS
-                            || inventory.CheckAddable(item, item.getCount()) != CInventory.OK
+                            || checkAddable(inventory, item) != CInventory.OK
                             || ground.GetByServerID(item.getId()) != item) continue;
                     found = item;
                     nearest = distance;
@@ -225,10 +230,8 @@ public final class CGetItemAction {
 
         CGetItemAction.itemSearchCooldown(creature, SEARCH_COOLDOWN_TICKS);
 
-        final CInventory inventory = creature.getInventory();
-        if (inventory == null) {
-            return;
-        }
+        if (creature.isInventoryRetired()) return;
+        final CInventory inventory = creature.getInventoryIfPresent();
 
         L1ItemInstance nearest = null;
         int nearestDistance = maxDistance + 1;
@@ -266,9 +269,7 @@ public final class CGetItemAction {
                         continue;
                     }
 
-                    if (inventory.CheckAddable(
-                            item,
-                            item.getCount()) != CInventory.OK) {
+                    if (checkAddable(inventory, item) != CInventory.OK) {
                         continue;
                     }
 

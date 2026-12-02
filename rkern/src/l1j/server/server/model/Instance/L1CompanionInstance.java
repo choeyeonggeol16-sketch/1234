@@ -1008,14 +1008,16 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     private void do_drain_items(){
+        final CInventory source = getInventoryIfPresent();
+        if (source == null) return;
         CUserInventory master_inventory = m_master.getInventory();
-        List<L1ItemInstance> items = _inventory.getItems();
+        List<L1ItemInstance> items = source.getItems();
         for(L1ItemInstance item : items){
             if(master_inventory.CheckAddable(item, item.getCount()) == CInventory.OK){
-                _inventory.tradeItem(item,  item.getCount(), master_inventory);
+                source.tradeItem(item,  item.getCount(), master_inventory);
                 SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
             }else{
-                _inventory.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
+                source.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
             }
         }
     }
@@ -1036,7 +1038,9 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     private void do_drop_items(){
-        List<L1ItemInstance> items = _inventory.getItems();
+        final CInventory source = getInventoryIfPresent();
+        if (source == null) return;
+        List<L1ItemInstance> items = source.getItems();
         if(items == null || items.size() <= 0)
             return;
 
@@ -1049,10 +1053,10 @@ public class L1CompanionInstance extends L1NpcInstance{
                     e.printStackTrace();
                 }
             }
-            _inventory.clearItems();
+            source.clearItems();
         }else{
             for(L1ItemInstance item : items){
-                _inventory.tradeItem(item, item.getCount(), target_inventory);
+                source.tradeItem(item, item.getCount(), target_inventory);
             }
         }
     }
@@ -1309,13 +1313,14 @@ public class L1CompanionInstance extends L1NpcInstance{
     public void onGetItem(L1ItemInstance item){
         if(item == null || item.getItem() == null || m_master == null)
             return;
-        
+        final CInventory source = getInventoryIfPresent();
+        if (source == null) return;
         CUserInventory master_inventory = m_master.getInventory();
         if(master_inventory.CheckAddable(item, item.getCount()) == CInventory.OK){
-            _inventory.tradeItem(item,  item.getCount(), master_inventory);
+            source.tradeItem(item,  item.getCount(), master_inventory);
             SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
         }else{
-            _inventory.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
+            source.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
         }
     }
     

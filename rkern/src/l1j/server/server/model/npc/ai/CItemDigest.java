@@ -42,11 +42,11 @@ public final class CItemDigest {
     public synchronized void Add(final L1ItemInstance item, final int acquiredCount,
             final int digestSeconds) {
         if (item == null || acquiredCount <= 0 || digestSeconds <= 0 || !live()) return;
-        final CInventory inventory = npc.getInventory();
+        final CInventory inventory = npc.getInventoryIfPresent();
         if (inventory == null) return;
         final int current;
         synchronized (inventory) {
-            if (!live() || npc.getInventory() != inventory
+            if (!live() || npc.getInventoryIfPresent() != inventory
                     || inventory.GetByServerID(item.getId()) != item) return;
             current = item.getCount();
         }
@@ -129,7 +129,7 @@ public final class CItemDigest {
     public synchronized void TimerExpired(final int timerGeneration) {
         if (timerGeneration != generation || armedDeadline == 0L) return;
         armedDeadline = 0L;
-        final CInventory inventory = npc.getInventory();
+        final CInventory inventory = npc.getInventoryIfPresent();
         if (!live() || inventory == null) {
             Clear();
             return;
@@ -144,7 +144,7 @@ public final class CItemDigest {
                 final L1ItemInstance item = items[i];
                 try {
                     synchronized (inventory) {
-                        if (live() && npc.getInventory() == inventory
+                        if (live() && npc.getInventoryIfPresent() == inventory
                                 && inventory.GetByServerID(item.getId()) == item) {
                             final int count = Math.min(counts[i],
                                     Math.max(0, item.getCount() - floors[i]));
@@ -167,7 +167,7 @@ public final class CItemDigest {
                 remove(i);
             }
         } finally {
-            if (live() && npc.getInventory() == inventory) armNext();
+            if (live() && npc.getInventoryIfPresent() == inventory) armNext();
             else Clear();
         }
     }

@@ -179,6 +179,15 @@ public class CInventory extends L1Object {
 	
 	
 	public int CheckAddable(L1ItemInstance item, int count) {
+        return checkNpcAddable(this, item, count);
+    }
+
+    /** Same admission as an empty NPC inventory, without constructing one to inspect ground loot. */
+    public static int CheckAddableToEmptyNpcInventory(L1ItemInstance item, int count) {
+        return checkNpcAddable(null, item, count);
+    }
+
+    private static int checkNpcAddable(CInventory inventory, L1ItemInstance item, int count) {
 		if (item == null) {
 			return -1;
 		}
@@ -189,12 +198,13 @@ public class CInventory extends L1Object {
 		if (item.getCount() <= 0 || count <= 0) {
 			return -1;
 		}
-		if (getSize() > Config.MAX_NPC_ITEM || (getSize() == Config.MAX_NPC_ITEM && (!item.isStackable() || findMergeItem(item) == null))) {
+        final int size = inventory == null ? 0 : inventory.getSize();
+		if (size > Config.MAX_NPC_ITEM || (size == Config.MAX_NPC_ITEM && (!item.isStackable() || inventory == null || inventory.findMergeItem(item) == null))) {
 			return SIZE_OVER;
 		}
 
 		final long addedWeight = (long) item.getItem().getWeight() * count / 1000L;
-		final long weight = GetCarryingWeight() + addedWeight + 1L;
+		final long weight = (inventory == null ? 0 : inventory.GetCarryingWeight()) + addedWeight + 1L;
 		if (weight < 0 || weight > Integer.MAX_VALUE || addedWeight < 0) {
 			return WEIGHT_OVER;
 		}
@@ -202,7 +212,7 @@ public class CInventory extends L1Object {
 			return WEIGHT_OVER;
 		}
 
-		L1ItemInstance itemExist = findMergeItem(item);
+		L1ItemInstance itemExist = inventory == null ? null : inventory.findMergeItem(item);
 		if (itemExist != null && !itemExist.IsAddableAmount(count)) {
 			return AMOUNT_OVER;
 		}
