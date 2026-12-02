@@ -90,7 +90,6 @@ public class L1V1Map extends L1Map {
 		_isUsableItem = usableItem;
 		_isUsableSkill = usableSkill;
 		_is_ruler = isRuler;
-		initDoorCache();
 	}
 
 	/**
@@ -138,7 +137,6 @@ public class L1V1Map extends L1Map {
 		_isUsableItem = usableItem;
 		_isUsableSkill = usableSkill;
 		_is_ruler = isRuler;
-		initDoorCache();
 	}
 
 	public L1V1Map(L1V1Map map) {
@@ -154,8 +152,6 @@ public class L1V1Map extends L1Map {
 		_worldTopLeftY = map._worldTopLeftY;
 		_worldBottomRightX = map._worldBottomRightX;
 		_worldBottomRightY = map._worldBottomRightY;
-		initDoorCache();
-
 	}
 
 	public L1V1Map clone(int id){//레이드
@@ -656,18 +652,12 @@ public class L1V1Map extends L1Map {
 		return this;
 	}
 
-	private void initDoorCache() {
-		// boolean[][] 대신 타일 수만큼 1 byte native memory를 평탄하게 확보한다.
-		// Arena.ofAuto()를 _map과 공유하므로 별도 Arena/해제 관리가 필요 없다.
-		_closedDoorCache = _mapArena.allocate((long) _mapWidth * _mapHeight, 1);
-	}
-
 	private boolean rawDoorLocal(MemorySegment door, int ix, int iy) {
 		return (byte) DOOR_TILE.getAcquire(door, tileOffset(ix, iy)) != 0;
 	}
 
-	private void rawDoorLocal(MemorySegment door, int ix, int iy, boolean closed) {
-		DOOR_TILE.setRelease(door, tileOffset(ix, iy), (byte) (closed ? 1 : 0));
+	private void rawDoorLocal(MemorySegment door, long tile, boolean closed) {
+		DOOR_TILE.setRelease(door, tile, (byte) (closed ? 1 : 0));
 	}
 
 	@Override
@@ -689,25 +679,32 @@ public class L1V1Map extends L1Map {
 
 	@Override
 	public synchronized void AdjustClosedDoor(int x, int y, int delta) {
-		final MemorySegment door = _closedDoorCache;
-		if (door == null || !isInMap(x, y)) return;
+		if (!isInMap(x, y)) return;
 
 		final int ix = x - _worldTopLeftX;
 		final int iy = y - _worldTopLeftY;
 		if ((ix | iy) < 0 || ix >= _mapWidth || iy >= _mapHeight) return;
 
+		final long tile = tileOffset(ix, iy);
 		if (closedDoorCounts == null) {
 			if (delta <= 0) return;
-			closedDoorCounts = new TLongIntHashMap();
+			final TLongIntHashMap counts = new TLongIntHashMap();
+			counts.put(tile, delta);
+			final MemorySegment door = _mapArena.allocate((long) _mapWidth * _mapHeight, 1);
+			rawDoorLocal(door, tile, true);
+			// Publish only after the count and the first blocked tile are ready.
+			closedDoorCounts = counts;
+			_closedDoorCache = door;
+			bumpDoorVersion();
+			return;
 		}
-		final long tile = tileOffset(ix, iy);
 		final int previous = closedDoorCounts.get(tile);
 		final int count = previous + delta;
 		if (count < 0) throw new IllegalStateException("Unbalanced door collision at " + x + "," + y);
 		if (count == 0) closedDoorCounts.remove(tile);
 		else closedDoorCounts.put(tile, count);
 		if ((previous == 0) != (count == 0)) {
-			rawDoorLocal(door, ix, iy, count != 0);
+			rawDoorLocal(_closedDoorCache, tile, count != 0);
 			bumpDoorVersion();
 		}
 	}
