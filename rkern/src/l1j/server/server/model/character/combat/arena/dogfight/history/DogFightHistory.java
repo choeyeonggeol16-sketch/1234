@@ -5,7 +5,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -52,10 +51,9 @@ public class DogFightHistory {
     private int m_current_game_number;
     private volatile DogFightHistoryInfo m_current_history_info;
     private DogFightGameManager m_current_manager;
-    private HashMap<Integer, DogFightOldTicketInfo> m_winners_item_id;
+    private final DogFightOldTicketInfo.Index m_winners_item_id = new DogFightOldTicketInfo.Index();
 
     private DogFightHistory(){
-        m_winners_item_id = new HashMap<Integer, DogFightOldTicketInfo>();
         try (var connection = DatabaseFactory.getInstance().getConnection();
                 var statement = connection.prepareStatement("select max(game_number) + 1 as next_number from dogfight_history");
                 var rs = statement.executeQuery()) {
@@ -71,8 +69,8 @@ public class DogFightHistory {
                 var statement = connection.prepareStatement("select winner_item_id, winner_dividend, ticket_price from dogfight_history");
                 var rs = statement.executeQuery()) {
             while(rs.next()){
-                DogFightOldTicketInfo otInfo = DogFightOldTicketInfo.newInstance(rs);
-                m_winners_item_id.put(otInfo.get_item_id(), otInfo);
+                m_winners_item_id.put(rs.getInt("winner_item_id"), rs.getDouble("winner_dividend"),
+                        rs.getInt("ticket_price"));
             }
         } catch (Exception failure) {
             DatabaseFactory.logOperationFailure(DogFightHistory.class, "load", failure);
@@ -152,10 +150,7 @@ public class DogFightHistory {
             if(is_current_round_ticket(item_id))
                 continue;
 
-            DogFightOldTicketInfo otInfo = get_old_ticket_info(item_id);
-            pairs.add(otInfo == null ?
-                    new KeyValuePair<Integer, Integer>(item.getId(), 0) :
-                    new KeyValuePair<Integer, Integer>(item.getId(), otInfo.get_price_by_ticket(1)));
+            pairs.add(new KeyValuePair<Integer, Integer>(item.getId(), m_winners_item_id.payout(item_id, 1)));
         }
         return pairs;
     }
@@ -218,8 +213,7 @@ public class DogFightHistory {
             _log.log(Level.SEVERE, "[DogFight] CacheD 기록 요청 실패 - 회차: " + gameNumber, e);
         } finally {
             //  DB 실패와 무관하게 당첨 티켓 판매 정보는 등록 — DB만 터져도 유저 티켓이 죽지 않게
-            DogFightOldTicketInfo otInfo = DogFightOldTicketInfo.newInstance(info);
-            m_winners_item_id.put(otInfo.get_item_id(), otInfo);
+            m_winners_item_id.put(info.get_winner_item_id(), info.get_winner_dividend(), info.get_ticket_price());
             m_current_history_info = null;
         }
     }

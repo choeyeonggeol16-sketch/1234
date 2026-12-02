@@ -55,18 +55,86 @@ public class DogFightOldTicketInfo {
      * long 연산으로 오버플로 방지.
      */
     public int get_price_by_ticket(int count){
+        return priceByTicket(m_price, m_dividend, count);
+    }
+
+    private static int priceByTicket(int price, double dividend, int count){
         if(count <= 0){
             return 0;
         }
-        double dividend = m_dividend;
         if(dividend <= 0D){
             return 0;
         }
-        long per_ticket = (long)Math.floor((double)m_price * dividend);
+        long per_ticket = (long)Math.floor((double)price * dividend);
         long total = per_ticket * (long)count;
         if(total > Integer.MAX_VALUE){
             total = Integer.MAX_VALUE;
         }
         return (int)total;
+    }
+
+    /** One primitive table for all historical winners, not one object per row.
+     * Preserve exact dividend bits and ticket price for the legacy sale snapshot.
+     * The monitor protects only table access; no DB, inventory or packet calls.
+     */
+    static final class Index {
+        private int[] ids = new int[16];
+        // Zero denotes an unused slot; price + 1 also represents MAX_VALUE by wrapping.
+        private int[] prices = new int[16];
+        private double[] dividends = new double[16];
+        private int size;
+
+        private static int find(int[] keys, int[] encodedPrices, int id) {
+            int h = id * 0x9e3779b9;
+            int mask = keys.length - 1;
+            int slot = (h ^ (h >>> 16)) & mask;
+            while (encodedPrices[slot] != 0 && keys[slot] != id) slot = (slot + 1) & mask;
+            return slot;
+        }
+
+        synchronized void put(int id, double dividend, int price) {
+            int slot = find(ids, prices, id);
+            if (prices[slot] == 0) {
+                if (size >= ids.length - (ids.length >>> 2)) {
+                    grow();
+                    slot = find(ids, prices, id);
+                }
+                ids[slot] = id;
+                size++;
+            }
+            dividends[slot] = dividend;
+            prices[slot] = Math.max(0, price) + 1;
+        }
+
+        private void grow() {
+            if (ids.length >= (1 << 30)) throw new OutOfMemoryError("DogFight ticket history capacity");
+            int capacity = ids.length << 1;
+            int[] newIds = new int[capacity], newPrices = new int[capacity];
+            double[] newDividends = new double[capacity];
+            for (int i = 0; i < ids.length; i++) {
+                if (prices[i] == 0) continue;
+                int slot = find(newIds, newPrices, ids[i]);
+                newIds[slot] = ids[i];
+                newPrices[slot] = prices[i];
+                newDividends[slot] = dividends[i];
+            }
+            ids = newIds;
+            prices = newPrices;
+            dividends = newDividends;
+        }
+
+        synchronized DogFightOldTicketInfo get(int id) {
+            int slot = find(ids, prices, id);
+            int encodedPrice = prices[slot];
+            if (encodedPrice == 0) return null;
+            // Cold sale path: a detached snapshot preserves the old lookup contract.
+            return newInstance().set_item_id(id).set_dividend(dividends[slot]).set_price(encodedPrice - 1);
+        }
+
+        synchronized int payout(int id, int count) {
+            int slot = find(ids, prices, id);
+            int encodedPrice = prices[slot];
+            return encodedPrice == 0 ? 0 : priceByTicket(encodedPrice - 1, dividends[slot], count);
+        }
     }
 }
