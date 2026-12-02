@@ -813,7 +813,7 @@ public class L1NpcInstance extends L1Character {
         return true;
     }
 
-    /** No settlement is published until this cleanup has finished. */
+    /** Finish normal monster cleanup on the settlement worker before rewards. */
     protected final void CompleteMonsterDeathTransition() {
         synchronized (this) {
             if (_destroyed || !isDead() || !_deathProcessing) return;

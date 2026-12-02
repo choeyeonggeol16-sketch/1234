@@ -129,6 +129,19 @@ public final class TileOccupancyNpc {
             }
         }
 
+        private void releaseDeadNpc(long key, long smartId) {
+            final long stamp = lock.writeLock();
+            try {
+                if (cells.get(key) == (int) smartId
+                        && CWorld.getInstance().findObjectBySmartId(smartId) instanceof L1NpcInstance npc
+                        && npc.isDead()) {
+                    cells.remove(key);
+                }
+            } finally {
+                lock.unlockWrite(stamp);
+            }
+        }
+
         private boolean reservedForOther(long key, int objectId) {
             final long reservation = reserves.get(key);
             return reservation != 0L
@@ -364,6 +377,13 @@ public final class TileOccupancyNpc {
         final MapContext ctx = peekContext(mapId);
         if (ctx == null || ctx.terrain != terrain) return;
         releaseNow(ctx, mapId, x, y, occupierId);
+    }
+
+    /** Deferred corpse release checks the exact registration under the cell write lock. */
+    public void releaseDeadNpcTile(L1Map terrain, int x, int y, long smartId) {
+        if (terrain == null || smartId == 0L) return;
+        final MapContext ctx = peekContext(terrain.getId());
+        if (ctx != null && ctx.terrain == terrain) ctx.releaseDeadNpc(ctx.getKey(x, y), smartId);
     }
 
     private void releaseNow(MapContext ctx, short mapId, int x, int y, int occupierId) {

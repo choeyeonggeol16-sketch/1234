@@ -9,22 +9,34 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.StampedLock;
 import java.util.function.BooleanSupplier;
+
+import org.agrona.collections.Long2LongHashMap;
 
 import l1j.server.Config;
 import l1j.server.TextMapReader;
 import l1j.server.server.Account;
+import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.Instance.L1ClanJoinInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1V1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -41,6 +53,10 @@ import l1j.server.server.model.network.packet.UserPacketCallbackMap;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.utill.CConnectionState;
+import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.npc.chat.NpcChatTable;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.templates.L1Npc;
 import sun.misc.Unsafe;
 
 /** Compile with the reference codec in SelectorTransportTest, as for BroadcastDeliveryRegression. */
@@ -65,11 +81,11 @@ public final class MapBroadcastLoopbackRegression {
     public static void main(String[] args) throws Exception {
         installMapDefinitions();
         Config.MAX_ONLINE_USERS = MAX_PEERS;
-        CIOConfig.NETWORK_CLIENT_PERMISSION = MAX_PEERS;
         CPacketFilter.getInstance().load();
         final var owners = CIOThreadCallback.getInstance();
         final var address = new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0);
         final var config = new CIOConfig(address);
+        CIOConfig.NETWORK_CLIENT_PERMISSION = MAX_PEERS;
         config.packetExecutorShardCount = 2;
         config.usePreLoginTimeout = false;
         final int shards = owners.bindNetworkIngress(config);
@@ -93,6 +109,10 @@ public final class MapBroadcastLoopbackRegression {
                     "unexpected socket or shared-source refusal");
         } finally {
             UserPacketCallbackMap.gPacketTableFromClient[ALIVE] = previousAlive;
+            CNPCServer.getInstance().shutdown();
+            check(CNPCServer.getInstance().awaitTermination(5, TimeUnit.SECONDS), "NPC owners did not stop");
+            CWorldWork.stopAccepting();
+            check(CWorldWork.awaitDrained(5, TimeUnit.SECONDS), "death workers did not drain");
             owners.shutdown();
             check(owners.awaitTermination(5, TimeUnit.SECONDS), "CIO owner shutdown did not drain");
             CSessionLifecycle.stopAccepting();
@@ -113,6 +133,7 @@ public final class MapBroadcastLoopbackRegression {
         check(firstRoom != null, "first clone");
 
         final Peer origin = join(server, firstRoom, 101, true);
+        deathBurstWithBusyTileMap(origin, firstRoom);
         final Peer near = join(server, firstRoom, 103, true);
         final Peer edge = join(server, firstRoom, 105, true);
         final Peer far = join(server, firstRoom, 106, true);
@@ -302,6 +323,90 @@ public final class MapBroadcastLoopbackRegression {
         if (entered) world.storeAndEnterWorld(pc);
         else world.storeObject(pc);
         return peer;
+    }
+
+    private void deathBurstWithBusyTileMap(Peer observer, L1Map map) throws Exception {
+        final int firstId = 1_800_001_000;
+        final var monsters = new L1MonsterInstance[32];
+        field(NpcSpeedData.class, "m_npc_speed_data").set(null, new HashMap<>());
+        final var chats = NpcChatTable.class.getDeclaredConstructor();
+        chats.setAccessible(true);
+        field(NpcChatTable.class, "instance").set(null, chats.newInstance());
+
+        final var template = new L1Npc();
+        template.set_npcId(901041);
+        template.set_name("Death burst fixture");
+        template.set_nameid("Death burst fixture");
+        template.set_hp(100);
+        final var attacker = new L1Character();
+        attacker.setId(firstId - 1);
+        attacker.getLocation().set(101, 101, map);
+        for (int i = 0; i < monsters.length; i++) {
+            final var monster = new L1MonsterInstance(template);
+            monsters[i] = monster;
+            monster.setId(firstId + i);
+            monster.set_storeDroped(true);
+            monster.getLocation().set(102 + i % 8, 98 + i / 8, map);
+            world.storeAndEnterWorld(monster);
+        }
+        observer.sendProbe(0x40);
+        observer.readThroughProbe(0x40, null);
+
+        final Object[] contexts = (Object[]) field(TileOccupancyNpc.class, "contexts")
+                .get(TileOccupancyNpc.getInstance());
+        final Object tiles = contexts[map.getId()];
+        final var mapLock = (StampedLock) field(tiles.getClass(), "lock").get(tiles);
+        final var bodies = (Long2LongHashMap) field(tiles.getClass(), "cells").get(tiles);
+        CNPCServer.getInstance().start();
+        final var received = new AtomicInteger();
+        final var allReceived = new CountDownLatch(1);
+        final int receivedDuringLock;
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            final var read = workers.submit(() -> {
+                final boolean[] seen = new boolean[monsters.length];
+                while (received.get() < monsters.length) {
+                    final byte[] packet = observer.cipher.fromServer(observer.read());
+                    if (packet.length < 6 || packet[0] != (byte) Opcodes.S_ACTION
+                            || packet[5] != ActionCodes.ACTION_Die) continue;
+                    final int id = ByteBuffer.wrap(packet).order(ByteOrder.LITTLE_ENDIAN).getInt(1) - firstId;
+                    if (id < 0 || id >= monsters.length) continue;
+                    check(!seen[id], "duplicate monster death animation");
+                    seen[id] = true;
+                    received.incrementAndGet();
+                }
+                allReceived.countDown();
+                return null;
+            });
+            final long stamp = mapLock.writeLock();
+            final Future<?> hits;
+            try {
+                hits = workers.submit(() -> {
+                    for (var monster : monsters) monster.receiveDamage(attacker, 100);
+                });
+                allReceived.await(300, TimeUnit.MILLISECONDS);
+                receivedDuringLock = received.get();
+            } finally {
+                mapLock.unlockWrite(stamp);
+            }
+            hits.get(5, TimeUnit.SECONDS);
+            read.get(5, TimeUnit.SECONDS);
+        }
+
+        await("monster death settlements did not drain", () -> Arrays.stream(monsters)
+                .noneMatch(L1MonsterInstance::isDeathProcessing));
+        final long stamp = mapLock.readLock();
+        try {
+            for (var monster : monsters) {
+                final long key = (long) monster.getX() << 32 | (monster.getY() & 0xffff_ffffL);
+                check(bodies.get(key) != monster.getId(), "death settlement left an occupied tile");
+            }
+        } finally {
+            mapLock.unlockRead(stamp);
+        }
+        for (var monster : monsters) monster.deleteMe();
+        System.out.printf("Death burst: %d/%d action packets arrived while the map tile lock was held%n",
+                receivedDuringLock, monsters.length);
+        check(receivedDuringLock == monsters.length, "death animations wait behind the map tile lock");
     }
 
     private Peer connect(CIOServer server) throws IOException {

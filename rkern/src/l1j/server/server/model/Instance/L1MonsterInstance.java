@@ -26,6 +26,7 @@ import l1j.server.server.model.npc.dialog.L1NpcTalkData;
 import l1j.server.server.model.L1Object;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.item.Exp.CalcExp;
@@ -229,8 +230,7 @@ public class L1MonsterInstance extends L1NpcInstance {
         DropItemToInventory(source, getNpcTemplate().GetDropDefinition());
     }
 
-    /** Generate both reward lanes once on the existing death worker,
-     * before handing the prepared inventory to the world serializer. */
+    /** Generate both reward lanes once on the existing death worker. */
     private synchronized boolean BeforeDropItemOnDying(DeathSettlement job) {
         if (!isCurrentDeath(job.epoch)) return false;
         final CInventory source = getInventory();
@@ -741,22 +741,18 @@ public class L1MonsterInstance extends L1NpcInstance {
 
         try {
             setStatus(ActionCodes.ACTION_Die);
-            CDesirePQ.releaseBlockedAttack(this);
-            releaseNpcTileNow();
+            if (!fastDeath) {
+                CDesirePQ.releaseBlockedAttack(this);
+                releaseNpcTileNow();
+            }
             final int dieGfx = getNpcId() >= 8500142 && getNpcId() <= 8500144
                     ? 11 : ActionCodes.ACTION_Die;
             SC_DoActionGFX.broadcast(this, dieGfx);
         } finally {
             try {
-                if (fastDeath) CompleteMonsterDeathTransition();
+                if (bookNpcId != 0) UpdateMonsterBookOnKill(lastAttacker, bookNpcId);
             } finally {
-                try {
-                    // The killing player's normal thread still updates the
-                    // book; only the timing relative to the animation changes.
-                    if (bookNpcId != 0) UpdateMonsterBookOnKill(lastAttacker, bookNpcId);
-                } finally {
-                    SubmitDeathSettlement(mandatoryDeath);
-                }
+                SubmitDeathSettlement(mandatoryDeath);
             }
         }
     }
@@ -770,6 +766,7 @@ public class L1MonsterInstance extends L1NpcInstance {
     private final class DeathSettlement extends CWorld.DropOrigin implements Runnable {
         final L1Character lastAttacker;
         final int epoch;
+        final long deadWorldIdentity;
         L1PcInstance rewardPc;
         CContributeData snapshot;
         CParty party;
@@ -786,12 +783,20 @@ public class L1MonsterInstance extends L1NpcInstance {
             super(L1MonsterInstance.this.getLocation());
             this.lastAttacker = lastAttacker;
             this.epoch = epoch;
+            deadWorldIdentity = CWorld.getInstance().smartIdOf(L1MonsterInstance.this);
         }
 
         @Override
         public void run() {
             try {
                 if (!isCurrentDeath(epoch)) return;
+                if (L1MonsterInstance.this.getClass() == L1MonsterInstance.class) {
+                    // The dead flag already makes the tile available to movement.
+                    // Clear the recorded body on this worker before rewards.
+                    TileOccupancyNpc.getInstance().releaseDeadNpcTile(getMap(), getX(), getY(), deadWorldIdentity);
+                    CompleteMonsterDeathTransition();
+                    if (!isCurrentDeath(epoch)) return;
+                }
                 handleExplosionDamage();
                 if (!isCurrentDeath(epoch)) return;
                 if (lastAttacker != null) rewardPc = distributeExp(lastAttacker);
