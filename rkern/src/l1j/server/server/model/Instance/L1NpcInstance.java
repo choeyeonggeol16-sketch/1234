@@ -81,12 +81,12 @@ public class L1NpcInstance extends L1Character {
     // creature, rather than allocating a PC-style controller for every NPC.
     private static final AtomicReferenceFieldUpdater<L1NpcInstance, AttackTargetDataType> NPC_TARGET_DATA =
             AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, AttackTargetDataType.class, "m_TargetData");
-    private transient volatile AttackTargetDataType m_TargetData = new AttackTargetDataType();
+    private transient volatile AttackTargetDataType m_TargetData;
 
     public final AttackTargetDataType GetAttackTargetData() {
         AttackTargetDataType data = m_TargetData;
         if (data == null) {
-            // A Java-deserialized creature does not restore combat scratch.
+            // Allocate combat scratch on first attack, including after deserialization.
             data = new AttackTargetDataType();
             if (!NPC_TARGET_DATA.compareAndSet(this, null, data)) data = m_TargetData;
         }

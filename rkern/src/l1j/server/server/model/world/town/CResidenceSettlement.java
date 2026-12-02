@@ -229,10 +229,11 @@ public final class CResidenceSettlement implements CTimeListener {
         index.ensureRow(con);
         try (var update = con.prepareStatement(
                 "UPDATE tb_index_stamp SET stamp=? WHERE idx=? AND (stamp IS NULL OR stamp<?)")) {
-            var boundary = date.atStartOfDay();
-            update.setObject(1, boundary);
+            // Legacy Connector/J serializes unsupported java.time values in setObject.
+            var boundary = java.sql.Timestamp.valueOf(date.atStartOfDay());
+            update.setTimestamp(1, boundary);
             update.setInt(2, index.to_int());
-            update.setObject(3, boundary);
+            update.setTimestamp(3, boundary);
             return update.executeUpdate() == 1;
         }
     }
