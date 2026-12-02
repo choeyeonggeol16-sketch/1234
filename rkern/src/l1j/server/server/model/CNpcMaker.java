@@ -16,6 +16,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.shared.GameRandom;
@@ -392,15 +393,9 @@ public class CNpcMaker {
      * false : world 등록 전에 실패. NpcMaker가 동일 slot을 재시도해야 함
      */
     private boolean doSpawnInternal(int spawnNumber, int objectId) {
-        L1NpcInstance mob = null;
         boolean storedInWorld = false;
 
         try {
-            final short mapId = _mapid;
-            int newlocx = getLocX();
-            int newlocy = getLocY();
-            int tryCount = 0;
-
             final L1Object obj = CWorld.getInstance().findObject(objectId);
             if (obj != null && obj.instanceOf(L1Type.L1TYPE_MONSTER)) {
                 final L1MonsterInstance old = (L1MonsterInstance) obj;
@@ -409,27 +404,29 @@ public class CNpcMaker {
                 }
             }
 
-            mob = CObjectDB.CreateNPC(_template);
-            if (mob == null) {
+            final boolean createsMonster = CObjectDB.CreatesMonster(_template);
+            L1NpcInstance mob = createsMonster ? null : CObjectDB.CreateNPC(_template);
+            if (!createsMonster && mob == null) {
                 return false;
             }
 
-            mob.setHeading((_heading >= 0 && _heading <= 7) ? _heading : 0);
-
-            final int npcId = mob.getNpcTemplate().get_npcId();
-            if (npcId == 45488 && getMapId() == 9) {
-                mob.setMap((short) (getMapId() + GameRandom.nextInt(2)));
-            } else if (npcId == 45601 && getMapId() == 11) {
-                mob.setMap((short) (getMapId() + GameRandom.nextInt(3)));
-            } else {
-                mob.setMap(getMapId());
+            final int npcId = _template.get_npcId();
+            short mapId = getMapId();
+            if (npcId == 45488 && mapId == 9) {
+                mapId += GameRandom.nextInt(2);
+            } else if (npcId == 45601 && mapId == 11) {
+                mapId += GameRandom.nextInt(3);
             }
+            final L1Map map = L1WorldMap.getInstance().getMap(mapId);
+            final short spawnMapId = (short) map.getId();
 
-            mob.setMovementDistance(getMovementDistance());
-            mob.setRest(isRest());
-
+            final boolean areaSpawn = isAreaSpawn();
+            final boolean randomSpawn = isRandomSpawn();
+            int newlocx = getLocX();
+            int newlocy = getLocY();
+            int tryCount = 0;
             while (tryCount <= 50) {
-                if (isAreaSpawn()) {
+                if (areaSpawn) {
                     if (!_initSpawn && _spawnHomePoint && _homeX != null
                             && spawnNumber < _homeX.length && _homeX[spawnNumber] != 0) {
                         final int hx = _homeX[spawnNumber];
@@ -449,40 +446,37 @@ public class CNpcMaker {
                         newlocx = getLocX();
                         newlocy = getLocY();
                     }
-                } else if (isRandomSpawn()) {
+                } else if (randomSpawn) {
                     final int rx = getRandomx();
                     final int ry = getRandomy();
                     newlocx = getLocX() + (rx > 0 ? GameRandom.nextInt(rx * 2 + 1) - rx : 0);
                     newlocy = getLocY() + (ry > 0 ? GameRandom.nextInt(ry * 2 + 1) - ry : 0);
-                } else {
-                    newlocx = getLocX();
-                    newlocy = getLocY();
                 }
 
-                mob.setX(newlocx);
-                mob.setHomeX(newlocx);
-                mob.setY(newlocy);
-                mob.setHomeY(newlocy);
-
-                final short spawnMapId = mob.getMapId();
                 if (TileOccupancyNpc.getInstance().getOccupier(spawnMapId, newlocx, newlocy) != 0
-                        || TileOccupancy.getInstance().getOccupier(spawnMapId, newlocx, newlocy) != 0) {
-                    tryCount++;
-                    continue;
-                }
-
-                if (!canSpawnHere(mob, newlocx, newlocy)) {
+                        || TileOccupancy.getInstance().getOccupier(spawnMapId, newlocx, newlocy) != 0
+                        || (createsMonster && (!map.isInMap(newlocx, newlocy) || !map.isPassable(newlocx, newlocy)))) {
                     tryCount++;
                     continue;
                 }
                 break;
             }
 
-            // A failed monster position search must not publish an invalid world object.
-            // Fixed non-monster NPCs retain their existing placement behavior.
-            if (tryCount > 50 && mob instanceof L1MonsterInstance) {
-                return false;
+            if (createsMonster) {
+                // Failed slots can retry without constructing a throwaway monster.
+                if (tryCount > 50) return false;
+                mob = CObjectDB.CreateNPC(_template);
+                if (mob == null) return false;
             }
+
+            mob.setHeading((_heading >= 0 && _heading <= 7) ? _heading : 0);
+            mob.setMap(map);
+            mob.setMovementDistance(getMovementDistance());
+            mob.setRest(isRest());
+            mob.setX(newlocx);
+            mob.setHomeX(newlocx);
+            mob.setY(newlocy);
+            mob.setHomeY(newlocy);
             mob.setId(objectId == 0 ? IdFactory.getInstance().nextId() : objectId);
 
             if (mob instanceof L1MonsterInstance) {
@@ -542,26 +536,6 @@ public class CNpcMaker {
              */
             return storedInWorld;
         }
-    }
-
-    /**
-     * 스폰 위치 유효성 검사.
-     * 몬스터는 맵 경계/통행 가능 여부 검사, NPC류는 제한 없이 통과.
-     */
-    private boolean canSpawnHere(L1NpcInstance mob, int x, int y) {
-        if (mob == null) {
-            return false;
-        }
-        final L1Map map = mob.getMap();
-        if (map == null) {
-            return false;
-        }
-        if (mob instanceof L1MonsterInstance) {
-            if (!map.isInMap(x, y) || !map.isPassable(x, y)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     public void setRest(boolean flag) {

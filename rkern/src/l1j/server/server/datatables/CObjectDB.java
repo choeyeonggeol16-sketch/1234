@@ -355,6 +355,10 @@ public final class CObjectDB {
         };
     }
 
+    public static boolean CreatesMonster(L1Npc template) {
+        return template != null && template.getCreationType() == NPC_L1MONSTER;
+    }
+
     public static L1NpcInstance CreateNPC(int classId) {
         return CreateNPC(GetNPC(classId));
     }
