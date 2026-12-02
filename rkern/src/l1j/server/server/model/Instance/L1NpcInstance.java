@@ -2286,10 +2286,11 @@ public class L1NpcInstance extends L1Character {
             }
         }
         final int hp;
-        // Only monsters have forced-home immunity. Other NPCs retain CAS.
-        if (this instanceof L1MonsterInstance) {
+        // A companion's lethal HP change shares its regeneration monitor.
+        final boolean monster = this instanceof L1MonsterInstance;
+        if (monster || this instanceof L1CompanionInstance) {
             synchronized (this) {
-                if (_destroyed || isDead() || (delta < 0 && dMoveTo.isReturningHome(this))) return -1;
+                if (_destroyed || isDead() || (monster && delta < 0 && dMoveTo.isReturningHome(this))) return -1;
                 hp = changeHpAtomic(delta);
             }
         } else {
@@ -2993,7 +2994,9 @@ public class L1NpcInstance extends L1Character {
         final int mpInterval = template.get_mprinterval();
         _nextHprAt = hpInterval > 0 && template.get_hpr() > 0 ? now + hpInterval : 0L;
         _nextMprAt = mpInterval > 0 && template.get_mpr() > 0 ? now + mpInterval : 0L;
-        _regenSmartId = (_nextHprAt != 0L || _nextMprAt != 0L) ? smartId : 0L;
+        final long extra = this instanceof L1CompanionInstance companion
+                ? companion.startCompanionRegeneration(now) : 0L;
+        _regenSmartId = (_nextHprAt != 0L || _nextMprAt != 0L || extra != 0L) ? smartId : 0L;
         if (_regenSmartId != 0L) CNPCServer.getInstance().register(this);
     }
 
@@ -3002,6 +3005,7 @@ public class L1NpcInstance extends L1Character {
         _regenSmartId = 0L;
         _nextHprAt = 0L;
         _nextMprAt = 0L;
+        if (this instanceof L1CompanionInstance companion) companion.stopCompanionRegeneration();
         // Recompute the existing wheel link, even when AI is asleep.
         CNPCServer.getInstance().register(this);
     }
@@ -3017,7 +3021,12 @@ public class L1NpcInstance extends L1Character {
         if (_regenSmartId == 0L || _destroyed || isDead()) return 0L;
         final long hp = _nextHprAt;
         final long mp = _nextMprAt;
-        return hp == 0L ? mp : mp == 0L ? hp : Math.min(hp, mp);
+        final long templateDeadline = hp == 0L ? mp : mp == 0L ? hp : Math.min(hp, mp);
+        if (this instanceof L1CompanionInstance companion) {
+            final long extra = companion.companionRegenerationDeadlineMs();
+            if (extra != 0L && (templateDeadline == 0L || extra < templateDeadline)) return extra;
+        }
+        return templateDeadline;
     }
 
     /** Only the NPC owner may advance recovery deadlines or mutate resources. */
@@ -3034,6 +3043,8 @@ public class L1NpcInstance extends L1Character {
             return;
         }
         final long smartId = _regenSmartId;
+        final L1CompanionInstance companion = this instanceof L1CompanionInstance companionNpc ? companionNpc : null;
+        final int companionGeneration = companion == null ? 0 : companion.companionRegenerationGeneration();
 
         if (_nextHprAt != 0L && nowMs >= _nextHprAt) {
             final int interval = template.get_hprinterval();
@@ -3047,6 +3058,7 @@ public class L1NpcInstance extends L1Character {
 
         // HP callbacks may change the NPC's incarnation or template.
         if (_regenSmartId != smartId || getNpcTemplate() != template || _destroyed || isDead()) return;
+        if (companion != null && !companion.hasCompanionRegeneration(smartId, template, companionGeneration)) return;
         if (_nextMprAt != 0L && nowMs >= _nextMprAt) {
             final int interval = template.get_mprinterval();
             final int amount = template.get_mpr();
@@ -3056,7 +3068,11 @@ public class L1NpcInstance extends L1Character {
                 changeNpcMp(amount);
             }
         }
-        if (_nextHprAt == 0L && _nextMprAt == 0L) StopRegeneration();
+        if (companion != null) {
+            companion.tickCompanionRegeneration(nowMs, smartId, template, companionGeneration);
+        } else if (_nextHprAt == 0L && _nextMprAt == 0L) {
+            StopRegeneration();
+        }
     }
     
     public final void aiEngineClearQueuedWake() {

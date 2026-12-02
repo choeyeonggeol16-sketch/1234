@@ -404,6 +404,8 @@ public class L1CompanionInstance extends L1NpcInstance{
     private CompanionClassInfo m_class_info;
     private volatile eCommand m_command_state;
     private L1PcInstance m_master;
+    private volatile long companionRegenerationAt;
+    private int companionRegenerationGeneration;
     private int m_master_id;
     private String m_master_name;
     private int m_tier;
@@ -422,7 +424,7 @@ public class L1CompanionInstance extends L1NpcInstance{
     private ArrayList<Skill> m_exercise_skills;
     private ArrayList<Skill> m_non_exercise_skills;
     private volatile CompanionSkillEffect m_skill_effect;
-    private CompanionStatEffect m_stat_effect;
+    private volatile CompanionStatEffect m_stat_effect;
     private boolean m_is_teleporting;
     private long m_pink_name_millis;
     private ConcurrentHashMap<Integer, EffectTriggerInstance> m_triggers;
@@ -480,7 +482,7 @@ public class L1CompanionInstance extends L1NpcInstance{
     public eCommand get_command_state(){
         return m_command_state;
     }
-    public void set_master(L1PcInstance master){
+    public synchronized void set_master(L1PcInstance master){
         m_master = master;
     }
     public L1PcInstance get_master(){
@@ -916,12 +918,57 @@ public class L1CompanionInstance extends L1NpcInstance{
         }
     }
 
-    public void do_update_regen_tick(){
-        int hpr = m_skill_effect.get_regen_hp();
-        hpr += m_stat_effect.get_hpr();
-        hpr = Math.max(hpr, 1);
-        applyNpcHpDelta(hpr);
-        setCurrentMp(getCurrentMp() + 1);
+    private static long companionRegenerationIntervalMs() {
+        // A nonpositive setting used to trigger on every second of the game clock.
+        return Math.max(1, CompanionSettings.REGENERATION_TICK_SECONDS) * 1_000L;
+    }
+
+    // The NPC monitor serializes registration, ticks, and retirement.
+    final long startCompanionRegeneration(long nowMs) {
+        ++companionRegenerationGeneration;
+        // Spread newly registered companions across their first configured interval.
+        companionRegenerationAt = nowMs + 1L + GameRandom.nextLong(companionRegenerationIntervalMs());
+        return companionRegenerationAt;
+    }
+
+    final void stopCompanionRegeneration() {
+        ++companionRegenerationGeneration;
+        companionRegenerationAt = 0L;
+    }
+
+    final long companionRegenerationDeadlineMs() {
+        return companionRegenerationAt;
+    }
+
+    final int companionRegenerationGeneration() {
+        return companionRegenerationGeneration;
+    }
+
+    final boolean hasCompanionRegeneration(long smartId, L1Npc template, int generation) {
+        return companionRegenerationGeneration == generation && getNpcTemplate() == template
+                && CWorld.getInstance().smartIdOf(this) == smartId;
+    }
+
+    private boolean canRecover(L1PcInstance master) {
+        return master != null && !master.isLogoutStarted()
+                && !isDestroyed() && !isDead() && !isDeathProcessing() && getCurrentHp() > 0;
+    }
+
+    final void tickCompanionRegeneration(long nowMs, long smartId, L1Npc template, int generation) {
+        if (companionRegenerationAt == 0L || nowMs < companionRegenerationAt
+                || !hasCompanionRegeneration(smartId, template, generation)) return;
+        companionRegenerationAt = nowMs + companionRegenerationIntervalMs();
+
+        final L1PcInstance master = m_master;
+        if (!canRecover(master)) return;
+        if (getCurrentHp() < getMaxHp()) {
+            final int hpr = Math.max(m_skill_effect.get_regen_hp() + m_stat_effect.get_hpr(), 1);
+            applyNpcHpDelta(hpr);
+            if (m_master != master || !canRecover(master) || !hasCompanionRegeneration(smartId, template, generation)) {
+                return;
+            }
+        }
+        if (getCurrentMp() < getMaxMp()) changeNpcMp(1L);
     }
     
     public void do_oblivion(boolean is_pass_needed){
@@ -1199,7 +1246,9 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     @Override
     public void setCurrentHp(int i){
-        super.setCurrentHp(i);
+        synchronized (this) {
+            super.setCurrentHp(i);
+        }
         if(m_master != null){
             SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_HP);
             SC_HPMeter.send(m_master, this);

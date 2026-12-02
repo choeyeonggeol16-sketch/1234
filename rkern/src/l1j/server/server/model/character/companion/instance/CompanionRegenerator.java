@@ -1,10 +1,6 @@
 package l1j.server.server.model.character.companion.instance;
 
 import java.util.Calendar;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.CWorldWork;
@@ -17,9 +13,8 @@ import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-public class CompanionRegenerator implements CTimeListener, Runnable {
+public class CompanionRegenerator implements CTimeListener {
 	private static volatile CompanionRegenerator _instance;
-    private static final Logger LOG = Logger.getLogger(CompanionRegenerator.class.getName());
 	public static CompanionRegenerator getInstance(){
         CompanionRegenerator instance = _instance;
         if (instance == null) {
@@ -31,42 +26,15 @@ public class CompanionRegenerator implements CTimeListener, Runnable {
         return instance;
     }
 
-	private final AtomicBoolean m_regenQueued = new AtomicBoolean();
-	private volatile boolean m_is_run;
-	private int m_accumulcate_seconds;
-	private CompanionRegenerator(){
-		m_is_run = false;
-		m_accumulcate_seconds = 0;
-	}
-	
-	public synchronized void do_run(){
-        if (m_is_run) return;
-        m_is_run = true;
-        try {
-            CGameTime.addRealListener(this, Calendar.SECOND);
-        } catch (RuntimeException e) {
-            m_is_run = false;
-            throw e;
-        }
+    private CompanionRegenerator() {
     }
-	
 
-
-
+    public void do_run() {
+        CGameTime.addRealListener(this, Calendar.SECOND);
+    }
 
 	@Override
 	public void onSecondChanged(CDateTime time) {
-		if (m_is_run && ++m_accumulcate_seconds >= CompanionSettings.REGENERATION_TICK_SECONDS) {
-            m_accumulcate_seconds = 0;
-            if (m_regenQueued.compareAndSet(false, true)) {
-                try {
-                    CWorldWork.execute(this);
-                } catch (RejectedExecutionException rejected) {
-                    m_regenQueued.set(false);
-                    LOG.log(Level.WARNING, "Companion regen admission rejected", rejected);
-                }
-            }
-        }
 		Calendar cal = time.getCalendar();
 		if(cal.get(Calendar.HOUR_OF_DAY) == CompanionSettings.TRANING_INITIALIZE_HOUR && 
 				cal.get(Calendar.MINUTE) == 0 &&
@@ -107,19 +75,4 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
 			}
 		});
 	}
-    @Override
-    public void run() {
-        try {
-            if (!m_is_run) return;
-            for (L1CompanionInstance companion : CWorld.getInstance().getAllCompanions()) {
-                if (companion == null || companion.isDead() || companion.get_master() == null) continue;
-                if (companion.getCurrentHp() >= companion.getMaxHp()) continue;
-                companion.do_update_regen_tick();
-            }
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Companion regen tick failed", e);
-        } finally {
-            m_regenQueued.set(false);
-        }
-    }
 }
