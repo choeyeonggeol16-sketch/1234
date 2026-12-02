@@ -329,7 +329,7 @@ public final class CMoveToTargetRelativeAction {
                 && !other.isDead() && !other.isDestroyed() && other.getCurrentHp() > 0
                 && other.isMovable() && other.isActionable() && !other.isRest()
                 && !other.isParalyzed() && !other.isSleeped() && other.getParalysisTime() <= 0
-                && !other.발묶임상태() && !other._castingSkill.get()
+                && !other.발묶임상태() && !other.isCastingSkill()
                 && other.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
                 && !other.hasSkillEffect(l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE)
                 && (!target.isInvisble() || other.getNpcTemplate().is_agrocoi())

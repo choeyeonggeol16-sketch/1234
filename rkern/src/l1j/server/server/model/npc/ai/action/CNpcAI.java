@@ -112,7 +112,7 @@ public final class CNpcAI {
                 return npc._nextAllowedTickMs;
             }
 
-            if (npc._castingSkill.get()) {
+            if (npc.isCastingSkill()) {
                 npc._nextAllowedTickMs = nowMs + 200L;
                 return npc._nextAllowedTickMs;
             }
@@ -176,7 +176,7 @@ public final class CNpcAI {
             return PRE_STOP;
         }
 
-        if (npc._castingSkill.get()) {
+        if (npc.isCastingSkill()) {
             npc.setSleepTime(200L);
             return PRE_WAIT;
         }

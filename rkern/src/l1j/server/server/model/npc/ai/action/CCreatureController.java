@@ -241,7 +241,7 @@ public final class CCreatureController {
             }
         } else {
             // First action tick still respects async cast/freeze/paralysis gates.
-            if (creature._castingSkill.get()) {
+            if (creature.isCastingSkill()) {
                 creature.setSleepTime(200L);
                 armNext(creature, generation, nowMs);
                 return;

@@ -1,9 +1,10 @@
 package l1j.server.server.model.Instance;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
@@ -71,7 +72,6 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.model.npc.chat.L1NpcChat;
-import l1j.server.server.utils.CommonUtil;
 
 public class L1NpcInstance extends L1Character { 
 	
@@ -501,13 +501,26 @@ public class L1NpcInstance extends L1Character {
         return (byte) Math.min(v, 127);
     }
 
-    public final AtomicBoolean _castingSkill = new AtomicBoolean(false);
+    private static final VarHandle CASTING_SKILL;
+    static {
+        try {
+            CASTING_SKILL = MethodHandles.lookup().findVarHandle(L1NpcInstance.class, "castingSkill", boolean.class);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+    private volatile boolean castingSkill;
+
+    public final boolean isCastingSkill() {
+        return castingSkill;
+    }
 
     public boolean tryBeginCast() {
-        return _castingSkill.compareAndSet(false, true);
+        return CASTING_SKILL.compareAndSet(this, false, true);
     }
+
     public void endCast() {
-        _castingSkill.set(false);
+        castingSkill = false;
         CNPCServer.getInstance().wake(this);
     }
 
@@ -2668,114 +2681,13 @@ public class L1NpcInstance extends L1Character {
         return num;
     }
 
-    private long boss_time;
-
-    public long get_boss_time() {
-        return boss_time;
-    }
-
-    private int boss_yn;
-    private String yn_msg;
-
-    private int boss_onoff;
-    private int boss_effect;
-
-    public int get_boss_onoff() {
-        return boss_onoff;
-    }
-
-    public void set_boss_onoff(int i) {
-        boss_onoff = i;
-    }
-
-    public String get_yn_msg() {
-        return yn_msg;
-    }
-
-    public void set_yn_msg(String s) {
-        yn_msg = s;
-    }
-
-
-
     public int getHomeRnd() {
         return _homeRnd;
-    }
-
-    public int get_boss_yn() {
-        return boss_yn;
-    }
-
-    public int get_boss_effect() {
-        return boss_effect;
-    }
-
-    public void set_boss_effect(int i)
-    {
-        boss_effect = i;
-    }
-    public void set_boss_yn(int i)
-    {
-        this.boss_yn = i;
     }
 
     public void setHomeRnd(int i)
     {
         this._homeRnd = i;
-    }
-
-    public void set_boss_time(long l) {
-        this.boss_time = l;
-    }
-    private String boss_name;
-    public String get_boss_name()
-    {
-        return boss_name;
-    }
-
-    public void set_boss_name(String s)
-    {
-        boss_name = s;
-    }
-
-    private int boss_type;
-
-    public int get_boss_type() {
-        return boss_type;
-    }
-
-    public void set_boss_type(int i) {
-        this.boss_type = i;
-    }
-
-    private int boss_hour;
-
-    public int get_boss_hour() {
-        return boss_hour;
-    }
-
-    public void set_boss_hour(int i) {
-        this.boss_hour = CommonUtil.get_current(i, 0, 24);
-    }
-
-    private int boss_minute;
-
-    public int get_boss_minute() {
-        return boss_minute;
-    }
-
-    public void set_boss_minute(int i) {
-        this.boss_minute = CommonUtil.get_current(i, 0, 60);
-    }
-
-    private String boss_msg;
-
-    public String get_boss_msg() {
-        return boss_msg;
-    }
-
-    public void set_boss_msg(String s) {
-        this.boss_msg = s;
     }
 
     public void deleteRe() {
