@@ -88,6 +88,7 @@
 | S35 | 저장·동시성·NPC/PC 분리 | A/C | 변경 시 초기화/장비/버프/엘릭서/클래스 체인지/로그아웃/레벨다운 일관성 보장. |
 | S36 | 힐량 | EXCLUDED | 사용자 지정 기존 힐 공식 유지. MB/SP/INT/공통 getter 변경 간접 영향까지 0차이 확인. |
 | S37 | 정상의 가호 | A | 아이템은 TOP_RANKER(40005) 타이머만 등록, 실제 modifier는 정상의가호(80004) 일반 DR +8, 복원도 ID 불일치. PvP 고정 DR +8의 실제 적용과 남은 시간 재접속 복원을 수정. |
+| S38 | 보스 몬스터 리콜 | A/B | ReCall의 고정 +X/+Y 좌표 선택, 최초 텔 착지의 지형 검증 누락. 보스 전방의 안전한 타일로 이동, 점유·예약 충돌·실패 시 캐릭터 끼임 방지. |
 
 ## 3. 실제 소스 및 재현 벡터 — 공격/치명타 (S01~S09)
 
@@ -180,6 +181,55 @@
 
 테스트는 modifier 단위뿐 아니라 실제 ItemActionDispatcher -> durable commit -> owner pump -> 실제 PvP 피해 계산 -> character_buff 저장 -> CS_EnterWorld 복원 -> timer expiry 경로로 수행할 것. DB/클라/인게임 테스트 미실시 상태에서 수정 완료 표기 금지. 사용자 요구는 보고서에만 추가하며 생산 소스는 이번 커밋에서 수정하지 않는다.
 
+## 7B. S38 — 보스 몬스터 리콜: 소환 텔레포트 후 캐릭터 끼임
+
+**사용자 실전 제보(2026-12-04)**: 보스가 캐릭터를 자기 앞으로 텔레포트시키는 리콜을 사용하면 캐릭터가 끼어 정상 이동하지 못한다. 리콜의 성공 조건/확률/시전 모션/기존 이펙트 및 게임 규칙은 보존하고 착지 좌표와 완료 경로를 수정한다. 정확한 보스 NPC ID·DB 스킬 ID·맵/좌표·재현 영상은 제공되지 않았으므로 아래 정적 결함과 사용자 실전 증상의 인과관계를 실제 테스트로 확정할 것.
+
+### 확인한 최신 소스
+
+- [model/world/instance/raid/boss/skill/ReCall.java L15-L24](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/world/instance/raid/boss/skill/ReCall.java#L15-L24):
+
+~~~java
+pc.TeleportToLocation(
+    own.getX() + GameRandom.nextInt(2) + 1,
+    own.getY() + GameRandom.nextInt(2) + 1,
+    pc.getMapId(), pc.getHeading(), 169, true, false);
+~~~
+
+보스 heading을 읽지 않고 (x+1,y+1), (x+1,y+2), (x+2,y+1), (x+2,y+2) 네 칸 중 하나만 선택한다. 어느 방향을 보고 있어도 같은 사분면이며 목적지 벽·닫힌 문·통행 가능한 출구·보스/PC/NPC 점유 및 예약을 사전에 확인하지 않는다. 이 호출이 보스 정면으로 끌어오는 기능이라면 명백한 방향 불일치다. [model/world/instance/raid/boss/skill/TargetedRaidBossSkill.java L22-L45](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/world/instance/raid/boss/skill/TargetedRaidBossSkill.java#L22-L45)은 다수 캐릭터를 순회하므로 여러 리콜이 같은 칸을 요청할 수 있다. [model/world/instance/raid/boss/skill/RaidBossSkill.java L241-L256](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/world/instance/raid/boss/skill/RaidBossSkill.java#L241-L256)에는 사망·거리·마법 성공 판정이 이미 존재하므로 제거하지 말 것.
+
+- [model/character/teleport/CCharacterTeleport.java L54-L69](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/teleport/CCharacterTeleport.java#L54-L69) 및 [model/Instance/L1PcInstance.java L6139-L6155](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L6139-L6155): 최초 destination 검사는 주로 map.isInMap이다. 맵 범위 안이라는 사실은 벽·이동 불가 타일이 아님을 보장하지 않는다.
+- [model/character/teleport/CCharacterTeleport.java L119-L155](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/teleport/CCharacterTeleport.java#L119-L155): 최초 좌표는 곧바로 CWorld.tryTeleportVisibleObject 호출. MOVED이면 성공 종료. OCCUPIED일 때만 최대 8칸 ring fallback 및 map.isPassable 검사. 원 좌표가 지형상 불가능하지만 점유되지 않았다면 이 검사 자체를 우회할 수 있다. fallback도 단순 map.isPassable만 확인하므로 닫힌 문·보스 방향·연결된 안전한 출구까지 확인하는지 검증 필요.
+- [model/CWorld.java L601-L644](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/CWorld.java#L601-L644) 및 [model/CWorld.java L713-L719](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/CWorld.java#L713-L719): canRelocate는 객체 식별/좌표 범위/맵 세대 등을 확인. tryTeleportVisibleObject는 claim 후 월드 좌표를 옮기고 원래 점유를 반환하나 지형 통행 검사 호출은 없음. 일반 상태에서는 PC/NPC 교차 점유 검증이 있으므로 "기존 점유 시스템이 없다"는 주장은 틀림.
+- [model/ai/core/WorldCollisionHash.java L733-L739](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/ai/core/WorldCollisionHash.java#L733-L739) -> [model/character/TileOccupancy/TileOccupancy.java L331-L346](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/TileOccupancy/TileOccupancy.java#L331-L346) 및 [model/character/TileOccupancy/TileOccupancy.java L45-L51](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/TileOccupancy/TileOccupancy.java#L45-L51): PC/NPC 점유·예약을 확인한 뒤 기존 coordinate gate에서 claim. 이 경로는 지형 검사와 별개다. PSS same-map teleport에서는 [model/CWorld.java L611-L614](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/CWorld.java#L611-L614)의 기존 점유 예외가 있으므로 해당 상태에서 보스 리콜의 겹침/끼임도 별도 재현한다. 전체 PSS 정책 변경 금지.
+- [model/map/L1V1Map.java L279-L282](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/map/L1V1Map.java#L279-L282), [model/map/L1V1Map.java L659-L674](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/map/L1V1Map.java#L659-L674), [model/map/L1V1Map.java L934-L963](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/map/L1V1Map.java#L934-L963): 타일의 통행 여부, 벽 플래그, 닫힌 문, 8방향 이동 Geo 검사 API가 이미 존재한다. isPassable(x,y)는 네 방향의 진입 가능성을 OR로 계산하므로 실제 탈출 경로의 안전성까지 보장하는지 구분해야 한다.
+- [model/character/teleport/CCharacterTeleport.java L474-L499](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/teleport/CCharacterTeleport.java#L474-L499): 기존 summonPosition/teleportToTargetFront에 heading을 반영하는 기능 존재. 해당 helper를 우선 검토하되 단순 재사용만으로 점유 경쟁과 지형/출구 검사가 해결된다고 단정하지 않는다.
+- [model/Instance/L1PcInstance.java L6191-L6267](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L6191-L6267): 기존 280ms(일반 요청) 지연, ACK 재예약, session/epoch 및 finally 해제 존재. 시전 시점에 선택한 타일이 완료 시점에 달라질 수 있으므로 **최종 claim 시 재검증**해야 한다. 성공·실패 경로에서 teleport flag와 client unlock, 월드 좌표·AOI·점유의 일관성을 함께 확인.
+- [model/world/instance/raid/boss/skill/PosChange.java L55-L72](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/world/instance/raid/boss/skill/PosChange.java#L55-L72): 보스 주변 랜덤 좌표를 그대로 전달하는 유사한 잠재 결함. 범위/동작이 다른 스킬이므로 독립적으로 재현하고 실제 같은 원인일 경우에만 수정. RaidBossSkillLoader는 tb_mjraid_skills의 className으로 로딩한다. 실제 사용된 보스와 이 ReCall 연결 여부, 일반 보스 mobskill 및 RINDVIOR_PREDICATE_CANCELLATION(7002) 등의 리콜 분기까지 실제 DB/script와 전수 호출부 grep으로 확인. 이번 정적 조회에서 운영 DB의 해당 행은 확보하지 못했다.
+
+### 수정 지시
+
+1. 보스 리콜의 실제 요청을 추적해 정확한 보스 ID/스킬 ID/기존 성공률·범위를 기록. 기존 8방향 보스 heading을 기준으로 앞쪽의 인접한 안전 타일을 우선 탐색한다. 정면이 막혔으면 기존 게임 규칙에 맞는 인접 후보를 탐색하되 벽 건너편, 보스 몸체, 닫힌 문, 이동 불가능한 구역은 제외. 보스 뒤쪽이나 먼 곳으로 임의 보내지 않는다. 후보 범위와 대체 순서는 실제 스킬 사양·재현에 맞게 결정한다.
+2. 맵 인스턴스 identity, isInMap, 벽/문/통행 플래그, 실제 8방향 이동 가능성, PC/NPC/펫/서먼/컴패니언 점유·예약을 검증. 물리적으로 막힌 곳을 점유만 비었다는 이유로 허용하지 않는다. 지형상 이동 가능한 후보와 일시적으로 다른 유닛이 점유한 후보를 구분한다. 리콜 후 정상적인 출구가 있는지를 확인하되 정상적인 보스/플레이어의 동적 길막을 없애기 위해 충돌을 무시하지 말 것.
+3. 기존 CIO teleport completion/epoch/zone 및 WorldCollisionHash/TileOccupancy의 안전한 claim을 이용한다. 시전 때 안전해도 완료 때 벽/문·점유·예약·맵 상태가 바뀌면 유효한 대체 후보 재선택 또는 이동 실패. 별도 임시 배열·컬렉션/worker/queue를 캐릭터마다 생성하지 않는다. 기존 점유 owner가 다른 플레이어의 점유를 강제 삭제하거나 setPassable(true)로 벽을 열지 않는다.
+4. 첫 목적지와 fallback 모두 리콜에 필요한 동등한 지형 검증을 수행. 공용 teleport에는 의도적으로 통행 불가능한 좌표를 사용하는 GM/특수 포탈/부활 등의 계약이 있을 수 있으므로 무조건 전역 규칙을 바꾸지 말고 먼저 리콜 전용 경로 또는 기존 helper의 안전한 재사용을 우선한다. 일반 귀환/이동/유료 텔/관전/부활/PSS/인스턴스/동반자 텔이 회귀하지 않아야 한다. 공통 경로 수정이 필요하면 호출부와 호환성을 별도 검증.
+5. 유효 후보가 전부 없으면 원위치 유지 및 teleport 요청 안전 종료. 최초 이동 전 원래 점유를 반환하지 말 것. 이미 보낸 클라이언트 텔 잠금 패킷은 기존 finishTeleport/CancelTeleport 경로로 반드시 해제. stale ACK, 재호출, 보스 이동/사망/삭제, PC 사망/로그아웃/맵 변경, 인스턴스 폐쇄 시 이전 콜백이 새 세션/좌표를 바꾸지 못하게 한다.
+6. 성공 시 실제 좌표, 월드 맵·AOI·타일 점유·클라 위치 일치와 일반 이동 입력 직후 이동 가능한지를 확인. 벽 안 착지와 정상 착지 후 teleport flag/클라 잠금이 남는 문제를 구분하여 재현. 기존 스킬의 이펙트, 성공률, 시전 모션, 대상 선택, 재사용 주기 유지.
+
+### 필수 회귀/인게임 테스트
+
+| 테스트 | 합격 조건 |
+|---|---|
+| 보스 8방향 각각 + 열린 지형 | 리콜 후 보스 전방의 정상 타일에서 즉시 이동/공격 가능 |
+| 보스 벽·모서리·닫힌 문·맵 경계·좁은 통로 | 불가능 타일 착지 0건; 유효 후보로 대체 또는 원위치 |
+| 10~20명 동시 리콜·NPC/펫/서먼/컴패니언 및 공격 위치 예약 | 일반 점유 정책 내 같은 타일 중복 claim 및 점유 유실 0건 |
+| 시전 후 완료 전 후보 점유/문 닫힘/보스 이동 | 마지막 검사에서 안전하게 대체/취소, stale 좌표/예약 누수 없음 |
+| 모든 후보 차단, ACK 지연/중복, 리콜 연타 | 실패 후 이동/공격 정상, teleport flag·클라 lock·점유 고착 0건 |
+| PSS 활성/비활성·인스턴스 동일 ID 재사용·리스·사망·보스 삭제 | 기존 세션/맵/점유 정책 보존, stale 콜백 이동 없음 |
+| 일반 텔·귀환·유료 텔·부활·관전·동반자 | 기존 기능 정상, scope 외 변경 없음 |
+
+실제 운영 보스의 스킬을 사용해 문제 좌표와 점유/Geo flags를 기록하고, 수정 전 재현 및 수정 후 실제 캐릭터가 이동 가능한지 검증한다. 단순히 텔 패킷 전송 성공이나 단위 테스트 통과만으로 해결을 선언하지 않는다. Java 21 통합 컴파일 및 변경 파일만 검수. 이 추가 항목은 보고서 게시이며 생산 소스/DB 변경과 실제 인게임 테스트는 수행하지 않았다.
+
 ## 8. UI와 실제 처리 일치 및 구현 구조
 
 [packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java L61-L100](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java#L61-L100), [packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java L127-L166](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java#L127-L166), [packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java L617-L710](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java#L617-L710) 및 [utils/StatContext.java L32-L39](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/StatContext.java#L32-L39). 일반 조회, 배분 미리보기, 스탯 상세 표시 등 중복 계산 경로마다 순수·총스탯 인자를 분리해야 한다. WIS의 일부 모드는 엠회복틱(wis), 다른 모드는 naturalMpRegen(0,wis,pc.GetStatWis())를 사용한다. reset preview에서 live pure 대신 stage pure를 써야 하는지를 확인. base HP/MP projection도 같은 원칙. 상태 UI에서 장비 고유 추가 명중/피해와 레벨 보너스가 의도적으로 제외되는 필드(2015 KR R3, 2016 JP R5)를 실제 총 전투 수치로 덮어쓰지 않는다. **표시 성분별 일치**를 증명한다. SC_OwnCharAttrDef/SC_SPMR/SC_Weight/SC_OwnCharStatus/SC_ReturnedStat/파티 갱신 등 모든 패킷 소비자 점검.
@@ -200,4 +250,4 @@
 
 ## 10. 최종 결론
 
-순수/총 스탯 혼용, 마법 INT 기여의 실제 경로 누락, 최대 HP/MP 경계 오류, 파란 물약, ER 레벨 성분, MP 소모/UI, 장비 vital 및 생성 경로가 핵심이다. 엘릭서는 제외하며 정상의 가호 PvP DR +8과 재접속 복원을 별도로 수정한다. AC의 직업 분모 및 MR·성장 이력·무게 반감 같은 맞는 동작은 지키면서 오류를 종결한다. 2015 한국/2016 일본 초기 및 실제 검증의 충돌을 반영한 보고서이며 2018 한국 본서버 전체 수치의 확정표가 아님을 명확히 한다. **구현 담당자는 독립 검증하여 확정된 오류를 모두 수정할 것. 생산 코드 변경 및 실제 테스트는 이번 보고서 업로드 범위에 포함되지 않는다.**
+순수/총 스탯 혼용, 마법 INT 기여의 실제 경로 누락, 최대 HP/MP 경계 오류, 파란 물약, ER 레벨 성분, MP 소모/UI, 장비 vital 및 생성 경로가 핵심이다. 엘릭서는 제외하며 정상의 가호 PvP DR +8과 재접속 복원 및 보스 리콜의 안전한 착지·끼임 방지를 별도로 수정한다. AC의 직업 분모 및 MR·성장 이력·무게 반감 같은 맞는 동작은 지키면서 오류를 종결한다. 2015 한국/2016 일본 초기 및 실제 검증의 충돌을 반영한 보고서이며 2018 한국 본서버 전체 수치의 확정표가 아님을 명확히 한다. **구현 담당자는 독립 검증하여 확정된 오류를 모두 수정할 것. 생산 코드 변경 및 실제 테스트는 이번 보고서 업로드 범위에 포함되지 않는다.**
