@@ -34,6 +34,7 @@
 | 리뉴얼 마법 피해 공식 | src334 및 기존 키링크/SpellDamageFormula 대조. **속성저항은 A에서 차감, 최종 피해 attrMul 곱셈 폐기**, PC 실제 내성/NPC 임시100, MD는 경감 후 가산. -2MH와 일본 -12 모델의 실측 차이 검증. 최신 5.11이 5.9~5.10의 속성 후보보다 우선 |
 | 마법·힐 이관 및 발동 | src334의 L1Magic/HealFormula 이관, NC 실제 CSkillEffect_i_m_attack/i_heal 및 공통 L2SkillFunc 역할 기준 이름·호출 정리. 직접 공격 마법 검귀/적격 인형/발라카스 마력 필수. 단일 MagicBalance 설정에서 힐 계수/방어 직업별 계수 조절(5.10 참조) |
 | 마법 데이터 스크립트 단일화 | 사용자 확률 18개 행 원값 보존, 공격 마법 dice/속성, 확률 a/b/min/max, 힐 X/Y/Z/capMax 스크립트 이관. 기존 skills DB 피해/확률/회복 수치 참조와 fallback 제거, 다른 DB 책임 보존. 최신 5.12 참조 |
+| 특수 적중·내성 스킬 | NC 실제 GetGeneralTraitBonus의 공격배율-방어배율+1 결합(0.05~2.0), L1 기술/공포/용언/정령 및 ALL 합산, 스킬별 초기 확률/레벨계수/상하한을 script로 관리. 앱솔루트 제외, NPC 공통 사용. 5.13 참조 |
 | 실행 구조 | NC식 기존 CCreatureTrigger/CItemTriggerSkills/CCreatureSkillMod, 현재 소유 실행 및 CIO Timing Wheel 활용. 기존 기능 보존, 신규 worker/queue/락/per-hit 객체 남발 금지 |
 
 위 발동 연계는 사용자가 지정한 본서버 재현 목표다. 모든 세부 상호작용이 2018년 NC 서버에서 동일했다는 독립 원본 증명까지 확보하지는 못했다. 아래의 blocked/다단/동시성 세부 순서는 안전한 구현안으로 명시하고 실제 역사적 증거/인게임 실험에서 확정한다.
@@ -742,6 +743,112 @@ ElementResistanceFloor=0.40
 - DB 독립성 테스트: 복제 DB의 이관 대상 5개 컬럼을 서로 다른 값 또는 0으로 변경해도 같은 스크립트/강제 RNG의 피해·확률·회복 결과가 동일해야 한다. 스크립트만 변경하고 reload하면 해당 정의만 의도대로 바뀌어야 한다. 실제 운영 DB를 먼저 변경하지 않는다. JDK21 전체 의존성 컴파일, 기존 회귀, 결정적 RNG 및 각 유효 조건 100,000회 이상 통계 검증, 복제 환경 기동·재접속·리로드, 인게임 테스트, CPU/JFR/할당률 비교. 수정 파일/데이터 diff, 출처, 미확인 2018 수치, 누락·중복·DB fallback 0건 증빙을 제출한다.
 
 이번 커밋은 통합 구현 보고서만 갱신한다. 실제 생산 Java/스크립트/DB는 변경하지 않았고 통합 컴파일·인게임 시험도 수행하지 않았다.
+
+### 5.13 특수 적중·내성 스킬의 NC식 공통 확률 계산 및 계열별 스크립트 — 사용자 최신 확정 요구
+
+**사용자 결정: 정확한 2018년 기본 성공률을 찾지 못한 스킬은 운영 초기값으로 조정 가능하게 두고, NC 계열 소스에서 확인한 적중·내성 최종 결합식과 스크립트 관리 구조를 도입한다. 기술·정령·용언·공포 계열을 스킬별로 정확하게 분류한다. 앱솔루트 블레이드는 이번 특수 적중 확률 이관에서 제외한다.** 5.12의 일반 MR 확률마법 18개 값, 공격 마법 및 힐 스크립트 계약은 그대로 유지하며 특수 적중 스킬 확률과 혼용하지 않는다. PC만 사용하는 구조로 구현하지 말고 NPC의 피해/회복/확률/특수 적중 기술도 기존 PC↔NPC 4개 조합의 공통 실행에 연결한다.
+
+#### 1. NC 계열 C++에서 확인한 실제 함수 및 수식
+
+근거: Open_LU4_L2OFF abbb2e5f474d40cf12539a8e97fddc52474ed95e. 공개된 L2 계열 복원 소스의 실제 함수 본체를 읽은 결과이며, 2018년 리니지1의 비공개 서버 확률 상수와 동일하다는 의미는 아니다.
+
+- [SkillFxFuncPump.cpp L3393~3423](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/SkillFxFuncPump.cpp#L3393-L3423): CSkillEffect_p_attack_trait는 공격 Trait 값을 (bonus+100)/100으로 곱해 누적한다. CSkillEffect_p_defence_trait도 같은 방법으로 방어 Trait 값을 누적하며, 개별 정의의 bonus==100인 경우 완전 방어 플래그를 설정한다.
+- [CreatureServer.cpp L3305~3318](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/CreatureServer.cpp#L3305-L3318): 공격/방어 Trait 값 초기값은 1.0이며 활성 플래그와 완전 내성 플래그는 false로 초기화한다.
+- [CreatureServer.cpp L10209~10235](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/CreatureServer.cpp#L10209-L10235): CCreature::GetGeneralTraitBonus는 상태이상 Trait의 **공격배율 - 방어배율 + 1.0**을 반환한다. 일반 상태이상 배율은 0.05~2.0으로 제한한다. 별도 완전 내성 플래그가 있으면 0을 반환한다. Trait 종류가 부적합하면 1.0으로 처리한다. 공격/방어 값을 나누거나 기본 성공률에 적중-내성을 직접 %p 가감하는 방식이 아니다.
+- [CreatureServer.cpp L10397~10431](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/CreatureServer.cpp#L10397-L10431): GetSkillAttributeBonus는 GetGeneralTraitBonus와 GetAttributeBonus의 결과를 곱한다. 후자는 L2 고유 공격속성/방어속성 보정이며 L1의 일반 마법 피해 A 계수나 무기 속성강화와는 별개의 판정이다. L2 속성 수치의 무단 이관 금지.
+- [Skill.cpp L1231~1280](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/Skill.cpp#L1231-L1280): CSkillInfo::GetDurationSkillProb는 (min(skillMagicLevel-targetLevel+3,0)*levelBonusRate+activateRate+30-basicProperty)*attributeBonus*abnormalBonus를 계산한다. PvP/PvE 별도 activateRate 지원, 일반 경로는 0~90% 제한 후 GetMesAdjustProb 적용. 여기서 skillMagicLevel은 L2의 스킬 정의 레벨이며 공격자 레벨을 그대로 대입하는 L1 공식과 다르다. 일부 강제 성공/특수 경로는 별도.
+- [Skill.cpp L1205~1229](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/Skill.cpp#L1205-L1229): 상태이상 방어 실드 및 기존 상태이상 수에 따른 1.0/0.6/0.3 보정이 존재한다. 이는 L2의 고유 면역·중첩 규칙이며 이번 L1 이관에서 무조건 도입하지 않는다.
+- [Skill.cpp L1282~1335](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/Skill.cpp#L1282-L1335): ActivateDurationSkill은 대상·반사·확률·취소 회피 검사 이후 InfectedSkillBy로 효과를 적용한다. 확률 계산, 상태이상 적용, 지속시간/수명 관리를 분리하는 역할을 사용한다.
+- [ParserSkill.y L2763~2800](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/L2Server/src/ParserSkill.y#L2763-L2800) 및 [script_gf/skilldata.txt](https://github.com/luannbr/Open_LU4_L2OFF/blob/abbb2e5f474d40cf12539a8e97fddc52474ed95e/script_gf/skilldata.txt): 실제 UTF-16LE 실드 스턴 정의 s_shield_stun11(ID92, skill level1, magic_level18, activate_rate80, basic_property=con, trait_shock, effect=p_block_act, abnormal_time9). 기본확률/내성 타입/효과를 스크립트에서 정의한다는 근거로 사용한다. 이 L2의 ID92 및 확률80/지속9초를 RKern의 L1 쇼크 스턴87이나 앱솔루트 블레이드92에 복사하지 않는다.
+
+#### 2. RKern 적용 공식 — NC 결합식과 L1 합산 스탯의 적응
+
+현행 RKern은 기술·정령·용언·공포 및 모든 적중/내성을 캐릭터의 합산형 정수 스탯으로 제공한다. L2의 개별 장비별 곱셈 누적을 그대로 추가하면 기존 장비 표시값과 실제 밸런스가 달라지므로, 현재 합산값에 NC의 최종 결합식을 적용하는 것이 이번 기본 이관안이다. 개별 장비별 곱셈 누적까지 바꾸는 것은 별도 사용자 승인/검증 대상이다.
+
+~~~java
+// type: ABILITY / SPIRIT / DRAGON_SPELL / FEAR
+int pierce = attacker.GetSpecialPierce(type)
+           + attacker.GetSpecialPierce(eKind.ALL);
+int resist = target.GetSpecialResistance(type)
+           + target.GetSpecialResistance(eKind.ALL);
+
+double base = baseChance + (attackerLevel - targetLevel) * levelRate;
+double hitFactor = 1.0 + pierce / 100.0;
+double resistFactor = 1.0 + resist / 100.0;
+double traitFactor = Math.clamp(hitFactor - resistFactor + 1.0, 0.05, 2.0);
+double chance = Math.clamp(Math.max(0.0, base) * traitFactor, minChance, maxChance);
+~~~
+
+위는 L1 적응용 공통 산술이다. L2 원본의 스킬레벨/CON/별도 상태이상 곡선·속성·90% 제한이 모두 복제된 코드는 아니다. Java21의 실제 기존 수치 단위/RNG 사용과 비교하여 부동소수점 경계가 불필요한 1% 오차를 만들지 않게 한다. 소수 확률을 지원할 경우 기존 정수 basis points 등의 단위를 일관되게 사용한다. levelRate 및 최종 min/max는 스킬별 스크립트 값이다. 기본확률에 레벨 보정을 한 번 적용하고 특수 적중·내성 결합을 한 번만 수행하며, 마지막에 일반 성공률 상·하한을 적용한다. 보호/면역/사망/잘못된 대상/스킬 사용 불가에는 minChance를 강제하지 않는다. 기존 실제 L1의 완전 면역/무효 조건은 별도 유지하고, 단순 합산 내성100 이상을 L2의 개별 완전 내성 플래그와 혼동해 자동 면역으로 변경하지 않는다. 일반 타입 ALL만 사용하는 특별 정의가 존재한다면 같은 getter를 두 번 더하지 않는다.
+
+예: 동일 레벨80, 기본확률50%, 공격자 해당 계열+전체 적중20, 피격자 해당 계열+전체 내성60이면 factor=1.20-1.60+1=0.60, 기본 보정 결과30%. min/max 및 별도 특수 보정이 없을 때의 값이다. 내성0/20/40/60/80/90/100에서 같은 조건의 raw 확률은 60/50/40/30/20/15/10%. 적중0, 내성100이면 일반 배율 하한0.05에서 raw 확률2.5%이며, 실제 별도 면역 플래그가 없는 한 내성 합산 수치만으로 면역을 생성하지 않는다.
+
+#### 3. 실제 RKern 스킬 ID 및 계열 분류
+
+기준 e7c952474b2a8d1945ba97458a1938032f0d121c의 [L1SkillId.java](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/L1SkillId.java), [L1Magic.java L661~1495](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Magic.java#L661-L1495)의 실제 적중 호출 및 마지막 내성 분기를 대조했다. 최신 운영 코드의 변경과 실제 2018 활성 여부를 다시 확인한다. 다음 표는 실제 코드 기반의 분류와 사용자 요청 범위이며, 모든 스킬의 정확한 2018 원본 기본 확률을 의미하지 않는다.
+
+| 계열 | 스킬 ID | 스킬명/상수 | 처리 계약 |
+|---|---:|---|---|
+| 기술 ABILITY | 87 | 쇼크 스턴 SHOCK_STUN | 공통 기술 적중/내성 |
+| 기술 ABILITY | 123 | 엠파이어 EMPIRE | 공통 기술 적중/내성 |
+| 기술 ABILITY | 30081 | MOB_SHOCKSTUN_30 | NPC 쇼크 스턴 별도 ID/기본 확률 |
+| 공포 FEAR | 230 | 데스페라도 DESPERADO | 공통 공포 적중/내성 |
+| 공포 FEAR | 228 | 파워 그립 POWERRIP | 공통 공포 적중/내성 |
+| 용언 DRAGON_SPELL | 208 | 본 브레이크 BONE_BREAK | 공통 용언 적중/내성 |
+| 용언 DRAGON_SPELL | 192 | 썬더 그랩 THUNDER_GRAB | 공통 용언 적중/내성 |
+| 용언 DRAGON_SPELL | 183 | 가드 브레이크 GUARD_BREAK | 공통 용언 적중/내성 |
+| 용언 DRAGON_SPELL | 188 | 피어 FEAR | 이름 FEAR이나 공포계가 아닌 용언계 |
+| 용언 DRAGON_SPELL | 193 | 호러 오브 데스 HORROR_OF_DEATH | 공격 적중은 용언으로 확인, 기존 내성 switch 누락 수정 대상 |
+| 용언 DRAGON_SPELL | 202 | 컨퓨전 CONFUSION | 공통 용언 적중/내성 |
+| 용언 DRAGON_SPELL | 212 | 판타즘 PHANTASM | 공통 용언 적중/내성 |
+| 정령 SPIRIT | 112 | 아머 브레이크 ARMOR_BRAKE | 공통 정령 적중/내성 |
+| 정령 SPIRIT | 133 | 엘리멘탈 폴 다운 ELEMENTAL_FALL_DOWN | 공통 정령 적중/내성 |
+| 정령 SPIRIT | 153 | 이레이즈 매직 ERASE_MAGIC | 공통 정령 적중/내성 |
+| 정령 SPIRIT | 157 | 어스 바인드 EARTH_BIND | 공통 정령 적중/내성 |
+| 정령 SPIRIT | 161 | 에이리어 오브 사일런스 AREA_OF_SILENCE | 공통 정령 적중/내성 |
+| 정령 SPIRIT | 173 | 폴루트 워터 POLLUTE_WATER | 공통 정령 적중/내성 |
+| 정령 SPIRIT | 174 | 스트라이커 게일 STRIKER_GALE | 공통 정령 적중/내성 |
+| 정령 SPIRIT | 777777 | 구 윈드 셰클 WIND_SHACKLE | 레거시 참조 감사, 2018 플레이어 싸이클론 전환 유지 |
+
+- 표의 20개 실제 ID 중 구 플레이어 윈드 셰클은 정상 활성 스킬로 되살리지 않는다. NPC/커스텀 레거시 호출이 실제 남아 있으면 그 경로만 별도 정의 및 보존한다. 싸이클론167은 원거리 피해 발동 패시브성 버프의 기존 계약을 유지하며 구 둔화 확률과 혼용하지 않는다.
+- 앱솔루트 블레이드92는 사용자 제외. 기존 실제 기능을 삭제하거나 밸런스를 변경하지 않는다. 토마호크229는 현행 내성 switch에서 공포계 주석 처리된 상태이므로 실제 출혈/투척 판정을 먼저 확인하고 근거 없이 공포 확률 스킬로 활성화하지 않는다.
+- 호러 오브 데스193은 현행 공격 쪽 GetSpecialPierce(DRAGON_SPELL)+ALL이 존재하지만 최종 내성 분기에 포함되지 않는다. 용언계 대칭 처리 대상으로 이관하되 기존 실제 운영 의도를 검증한다. 가드 브레이크 등 2018 이후 통합/삭제 여부와 2018 말 사양을 섞지 않는다. 모든 적중과 내성은 해당 계열 및 ALL을 각각 한 번 합산한다.
+- 아머 브레이크는 기존 2018년 말 피해/카매/지속 계약 및 데스티니 패시브(85레벨부터 레벨별 보정)를 보존한다. 해당 패시브가 제공하는 추가 성공률/적중의 정확한 적용 단위를 확인하여 중복 레벨 보정을 금지한다.
+- 표는 분류의 시작점이며, 최신 생산의 실제 스킬 발동 정의/아이템·무기 발동/몬스터·보스·펫·서먼·컴패니언 스킬 호출을 전수 조사한다. 30081 외 NPC 상태이상 ID도 실제 사용처와 스킬 종류로 분류한다. 이름이 같아도 효과/면역/확률이 다른 NPC 변형을 플레이어 ID에 임의 합치지 않는다. 일반 MR 확률마법의 18행과 겹치는 후보가 발견되면 실제 실행 모드를 명시하며 두 공식에서 동시에 추첨하지 않는다.
+
+#### 4. 스크립트 기본값 및 기존 중복 로직 제거
+
+제안 파일명 script/skill-trait-probability.txt. 기존 5.12의 일반 magic-probability.txt와 별도의 특수 적중 정의이며 실제 프로젝트의 CSkillDB 스크립트 로더에 통합한다. 포맷 제안:
+
+~~~text
+# skillId = baseChance,levelRate,minChance,maxChance,trait
+87=50,5,0,90,ABILITY
+230=50,5,0,90,FEAR
+# 나머지는 최신 운영의 기존 기본확률/레벨계수/min/max를 추출해
+# 위 분류표의 실제 ID별로 반드시 작성한다. 빈 기본값/DB fallback 금지.
+~~~
+
+- 위 두 행의 50%, 레벨차당5%p, 0~90%는 초기 운영 후보이며 전체 2018 NC 확정값이 아니다. 앞선 조사에서 2015-03-02 파워북 쇼크 스턴(동일81레벨, 내성0)은 명중425회 중 성공212회=49.88%, 2014-10-13 데스페라도(공격자70레벨, 대상65/70/75, 각200회)는 72/49.5/26.5%였다고 기록했다. 이번 보고서 작성 중 해당 원문을 다시 직접 열람하지는 않았다. 데스페라도는 2016 하향 이후 정확한 확률 미확인. 쇼크 스턴은 물리 명중 후 독립 상태이상 성공률로 구분한다. 사용자 허용에 따라 초기 운영값을 사용하고 실제 인게임 밸런스 테스트로 조정한다.
+- 나머지 스킬의 기존 base/levelRate/min/max는 현재 실제 운영 Config/상수의 의미를 확인하여 스킬별로 이관한다. 기존 값이 없는 스킬은 운영 근사로 명시하고 사용자 조정이 가능하도록 한다. 모든 계열에 무조건 50%/5%p를 복제하거나 L2 실드 스턴80%를 가져오지 않는다. 사용자가 요청한 것처럼 확률 수치를 추가 조사 때문에 이관 자체를 지연시키지 않는다.
+- 실제 현행 L1Magic의 쇼크 스턴·엠파이어·데스페라도는 적중을 별도 확률 가산하고 상하한을 적용, 다른 스킬은 적중을 공격자 레벨로 변환하며, 마지막 분기에서 내성을 차감한다. 이관 대상에서는 이 기존 적중 가산/가상 레벨 증가/마지막 내성 차감 및 기존 분기의 중간 clamp가 새로운 NC식 factor에 중복 적용되지 않도록 정리한다. 일반 MR 기반 확률마법의 기존 사용자 설정을 변경하지 않는다.
+- 특수 적중 스킬에 일반 마법 적중/MR을 추가로 적용하는지는 실제 해당 스킬의 기존 계약에 따라 명시적 모드로 처리한다. 기술/공포/용언/정령과 무관한 일반 MR 마법에 ALL 특수 내성을 잘못 차감하는 기존 default 경로도 감사한다. 무조건 공통 MH를 더하거나 MR을 두 번 차감하지 않는다.
+- 스킬별 고유 장비 보너스, 레벨·패시브·강화·직업 조건, 무기 명중, 지속시간/행동 차단, 보호/반사/카매·이레이즈·상태이상 중첩을 원래 계약대로 유지한다. 확률 스크립트 작업을 이유로 NPC의 스턴 지속시간이나 일반 AI/네트워크 등을 일괄 변경하지 않는다.
+
+#### 5. NC식 클래스 책임 및 PC/NPC 공통 실행
+
+기존 CSkillDB 및 현재 L1Skills/CSkillInfo 대응 정의에 해당 trait 및 계수를 적재한다. NC의 CSkillInfo::GetDurationSkillProb, CCreature::GetGeneralTraitBonus, CSkillEffect_p_attack_trait/p_defence_trait, ActivateDurationSkill의 역할과 같은 경계로 이름/책임을 정리한다. Java 클래스명은 현재 동일 책임 클래스와 충돌을 확인하고 CSkillInfo의 확률 계산 또는 기존 공통 계산 책임에 통합한다. 이름만 바꾸고 모든 스킬의 switch 중복을 남기지 않으며 스킬별 클래스 남발·새 워커/큐를 추가하지 않는다.
+
+- [L1Character.java L2268~2337](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L2268-L2337)에 PC/NPC가 공유하는 GetSpecialPierce/GetSpecialResistance와 장비/버프/패널티 합산 구조가 이미 존재한다. 현재 원시 getter와 공유 정의를 그대로 이용한다. 모든 공격자/피격자를 PC로 캐스팅하거나 NPC 적중/내성을 임의0으로 고정하지 않는다. NPC 기본 적중/내성 및 면역은 실제 NPC 정의·기존 버프/스킬 경로에서 읽는다.
+- 사용자 추가 요구대로 5.12의 magic-damage, magic-probability, magic-healing 또한 PC_PC/PC_NPC/NPC_PC/NPC_NPC를 모두 지원한다. NPC 전용 마법·보스 특수 피해·회복·확률·스턴의 실제 정의/ID와 기존 전용 수식/예외를 보존한다. NPC에 없는 장비·직업 효과를 강제하거나 PC 전용 인형/검귀/발라카스가 NPC에게 생기게 하지 않는다. 실제 공격자의 자격 및 장착 상태에서만 발동한다.
+- 확률 산술은 기존 공유 immutable 스크립트 정의와 primitive 스탯으로 수행. 매 시전 SQL/파일 파싱/전체 스킬 검색/new/박싱/추가 락 금지. 5.12의 단일 검증 스냅샷·리로드, 기존 CIO/스킬 상태이상 소유 실행 및 사망/생명세대 처리 유지. 최종 효과의 실제 수락/적용과 확률 계산을 구분한다.
+
+#### 6. 구현 담당자 필수 독립 검증
+
+최신 전체 SRC/실제 운영 스크립트·Config·DB 고정, 실제 스킬 ID-계열-기본확률-레벨계수-상하한-사용 주체-특수 효과 전수 매핑표 제출. 스크립트 행 중복/미등록/구 ID 오류 0건, 사용자 제외 앱솔루트 블레이드 미변경. 네 계열 및 ALL 단독/조합, 적중·내성 음수/0/20/60/100/상한, 레벨차 음수/0/양수, base0/50/100, factor0.05/2.0, 확률 min/max와 별도 면역을 강제 RNG로 검증한다. 예시 적중20/내성60/기본50의 raw30% 일치 필수. 대상의 방어 스탯을 증가시키면 정상 유효 구간에서 성공률이 증가하지 않고, 적중 증가가 정상 유효 구간의 확률을 감소시키지 않는지 검사한다.
+
+PC↔NPC 네 조합, NPC 쇼크 스턴30081 및 실제 추가 변형, 보스 면역/소환수·컴패니언·NPC 마법/회복, 죽은 대상/무효 공격/보호·스킬 중복·상태 해제 및 타이머, 장비 교체/버프·디버프 즉시 반영, 리로드 실패/성공. 각 유효 대표 조건 100,000회 이상 확률 분포 및 실제 효과/지속시간 검증, JDK21 전체 의존성 컴파일, 기존 전투·마법·인게임 회귀 및 DB 독립성. 기존 스킬 확률과 변경 후 확률, 의도된 운영 근사, 실제 미확인 부분을 분리 보고한다. 실제 구현·검증이 끝날 때까지 완료 처리 금지.
+
+이번 커밋은 구현 지시 보고서만 갱신한다. 생산 Java/스크립트/DB를 변경하지 않았고 실제 게임/통합 컴파일은 미수행이다.
 
 ## 6. 보존한 조사 원문 및 증거
 
