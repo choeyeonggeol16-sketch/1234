@@ -1,7 +1,5 @@
 package l1j.server.server.model.item.assembly;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Arrays;
 
 import l1j.server.Config;
@@ -9,6 +7,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
+import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.inventory.CSetItem;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.inventory.EquipmentTraits;
@@ -20,7 +19,6 @@ import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Definition;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
-import l1j.server.server.model.item.proc.CItemTriggerSkill.Profile;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.ItemPresentOutStream;
@@ -31,34 +29,35 @@ final class EquipmentOptionPresentation {
     private static final int WINDBLADE_DAGGER_ID = 12;
 
     private enum Line {
-        STR(8, "힘"),
-        DEX(9, "민첩"),
-        CON(10, "체력"),
-        WIS(11, "지혜"),
-        INT(12, "지능"),
-        CHARISMA(13, "매력", ItemStat.CHARISMA),
-        HP(14, "최대 HP", ItemStat.MAX_HP),
-        MR(15, "마법 방어력", ItemStat.MR),
-        SP(17, "SP", ItemStat.SP),
-        BOW_HIT(24, "원거리 명중", ItemStat.BOW_HIT),
-        FIRE(27, "불 속성 저항"),
-        WATER(28, "물 속성 저항"),
-        WIND(29, "바람 속성 저항"),
-        EARTH(30, "땅 속성 저항"),
-        MP(32, "최대 MP", ItemStat.MAX_MP),
-        BOW_DAMAGE(35, "원거리 추가 대미지", ItemStat.BOW_DMG, ItemStat.BOW_DAMAGE_UP),
+        STR(8),
+        DEX(9),
+        CON(10),
+        WIS(11),
+        INT(12),
+        CHARISMA(13, ItemStat.CHARISMA),
+        HP(14, ItemStat.MAX_HP),
+        MR(15, ItemStat.MR),
+        SP(17, ItemStat.SP),
+        BOW_HIT(24, ItemStat.BOW_HIT),
+        FIRE(27),
+        WATER(28),
+        WIND(29),
+        EARTH(30),
+        MP(32, ItemStat.MAX_MP),
+        BOW_DAMAGE(35, ItemStat.BOW_DMG, ItemStat.BOW_DAMAGE_UP),
         EXP(36),
-        HPR(37, "HP 회복"),
-        MPR(38, "MP 회복", ItemStat.MPR),
-        MAGIC_HIT(40, "마법 명중", ItemStat.MAGIC_HIT),
-        MELEE_DAMAGE(47, "근거리 추가 대미지", ItemStat.DMG_RATE, ItemStat.MELEE_DAMAGE_UP),
-        HIT(48, "근거리 명중", ItemStat.HIT),
+        HPR(37),
+        MPR(38, ItemStat.MPR),
+        MAGIC_HIT(40, ItemStat.MAGIC_HIT),
+        MELEE_DAMAGE(47, ItemStat.DMG_RATE, ItemStat.MELEE_DAMAGE_UP),
+        HIT(48, ItemStat.HIT),
         MAGIC_CRITICAL(50, ItemStat.MAGIC_CRITICAL_RATE),
         PVP_DAMAGE(59, ItemStat.PVP_DMG),
         PVP_REDUCTION(60, ItemStat.PVP_DMG_RED),
         REDUCTION(63, ItemStat.DMG_RED),
         MAGIC_DODGE(89, ItemStat.MAGIC_DODGE),
         WEIGHT(90, ItemStat.WEIGHT),
+        EVASION(93, ItemStat.EVASION),
         REDUCTION_IGNORE(97, ItemStat.DMG_RED_IGNORE, ItemStat.PVP_ARMOR_DR_IGNORE),
         BOW_CRITICAL(99, ItemStat.BOW_CRITICAL_RATE),
         MELEE_CRITICAL(100, ItemStat.MELEE_CRITICAL_RATE),
@@ -76,16 +75,10 @@ final class EquipmentOptionPresentation {
         ALL_PIERCE(126, ItemStat.ALL_PLERCE);
 
         final int opcode;
-        final String exactTextLabel;
         final ItemStat[] bonuses;
 
         Line(int opcode, ItemStat... bonuses) {
-            this(opcode, null, bonuses);
-        }
-
-        Line(int opcode, String exactTextLabel, ItemStat... bonuses) {
             this.opcode = opcode;
-            this.exactTextLabel = exactTextLabel;
             this.bonuses = bonuses;
         }
 
@@ -118,7 +111,7 @@ final class EquipmentOptionPresentation {
                 case REDUCTION -> template.get_damage_reduction();
                 case WEIGHT -> template.getWeightReduction();
                 case MAGIC_HIT -> template.getMagicHitup();
-                case MAGIC_DODGE, REDUCTION_IGNORE -> 0;
+                case MAGIC_DODGE, EVASION, REDUCTION_IGNORE -> 0;
                 case MAGIC_CRITICAL -> configuredMagicCritical;
                 case TITAN_HP_THRESHOLD -> item.getItemId() == TitanProcEngine.TITAN_WEAPON_ID
                         ? TitanProcEngine.TITAN_WEAPON_HP_THRESHOLD_BONUS : 0;
@@ -183,8 +176,15 @@ final class EquipmentOptionPresentation {
             }
         }
 
-        writeHeader(item, out, weapon, enchant, enchantAc, bonuses[acIndex] - enchantAc);
         final boolean ranged = weapon && (template.getType1() == 20 || template.getType1() == 62);
+        if (weapon) {
+            bonuses[ItemStat.SP.ordinal()] += EquipmentBlessing.weaponSp(item);
+            bonuses[(ranged ? ItemStat.BOW_DMG : ItemStat.DMG_RATE).ordinal()] +=
+                    EquipmentBlessing.weaponDamage(item);
+        } else {
+            EquipmentBlessing.collectArmorTooltipModifiers(item, bonuses);
+        }
+        writeHeader(item, out, weapon, enchant, enchantAc, bonuses[acIndex] - enchantAc);
         final int weaponEnchantDamage = weapon ? template.getWeaponEnchantDamage(enchant) : 0;
         final boolean extraEnchantDamage = weapon && enchant > 0 && weaponEnchantDamage != enchant;
         final Line weaponDamageLine = ranged ? Line.BOW_DAMAGE : Line.MELEE_DAMAGE;
@@ -201,11 +201,7 @@ final class EquipmentOptionPresentation {
                     continue;
                 }
             }
-            if (line == Line.HIT || (value < 0 && line.exactTextLabel != null)) {
-                out.writeNativeOptionOrText(line.opcode, value, line.exactTextLabel, itemId, enchant);
-            } else {
-                out.writeNativeOption(line.opcode, value);
-            }
+            out.writeNativeOption(line.opcode, value);
         }
         final int sharedPotionBonus = bonuses[ItemStat.POTION_AMT.ordinal()];
         out.writeNativePair(65, sharedPotionBonus + bonuses[ItemStat.POTION_RECOVERY_AMOUNT.ordinal()],
@@ -220,17 +216,14 @@ final class EquipmentOptionPresentation {
         if (template.isHasteItem()) out.writeHaste();
         final int minLevel = template.getMinLevel();
         final int maxLevel = template.getMaxLevel();
-        if (maxLevel > 0) {
-            out.writeLimitLevel(minLevel, maxLevel);
-        } else if (minLevel > 0) {
-            out.writeRequiredText("레벨 " + minLevel + " 이상");
+        if (minLevel != 0 || maxLevel != 0) {
+            out.writeLimitLevel(minLevel, maxLevel == 0 ? 100 : maxLevel);
         }
-        final int pvpMagicReduction = bonuses[ItemStat.PVP_MAGIC_DMG_RED.ordinal()];
-        if (pvpMagicReduction != 0) out.writeRequiredText("PVP 마법 대미지 감소 " + signed(pvpMagicReduction) + "%");
         if (!compact) {
-            writeDetails(item, out, registered, bonuses, describedTrigger, nativeHpDrain);
+            writeDetails(item, out, registered, describedTrigger, nativeHpDrain);
             CSetItem.writeTooltip(item, out);
         }
+        out.writeNativeOption(ItemStat.PVP_MAGIC_DMG_RED.opcode, bonuses[ItemStat.PVP_MAGIC_DMG_RED.ordinal()]);
     }
 
     private static boolean writeDragonArmorEffects(L1Item template, ItemPresentOutStream out) {
@@ -241,6 +234,9 @@ final class EquipmentOptionPresentation {
         }
         if (itemId < 22200 || itemId > 22211) return false;
         out.writeMagic2(template.getMagicName());
+        if (itemId >= 22208) {
+            out.writeNativeOption(108, CRegenController.VALAKAS_MP_REGEN_AMOUNT);
+        }
         return true;
     }
 
@@ -251,7 +247,7 @@ final class EquipmentOptionPresentation {
         // Betrayer and both Holy Elven Shield variants keep their combat procs private.
         final boolean showReduction = itemId != 22263 && itemId != 900046 && itemId != 900071;
         final String name = item.getItem().getMagicName();
-        boolean describedTrigger = false;
+        boolean useEffectName = false;
         for (int i = 0; i < definitions.size(); i++) {
             final Definition definition = definitions.get(i);
             if (!definition.enabled()) continue;
@@ -263,24 +259,13 @@ final class EquipmentOptionPresentation {
                     if (showReduction) writeDamageTrigger(out, definition, enchant, basisPoints);
                 }
                 case BONUS_PHYSICAL_DAMAGE -> writeDamageTrigger(out, definition, enchant, basisPoints);
-                case HP_RECOVERY, MP_RECOVERY -> {
-                    final String detail = describeRecovery(definition, enchant, basisPoints);
-                    out.writeRequiredText(namedEffect(name, detail));
-                    describedTrigger = true;
-                }
-                case MELEE_CRITICAL, RANGED_CRITICAL, MAGIC_CRITICAL -> {
-                    final String attack = switch (kind) {
-                        case MELEE_CRITICAL -> "근거리 공격";
-                        case RANGED_CRITICAL -> "원거리 공격";
-                        default -> "단일 공격 마법·적격 무기 마법";
-                    };
-                    out.writeRequiredText(namedEffect(name, attack + " 시 " + percentage(basisPoints) + " 치명타"));
-                    describedTrigger = true;
-                }
+                case HP_RECOVERY, MP_RECOVERY, MELEE_CRITICAL, RANGED_CRITICAL, MAGIC_CRITICAL ->
+                        useEffectName = true;
                 default -> { }
             }
         }
-        return describedTrigger;
+        if (useEffectName) out.writeMagic2(name);
+        return useEffectName;
     }
 
     private static void writeDamageTrigger(ItemPresentOutStream out, Definition definition, int enchant, int basisPoints) {
@@ -293,34 +278,6 @@ final class EquipmentOptionPresentation {
         } else {
             out.writeNativePair(64, percent, amount.min());
         }
-    }
-
-    private static String namedEffect(String name, String detail) {
-        return name == null || name.isEmpty() ? detail : name + ": " + detail;
-    }
-
-    private static String describeRecovery(Definition definition, int enchant, int basisPoints) {
-        final var amount = definition.amount(enchant);
-        final int upper = amount.maximumInclusive() || amount.min() == amount.max() ? amount.max() : amount.max() - 1;
-        final boolean pumpkin = definition.profile() == Profile.PUMPKIN_LEGACY;
-        final String minimum = recoveryValue(definition.scaleAmount(amount.min(), enchant), pumpkin);
-        final String maximum = recoveryValue(definition.scaleAmount(upper, enchant), pumpkin);
-        final String range = minimum.equals(maximum) ? minimum : minimum + "~" + maximum;
-        final boolean mp = definition.kind() == Kind.MP_RECOVERY;
-        final String point = pumpkin ? "피격 시 " : "피격 후 ";
-        final String vital = mp ? "MP" : "기본 HP";
-        final String cooldown = definition.reuseMillis() == 0L ? ""
-                : ", 재사용 " + BigDecimal.valueOf(definition.reuseMillis(), 3).stripTrailingZeros().toPlainString() + "초";
-        return point + percentage(basisPoints) + " " + vital + " " + range + " 회복" + cooldown;
-    }
-
-    private static String recoveryValue(double amount, boolean legacyPumpkin) {
-        if (!legacyPumpkin) return Integer.toString((int) amount);
-        return BigDecimal.valueOf(amount).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
-    }
-
-    private static String percentage(int basisPoints) {
-        return BigDecimal.valueOf(basisPoints, 2).stripTrailingZeros().toPlainString() + "%";
     }
 
     private static void writeHeader(L1ItemInstance item, ItemPresentOutStream out, boolean weapon,
@@ -341,8 +298,7 @@ final class EquipmentOptionPresentation {
         out.writeD(item.getWeight());
 
         // Option 2 carries the weapon's enchant level or the armor defense delta.
-        out.writeNativeOptionOrText(2, displayedEnchant, weapon ? "강화 수치" : "강화 방어력",
-                item.getItemId(), enchant);
+        out.writeNativeOption(2, displayedEnchant);
         out.writeNativeOption(56, -(long) bonusAc);
         if (template.isTwohandedWeapon()) out.writeTwoHand();
         if (item.get_durability() != 0) out.writeDurability(item.get_durability());
@@ -373,7 +329,7 @@ final class EquipmentOptionPresentation {
     }
 
     private static void writeDetails(L1ItemInstance item, ItemPresentOutStream out,
-            ItemEffectRegistry.Def registered, int[] bonuses, boolean describedTrigger, boolean nativeHpDrain) {
+            ItemEffectRegistry.Def registered, boolean describedTrigger, boolean nativeHpDrain) {
         final L1Item template = item.getItem();
         final var enchantMagic = template.getEnchantMagic();
         final String magicName = enchantMagic == null ? template.getMagicName()
@@ -387,20 +343,6 @@ final class EquipmentOptionPresentation {
                 out.writeMagic2(magic);
             }
         }
-        writeStatText(out, "ER", bonuses[ItemStat.EVASION.ordinal()], "");
-        out.writeText(EquipmentBlessing.blessingDescription(item));
-        final int quality = item.get_bless_level2();
-        if (quality != 0) {
-            out.writeText("품질: " + quality);
-            out.writeText(EquipmentBlessing.qualityEffectDescription(item));
-        }
     }
 
-    private static void writeStatText(ItemPresentOutStream out, String label, int value, String suffix) {
-        if (value != 0) out.writeText(label + " " + signed(value) + suffix);
-    }
-
-    private static String signed(int value) {
-        return value >= 0 ? "+" + value : Integer.toString(value);
-    }
 }

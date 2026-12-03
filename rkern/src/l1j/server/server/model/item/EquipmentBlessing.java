@@ -6,16 +6,9 @@ import l1j.server.server.model.Instance.L1PcInstance;
 
 /** Blessing and quality values used by equipment effects and item tooltips. */
 public final class EquipmentBlessing {
-    private static final int QUALITY_UNITS_PER_PERCENT = 10;
-    private static final int QUALITY_UNITS_PER_WHOLE = 100 * QUALITY_UNITS_PER_PERCENT;
+    private static final int QUALITY_UNITS_PER_WHOLE = 1_000;
 
-    private record ArmorOption(ItemStat stat, int amount, String label) {
-        private String description() {
-            final int value = stat == ItemStat.AC ? -amount : amount;
-            final String prefix = stat == ItemStat.MAX_HP || value < 0 ? "" : "+";
-            return "\\aL" + label + " : " + prefix + value;
-        }
-    }
+    private record ArmorOption(ItemStat stat, int amount) {}
 
     private static final TIntObjectHashMap<ArmorOption> ARMOR_OPTIONS = ItemScript.load(
             "equipment-blessing.txt", "rkern.equipment.blessing", (source, reader) -> {
@@ -27,7 +20,7 @@ public final class EquipmentBlessing {
                     if (level <= 0 || amount == Integer.MIN_VALUE || row[3].isBlank()) {
                         throw new IllegalArgumentException("Invalid armor blessing level " + level);
                     }
-                    final ArmorOption option = new ArmorOption(ItemStat.valueOf(row[1]), amount, row[3]);
+                    final ArmorOption option = new ArmorOption(ItemStat.valueOf(row[1]), amount);
                     if (result.putIfAbsent(level, option) != null) {
                         throw new IllegalArgumentException("Duplicate armor blessing level " + level);
                     }
@@ -55,6 +48,12 @@ public final class EquipmentBlessing {
         return stat == ItemStat.SP || stat == ItemStat.MR;
     }
 
+    public static void collectArmorTooltipModifiers(L1ItemInstance item, int[] modifiers) {
+        modifiers[ItemStat.MAX_HP.ordinal()] += Math.max(0, item.get_bless_level2());
+        final ArmorOption option = armorOption(item.get_bless_level());
+        if (option != null) modifiers[option.stat().ordinal()] += option.amount();
+    }
+
     private static boolean grantsWeaponSp(int type) {
         return type == 7 || type == 16 || type == 17;
     }
@@ -73,23 +72,4 @@ public final class EquipmentBlessing {
         return (int) Math.min(Integer.MAX_VALUE, damage + bonus);
     }
 
-    public static String blessingDescription(L1ItemInstance item) {
-        final int level = item.get_bless_level();
-        if (level == 0) return null;
-        return switch (item.getItem().getType2()) {
-            case 1 -> "축복" + level + "단: " + (grantsWeaponSp(item.getItem().getType()) ? "SP" : "DMG") + " +" + level;
-            case 2 -> {
-                final ArmorOption option = armorOption(level);
-                yield option == null ? null : option.description();
-            }
-            default -> null;
-        };
-    }
-
-    public static String qualityEffectDescription(L1ItemInstance item) {
-        final int quality = item.get_bless_level2();
-        return item.getItem().getType2() == 1
-                ? "추댐: " + ((double) quality / QUALITY_UNITS_PER_PERCENT) + "%"
-                : "추가HP: " + quality;
-    }
 }

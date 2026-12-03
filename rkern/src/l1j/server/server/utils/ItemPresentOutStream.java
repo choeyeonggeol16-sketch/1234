@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.logging.Logger;
 
 public class ItemPresentOutStream extends BinaryOutputStream {
@@ -17,7 +16,6 @@ public class ItemPresentOutStream extends BinaryOutputStream {
     private static final Charset MS949 = Charset.forName("MS949");
     private static final Logger LOG = Logger.getLogger(ItemPresentOutStream.class.getName());
     private static final AtomicLong LAST_INVALID_RECORD = new AtomicLong();
-    private static final AtomicLongArray LAST_EXACT_TEXT_RECORD = new AtomicLongArray(256);
     private static final long INVALID_RECORD_LOG_INTERVAL = TimeUnit.MINUTES.toNanos(1);
     private static final ThreadLocal<ItemPresentOutStream> SCRATCH =
             ThreadLocal.withInitial(() -> new ItemPresentOutStream(INITIAL_CAPACITY));
@@ -187,8 +185,8 @@ public class ItemPresentOutStream extends BinaryOutputStream {
     private static int nativeWidth(int opcode) {
         return switch (opcode) {
             case 2, 5, 6, 8, 9, 10, 11, 12, 13, 17, 24, 27, 28, 29, 30, 35, 36, 37, 38,
-                 40, 47, 48, 56, 59, 60, 63, 70, 87, 88, 94, 96, 97, 99, 100, 101, 102, 103, 109,
-                 117, 118, 119, 120, 121, 122, 123, 124, 125, 126 -> 1;
+                 40, 47, 48, 56, 59, 60, 63, 70, 87, 88, 93, 94, 96, 97, 99, 100, 101, 102, 103,
+                 108, 109, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 135 -> 1;
             case 14, 15, 32, 50, 90, 116 -> 2;
             case 89 -> 4;
             default -> 0;
@@ -198,7 +196,14 @@ public class ItemPresentOutStream extends BinaryOutputStream {
     public static boolean isNativeOptionValue(int opcode, long value) {
         // Historical ordinary enchant records wrote signed enchant unchanged into byte 2.
         if (opcode == 2) return value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE;
-        if (value < 0) return false;
+        if (value < 0) {
+            return switch (opcode) {
+                case 8, 9, 10, 11, 12, 13, 17, 24, 27, 28, 29, 30, 35, 37, 38, 40, 47, 48, 56, 93 ->
+                        value >= Byte.MIN_VALUE;
+                case 14, 15, 32 -> value >= Short.MIN_VALUE;
+                default -> false;
+            };
+        }
         return switch (nativeWidth(opcode)) {
             case 1 -> value <= 0xff;
             case 2 -> value <= 0xffff;
@@ -208,38 +213,12 @@ public class ItemPresentOutStream extends BinaryOutputStream {
     }
 
     public boolean writeNativeOption(int opcode, long value) {
-        if (opcode == MELEE_DAMAGE_OPTION && value < 0) {
-            return writeRequiredText("근거리 추가 대미지 " + value);
-        }
         if (!isNativeOptionValue(opcode, value)) {
             reportInvalidRecord(opcode, value, 0);
             return false;
         }
         if (value != 0) writeNumericOption(opcode, (int) value, nativeWidth(opcode));
         return true;
-    }
-
-    /** An exact equipment stat stays mandatory when the native record cannot represent it. */
-    public void writeNativeOptionOrText(int opcode, long value, String label, int itemId, int enchant) {
-        if (isNativeOptionValue(opcode, value)) {
-            if (value != 0) writeNumericOption(opcode, (int) value, nativeWidth(opcode));
-            return;
-        }
-        if (nativeWidth(opcode) == 0) {
-            reportInvalidRecord(opcode, value, 0);
-            return;
-        }
-        final String text = label + (value >= 0 ? " +" : " ") + value;
-        // This is a live amount, so it is outside the optional description index.
-        if (!writeRequiredText(text)) return;
-        final long last = LAST_EXACT_TEXT_RECORD.get(opcode);
-        final long now = System.nanoTime();
-        if ((last == 0 || now - last >= INVALID_RECORD_LOG_INTERVAL)
-                && LAST_EXACT_TEXT_RECORD.compareAndSet(opcode, last, now)) {
-            LOG.info("Item tooltip exact text item=" + itemId + " enchant=" + enchant
-                    + " option=" + opcode + " value=" + value + " label=" + label
-                    + " format=" + (trackDescriptions ? "legacy" : "expanded"));
-        }
     }
 
     public boolean writeNativeFlag(int opcode) {
@@ -576,16 +555,12 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 
 	// TODO 근거리 대미지
 	public void writeShortDMG(int DMG) {
-		if (DMG < 0) {
-			writeNativeOption(MELEE_DAMAGE_OPTION, DMG);
-		} else {
-			writePositiveC(MELEE_DAMAGE_OPTION, DMG);
-		}
+		writeNativeOption(MELEE_DAMAGE_OPTION, DMG);
 	}
 
 	// TODO 근거리 명중
 	public void writeShortHIT(int HIT) {
-		writePositiveC(48, HIT);
+		writeNativeOption(48, HIT);
 	}
 
 	// TODO 마법 치명타
@@ -790,6 +765,10 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 
 	// TODO 레벨 제한
 	public void writeLimitLevel(int MinLevel, int MaxLevel) {
+		if (MinLevel < 0 || MinLevel > 0xff || MaxLevel < 0 || MaxLevel > 0xffff) {
+			reportInvalidRecord(111, MinLevel, MaxLevel);
+			return;
+		}
 		writeC(111);
 		writeC(MinLevel);
 		writeH(MaxLevel);
