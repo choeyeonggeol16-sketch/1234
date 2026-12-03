@@ -89,6 +89,9 @@
 | S36 | 힐량 | EXCLUDED | 사용자 지정 기존 힐 공식 유지. MB/SP/INT/공통 getter 변경 간접 영향까지 0차이 확인. |
 | S37 | 정상의 가호 | A | 아이템은 TOP_RANKER(40005) 타이머만 등록, 실제 modifier는 정상의가호(80004) 일반 DR +8, 복원도 ID 불일치. PvP 고정 DR +8의 실제 적용과 남은 시간 재접속 복원을 수정. |
 | S38 | 보스 몬스터 리콜 | A/B | ReCall의 고정 +X/+Y 좌표 선택, 최초 텔 착지의 지형 검증 누락. 보스 전방의 안전한 타일로 이동, 점유·예약 충돌·실패 시 캐릭터 끼임 방지. |
+| S39 | 직업별 기본 PvP DR | A | 2018-10 클래스 케어: Lv60 기본 +1 누락. 기존 직업별 증가 분모 2/3/4는 유지. |
+| S40 | 리듀스 웨이트 | A | 2016-02-17 본서버 +480인데 REDUCE_WEIGHT는 +180 등록. 기본 MP50 및 복원·해제 경로 검증. |
+| S41 | 언데드 주야간/축복 피해 | B | 일본 NC 공식 재질 1~20 주야 동일, 야간 받는 피해 약 12.5% 감소. RKern 재질 야간 1~10, 별도 피해 감쇠 미확인. 축복 난수 KR/JP 차이 및 대상 판정 독립 검증. |
 
 ## 3. 실제 소스 및 재현 벡터 — 공격/치명타 (S01~S09)
 
@@ -229,6 +232,115 @@ pc.TeleportToLocation(
 | 일반 텔·귀환·유료 텔·부활·관전·동반자 | 기존 기능 정상, scope 외 변경 없음 |
 
 실제 운영 보스의 스킬을 사용해 문제 좌표와 점유/Geo flags를 기록하고, 수정 전 재현 및 수정 후 실제 캐릭터가 이동 가능한지 검증한다. 단순히 텔 패킷 전송 성공이나 단위 테스트 통과만으로 해결을 선언하지 않는다. Java 21 통합 컴파일 및 변경 파일만 검수. 이 추가 항목은 보고서 게시이며 생산 소스/DB 변경과 실제 인게임 테스트는 수행하지 않았다.
+
+## 7C. S39~S41 — 직업 PvP DR / 리듀스 웨이트 / 언데드 주야간·축복 무기
+
+2026-12-04 사용자 지정 추가 범위: 앞서 제안한 3, 4, 5번만 반영. 감사 기준은 최신 별도 SRC 브랜치 HEAD e7c952474b2a8d1945ba97458a1938032f0d121c. 이번 변경은 보고서만 수정한다. 언케니 닷지, 미러 이미지, 레지스트 엘리멘트 및 단단한 몬스터 원거리 피해는 이번 추가 수정 항목이 아니다. 엘릭서 및 기존 힐량 제외 조건은 그대로 유지.
+
+### 검증 출처 (실제 재조회)
+
+- C1: [2018 풀 체인지 클래스 케어 인벤 기사](https://m.inven.co.kr/webzine/wznews.php?idx=209550&l=91946&p=4&site=lineage) — 2018년 10월 한국 본서버 클래스 케어. 레벨 60 PvP 고정 DR +1과 직업별 증가 간격.
+- C2: [2018년 한국 NC 공식 파워북 내용 일본어 보존본](https://www.lineagenews.info/article/462246211.html) — C1과 동일한 레벨·직업 PvP DR 규칙, 홀리 웨폰의 언데드 추가 피해 +1 표기 변경. 일본어 자료는 한국 공식 내용의 번역 보존본이지 NC 내부 소스코드가 아니다.
+- C3: [2016-02-17 한국 본서버 업데이트 공지 보존본](https://www.inven.co.kr/board/lineage/3761/1002?vtype=pc) — 환술사 REDUCE_WEIGHT 소지 무게 +240에서 +480, 기본 MP40에서 MP50으로 변경.
+- C4: [2016년 한국 NC 공식 클래스 케어 일본어 보존본](https://www.lineagenews.info/article/434178186.html) — C3의 +480 및 MP50과 일치.
+- C5: [일본 NC PowerWiki — 언데드 추가 대미지](https://power.ncsoft.jp/lineage/powerWiki/%E3%82%A2%E3%83%B3%E3%83%87%E3%83%83%E3%83%89%E8%BF%BD%E5%8A%A0%E3%83%80%E3%83%A1%E3%83%BC%E3%82%B8) — 재질 1~20은 주야간 동일, 야간 받는 피해 약 12.5% 감소, 축복의 악마 추가 피해 3~6 및 재질 효과와 별개. 해당 위키의 개별 수치 적용 개시일 및 2018 KR 유지 여부는 미확인.
+- C6: [2015-07-06 한국 유저 실험(축복 무기)](https://www.inven.co.kr/board/lineage/348/1551) — 근접 실험에서 재질 1~20, 축복 3~6, 언데드와 악마에 축복 효과 및 재질·축복 중첩 확인.
+- C7: [2017 인벤 기사 — 원작 리니지1 축복 무기 효과 설명](https://m.inven.co.kr/webzine/wznews.php?idx=185136&p=2&searchwhere=writer&site=lineagem&svalue=%EC%9E%A5%EC%9A%94%ED%95%9C) — 기사 자체는 리니지M 업데이트 예고이지만 해당 설명은 원작 PC 리니지1을 명시. 악마/언데드 축복 피해 1~5, 재질 1~20, 손상률 일반5%/축복2%. C5/C6과 난수 범위 충돌.
+- C8: [2011 인벤 원작 언데드 무기 가이드](https://www.inven.co.kr/webzine/news/?news=91898&vtype=pc) — 당시 활/화살의 언데드 재질 효과 중복 불가. 이후 2017 원거리 리뉴얼에 소급 혼입하지 말 것.
+
+### S39 — 직업별 PvP 대미지 리덕션: 60레벨 기본 +1 누락 [확정]
+
+C1/C2는 60레벨 달성 시 모든 직업의 고정 PvP DR이 1 증가하고 이후 기사 2레벨, 다크엘프/용기사/환술사/전사 3레벨, 군주/요정/마법사 4레벨마다 1 증가한다고 명시한다.
+
+[utils/CPCParamDB.java L506-L513](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L506-L513), [utils/CPCParamDB.java L579-L583](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L579-L583)에서 실제 분모는 맞지만 다음 식을 사용한다.
+
+~~~java
+return lv <= 0 || div == 0.0 ? 0 : (int) Math.floor(lv / div);
+~~~
+
+여기서 lv=level-60이다. 60에서 0을 반환하고 61 이후도 기본 +1을 더하지 않는다.
+
+수정 원칙: 기존 CPCParamDB BASE_PVP_DR 공유 테이블과 예외 타입 보호를 유지하면서 60 미만=0, 정상 직업 60 이상=1+floor((level-60)/div)로 변경. 잘못된/미지원 클래스는 0 유지. 기존 2/3/4 분모는 바꾸지 않는다. 새 per-PC 캐시·필드·객체·락은 필요 없다. 다음 값은 소스 식으로 계산한 기대 벡터이며 실제 테스트 결과가 아니다.
+
+| 레벨 | 기사 현행→기대 | 다엘/용기사/환술/전사 현행→기대 | 군주/요정/법사 현행→기대 |
+|---:|---:|---:|---:|
+| 59 | 0→0 | 0→0 | 0→0 |
+| 60 | 0→1 | 0→1 | 0→1 |
+| 61 | 0→1 | 0→1 | 0→1 |
+| 62 | 1→2 | 0→1 | 0→1 |
+| 63 | 1→2 | 1→2 | 0→1 |
+| 64 | 2→3 | 1→2 | 1→2 |
+| 80 | 10→11 | 6→7 | 5→6 |
+| 90 | 15→16 | 10→11 | 7→8 |
+| 99 | 19→20 | 13→14 | 9→10 |
+
+[model/Instance/L1PcInstance.java L2586-L2600](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L2586-L2600): 피해자 applyReceivedDamage에서 PC 공격자 및 기존 맨손 예외에 따라 getBasePvpDrByLevelClass()를 1회 차감한다. 이 소유권을 유지한다. 일반 장비/스킬 PvP DR getter에 동일한 base DR을 추가하여 이중 적용하지 말 것. 기존 S37 정상의 가호와 결합될 때도 각각 독립. 일반 DR, PvP 마법 % 감소, 몬스터 피해, 맨손 기존 규칙은 임의 변경 금지.
+
+필수 테스트: 8개 직업 × 레벨 1~127, 분모 경계 전후, 레벨업/다운/직업 전환·재접속 후 동일 결과, 근거리/원거리/키링크/공격마법 실제 피해자 경로, 낮은 피해의 0 clamp, 일반 DR/장비 PvP DR/정상의 가호/기존 마법 % 감쇠와 중복 없음. 표시용 수치는 해당 클라 패킷이 포함하는 성분 기준으로 일치시킨다. 2018 이후 다른 효과와 혼합하지 않는다.
+
+### S40 — 환술사 리듀스 웨이트 +480 [확정]
+
+C3/C4의 2016-02-17 본서버 클래스 케어 기준, REDUCE_WEIGHT의 소지 무게 증가는 +480이다. 스킬 기본 소모 MP도 50으로 변경됐다. 현재 RKern의 [model/character/skill/CSkillInfo.java L154-L155](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/CSkillInfo.java#L154-L155):
+
+~~~java
+registerManaged(DECREASE_WEIGHT, CSkillEffectActivation::startFixedCombatBuff,
+        new CSkillEffect.CarryLimit(180));
+registerManaged(REDUCE_WEIGHT, CSkillEffectActivation::startFixedCombatBuff,
+        new CSkillEffect.CarryLimit(180));
+~~~
+
+REDUCE_WEIGHT의 실제 증가량은 +180이며 공식 수치보다 300 부족하다. 이 스킬만 CarryLimit(480)로 정정. DECREASE_WEIGHT의 +180 및 다른 무게/스탯 효과는 이번 범위에서 건드리지 않는다.
+
+실행 경로:
+- [model/character/skill/CSkillEffect.java L159-L163](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/CSkillEffect.java#L159-L163) — CarryLimit은 기존 공유 stat pump에서 누적.
+- [model/character/skill/SkillEffectContainer.java L498-L507](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/SkillEffectContainer.java#L498-L507) — 기존 carryArmorAndAccuracy packed lane에 publish.
+- [model/Instance/L1PcInstance.java L3563-L3573](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L3563-L3573) / [model/Instance/L1PcInstance.java L4528-L4535](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L4528-L4535) — 기본 소지 무게 + 기존 장비/스킬 증가량.
+- [model/character/login/skill/BuffRestoreRegistryInit.java L89-L97](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/login/skill/BuffRestoreRegistryInit.java#L89-L97) — 재접속에서도 동일 skill modifier 적용 경로 재사용. CharBuffTable whitelist·실제 남은 시간 저장 및 종료/해제 동작 확인.
+- [model/inventory/CUserInventory.java L304-L322](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/inventory/CUserInventory.java#L304-L322) — 표시/무게 백분율/수납 제한 경로. 기존 정책(240% 소지 제한, 50% 회복 경계 등) 변경하지 않는다.
+
+기본 소지 무게 3000, 다른 증가 효과 없음일 때 현재 3180, 기대 3480. 재시전·리스 후 남은 시간·중복 복원·해제·만료·다른 무게 버프와 기존 중첩/상쇄 정책을 실제 검증. 만료 시 해당 +480만 제거해야 한다. 실제 소지 무게 계산과 SC_Weight UI도 확인. 스킬 템플릿 MP 기본값 50 확인은 추가 검증 사항이며 운영 DB 원본 행은 이번에 읽지 못했다. 총 INT 절감 및 다른 기존 소비 정책을 그대로 적용하여 실제 최종 MP 소비와 기본 비용을 혼동하지 말 것. 기본값이 다른 것으로 확인되는 경우 해당 스킬 행만 정정하며 전체 스킬 DB 개편 금지.
+
+### S41 — 언데드 주야간 피해 및 축복 무기 [차이 확인, 세부 규칙 검증 필요]
+
+#### A. 현재 재질/축복 계산
+
+[model/character/combat/attack/L1UndeadBonusHelper.java L29-L63](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/combat/attack/L1UndeadBonusHelper.java#L29-L63):
+
+- 은(14)/미스릴(17)/오리하루콘(22) + undead 1 또는 3: 낮 1~20, 밤 1~10.
+- bless==0 + undead 1/2/3: 별도 1~4.
+- HOLY_WEAPON + undead 1/3: +1.
+
+C5 일본 공식 위키는 재질 추가 피해가 주야간 모두 1~20이라고 설명한다. 밤에 언데드가 받는 피해 약 12.5% 감소는 재질 난수 자체를 줄이는 것과 다른 개념이다. 평균 재질 기여는 현재 낮 10.5/밤 5.5, 일본 모델은 감쇠 전 주야 모두 10.5. 따라서 재질 난수 범위를 주야간 공통 1~20으로 하는 방향은 강한 근거가 있다. 야간 전체 피해 감쇠의 2018 KR 적용 여부 및 정확한 적용 순서/공격 종류는 별도 실측해야 한다.
+
+[model/character/action/CAttackAction.java L1398-L1417](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1398-L1417)의 PC→NPC 피해 경로는 몬스터 고정 DR과 최종 물리 배율을 적용한다. [model/character/action/CAttackAction.java L1474-L1508](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1474-L1508)의 rollNpcBaseDamage()는 공격자가 언데드일 때 밤 공격 피해 1.1배를 적용하고, calcUndeadMaterialBonus()는 피격자 재질 보너스를 계산한다. 공격하는 언데드의 1.1배는 피격 언데드의 밤 피해 감소와 다른 규칙이므로 유지한다. 앞서 검토한 L1MonsterInstance.receiveDamage의 HP 감소 경로에도 명시적인 12.5% 야간 감쇠가 보이지 않았다. 전체 생산 호출부/스크립트/템플릿에서 다른 동일 효과가 없는지 확인 후 피해 받는 언데드의 야간 감쇠를 딱 한 번 적용한다. 이미 반영되는 경로가 발견되면 중복 추가 금지.
+
+검증 예시: 기존 고정 DR 및 기타 효과가 모두 0이고 동일한 재질 난수 및 공격 난수로 감쇠 직전 피해 80이면 낮 80, 12.5% 감소 모델에서는 밤 70. 100이면 밤 87 또는 88로 절삭 순서에 따라 다르므로 정확한 정수 규칙은 원문/실측을 기준으로 결정한다. 비재질 무기와 일반 공격마법/키링크도 비교하여 대상 범위를 확정하되 모든 피해(독, 힐 역피해, 직접 스크립트 피해 등)에 무차별 적용하지 않는다. 기존 힐량 및 언데드 턴/회복마법 피해 계산은 이번 수정에서 보존한다.
+
+#### B. 축복 무기 범위 차이
+
+| 자료 | 축복 추가 피해 |
+|---|---|
+| RKern 현행 | 1~4 |
+| C7 한국 2017년 원작 설명 | 1~5 |
+| C6 한국 2015년 유저 실험 / C5 일본 위키의 악마 추가 효과 | 3~6 |
+
+현재 1~4는 어느 자료와도 일치하지 않는다. 그러나 2018 KR 실제 난수 범위를 확인하지 않은 상태에서 1~5 또는 3~6을 확정값으로 임의 채택하지 않는다. C6/C7 날짜와 출처 수준, 실험 대상/무기 손상/주야 조건을 비교하고 실제 기준 시기 자료를 확보한 뒤 수정. 동일 무기가 재질 및 축복 조건 모두 충족하면 독립 난수를 각각 한 번 적용한다. 일반/저주 무기, 은 재질 아닌 축복 무기, 악마/언데드/일반 대상, undead 숫자 1/2/3의 실제 템플릿 의미와 대상 분류도 확인.
+
+[model/character/action/CAttackAction.java L929-L947](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L929-L947)는 원거리 사용 시 화살/스팅 재질과 bless로 무기 필드를 덮어쓴다. C8은 당시 구형 원거리 중복 금지를 설명하지만 2017 리뉴얼 이후 규칙 확인이 필요하다. 무기 재질/탄종/축복을 혼동하거나 둘 다 중복 가산하지 말고 해당 시대에 맞는 독립 검증을 진행한다. [model/character/combat/attack/L1WeaponDurabilityHelper.java L17-L35](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/combat/attack/L1WeaponDurabilityHelper.java#L17-L35)의 일반5%/축복2%는 C7과 일치하므로 확률 유지. 다만 원거리의 bless 덮어쓰기가 손상 확률에도 전달되는 점은 대상 경로 확인 사항이며, 단단한 몬스터의 원거리 피해 규칙은 별도 사용자 요청 없이 변경하지 않는다. C2의 HOLY_WEAPON 언데드 +1과 현재 재질 도우미 +1은 일치하는 부분이므로 유지하고 중복 가산 여부만 검증.
+
+#### C. 필수 테스트
+
+| 테스트 | 검증 목표 |
+|---|---|
+| 은/미스릴/오리하루콘, 일반 재질 × 낮/밤 | 감쇠 전 재질 난수 범위 1~20, 그 외 일반 재질 0 |
+| 축복/일반/저주 × 언데드/악마/일반 | 정확한 대상별 추가 피해, 합산 1회, 최종 범위 근거 기록 |
+| 비재질 무기 및 재질 무기 동일 고정 피해 80 | 야간 감쇠가 실제 확인된 대상에만 1회, 기준 모델 70 |
+| 키링크/공격마법/근거리/원거리, NPC·펫·서먼 공격 | 해당 시기 감쇠 대상·위치 검증, 일반 피해 경로 보존 |
+| 낮→밤→낮 경계, 몬스터 재스폰/타겟 변경 | 실시간 게임 시간 반영, 이전 타겟/야간 상태 고착 없음 |
+| 홀리 웨폰·축복·크리·더블 브레이크·속성 피해·손상 | 기존 배율·추가 피해의 실제 적용 순서, 중복·누락 없음 |
+| 기존 힐 마법 및 턴 언데드 | 사용자 지정 제외 사항 그대로 보존 |
+
+생산 메서드 고정 난수 테스트와 충분한 표본의 실제 공격 로그를 모두 검증한다. 범위 및 분포, 평균, 기본 피해·재질·축복·고정 DR·야간 감쇠·최종 배율의 성분별 값을 구분한다. 최소 변경으로 기존 CGameTime, CPCParamDB, CSkillInfo 및 전투 피해 소유 경로를 재사용하며 신규 워커·큐·캐릭터별 캐시를 추가하지 않는다. 소스 전체 Java 21 컴파일, 인게임 및 저장/복원 테스트는 구현 담당자가 수행할 것. 미확정 수치와 현재 코드 차이를 혼동해 완료 처리하지 말 것.
 
 ## 8. UI와 실제 처리 일치 및 구현 구조
 
