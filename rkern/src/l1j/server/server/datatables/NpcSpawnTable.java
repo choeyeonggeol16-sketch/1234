@@ -3,15 +3,22 @@ package l1j.server.server.datatables;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import gnu.trove.TCollections;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.set.TIntSet;
+import gnu.trove.set.hash.TIntHashSet;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.L1Spawn;
+import l1j.server.server.model.CNpcMaker;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.templates.L1Npc;
@@ -19,112 +26,120 @@ import l1j.server.server.templates.L1Npc;
 public class NpcSpawnTable {
 
 	private static final Logger _log = Logger.getLogger(NpcSpawnTable.class.getName());
-	private static NpcSpawnTable _instance;
+    private static final String MERCHANT_IMPL = "L1Merchant";
 
-	private final TIntObjectMap<L1Spawn> _spawntable = new TIntObjectHashMap<L1Spawn>(2048);
+    private static final class Holder {
+        private static final NpcSpawnTable INSTANCE = new NpcSpawnTable();
+    }
 
-	private int _highestId;
+    private record SpawnRows(List<CNpcMaker> makers, TIntSet merchantIds) {}
+    private record Snapshot(TIntObjectMap<CNpcMaker> makers, TIntSet merchantIds) {}
 
-	public static NpcSpawnTable getInstance() {
-		if (_instance == null) {
-			_instance = new NpcSpawnTable("all");
-		}
-		return _instance;
-	}
+    private volatile Snapshot snapshot = new Snapshot(new TIntObjectHashMap<>(), new TIntHashSet());
 
-	public static void reload() {
-		NpcSpawnTable oldInstance = _instance;
-		_instance = new NpcSpawnTable("L1Merchant");
-		if (oldInstance != null) {
-			oldInstance._spawntable.clear();
-		}
-	}
+    public static NpcSpawnTable getInstance() {
+        return Holder.INSTANCE;
+    }
 
-	private NpcSpawnTable(String type) {
-		fillNpcSpawnTable(type);
-	}
+    public static void reload() {
+        getInstance().reloadDefinitions(true);
+    }
 
-	private void fillNpcSpawnTable(String type) {
-		int spawnCount = 0;
-		String sql = "SELECT * FROM spawnlist_npc";
+    private NpcSpawnTable() {
+        reloadDefinitions(false);
+    }
 
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+    private synchronized void reloadDefinitions(boolean merchantsOnly) {
+        final SpawnRows rows = readDefinitions(merchantsOnly);
+        final var retired = CNpcMakerDB.makerSet();
+        final Snapshot before = snapshot;
+        final var next = new TIntObjectHashMap<CNpcMaker>(Math.max(before.makers().size(), rows.makers().size()));
+        before.makers().forEachEntry((id, old) -> {
+            if (!merchantsOnly || before.merchantIds().contains(id) || rows.merchantIds().contains(id))
+                retired.add(old);
+            else next.put(id, old);
+            return true;
+        });
+        CNpcMakerDB.retireMakers(retired);
 
-			while (rs.next()) {
-				if (!Config.ALT_GMSHOP) {
-					int npcid = rs.getInt(1);
-					if (npcid >= Config.ALT_GMSHOP_MIN_ID && npcid <= Config.ALT_GMSHOP_MAX_ID) {
-						continue;
-					}
-				}
-				if (!Config.ALT_BASETOWN) {
-					int npcid = rs.getInt(1);
-					if (npcid >= Config.ALT_BASETOWN_MIN_ID && npcid <= Config.ALT_BASETOWN_MAX_ID) {
-						continue;
-					}
-				}
+        int spawnCount = 0;
+        for (CNpcMaker maker : rows.makers()) {
+            maker.init();
+            next.put(maker.getId(), maker);
+            spawnCount += maker.getAmount();
+        }
+        snapshot = freeze(next, rows.merchantIds());
+        _log.config("NPC 배치 리스트 " + next.size() + "건 로드");
+        _log.fine("총 NPC 수 " + spawnCount + "마리 로드");
+    }
 
-				int npcTemplateid = rs.getInt("npc_templateid");
-				L1Npc l1npc = NpcTable.getInstance().getTemplate(npcTemplateid);
-				
-				if (!type.equalsIgnoreCase("all")) {
-					if (l1npc != null) {
-						if (!type.equalsIgnoreCase(l1npc.getImpl())) {
-							continue;
-						}
-					}
-				}
-				
-				if (!Config.ALT_FISHEVENT || Config.하이네낚시 == 1) {
-					if ((npcTemplateid >= 73341 && npcTemplateid <= 73348) || npcTemplateid == 1010555 || npcTemplateid == 1010556) {
-						continue;
-					}
-				}
+    private static SpawnRows readDefinitions(boolean merchantsOnly) {
+        final var makers = new ArrayList<CNpcMaker>();
+        final var ids = new TIntHashSet();
+        final var merchantIds = new TIntHashSet();
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement statement = con.prepareStatement("SELECT * FROM spawnlist_npc");
+             ResultSet row = statement.executeQuery()) {
+            while (row.next()) {
+                if (!Config.ALT_GMSHOP) {
+                    final int firstColumn = row.getInt(1);
+                    if (firstColumn >= Config.ALT_GMSHOP_MIN_ID && firstColumn <= Config.ALT_GMSHOP_MAX_ID)
+                        continue;
+                }
+                if (!Config.ALT_BASETOWN) {
+                    final int firstColumn = row.getInt(1);
+                    if (firstColumn >= Config.ALT_BASETOWN_MIN_ID && firstColumn <= Config.ALT_BASETOWN_MAX_ID)
+                        continue;
+                }
+                final int npcId = row.getInt("npc_templateid");
+                final L1Npc template = CObjectDB.GetNPC(npcId);
+                if (template == null) {
+                    _log.warning("mob data for id:" + npcId + " missing in npc table");
+                    continue;
+                }
+                final boolean merchant = MERCHANT_IMPL.equalsIgnoreCase(template.getImpl());
+                if (merchantsOnly && !merchant) continue;
+                if ((!Config.ALT_FISHEVENT || Config.하이네낚시 == 1)
+                        && ((npcId >= 73341 && npcId <= 73348) || npcId == 1010555 || npcId == 1010556))
+                    continue;
+                final int id = row.getInt("id");
+                if (!ids.add(id)) throw new IllegalStateException("Duplicate spawnlist_npc definition: " + id);
+                if (merchant) merchantIds.add(id);
+                final int count = row.getInt("count");
+                if (count == 0) continue;
+                CNpcMakerDB.checkCount(id, count);
+                makers.add(readMaker(row, id, template, count));
+            }
+        } catch (Exception failure) {
+            final String message = "NpcSpawnTable failed to read "
+                    + (merchantsOnly ? "merchant" : "NPC") + " spawn definitions";
+            _log.log(Level.SEVERE, message, failure);
+            throw new IllegalStateException(message, failure);
+        }
+        return new SpawnRows(makers, merchantIds);
+    }
 
-				L1Spawn l1spawn;
-				if (l1npc == null) {
-					_log.warning("mob data for id:" + npcTemplateid + " missing in npc table");
-					l1spawn = null;
-				} else {
-					if (rs.getInt("count") == 0) {
-						continue;
-					}
-					l1spawn = new L1Spawn(l1npc);
-					int spawnId = rs.getInt("id");
-					l1spawn.setId(spawnId);
-					l1spawn.setAmount(rs.getInt("count"));
-					l1spawn.setLocX(rs.getInt("locx"));
-					l1spawn.setLocY(rs.getInt("locy"));
-					l1spawn.setRandomx(rs.getInt("randomx"));
-					l1spawn.setRandomy(rs.getInt("randomy"));
-					l1spawn.setLocX1(0);
-					l1spawn.setLocY1(0);
-					l1spawn.setLocX2(0);
-					l1spawn.setLocY2(0);
-					l1spawn.setHeading(rs.getInt("heading"));
-					l1spawn.setMinRespawnDelay(rs.getInt("respawn_delay"));
-					l1spawn.setMapId(rs.getShort("mapid"));
-					l1spawn.setMovementDistance(rs.getInt("movement_distance"));
-					l1spawn.setName(l1npc.get_name());
-					l1spawn.init();
-					spawnCount += l1spawn.getAmount();
+    private static CNpcMaker readMaker(ResultSet row, int id, L1Npc template, int count)
+            throws SQLException, ClassNotFoundException {
+        final CNpcMaker maker = new CNpcMaker(template);
+        maker.setId(id);
+        maker.setAmount(count);
+        maker.setLocX(row.getInt("locx"));
+        maker.setLocY(row.getInt("locy"));
+        maker.setRandomx(row.getInt("randomx"));
+        maker.setRandomy(row.getInt("randomy"));
+        maker.setHeading(row.getInt("heading"));
+        maker.setMinRespawnDelay(row.getInt("respawn_delay"));
+        maker.setMapId(row.getShort("mapid"));
+        maker.setMovementDistance(row.getInt("movement_distance"));
+        maker.setName(template.get_name());
+        return maker;
+    }
 
-					_spawntable.put(spawnId, l1spawn);
-					if (spawnId > _highestId) {
-						_highestId = spawnId;
-					}
-				}
-			}
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "NpcSpawnTable fillNpcSpawnTable error", e);
-		}
+    private static Snapshot freeze(TIntObjectMap<CNpcMaker> makers, TIntSet merchantIds) {
+        return new Snapshot(TCollections.unmodifiableMap(makers), TCollections.unmodifiableSet(merchantIds));
+    }
 
-		_log.config("NPC 배치 리스트 " + _spawntable.size() + "건 로드");
-		_log.fine("총 NPC 수 " + spawnCount + "건");
-	}
-	
 	public void storeSpawn(L1PcInstance pc, L1Npc npc) {
 		String sql = "INSERT INTO spawnlist_npc SET location=?, count=?, npc_templateid=?, locx=?, locy=?, heading=?, mapid=?";
 
@@ -144,38 +159,51 @@ public class NpcSpawnTable {
 		}
 	}
 
-	public void removeSpawn(L1NpcInstance paramL1NpcInstance) {
-		String selectSql = "SELECT id FROM spawnlist_npc WHERE npc_templateid=? AND mapid=? AND locx=? AND locy=?";
-		String deleteSql = "DELETE FROM spawnlist_npc WHERE npc_templateid=? AND mapid=? AND locx=? AND locy=?";
+    public synchronized void removeSpawn(L1NpcInstance npc) {
+        if (npc == null || npc.isDestroyed() || CWorld.getInstance().findObject(npc.getId()) != npc) return;
+        final Snapshot before = snapshot;
+        final CNpcMaker owner = npc.getSpawn();
+        if (owner != null && before.makers().get(owner.getId()) != owner) return;
 
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement selectPstm = con.prepareStatement(selectSql)) {
-			
-			selectPstm.setInt(1, paramL1NpcInstance.getNpcId());
-			selectPstm.setInt(2, paramL1NpcInstance.getMapId());
-			selectPstm.setInt(3, paramL1NpcInstance.getX());
-			selectPstm.setInt(4, paramL1NpcInstance.getY());
-			
-			try (ResultSet rs = selectPstm.executeQuery()) {
-				if (rs.next()) {
-					int spawnId = rs.getInt("id");
-					_spawntable.remove(spawnId);
-				}
-			}
+        final int npcId = owner == null ? npc.getNpcId() : owner.getNpcId();
+        final int map = owner == null ? npc.getMapId() : owner.getMapId();
+        final int x = owner == null ? npc.getX() : owner.getLocX();
+        final int y = owner == null ? npc.getY() : owner.getLocY();
+        final String sql = "DELETE FROM spawnlist_npc WHERE npc_templateid=? AND mapid=? AND locx=? AND locy=?"
+                + (owner == null ? "" : " AND id=?");
+        final int removed;
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement statement = con.prepareStatement(sql)) {
+            statement.setInt(1, npcId);
+            statement.setInt(2, map);
+            statement.setInt(3, x);
+            statement.setInt(4, y);
+            if (owner != null) statement.setInt(5, owner.getId());
+            removed = statement.executeUpdate();
+        } catch (Exception failure) {
+            _log.log(Level.SEVERE, "NpcSpawnTable removeSpawn failed", failure);
+            throw new IllegalStateException("Cannot remove NPC spawn definition", failure);
+        }
+        if (removed == 0) return;
 
-			try (PreparedStatement deletePstm = con.prepareStatement(deleteSql)) {
-				deletePstm.setInt(1, paramL1NpcInstance.getNpcId());
-				deletePstm.setInt(2, paramL1NpcInstance.getMapId());
-				deletePstm.setInt(3, paramL1NpcInstance.getX());
-				deletePstm.setInt(4, paramL1NpcInstance.getY());
-				deletePstm.execute();
-			}
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "NpcSpawnTable removeSpawn error", e);
-		}
-	}
+        final var retired = CNpcMakerDB.makerSet();
+        final var next = new TIntObjectHashMap<CNpcMaker>();
+        final var merchantIds = new TIntHashSet(before.merchantIds());
+        before.makers().forEachEntry((id, maker) -> {
+            if (owner != null ? owner == maker : maker.getNpcId() == npcId && maker.getMapId() == map
+                    && maker.getLocX() == x && maker.getLocY() == y) {
+                retired.add(maker);
+                merchantIds.remove(id);
+            } else {
+                next.put(id, maker);
+            }
+            return true;
+        });
+        CNpcMakerDB.retireMakers(retired);
+        snapshot = freeze(next, merchantIds);
+    }
 
-	public L1Spawn getTemplate(int i) {
-		return _spawntable.get(i);
-	}
+    public CNpcMaker getTemplate(int id) {
+        return snapshot.makers().get(id);
+    }
 }

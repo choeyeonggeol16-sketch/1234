@@ -1,20 +1,20 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1CastleGuardInstance;
 import l1j.server.server.model.Instance.L1GuardInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.npc.ai.CDesirePQ;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.npc.ai.NpcServer;
+import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.npc.ai.CNPCServer;
 
 /**
  * NPC creature action controller.
  *
- * NC-style ownership split:
- * - AiRuntime chooses the next primitive action id.
+ * reference design ownership split:
+ * - CNpcAI chooses the next primitive action id.
  * - this controller executes only on the NPC's fixed CIO owner.
  * - current/pending state stays on L1NpcInstance; no per-NPC controller object.
  * - action cadence is driven by CIO shared wheel, not AiEngine polling.
@@ -37,6 +37,8 @@ public final class CCreatureController {
     public static final byte ACTION_MOVE_AROUND_NATIVE  = 12;
     public static final byte ACTION_USE_SKILL = 13;
     public static final byte ACTION_MOVE_TO_TARGET_RELATIVE = 14;
+    public static final byte ACTION_MOVE_TO_POINT = 15;
+    public static final byte ACTION_MOVE_TO_OBJECT = 16;
 
     public static final byte RESULT_RUNNING = 0;
     public static final byte RESULT_DONE    = 1;
@@ -69,6 +71,11 @@ public final class CCreatureController {
             return;
         }
 
+        // Hidden NPCs resume only through their existing appearance event.
+        if (creature.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE) {
+            return;
+        }
+
         /*
          * Claim the current action deadline before crossing threads. This keeps
          * a second external AI wake from submitting another immediate action
@@ -85,7 +92,7 @@ public final class CCreatureController {
 
     /**
      * CIO owner only. Applies an AI decision and immediately performs the same
-     * first action tick the old AiRuntime -> CCreatureController.tick path did.
+     * first action tick the old CNpcAI -> CCreatureController.tick path did.
      */
     public static void acceptFromAi(
             final L1NpcInstance creature,
@@ -95,13 +102,21 @@ public final class CCreatureController {
         if (creature == null) {
             return;
         }
-        if (!creature.aiEngineIsRunning()) {
+        if (!creature.aiEngineIsRunning()
+                || creature.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE) {
             creature.npcActionReleaseCadence();
             return;
         }
 
+        // An already queued ordinary AI decision must not replace an
+        // absolute return. Explicit cancellation still enters cancelFromAi.
+        if (dMoveTo.isReturningHome(creature)
+                && action != ACTION_MOVE_TO_POINT) {
+            return;
+        }
+
         if (action == ACTION_THINK
-                && ActionAccess.currentAction(creature)
+                && CCreatureController.currentAction(creature)
                         == ACTION_MOVE_AROUND_NATIVE) {
             // A THINK wake does not necessarily mean a higher desire won.
             // Retain the in-flight random segment/rest when MOVE_AROUND is
@@ -120,7 +135,7 @@ public final class CCreatureController {
             CMoveAroundAction.onEnd(creature, RESULT_DONE);
             creature.npcActionReleaseCadence();
             creature._nextAllowedTickMs = System.currentTimeMillis();
-            NpcServer.getInstance().wake(creature);
+            CNPCServer.getInstance().wake(creature);
             return;
         }
 
@@ -151,10 +166,10 @@ public final class CCreatureController {
             return;
         }
 
-        if (ActionAccess.currentAction(creature) == ACTION_THINK) {
+        if (CCreatureController.currentAction(creature) == ACTION_THINK) {
             creature.npcActionReleaseCadence();
             creature._nextAllowedTickMs = System.currentTimeMillis();
-            NpcServer.getInstance().wake(creature);
+            CNPCServer.getInstance().wake(creature);
             return;
         }
 
@@ -189,39 +204,44 @@ public final class CCreatureController {
             return;
         }
 
+        if (creature.waitingForOwnerTeleport()) {
+            armNext(creature, generation, nowMs);
+            return;
+        }
+
         if (SetMoving.debugTraceActor(creature)) {
             System.out.println(
                     "[CHASE-OWNER] t=" + nowMs
                     + " actor=" + creature.getId()
-                    + " action=" + ActionAccess.currentAction(creature)
+                    + " action=" + CCreatureController.currentAction(creature)
                     + " preflight=" + runLegacyPreflight
                     + " sleepBefore=" + creature.getSleepTime()
                     + " pos=" + creature.getX() + "," + creature.getY());
         }
 
         if (runLegacyPreflight) {
-            final byte pre = AiRuntime.beforeActionTick(creature, nowMs);
+            final byte pre = CNpcAI.beforeActionTick(creature, nowMs);
 
-            if (pre == AiRuntime.PRE_STOP) {
+            if (pre == CNpcAI.PRE_STOP) {
                 creature.npcActionInvalidateGeneration();
-                AiRuntime.stopFromController(creature);
+                CNpcAI.stopFromController(creature);
                 return;
             }
 
-            if (pre == AiRuntime.PRE_WAIT) {
+            if (pre == CNpcAI.PRE_WAIT) {
                 armNext(creature, generation, nowMs);
                 return;
             }
 
-            if (pre == AiRuntime.PRE_RETHINK) {
+            if (pre == CNpcAI.PRE_RETHINK) {
                 creature.npcActionReleaseCadence();
                 creature._nextAllowedTickMs = nowMs;
-                NpcServer.getInstance().wake(creature);
+                CNPCServer.getInstance().wake(creature);
                 return;
             }
         } else {
             // First action tick still respects async cast/freeze/paralysis gates.
-            if (creature._castingSkill.get()) {
+            if (creature.isCastingSkill()) {
                 creature.setSleepTime(200L);
                 armNext(creature, generation, nowMs);
                 return;
@@ -236,9 +256,7 @@ public final class CCreatureController {
                 return;
             }
 
-            if (creature.isParalyzed()
-                    || creature.isSleeped()
-                    || creature.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+            if (!CCreatureSkillMod.CanActNpc(creature)) {
 
                 creature.setSleepTime(200L);
                 armNext(creature, generation, nowMs);
@@ -246,7 +264,7 @@ public final class CCreatureController {
             }
         }
 
-        if (ActionAccess.currentAction(creature) == ACTION_THINK) {
+        if (CCreatureController.currentAction(creature) == ACTION_THINK) {
             armNext(creature, generation, nowMs);
             return;
         }
@@ -256,7 +274,7 @@ public final class CCreatureController {
         if (stop) {
             creature.npcActionInvalidateGeneration();
             creature.npcActionReleaseCadence();
-            AiRuntime.stopFromController(creature);
+            CNpcAI.stopFromController(creature);
             return;
         }
 
@@ -283,7 +301,7 @@ public final class CCreatureController {
             System.out.println(
                     "[CHASE-SCHED] t=" + nowMs
                     + " actor=" + creature.getId()
-                    + " action=" + ActionAccess.currentAction(creature)
+                    + " action=" + CCreatureController.currentAction(creature)
                     + " sleep=" + creature.getSleepTime()
                     + " delay=" + delay
                     + " pos=" + creature.getX() + "," + creature.getY());
@@ -304,6 +322,12 @@ public final class CCreatureController {
             final byte action,
             final byte pendingAction) {
 
+        // A group follow completes one step then returns to THINK. Retain
+        // its goal across that boundary, but not when a different action wins.
+        if (action != ACTION_FOLLOW_GROUP && action != ACTION_THINK
+                && creature.getMobGroupInfo() != null) {
+            dMoveFormation.clearIfActive(creature);
+        }
         switch (action) {
         case ACTION_USE_SKILL:
             set(creature, ACTION_USE_SKILL);
@@ -346,6 +370,8 @@ public final class CCreatureController {
         case ACTION_FOLLOW_MASTER:
         case ACTION_FOLLOW_GROUP:
         case ACTION_MOVE:
+        case ACTION_MOVE_TO_POINT:
+        case ACTION_MOVE_TO_OBJECT:
             CMoveAction.set(creature, action);
             return;
 
@@ -376,7 +402,7 @@ public final class CCreatureController {
             final L1NpcInstance creature,
             final long nowMs) {
 
-        switch (ActionAccess.currentAction(creature)) {
+        switch (CCreatureController.currentAction(creature)) {
         case ACTION_ATTACK:
         case ACTION_MOVE_TO_TARGET:
         case ACTION_MOVE_TO_TARGET_RELATIVE:
@@ -386,7 +412,7 @@ public final class CCreatureController {
             return false;
 
         case ACTION_USE_SKILL:
-            CSkillAction.onDesireTick(creature);
+            dUseSkill.onDesireTick(creature);
             return false;
 
         case ACTION_MOVE_AROUND_NATIVE: {
@@ -414,20 +440,29 @@ public final class CCreatureController {
 
         case ACTION_FOLLOW_MASTER:
         case ACTION_FOLLOW_GROUP:
-        case ACTION_MOVE: {
-            final byte current = ActionAccess.currentAction(creature);
+        case ACTION_MOVE:
+        case ACTION_MOVE_TO_POINT:
+        case ACTION_MOVE_TO_OBJECT: {
+            final byte current = CCreatureController.currentAction(creature);
+            final int generation = creature.npcActionGeneration();
             final byte result = CMoveAction.onTick(
                     creature,
                     current);
 
-            if (result != RESULT_RUNNING) {
+            if (result != RESULT_RUNNING
+                    && generation == creature.npcActionGeneration()
+                    && current == CCreatureController.currentAction(creature)) {
+                // Move/teleport callbacks may synchronously install B while
+                // A's old action tick is returning. A must not retire B.
                 CMoveAction.onEnd(
                         creature,
                         current,
                         result);
             }
 
-            return result == RESULT_INVALID;
+            return result == RESULT_INVALID
+                    && current != ACTION_MOVE_TO_POINT
+                    && current != ACTION_MOVE_TO_OBJECT;
         }
 
         case ACTION_STAND: {
@@ -442,7 +477,19 @@ public final class CCreatureController {
         }
 
         case ACTION_NOTHING: {
+            // Guards now use their own return/stand path rather than the
+            // companion stop branch. Preserve its pending-hate wake checks.
+            if (CStandAction.isGuard(creature)
+                    && (creature.hasPendingHate() || creature.getTarget() != null)) {
+                rethinkNow(creature);
+                return false;
+            }
             final byte result = CNothingAction.onTick(creature);
+            if (CStandAction.isGuard(creature)
+                    && (creature.hasPendingHate() || creature.getTarget() != null)) {
+                rethinkNow(creature);
+                return false;
+            }
 
             if (result != RESULT_RUNNING) {
                 CNothingAction.onEnd(
@@ -473,7 +520,7 @@ public final class CCreatureController {
                  *
                  * Do not change ordinary NPC/monster idle behavior. Only the
                  * two guard classes cancel this STOP when a hate event is
-                 * already pending, then return to THINK so AiRuntime drains it
+                 * already pending, then return to THINK so CNpcAI drains it
                  * and selects MOVE_TO_TARGET / ATTACK normally.
                  */
                 if ((creature instanceof L1GuardInstance
@@ -545,7 +592,7 @@ public final class CCreatureController {
             return;
         }
 
-        final byte action = ActionAccess.currentAction(creature);
+        final byte action = CCreatureController.currentAction(creature);
 
         if (action == ACTION_ESCAPE) {
             executeEscapeAction(creature, target);
@@ -654,8 +701,8 @@ public final class CCreatureController {
         }
 
         transitionFrom(creature, action);
-        ActionAccess.currentAction(creature, action);
-        ActionAccess.pendingAction(creature, ACTION_NONE);
+        CCreatureController.currentAction(creature, action);
+        CCreatureController.pendingAction(creature, ACTION_NONE);
     }
 
     public static void set(
@@ -668,15 +715,15 @@ public final class CCreatureController {
         }
 
         transitionFrom(creature, action);
-        ActionAccess.currentAction(creature, action);
-        ActionAccess.pendingAction(creature, pendingAction);
+        CCreatureController.currentAction(creature, action);
+        CCreatureController.pendingAction(creature, pendingAction);
     }
 
     private static void transitionFrom(
             final L1NpcInstance creature,
             final byte nextAction) {
 
-        final byte previous = ActionAccess.currentAction(creature);
+        final byte previous = CCreatureController.currentAction(creature);
         if (previous == nextAction) {
             return;
         }
@@ -692,8 +739,20 @@ public final class CCreatureController {
         } else if (previous == ACTION_MOVE_AROUND_NATIVE) {
             // Preserve the reserved ring hand-off to the new chase action.
             CMoveAroundAction.onInterrupted(creature);
+        } else if (previous == ACTION_GET_ITEM) {
+            CGetItemAction.onInterrupted(creature);
+        } else if (previous == ACTION_FOLLOW_GROUP && nextAction != ACTION_THINK) {
+            dMoveFormation.clearIfActive(creature);
         } else if (previous == ACTION_MOVE_TO_TARGET_WAIT) {
             CMoveToTargetWaitAction.clear(creature);
+        } else if ((previous == ACTION_MOVE_TO_POINT
+                    || previous == ACTION_MOVE_TO_OBJECT)
+                && nextAction != ACTION_MOVE_TO_POINT
+                && nextAction != ACTION_MOVE_TO_OBJECT
+                && creature._scriptMoveMapId != -1) {
+            // A combat event or cancelled script retires only this
+            // noncombat destination, never the new ATTACK target/desire.
+            CMoveAction.clearScriptMove(creature);
         }
     }
 
@@ -704,10 +763,10 @@ public final class CCreatureController {
             return;
         }
 
-        final byte pending = ActionAccess.pendingAction(creature);
+        final byte pending = CCreatureController.pendingAction(creature);
 
         if (pending != ACTION_NONE) {
-            ActionAccess.pendingAction(creature, ACTION_NONE);
+            CCreatureController.pendingAction(creature, ACTION_NONE);
 
             if (pending == ACTION_ATTACK) {
                 CAttackAction.set(creature);
@@ -728,8 +787,8 @@ public final class CCreatureController {
         }
 
         transitionFrom(creature, ACTION_THINK);
-        ActionAccess.pendingAction(creature, ACTION_NONE);
-        ActionAccess.currentAction(creature, ACTION_THINK);
+        CCreatureController.pendingAction(creature, ACTION_NONE);
+        CCreatureController.currentAction(creature, ACTION_THINK);
     }
 
 
@@ -747,12 +806,12 @@ public final class CCreatureController {
         creature.npcActionInvalidateGeneration();
         creature.npcActionReleaseCadence();
         creature._nextAllowedTickMs = System.currentTimeMillis();
-        NpcServer.getInstance().wake(creature);
+        CNPCServer.getInstance().wake(creature);
     }
 
     /**
-     * AI stop/delete bridge. Must run on the fixed CIO owner so ThreadLocal
-     * movement intent/path state is cleared on the same thread that created it.
+     * AI stop/delete bridge. The fixed CIO owner retires movement action
+     * payload and its owner-local PathFinder state together.
      */
     public static void cancelFromAi(final L1NpcInstance creature) {
         if (creature == null) {
@@ -768,13 +827,34 @@ public final class CCreatureController {
         // Cancellation does not invoke transitionFrom(). The normal exit
         // from a random walk does, so mirror its cleanup here before this
         // NPC can be reactivated or have its object id reused.
-        if (ActionAccess.currentAction(creature) == ACTION_MOVE_AROUND_NATIVE) {
+        SetMoving.clearActionMoveState(creature);
+        if (CCreatureController.currentAction(creature) == ACTION_MOVE_AROUND_NATIVE) {
             CMoveAroundAction.onInterrupted(creature);
+        } else if (CCreatureController.currentAction(creature) == ACTION_GET_ITEM) {
+            CGetItemAction.onInterrupted(creature);
+        } else if ((CCreatureController.currentAction(creature) == ACTION_MOVE_TO_POINT
+                        || CCreatureController.currentAction(creature) == ACTION_MOVE_TO_OBJECT)
+                && creature._scriptMoveMapId != -1) {
+            CMoveAction.clearScriptMove(creature);
         } else {
             SetMoving.clear(creature);
         }
-        ActionAccess.pendingAction(creature, ACTION_NONE);
-        ActionAccess.currentAction(creature, ACTION_THINK);
+        CCreatureController.pendingAction(creature, ACTION_NONE);
+        CCreatureController.currentAction(creature, ACTION_THINK);
+
+        // Death confirmation and reward completion both reuse this owner
+        // cancellation. Do not clear contribution while rewards are pending.
+        if (creature.isDead() && !creature.isDestroyed()) {
+            CSkillAction2.resetAllSkillUseCount(creature);
+            if (!creature.isDeathProcessing()) {
+                synchronized (creature) {
+                    if (creature.isDead() && !creature.isDestroyed()
+                            && !creature.isDeathProcessing()) {
+                        creature.allTargetClear();
+                    }
+                }
+            }
+        }
     }
 
     public static boolean isCombatAction(final byte action) {
@@ -784,5 +864,31 @@ public final class CCreatureController {
                 || action == ACTION_ATTACK
                 || action == ACTION_USE_SKILL
                 || action == ACTION_ESCAPE;
+    }
+
+    public static byte currentAction(final L1NpcInstance npc) {
+        return npc._aiAction;
+    }
+
+    public static void currentAction(
+            final L1NpcInstance npc,
+            final byte action) {
+        npc._aiAction = action;
+    }
+
+    public static byte pendingAction(final L1NpcInstance npc) {
+        return npc._pendingAiAction;
+    }
+
+    public static void pendingAction(
+            final L1NpcInstance npc,
+            final byte action) {
+        npc._pendingAiAction = action;
+    }
+
+    public static void sleep(
+            final L1NpcInstance npc,
+            final long sleepTime) {
+        npc.setSleepTime(sleepTime);
     }
 }

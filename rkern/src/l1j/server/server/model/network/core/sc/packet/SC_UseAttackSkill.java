@@ -4,15 +4,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
 
 public final class SC_UseAttackSkill {
 
@@ -20,13 +20,13 @@ public final class SC_UseAttackSkill {
 			new AtomicInteger(0);
 
 	private static final int WIRE_SIZE =
-			ConnectionConfig.HEADER_SIZE + 33;
+			CIOConfig.HEADER_SIZE + 33;
 
 	private SC_UseAttackSkill() {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int targetObj,
 			int spellGfx,
@@ -47,7 +47,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int targetObj,
 			int spellGfx,
@@ -69,7 +69,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int targetObj,
 			int spellGfx,
@@ -91,7 +91,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int targetObj,
 			int spellGfx,
@@ -261,7 +261,7 @@ public final class SC_UseAttackSkill {
 						? cha.getId()
 						: 0;
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(cha, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKSKILL, Opcodes.S_ATTACK, fixedActionId, chaId, targetObj, isHit, heading, seq, spellGfx, myX, myY, x, y, true);
+        CSharedBroadcast.sendExtended(cha, CSharedBroadcast.FORMAT_ATTACKSKILL, Opcodes.S_ATTACK, fixedActionId, chaId, targetObj, isHit, heading, seq, spellGfx, myX, myY, x, y, true);
 }
 
 	public static boolean sendAndBroadcast(
@@ -386,7 +386,7 @@ public final class SC_UseAttackSkill {
 						x,
 						y);
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(pc, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKSKILL, Opcodes.S_ATTACK, fixedActionId, chaId, targetObj, isHit, heading, seq, spellGfx, myX, myY, x, y, true);
+        CSharedBroadcast.sendExtended(pc, CSharedBroadcast.FORMAT_ATTACKSKILL, Opcodes.S_ATTACK, fixedActionId, chaId, targetObj, isHit, heading, seq, spellGfx, myX, myY, x, y, true);
         return selfSent;
 }
 
@@ -520,7 +520,7 @@ public final class SC_UseAttackSkill {
 	 * around an arbitrary anchor. One sequence value is shared by all recipients.
 	 */
 	public static boolean sendAndBroadcast(
-			CIOClient selfClient,
+			CUserSocket selfClient,
 			L1Character source,
 			L1Character anchor,
 			int targetObj,
@@ -544,7 +544,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static boolean sendAndBroadcast(
-			CIOClient selfClient,
+			CUserSocket selfClient,
 			L1Character source,
 			L1Character anchor,
 			int targetObj,
@@ -561,6 +561,78 @@ public final class SC_UseAttackSkill {
 
 		final int fixedActionId =
 				fixActionId(source, actionId);
+
+		final int myX = source.getX();
+		final int myY = source.getY();
+
+		final boolean invalidXY =
+				(x == 0 && y == 0)
+						|| (x == myX && y == myY);
+
+		final int heading =
+				invalidXY
+						? source.getHeading()
+						: calcHeading(myX, myY, x, y);
+
+		source.setHeading(heading);
+
+		final int seq = SEQ.incrementAndGet();
+
+		final int chaId =
+				withCastMotion
+						? source.getId()
+						: 0;
+
+		final boolean selfSent =
+				send0(
+						selfClient,
+						fixedActionId,
+						chaId,
+						targetObj,
+						isHit,
+						heading,
+						seq,
+						spellGfx,
+						myX,
+						myY,
+						x,
+						y);
+
+		broadcastPrepared(
+				anchor,
+				fixedActionId,
+				chaId,
+				targetObj,
+				isHit,
+				heading,
+				seq,
+				spellGfx,
+				myX,
+				myY,
+				x,
+				y);
+
+		return selfSent;
+	}
+
+	public static boolean sendDollAndBroadcast(
+			CUserSocket selfClient,
+			L1DollInstance source,
+			L1Character anchor,
+			int targetObj,
+			int spellGfx,
+			int x,
+			int y,
+			int actionId,
+			int isHit,
+			boolean withCastMotion) {
+
+		if (source == null || anchor == null) {
+			return false;
+		}
+
+		final int fixedActionId =
+				source.getCurrentSpriteId() == 4013 ? ActionCodes.ACTION_Attack : actionId;
 
 		final int myX = source.getX();
 		final int myY = source.getY();
@@ -730,11 +802,11 @@ public final class SC_UseAttackSkill {
 			int myY,
 			int targetX,
 			int targetY) {
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKSKILL, Opcodes.S_ATTACK, actionId, chaId, targetObjId, isHit, heading, seq, spellGfx, myX, myY, targetX, targetY, true);
+        CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ATTACKSKILL, Opcodes.S_ATTACK, actionId, chaId, targetObjId, isHit, heading, seq, spellGfx, myX, myY, targetX, targetY, true);
     }
 
 	private static boolean send0(
-			CIOClient client,
+			CUserSocket client,
 			int actionId,
 			int chaId,
 			int targetObjId,
@@ -752,7 +824,7 @@ public final class SC_UseAttackSkill {
 		}
 
 		final CUserSocket connection =
-				client.getConnection();
+				client;
 
 		if (connection == null
 				|| !connection.isClientConnected()) {
@@ -768,7 +840,7 @@ public final class SC_UseAttackSkill {
 			return false;
 		}
 
-		final WriteBuffer buffer =
+		final Assemble buffer =
 				frame.buffer();
 
 		boolean committed = false;

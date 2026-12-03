@@ -1,19 +1,20 @@
 package l1j.server.server.model.item.function;
+
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.datatables.CObjectDB;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.utils.CommonUtil;
 
-import java.util.concurrent.ThreadLocalRandom;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1Inventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -26,7 +27,7 @@ final class RandomEnchantBoxTransactions {
     private RandomEnchantBoxTransactions() {}
 
     static void useRandomEnchantBox(L1PcInstance pc, L1ItemInstance box) {
-        if (pc == null || box == null || pc.getInventory().getItem(box.getId()) != box) return;
+        if (pc == null || box == null || pc.getInventory().GetByServerID(box.getId()) != box) return;
         final int[] rewards;
         final int[] enchants;
         final int boxId = box.getItemId();
@@ -48,10 +49,9 @@ final class RandomEnchantBoxTransactions {
         }
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, box.getId())) {
             if (!tx.debit(box, 1)) return;
-            final ThreadLocalRandom random = ThreadLocalRandom.current();
-            final int itemId = rewards[random.nextInt(rewards.length)];
-            final int enchant = enchants[random.nextInt(enchants.length)];
-            final L1Item template = ItemTable.getInstance().getTemplate(itemId);
+            final int itemId = rewards[GameRandom.nextInt(rewards.length)];
+            final int enchant = enchants[GameRandom.nextInt(enchants.length)];
+            final L1Item template = CObjectDB.LoadItem().getTemplate(itemId);
             if (template == null) {
                 SC_SystemMessage.send(pc, "상자 보상 아이템 설정을 확인해 주세요.");
                 return;

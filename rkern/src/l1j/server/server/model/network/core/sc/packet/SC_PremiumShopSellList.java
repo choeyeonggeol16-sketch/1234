@@ -1,19 +1,24 @@
 package l1j.server.server.model.network.core.sc.packet;
 
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.shop.NpcShopView;
+import l1j.server.server.model.shop.CEquipmentExchange;
+import l1j.server.server.IdFactory;
+import l1j.server.server.datatables.CObjectDB;
 import java.nio.charset.Charset;
 import java.util.List;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.datatables.ShopTable;
+import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
-import l1j.server.server.model.shop.L1Shop;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.templates.L1ShopItem;
 
@@ -31,29 +36,43 @@ public final class SC_PremiumShopSellList {
         return pc != null && send(pc.getNetConnection(), npcId, objId);
     }
 
-    public static boolean send(CIOClient client, int npcId) {
+    public static boolean send(CUserSocket client, int npcId) {
         return send(client, npcId, 0);
     }
 
-    public static boolean send(CIOClient client, int npcId, int objId) {
+    public static boolean send(CUserSocket client, int npcId, int objId) {
+        return send(client, npcId, objId, null);
+    }
+
+    public static boolean sendEquipmentExchange(CUserSocket client, CEquipmentExchange.Selection exchange) {
+        return send(client, exchange.shopId(), IdFactory.getInstance().nextId(), exchange);
+    }
+
+    private static boolean send(CUserSocket client, int npcId, int objId, CEquipmentExchange.Selection exchange) {
+        if (npcId == 7320055) return false;
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final L1Shop shop = ShopTable.getInstance().get(npcId);
+        final CBuySell shop = ShopTable.getInstance().get(npcId);
         List<L1ShopItem> list = null;
         if (shop != null) {
             try { list = shop.getSellingItems(); } catch (Exception ignored) {}
         }
         final int limit = list == null ? 0 : list.size();
+        final L1ShopItem[] offers = new L1ShopItem[limit];
         final int[] values = new int[limit << 2];
         final byte[][] encodedNames = new byte[limit][];
         final byte[][] statuses = new byte[limit][];
         int count = 0;
         final int tailSize = premiumShopTailSize(npcId);
-        long capacity = ConnectionConfig.HEADER_SIZE + 7L;
+        long capacity = CIOConfig.HEADER_SIZE + 7L;
+        final L1PcInstance pc = connection.getActiveChar();
+        final L1TaxCalculator taxes = new L1TaxCalculator(shop == null ? 0 : shop.getNpcId());
         for (int i = 0; i < limit; ++i) {
             final L1ShopItem shopItem = list.get(i);
-            if (shopItem == null || shopItem.getItem() == null) continue;
+            if (!shop.canOffer(shopItem, pc)) continue;
+            final int price = shop.checkoutPrice(shopItem, taxes);
+            if (price < 0) continue;
             final L1Item item = shopItem.getItem();
             final String name;
             if (shopItem.getPackCount() > 1) {
@@ -66,7 +85,7 @@ public final class SC_PremiumShopSellList {
                 name = item.getName();
             }
             byte[] status = null;
-            final L1Item template = ItemTable.getInstance().getTemplate(item.getItemId());
+            final L1Item template = CObjectDB.GetItem(item.getItemId());
             if (template != null) {
                 final L1ItemInstance dummy = new L1ItemInstance();
                 dummy.setItem(template);
@@ -77,21 +96,31 @@ public final class SC_PremiumShopSellList {
             if (status.length > 255 || count >= 65535) return false;
             final byte[] encodedName = name == null ? EMPTY : name.getBytes(MS949);
             capacity += 16L + encodedName.length + status.length;
-            if (capacity + tailSize > ConnectionConfig.MAX_WIRE_PACKET_SIZE) return false;
+            if (capacity + tailSize > CIOConfig.MAX_WIRE_PACKET_SIZE) return false;
             final int j = count << 2;
             values[j] = i;
+            offers[i] = shopItem;
             values[j + 1] = item.getGfxId();
-            values[j + 2] = shopItem.getPrice();
+            values[j + 2] = price;
             values[j + 3] = Math.max(0, item.getUseType());
             encodedNames[count] = encodedName;
             statuses[count++] = status;
         }
         capacity += tailSize;
+        final NpcShopView view;
+        if (exchange != null) {
+            if (count == 0 || pc == null || !connection.ownsReadyGameSession()) return false;
+            view = NpcShopView.equipmentExchange(connection, pc, objId, shop, offers, exchange);
+            if (!view.currentFor(connection, pc)) return false;
+        } else {
+            view = pc != null && shop != null && CWorld.getInstance().findObject(objId) instanceof L1NpcInstance npc
+                    ? NpcShopView.purchase(connection, pc, npc, objId, shop, offers) : null;
+        }
         final CIOFrame frame = connection.beginDirectFrame((int) capacity);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_BUY_LIST);
             buffer.writeD(objId);
             buffer.writeH(count);
@@ -114,8 +143,9 @@ public final class SC_PremiumShopSellList {
                 return false;
             }
             committed = connection.commitDirectFrame(frame);
+            if (committed) connection.publishNpcShopView(pc, view);
             return committed;
-        } catch (WriteBuffer.RegisteredCapacityExceededException e) {
+        } catch (Assemble.RegisteredCapacityExceededException e) {
             System.err.println("[RPremiumShopSellList] SEND capacity exceeded npcId="
                     + npcId + " reserved=" + capacity
                     + " written=" + frame.buffer().position());
@@ -129,7 +159,7 @@ public final class SC_PremiumShopSellList {
         return npcId == 900107 ? 4 : 2;
     }
 
-    private static void writePremiumShopTail(WriteBuffer buffer, int npcId) {
+    private static void writePremiumShopTail(Assemble buffer, int npcId) {
         if (npcId == 7200002) {
             buffer.writeC(253);
             buffer.writeC(255);
@@ -158,8 +188,6 @@ public final class SC_PremiumShopSellList {
             buffer.writeH(17619);
         } else if (npcId == 8500140) {
             buffer.writeH(17368);
-        } else if (npcId == 7320055) {
-            buffer.writeH(7626);
         } else if (npcId == 2999 || npcId == 2998) {
             buffer.writeH(30050);
         } else if (npcId == 200005 || npcId == 7320222 || npcId == 7320223) {

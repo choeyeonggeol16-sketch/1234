@@ -1,32 +1,25 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.sql.PreparedStatement;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.MJKDASystem.MJKDALoader;
-import l1j.server.MJRaidSystem.MJRaidSpace;
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Updator;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.Handler;
-import l1j.server.MJTemplate.ObServer.MJCopyMapObservable;
+
 import l1j.server.server.BadNamesList;
 import l1j.server.server.Opcodes;
-import l1j.server.server.UserCommands;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
+import l1j.server.server.model.network.core.cs.packet.CS_CommonClick;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
+import l1j.server.server.shared.observer.CopyMapObservable;
 import l1j.server.server.utils.CommonUtil;
 
 public final class SC_ChangeCharName {
 
 	private static final Logger _log = Logger.getLogger(SC_ChangeCharName.class.getName());
-
-	private static final int RESULT_NO_PACKET = -1;
-	private static final int RESULT_FAILURE = 0;
-	private static final int RESULT_SUCCESS = 1;
 
 	private SC_ChangeCharName() { }
 
@@ -34,19 +27,19 @@ public final class SC_ChangeCharName {
 		return pc != null && send(pc.getNetConnection(), 2, false);
 	}
 
-	public static boolean sendResult(CIOClient client, boolean success) {
+	public static boolean sendResult(CUserSocket client, boolean success) {
 		return send(client, 1, success);
 	}
 
-	private static boolean send(CIOClient client, int mode, boolean success) {
+	private static boolean send(CUserSocket client, int mode, boolean success) {
 		if (client == null || !client.isConnected()) return false;
-		final CUserSocket conn = client.getConnection();
+		final CUserSocket conn = client;
 		if (conn == null || !conn.isClientConnected()) return false;
 		final CIOFrame frame = conn.beginDirectFrame(8);
 		if (frame == null) return false;
 		boolean committed = false;
 		try {
-			final WriteBuffer buffer = frame.buffer();
+			final Assemble buffer = frame.buffer();
 			buffer.writeC(Opcodes.S_VOICE_CHAT);
 			if (mode == 1) {
 				buffer.writeC(0x1E);
@@ -63,86 +56,43 @@ public final class SC_ChangeCharName {
 		}
 	}
 
-	/**
-	 * 캐릭터 이름 변경 비즈니스 로직 수행
-	 */
-	public static int doChangeCharName(L1PcInstance pc, String sourceName, String destinationName) {
-		if (pc == null || sourceName == null || destinationName == null) {
-			return RESULT_FAILURE;
-		}
-
-		try {
-			if (!isValidNewName(destinationName)) {
-				return RESULT_FAILURE;
-			}
-
-			if (!pc.getInventory().checkItem(408991, 1)) {
-				if (pc.getNetConnection() != null) {
-					pc.getNetConnection().close();
-				}
-				return RESULT_NO_PACKET;
-			}
-
-			// 3. DB 캐릭터 이름 업데이트
-			Updator.exec("UPDATE characters SET char_name=? WHERE char_name=?", new Handler() {
-				@Override
-				public void handle(PreparedStatement pstm) throws Exception {
-					pstm.setString(1, destinationName);
-					pstm.setString(2, pc.getName());
-				}
-			});
-
-			// 4. DB KDA 정보 업데이트
-			Updator.exec("UPDATE tb_kda SET name=? WHERE name=? OR objid=?", new Handler() {
-				@Override
-				public void handle(PreparedStatement pstm) throws Exception {
-					pstm.setString(1, destinationName);
-					pstm.setString(2, sourceName);
-					pstm.setInt(3, pc.getId());
-				}
-			});
-
-			try {
-				MJKDALoader.getInstance().getChangeName(pc.getId(), destinationName);
-			} catch (Exception e) {
-				_log.log(Level.SEVERE, "KDA 이름 변경 업데이트 실패", e);
-			}
-
-			// 5. 캐릭 정보 저장 및 상태 갱신
-			pc.save();
-			pc.setChangechaname(false);
-
-			if (pc.getNetConnection() != null) {
-				System.out.println(String.format("[%s][%s] %s에서 %s로 캐릭명 변경.\r\n",
-						CommonUtil.getLocalTime(),
-						pc.getNetConnection().getIp(),
-						sourceName,
-						destinationName));
-			}
-
-			pc.getInventory().consumeItem(408991, 1);
-//			if (pc.is_shift_transfer()) {
-//				pc.set_shift_type(MJEShiftObjectType.NONE);
-//			} else {
-//				pc.getInventory().consumeItem(408991, 1);
-//			}
-
-			// 7. 후속 연동 데이터 정리 (친구, 편지, 맵 오프셋 등)
-			UserCommands.buddys(pc);
-			UserCommands.편지삭제(pc);
-			MJCopyMapObservable.getInstance().resetPosition(pc);
-			MJRaidSpace.getInstance().getBackPc(pc);
-
-			// 8. 캐릭터 선택창 리스타트 처리
-			CS_CharSelect.restartProcess(pc);
-			return RESULT_SUCCESS;
-
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "캐릭터 이름 변경 로직 처리 중 예외 발생 - PC: " + sourceName, e);
-		}
-
-		return RESULT_FAILURE;
-	}
+    public static void requestChange(L1PcInstance pc, String sourceName, String destinationName) {
+        final CUserSocket client = pc.getNetConnection();
+        if (client == null) return;
+        final Runnable failed = () -> {
+            if (client.getActiveChar() == pc && pc.getNetConnection() == client) {
+                sendResult(client, false);
+                if (client.getAccount() != null) CS_CommonClick.sendCharAmountAndPacks(client);
+            }
+        };
+        if (!pc.getName().equals(sourceName) || !isValidNewName(destinationName)) {
+            failed.run();
+            return;
+        }
+        if (!pc.getInventory().HaveItemByClassId(408991, 1)) {
+            client.close();
+            return;
+        }
+        try {
+            final boolean accepted = CDB.RequestRenameCharacter(pc, destinationName, () -> {
+                pc.setChangechaname(false);
+                _log.info(() -> String.format("[%s][%s] %s에서 %s로 캐릭명 변경.",
+                        CommonUtil.getLocalTime(), client.getIp(), sourceName, destinationName));
+                try {
+                    CopyMapObservable.getInstance().resetPosition(pc);
+                    RaidSpace.getInstance().getBackPc(pc);
+                } catch (RuntimeException failure) {
+                    _log.log(Level.WARNING, "Post-rename game cleanup failed: " + destinationName, failure);
+                }
+                try { sendResult(client, true); }
+                finally { CS_CharSelect.requestRestartAfter(pc, 0); }
+            }, failed);
+            if (!accepted) failed.run();
+        } catch (RuntimeException rejected) {
+            _log.log(Level.WARNING, "Character rename was not accepted: " + sourceName, rejected);
+            failed.run();
+        }
+    }
 
 	/**
 	 * 변경할 캐릭터 이름의 유효성 검사 (중복 코드 및 연산 낭비 최적화)
@@ -162,7 +112,7 @@ public final class SC_ChangeCharName {
 		}
 
 		// DB 및 시스템 상의 이름 중복 체크
-		if (CharacterTable.getInstance().isContainNameList(name)
+		if (CUserDb.getInstance().isContainNameList(name)
 				|| BadNamesList.getInstance().isBadName(name)) {
 			return false;
 		}
@@ -187,8 +137,13 @@ public final class SC_ChangeCharName {
 			}
 		}
 
-		// 특수문자/알파벳 혼용 규칙 검증
-		return UserCommands.isAlphaNumeric(name);
+		// Preserve the legacy supported-character requirement without command dependencies.
+		for (int i = 0; i < name.length(); i++) {
+			char ch = name.charAt(i);
+			if ((ch >= 'A' && ch <= 'z') || (ch >= '0' && ch <= '9')
+					|| (ch >= 44032 && ch <= 55203)) return true;
+		}
+		return false;
 	}
 
 }

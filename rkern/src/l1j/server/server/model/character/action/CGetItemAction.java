@@ -2,39 +2,46 @@ package l1j.server.server.model.character.action;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import l1j.server.Config;
-import l1j.server.MJRaidSystem.MJRaidObject;
-import l1j.server.MJRaidSystem.MJRaidSpace;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.GameServer;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Party;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.Item.Drop.PartyLootCursor;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.monitor.Logger.ItemActionType;
-import l1j.server.server.monitor.LoggerInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.instance.raid.RaidObject;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
+import l1j.server.server.logd.CLogD.ItemActionType;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.MessageUtil;
-import l1j.server.server.utils.TYUtil;
 
 public final class CGetItemAction extends CNewAction {
 
     private static final long MAX_STACKABLE = 2_000_000_000L;
+    private static final Logger LOG = Logger.getLogger(CGetItemAction.class.getName());
+    private record Announcements(String configuredIds, int[] ids) {}
+    private static volatile Announcements announcements = new Announcements("", new int[0]);
 
     private L1ItemInstance pickupItem;
-    private L1PcInventory pickupInven;
-    private L1Inventory pickupGInven;
+    private CUserInventory pickupInven;
+    private CInventory pickupGInven;
     private long effectiveAmount;
+    private boolean disconnectAfterPickup;
 
     CGetItemAction(CCreatureController controller) {
         super(controller);
@@ -61,6 +68,7 @@ public final class CGetItemAction extends CNewAction {
         final long requestedAmount = controller.l0();
 
         clearTemp();
+        CTrade blockedTrade = null;
 
         try {
             /*
@@ -72,8 +80,13 @@ public final class CGetItemAction extends CNewAction {
                 return true;
             }
 
+            // OFF User::GetItem: abort the pickup as well as the trade.
+            // Close outside the ground monitor; close may resync inventory.
+            blockedTrade = owner.GetTrade();
+            if (blockedTrade != null) return true;
+
             pickupGInven =
-                    L1World.getInstance().findGroundInventory(x, y, owner.getMapId());
+                    CWorld.getInstance().findGroundInventory(x, y, owner.getMapId());
 
             if (pickupGInven == null) {
                 return true;
@@ -87,7 +100,7 @@ public final class CGetItemAction extends CNewAction {
                     return true;
                 }
 
-                final L1Party party = owner.getParty();
+                final CParty party = owner.getParty();
                 final int itemId = pickupItem.getItemId();
                 final int dropMobId = pickupItem.isDropMobId();
 
@@ -96,18 +109,39 @@ public final class CGetItemAction extends CNewAction {
                         && party.getLeader().getPartyType() == 1
                         && party.getNumOfMembers() > 1;
 
-                if (partyAuto) {
-                    picked = handlePartyDistribution(
-                            owner,
-                            party,
-                            itemId,
-                            dropMobId,
-                            effectiveAmount);
-                } else {
-                    picked = handleSinglePickup(
-                            owner,
-                            party,
-                            effectiveAmount);
+                if (!partyAuto && pickupGInven instanceof L1GroundInventory ground
+                        && L1GroundInventory.supportsReceiptPickup(pickupItem)) {
+                    final L1ItemInstance pickedItem = pickupItem;
+                    final int count = (int) effectiveAmount;
+                    if (!ground.RequestPickItem(owner, pickedItem, count, () -> {
+                        try {
+                            notifySinglePickup(owner, party, pickedItem);
+                            finalizePickup(owner, tId, count, pickedItem, false);
+                        } catch (RuntimeException notificationFailure) {
+                            LOG.log(Level.WARNING, "Committed pickup notification failed: " + tId,
+                                    notificationFailure);
+                        }
+                    })) blockedTrade = owner.GetTrade();
+                    return true;
+                }
+                // Prevent remote trade attachment during legacy/party pickup.
+                // Receipt pickup reserves its own gate.
+                if (!pickupInven.tryBeginEquipmentChange()) {
+                    blockedTrade = owner.GetTrade();
+                    return true;
+                }
+                try {
+                    blockedTrade = owner.GetTrade();
+                    if (blockedTrade != null) return true;
+                    if (partyAuto) {
+                        picked = handlePartyDistribution(
+                                owner, party, itemId, dropMobId, effectiveAmount);
+                    } else {
+                        picked = handleSinglePickup(
+                                owner, party, effectiveAmount);
+                    }
+                } finally {
+                    pickupInven.endEquipmentChange();
                 }
             }
 
@@ -119,13 +153,21 @@ public final class CGetItemAction extends CNewAction {
                 return true;
             }
 
-            finalizePickup(owner, tId, effectiveAmount);
+            finalizePickup(owner, tId, effectiveAmount, pickupItem, true);
             return true;
         } catch (Throwable t) {
             t.printStackTrace();
             return false;
         } finally {
+            final boolean disconnectOwner = disconnectAfterPickup;
+            disconnectAfterPickup = false;
             clearTemp();
+            // Claim the socket close only after releasing the ground inventory.
+            if (disconnectOwner) {
+                try { GameServer.disconnectChar(owner); }
+                catch (RuntimeException failure) { LOG.log(Level.WARNING, "Pickup disconnect failed", failure); }
+            }
+            if (blockedTrade != null) blockedTrade.RejectPickup(owner);
         }
     }
 
@@ -164,7 +206,7 @@ public final class CGetItemAction extends CNewAction {
          * stale L1ItemInstance 참조를 사용하지 않는다.
          * 현재 ground inventory가 소유한 objectId를 lock 안에서 다시 조회한다.
          */
-        final L1Object obj = pickupGInven.getItem(tId);
+        final CWorldObject obj = pickupGInven.GetByServerID(tId);
         if (!(obj instanceof L1ItemInstance) || obj.getId() != tId) {
             return false;
         }
@@ -177,7 +219,8 @@ public final class CGetItemAction extends CNewAction {
         }
 
         /* 서버에서 pickup 금지로 표시한 item은 direct packet으로도 획득 불가. */
-        if (pickupItem.is_Not_PickUp_Item()) {
+        if (pickupItem.is_Not_PickUp_Item() || pickupItem.isGroundPickupPending()
+                || pickupItem.isGroundDropUnsettled()) {
             return false;
         }
 
@@ -200,15 +243,20 @@ public final class CGetItemAction extends CNewAction {
 
         if (!(pickupInven.getWeight100() > 90 && owner.is_ranking_buff())) {
             if (pickupInven.getWeight100() > 90
-                    || owner.getMaxWeight() <= pickupInven.getWeight()) {
+                    || owner.getMaxWeight() <= pickupInven.GetCarryingWeight()) {
                 owner.sendPackets("소지품이 너무 무겁습니다.");
                 return false;
             }
         }
 
+        if (!pickupItem.TryPickContributedItem(owner)) {
+            SC_ServerMessage.send(owner, 623);
+            return false;
+        }
+
         final L1PcInstance itemOwner = pickupItem.getItemOwner();
         if (itemOwner != null && itemOwner.getId() != owner.getId()) {
-            final L1Party ownerParty = itemOwner.getParty();
+            final CParty ownerParty = itemOwner.getParty();
             if (ownerParty == null || !ownerParty.isMember(owner)) {
                 SC_ServerMessage.send(owner, 623);
                 return false;
@@ -222,10 +270,10 @@ public final class CGetItemAction extends CNewAction {
          * 클라이언트가 0/음수를 보냈다는 이유로 정상 ground item을 지우지 않는다.
          */
         if (itemCount <= 0L || itemCount > MAX_STACKABLE) {
-            GameServer.disconnectChar(owner);
+            disconnectAfterPickup = true;
 
-            pickupGInven.deleteItem(pickupItem);
-            L1World.getInstance().removeObject(pickupItem);
+            pickupGInven.Pop(pickupItem);
+            CWorld.getInstance().removeObject(pickupItem);
             return false;
         }
 
@@ -242,7 +290,7 @@ public final class CGetItemAction extends CNewAction {
             }
 
             final L1ItemInstance invItem =
-                    pickupInven.findItemId(pickupItem.getItemId());
+                    pickupInven.GetFirstItemByClassID(pickupItem.getItemId());
 
             final long sum = invItem == null ? 0L : invItem.getCount();
 
@@ -254,28 +302,27 @@ public final class CGetItemAction extends CNewAction {
             return false;
         }
 
-        return pickupInven.checkAddItem(
+        return pickupInven.CheckAddable(
                 pickupItem,
-                (int) effectiveAmount) == L1Inventory.OK;
+                (int) effectiveAmount) == CInventory.OK;
     }
 
     private boolean handlePartyDistribution(
             L1PcInstance owner,
-            L1Party party,
+            CParty party,
             int itemId,
             int dropMobId,
             long amount) {
 
         final List<L1PcInstance> members = new ArrayList<>();
 
-        for (L1PcInstance m : party.getMembers()) {
+        for (L1PcInstance m : party.getList()) {
             if (m == null || m.isDead()) {
                 continue;
             }
 
             if (m.getMapId() == owner.getMapId()
-                    && m.getLocation().getTileLineDistance(owner.getLocation())
-                            <= Config.PARTY_LOOT_RANGE) {
+                    && m.getTileLineDistance(owner) <= Config.PARTY_LOOT_RANGE) {
                 members.add(m);
             }
         }
@@ -284,7 +331,6 @@ public final class CGetItemAction extends CNewAction {
             return handleSinglePickup(owner, party, amount);
         }
 
-        final ThreadLocalRandom random = ThreadLocalRandom.current();
         final String distTag = isPartyAuto(owner) ? "자동 분배" : "일반 분배";
 
         if (itemId == L1ItemId.ADENA) {
@@ -347,10 +393,10 @@ public final class CGetItemAction extends CNewAction {
 
             if (Config.PARTY_LOOT_MODE == 2) {
                 luckyUser = members.get(
-                        PartyLootCursor.nextIndex(owner, members.size()));
+                        party.NextLootIndex(members.size()));
             } else {
                 luckyUser = members.get(
-                        random.nextInt(members.size()));
+                        GameRandom.nextInt(members.size()));
             }
 
             final L1ItemInstance moved =
@@ -389,7 +435,7 @@ public final class CGetItemAction extends CNewAction {
 
     private boolean handleSinglePickup(
             L1PcInstance owner,
-            L1Party party,
+            CParty party,
             long amount) {
 
         final L1ItemInstance moved =
@@ -402,22 +448,25 @@ public final class CGetItemAction extends CNewAction {
             return false;
         }
 
-        if (party == null) {
-            return true;
-        }
+        notifySinglePickup(owner, party, pickupItem);
+        return true;
+    }
+
+    private static void notifySinglePickup(L1PcInstance owner, CParty party, L1ItemInstance item) {
+        if (party == null) return;
 
         final String distTag =
                 isPartyAuto(owner) ? "자동 분배" : "일반 분배";
 
         final String msg = String.format(
                 "%s 획득 : %s(%s)",
-                pickupItem.getLogName(),
+                item.getLogName(),
                 owner.getName(),
                 distTag);
 
         try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter(msg),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance member : party.getMembers()) {
+for (L1PcInstance member : party.getList()) {
             if (member == null || member.getId() == owner.getId()) {
                 continue;
             }
@@ -428,13 +477,12 @@ for (L1PcInstance member : party.getMembers()) {
         }
 }
 
-        return true;
     }
 
-    private void finalizePickup(
+    private static void finalizePickup(
             L1PcInstance owner,
             int tId,
-            long amount) {
+            long amount, L1ItemInstance item, boolean clearGiveItem) {
 
         final int attackId = owner.getId();
         final int attackHeading = owner.getHeading();
@@ -446,37 +494,39 @@ for (L1PcInstance member : party.getMembers()) {
             SC_AttackStatus.broadcast(owner, attackId, attackHeading, tId, ActionCodes.ACTION_Pickup);
         }
 
-        if (MJRaidSpace.getInstance().isInInstance(owner)) {
-            final MJRaidObject obj =
-                    MJRaidSpace.getInstance()
+        if (RaidSpace.getInstance().isInInstance(owner)) {
+            final RaidObject obj =
+                    RaidSpace.getInstance()
                             .getOpenObject(owner.getMapId());
 
             if (obj != null) {
                 obj.notifyRaidPickupItem(
                         owner,
-                        pickupItem,
+                        item,
                         (int) amount);
             }
         }
 
-        checkGlobalAnnouncement(owner);
+        checkGlobalAnnouncement(owner, item);
 
-        owner.getLight().turnOnOffLight();
-        pickupItem.setGiveItem(false);
+        owner.refreshLight();
+        if (clearGiveItem) item.setGiveItem(false);
 
-        LoggerInstance.getInstance().addItemAction(
+        CLogD.getInstance().addItemAction(
                 ItemActionType.Pickup,
                 owner,
-                pickupItem,
+                item,
                 (int) amount);
     }
 
-    private void checkGlobalAnnouncement(L1PcInstance owner) {
-        final int[] itemIds =
-                TYUtil.GetIntTokenizeIntArray(Config.ItemListId);
+    private static void checkGlobalAnnouncement(L1PcInstance owner, L1ItemInstance item) {
+        final String configured = Config.ItemListId;
+        if (configured == null || configured.isBlank()) return;
+        Announcements current = announcements;
+        if (!configured.equals(current.configuredIds())) current = loadAnnouncements(configured);
 
-        for (int id : itemIds) {
-            if (pickupItem.getItemId() != id) {
+        for (int id : current.ids()) {
+            if (item.getItemId() != id) {
                 continue;
             }
 
@@ -485,7 +535,7 @@ for (L1PcInstance member : party.getMembers()) {
 
             final String message =
                     (Config.SysMsg1 ? owner.getName() : "어느 아덴 용사")
-                            + " 님께서 " + pickupItem.getName()
+                            + " 님께서 " + item.getName()
                             + "를(을) 획득하였습니다. [장소: "
                             + locName + "]";
 
@@ -493,6 +543,22 @@ for (L1PcInstance member : party.getMembers()) {
             MessageUtil.greenMessageToAllPlayers(message);
             break;
         }
+    }
+
+    private static synchronized Announcements loadAnnouncements(String configured) {
+        if (configured.equals(announcements.configuredIds())) return announcements;
+        final var ids = new IntArrayList();
+        for (String value : configured.replace(" ", "").split(",")) {
+            if (value.isEmpty()) continue;
+            try {
+                ids.add(Integer.parseInt(value));
+            } catch (NumberFormatException invalid) {
+                LOG.warning("Invalid Item_Listid entry: " + value);
+            }
+        }
+        final Announcements loaded = new Announcements(configured, ids.toIntArray());
+        announcements = loaded;
+        return loaded;
     }
 
     private void clearTemp() {

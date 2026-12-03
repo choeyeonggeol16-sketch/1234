@@ -10,11 +10,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import l1j.server.server.Account;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1Quest;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
@@ -33,7 +31,7 @@ final class TamPointBoxReceipt {
         final Account account = pc.getNetConnection().getAccount();
         if (account == null || !account.tryBeginTamAward()) return;
         boolean submitted = false;
-        try (l1j.server.server.model.L1InventoryTransaction tx =
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                 User.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey(account.getName()))) {
             if (!tx.debit(box, 1)) return;

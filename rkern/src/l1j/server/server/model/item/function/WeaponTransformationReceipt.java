@@ -1,11 +1,11 @@
 package l1j.server.server.model.item.function;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -19,8 +19,8 @@ final class WeaponTransformationReceipt {
     static void useWeaponTransformation(L1PcInstance pc, L1ItemInstance scroll,
             L1ItemInstance weapon) {
         if (pc == null || scroll == null || weapon == null || scroll == weapon
-                || pc.getInventory().getItem(scroll.getId()) != scroll
-                || pc.getInventory().getItem(weapon.getId()) != weapon) return;
+                || pc.getInventory().GetByServerID(scroll.getId()) != scroll
+                || pc.getInventory().GetByServerID(weapon.getId()) != weapon) return;
         final int scrollId = scroll.getItemId();
         final int weaponId = weapon.getItemId();
         final int[] rewards;
@@ -49,8 +49,8 @@ final class WeaponTransformationReceipt {
                 SC_ServerMessage.send(pc, 79);
                 return;
             }
-            final int resultId = rewards[ThreadLocalRandom.current().nextInt(rewards.length)];
-            final L1Item template = ItemTable.getInstance().getTemplate(resultId);
+            final int resultId = rewards[GameRandom.nextInt(rewards.length)];
+            final L1Item template = CObjectDB.LoadItem().getTemplate(resultId);
             if (template == null) {
                 SC_SystemMessage.send(pc, "무기 변환 결과 아이템 설정을 확인해 주세요.");
                 return;

@@ -3,17 +3,15 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.utils.CommonUtil;
 
-import java.util.concurrent.ThreadLocalRandom;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1Inventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,7 +25,7 @@ final class ExperiencePotionTransactions {
 
     static void useLevelExpPotion(L1PcInstance pc, L1ItemInstance item) {
         if (pc == null || item == null || item.getItemId() != 111556
-                || pc.getInventory().getItem(item.getId()) != item)
+                || pc.getInventory().GetByServerID(item.getId()) != item)
             return;
         final int level = pc.getLevel();
         if (Config.STANDBY_SERVER || level <= 0 || level >= Config.LIMITLEVEL
@@ -80,7 +78,7 @@ final class ExperiencePotionTransactions {
         if (pc == null || item == null || expReward <= 0
                 || (item.getItemId() != 700000 && item.getItemId() != 4100074
                     && item.getItemId() != 4100075)
-                || pc.getInventory().getItem(item.getId()) != item) return;
+                || pc.getInventory().GetByServerID(item.getId()) != item) return;
         final int level = pc.getLevel();
         if (Config.STANDBY_SERVER || level <= 0 || level >= Config.LIMITLEVEL
                 || level >= ExpTable.MAX_LEVEL) {

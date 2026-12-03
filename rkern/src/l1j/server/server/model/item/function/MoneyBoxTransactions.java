@@ -3,17 +3,15 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.utils.CommonUtil;
 
-import java.util.concurrent.ThreadLocalRandom;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1Inventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -75,7 +73,7 @@ final class MoneyBoxTransactions {
     }
 
     static void useBurnedCharm(L1PcInstance pc, L1ItemInstance charm) {
-        if (pc == null || charm == null || pc.getInventory().getItem(charm.getId()) != charm) return;
+        if (pc == null || charm == null || pc.getInventory().GetByServerID(charm.getId()) != charm) return;
         final int id = charm.getItemId();
         final int min;
         final int max;
@@ -86,7 +84,7 @@ final class MoneyBoxTransactions {
             min = Config.불멸가호아덴2;
             max = Config.불멸가호아덴22;
         } else return;
-        if (min <= 0 || max < min || max > L1Inventory.MAX_AMOUNT) {
+        if (min <= 0 || max < min || max > CInventory.MAX_AMOUNT) {
             SC_SystemMessage.send(pc, "불멸의 가호 보상 설정을 확인해 주세요.");
             return;
         }

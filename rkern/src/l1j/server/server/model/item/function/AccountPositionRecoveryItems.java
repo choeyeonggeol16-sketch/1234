@@ -1,51 +1,29 @@
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.item.function.TravelUseTables.*;
+
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import l1j.server.Config;
-import l1j.server.MJINNSystem.MJINNHelper;
-import l1j.server.MJINNSystem.MJINNRoom;
-import l1j.server.Stadium.StadiumManager;
-import l1j.server.server.model.Getback;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1EffectSpawn;
-import l1j.server.server.model.L1HouseLocation;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1TownLocation;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1EffectInstance;
+
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.model.network.core.cs.packet.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1ItemBookMark;
-import l1j.server.server.utils.CommonUtil;
-
-import static l1j.server.server.model.item.function.TravelUseTables.*;
 final class AccountPositionRecoveryItems {
     private AccountPositionRecoveryItems() {}
-    static void use(CIOClient client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
 		case 210104:
-			if (pc.isstop() || pc.hasSkillEffect(L1SkillId.DESPERADO) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+			if (!CCreatureSkillMod.CanRecoverPosition(pc)) {
 				SC_SystemMessage.send(pc, "사용할 수 없는 상태입니다.");
 				return;
 			}
@@ -53,7 +31,7 @@ final class AccountPositionRecoveryItems {
 				SC_SystemMessage.send(pc, "여기서는 사용할 수 없습니다.");
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.쉐도우제약) || pc.hasSkillEffect(L1SkillId.이터디스)) {
+			if (CCreatureSkillMod.HasEternityOrShadowBinding(pc)) {
 				SC_SystemMessage.send(pc, "사용할 수 없는 상태입니다.");
 				return;
 			}
@@ -63,7 +41,7 @@ final class AccountPositionRecoveryItems {
 			}
 
             final String recoveryAccount = client.getAccountName();
-            try (l1j.server.server.model.L1InventoryTransaction tx =
+            try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                     User.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey(recoveryAccount))) {
                 if (!tx.debit(l1iteminstance, 1)) return;
@@ -94,7 +72,7 @@ final class AccountPositionRecoveryItems {
                 CDB.RequestUseItem(pc, tx, () -> {
                     // Logout's final snapshot must contain the durable recovery
                     // position; never let the old location overwrite this SQL.
-                    pc.setX(33432);pc.setY(32807);pc.setMap((short)4);
+                    CWorld.setPlayerExitPosition(pc, 33432, 32807, 4);
                     SC_SystemMessage.send(pc,"좌표 복구를 저장했습니다. 다시 접속해 주세요.");
                     client.kick();
                 });

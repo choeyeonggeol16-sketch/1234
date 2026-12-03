@@ -1,53 +1,48 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
-import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
+import static l1j.server.server.model.item.function.CreatureItemActions.*;
+
+
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.character.Attack.Helper.L1AttackHelper;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.combat.attack.L1AttackHelper;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.MJCommons;
-import l1j.server.server.utils.eKind;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
+import l1j.server.server.shared.GameRandom;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class ElvenStrikeItemEffect {
-    private static final Random _random = CreatureItemActions._random;
 
     private ElvenStrikeItemEffect() {}
 
     public static boolean 엘븐스트라이크(L1PcInstance pc, int targetId, L1ItemInstance item) {
         // The acquired skill item is reusable; reject stale or mismatched input.
         if (pc == null || item == null || item.getItemId() != 70888
-                || pc.getInventory().getItem(item.getId()) != item
+                || pc.getInventory().GetByServerID(item.getId()) != item
                 || pc.isDead() || pc.get_teleport()) return false;
-        L1Object target = L1World.getInstance().findObject(targetId);
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
         if (!validTarget(pc, target)) return false;
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-        Random random = ThreadLocalRandom.current();
-        int rnd = random.nextInt(100) + 1;
+        int rnd = GameRandom.nextInt(100) + 1;
         if ((pc.getType() == 2 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
                 if (target instanceof L1PcInstance) {
@@ -75,7 +70,7 @@ final class ElvenStrikeItemEffect {
                         SC_SystemMessage.send(pc, "\\fY엘븐스트라이크 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return false;
                     }
-                    if (MJCommons.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return false;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -86,7 +81,7 @@ final class ElvenStrikeItemEffect {
                         SC_SystemMessage.send(pc, "엘븐스트라이크는 투명상태로 시전이 불가능합니다.");
                         return false;
                     }
-                    if (!pc.getInventory().checkItem(40319, 2)) {
+                    if (!pc.getInventory().HaveItemByClassId(40319, 2)) {
                         SC_SystemMessage.send(pc, "마법재료가 부족합니다.");
                         return false;
                     }
@@ -94,15 +89,15 @@ final class ElvenStrikeItemEffect {
                         SC_ServerMessage.send(pc, 278);
                         return false;
                     }
-                    int 랜덤 = _random.nextInt(100) + 1;
+                    int 랜덤 = GameRandom.nextInt(100) + 1;
                     int 렙차 = pc.getLevel() - member.getLevel();
                     int 기본확률 = Config.엘븐스트라이크기본;
                     int 양렙차 = 기본확률 + (렙차 * Config.엘븐스트라이크양);
                     int 음렙차 = 기본확률 + (렙차 * Config.엘븐스트라이크음);
-                    int aa1 = random.nextInt(100) + 1;
-                    int aa = member.getAC().getAc() / 2;
+                    int aa1 = GameRandom.nextInt(100) + 1;
+                    int aa = member.getAc() / 2;
                     int dmg = (pc.getLevel() / 3 * Config.엘븐스트라이크배율) + aa1;
-                    final int 엘븐스트라이크시간 = DurationChoiceItems.elven(random);
+                    final int 엘븐스트라이크시간 = DurationChoiceItems.elven(GameRandom.current());
                     // Existing short inventory gate: a failed debit must not apply a skill.
                     if (!pc.getInventory().tryConsumeCombatReagent(40319, 2)) return false;
                     pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
@@ -185,7 +180,7 @@ final class ElvenStrikeItemEffect {
                         SC_SystemMessage.send(pc, "\\fY엘븐스트라이크 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return false;
                     }
-                    if (MJCommons.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return false;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -196,7 +191,7 @@ final class ElvenStrikeItemEffect {
                         SC_SystemMessage.send(pc, "엘븐스트라이크는 투명상태로 시전이 불가능합니다.");
                         return false;
                     }
-                    if (!pc.getInventory().checkItem(40319, 2)) {
+                    if (!pc.getInventory().HaveItemByClassId(40319, 2)) {
                         SC_SystemMessage.send(pc, "마법재료가 부족합니다.");
                         return false;
                     }
@@ -204,16 +199,16 @@ final class ElvenStrikeItemEffect {
                         SC_ServerMessage.send(pc, 278);
                         return false;
                     }
-                    int 랜덤 = _random.nextInt(100) + 1;
+                    int 랜덤 = GameRandom.nextInt(100) + 1;
                     int 렙차 = pc.getLevel() - member1.getLevel();
                     int 기본확률 = Config.엘븐스트라이크기본;
                     int 양렙차 = 기본확률 + (렙차 * Config.엘븐스트라이크양);
                     int 음렙차 = 기본확률 + (렙차 * Config.엘븐스트라이크음);
-                    int aa1 = random.nextInt(100) + 1;
-                    int 몬스터 = random.nextInt(100) + 1;
-                    int aa = member1.getAC().getAc() / 2;
+                    int aa1 = GameRandom.nextInt(100) + 1;
+                    int 몬스터 = GameRandom.nextInt(100) + 1;
+                    int aa = member1.getAc() / 2;
                     int dmg = (pc.getLevel() / 3 * Config.엘븐스트라이크배율) + aa1;
-                    final int 엘븐스트라이크시간 = DurationChoiceItems.elven(random);
+                    final int 엘븐스트라이크시간 = DurationChoiceItems.elven(GameRandom.current());
                     // Existing short inventory gate: a failed debit must not apply a skill.
                     if (!pc.getInventory().tryConsumeCombatReagent(40319, 2)) return false;
                     pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
@@ -252,7 +247,7 @@ final class ElvenStrikeItemEffect {
 
     // Match the existing attack/skill target rules rather than treating any
     // globally resolved object as a legal attack target.
-    private static boolean validTarget(L1PcInstance pc, L1Object target) {
+    private static boolean validTarget(L1PcInstance pc, CWorldObject target) {
         if (!(target instanceof L1Character ch) || ch == pc || ch.isDead()
                 || ch.getMapId() != pc.getMapId() || ch.isInvisble()) return false;
         if (ch instanceof L1PcInstance other) {
@@ -263,9 +258,7 @@ final class ElvenStrikeItemEffect {
         if (!(ch instanceof L1NpcInstance npc) || npc.getNpcTemplate() == null
                 || !L1AttackHelper.isAttackableNpcTarget(npc)) return false;
         if (npc instanceof L1MonsterInstance) return true;
-        if (npc instanceof L1PetInstance pet) {
-            if (pet.getMaster() == pc) return false;
-        } else if (npc instanceof L1SummonInstance summon) {
+        if (npc instanceof L1SummonInstance summon) {
             if (summon.getMaster() == pc) return false;
         } else if (npc instanceof L1CompanionInstance companion) {
             if (companion.get_master_id() == pc.getId()) return false;

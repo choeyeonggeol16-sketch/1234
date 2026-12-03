@@ -4,11 +4,12 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.L1TownLocation;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.business.RankBusiness;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -17,8 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class CraftingSupportAndTravelItems {
     private CraftingSupportAndTravelItems() {}
-    static void use(CIOClient client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
-        int[] loc = null;
+    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
         switch (itemId) {
 		case 820018:
 			SC_NPCTalkReturn.send(pc, pc.getId(), "pureelixir");// 액션창
@@ -26,8 +26,10 @@ final class CraftingSupportAndTravelItems {
 			/** 오만의탑 혼돈부적,변이된 부적 **/
 
 		case 30106: {// 숨겨진 계곡 마을 귀환 부적
-			loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_HIDDEN_VALLEY);
-			pc.start_teleport(loc[0], loc[1], loc[2], pc.getHeading(), 169, true,  pc.getAutoHunt());
+			final CSetting settings = CSetting.getInstance();
+			final long point = L1TownLocation.getTownRestartPoint(L1TownLocation.TOWNID_HIDDEN_VALLEY);
+			pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
+					settings.GetRestartMap(point), pc.getHeading(), 169, true, pc.getAutoHunt());
 		}
 		break;
 
@@ -40,7 +42,7 @@ final class CraftingSupportAndTravelItems {
 
 		case 410094: { // 마력의 숨결: consume scroll + selected sealed rune atomically
 			if (l1iteminstance1 == null || l1iteminstance1 == l1iteminstance
-					|| pc.getInventory().getItem(l1iteminstance1.getId()) != l1iteminstance1)
+					|| pc.getInventory().GetByServerID(l1iteminstance1.getId()) != l1iteminstance1)
 				return;
 			final int rewardId = switch (l1iteminstance1.getItemId()) {
 				case 410114 -> 22232;
@@ -75,7 +77,7 @@ final class CraftingSupportAndTravelItems {
 
 		case 210082: { // 균열의 핵: selected material and core must both commit
 			if (l1iteminstance1 == null || l1iteminstance1 == l1iteminstance
-					|| pc.getInventory().getItem(l1iteminstance1.getId()) != l1iteminstance1) {
+					|| pc.getInventory().GetByServerID(l1iteminstance1.getId()) != l1iteminstance1) {
 				SC_ServerMessage.send(pc, 79);
 				break;
 			}

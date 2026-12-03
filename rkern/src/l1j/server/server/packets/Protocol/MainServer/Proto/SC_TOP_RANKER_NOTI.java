@@ -1,21 +1,15 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.MJTemplate.MJArrangeHelper.MJArrangeHelper;
-import l1j.server.MJTemplate.MJClassesType.EClassesType;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.classinfo.EClassesType;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.buff.RankBuff;
 import l1j.server.server.model.rank.loader.RankLoadManager;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Ranker.Ranker;
 
 /**
@@ -140,7 +134,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         rnk.set_previous_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
         rnk.set_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
         noti.set_total_ranker(rnk);
-        noti.set_characterInstance(L1World.getInstance().getPlayer(rnk.get_name()));
+        noti.set_characterInstance(CWorld.getInstance().getPlayer(rnk.get_name()));
         noti.set_almost_lower_class(false);
         noti.set_almost_lower_total(false);
         noti.set_almost_upper_class(false);
@@ -386,7 +380,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     }
 
     public static boolean sendFields(
-            CIOClient recipient, int _objectId, L1PcInstance _characterInstance, int _exp, int _class, Ranker _total_ranker,
+            CUserSocket recipient, int _objectId, L1PcInstance _characterInstance, int _exp, int _class, Ranker _total_ranker,
             Ranker _class_ranker, boolean _almost_upper_total, boolean _almost_lower_total, boolean _almost_upper_class,
             boolean _almost_lower_class, boolean _hasTotalRanker, boolean _hasClassRanker, boolean _hasUpperTotal,
             boolean _hasLowerTotal, boolean _hasUpperClass, boolean _hasLowerClass) {
@@ -416,7 +410,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return writer.finishWithTrailer(ProtoMsg.SC_TOP_RANKER_NOTI);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         int proto69_objectId = 0;
         L1PcInstance proto69_characterInstance = null;
         int proto69_exp = 0;
@@ -441,7 +435,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
                 proto69_hasUpperTotal, proto69_hasLowerTotal, proto69_hasUpperClass, proto69_hasLowerClass);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, L1PcInstance pc) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, L1PcInstance pc) {
         int notiWire_objectId = 0;
                 L1PcInstance notiWire_characterInstance = null;
                 int notiWire_exp = 0;
@@ -488,7 +482,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), pc);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, ResultSet rs) throws SQLException {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, ResultSet rs) throws SQLException {
         int notiWire_objectId = 0;
                 L1PcInstance notiWire_characterInstance = null;
                 int notiWire_exp = 0;
@@ -519,7 +513,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
                 rnk.set_previous_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
                 rnk.set_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
                 { notiWire_hasTotalRanker = true; notiWire_total_ranker = rnk; }
-                { notiWire_characterInstance = (L1World.getInstance().getPlayer(rnk.get_name())); }
+                { notiWire_characterInstance = (CWorld.getInstance().getPlayer(rnk.get_name())); }
                 { notiWire_hasLowerClass = true; notiWire_almost_lower_class = false; }
                 { notiWire_hasLowerTotal = true; notiWire_almost_lower_total = false; }
                 { notiWire_hasUpperClass = true; notiWire_almost_upper_class = false; }
@@ -536,7 +530,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), rs);
     }
 
-    public static boolean sendNewDummyInstance(CIOClient protoRecipient) {
+    public static boolean sendNewDummyInstance(CUserSocket protoRecipient) {
         int notiWire_objectId = 0;
                 L1PcInstance notiWire_characterInstance = null;
                 int notiWire_exp = 0;
@@ -584,14 +578,14 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return sendNewDummyInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient) {
         return sendCtor(protoRecipient);
     }
 
     public static boolean sendNewInstance(L1PcInstance protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 

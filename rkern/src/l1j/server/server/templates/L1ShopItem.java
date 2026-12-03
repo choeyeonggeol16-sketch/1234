@@ -1,6 +1,7 @@
 package l1j.server.server.templates;
 
-import l1j.server.server.datatables.ItemTable;
+import l1j.server.server.datatables.CObjectDB;
+
 
 public class L1ShopItem {
 	private final int _itemId;
@@ -13,7 +14,7 @@ public class L1ShopItem {
 	
 	private final int _enchant;
 	
-	private int _count;
+	private volatile int _count;
 	
 	private boolean timeLimit;
 
@@ -25,13 +26,12 @@ public class L1ShopItem {
 	
 	public L1ShopItem(int itemId, int price, int packCount, int enchant, boolean timeLimit) {
 		_itemId = itemId;
-		_item = ItemTable.getInstance().getTemplate(itemId);
+		_item = CObjectDB.GetItem(itemId);
 		_price = price;
 		_packCount = packCount;
 		_enchant = enchant;
 		_count = 1;
 		this.timeLimit = timeLimit;
-		timeLimit = false;
 	}
 
 	public int get_count() {

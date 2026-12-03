@@ -1,24 +1,27 @@
 package l1j.server.server.model;
 
+import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 
 /** A durable credit, never a fire-and-forget payment to an offline object.
  * Created in the payer's receipt; consumed in the recipient's receipt. No
@@ -33,9 +36,9 @@ public final class L1PendingCredit {
         Credit(String id,int amount){this.id=id;this.amount=amount;}
     }
     public static CTransaction.Mutation prepare(int characterId,int amount,String reason) {
-        if(characterId<=0 || amount<=0 || amount>L1Inventory.MAX_AMOUNT)
+        if(characterId<=0 || amount<=0 || amount>CInventory.MAX_AMOUNT)
             throw new IllegalArgumentException("Credit identity/amount");
-        final String id=UUID.randomUUID().toString();
+        final String id=GameRandom.receiptId();
         return con->{
             CTransaction.requireTransactionalTables(con,"character_pending_credits","characters");
             try(PreparedStatement lock=con.prepareStatement("SELECT objid FROM characters WHERE objid=? FOR UPDATE")) {
@@ -71,27 +74,35 @@ public final class L1PendingCredit {
      * login performs authoritative recovery if the current session is busy.
      */
     public static void notifyOnline(int characterId) {
-        L1Object object=L1World.getInstance().findObject(characterId);
+        CWorldObject object=CWorld.getInstance().findObject(characterId);
         if(!(object instanceof L1PcInstance))return;
         final L1PcInstance pc=(L1PcInstance)object;
         final int stamp=pc.getSessionStamp();
-        CacheD.getInstance().submitDbJob(()->{
-            try(Connection con=DatabaseFactory.getInstance().getConnection()) {
-                final List<Credit> credits=read(con,characterId,false);
-                if(credits.isEmpty())return;
-                CIOThreadCallback.getInstance().completeWarehouseMove(pc,stamp,()->{
-                    if(pc.isItemTransferBusy() || pc.getTradeID()!=0)return;
-                    try(L1InventoryTransaction tx=L1InventoryTransaction.begin(pc,KEY)) {
-                        tx.requireTables("character_pending_credits");
-                        for(Credit credit:credits) {
-                            if(tx.grant(40308,credit.amount)==null)return;
-                            tx.sql(c->remove(c,characterId,credit));
-                        }
-                        tx.commit(()->SC_SystemMessage.send(pc,"경매 환불/정산금이 지급되었습니다."));
+        try {
+            CacheD.getInstance().submitDbJob(() -> deliverOnline(pc, stamp, characterId));
+        } catch (RejectedExecutionException busy) {
+            // The auction and credit already committed. Login will read the durable
+            // ledger even if the optional online delivery job cannot enter CacheD.
+            LOG.fine("Credit delivery deferred to login");
+        }
+    }
+
+    private static void deliverOnline(L1PcInstance pc, int stamp, int characterId) {
+        try(Connection con=DatabaseFactory.getInstance().getConnection()) {
+            final List<Credit> credits=read(con,characterId,false);
+            if(credits.isEmpty())return;
+            CIOThreadCallback.getInstance().completeWarehouseMove(pc,stamp,()->{
+                if(pc.isItemTransferBusy() || pc.getTradeID()!=0)return;
+                try(L1InventoryTransaction tx=L1InventoryTransaction.begin(pc,KEY)) {
+                    tx.requireTables("character_pending_credits");
+                    for(Credit credit:credits) {
+                        if(tx.grant(40308,credit.amount)==null)return;
+                        tx.sql(c->remove(c,characterId,credit));
                     }
-                },failure->{if(failure!=null)LOG.fine("Credit delivery deferred to login");});
-            } catch(SQLException failure){throw new IllegalStateException("Credit read failed",failure);}
-        });
+                    tx.commit(()->SC_SystemMessage.send(pc,"경매 환불/정산금이 지급되었습니다."));
+                }
+            },failure->{if(failure!=null)LOG.fine("Credit delivery deferred to login");});
+        } catch(SQLException failure){throw new IllegalStateException("Credit read failed",failure);}
     }
     /** Existing CacheD login worker calls this BEFORE loading item rows. */
     public static void recoverBeforeLoad(int characterId)throws SQLException {
@@ -104,7 +115,7 @@ public final class L1PendingCredit {
             }
             if(read(con,characterId,false).isEmpty())return;
         }
-        CTransaction.persistEconomy(UUID.randomUUID().toString(),characterId,KEY,new CTransaction.Mutation[]{con->{
+        CTransaction.persistEconomy(GameRandom.receiptId(),characterId,KEY,new CTransaction.Mutation[]{con->{
             CTransaction.requireTransactionalTables(con,"character_pending_credits","character_items","characters");
             try(PreparedStatement ps=con.prepareStatement("SELECT objid FROM characters WHERE objid=? FOR UPDATE")) {
                 ps.setInt(1,characterId);
@@ -121,12 +132,12 @@ public final class L1PendingCredit {
                 }}
             }
             for(Credit credit:credits) {
-                if(total+credit.amount>L1Inventory.MAX_AMOUNT)continue; // credit remains durable at the cap
+                if(total+credit.amount>CInventory.MAX_AMOUNT)continue; // credit remains durable at the cap
                 if(stack==0) {
-                    L1ItemInstance item=new L1ItemInstance(ItemTable.getInstance().getTemplate(40308),credit.amount);
+                    L1ItemInstance item=new L1ItemInstance(CObjectDB.GetItem(40308),credit.amount);
                     item.setId(IdFactory.getInstance().nextId());item.setIdentified(true);
-                    MySqlCharactersItemStorage.insertTradeSnapshot(con,
-                        MySqlCharactersItemStorage.ItemSnapshot.capture(item,characterId));
+                    CItem.insertTradeSnapshot(con,
+                        CItem.ItemSnapshot.capture(item,characterId));
                     stack=item.getId();before=credit.amount;
                 } else {
                     try(PreparedStatement ps=con.prepareStatement("UPDATE character_items SET count=? "

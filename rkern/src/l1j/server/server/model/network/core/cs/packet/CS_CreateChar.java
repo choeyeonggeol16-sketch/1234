@@ -6,17 +6,18 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.BadNamesList;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.CharacterTable;
-import l1j.server.server.datatables.SkillsTable;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.model.Beginner;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 
 
@@ -28,7 +29,7 @@ public final class CS_CreateChar {
 	}
 
 	public static void handle(
-			CIOClient client,
+			CUserSocket client,
 			String name,
 			int type,
 			int sex,
@@ -66,7 +67,7 @@ public final class CS_CreateChar {
 			return;
 		}
 
-		if (CharacterTable.getInstance().isContainNameList(name) || L1World.getInstance().getPlayer(name) != null) {
+		if (CUserDb.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
 			_log.fine("charname: " + name + " already exists. creation failed.");
 			SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_ALREADY_EXSISTS);
 			return;
@@ -86,19 +87,19 @@ public final class CS_CreateChar {
 		pc.setName(name);
 		pc.setType(type);
 		pc.set_sex(sex);
-		pc.getAbility().setBaseStr((byte) baseStr);
-		pc.getAbility().setBaseDex((byte) baseDex);
-		pc.getAbility().setBaseCon((byte) baseCon);
-		pc.getAbility().setBaseWis((byte) baseWis);
-		pc.getAbility().setBaseCha((byte) baseCha);
-		pc.getAbility().setBaseInt((byte) baseInt);
+		pc.SetOriginalStatStr((byte) baseStr);
+		pc.SetOriginalStatDex((byte) baseDex);
+		pc.SetOriginalStatCon((byte) baseCon);
+		pc.SetOriginalStatWis((byte) baseWis);
+		pc.SetOriginalStatCha((byte) baseCha);
+		pc.SetOriginalStatInt((byte) baseInt);
 
-		int statusAmount = pc.getAbility().getAmount();
+		int statusAmount = pc.GetStatAmount();
 
 		if (baseStr < 3 || baseDex < 3 || baseCon < 3 || baseWis < 3 || baseCha < 3 || baseInt < 3
-                || pc.getAbility().getBaseStr() > 20 || pc.getAbility().getBaseDex() > 20 || pc.getAbility().getBaseCon() > 20
-				|| pc.getAbility().getBaseWis() > 20 || pc.getAbility().getBaseCha() > 20
-				|| pc.getAbility().getBaseInt() > 20 || statusAmount != 75) {
+                || pc.GetOriginalStatStr() > 20 || pc.GetOriginalStatDex() > 20 || pc.GetOriginalStatCon() > 20
+				|| pc.GetOriginalStatWis() > 20 || pc.GetOriginalStatCha() > 20
+				|| pc.GetOriginalStatInt() > 20 || statusAmount != 75) {
 			SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_WRONG_AMOUNT);
 			return;
 		}
@@ -117,59 +118,23 @@ public final class CS_CreateChar {
         }
     }
 
-    private static void persistNewCharacter(CIOClient client, L1PcInstance pc) {
+    private static void persistNewCharacter(CUserSocket client, L1PcInstance pc) {
         final l1j.server.server.Account account = client.getAccount();
-        final var socket = client.getConnection();
+        final var socket = client;
         final var state = client.getConnectionState();
-        final String accountName = pc.getAccountName();
-        final int accountKey = l1j.server.server.storage.CacheD.accountOrderKey(accountName);
-        final int creationKey = l1j.server.server.storage.CacheD.accountOrderKey("$character-create");
-        final L1World world = L1World.getInstance();
+        final CWorld world = CWorld.getInstance();
         final int skillId = pc.isWizard() ? 4 : pc.isElf() ? 131 : 0;
-        final L1Skills skill = skillId == 0 ? null : SkillsTable.getInstance().getTemplate(skillId);
-        // Creation is metadata, with no live PC yet. Retain both account and
-        // global creation lanes through owner publication, even if the client
-        // disconnects after COMMIT. A rejected publication must quarantine.
-        try (l1j.server.server.storage.CacheD.WarehouseMove move =
-                l1j.server.server.storage.CacheD.beginEconomyMove(accountKey, creationKey)) {
-            move.onError(failure -> creationFailed(client, account, failure));
-            move.stageWarehouseSql(con -> {
-                    l1j.server.server.storage.cached.CTransaction.requireTransactionalTables(con,
-                            "accounts", "characters", "character_items", "character_skills", "character_teleport");
-                    try (java.sql.PreparedStatement lock = con.prepareStatement("SELECT login FROM accounts WHERE login=? FOR UPDATE")) {
-                        lock.setString(1, accountName);
-                        try (java.sql.ResultSet rows = lock.executeQuery()) {
-                            if (!rows.next()) throw new java.sql.SQLException("Creation account missing");
-                        }
-                    }
-                    try (java.sql.PreparedStatement count = con.prepareStatement("SELECT COUNT(*) FROM characters WHERE account_name=?")) {
-                        count.setString(1, accountName);
-                        try (java.sql.ResultSet rows = count.executeQuery()) {
-                            if (!rows.next() || rows.getInt(1) >= 8) throw new java.sql.SQLException("Character slot limit");
-                        }
-                    }
-                    try (java.sql.PreparedStatement name = con.prepareStatement("SELECT objid FROM characters WHERE char_name=? FOR UPDATE")) {
-                        name.setString(1, pc.getName());
-                        try (java.sql.ResultSet rows = name.executeQuery()) {
-                            if (rows.next()) throw new java.sql.SQLException("Character name already exists", "23000");
-                        }
-                    }
-                    new l1j.server.server.storage.mysql.MySqlCharacterStorage().createCharacter(con, pc);
-                    Beginner.getInstance().GiveItem(con, pc);
-                    Beginner.getInstance().writeBookmark(con, pc);
-                    if (skill != null) {
-                        try (java.sql.PreparedStatement ps = con.prepareStatement("INSERT INTO character_skills "
-                                + "(char_obj_id,skill_id,skill_name,is_active,activetimeleft) VALUES (?,?,?,0,0)")) {
-                            ps.setInt(1, pc.getId()); ps.setInt(2, skillId); ps.setString(3, skill.getName());
-                            if (ps.executeUpdate() != 1) throw new java.sql.SQLException("Initial skill insert failed");
-                        }
-                    }
-            });
-            move.commit(() -> l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
+        final L1Skills skill = skillId == 0 ? null : CSkillDB.getInstance().getTemplate(skillId);
+        CDB.RequestCreateCharacter(pc, con -> {
+            Beginner.getInstance().GiveItem(con, pc);
+            Beginner.getInstance().writeBookmark(con, pc);
+            if (skill != null) CSkillAcquireStorage.insert(con, pc.getId(), skill);
+        }, failure -> creationFailed(client, account, failure),
+                move -> l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
                     .completeWorldMutation(world, () -> {
-                CharacterTable.getInstance().registerCreatedCharacter(pc);
+                CUserDb.getInstance().registerCreatedCharacter(pc);
                 synchronized (client) {
-                    if (client.isConnected() && client.getConnection() == socket && client.getAccount() == account
+                    if (client.isConnected() && client == socket && client.getAccount() == account
                             && client.getActiveChar() == null && client.getConnectionState() == state) {
                         SC_CharCreateStatus.send(client, SC_CharCreateStatus.REASON_OK);
                         l1j.server.server.model.network.core.sc.packet.SC_NewCharPacket.send(client, pc);
@@ -184,10 +149,9 @@ public final class CS_CreateChar {
                             .completeSession(client, () -> { if (client.getAccount() == account) client.close(); });
                 }
             }));
-        }
     }
 
-    private static void creationFailed(CIOClient client, l1j.server.server.Account account, Throwable failure) {
+    private static void creationFailed(CUserSocket client, l1j.server.server.Account account, Throwable failure) {
         boolean unsafe = false;
         String sqlState = null;
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
@@ -224,11 +188,11 @@ public final class CS_CreateChar {
 	public static final int[][] START_LOC_Y = new int[][] { { 32799, 32800, 32801, 32798, 32807 } };
 	public static final short[] MAPID_LIST = new short[] { 4, 4, 4, 4, 4, 4, 4, 4 };
 
-	private static void initNewChar(CIOClient client, L1PcInstance pc) throws IOException, Exception {
+	private static void initNewChar(CUserSocket client, L1PcInstance pc) throws IOException, Exception {
 		short init_hp = 0, init_mp = 0;
 		final int NewHi = 0; // 숨계
 		int startPosType = NewHi; 
-		int startPos = ThreadLocalRandom.current().nextInt(5);
+		int startPos = GameRandom.nextInt(5);
 
 		pc.setId(IdFactory.getInstance().nextId());
 
@@ -238,16 +202,16 @@ public final class CS_CreateChar {
 			pc.setClassId(FEMALE_LIST[pc.getType()]);
 		}
 
-        init_hp = l1j.server.server.utils.CalcStat.initialHp(pc.getType());
-        init_mp = l1j.server.server.utils.CalcStat.initialMp(pc.getType(), pc.getAbility().getBaseWis());
+        init_hp = l1j.server.server.utils.CPCParamDB.initialHp(pc.getType());
+        init_mp = l1j.server.server.utils.CPCParamDB.initialMp(pc.getType(), pc.GetOriginalStatWis());
 
 		if (Config.캐릭터시작점) {
 			pc.setX(START_LOC_X[startPosType][startPos]);
 			pc.setY(START_LOC_Y[startPosType][startPos]);
 			pc.setMap(MAPID_LIST[pc.getType()]);
 		} else {
-			int randIdx = ThreadLocalRandom.current().nextInt(10) + 1;
-			int offset = ThreadLocalRandom.current().nextInt(3) - 3;
+			int randIdx = GameRandom.nextInt(10) + 1;
+			int offset = GameRandom.nextInt(3) - 3;
 			
 			int[][] baseCoords = {
 				{33445, 32794}, {33426, 32817}, {33426, 32802}, {33441, 32818}, {33438, 32813},
@@ -273,7 +237,6 @@ public final class CS_CreateChar {
 		pc.set_food(39);
 		pc.setAccessLevel((short) 0);
 		pc.setGm(false);
-		pc.setMonitor(false);
 		pc.setGmInvis(false);
 		pc.setExp(0);
         pc.setLevel(1);
@@ -292,7 +255,7 @@ public final class CS_CreateChar {
 		pc.setHomeTownId(0);
 		pc.setContribution(0);
 		pc.setBanned(false);
-		pc.setKarma(0);
+		pc.SetKarma(0);
 		pc.setReturnStat(0);
 		pc.setMark_count(60);
 

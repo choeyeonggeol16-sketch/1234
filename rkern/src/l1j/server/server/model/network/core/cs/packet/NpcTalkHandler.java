@@ -1,20 +1,17 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.IndunSystem.MiniGame.L1Gambling;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.MJINNSystem.Loader.MJINNHelperLoader;
 import l1j.server.server.datatables.NpcActionTable;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1AuctionBoardInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.npc.action.L1NpcAction;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_TELEPORT_INFO_NOTI;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_AuctionBoard;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.npc.action.L1NpcAction;
+import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_TELEPORT_INFO_NOTI;
 
 final class NpcTalkHandler {
 
@@ -189,7 +186,7 @@ final class NpcTalkHandler {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int objId) {
 
         if (client == null) {
@@ -201,7 +198,7 @@ final class NpcTalkHandler {
 
         if (!HtmlCmdHandler.canInteractWithNpc(client, pc)) return;
 
-        final L1Object obj =L1World.getInstance().findObject(objId);
+        final CWorldObject obj =CWorld.getInstance().findObject(objId);
 
         if (!(obj instanceof L1NpcInstance)) {
             return;
@@ -211,6 +208,7 @@ final class NpcTalkHandler {
                 (L1NpcInstance) obj;
 
         if (!HtmlCmdHandler.isNpcTargetInRange(pc, npc)) return;
+        HtmlCmdHandler.trackDialogue(client, npc, true);
 
         final int npcId =
                 npc.getNpcTemplate()
@@ -220,7 +218,7 @@ final class NpcTalkHandler {
                 pc,
                 npc);
 
-        if (MJINNHelperLoader
+        if (InnHelperLoader
                 .getInstance()
                 .onTalk(npc, pc)) {
 
@@ -255,12 +253,6 @@ final class NpcTalkHandler {
             action.dispatch("", pc, obj, EMPTY_BYTES, 0);
 
             return;
-        }
-
-        if (npcId == 400064) {
-
-            new L1Gambling()
-                    .dealerTrade(pc);
         }
 
         /*

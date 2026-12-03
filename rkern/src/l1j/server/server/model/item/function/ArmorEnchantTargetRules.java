@@ -1,19 +1,5 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
-import l1j.server.MJTemplate.MJRnd;
-import l1j.server.server.datatables.AccessoryEnchantInformationTable;
-import l1j.server.server.datatables.ArmorEnchantInformationTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Armor;
-import l1j.server.server.utils.CommonUtil;
-import static l1j.server.server.model.item.function.CreatureItemActions._random;
 import static l1j.server.server.model.item.function.EnchantmentItems.FailureEnchant;
 import static l1j.server.server.model.item.function.EnchantmentItems.SuccessEnchant;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_bless_orim;
@@ -26,30 +12,29 @@ import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sen
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_should;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
-import static l1j.server.server.model.item.function.TransformationItems.RandomELevel;
+
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.templates.L1Armor;
 
 /** Armor enchant domain: extracted unchanged from the Phase 9 item handler. */
 final class ArmorEnchantTargetRules {
     private ArmorEnchantTargetRules() {}
 
-    static ItemActionResult validate(ItemActionContext use) {
+    static ItemActionResult validate(ItemActionContext use, CEnchantOptionDB options) {
         L1PcInstance pc = use.player();
-        CIOClient client = use.client();
+        CUserSocket client = use.client();
         L1ItemInstance item = use.item();
         L1ItemInstance targetItem = use.targetItem();
         int itemId = use.itemId();
         // BEGIN_ORIGINAL_ARMORENCHANTTARGETRULES
             if (targetItem == null || targetItem.getItem().getType2() != 2) {
                 SC_ServerMessage.send(pc, 79);
-                return ItemActionResult.STOP;
-            }
-
-            if (pc.getIsChangeItem5() == true ||pc.getIsChangeItem1() == true|| pc.getIsChangeItem2() == true|| pc.getIsChangeItem3() == true|| pc.getIsChangeItem4() == true ||
-                    pc.getIsChangeItem6() == true ||pc.getIsChangeItem7() == true|| pc.getIsChangeItem8() == true|| pc.getIsChangeItem9() == true|| pc.getIsChangeItem10() == true ||
-                    pc.getIsChangeItem11() == true|| pc.getIsChangeItem12() == true|| pc.getIsChangeItem13() == true|| pc.getIsChangeItem14() == true|| pc.getIsChangeItem15() == true ||
-                    pc.getIsChangeItem16() == true|| pc.getIsChangeItem17() == true|| pc.getIsChangeItem18() == true|| pc.getIsChangeItem19() == true|| pc.getIsChangeItem20() == true
-                    ) {
-                SC_ChatPacket.sendDirect(pc, pc, "\\f3아이템변경 취소로 인해 리스후에 행동이 가능합니다.");
                 return ItemActionResult.STOP;
             }
 
@@ -134,7 +119,7 @@ final class ArmorEnchantTargetRules {
 
             if (itemId == 5991 || itemId == L1ItemId.ENCHANT_TEST4 || itemId == L1ItemId.ENCHANT_TEST44) {
                 if (armorId >= 900081 && armorId <= 900084 ||armorId >= 900152 && armorId <= 900154) {
-                    if (targetItem.getEnchantLevel() >= Config.휘장류) {
+                    if (targetItem.getEnchantLevel() >= options.setting("휘장류")) {
                         SC_ServerMessage.send(pc, 79);
                         return ItemActionResult.STOP;
                     }
@@ -164,14 +149,14 @@ final class ArmorEnchantTargetRules {
 
             if (itemId == 3000517 || itemId == L1ItemId.ENCHANT_TEST3) {
                 int enchant_level = targetItem.getEnchantLevel();
-                if (enchant_level >= Config.accessorytest) {
+                if (enchant_level >= options.setting("accessorytest")) {
                     SC_SystemMessage.send(pc, "해당 인챈 이하의 할파스의 룬 에만 사용 가능합니다.");
                     return ItemActionResult.STOP;
                 }
             }
             if (itemId == 4000517 || itemId == L1ItemId.ENCHANT_TEST33) {
                 int enchant_level = targetItem.getEnchantLevel();
-                if (enchant_level >= Config.accessorytest1) {
+                if (enchant_level >= options.setting("accessorytest1")) {
                     SC_SystemMessage.send(pc, "해당 인챈 이하의 고대의 룬 에만 사용 가능합니다.");
                     return ItemActionResult.STOP;
                 }

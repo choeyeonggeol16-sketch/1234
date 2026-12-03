@@ -2,10 +2,9 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.*;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_PetCtrlMenu {
 	private SC_PetCtrlMenu() {}
@@ -18,20 +17,19 @@ public final class SC_PetCtrlMenu {
 		return receiver != null && send(receiver.getNetConnection(), statePc, npc, open);
 	}
 
-	public static boolean send(CIOClient client, L1PcInstance pc, L1NpcInstance npc, boolean open) {
+	public static boolean send(CUserSocket client, L1PcInstance pc, L1NpcInstance npc, boolean open) {
 		if (client == null || !client.isConnected() || npc == null || pc == null ) return false;
-		final CUserSocket connection = client.getConnection();
+		final CUserSocket connection = client;
 		if (connection == null || !connection.isClientConnected()) return false;
 		final int petListSize = pc.getPetList() == null ? 0 : pc.getPetList().size();
 		final int npcObjId = npc.getId();
 		final int mapId = npc.getMapId(), x = npc.getX(), y = npc.getY();
-		final boolean isPet = npc instanceof L1PetInstance;
 		final String nameId = npc.getNameId() == null ? "" : npc.getNameId();
 		final CIOFrame frame = connection.beginDirectFrame(44 + (nameId.length() << 1));
 		if (frame == null) return false;
 		boolean committed = false;
 		try {
-			final WriteBuffer buffer = frame.buffer();
+			final Assemble buffer = frame.buffer();
 
 
 			buffer.writeC(Opcodes.S_VOICE_CHAT);
@@ -45,7 +43,7 @@ public final class SC_PetCtrlMenu {
 				buffer.writeH(0x0000);
 				buffer.writeH(x);
 				buffer.writeH(y);
-				buffer.writeC(isPet ? 0x01 : 0x00);
+				buffer.writeC(0x00);
 				buffer.writeS(nameId);
 			} else {
 				buffer.writeH(petListSize * 3 - 3);

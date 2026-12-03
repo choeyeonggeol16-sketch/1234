@@ -1,36 +1,40 @@
 package l1j.server.server.storage;
 
-import java.sql.Connection;
-import java.util.LinkedHashMap;
 import java.sql.SQLException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntIterator;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
-import l1j.server.server.storage.cached.CPendingState;
-import l1j.server.server.storage.cached.CAccount;
-import l1j.server.server.storage.cached.CUser;
-import l1j.server.server.storage.cached.CItem;
-import l1j.server.server.storage.cached.CWareHouse;
-import l1j.server.server.storage.cached.CTransaction;
-
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.character.post.PostUtil;
+import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage;
-import l1j.server.server.storage.mysql.MySqlCharactersItemStorage.ItemSnapshot;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.cached.CAccount;
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CPendingState;
+import l1j.server.server.storage.cached.CTransaction;
+import l1j.server.server.storage.cached.CUser;
+import l1j.server.server.storage.cached.CWareHouse;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
+import l1j.server.server.model.world.town.CResidenceSettlement;
+import l1j.server.server.model.world.town.CTownMembership;
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CItem.ItemSnapshot;
 
 public final class CacheD {
 
@@ -61,20 +65,29 @@ public final class CacheD {
         final boolean delete;
         final int ownerId;
         final int previousOwnerId;
+        final int auxiliaryTemplateId; // 49016..49025 letter item
+        final int mailboxKey;          // second FIFO owner only for physical letters
+        final String mailReceiver;
+        final String auxiliaryReceiptId;
         boolean finished;
         SQLException error;
 
-        ItemCommand(ItemSnapshot snapshot, boolean delete, int ownerId, int previousOwnerId) {
+        ItemCommand(ItemSnapshot snapshot, boolean delete, int ownerId, int previousOwnerId,
+                    int auxiliaryTemplateId, int mailboxKey, String mailReceiver) {
             this.snapshot = snapshot;
             this.delete = delete;
             this.ownerId = ownerId;
             this.previousOwnerId = previousOwnerId;
+            this.auxiliaryTemplateId = auxiliaryTemplateId;
+            this.mailboxKey = mailboxKey;
+            this.mailReceiver = mailReceiver;
+            this.auxiliaryReceiptId = auxiliaryTemplateId == 0 ? null : GameRandom.receiptId();
         }
     }
 
     private static final int[] NO_EXTRA_OWNERS = new int[0];
     private static final class DbJob extends CPendingState {
-        final Runnable task;
+        Runnable task;
         final int ownerId;
         final int secondaryOwnerId;
         final int[] extraOwnerIds;
@@ -92,6 +105,7 @@ public final class CacheD {
         boolean awaitingOwnerApply;
         boolean ownerApplyFinished;
         Throwable ownerApplyFailure;
+        Consumer<Throwable> afterOwnerReleased;
 
         DbJob(int ownerId, int secondaryOwnerId, Runnable task, boolean retryOnFailure) {
             this.ownerId = ownerId;
@@ -120,7 +134,7 @@ public final class CacheD {
     /** An SQL-only settlement batch; game state is never touched by a DB worker. */
     public static final class TradeScope implements AutoCloseable {
         private final boolean staging;
-        private final String receiptId = UUID.randomUUID().toString();
+        private final String receiptId = GameRandom.receiptId();
         private final int firstOwner;
         private final int secondOwner;
         private final LinkedHashMap<Integer, ItemSnapshot> writes = new LinkedHashMap<>();
@@ -283,7 +297,7 @@ public final class CacheD {
      */
     public static final class WarehouseMove implements AutoCloseable {
         private final int characterId;
-        private final String receiptId = UUID.randomUUID().toString();
+        private final String receiptId = GameRandom.receiptId();
         private final int warehouseKey;
         private final boolean economy;
         private final int[] extraOwnerIds;
@@ -318,37 +332,58 @@ public final class CacheD {
             this(characterId, warehouseKey, economy, NO_EXTRA_OWNERS);
         }
         private WarehouseMove(int characterId, int warehouseKey, boolean economy, int[] additional) {
+            this(characterId, warehouseKey, economy, additional, false);
+        }
+
+        /** Mailbox lanes only order SQL; unlike the sender's item owner, they
+         * never supply an inventory preimage. Queue behind pending resource
+         * work instead of rejecting an unrelated character's transaction.
+         */
+        private WarehouseMove(int characterId, int warehouseKey, boolean economy,
+                int[] additional, boolean queueBehindResourceWork) {
             this.economy = economy;
             this.characterId = characterId;
             this.warehouseKey = warehouseKey;
-            if (additional == null || additional.length > 4 || (!economy && additional.length != 0))
+            if (additional == null || (!economy && additional.length != 0))
                 throw new IllegalArgumentException("Invalid economy party owners");
             extraOwnerIds = additional.length == 0 ? NO_EXTRA_OWNERS : additional.clone();
             for (int i = 0; i < extraOwnerIds.length; i++) {
                 int id = extraOwnerIds[i];
                 if (id <= 0 || id == characterId || id == warehouseKey)
                     throw new IllegalArgumentException("Repeated economy owner");
-                for (int j = 0; j < i; j++) if (id == extraOwnerIds[j])
-                    throw new IllegalArgumentException("Repeated economy owner");
+                if (queueBehindResourceWork) {
+                    // Ordered resource keys are sorted and unique at admission.
+                    // Validate in O(n), not O(n^2), on the game-owner thread.
+                    if (i > 0 && id <= extraOwnerIds[i - 1])
+                        throw new IllegalArgumentException("Unsorted or repeated economy resource");
+                } else {
+                    for (int j = 0; j < i; j++) if (id == extraOwnerIds[j])
+                        throw new IllegalArgumentException("Repeated economy owner");
+                }
             }
             final CacheD cache = CacheD.getInstance();
             synchronized (cache.lock) {
                 if (!cache.transactionStoreReady)
                     throw new RejectedExecutionException("CacheD atomic storage schema is unavailable");
                 cache.checkItemOwner(characterId);
-                if (economy) cache.checkItemOwner(warehouseKey);
+                if (economy && warehouseKey > 0) cache.checkItemOwner(warehouseKey);
                 for (int owner : extraOwnerIds) cache.checkItemOwner(owner);
                 // A second move must not build its pre-image from game memory
                 // until the preceding owner's SQL transaction has finished.
                 // This also quarantines owners after an uncertain COMMIT.
                 if (cache.dbJobsByOwner.get(characterId) != 0
-                        || cache.dbJobsByOwner.get(warehouseKey) != 0)
+                        || (!queueBehindResourceWork && cache.dbJobsByOwner.get(warehouseKey) != 0))
                     throw new RejectedExecutionException("Prior warehouse DB write not yet committed");
-                for (int owner : extraOwnerIds)
-                    if (cache.dbJobsByOwner.get(owner) != 0)
-                        throw new RejectedExecutionException("Prior party DB write not yet committed");
-                if (!cache.accepting || cache.pendingDbJobs >= MAX_DB_JOBS)
-                    throw new RejectedExecutionException("CacheD warehouse move backlog or shutdown");
+                cache.rejectBlockedOwner(characterId);
+                cache.rejectBlockedOwner(warehouseKey);
+                for (int owner : extraOwnerIds) cache.rejectBlockedOwner(owner);
+                if (!queueBehindResourceWork) {
+                    for (int owner : extraOwnerIds)
+                        if (cache.dbJobsByOwner.get(owner) != 0)
+                            throw new RejectedExecutionException("Prior party DB write not yet committed");
+                }
+                if (!cache.accepting) throw new RejectedExecutionException("CacheD is closed");
+                cache.checkDbJobCapacity(characterId, warehouseKey, extraOwnerIds);
                 // Reserve queue capacity and both FIFO lanes BEFORE touching
                 // the game inventory. Failure here leaves memory unchanged.
                 reservedJob = new DbJob(characterId, warehouseKey, extraOwnerIds, () -> {
@@ -369,7 +404,7 @@ public final class CacheD {
                     markCommitConfirmed();
                     try {
                         // Change the cached ownership index only AFTER a confirmed
-                        // durable COMMIT (including receipt-confirmed ACK loss).
+                        // durable COMMIT.
                         // Failure must never advertise an uncommitted owner.
                         synchronized (cache.lock) {
                             for (Map.Entry<Integer, Integer> e : finalOwners.entrySet()) {
@@ -395,7 +430,7 @@ public final class CacheD {
                 else cache.countUnpreparedWarehouse(reservedJob);
                 cache.pendingDbJobs++;
                 cache.dbJobsByOwner.addTo(characterId, 1);
-                if (warehouseKey != characterId) cache.dbJobsByOwner.addTo(warehouseKey, 1);
+                if (warehouseKey > 0 && warehouseKey != characterId) cache.dbJobsByOwner.addTo(warehouseKey, 1);
                 for (int owner : extraOwnerIds) cache.dbJobsByOwner.addTo(owner, 1);
                 cache.enqueueNext(reservedJob, 0L);
                 cache.signalReadyChange();
@@ -436,7 +471,7 @@ public final class CacheD {
         }
 
         private boolean isEconomyOwner(int id) {
-            if (id == characterId || id == warehouseKey) return true;
+            if (id == characterId || (warehouseKey > 0 && id == warehouseKey)) return true;
             for (int owner : extraOwnerIds) if (owner == id) return true;
             return false;
         }
@@ -446,8 +481,8 @@ public final class CacheD {
                 throw new IllegalArgumentException("Unreserved economy owner");
             final ItemSnapshot image = ItemSnapshot.capture(item, ownerId);
             stageCharacterMutation(image.id, con -> {
-                if (previousOwner == 0) MySqlCharactersItemStorage.insertTradeSnapshot(con, image);
-                else MySqlCharactersItemStorage.updateTradeSnapshot(con, image, previousOwner);
+                if (previousOwner == 0) CItem.insertTradeSnapshot(con, image);
+                else CItem.updateTradeSnapshot(con, image, previousOwner);
             });
             finalOwners.put(image.id, ownerId);
         }
@@ -455,7 +490,7 @@ public final class CacheD {
         public void prepareOwnedDelete(int ownerId, int itemId) {
             if (!economy || !isEconomyOwner(ownerId))
                 throw new IllegalArgumentException("Unreserved economy owner");
-            stageCharacterMutation(itemId, con -> MySqlCharactersItemStorage.deleteTradeSnapshot(con, itemId, ownerId));
+            stageCharacterMutation(itemId, con -> CItem.deleteTradeSnapshot(con, itemId, ownerId));
             finalOwners.put(itemId, 0);
         }
 
@@ -559,6 +594,7 @@ public final class CacheD {
             if (submitted || closed || operations.size() < (economy ? 1 : 2))
                 throw new IllegalStateException("Incomplete warehouse transfer persistence");
             final CacheD cache = CacheD.getInstance();
+            final ArrayList<Runnable> logouts;
             synchronized (cache.lock) {
                 committedOperations = operations.toArray(new CTransaction.Mutation[0]);
                 committedAction = onCommitted;
@@ -567,12 +603,20 @@ public final class CacheD {
                 reservedJob.prepared = true;
                 cache.ready.refresh(reservedJob);
                 cache.uncountUnpreparedWarehouse(reservedJob);
+                logouts = cache.takeReadyLogouts(reservedJob);
                 cache.signalReadyChange();
             }
+            resumeLogouts(logouts);
         }
 
         /** Retire/quarantine the reserved FIFO job after CIO memory replay. */
         public void finishOwnerApply(Throwable failure) {
+            finishOwnerApply(failure, null);
+        }
+
+        /** The first acknowledgement owns the optional post-release callback.
+         * It can run on either the CIO or SQL worker, always outside the queue lock. */
+        public void finishOwnerApply(Throwable failure, Consumer<Throwable> afterReleased) {
             final CacheD cache = CacheD.getInstance();
             if (failure != null) {
                 final Runnable action = failureAction;
@@ -582,7 +626,7 @@ public final class CacheD {
                     catch (Throwable notification) { failure.addSuppressed(notification); }
                 }
             } else failureAction = null;
-            cache.finishOwnerApply(reservedJob, failure);
+            cache.finishOwnerApply(reservedJob, failure, afterReleased);
         }
 
         @Override public void close() {
@@ -594,13 +638,16 @@ public final class CacheD {
             WAREHOUSE_MOVE_CONTEXT.remove();
             if (!submitted) {
                 final CacheD cache = CacheD.getInstance();
+                final ArrayList<Runnable> logouts;
                 synchronized (cache.lock) {
                     if (!cache.ready.remove(reservedJob))
                         throw new IllegalStateException("Warehouse move reservation lost");
                     cache.uncountUnpreparedWarehouse(reservedJob);
                     cache.completeDbJob(reservedJob);
+                    logouts = cache.takeReadyLogouts(reservedJob);
                     cache.signalReadyChange();
                 }
+                resumeLogouts(logouts);
             }
         }
     }
@@ -621,7 +668,56 @@ public final class CacheD {
         return scope;
     }
 
+    /** An offline pledge mutation must never overtake a retiring PC snapshot.
+     * Check session absence and reserve the existing receipt lanes atomically. */
+    public static WarehouseMove beginOfflinePledgeMove(int characterId, int pledgeLane, String name) {
+        Objects.requireNonNull(name, "name");
+        final CacheD cache = getInstance();
+        synchronized (cache.lock) {
+            final CUser pending = cache.users.characters.get(name);
+            if (cache.users.activeUsers.containsKey(characterId)
+                    || (pending != null && pending.savedVersion < pending.version))
+                throw new RejectedExecutionException("Character session or save still retiring");
+            return beginEconomyMove(characterId, pledgeLane);
+        }
+    }
+
+    /** Check every member's save/session preimage and reserve all lanes in
+     * the same admission boundary; no older character save may follow SQL. */
+    public static WarehouseMove beginPledgeDismissMove(int leaderId, int vaultLane,
+            int[] otherOwners, int[] memberIds, String[] names, boolean[] online) {
+        final CacheD cache = getInstance();
+        synchronized (cache.lock) {
+            if (memberIds.length != names.length || names.length != online.length)
+                throw new IllegalArgumentException("Pledge dismissal roster");
+            for (int i = 0; i < memberIds.length; i++) {
+                if (cache.users.activeUsers.containsKey(memberIds[i]) != online[i])
+                    throw new RejectedExecutionException("Pledge member session changing: " + memberIds[i]);
+                if (!cache.flushCharacter(names[i], 0L))
+                    throw new RejectedExecutionException("Pledge member save still pending: " + memberIds[i]);
+            }
+            return beginEconomyMove(leaderId, vaultLane, otherOwners);
+        }
+    }
+
     /** Reserve the existing two FIFO lanes for an immutable economic batch. */
+    /** A stat change touches only the active character's SQL row. */
+    public static WarehouseMove beginCharacterStatMove(int ownerId, long epoch) {
+        if (ownerId <= 0 || epoch == 0L)
+            throw new IllegalArgumentException("Unpublished character stat owner");
+        if (TRADE_CONTEXT.get() != null || WAREHOUSE_MOVE_CONTEXT.get() != null)
+            throw new IllegalStateException("Nested CacheD persistence scope");
+        CacheD cache = getInstance();
+        synchronized (cache.lock) {
+            CUser user = cache.users.activeUsers.get(ownerId);
+            if (user == null || user.sessionEpoch != epoch)
+                throw new RejectedExecutionException("Stale character stat session");
+            WarehouseMove move = new WarehouseMove(ownerId, 0, true);
+            WAREHOUSE_MOVE_CONTEXT.set(move);
+            return move;
+        }
+    }
+
     public static WarehouseMove beginEconomyMove(int ownerId, int secondaryKey) {
         return beginEconomyMove(ownerId, secondaryKey, NO_EXTRA_OWNERS);
     }
@@ -632,6 +728,27 @@ public final class CacheD {
         if (TRADE_CONTEXT.get() != null || WAREHOUSE_MOVE_CONTEXT.get() != null)
             throw new IllegalStateException("Nested CacheD persistence scope");
         WarehouseMove scope = new WarehouseMove(ownerId, secondaryKey, true, additionalOwners);
+        WAREHOUSE_MOVE_CONTEXT.set(scope);
+        return scope;
+    }
+
+    WarehouseMove beginOfflineAccountChange(int characterId, int sourceAccount, int destinationAccount) {
+        synchronized (lock) {
+            if (users.activeUsers.containsKey(characterId) || pendingCharacterPersistence(characterId))
+                throw new RejectedExecutionException("Character has an active session or pending writes");
+            final int[] additional = sourceAccount == destinationAccount
+                    ? NO_EXTRA_OWNERS : new int[] {destinationAccount};
+            return beginOrderedEconomyMove(characterId, sourceAccount, additional);
+        }
+    }
+
+    /** Reserve the character's inventory strictly and queue shared DB resources in FIFO order. */
+    public static WarehouseMove beginOrderedEconomyMove(int ownerId, int resourceKey, int[] additionalKeys) {
+        if (ownerId <= 0 || resourceKey <= 0 || ownerId == resourceKey || additionalKeys == null)
+            throw new IllegalArgumentException("Economy resource lanes");
+        if (TRADE_CONTEXT.get() != null || WAREHOUSE_MOVE_CONTEXT.get() != null)
+            throw new IllegalStateException("Nested CacheD persistence scope");
+        WarehouseMove scope = new WarehouseMove(ownerId, resourceKey, true, additionalKeys, true);
         WAREHOUSE_MOVE_CONTEXT.set(scope);
         return scope;
     }
@@ -699,20 +816,27 @@ public final class CacheD {
     }
 
     private final Object lock = new Object();
+    private final CUserDb users = CUserDb.getInstance();
     private final Map<String, CAccount> accounts = new HashMap<>();
-    private final Map<String, CUser> characters = new HashMap<>();
-    // Active NC-style account -> character cache links. Entries reference the
+    // Active reference design account -> character cache links. Entries reference the
     // SAME CAccount/CUser states used for pending writes, never game objects.
     // Not part of pending SQL counts or worker shutdown conditions.
-    private final Map<String, CAccount> activeAccounts = new HashMap<>();
-    private final Int2ObjectOpenHashMap<CUser> activeUsers = new Int2ObjectOpenHashMap<>();
     private final Int2ObjectOpenHashMap<CItem> items = new Int2ObjectOpenHashMap<>();
     private final CWareHouse warehouse = new CWareHouse();
     // Compatibility alias for the existing diagnostic/owner-boundary harness.
     private final Int2IntOpenHashMap itemOwners = warehouse.itemOwners;
     private final Int2IntOpenHashMap itemCommandsByOwner = new Int2IntOpenHashMap();
     private final Int2IntOpenHashMap dbJobsByOwner = new Int2IntOpenHashMap();
+    // Allocated only for closing caches with outstanding ordered writes.
+    // One callback per warehouse identity, keyed by its existing owner lane.
+    private final Int2ObjectOpenHashMap<java.util.IdentityHashMap<Object, Runnable>>
+            warehouseRetirements = new Int2ObjectOpenHashMap<>();
     private final Int2IntOpenHashMap ownerApplyJobsByOwner = new Int2IntOpenHashMap();
+    // Allocated only after an unresolved transaction. Independent of FIFO heads,
+    // which can change if a dirty item changes owner while it is being written.
+    private IntOpenHashSet quarantinedOwnerIds;
+    // Allocated only for a logout that overlaps a durable owner operation.
+    private Int2ObjectOpenHashMap<ArrayList<Runnable>> logoutWaiters;
     // Only non-economy warehouse reservations that are still unprepared.
     // Avoid a linear ready-queue scan on every owner/session boundary check.
     private final Int2IntOpenHashMap unpreparedWarehouseJobsByOwner = new Int2IntOpenHashMap();
@@ -721,6 +845,8 @@ public final class CacheD {
     private final HashSet<String> deletingNames = new HashSet<>();
     private final IntOpenHashSet deletingIds = new IntOpenHashSet();
     private final IntOpenHashSet deletedIds = new IntOpenHashSet();
+    // CacheD.lock held. One terminal snapshot admission per active session epoch.
+    private final IntOpenHashSet logoutDbSubmitted = new IntOpenHashSet();
     private int pendingItemCommands;
     private int pendingDbJobs;
     private int activeDbJobs;
@@ -733,11 +859,13 @@ public final class CacheD {
      * EVERY occupied lane is a dispatch candidate. Inactive, delayed and
      * unprepared heads still reserve their lanes, just as the old FIFO scan.
      *
-     * The ordered candidate index replaces the whole-queue collision scan.
-     * Tree nodes are bounded by the 2,048 admitted DB jobs plus dirty states;
+     * Candidates also require free resources. A claim removes the selected
+     * head, and release rechecks only the affected lane heads.
+     * Tree nodes hold bounded ordinary DB jobs, one terminal snapshot per active session, and dirty states;
      * there is no per-dispatch collection, iterator or scan-array creation.
      */
     private final class ReadyQueue {
+        private static final byte UNLINKED = 0, BLOCKED = 1, SLEEPING = 2, ELIGIBLE = 3;
         CPendingState head;
         private CPendingState tail;
         private int count;
@@ -765,7 +893,7 @@ public final class CacheD {
         int size() { return count; }
 
         void addFirst(CPendingState node) {
-            if (node == head || node.readyPrev != null || node.readyNext != null || node.readyIndexed)
+            if (node == head || node.readyPrev != null || node.readyNext != null || node.readyBucket != UNLINKED)
                 throw new IllegalStateException("CacheD duplicate ready enqueue");
             if (head == null) nextFirstOrder = nextLastOrder = 0;
             node.readyOrder = --nextFirstOrder;
@@ -780,7 +908,7 @@ public final class CacheD {
         }
 
         void addLast(CPendingState node) {
-            if (node == head || node.readyPrev != null || node.readyNext != null || node.readyIndexed)
+            if (node == head || node.readyPrev != null || node.readyNext != null || node.readyBucket != UNLINKED)
                 throw new IllegalStateException("CacheD duplicate ready enqueue");
             if (head == null) nextFirstOrder = nextLastOrder = 0;
             node.readyOrder = ++nextLastOrder;
@@ -803,7 +931,7 @@ public final class CacheD {
         boolean remove(CPendingState node) {
             final CPendingState prev = node.readyPrev;
             final CPendingState next = node.readyNext;
-            if (!node.readyIndexed || (prev == null && head != node)) return false;
+            if (node.readyBucket == UNLINKED || (prev == null && head != node)) return false;
             if (prev != null) prev.readyNext = next;
             else head = next;
             if (next != null) next.readyPrev = prev;
@@ -863,8 +991,7 @@ public final class CacheD {
         }
 
         private void index(CPendingState node, boolean add) {
-            removeCandidate(node);
-            node.readyIndexed = add;
+            moveCandidate(node, add ? BLOCKED : UNLINKED);
             final int first = add ? firstOwner(node) : node.readyFirstOwner;
             final int second = add ? secondOwner(node) : node.readySecondOwner;
             final int item = add ? itemId(node) : node.readyItemId;
@@ -885,11 +1012,11 @@ public final class CacheD {
         // the FIFO position, but replace its resource-lane membership.
         void reindexResources(CPendingState node) {
             // DB job owners are fixed at admission; only dirty item ownership changes.
-            if (node instanceof DbJob || !node.readyIndexed) return;
+            if (node instanceof DbJob || node.readyBucket == UNLINKED) return;
             final int first = firstOwner(node), second = secondOwner(node), item = itemId(node);
             if (first == node.readyFirstOwner && second == node.readySecondOwner
                     && item == node.readyItemId) return;
-            removeCandidate(node);
+            moveCandidate(node, BLOCKED);
             updateLane(owners, node.readyFirstOwner, node, false);
             if (node.readySecondOwner > 0 && node.readySecondOwner != node.readyFirstOwner)
                 updateLane(owners, node.readySecondOwner, node, false);
@@ -904,14 +1031,22 @@ public final class CacheD {
         }
 
         void detachForDeadlineChange(CPendingState node) {
-            removeCandidate(node);
+            if (node.readyBucket != UNLINKED) moveCandidate(node, BLOCKED);
         }
 
-        private void removeCandidate(CPendingState node) {
-            readyJobs.remove(node);
-            readyOther.remove(node);
-            // dueAt never changes without refresh while a node is indexed.
-            sleeping.remove(node);
+        private java.util.TreeSet<CPendingState> eligible(CPendingState node) {
+            return node instanceof DbJob ? readyJobs : readyOther;
+        }
+
+        private void moveCandidate(CPendingState node, byte next) {
+            final byte previous = node.readyBucket;
+            if (previous == next) return;
+            if (previous == ELIGIBLE) eligible(node).remove(node);
+            // Changing dueAt must first detach from this deadline-ordered set.
+            else if (previous == SLEEPING) sleeping.remove(node);
+            if (next == ELIGIBLE) eligible(node).add(node);
+            else if (next == SLEEPING) sleeping.add(node);
+            node.readyBucket = next;
         }
 
         private boolean isLaneHead(Int2ObjectOpenHashMap<Object> map,
@@ -919,62 +1054,100 @@ public final class CacheD {
             return key <= 0 || laneHead(map.get(key)) == node;
         }
 
-        private boolean extraLanesAtHead(CPendingState node) {
-            if (!(node instanceof DbJob)) return true;
-            for (int owner : ((DbJob) node).extraOwnerIds)
-                if (!isLaneHead(owners, owner, node)) return false;
-            return true;
+        /** Walk older FIFO heads only. A joined reservation can block a second
+         * owner even though that owner has no unresolved transaction of its own. */
+        boolean hasQuarantinedPredecessor(int ownerId) {
+            final CPendingState head = laneHead(owners.get(ownerId));
+            if (head == null || (head.readySecondOwner <= 0 && head.readyItemId <= 0
+                    && (!(head instanceof DbJob job) || job.extraOwnerIds.length == 0))) return false;
+
+            final ArrayDeque<CPendingState> pending = new ArrayDeque<>();
+            final IdentityHashMap<CPendingState, Boolean> seen = new IdentityHashMap<>();
+            pending.add(head);
+            while (!pending.isEmpty()) {
+                final CPendingState node = pending.removeLast();
+                if (seen.put(node, Boolean.TRUE) != null) continue;
+                if (isOwnerQuarantined(node.readyFirstOwner) || isOwnerQuarantined(node.readySecondOwner)) return true;
+                addEarlierHead(owners, node.readyFirstOwner, node, pending);
+                addEarlierHead(owners, node.readySecondOwner, node, pending);
+                addEarlierHead(itemsById, node.readyItemId, node, pending);
+                if (node instanceof DbJob job) {
+                    for (int owner : job.extraOwnerIds) {
+                        if (isOwnerQuarantined(owner)) return true;
+                        addEarlierHead(owners, owner, node, pending);
+                    }
+                }
+            }
+            return false;
         }
-        private boolean extraLanesFree(CPendingState node) {
-            if (!(node instanceof DbJob)) return true;
-            for (int owner : ((DbJob) node).extraOwnerIds)
-                if (activeOwnerIds.contains(owner)) return false;
+
+        private void addEarlierHead(Int2ObjectOpenHashMap<Object> lanes, int key, CPendingState node,
+                ArrayDeque<CPendingState> pending) {
+            if (key <= 0) return;
+            final CPendingState head = laneHead(lanes.get(key));
+            if (head != null && head.readyOrder < node.readyOrder) pending.add(head);
+        }
+
+        private boolean extraLanesReady(CPendingState node) {
+            if (!(node instanceof DbJob job)) return true;
+            for (int owner : job.extraOwnerIds) {
+                if (!isLaneHead(owners, owner, node) || isOwnerUnavailable(owner)) return false;
+            }
             return true;
         }
 
         void refresh(CPendingState node) {
-            if (!node.readyIndexed) return;
-            removeCandidate(node);
+            if (node.readyBucket == UNLINKED) return;
             final int first = firstOwner(node), second = secondOwner(node), item = itemId(node);
-            if (!isLaneHead(owners, first, node)
+            if (node.writing || !isLaneHead(owners, first, node)
                     || !isLaneHead(owners, second, node)
-                    || !extraLanesAtHead(node)
-                    || !isLaneHead(itemsById, item, node) || node.writing) return;
+                    || !isLaneHead(itemsById, item, node)
+                    || isOwnerUnavailable(first)
+                    || isOwnerUnavailable(second)
+                    || !extraLanesReady(node)
+                    || (item > 0 && activeItemIds.contains(item))) {
+                moveCandidate(node, BLOCKED);
+                return;
+            }
             if (node instanceof DbJob) {
                 final DbJob job = (DbJob) node;
-                if (!job.prepared || job.awaitingOwnerApply || job.outcomeUnknown) return;
+                if (!job.prepared || job.awaitingOwnerApply || job.outcomeUnknown) {
+                    moveCandidate(node, BLOCKED);
+                    return;
+                }
             }
-            if (node.dueAt > System.nanoTime() && (!node.urgent || node.failureCount > 0)) {
-                sleeping.add(node);
-            } else if (node instanceof DbJob) readyJobs.add(node);
-            else readyOther.add(node);
+            moveCandidate(node, node.dueAt > System.nanoTime() && (!node.urgent || node.failureCount > 0)
+                    ? SLEEPING : ELIGIBLE);
         }
 
         void activateDue(long now) {
             while (!sleeping.isEmpty() && sleeping.first().dueAt <= now) {
                 final CPendingState state = sleeping.pollFirst();
-                if (state instanceof DbJob) readyJobs.add(state);
-                else readyOther.add(state);
+                eligible(state).add(state);
+                state.readyBucket = ELIGIBLE;
             }
         }
 
-        private CPendingState firstResourceFree(java.util.TreeSet<CPendingState> set) {
-            for (CPendingState state = set.isEmpty() ? null : set.first(); state != null;
-                    state = set.higher(state)) {
-                if (!state.writing
-                        && (firstOwner(state) <= 0 || !activeOwnerIds.contains(firstOwner(state)))
-                        && (secondOwner(state) <= 0 || !activeOwnerIds.contains(secondOwner(state)))
-                        && extraLanesFree(state)
-                        && (itemId(state) <= 0 || !activeItemIds.contains(itemId(state)))) return state;
+        private void refreshHead(Int2ObjectOpenHashMap<Object> lanes, int key) {
+            if (key <= 0) return;
+            final CPendingState head = laneHead(lanes.get(key));
+            if (head != null) refresh(head);
+        }
+
+        void refreshReleasedResources(int owner, int previousOwner, int item, CPendingState state) {
+            refreshHead(owners, owner);
+            if (previousOwner != owner) refreshHead(owners, previousOwner);
+            if (state instanceof DbJob job) {
+                for (int extra : job.extraOwnerIds) refreshHead(owners, extra);
             }
-            return null;
+            refreshHead(itemsById, item);
         }
 
         CPendingState select(long now) {
             activateDue(now);
-            final CPendingState other = firstResourceFree(readyOther);
+            final CPendingState other = readyOther.isEmpty() ? null : readyOther.first();
             if (activeDbJobs >= WORKER_COUNT - 1) return other;
-            final CPendingState job = firstResourceFree(readyJobs);
+            final CPendingState job = readyJobs.isEmpty() ? null : readyJobs.first();
             if (other == null) return job;
             if (job == null) return other;
             return other.readyOrder < job.readyOrder ? other : job;
@@ -986,7 +1159,7 @@ public final class CacheD {
         }
     }
     private final ReadyQueue ready = new ReadyQueue();
-    // Existing CacheD.lock protects both resource indexes and DB execution.
+    // CacheD.lock protects resource indexes and result publication.
     private void signalReadyChange() {
         lock.notifyAll();
     }
@@ -998,23 +1171,25 @@ public final class CacheD {
     private boolean stopping;
     private volatile Throwable lastFailure;
     private volatile boolean transactionStoreReady;
+    private final DbJob transactionSchemaProbe;
+    private boolean schemaProbeStopped;
 
     private CacheD() {
-        for (int i = 0; i < WORKER_COUNT; i++) {
-            workers[i] = new Thread(this::run, "CacheD-Worker-" + i);
-            workers[i].setDaemon(true);
-        }
-        for (int i = 0; i < WORKER_COUNT; i++) workers[i].start();
-        // Probe only on an existing CacheD DB worker. Until the receipt table
-        // AND all item tables are InnoDB, reject transfers before memory moves.
-        submitDbJobRetryOrdered(0, () -> {
+        // Record the exact maintenance job before the workers can run it.
+        // Transaction admission stays closed until the DB worker verifies the schema.
+        transactionSchemaProbe = submitDbJobInternal(0, 0, () -> {
             try {
                 CTransaction.verifySchema();
                 transactionStoreReady = true;
             } catch (SQLException e) {
-                throw new IllegalStateException("CacheD receipt schema not ready", e);
+                throw new IllegalStateException("CacheD transaction schema not ready", e);
             }
-        });
+        }, true, false);
+        for (int i = 0; i < WORKER_COUNT; i++) {
+            workers[i] = new Thread(this::run, "CacheD-Worker-" + i);
+            workers[i].setDaemon(true);
+        }
+        for (Thread worker : workers) worker.start();
     }
 
     private boolean isWorkerThread() {
@@ -1044,25 +1219,63 @@ public final class CacheD {
         submitDbJobInternal(ownerId, secondaryOwnerId, task, false);
     }
 
-    /** Capture a small, immutable session snapshot at the same admission
-     * boundary as economy reservations. The supplier MUST NOT do I/O, wait,
-     * mutate game state, or acquire an owner/session monitor here.
-     * An old logout must never queue its buff snapshot behind a new receipt.
+    /** Reserve the owner FIFO before capturing mutable session data. The
+     * reservation prevents later writes from overtaking this snapshot while
+     * unrelated owners can submit and execute work during capture. The capture
+     * must not wait for jobs in the reserved owner FIFO.
      */
     public boolean submitSessionDbJobOrdered(int ownerId, long epoch,
             java.util.function.Supplier<Runnable> capture) {
+        return submitSessionDbJobOrdered(ownerId, epoch, capture, false);
+    }
+
+    public boolean submitSessionDbJobRetryOrdered(int ownerId, long epoch,
+            java.util.function.Supplier<Runnable> capture) {
+        return submitSessionDbJobOrdered(ownerId, epoch, capture, true);
+    }
+
+    private boolean submitSessionDbJobOrdered(int ownerId, long epoch,
+            java.util.function.Supplier<Runnable> capture, boolean retryOnFailure) {
         Objects.requireNonNull(capture, "capture");
+        final DbJob reservation;
         synchronized (lock) {
-            CUser active = activeUsers.get(ownerId);
+            final CUser active = users.activeUsers.get(ownerId);
             if (ownerId <= 0 || active == null || active.sessionEpoch != epoch
                     || hasPendingOwnerApply(ownerId)) return false;
             if (!accepting) throw new RejectedExecutionException("CacheD is closed");
             checkItemOwner(ownerId);
-            if (pendingDbJobs >= MAX_DB_JOBS)
-                throw new RejectedExecutionException("CacheD DB request backlog is full");
-            submitDbJobInternal(ownerId, 0, Objects.requireNonNull(capture.get(), "captured task"), false);
+            reservation = submitDbJobInternal(ownerId, 0, NO_EXTRA_OWNERS, null, retryOnFailure, false, false);
+        }
+
+        final Runnable task;
+        try {
+            task = Objects.requireNonNull(capture.get(), "captured task");
+        } catch (RuntimeException | Error failure) {
+            synchronized (lock) { discardSessionCapture(reservation); }
+            throw failure;
+        }
+
+        synchronized (lock) {
+            final CUser active = users.activeUsers.get(ownerId);
+            if (active == null || active.sessionEpoch != epoch) {
+                discardSessionCapture(reservation);
+                return false;
+            }
+            reservation.task = task;
+            reservation.prepared = true;
+            ready.refresh(reservation);
+            signalReadyChange();
             return true;
         }
+    }
+
+    // CacheD.lock held. Unprepared work cannot have been selected by a worker.
+    private void discardSessionCapture(DbJob reservation) {
+        if (!ready.remove(reservation))
+            throw new IllegalStateException("Session snapshot reservation lost");
+        reservation.queued = false;
+        completeDbJob(reservation);
+        signalReadyChange();
     }
 
     // Reserved for idempotent persistence operations. Failures remain ahead of
@@ -1075,6 +1288,24 @@ public final class CacheD {
         submitDbJobInternal(ownerId, secondaryOwnerId, task, true);
     }
 
+    /** Admit the last authenticated character snapshot on its existing FIFO even
+     * if the ordinary DB queue is full. The active epoch can do this once, before
+     * requesting owner release and after pending receipt replay has completed. */
+    public boolean submitLogoutDbJobRetryOrdered(int ownerId, long epoch, Runnable task) {
+        Objects.requireNonNull(task, "task");
+        if (ownerId <= 0 || epoch == 0L) return false;
+        synchronized (lock) {
+            final CUser active = users.activeUsers.get(ownerId);
+            if (active == null || active.sessionEpoch != epoch || logoutDbSubmitted.contains(ownerId)
+                    || warehouse.releasingOwnerIds.contains(ownerId) || pendingOwnerReplay(ownerId)) return false;
+            if (!accepting) throw new RejectedExecutionException("CacheD is closed");
+            checkDbJobOwner(ownerId);
+            admitDbJobLocked(ownerId, 0, NO_EXTRA_OWNERS, task, true, false, true);
+            logoutDbSubmitted.add(ownerId);
+            return true;
+        }
+    }
+
     private void submitDbJobInternal(int ownerId, int secondaryOwnerId,
                                      Runnable task, boolean retryOnFailure) {
         submitDbJobInternal(ownerId, secondaryOwnerId, task, retryOnFailure, false);
@@ -1082,52 +1313,145 @@ public final class CacheD {
 
     private DbJob submitDbJobInternal(int ownerId, int secondaryOwnerId,
                                      Runnable task, boolean retryOnFailure, boolean failClosedOnError) {
-        Objects.requireNonNull(task, "task");
+        return submitDbJobInternal(ownerId, secondaryOwnerId, NO_EXTRA_OWNERS,
+                task, retryOnFailure, failClosedOnError);
+    }
+
+    /** Login reads all four account/special warehouse snapshots under their
+     * existing persistence lanes, including the distinct special owner. */
+    public void submitWarehouseLoginJob(int characterId, int accountKey, int specialKey, Runnable task) {
+        if (accountKey <= 0 || specialKey <= 0) throw new IllegalArgumentException("Warehouse login owners");
+        final int[] extra = specialKey == accountKey || specialKey == characterId
+                ? NO_EXTRA_OWNERS : new int[] { specialKey };
+        submitDbJobInternal(characterId, accountKey, extra, task, false, false);
+    }
+
+    private DbJob submitDbJobInternal(int ownerId, int secondaryOwnerId, int[] extraOwners,
+                                     Runnable task, boolean retryOnFailure, boolean failClosedOnError) {
+        return submitDbJobInternal(ownerId, secondaryOwnerId, extraOwners, task,
+                retryOnFailure, failClosedOnError, true);
+    }
+
+    private DbJob submitDbJobInternal(int ownerId, int secondaryOwnerId, int[] extraOwners,
+                                     Runnable task, boolean retryOnFailure, boolean failClosedOnError,
+                                     boolean prepared) {
+        if (prepared) Objects.requireNonNull(task, "task");
         ownerId = Math.max(0, ownerId);
         secondaryOwnerId = Math.max(0, secondaryOwnerId);
         synchronized (lock) {
             if (!accepting) throw new RejectedExecutionException("CacheD is closed");
             // An acquired character-delete barrier must be exclusive: do not
             // admit a new ordered write after the delete has started.
-            if ((ownerId > 0 && (deletingIds.contains(ownerId) || deletedIds.contains(ownerId)))
-                    || (secondaryOwnerId > 0 && (deletingIds.contains(secondaryOwnerId)
-                            || deletedIds.contains(secondaryOwnerId)))) {
-                throw new RejectedExecutionException("CacheD owner is being deleted");
-            }
-            if (pendingDbJobs >= MAX_DB_JOBS) {
-                throw new RejectedExecutionException("CacheD DB request backlog is full");
-            }
-            pendingDbJobs++;
-            if (ownerId > 0) dbJobsByOwner.addTo(ownerId, 1);
-            if (secondaryOwnerId > 0 && secondaryOwnerId != ownerId) {
-                dbJobsByOwner.addTo(secondaryOwnerId, 1);
-            }
-            final DbJob job = new DbJob(ownerId, secondaryOwnerId, task, retryOnFailure, failClosedOnError);
-            enqueueNext(job, 0L);
-            signalReadyChange();
-            return job;
+            checkDbJobOwner(ownerId);
+            checkDbJobOwner(secondaryOwnerId);
+            for (int owner : extraOwners) checkDbJobOwner(owner);
+            checkDbJobCapacity(ownerId, secondaryOwnerId, extraOwners);
+            return admitDbJobLocked(ownerId, secondaryOwnerId, extraOwners, task, retryOnFailure,
+                    failClosedOnError, prepared);
         }
+    }
+
+    private DbJob admitDbJobLocked(int ownerId, int secondaryOwnerId, int[] extraOwners,
+            Runnable task, boolean retryOnFailure, boolean failClosedOnError, boolean prepared) {
+        pendingDbJobs++;
+        if (ownerId > 0) dbJobsByOwner.addTo(ownerId, 1);
+        if (secondaryOwnerId > 0 && secondaryOwnerId != ownerId) {
+            dbJobsByOwner.addTo(secondaryOwnerId, 1);
+        }
+        for (int owner : extraOwners) dbJobsByOwner.addTo(owner, 1);
+        final DbJob job = new DbJob(ownerId, secondaryOwnerId, extraOwners, task, retryOnFailure, failClosedOnError);
+        job.prepared = prepared;
+        enqueueNext(job, 0L);
+        signalReadyChange();
+        return job;
+    }
+
+    // Leave one admission per worker for independent owners at saturation.
+    // Neither a neutral queue nor a single blocked owner can take those slots.
+    private void checkDbJobCapacity(int owner, int second, int[] extra) {
+        if (pendingDbJobs < MAX_DB_JOBS - WORKER_COUNT) return;
+        if (pendingDbJobs >= MAX_DB_JOBS)
+            throw new RejectedExecutionException("CacheD DB request backlog is full");
+        if ((owner <= 0 && second <= 0 && extra.length == 0)
+                || dbJobsByOwner.containsKey(owner) || dbJobsByOwner.containsKey(second))
+            throw new RejectedExecutionException("CacheD backlog reserved for independent owners");
+        for (int id : extra) {
+            if (dbJobsByOwner.containsKey(id))
+                throw new RejectedExecutionException("CacheD backlog reserved for independent owners");
+        }
+    }
+
+    private void checkDbJobOwner(int ownerId) {
+        if (ownerId <= 0) return;
+        if (deletingIds.contains(ownerId) || deletedIds.contains(ownerId))
+            throw new RejectedExecutionException("CacheD owner is being deleted");
+        rejectBlockedOwner(ownerId);
+    }
+
+    // Quarantine keeps the owner FIFO closed until authoritative reconciliation.
+    // New jobs would consume shared capacity without ever reaching a worker.
+    private boolean isOwnerQuarantined(int ownerId) {
+        return quarantinedOwnerIds != null && quarantinedOwnerIds.contains(ownerId);
+    }
+
+    private boolean isOwnerUnavailable(int ownerId) {
+        return ownerId > 0 && (activeOwnerIds.contains(ownerId) || isOwnerQuarantined(ownerId));
+    }
+
+    private boolean isPersistenceBlocked(int ownerId) {
+        return ownerId > 0 && quarantinedOwnerIds != null
+                && (isOwnerQuarantined(ownerId) || ready.hasQuarantinedPredecessor(ownerId));
+    }
+
+    private void rejectBlockedOwner(int ownerId) {
+        if (ownerId <= 0 || quarantinedOwnerIds == null) return;
+        if (isOwnerQuarantined(ownerId))
+            throw new RejectedExecutionException("CacheD owner is quarantined: " + ownerId);
+        if (ready.hasQuarantinedPredecessor(ownerId))
+            throw new RejectedExecutionException("CacheD owner waits behind a quarantined transaction: " + ownerId);
     }
 
     /** Called by an existing CIO owner, including an immediate scheduling rejection.
      * The acknowledgement may race the DB worker's return from task.run().
      */
     private void finishOwnerApply(DbJob job, Throwable failure) {
+        finishOwnerApply(job, failure, null);
+    }
+
+    private void finishOwnerApply(DbJob job, Throwable failure, Consumer<Throwable> afterReleased) {
+        String diagnostic = null;
+        SQLException persistenceFailure = null;
+        final ArrayList<Runnable> logouts;
         synchronized (lock) {
             if (job == null || !job.ownerApplyRequired)
                 throw new IllegalStateException("No pending owner replay");
             if (job.ownerApplyFinished) return; // duplicate completion cannot decrement twice
             job.ownerApplyFinished = true;
             job.ownerApplyFailure = failure;
-            if (job.awaitingOwnerApply) {
+            if (job.outcomeUnknown) {
+                if (failure == null) failure = new IllegalStateException("Receipt outcome is quarantined");
+            } else if (job.awaitingOwnerApply) {
                 if (!ready.remove(job)) throw new IllegalStateException("Owner replay reservation lost");
                 job.queued = false;
                 job.awaitingOwnerApply = false;
-                if (failure == null) completeDbJob(job);
-                else quarantineDbJob(job, new SQLException("Committed owner replay failed", failure));
+                if (failure == null) {
+                    completeDbJob(job);
+                } else {
+                    persistenceFailure = new SQLException("Committed owner replay failed", failure);
+                    diagnostic = quarantineDbJob(job, persistenceFailure);
+                }
+            } else {
+                // The CIO replied before the DB worker returned from dispatch.
+                // That worker still owns the SQL lanes and retires them in run().
+                job.afterOwnerReleased = afterReleased;
+                afterReleased = null;
             }
+            logouts = takeReadyLogouts(job);
             signalReadyChange();
         }
+        notifyOwnerRelease(afterReleased, failure);
+        resumeLogouts(logouts);
+        reportFailure(diagnostic, persistenceFailure);
     }
 
     // All three helpers run only while holding lock. The counter reflects
@@ -1159,9 +1483,92 @@ public final class CacheD {
      * Both counters share lock with warehouse reservation commit/abort.
      */
     public boolean hasPendingOwnerApply(int ownerId) {
+        synchronized (lock) { return pendingOwnerReplay(ownerId); }
+    }
+
+    private boolean pendingOwnerReplay(int ownerId) {
+        return ownerApplyJobsByOwner.get(ownerId) != 0
+                || unpreparedWarehouseJobsByOwner.get(ownerId) != 0;
+    }
+
+    public boolean isOwnerPersistenceQuarantined(int ownerId) {
+        synchronized (lock) { return isOwnerQuarantined(ownerId); }
+    }
+
+    /** Includes owners waiting behind an unresolved operation in a shared FIFO. */
+    public boolean isOwnerPersistenceBlocked(int ownerId) {
+        synchronized (lock) { return isPersistenceBlocked(ownerId); }
+    }
+
+    /** Register a terminal-session continuation atomically with the replay check.
+     * A blocked owner may detach, while its SQL lane remains fenced. */
+    public boolean deferLogoutForOwnerApply(int ownerId, Runnable resume) {
+        Objects.requireNonNull(resume);
         synchronized (lock) {
-            return ownerApplyJobsByOwner.get(ownerId) != 0
-                    || unpreparedWarehouseJobsByOwner.get(ownerId) != 0;
+            if (isPersistenceBlocked(ownerId) || !pendingOwnerReplay(ownerId)) return false;
+            if (logoutWaiters == null) logoutWaiters = new Int2ObjectOpenHashMap<>();
+            ArrayList<Runnable> waiting = logoutWaiters.get(ownerId);
+            if (waiting == null) {
+                waiting = new ArrayList<>(1);
+                logoutWaiters.put(ownerId, waiting);
+            }
+            waiting.add(resume);
+            return true;
+        }
+    }
+
+    // Collect under the CacheD monitor. Schedule the terminal work after unlocking.
+    private ArrayList<Runnable> takeReadyLogouts(DbJob job) {
+        if (logoutWaiters == null) return null;
+        if (job.outcomeUnknown) return takeBlockedLogouts();
+        ArrayList<Runnable> ready = takeReadyLogouts(job.ownerId, null);
+        if (job.secondaryOwnerId != job.ownerId)
+            ready = takeReadyLogouts(job.secondaryOwnerId, ready);
+        for (int extra : job.extraOwnerIds) ready = takeReadyLogouts(extra, ready);
+        if (logoutWaiters.isEmpty()) logoutWaiters = null;
+        return ready;
+    }
+
+    private ArrayList<Runnable> takeReadyLogouts(int ownerId, ArrayList<Runnable> ready) {
+        if (ownerId <= 0 || (pendingOwnerReplay(ownerId) && !isPersistenceBlocked(ownerId))) return ready;
+        ArrayList<Runnable> waiting = logoutWaiters.remove(ownerId);
+        if (ready == null) return waiting;
+        if (waiting != null) ready.addAll(waiting);
+        return ready;
+    }
+
+    /** Only called on quarantine. An older blocked head may strand later joined owners. */
+    private ArrayList<Runnable> takeBlockedLogouts() {
+        if (logoutWaiters == null) return null;
+        ArrayList<Runnable> blocked = null;
+        final var entries = logoutWaiters.int2ObjectEntrySet().fastIterator();
+        while (entries.hasNext()) {
+            final var entry = entries.next();
+            if (!isPersistenceBlocked(entry.getIntKey())) continue;
+            final var waiters = entry.getValue();
+            if (blocked == null) blocked = waiters;
+            else blocked.addAll(waiters);
+            entries.remove();
+        }
+        if (logoutWaiters.isEmpty()) logoutWaiters = null;
+        return blocked;
+    }
+
+    private static void notifyOwnerRelease(Consumer<Throwable> callback, Throwable failure) {
+        if (callback == null) return;
+        try { callback.accept(failure); }
+        catch (RuntimeException | Error callbackFailure) {
+            reportFailure("CacheD owner release callback failed", callbackFailure);
+        }
+    }
+
+    private static void resumeLogouts(ArrayList<Runnable> logouts) {
+        if (logouts == null) return;
+        for (Runnable resume : logouts) {
+            try { resume.run(); }
+            catch (RuntimeException | Error failure) {
+                reportFailure("Cannot resume deferred character logout", failure);
+            }
         }
     }
 
@@ -1195,20 +1602,107 @@ public final class CacheD {
         if (state.secondaryOwnerId > 0 && state.secondaryOwnerId != state.ownerId)
             completeOwnerRelease(state.secondaryOwnerId);
         for (int owner : state.extraOwnerIds) completeOwnerRelease(owner);
+        enqueueWarehouseRetirements(state);
     }
 
-    private void quarantineDbJob(DbJob state, SQLException failure) {
+    /** Unlike flushDbOwner, this is a zero-pending predicate even when
+     * invoked by a lane-neutral CacheD completion job. No waiting and no SQL. */
+    public boolean isWarehouseOwnerIdle(int ownerId) {
+        synchronized (lock) {
+            return isWarehouseOwnerIdleLocked(ownerId);
+        }
+    }
+
+    private boolean isWarehouseOwnerIdleLocked(int ownerId) {
+        return dbJobsByOwner.get(ownerId) == 0
+                && ownerApplyJobsByOwner.get(ownerId) == 0
+                && unpreparedWarehouseJobsByOwner.get(ownerId) == 0;
+    }
+
+    /** Preserve the explicit-delete fence, including its existing
+     * ordered DB job exception, in one CacheD monitor acquisition. */
+    public boolean canRetireWarehouseExplicitly(int ownerId) {
+        if (ownerId <= 0) throw new IllegalArgumentException("ownerId");
+        final DbJob executing = DB_JOB_CONTEXT.get();
+        synchronized (lock) {
+            if (ownerApplyJobsByOwner.get(ownerId) != 0
+                    || unpreparedWarehouseJobsByOwner.get(ownerId) != 0) return false;
+            if (executing != null)
+                return owns(executing, ownerId) && dbJobsByOwner.get(ownerId) == 1;
+            return !isWorkerThread() && dbJobsByOwner.get(ownerId) == 0;
+        }
+    }
+
+    /** Register atomically with the idle transition. False means the caller
+     * may retire now while still holding its warehouse mutation monitor. */
+    public boolean deferWarehouseRetirement(int ownerId, Object identity, Runnable action) {
+        synchronized (lock) {
+            if (isWarehouseOwnerIdleLocked(ownerId)) return false;
+            java.util.IdentityHashMap<Object, Runnable> waiters = warehouseRetirements.get(ownerId);
+            if (waiters == null) {
+                waiters = new java.util.IdentityHashMap<>();
+                warehouseRetirements.put(ownerId, waiters);
+            }
+            waiters.put(identity, action);
+            return true;
+        }
+    }
+
+    // CacheD.lock held. At most one neutral maintenance job replaces this
+    // completed DB job, preserving the existing queue capacity. No new worker,
+    // timer, lane, or running callback under CacheD.lock.
+    private void enqueueWarehouseRetirements(DbJob completed) {
+        if (warehouseRetirements.isEmpty()) return;
+        ArrayList<Runnable> actions = null;
+        actions = collectWarehouseRetirements(completed.ownerId, actions);
+        if (completed.secondaryOwnerId != completed.ownerId)
+            actions = collectWarehouseRetirements(completed.secondaryOwnerId, actions);
+        for (int owner : completed.extraOwnerIds)
+            actions = collectWarehouseRetirements(owner, actions);
+        if (actions == null) return;
+        final ArrayList<Runnable> batch = actions;
+        pendingDbJobs++;
+        enqueueNext(new DbJob(0, 0, () -> {
+            for (Runnable action : batch) {
+                try { action.run(); }
+                catch (RuntimeException failure) {
+                    LOG.log(Level.SEVERE, "Deferred warehouse retirement failed", failure);
+                }
+            }
+        }, false), 0L);
+    }
+
+    private ArrayList<Runnable> collectWarehouseRetirements(int ownerId, ArrayList<Runnable> actions) {
+        if (ownerId <= 0 || !isWarehouseOwnerIdleLocked(ownerId)) return actions;
+        final java.util.IdentityHashMap<Object, Runnable> waiters = warehouseRetirements.remove(ownerId);
+        if (waiters == null) return actions;
+        if (actions == null) actions = new ArrayList<>(waiters.size());
+        actions.addAll(waiters.values());
+        return actions;
+    }
+
+    private void quarantineOwners(int firstOwner, int secondOwner) {
+        if (quarantinedOwnerIds == null) quarantinedOwnerIds = new IntOpenHashSet();
+        if (firstOwner > 0) quarantinedOwnerIds.add(firstOwner);
+        if (secondOwner > 0) quarantinedOwnerIds.add(secondOwner);
+    }
+
+    private String quarantineDbJob(DbJob state, SQLException failure) {
         lastFailure = failure;
         state.outcomeUnknown = true;
+        quarantineOwners(state.ownerId, state.secondaryOwnerId);
+        for (int owner : state.extraOwnerIds) quarantinedOwnerIds.add(owner);
+        // Quarantine keeps owner lanes, not the cancelled receipt payload or
+        // its captured character, inventory and world objects.
+        state.task = null;
         state.failureCount++;
         state.queued = true;
         state.urgent = false;
         ready.addFirst(state);
-        LOG.log(Level.SEVERE,
-                "CacheD ATOMIC TRANSACTION FAILED / UNRESOLVED: DB writes for owners "
+        return "CacheD ATOMIC TRANSACTION FAILED / UNRESOLVED: DB writes for owners "
                 + state.ownerId + "/" + state.secondaryOwnerId
                 + " QUARANTINED. Disconnect affected sessions and reconcile from authoritative MySQL. "
-                + "NO automatic replay.", failure);
+                + "NO automatic replay.";
     }
 
     // Used at a reload boundary so a fresh SELECT cannot overtake preceding
@@ -1217,6 +1711,7 @@ public final class CacheD {
         if (ownerId <= 0) throw new IllegalArgumentException("ownerId");
         final DbJob executing = DB_JOB_CONTEXT.get();
         synchronized (lock) {
+            if (isPersistenceBlocked(ownerId)) return false;
             if (executing != null) {
                 return owns(executing, ownerId) && dbJobsByOwner.get(ownerId) == 1;
             }
@@ -1228,6 +1723,7 @@ public final class CacheD {
                 if (remaining <= 0L) return false;
                 try {
                     TimeUnit.NANOSECONDS.timedWait(lock, remaining);
+                    if (isPersistenceBlocked(ownerId)) return false;
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return false;
@@ -1267,8 +1763,9 @@ public final class CacheD {
         submitDbJobOrdered(accountOrderKey(account), task);
     }
 
-    private CAccount getOrCreate(String login) {
+    private CAccount getOrCreate(String login, int accountId) {
         Objects.requireNonNull(login, "login");
+        if (accountId <= 0) throw new IllegalArgumentException("Invalid account ID: " + accountId);
         if (!accepting) {
             throw new RejectedExecutionException("CacheD is closed");
         }
@@ -1277,9 +1774,14 @@ public final class CacheD {
             if (accounts.size() >= MAX_ACCOUNTS) {
                 throw new RejectedExecutionException("CacheD account cache is full");
             }
-            state = activeAccounts.get(login);
-            if (state == null) state = new CAccount(login);
+            state = users.activeAccounts.get(login);
+            if (state == null || state.obsolete || (state.accountId != 0 && state.accountId != accountId)) {
+                state = new CAccount(login);
+            }
+            state.accountId = accountId;
             accounts.put(login, state);
+        } else if (state.accountId != accountId) {
+            throw new RejectedExecutionException("Previous account ID still has pending writes: " + login);
         }
         return state;
     }
@@ -1290,44 +1792,40 @@ public final class CacheD {
         signalReadyChange();
     }
 
-    public void saveLastActive(String login, long timestampMillis, String ip) {
+    public void saveLastActive(String login, int accountId, long timestampMillis, String ip) {
         synchronized (lock) {
-            CAccount state = getOrCreate(login);
+            CAccount state = getOrCreate(login, accountId);
             state.lastActive = timestampMillis;
             state.ip = ip;
             changed(state, CAccount.LAST_ACTIVE);
         }
     }
 
-    public void saveLastLogout(String login, long timestampMillis) {
+    public void saveLastLogout(String login, int accountId, long timestampMillis) {
         synchronized (lock) {
-            CAccount state = getOrCreate(login);
+            CAccount state = getOrCreate(login, accountId);
             state.lastLogout = timestampMillis;
             changed(state, CAccount.LAST_LOGOUT);
         }
     }
 
-    public void saveBlessOfAin(String login, int value) {
+    public void saveBlessOfAin(String login, int accountId, int value) {
         synchronized (lock) {
-            CAccount state = getOrCreate(login);
+            CAccount state = getOrCreate(login, accountId);
             state.blessOfAin = value;
             changed(state, CAccount.BLESS_OF_AIN);
         }
     }
 
-    public void saveGrangKinAngerTime(String login, int value) {
+
+    public void saveRaidBuff(String login, int accountId, long untilMillis) {
         synchronized (lock) {
-            CAccount state = getOrCreate(login);
-            state.grangKin = value;
-            changed(state, CAccount.GRANG_KIN);
+            CAccount state = getOrCreate(login, accountId);
+            state.raidBuffUntil = untilMillis;
+            changed(state, CAccount.RAID_BUFF);
         }
     }
 
-    /**
-     * NC CAccount::SetCharacter / CItem::CacheItem ownership equivalent.
-     * Called on successful game session publication, not for offline SQL reads.
-     * This is a local index only: no extra player or item copies, no JDBC.
-     */
     public void registerLoadedCharacter(String accountName, String name, int characterId) {
         registerLoadedCharacterSession(accountName, name, characterId);
     }
@@ -1342,19 +1840,30 @@ public final class CacheD {
             if (!accepting || deletingIds.contains(characterId) || deletedIds.contains(characterId)
                     || deletingNames.contains(name))
                 throw new RejectedExecutionException("Character cache unavailable: " + name);
-            CUser user = activeUsers.get(characterId);
-            if (user == null) user = characters.get(name);
+            rejectBlockedOwner(characterId);
+            if (pendingOwnerReplay(characterId) || !users.matchesIdentity(characterId, name, accountName))
+                throw new RejectedExecutionException("Character identity changed during login: " + name);
+            CUser user = users.activeUsers.get(characterId);
+            if (user != null && !name.equals(user.name) && accountName.equals(user.accountName)
+                    && warehouse.releasingOwnerIds.contains(characterId)
+                    && users.characters.get(user.name) != user && !pendingCharacterItems(characterId)) {
+                // A login read may still hold the last DB lane after the old name's
+                // logout writes drained. Replace that retired registration only.
+                unlinkCharacter(characterId);
+                user = null;
+            }
+            if (user == null) user = users.characters.get(name);
             if (user == null) {
-                if (activeUsers.size() >= MAX_CHARACTERS)
+                if (users.activeUsers.size() >= MAX_CHARACTERS)
                     throw new RejectedExecutionException("CacheD active character cache is full");
                 user = new CUser(name);
             }
             if (!name.equals(user.name) || (user.objectId != 0 && user.objectId != characterId)
                     || (user.accountName != null && !accountName.equals(user.accountName)))
                 throw new IllegalStateException("Character ownership collision: " + characterId);
-            CAccount account = activeAccounts.get(accountName);
+            CAccount account = users.activeAccounts.get(accountName);
             if (account == null) {
-                if (activeAccounts.size() >= MAX_ACCOUNTS)
+                if (users.activeAccounts.size() >= MAX_ACCOUNTS)
                     throw new RejectedExecutionException("CacheD active account cache is full");
                 account = accounts.get(accountName);
                 if (account == null) account = new CAccount(accountName);
@@ -1363,11 +1872,13 @@ public final class CacheD {
             if (previous != null && previous != user)
                 throw new IllegalStateException("Character ID collision: " + characterId);
             user.bind(accountName, characterId);
-            activeAccounts.put(accountName, account);
+            users.activeAccounts.put(accountName, account);
             account.setCharacter(user);
-            activeUsers.put(characterId, user);
+            users.activeUsers.put(characterId, user);
             if (++nextSessionEpoch == 0L) ++nextSessionEpoch;
             user.sessionEpoch = nextSessionEpoch;
+            user.characterReceiptRevision = 0;
+            logoutDbSubmitted.remove(characterId);
             // Only a published session supersedes the previous owner release.
             warehouse.releasingOwnerIds.remove(characterId);
             return user.sessionEpoch;
@@ -1376,16 +1887,46 @@ public final class CacheD {
 
     /** Caller holds CacheD's lock; unlink only after durable work is drained. */
     private void unlinkCharacter(int characterId) {
-        CUser user = activeUsers.remove(characterId);
+        CUser user = users.activeUsers.remove(characterId);
         if (user == null) return;
-        CAccount account = activeAccounts.get(user.accountName);
+        logoutDbSubmitted.remove(characterId);
+        CAccount account = users.activeAccounts.get(user.accountName);
         if (account != null) {
             account.deleteCharacter(characterId, user);
-            if (!account.hasCharacters()) activeAccounts.remove(account.login, account);
+            if (!account.hasCharacters()) users.activeAccounts.remove(account.login, account);
         }
     }
 
-    public void saveCharacter(CharacterSnapshot snapshot) {
+    public void publishKarmaReceipt(int characterId, long sessionEpoch, int revision) {
+        publishCharacterReceiptRevision(characterId, sessionEpoch, revision);
+    }
+
+    public void publishCharacterReceiptRevision(int characterId, long sessionEpoch, int revision) {
+        synchronized (lock) {
+            CUser user = users.activeUsers.get(characterId);
+            // A later permanent stat publication may already have advanced the same epoch.
+            // Signed distance preserves ordering across integer wrap for outstanding owner callbacks.
+            if (user != null && user.sessionEpoch == sessionEpoch && revision - user.characterReceiptRevision > 0)
+                user.characterReceiptRevision = revision;
+        }
+    }
+
+    /** Include queued logout images whose owners have already left the world. */
+    public void collectPendingHomeTowns(long period,
+            gnu.trove.map.hash.TIntObjectHashMap<CTownMembership.Snapshot> pending) {
+        synchronized (lock) {
+            for (CUser user : users.characters.values()) {
+                CharacterSnapshot snapshot = user.latest;
+                if (snapshot != null && snapshot.homeTown.period() == period
+                        && CResidenceSettlement.isTracked(snapshot.homeTown.townId())) {
+                    pending.putIfAbsent(snapshot.objectId, snapshot.homeTown);
+                }
+            }
+        }
+    }
+
+    /** False means this image must be recaptured after owner replay. */
+    public boolean saveCharacter(CharacterSnapshot snapshot) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(snapshot.name, "snapshot.name");
         synchronized (lock) {
@@ -1396,21 +1937,24 @@ public final class CacheD {
                     || deletedIds.contains(snapshot.objectId)) {
                 throw new RejectedExecutionException("Character is being deleted: " + snapshot.name);
             }
-            CUser active = activeUsers.get(snapshot.objectId);
+            CUser active = users.activeUsers.get(snapshot.objectId);
             // Old logout/timer callbacks must not overwrite a newly published
             // login. Epoch zero belongs only to offline/unpublished objects.
             if ((active != null && active.sessionEpoch != snapshot.sessionEpoch)
                     || (active == null && snapshot.sessionEpoch != 0L))
                 throw new RejectedExecutionException("Stale character session save: " + snapshot.name);
-            if (ownerApplyJobsByOwner.get(snapshot.objectId) != 0) return;
-            CUser state = characters.get(snapshot.name);
+            if (ownerApplyJobsByOwner.get(snapshot.objectId) != 0 || isPersistenceBlocked(snapshot.objectId)
+                    || (active == null && (unpreparedWarehouseJobsByOwner.get(snapshot.objectId) != 0
+                            || !users.matchesIdentity(snapshot.objectId, snapshot.name, snapshot.accountName)))
+                    || (active != null && active.characterReceiptRevision != snapshot.characterReceiptRevision)) return false;
+            CUser state = users.characters.get(snapshot.name);
             if (state == null) {
-                state = activeUsers.get(snapshot.objectId);
+                state = users.activeUsers.get(snapshot.objectId);
                 if (state != null && !state.name.equals(snapshot.name))
                     throw new IllegalStateException("Character ID/name collision: " + snapshot.objectId);
             }
             if (state == null) {
-                if (characters.size() >= MAX_CHARACTERS) {
+                if (users.characters.size() >= MAX_CHARACTERS) {
                     throw new RejectedExecutionException("CacheD character cache is full");
                 }
                 state = new CUser(snapshot.name);
@@ -1418,13 +1962,14 @@ public final class CacheD {
             // An identical pending write already covers this state; an identical
             // committed write needs no additional JDBC operation. Failed writes
             // remain pending in CacheD and are never mistaken for a commit.
-            if (state.latest != null && state.latest.sameData(snapshot)) return;
+            if (state.latest != null && state.latest.sameData(snapshot)) return true;
             if (state.latest == null && state.persisted != null
-                    && state.persisted.sameData(snapshot)) return;
-            characters.put(state.name, state);
-            state.capture(snapshot);
+                    && state.persisted.sameData(snapshot)) return true;
+            users.characters.put(state.name, state);
+            state.SetChanged(snapshot);
             enqueueNext(state, COALESCE_NANOS);
             signalReadyChange();
+            return true;
         }
     }
 
@@ -1435,6 +1980,20 @@ public final class CacheD {
         warehouse.clearCharacterOwners(characterId);
         warehouse.releasingOwnerIds.remove(characterId);
         unlinkCharacter(characterId);
+    }
+
+    private void completeItemWrite(CItem state) {
+        IntOpenHashSet owners = state.pendingOwners;
+        warehouse.completePendingItem(state);
+        if (warehouse.releasingOwnerIds.isEmpty()) return;
+        if (state.ownerId == 0 || (owners != null && owners.contains(0))) {
+            // An unknown owner was a barrier for every pending logout.
+            completeReleasesAfterUnknownItems();
+        } else if (owners == null) {
+            completeOwnerRelease(state.ownerId);
+        } else {
+            for (IntIterator it = owners.iterator(); it.hasNext();) completeOwnerRelease(it.nextInt());
+        }
     }
 
     private void completeReleasesAfterUnknownItems() {
@@ -1468,7 +2027,7 @@ public final class CacheD {
         if (item == null || item._cha == null) return;
         final int characterId = item._cha.getId();
         final long epoch = item._cha.getCacheDSessionEpoch();
-        final CUser active = activeUsers.get(characterId);
+        final CUser active = users.activeUsers.get(characterId);
         if ((active != null && active.sessionEpoch != epoch)
                 || (active == null && epoch != 0L))
             throw new RejectedExecutionException("Stale item session: " + characterId + "/" + item.getId());
@@ -1478,12 +2037,35 @@ public final class CacheD {
         if (characterId <= 0 || itemId <= 0) return;
         synchronized (lock) {
             checkItemOwner(characterId);
-            // Loading DB rows does not prove successful world entry. Do not
-            // cancel an earlier logout release until session publication.
-            warehouse.trackItemOwner(itemId, characterId);
-            CItem state = items.get(itemId);
-            if (state != null) warehouse.trackPendingItem(state, characterId);
+            if (registerLoadedItemOwnerLocked(characterId, itemId)) signalReadyChange();
         }
+    }
+
+    /** Publish only after hydration succeeds. Bound lock residency for oversized inventories. */
+    public void registerLoadedItemOwners(int characterId, ArrayList<L1ItemInstance> loaded) {
+        if (characterId <= 0) return;
+        for (int start = 0; start < loaded.size();) {
+            int end = start + Math.min(64, loaded.size() - start);
+            synchronized (lock) {
+                checkItemOwner(characterId);
+                boolean readyChanged = false;
+                while (start < end) {
+                    int id = loaded.get(start++).getId();
+                    if (id > 0 && registerLoadedItemOwnerLocked(characterId, id)) readyChanged = true;
+                }
+                if (readyChanged) signalReadyChange();
+            }
+        }
+    }
+
+    private boolean registerLoadedItemOwnerLocked(int characterId, int itemId) {
+        // Loading rows must not cancel an earlier logout release before world entry.
+        warehouse.trackItemOwner(itemId, characterId);
+        CItem state = items.get(itemId);
+        if (state == null || state.ownerId == characterId) return false;
+        warehouse.trackPendingItem(state, characterId);
+        ready.reindexResources(state);
+        return true;
     }
 
     public void saveItem(L1ItemInstance item, long mask) {
@@ -1510,30 +2092,85 @@ public final class CacheD {
             if (deletingItemIds.contains(item.getId())) {
                 throw new RejectedExecutionException("Item is being deleted: " + item.getId());
             }
-            int ownerId = warehouse.itemOwners.get(item.getId());
+            final int ownerId = warehouse.itemOwners.get(item.getId());
+            if (ownerId <= 0)
+                throw new RejectedExecutionException("Item save owner is unknown: " + item.getId());
             checkItemSession(item);
-            if (item._cha != null && ownerId > 0 && item._cha.getId() != ownerId)
+            if (item._cha != null && item._cha.getId() != ownerId)
                 throw new RejectedExecutionException("Stale transferred item object: " + item.getId());
             if (ownerApplyJobsByOwner.get(ownerId) != 0) return;
             checkItemOwner(ownerId);
-            ItemSnapshot snapshot = ItemSnapshot.capture(item, ownerId);
-            CItem state = items.get(snapshot.id);
-            if (state == null) {
-                if (items.size() >= MAX_ITEMS) {
-                    throw new RejectedExecutionException("CacheD item cache is full");
-                }
-                state = new CItem(snapshot.id);
-                items.put(state.id, state);
-                warehouse.addPendingId(ownerId, state.id);
-                state.ownerId = ownerId;
-            } else {
-                warehouse.trackPendingItem(state, ownerId);
-            }
-            state.capture(snapshot, mask);
-            ready.reindexResources(state);
-            enqueueNext(state, COALESCE_NANOS);
-            signalReadyChange();
+            if (!captureItemSave(item, ownerId, mask))
+                throw new RejectedExecutionException("CacheD item cache is full");
         }
+    }
+
+    /** Periodic inventory save. Skips rows that left this inventory and
+     * defers eligible rows while their owner's durable state is fenced. */
+    public boolean saveItemIfReady(L1ItemInstance item, int expectedOwner, long epoch, long mask) {
+        if (item == null || item.getId() <= 0 || expectedOwner <= 0 || mask == 0L) return true;
+        synchronized (lock) {
+            return saveItemIfReadyLocked(item, expectedOwner, epoch, mask);
+        }
+    }
+
+    /** Admit one bounded autosave slice. Every row keeps the ordinary owner and queue checks. */
+    public boolean saveItemsIfReady(CItemList membership, L1ItemInstance[] candidates,
+            int start, int end, int expectedOwner, long epoch, long mask) {
+        Objects.checkFromToIndex(start, end, candidates.length);
+        if (end - start > 64) throw new IllegalArgumentException("Autosave slice exceeds 64 items");
+        if (start == end || expectedOwner <= 0 || mask == 0L) return true;
+
+        boolean ready = true;
+        RuntimeException firstFailure = null;
+        synchronized (lock) {
+            for (int i = start; i < end; i++) {
+                final L1ItemInstance item = candidates[i];
+                try {
+                    // Inventory mutation may have continued after autosave preparation.
+                    // This volatile identity read does not acquire an inventory monitor.
+                    if (membership.isLinkedItem(item) && item.getId() > 0
+                            && !saveItemIfReadyLocked(item, expectedOwner, epoch, mask))
+                        ready = false;
+                } catch (RuntimeException failure) {
+                    if (firstFailure == null) firstFailure = failure;
+                }
+            }
+        }
+        if (firstFailure != null) throw firstFailure;
+        return ready;
+    }
+
+    private boolean saveItemIfReadyLocked(L1ItemInstance item, int expectedOwner, long epoch, long mask) {
+        final int itemId = item.getId();
+        if (warehouse.itemOwners.get(itemId) != expectedOwner || deletingItemIds.contains(itemId)
+                || deletingIds.contains(expectedOwner) || deletedIds.contains(expectedOwner)) return true;
+        final CUser active = users.activeUsers.get(expectedOwner);
+        if (!accepting || active == null || active.sessionEpoch != epoch || pendingOwnerReplay(expectedOwner)
+                || isPersistenceBlocked(expectedOwner)) return false;
+        final var source = item._cha;
+        if (source != null && (source.getId() != expectedOwner || source.getCacheDSessionEpoch() != epoch)) return true;
+        return captureItemSave(item, expectedOwner, mask);
+    }
+
+    private boolean captureItemSave(L1ItemInstance item, int ownerId, long mask) {
+        CItem state = items.get(item.getId());
+        if (state != null && state.mergeQueued(item, ownerId, mask)) return true;
+        if (state == null && items.size() >= MAX_ITEMS) return false;
+        ItemSnapshot snapshot = ItemSnapshot.capture(item, ownerId);
+        if (state == null) {
+            state = new CItem(snapshot.id);
+            items.put(state.id, state);
+            warehouse.addPendingId(ownerId, state.id);
+            state.ownerId = ownerId;
+        } else {
+            warehouse.trackPendingItem(state, ownerId);
+        }
+        state.capture(snapshot, mask);
+        ready.reindexResources(state);
+        enqueueNext(state, COALESCE_NANOS);
+        signalReadyChange();
+        return true;
     }
 
     // Submitting a persistence command never waits for a DB worker. A successful
@@ -1561,6 +2198,7 @@ public final class CacheD {
     private void submitItemCommand(L1ItemInstance item, int ownerId, boolean delete) {
         final int id = item.getId();
         if (id <= 0) throw new IllegalArgumentException("Invalid item ID: " + id);
+        if (!delete && ownerId <= 0) throw new IllegalArgumentException("Invalid item owner: " + ownerId);
         synchronized (lock) {
             if (!accepting) throw new RejectedExecutionException("CacheD is closed");
             if (pendingItemCommands >= MAX_ITEMS) {
@@ -1574,12 +2212,29 @@ public final class CacheD {
             final int resolvedOwner = delete ? currentOwner : ownerId;
             final int previousOwner = delete ? 0 : currentOwner;
             checkItemOwner(resolvedOwner);
+            rejectBlockedOwner(resolvedOwner);
             if (previousOwner > 0 && previousOwner != resolvedOwner) {
                 checkItemOwner(previousOwner);
+                rejectBlockedOwner(previousOwner);
             }
             final ItemSnapshot snapshot = delete ? ItemSnapshot.captureId(item, resolvedOwner)
                     : ItemSnapshot.capture(item, ownerId);
-            final ItemCommand command = new ItemCommand(snapshot, delete, resolvedOwner, previousOwner);
+            final int templateId = item.getItemId();
+            final boolean letterItem = delete && templateId >= 49016 && templateId <= 49025;
+            final String mailReceiver;
+            final int mailboxKey;
+            if (letterItem) {
+                if (item._cha == null || item._cha.getId() != resolvedOwner)
+                    throw new RejectedExecutionException("Mail item receiver ownership unavailable: " + id);
+                mailReceiver = item._cha.getName();
+                mailboxKey = PostUtil.mailboxOrderKey(mailReceiver);
+                rejectBlockedOwner(mailboxKey);
+            } else {
+                mailReceiver = null;
+                mailboxKey = 0;
+            }
+            final ItemCommand command = new ItemCommand(snapshot, delete, resolvedOwner, previousOwner,
+                    letterItem ? templateId : 0, mailboxKey, mailReceiver);
             // Publish the latest logical owner immediately. Subsequent item
             // dirty snapshots must not accidentally use the previous owner
             // while the UPDATE/DELETE is still queued for an SQL worker.
@@ -1613,9 +2268,9 @@ public final class CacheD {
     }
 
     private boolean pendingCharacterPersistence(int characterId) {
-        CUser user = activeUsers.get(characterId);
+        CUser user = users.activeUsers.get(characterId);
         return pendingCharacterItems(characterId) || dbJobsByOwner.get(characterId) != 0
-                || (user != null && characters.get(user.name) == user);
+                || (user != null && users.characters.get(user.name) == user);
     }
 
     private boolean pendingCharacterItems(int characterId) {
@@ -1625,9 +2280,22 @@ public final class CacheD {
     }
 
     private void expediteCharacterItems(int characterId) {
-        warehouse.expeditePendingItems(characterId, items);
-        warehouse.expeditePendingItems(0, items);
+        expediteOwnerItems(characterId);
+        expediteOwnerItems(0);
         signalReadyChange();
+    }
+
+    private void expediteOwnerItems(int ownerId) {
+        IntOpenHashSet pending = warehouse.pendingItemIds.get(ownerId);
+        if (pending == null) return;
+        for (IntIterator it = pending.iterator(); it.hasNext();) {
+            CItem item = items.get(it.nextInt());
+            if (item == null || item.urgent) continue;
+            item.urgent = true;
+            // The scheduler indexes delayed candidates separately. Update its
+            // index as well as the flag so the foreground flush can proceed.
+            ready.refresh(item);
+        }
     }
 
     public boolean flushItemsByCharacter(int characterId, long timeoutMillis) {
@@ -1674,7 +2342,7 @@ public final class CacheD {
     public void requestCharacterItemOwnerRelease(int characterId, long sessionEpoch) {
         if (characterId <= 0) throw new IllegalArgumentException("characterId");
         synchronized (lock) {
-            CUser active = activeUsers.get(characterId);
+            CUser active = users.activeUsers.get(characterId);
             if (sessionEpoch >= 0L && active != null && active.sessionEpoch != sessionEpoch) return;
             warehouse.releasingOwnerIds.add(characterId);
             expediteCharacterItems(characterId);
@@ -1691,7 +2359,8 @@ public final class CacheD {
         long deadline = System.nanoTime()
                 + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
         synchronized (lock) {
-            if (!accepting || deletedIds.contains(characterId)
+            if (!accepting || deletedIds.contains(characterId) || isPersistenceBlocked(characterId)
+                    || users.activeUsers.containsKey(characterId)
                     || deletingIds.contains(characterId) || deletingNames.contains(name)) {
                 return false;
             }
@@ -1700,7 +2369,7 @@ public final class CacheD {
             boolean acquired = false;
             try {
                 for (;;) {
-                    CUser c = characters.get(name);
+                    CUser c = users.characters.get(name);
                     if (c != null) { c.urgent = true; ready.refresh(c); }
                     expediteCharacterItems(characterId);
                     // Ordered SQL writes (trades, warehouses, etc.) belong to
@@ -1729,6 +2398,7 @@ public final class CacheD {
                 if (!acquired) {
                     deletingNames.remove(name);
                     deletingIds.remove(characterId);
+                    completeOwnerRelease(characterId);
                     signalReadyChange();
                 }
             }
@@ -1750,6 +2420,17 @@ public final class CacheD {
         }
     }
 
+    /** Nonblocking admission fence for a dropped row (or its split source).
+     * Called outside list monitors. A failed/retrying row stays fenced.
+     */
+    public boolean isItemPersistencePending(int itemId) {
+        if (itemId <= 0) return false;
+        synchronized (lock) {
+            return activeItemIds.contains(itemId) || ready.itemsById.containsKey(itemId)
+                    || items.containsKey(itemId) || deletingItemIds.contains(itemId);
+        }
+    }
+
     public int pendingItems() {
         synchronized (lock) { return items.size() + pendingItemCommands; }
     }
@@ -1767,7 +2448,16 @@ public final class CacheD {
     }
 
     private static int secondOwner(CPendingState state) {
-        if (state instanceof ItemCommand) return ((ItemCommand) state).previousOwnerId;
+        if (state instanceof CItem item) {
+            // Reload can discover a new logical owner without replacing the
+            // queued UPDATE image. Keep both lanes until that image is written.
+            final ItemSnapshot snapshot = item.latest;
+            return snapshot == null || snapshot.ownerId == item.ownerId ? 0 : snapshot.ownerId;
+        }
+        if (state instanceof ItemCommand) {
+            final ItemCommand command = (ItemCommand) state;
+            return command.mailboxKey != 0 ? command.mailboxKey : command.previousOwnerId;
+        }
         if (state instanceof DbJob) return ((DbJob) state).secondaryOwnerId;
         return 0;
     }
@@ -1792,6 +2482,7 @@ public final class CacheD {
         if (state instanceof DbJob) for (int extra : ((DbJob) state).extraOwnerIds)
             activeOwnerIds.remove(extra);
         if (itemId > 0) activeItemIds.remove(itemId);
+        ready.refreshReleasedResources(owner, previousOwner, itemId, state);
     }
 
     private void run() {
@@ -1807,7 +2498,7 @@ public final class CacheD {
             final int selectedItemId;
             synchronized (lock) {
                 for (;;) {
-                    if (stopping && accounts.isEmpty() && characters.isEmpty() && items.isEmpty()
+                    if (stopping && accounts.isEmpty() && users.characters.isEmpty() && items.isEmpty()
                             && pendingItemCommands == 0 && pendingDbJobs == 0) {
                         signalReadyChange();
                         return;
@@ -1818,13 +2509,15 @@ public final class CacheD {
                     final int candidateOwner = candidateSelected == null ? 0 : firstOwner(candidateSelected);
                     final int candidatePreviousOwner = candidateSelected == null ? 0 : secondOwner(candidateSelected);
                     final int candidateItem = candidateSelected == null ? 0 : itemId(candidateSelected);
-                    if (candidateSelected != null) ready.remove(candidateSelected);
                     if (candidateSelected != null) {
                         selected = candidateSelected;
                         selectedOwnerId = candidateOwner;
                         selectedPreviousOwnerId = candidatePreviousOwner;
                         selectedItemId = candidateItem;
+                        // Removing the selected head can expose new lane heads.
+                        // Index those successors with this claim already visible.
                         acquireResources(selectedOwnerId, selectedPreviousOwnerId, selectedItemId, selected);
+                        ready.remove(selected);
                         if (selected instanceof DbJob) activeDbJobs++;
                         selected.queued = false;
                         selected.writing = true;
@@ -1868,7 +2561,7 @@ public final class CacheD {
                         if (minWait == Long.MAX_VALUE) lock.wait();
                         else TimeUnit.NANOSECONDS.timedWait(lock, minWait);
                     } catch (InterruptedException e) {
-                        if (stopping && accounts.isEmpty() && characters.isEmpty() && items.isEmpty()
+                        if (stopping && accounts.isEmpty() && users.characters.isEmpty() && items.isEmpty()
                                 && pendingItemCommands == 0 && pendingDbJobs == 0) return;
                     }
                 }
@@ -1879,7 +2572,7 @@ public final class CacheD {
                 if (accountSnapshot != null) {
                     CAccount.persist(accountSnapshot);
                 } else if (characterSnapshot != null) {
-                    CUser.persist(characterSnapshot);
+                    CUser.Save(characterSnapshot);
                 } else if (selected instanceof DbJob) {
                     DB_JOB_CONTEXT.set((DbJob) selected);
                     try {
@@ -1888,13 +2581,29 @@ public final class CacheD {
                         DB_JOB_CONTEXT.remove();
                     }
                 } else if (selected instanceof ItemCommand) {
-                    if (((ItemCommand) selected).delete) {
-                        MySqlCharactersItemStorage.deleteSnapshot(itemSnapshot);
+                    final ItemCommand command = (ItemCommand) selected;
+                    if (command.delete && command.mailboxKey != 0) {
+                        // Physical letter and its mailbox row commit atomically.
+                        // The same ItemCommand reserves both character and mailbox
+                        // FIFO lanes; only a confirmed rollback may be retried.
+                        CTransaction.persistEconomy(command.auxiliaryReceiptId,
+                                command.ownerId, command.mailboxKey,
+                                new CTransaction.Mutation[]{
+                                    con -> CTransaction.requireTransactionalTables(con, "character_items", "letter",
+                                            "characters"),
+                                    con -> PostUtil.deleteOwnedItemLetter(
+                                            con, itemSnapshot.id, command.mailReceiver),
+                                    con -> CItem.deleteLetterItemSnapshot(
+                                            con, itemSnapshot.id, command.ownerId, command.auxiliaryTemplateId)
+                                });
+                    } else if (command.delete) {
+                        CItem.deleteSnapshot(itemSnapshot);
                     } else {
-                        MySqlCharactersItemStorage.storeSnapshot(itemSnapshot);
+                        CItem.storeSnapshot(itemSnapshot);
+                        itemSnapshot.finish(((1L << 18) - 1L) & ~8L);
                     }
                 } else {
-                    CItem.persist(itemSnapshot, itemMask);
+                    CItem.Save(itemSnapshot, itemMask);
                 }
             } catch (SQLException e) {
                 failure = e;
@@ -1902,6 +2611,9 @@ public final class CacheD {
                 failure = new SQLException("CacheD JDBC execution failed", e);
             }
 
+            String diagnostic = null;
+            ArrayList<Runnable> logouts = null;
+            Consumer<Throwable> afterReleased = null;
             synchronized (lock) {
                 selected.writing = false;
                 if (selected instanceof CAccount) {
@@ -1914,9 +2626,21 @@ public final class CacheD {
                         } else {
                             enqueueNext(state, COALESCE_NANOS);
                         }
+                    } else if (failure instanceof CAccount.MissingAccountException) {
+                        // The durable identity is gone. Drop any newer dirty
+                        // fields for this same ID without acknowledging them.
+                        state.obsolete = true;
+                        state.dirty = 0;
+                        if (state.queued) {
+                            ready.remove(state);
+                            state.queued = false;
+                        }
+                        accounts.remove(state.login, state);
+                        lastFailure = failure;
+                        diagnostic = "CacheD account save target no longer exists: " + state.login;
                     } else {
                         state.dirty |= accountSnapshot.mask;
-                        retry(state, failure, "account=" + state.login);
+                        diagnostic = retry(state, failure, "account=" + state.login);
                     }
                 } else if (selected instanceof CUser) {
                     CUser state = (CUser) selected;
@@ -1925,7 +2649,7 @@ public final class CacheD {
                         state.savedVersion = targetVersion;
                         state.failureCount = 0;
                         if (state.version == targetVersion) {
-                            characters.remove(state.name, state);
+                            users.characters.remove(state.name, state);
                             // Active session keeps only identity/ownership, not
                             // the large persisted character snapshot.
                             state.latest = null;
@@ -1934,20 +2658,23 @@ public final class CacheD {
                         }
                         if (state.objectId > 0) completeOwnerRelease(state.objectId);
                     } else {
-                        retry(state, failure, "character=" + state.name);
+                        diagnostic = retry(state, failure, "character=" + state.name);
                     }
                 } else if (selected instanceof DbJob) {
                     DbJob state = (DbJob) selected;
                     activeDbJobs--;
                     if (failure == null && state.ownerApplyFailure != null)
                         failure = new SQLException("Committed owner replay failed", state.ownerApplyFailure);
-                    if (failure != null && (state.commitConfirmed || state.ownerApplyFailure != null
+                    if (state == transactionSchemaProbe && schemaProbeStopped) {
+                        // The schema probe is a readiness check, not a durable operation.
+                        completeDbJob(state);
+                    } else if (failure != null && (state.commitConfirmed || state.ownerApplyFailure != null
                             || state.failClosedOnError
                             || hasUnknownTransactionOutcome(failure))) {
                         // Retain BOTH owner lanes; never replay uncertain SQL/memory.
-                        quarantineDbJob(state, failure);
+                        diagnostic = quarantineDbJob(state, failure);
                     } else if (failure != null && state.retryOnFailure) {
-                        retry(state, failure, "ordered DB owner=" + state.ownerId);
+                        diagnostic = retry(state, failure, "ordered DB owner=" + state.ownerId);
                     } else if (failure == null && state.ownerApplyRequired && !state.ownerApplyFinished) {
                         // Keep the existing job as a FIFO barrier, not a running
                         // worker. CIO acknowledgement retires or quarantines it.
@@ -1958,9 +2685,12 @@ public final class CacheD {
                         completeDbJob(state);
                         if (failure != null) {
                             lastFailure = failure;
-                            LOG.log(Level.SEVERE, "CacheD async DB request failed", failure);
+                            diagnostic = "CacheD async DB request failed";
                         }
                     }
+                    afterReleased = state.afterOwnerReleased;
+                    state.afterOwnerReleased = null;
+                    logouts = takeReadyLogouts(state);
                 } else if (selected instanceof CItem) {
                     CItem state = (CItem) selected;
                     if (items.get(state.id) == state) {
@@ -1969,39 +2699,39 @@ public final class CacheD {
                             state.failureCount = 0;
                             if (state.version == targetVersion) {
                                 items.remove(state.id);
-                                warehouse.completePendingItem(state);
+                                completeItemWrite(state);
                             } else {
                                 enqueueNext(state, COALESCE_NANOS);
                             }
                         } else {
                             state.dirty |= itemMask;
-                            retry(state, failure, "item=" + state.id);
+                            diagnostic = retry(state, failure, "item=" + state.id);
                         }
                     }
-                    completeOwnerRelease(state.ownerId);
-                    // Historical owner aliases are removed only after a full
-                    // successful write. Recheck deferred releases after that.
-                    completeReleasesAfterUnknownItems();
                 } else {
                     ItemCommand state = (ItemCommand) selected;
                     if (failure == null) {
                         state.finished = true;
                         decrementItemCommandOwner(state);
                         state.failureCount = 0;
-                        if (!state.delete) {
-                            itemSnapshot.finish(((1L << 18) - 1L) & ~8L);
-                        }
+                        if (state.ownerId <= 0) completeReleasesAfterUnknownItems();
+                        else completeOwnerRelease(state.ownerId);
+                        if (state.previousOwnerId > 0 && state.previousOwnerId != state.ownerId)
+                            completeOwnerRelease(state.previousOwnerId);
+                    } else if (hasUnknownTransactionOutcome(failure)) {
+                        // A linked letter deletion can have reached COMMIT.
+                        // Keep both owner lanes blocked and never repeat it.
+                        lastFailure = failure;
+                        quarantineOwners(state.ownerId, state.mailboxKey);
+                        state.queued = true;
+                        state.urgent = false;
+                        ready.addFirst(state);
+                        logouts = takeBlockedLogouts();
+                        diagnostic = "CacheD item transaction unresolved; quarantined owners "
+                                + state.ownerId + "/" + state.mailboxKey + ", item=" + itemSnapshot.id;
                     } else {
-                        // Never acknowledge a failed insert/delete. Retry it
-                        // ahead of later requests for the same item/owner.
-                        retry(state, failure, "item command=" + itemSnapshot.id);
-                    }
-                    completeOwnerRelease(state.ownerId);
-                    if (state.previousOwnerId > 0 && state.previousOwnerId != state.ownerId) {
-                        completeOwnerRelease(state.previousOwnerId);
-                    }
-                    if (state.ownerId <= 0 || state.previousOwnerId <= 0) {
-                        completeReleasesAfterUnknownItems();
+                        // Keep a failed insert/delete ahead of the same item and owner.
+                        diagnostic = retry(state, failure, "item command=" + itemSnapshot.id);
                     }
                 }
                 ready.reindexResources(selected);
@@ -2009,6 +2739,9 @@ public final class CacheD {
                 releaseResources(selectedOwnerId, selectedPreviousOwnerId, selectedItemId, selected);
                 signalReadyChange();
             }
+            notifyOwnerRelease(afterReleased, failure);
+            resumeLogouts(logouts);
+            reportFailure(diagnostic, failure);
         }
     }
 
@@ -2019,12 +2752,12 @@ public final class CacheD {
         return false;
     }
 
-    private void retry(CPendingState state, SQLException failure, String identity) {
+    private String retry(CPendingState state, SQLException failure, String identity) {
         lastFailure = failure;
         state.failureCount++;
         long retryMillis = Math.min(5000L,
                 250L << Math.min(state.failureCount - 1, 4));
-        if (state.readyIndexed) ready.detachForDeadlineChange(state);
+        ready.detachForDeadlineChange(state);
         state.dueAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(retryMillis);
         state.urgent = false;
         if (!state.queued) {
@@ -2032,9 +2765,17 @@ public final class CacheD {
             ready.addFirst(state);
         } else ready.refresh(state);
         if (state.failureCount == 1 || state.failureCount % 20 == 0) {
-            LOG.log(Level.SEVERE,
-                    "CacheD save failed; retaining dirty data. " + identity
-                            + " retry=" + state.failureCount, failure);
+            return "CacheD save failed; retaining dirty data. " + identity + " retry=" + state.failureCount;
+        }
+        return null;
+    }
+
+    private static void reportFailure(String diagnostic, Throwable failure) {
+        if (diagnostic == null) return;
+        try {
+            LOG.log(Level.SEVERE, diagnostic, failure);
+        } catch (RuntimeException ignored) {
+            // An installed logging handler cannot strand admitted persistence.
         }
     }
 
@@ -2046,6 +2787,7 @@ public final class CacheD {
         }
     }
 
+    /** Waits for the pending version observed at entry. An empty barrier succeeds. */
     public boolean flushAccount(String login, long timeoutMillis) {
         Objects.requireNonNull(login, "login");
         final DbJob executingJob = DB_JOB_CONTEXT.get();
@@ -2065,6 +2807,7 @@ public final class CacheD {
             ready.refresh(state);
             signalReadyChange();
             while (state.savedVersion < requiredVersion) {
+                if (state.obsolete) return false;
                 long remaining = deadline - System.nanoTime();
                 if (remaining <= 0) return false;
                 try {
@@ -2087,7 +2830,7 @@ public final class CacheD {
         long deadline = System.nanoTime()
                 + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
         synchronized (lock) {
-            CUser state = characters.get(name);
+            CUser state = users.characters.get(name);
             if (state == null) return true;
             // A pending character write cannot run while its DB job holds the
             // owner; reporting success here would allow stale SQL reads.
@@ -2137,60 +2880,96 @@ public final class CacheD {
         if (isWorkerThread()) {
             throw new IllegalStateException("CacheD worker cannot flush itself");
         }
-        long deadline = System.nanoTime()
+        final long deadline = System.nanoTime()
+                + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
+        synchronized (lock) { return flushUntil(deadline); }
+    }
+
+    /** Keep persistence admission open while the live CIO owners complete
+     * durable replay and submit any follow-up writes. */
+    public boolean drainBeforeOwnerShutdown(long timeoutMillis) {
+        if (isWorkerThread()) {
+            throw new IllegalStateException("CacheD worker cannot drain itself");
+        }
+        final long deadline = System.nanoTime()
                 + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
         synchronized (lock) {
-            for (CAccount state : accounts.values()) { state.urgent = true; ready.refresh(state); }
-            for (CUser state : characters.values()) { state.urgent = true; ready.refresh(state); }
-            for (CItem state : items.values()) { state.urgent = true; ready.refresh(state); }
-            signalReadyChange();
-            while (!accounts.isEmpty() || !characters.isEmpty() || !items.isEmpty()
-                    || pendingItemCommands != 0 || pendingDbJobs != 0) {
-                long remaining = deadline - System.nanoTime();
-                if (remaining <= 0) return false;
-                try {
-                    TimeUnit.NANOSECONDS.timedWait(lock, remaining);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return false;
-                }
-            }
-            return true;
+            stopSchemaProbe();
+            return flushUntil(deadline);
         }
+    }
+
+    // CacheD.lock held. Read-only readiness checks do not prevent shutdown.
+    private void stopSchemaProbe() {
+        schemaProbeStopped = true;
+        if (!transactionSchemaProbe.queued) return;
+        if (!ready.remove(transactionSchemaProbe))
+            throw new IllegalStateException("CacheD schema probe reservation lost");
+        transactionSchemaProbe.queued = false;
+        completeDbJob(transactionSchemaProbe);
+    }
+
+    // CacheD.lock held; timedWait releases it so workers and owners can finish.
+    private boolean flushUntil(long deadline) {
+        for (CAccount state : accounts.values()) { state.urgent = true; ready.refresh(state); }
+        for (CUser state : users.characters.values()) { state.urgent = true; ready.refresh(state); }
+        for (CItem state : items.values()) { state.urgent = true; ready.refresh(state); }
+        signalReadyChange();
+        while (!accounts.isEmpty() || !users.characters.isEmpty() || !items.isEmpty()
+                || pendingItemCommands != 0 || pendingDbJobs != 0) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) return false;
+            try {
+                TimeUnit.NANOSECONDS.timedWait(lock, remaining);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean shutdown(long timeoutMillis) {
         if (isWorkerThread()) {
             throw new IllegalStateException("CacheD worker cannot shut itself down");
         }
+        final long deadline = System.nanoTime()
+                + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
+        final boolean drained;
         synchronized (lock) {
             accepting = false;
+            stopSchemaProbe();
+            drained = flushUntil(deadline);
+            if (drained) {
+                stopping = true;
+                signalReadyChange();
+            }
         }
-        if (!flushAll(timeoutMillis)) {
+        if (!drained) {
             LOG.severe("CacheD shutdown incomplete: unsaved accounts=" + pendingAccounts()
-                    + " characters=" + pendingCharacters() + " items=" + pendingItems());
+                    + " characters=" + pendingCharacters() + " items=" + pendingItems()
+                    + " dbJobs=" + pendingDbJobs());
             return false;
         }
-        synchronized (lock) {
-            stopping = true;
-            signalReadyChange();
-        }
-        long deadline = System.nanoTime()
-                + TimeUnit.MILLISECONDS.toNanos(Math.max(1L, timeoutMillis));
         try {
-            for (int i = 0; i < WORKER_COUNT; i++) {
+            for (Thread worker : workers) {
+                if (!worker.isAlive()) continue;
                 long remaining = deadline - System.nanoTime();
                 if (remaining <= 0L) return false;
-                TimeUnit.NANOSECONDS.timedJoin(workers[i], remaining);
+                TimeUnit.NANOSECONDS.timedJoin(worker, remaining);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
         }
-        for (int i = 0; i < WORKER_COUNT; i++) {
-            if (workers[i].isAlive()) return false;
+        for (Thread worker : workers) {
+            if (worker.isAlive()) return false;
         }
         return true;
+    }
+
+    public int pendingDbJobs() {
+        synchronized (lock) { return pendingDbJobs; }
     }
 
     public int pendingAccounts() {
@@ -2201,7 +2980,7 @@ public final class CacheD {
 
     public int pendingCharacters() {
         synchronized (lock) {
-            return characters.size();
+            return users.characters.size();
         }
     }
 

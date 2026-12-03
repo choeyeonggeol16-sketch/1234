@@ -4,7 +4,7 @@ import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.User;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
@@ -20,7 +20,7 @@ final class ClassPackageRewardReceipt {
 
     public static void useClassPackage(L1PcInstance pc, L1ItemInstance packageItem) {
         if (pc == null || packageItem == null || packageItem.getItemId() != 77799
-                || pc.getInventory().getItem(packageItem.getId()) != packageItem) return;
+                || pc.getInventory().GetByServerID(packageItem.getId()) != packageItem) return;
         final int type = pc.getType();
         final int classItem;
         switch (type) {
@@ -28,7 +28,7 @@ final class ClassPackageRewardReceipt {
             classItem = 600209;
             break;
         case 2:
-            classItem = pc.getAbility().getBaseDex() >= 18 ? 600210 : 600209;
+            classItem = pc.GetOriginalStatDex() >= 18 ? 600210 : 600209;
             break;
         case 3: case 6:
             classItem = 600211;

@@ -2,10 +2,9 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.*;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_SupportPack {
     private SC_SupportPack() {}
@@ -14,14 +13,14 @@ public final class SC_SupportPack {
         return receiver != null && send(receiver.getNetConnection(), pet);
     }
 
-    public static boolean send(CIOClient client, L1SupportInstance pet) {
+    public static boolean send(CUserSocket client, L1SupportInstance pet) {
         if (client == null || !client.isConnected() || pet == null ) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final int x = pet.getX(), y = pet.getY(), id = pet.getId();
         final int spriteId = pet.getCurrentSpriteId(), status = pet.getStatus();
         final int heading = pet.getHeading();
-        final int lightSize = pet.getLight() == null ? 0 : pet.getLight().getChaLightSize();
+        final int lightSize = pet.getVisibleLightSize();
         final int moveSpeed = pet.getMoveSpeed(), level = pet.getLevel();
         final String title = pet.getTitle() == null ? "" : pet.getTitle();
         int poisonAndFastMoveStatus = 0;
@@ -31,7 +30,7 @@ public final class SC_SupportPack {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
 
 
                     buffer.writeC(Opcodes.S_PUT_OBJECT);

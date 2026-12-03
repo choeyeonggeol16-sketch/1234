@@ -12,11 +12,10 @@ import java.util.List;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.session.CIOClient;
-import java.nio.charset.Charset;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
+import java.nio.charset.Charset;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -50,7 +49,7 @@ public final class SC_AuctionBoard {
 	 */
 	public static void sendAsync(l1j.server.server.model.Instance.L1PcInstance pc, L1NpcInstance board) {
 		if (pc == null || board == null) return;
-		final CIOClient owner = pc.getNetConnection();
+		final CUserSocket owner = pc.getNetConnection();
 		if (owner == null || !owner.isConnected() || owner.getActiveChar() != pc) return;
 		final int objId = board.getId(), x = board.getX(), y = board.getY();
 		try {
@@ -161,7 +160,7 @@ public Data(int boardObjId, List<AuctionNode> nodes) {
 		_nodes = nodes != null ? nodes : new ArrayList<AuctionNode>();
 	}
 
-private void writeImpl(CIOClient client, WriteBuffer buffer) {
+private void writeImpl(CUserSocket client, Assemble buffer) {
 		buffer.writeC(Opcodes.S_AGIT_LIST);
 		buffer.writeD(_boardObjId);
 		buffer.writeH(_nodes.size());
@@ -176,9 +175,9 @@ private void writeImpl(CIOClient client, WriteBuffer buffer) {
 		}
 	}
 
-private boolean writeTo(CIOClient client) {
+private boolean writeTo(CUserSocket client) {
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final int required = frameLength();
         if (required < 3) return false;

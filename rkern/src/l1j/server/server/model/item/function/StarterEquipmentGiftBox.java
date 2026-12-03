@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.User;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -80,9 +80,9 @@ final class StarterEquipmentGiftBox {
 
     private static boolean grant(L1InventoryTransaction tx, ArrayList<L1ItemInstance> announcements,
             int itemId, int count, int enchant, int bless, int attr, boolean identified) {
-        final L1Item template = ItemTable.getInstance().getTemplate(itemId);
+        final L1Item template = CObjectDB.LoadItem().getTemplate(itemId);
         if (template == null || count <= 0) return false;
-        // createItem() publishes the item to L1World before COMMIT. Build a detached image.
+        // createItem() publishes the item to CWorld before COMMIT. Build a detached image.
         final L1ItemInstance item = new L1ItemInstance(template, count);
         item.setId(IdFactory.getInstance().nextId());
         item.setCount(count);
@@ -99,7 +99,7 @@ final class StarterEquipmentGiftBox {
 
     public static void openStarterKit(L1PcInstance pc, L1ItemInstance source) {
         if (pc == null || source == null || source.getItemId() != 30071
-                || pc.getInventory().getItem(source.getId()) != source) return;
+                || pc.getInventory().GetByServerID(source.getId()) != source) return;
         final int clazz = pc.isCrown() ? 0 : pc.isKnight() ? 1 : pc.isElf() ? 2
                 : pc.isWizard() ? 3 : pc.isDarkelf() ? 4
                 : pc.isDragonknight() ? 5 : pc.isBlackwizard() ? 6 : -1;
@@ -151,7 +151,7 @@ final class StarterEquipmentGiftBox {
                 for (int i = 0; i < rewards.size(); i++) {
                     final L1ItemInstance reward = rewards.get(i);
                     try {
-                        if (pc.getInventory().getItem(reward.getId()) != null)
+                        if (pc.getInventory().GetByServerID(reward.getId()) != null)
                             SC_ServerMessage.send(pc, 403, reward.getLogName());
                     } catch (RuntimeException notificationFailure) {
                         // A disconnected client cannot undo a committed reward.

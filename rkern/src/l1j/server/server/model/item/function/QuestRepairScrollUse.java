@@ -3,7 +3,6 @@ package l1j.server.server.model.item.function;
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Quest;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
@@ -14,7 +13,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 import static l1j.server.server.model.item.function.CreatureItemActions.ITEM_USE2_LOG;
-import static l1j.server.server.model.item.function.CreatureItemActions._random;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
 import static l1j.server.server.model.item.function.DurabilityRepairItems.UseDurableRepair;
@@ -41,7 +39,7 @@ final class QuestRepairScrollUse {
             UseDurableRepair(pc, item, repairTarget, () -> {
                 try {
                     if (equippedArmor) {
-                        pc.getAC().addAc(-1);
+                        pc.addAc(-1);
                         try {
                             SC_OwnCharAttrDef.send(pc);
                         } catch (RuntimeException packetFailure) {

@@ -1,19 +1,17 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
 
 public final class SC_RemoveObject {
 
 	private static final int WIRE_SIZE =
-			ConnectionConfig.HEADER_SIZE
+			CIOConfig.HEADER_SIZE
 					+ 1
 					+ Integer.BYTES
 					+ Short.BYTES;
@@ -22,8 +20,8 @@ public final class SC_RemoveObject {
 	}
 
 	public static boolean send(
-			CIOClient client,
-			L1Object obj) {
+			CUserSocket client,
+			CWorldObject obj) {
 
 		return send(
 				client,
@@ -31,14 +29,14 @@ public final class SC_RemoveObject {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			int objectId) {
 
 		if (client == null || !client.isConnected()) {
 			return false;
 		}
 
-		final CUserSocket connection = client.getConnection();
+		final CUserSocket connection = client;
 		if (connection == null || !connection.isClientConnected()) {
 			return false;
 		}
@@ -51,7 +49,7 @@ public final class SC_RemoveObject {
 			return false;
 		}
 
-		final WriteBuffer buffer = frame.buffer();
+		final Assemble buffer = frame.buffer();
 		boolean committed = false;
 
 		try {
@@ -72,7 +70,7 @@ public final class SC_RemoveObject {
 		}
 	}
 
-	public static void broadcast(L1Object obj) {
+	public static void broadcast(CWorldObject obj) {
 		if (obj == null) {
 			return;
 		}
@@ -83,22 +81,22 @@ public final class SC_RemoveObject {
 	}
 
 	public static void broadcast(
-			L1Object anchor,
+			CWorldObject anchor,
 			int objectId) {
 
 		if (anchor == null) {
 			return;
 		}
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendFormatted(
-                anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_REMOVE_OBJECT,
+        CSharedBroadcast.sendFormatted(
+                anchor, CSharedBroadcast.FORMAT_REMOVE_OBJECT,
                 Opcodes.S_REMOVE_OBJECT, objectId, 0, 0, 0, true, -1, null);
     }
 
 
     /** Immutable remove-object frame, including the original 2-byte trailer. */
 
-    public static l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter nativeWriter(int objectId) {
+    public static CSharedBroadcast.NativeWireWriter nativeWriter(int objectId) {
         return b -> b.put((byte)Opcodes.S_REMOVE_OBJECT).putInt(objectId).putShort((short)0);
     }
 

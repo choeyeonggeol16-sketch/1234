@@ -1,8 +1,9 @@
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
-import l1j.server.MJCompanion.Basic.ClassInfo.MJCompanionClassInfo;
-import l1j.server.MJCompanion.Instance.MJCompanionInstanceCache;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
+import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
+import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.templates.L1Item;
 
@@ -31,7 +32,7 @@ public final class ItemInfo {
     private Integer elementalEnchantType;   // 16 int32
     private Integer elementalEnchantValue;  // 17 int32
     private byte[] description;             // 18 bytes (MS949 선인코딩)
-    private byte[] extraDescription;        // 19 bytes (MS949 선인코딩)
+    private byte[] extraDescription;        // 19 bytes (raw legacy tooltip)
     private Integer leftTimeForPreNotify;   // 20 int32
     private CompanionCard companionCard;    // 21 message
     private Integer blessCode;              // 22 int32
@@ -47,13 +48,13 @@ public final class ItemInfo {
         catch (java.io.UnsupportedEncodingException e) { throw new RuntimeException(e); }
     }
 
-    // ── 팩토리: MJ 로직 그대로 이식 ──
+    // ── 팩토리: server 로직 그대로 이식 ──
 
     public static ItemInfo newInstance(L1ItemInstance item, int useType, byte[] viewName, int bless) {
         L1Item itemT = item.getItem();
         ItemInfo i = new ItemInfo();
         i.objectId = item.getId();
-        i.dbId = item.getId();   // MJ 원본 퀘크 보존: db_id = object id
+        i.dbId = item.getId();   // server 원본 퀘크 보존: db_id = object id
         i.nameId = itemT.getItemDescId();
         i.iconId = item.get_gfxid();
         i.blessCodeForDisplay = bless;
@@ -106,20 +107,14 @@ public final class ItemInfo {
         i.isMerging     = false;
         i.description   = viewName;
         if (item.isIdentified()) {
-            if (itemT.getType2() == 0 && itemT.getItemId() >= 875640331 && itemT.getItemId() <= 875640341) {
-                i.extraDescription = item.getStatusBytes2();
-            } else if (itemT.getType2() == 0 && itemT.getItemId() >= 875640446 && itemT.getItemId() <= 875640448) {
-                i.extraDescription = item.getStatusBytes2();
-            } else {
-                i.extraDescription = item.getStatusBytes();
-            }
+            i.extraDescription = CItemAssemblerSendToCLNT.assembleInventoryStatus(item);
         }
 
-        MJCompanionClassInfo cInfo = MJCompanionClassInfo.from_item_id(item.getItemId());
+        CompanionClassInfo cInfo = CompanionClassInfo.from_item_id(item.getItemId());
         if (cInfo == null) return i;
 
         CompanionCard card = CompanionCard.newInstance();
-        MJCompanionInstanceCache cache = MJCompanionInstanceCache.get(item.getId());
+        CompanionInstanceCache cache = CompanionInstanceCache.get(item.getId());
         if (cache != null) {
             card.set_class_id(cInfo.get_class_id());
             card.set_is_dead(cache.get_is_dead());
@@ -151,7 +146,7 @@ public final class ItemInfo {
         return newInstance(item, item.getItem().getUseType());
     }
 
-    public static ItemInfo newInstance(int itemObjectId, MJCompanionInstanceCache cache) {
+    public static ItemInfo newInstance(int itemObjectId, CompanionInstanceCache cache) {
         ItemInfo i = new ItemInfo();
         i.objectId = itemObjectId;
         CompanionCard card = CompanionCard.newInstance();
@@ -186,12 +181,7 @@ public final class ItemInfo {
         if (elementalEnchantType != null)   w.int32(16, elementalEnchantType);
         if (elementalEnchantValue != null)  w.int32(17, elementalEnchantValue);
         if (description != null)            w.bytes(18, description);
-        if (extraDescription != null) {  
-        	   w.bytes(19, extraDescription); 
-//        	  System.out.println("[ITEMINFO] itemId=" + (nameId != null ? nameId : -1)
-//        		        + " extraLen=" + extraDescription.length
-//        		        + " first16=" + hexHead(extraDescription, 16));
-        }
+        if (extraDescription != null)       w.bytes(19, extraDescription);
         if (leftTimeForPreNotify != null)   w.int32(20, leftTimeForPreNotify);
         if (companionCard != null) {
             w.msg(21);
@@ -205,13 +195,6 @@ public final class ItemInfo {
         if (isIdentified != null)           w.bool(26, isIdentified);
     }
     
-    private static String hexHead(byte[] b, int n) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < Math.min(b.length, n); i++)
-            sb.append(String.format("%02X ", b[i]));
-        return sb.toString();
-    }
-
     // ── 중첩 서브메시지 ──
 
     public static final class CompanionCard {
@@ -249,9 +232,10 @@ public final class ItemInfo {
     
     /** 서브메시지 본문 선인코딩 (청크 전송/길이 산출용) */
     public byte[] encodeBody() {
-        ProtoWriter w = ProtoWriter.newInstance(); 
-        body(w);
-        return w.bodyBytes();
+        try (ProtoWriter w = ProtoWriter.borrow()) {
+            body(w);
+            return w.bodyBytes();
+        }
     }
 
     /** field1 태그 포함 전체 와이어 크기: tag(1) + lenVarint + body */
@@ -268,9 +252,10 @@ public final class ItemInfo {
     }
 
     public static byte[] encodeItemBody(L1ItemInstance item) {
-        ProtoWriter writer = ProtoWriter.tl();
-        writeItem(writer, item);
-        return writer.bodyBytes();
+        try (ProtoWriter writer = ProtoWriter.borrow()) {
+            writeItem(writer, item);
+            return writer.bodyBytes();
+        }
     }
 
     public static boolean sendAddedItem(l1j.server.server.model.Instance.L1PcInstance recipient,
@@ -278,13 +263,13 @@ public final class ItemInfo {
         return sendAddedItem(recipient == null ? null : recipient.getNetConnection(), item, onStart, ownerOid);
     }
 
-    public static boolean sendAddedItem(l1j.server.server.model.network.core.session.CIOClient recipient,
+    public static boolean sendAddedItem(l1j.server.server.model.network.core.connection.CUserSocket recipient,
             L1ItemInstance item, boolean onStart, int ownerOid) {
         return writeOrSendItem(null, recipient, item, onStart, ownerOid, true);
     }
 
     private static boolean writeOrSendItem(ProtoWriter supplied,
-            l1j.server.server.model.network.core.session.CIOClient recipient, L1ItemInstance item,
+            l1j.server.server.model.network.core.connection.CUserSocket recipient, L1ItemInstance item,
             boolean onStart, int ownerOid, boolean includeExtra) {
         // Take the same projection as newInstance(), before acquiring a SEND lease.
         int useType = item.getItem().getUseType();
@@ -328,81 +313,81 @@ public final class ItemInfo {
         int itemDeposit = template.isTradable() ? 7 : 0;
         int itemWeight = item.getWeight();
         boolean identified = item.isIdentified();
-        byte[] extra = null;
-        if (item.isIdentified()) {
-            if (template.getType2() == 0 && template.getItemId() >= 875640331 && template.getItemId() <= 875640341) {
-                extra = item.getStatusBytes2();
-            } else if (template.getType2() == 0 && template.getItemId() >= 875640446 && template.getItemId() <= 875640448) {
-                extra = item.getStatusBytes2();
-            } else {
-                extra = item.getStatusBytes();
-            }
-        }
-        MJCompanionClassInfo companion = MJCompanionClassInfo.from_item_id(item.getItemId());
-        boolean oblivion = false, dead = false, summoned = false;
-        int companionClass = 0, companionLevel = 0, elixirs = 0;
-        String companionName = null;
-        if (companion != null) {
-            MJCompanionInstanceCache cache = MJCompanionInstanceCache.get(item.getId());
-            companionClass = companion.get_class_id();
-            if (cache != null) {
-                dead = cache.get_is_dead();
-                oblivion = cache.get_is_oblivion();
-                summoned = cache.get_is_summoned();
-                companionLevel = cache.get_level();
-                companionName = cache.get_name();
-                elixirs = cache.get_elixir_use_count();
-                descriptionBytes = ms949(String.format("펫 목걸이 (%s LV %d)",
-                        companion.get_class_npc_name_id(), cache.get_level()));
-            } else {
-                oblivion = true;
-                companionLevel = 1;
-                companionName = companion.get_class_npc_name_id();
-                descriptionBytes = ms949(String.format("펫 목걸이 (%s LV 1)", companionName));
-            }
-        }
-        boolean ownsFrame = supplied == null;
-        ProtoWriter writer = supplied;
-        if (ownsFrame) {
-            long capacity = 512L + (descriptionBytes == null ? 0 : descriptionBytes.length)
-                    + (extra == null ? 0 : extra.length)
-                    + (companionName == null ? 0L : 2L * companionName.length());
-            writer = l1j.server.server.packets.Protocol.MainServer.Proto.Proto.begin(recipient,
-                    l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg.SC_ADD_INVENTORY_NOTI,
-                    l1j.server.server.packets.Protocol.MainServer.Proto.Proto.capacityBound(capacity));
-            if (writer == null) return false;
-        }
-        try {
-            if (ownsFrame) writer.msg(1);
-            writer.uint32(1, object).int32(2, name).int32(3, database).int32(4, itemCount)
-                    .int32(5, useType).int32(6, 0).int32(7, icon).int32(8, bless)
-                    .int32(9, attributes);
-            if (extendedAttributes != 0) writer.uint64(10, extendedAttributes);
-            writer.bool(11, true).int32(12, itemCategory).int32(13, enchantValue).uint32(14, itemDeposit);
-            if (elemental) writer.int32(16, elementType).int32(17, elementValue);
-            if (descriptionBytes != null) writer.bytes(18, descriptionBytes);
-            if (includeExtra && extra != null) writer.bytes(19, extra);
+        try (var extra = includeExtra && identified
+                ? CItemAssemblerSendToCLNT.BorrowInventoryStatus(item) : null) {
+            final int extraLength = extra == null ? 0 : extra.size();
+            final byte[] extraBytes = extra == null ? null : extra.buffer();
+            CompanionClassInfo companion = CompanionClassInfo.from_item_id(item.getItemId());
+            boolean oblivion = false, dead = false, summoned = false;
+            int companionClass = 0, companionLevel = 0, elixirs = 0;
+            String companionName = null;
             if (companion != null) {
-                writer.msg(21).bool(1, oblivion).bool(2, dead).bool(3, summoned)
-                        .uint32(4, companionClass).uint32(5, companionLevel);
-                if (companionName != null) writer.string(6, companionName);
-                writer.uint32(7, elixirs).end();
+                CompanionInstanceCache cache = CompanionInstanceCache.get(item.getId());
+                companionClass = companion.get_class_id();
+                if (cache != null) {
+                    dead = cache.get_is_dead();
+                    oblivion = cache.get_is_oblivion();
+                    summoned = cache.get_is_summoned();
+                    companionLevel = cache.get_level();
+                    companionName = cache.get_name();
+                    elixirs = cache.get_elixir_use_count();
+                    descriptionBytes = ms949(String.format("펫 목걸이 (%s LV %d)",
+                            companion.get_class_npc_name_id(), cache.get_level()));
+                } else {
+                    oblivion = true;
+                    companionLevel = 1;
+                    companionName = companion.get_class_npc_name_id();
+                    descriptionBytes = ms949(String.format("펫 목걸이 (%s LV 1)", companionName));
+                }
             }
-            writer.int32(23, realEnchantValue).bool(24, false).int32(25, itemWeight).bool(26, identified);
-            if (!ownsFrame) return true;
-            writer.end().bool(2, onStart).uint32(3, ownerOid);
-            return l1j.server.server.packets.Protocol.MainServer.Proto.Proto.commit(writer);
-        } finally {
-            if (ownsFrame) l1j.server.server.packets.Protocol.MainServer.Proto.Proto.abort(writer);
+            boolean ownsFrame = supplied == null;
+            ProtoWriter writer = supplied;
+            if (ownsFrame) {
+                long capacity = 512L + (descriptionBytes == null ? 0 : descriptionBytes.length)
+                        + extraLength
+                        + (companionName == null ? 0L : 2L * companionName.length());
+                writer = l1j.server.server.packets.Protocol.MainServer.Proto.Proto.begin(recipient,
+                        l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg.SC_ADD_INVENTORY_NOTI,
+                        l1j.server.server.packets.Protocol.MainServer.Proto.Proto.capacityBound(capacity));
+                if (writer == null) return false;
+            }
+            try {
+                if (ownsFrame) writer.msg(1);
+                writer.uint32(1, object).int32(2, name).int32(3, database).int32(4, itemCount)
+                        .int32(5, useType).int32(6, 0).int32(7, icon).int32(8, bless)
+                        .int32(9, attributes);
+                if (extendedAttributes != 0) writer.uint64(10, extendedAttributes);
+                writer.bool(11, true).int32(12, itemCategory).int32(13, enchantValue).uint32(14, itemDeposit);
+                if (elemental) writer.int32(16, elementType).int32(17, elementValue);
+                if (descriptionBytes != null) writer.bytes(18, descriptionBytes);
+                if (extraBytes != null) writer.bytes(19, extraBytes, 0, extraLength);
+                if (companion != null) {
+                    writer.msg(21).bool(1, oblivion).bool(2, dead).bool(3, summoned)
+                            .uint32(4, companionClass).uint32(5, companionLevel);
+                    if (companionName != null) writer.string(6, companionName);
+                    writer.uint32(7, elixirs).end();
+                }
+                writer.int32(23, realEnchantValue).bool(24, false).int32(25, itemWeight).bool(26, identified);
+                if (!ownsFrame) return true;
+                writer.end().bool(2, onStart).uint32(3, ownerOid);
+                return l1j.server.server.packets.Protocol.MainServer.Proto.Proto.commit(writer);
+            } finally {
+                if (ownsFrame) l1j.server.server.packets.Protocol.MainServer.Proto.Proto.abort(writer);
+            }
         }
     }
 
     /** Warehouse keeps its existing field-19 omission and length-measured snapshot. */
     public static byte[] encodeWarehouseBody(L1ItemInstance item) {
-        ProtoWriter writer = ProtoWriter.tl();
-        writer.int32(1, item.getId()).msg(2);
+        try (ProtoWriter writer = ProtoWriter.borrow()) {
+            writeWarehouseBody(writer, item, item.getId());
+            return writer.bodyBytes();
+        }
+    }
+
+    static void writeWarehouseBody(ProtoWriter writer, L1ItemInstance item, int objectId) {
+        writer.int32(1, objectId).msg(2);
         writeOrSendItem(writer, null, item, false, 0, false);
         writer.end();
-        return writer.bodyBytes();
     }
 }

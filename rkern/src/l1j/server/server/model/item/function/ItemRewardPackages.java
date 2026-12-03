@@ -3,7 +3,7 @@ package l1j.server.server.model.item.function;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -15,8 +15,8 @@ public final class ItemRewardPackages {
 
 	public static void clickItem(L1PcInstance pc, int itemId, L1ItemInstance input) {
 		if (pc == null || input == null || input.getItemId() != itemId
-				|| pc.getInventory().getItem(input.getId()) != input
-				|| !pc.getInventory().checkItem(itemId, 1)) return;
+				|| pc.getInventory().GetByServerID(input.getId()) != input
+				|| !pc.getInventory().HaveItemByClassId(itemId, 1)) return;
 		try (L1InventoryTransaction tx = L1InventoryTransaction.begin(
 				pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(input, 1)) return;

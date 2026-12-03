@@ -1,17 +1,16 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.model.quest.CQuestSystem;
+
 import l1j.server.server.model.character.action.CAttackAction;
 
-import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.ThreadPool;
-import l1j.server.server.datatables.NPCTalkDataTable;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1NpcTalkData;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Quest;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 
@@ -19,15 +18,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.templates.L1Npc;
 
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 public class L1PeopleInstance extends L1NpcInstance {
 	private static final long serialVersionUID = 1L;
-	private AtomicInteger _restCallCount;
 	/**
 	 * @param template
 	 */
 	public L1PeopleInstance(L1Npc template) {
 		super(template);
-		_restCallCount = new AtomicInteger(0);
 	}
 
 	@Override
@@ -53,7 +51,7 @@ public class L1PeopleInstance extends L1NpcInstance {
 		int objid = getId();
 		L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
 		int npcid = getNpcTemplate().get_npcId();
-		L1Quest quest = player.getQuest();
+		CQuestSystem quest = player.getQuest();
 		String htmlid = null;
 		String[] htmldata = null;
 
@@ -88,14 +86,10 @@ public class L1PeopleInstance extends L1NpcInstance {
 			}
 			SC_ChangeHeading.broadcast(this);
 
-			if (_restCallCount.getAndIncrement() == 0) {
-				setRest(true);
-			}
-
-			ThreadPool.getInstance().scheduleRequired(new RestMonitor(), REST_MILLISEC);
+			pauseForDialog();
 		}
 
-		L1Object obj = L1World.getInstance().findObject(objid);
+		CWorldObject obj = CWorld.getInstance().findObject(objid);
 		String npcName = ((L1NpcInstance) obj).getNpcTemplate().get_name();
 
 		if (talking != null) {
@@ -121,8 +115,6 @@ public class L1PeopleInstance extends L1NpcInstance {
 			}
 		}
 	}
-
-	private static final long REST_MILLISEC = 10000;
 
 	@Override
 	public void receiveDamage(L1Character attacker, int damage) {
@@ -152,36 +144,28 @@ public class L1PeopleInstance extends L1NpcInstance {
 	}
 
 	@Override
-	protected void onDeath(L1Character lastAttacker) {	
-	    if (isDead()) {
-	        return;
-	    }   
-		setDeathProcessing(true);
-		try {
-			setCurrentHp(0);
-			setDead(true);
-			setStatus(ActionCodes.ACTION_Die);
-			SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Die);
-			startChat(CHAT_TIMING_DEAD);
-			releaseNpcTileNow();
-		} finally {
-			setDeathProcessing(false);
-			allTargetClear();
-			startDeleteTimer();
-		}
+	protected void onDeath(L1Character lastAttacker) {
+        if (!Die()) return;
+        try {
+            setStatus(ActionCodes.ACTION_Die);
+            SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Die);
+            startChat(CHAT_TIMING_DEAD);
+            releaseNpcTileNow();
+        } finally {
+            try {
+                allTargetClear();
+            } finally {
+                DeathFinished(true);
+            }
+        }
+        if (lastAttacker instanceof L1PcInstance pc) {
+            final var session = pc.getNetConnection();
+            if (session != null && session.getActiveChar() == pc
+                    && CIOThreadCallback.getInstance().completeSession(session, () -> pc.addLawful(-5000))) {
+                return;
+            }
+        }
+        if (lastAttacker != null) lastAttacker.addLawful(-5000);
+    }
 
-		if (lastAttacker != null) {
-			ThreadPool.getInstance().execute(() -> lastAttacker.addLawful(-5000));
-		}
-	}
-
-	class RestMonitor implements Runnable {
-		@Override
-		public void run() {
-			if (_restCallCount.decrementAndGet() == 0) {
-				setRest(false);
-			}
-		}
-
-	}
 }

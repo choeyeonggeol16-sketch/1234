@@ -5,13 +5,12 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.item.cooking.L1Cooking;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.templates.L1EtcItem;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.WarriorSkillBookItems.전사스킬;
 import static l1j.server.server.model.item.function.SpellBookItems.SpellBook1;
 import static l1j.server.server.model.item.function.SpellBookItems.SpellBook3;
@@ -28,7 +27,7 @@ final class WorldDestinationItems {
 
     static ItemActionResult coordinateScroll(ItemActionContext use) {
         L1PcInstance pc = use.player();
-        CIOClient client = use.client();
+        CUserSocket client = use.client();
         L1ItemInstance item = use.item();
         int itemId = use.itemId();
         int itemObjectId = use.itemObjectId();
@@ -48,14 +47,8 @@ final class WorldDestinationItems {
                 }
 
                 if (pc.getMap().isEscapable() || pc.isGm()) {
-                    UseDurableConsume(pc, item, () -> {
-                        try {
-                            pc.start_teleport(locX, locY, mapId, pc.getHeading(), 169, true, pc.getAutoHunt());
-                            cancelAbsoluteBarrier(pc);
-                        } finally {
-                            ItemActionCompletion.finishCommittedConsumable(pc, item);
-                        }
-                    });
+                    TeleportItemPayment.use(pc, item, locX, locY, mapId, pc.getAutoHunt(),
+                            () -> cancelAbsoluteBarrier(pc), true);
                     return ItemActionResult.STOP;
                 } else {
                     SC_ServerMessage.send(pc, 647);
@@ -72,7 +65,7 @@ final class WorldDestinationItems {
     static ItemActionResult handlePointTeleport(ItemActionContext use) {
         L1PcInstance pc = use.player();
         if (!pc.isGm()) return ItemActionResult.STOP;
-        pc.start_teleport(use.spellX(), use.spellY(), pc.getMapId(), pc.getHeading(),
+        pc.TeleportToLocation(use.spellX(), use.spellY(), pc.getMapId(), pc.getHeading(),
                 169, false, pc.getAutoHunt());
         return ItemActionResult.COMPLETE;
     }

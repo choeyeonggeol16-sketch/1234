@@ -5,31 +5,25 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.MJTemplate.MJArrangeHelper.MJArrangeParsee;
-import l1j.server.MJTemplate.MJArrangeHelper.MJArrangeParseeFactory;
-import l1j.server.MJTemplate.MJArrangeHelper.MJArrangeParser;
-import l1j.server.server.ThreadPool;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.Craft;
-import l1j.server.server.utils.MJHexHelper;
+import l1j.server.server.shared.arrangement.ArrangeParsee;
+import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
+import l1j.server.server.shared.arrangement.ArrangeParser;
+import l1j.server.server.utils.HexHelper;
 
 public final class SC_CRAFT_LIST_ALL_ACK {
 
     private static final Logger _log = Logger.getLogger(SC_CRAFT_LIST_ALL_ACK.class.getName());
-
-    private static final ConcurrentHashMap<CIOClient, Boolean> CRAFT_SENDING = new ConcurrentHashMap<>();
 
     /*
      * 단일 제작 목록 protobuf chunk 제한.
@@ -41,7 +35,10 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     
     private static final long CRAFT_CHUNK_DELAY_MS = 50L;
 
-    public static int BATCH_TRANSACTION = 0;
+    private static final java.util.concurrent.atomic.AtomicInteger BATCH_TRANSACTION =
+            new java.util.concurrent.atomic.AtomicInteger(0);
+
+    static int nextBatchTransaction() { return BATCH_TRANSACTION.getAndIncrement(); }
     public static final int CRAFT_ITEM_SUCCESS_MILLIONS = 1000000;
 
     public static final int RP_CRAFT_LOAD_START = 0;
@@ -50,9 +47,10 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     public static final int RP_ERROR_SAME_HASH_VAL = 3;
     public static final int RP_ERROR_INVALID_HASH_VAL = 4;
 
-    private static ArrayList<byte[]> _craftCaches;
-    private static byte[] _craftSameCache;
-    private static HashMap<Integer, byte[]> _npc2craftId;
+    private static volatile ArrayList<byte[]> _craftCaches;
+    private static final byte[] SAME_HASH_REPLY = makeErrorCache(RP_ERROR_SAME_HASH_VAL);
+    private record NpcCatalog(byte[] ack, int[] craftIds) {}
+    private static volatile java.util.Map<Integer, NpcCatalog> npcCatalogs = java.util.Map.of();
 
     private SC_CRAFT_LIST_ALL_ACK() {}
 
@@ -63,15 +61,13 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     public static void buildCaches() {
         final ArrayList<byte[]> caches = new ArrayList<>();
 
-        try {
+        try (ProtoWriter w = ProtoWriter.borrow()) {
             final ArrayList<Craft> crafts = new ArrayList<>(Craft.all().values());
-            ProtoWriter w = null;
             int inChunk = 0;
             int resultType = RP_CRAFT_LOAD_START;
 
             for (Craft c : crafts) {
-                if (w == null) {
-                    w = ProtoWriter.newInstance();
+                if (inChunk == 0) {
                     w.enumV(1, resultType);
                     resultType = RP_CRAFT_LOADING;
                 }
@@ -84,24 +80,20 @@ public final class SC_CRAFT_LIST_ALL_ACK {
                 // 개수 제한 + body size 이중 제한
                 if (w.length() >= SAFE_CHUNK_BYTES || inChunk >= Config.CRAFT_FLAGMENTATION_SIZE) {
                     caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
-                    w = null;
+                    w.reset();
                     inChunk = 0;
                 }
             }
 
             // 마지막 데이터 chunk
-            if (w != null) {
+            if (inChunk != 0) {
                 caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
-                w = null;
+                w.reset();
             }
 
             // LOAD_FINISH
-            w = ProtoWriter.newInstance();
             w.enumV(1, RP_CRAFT_LOAD_FINISH);
             caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
-
-            // SAME_HASH
-            _craftSameCache = makeErrorCache(RP_ERROR_SAME_HASH_VAL);
 
             // startup 이후 읽기 전용
             _craftCaches = caches;
@@ -112,9 +104,10 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     }
 
     private static byte[] makeErrorCache(int resultCode) {
-        final ProtoWriter w = ProtoWriter.newInstance();
-        w.enumV(1, resultCode);
-        return w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK);
+        try (ProtoWriter w = ProtoWriter.borrow()) {
+            w.enumV(1, resultCode);
+            return w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -126,12 +119,13 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             return;
         }
 
-        if (_craftCaches == null || _craftSameCache == null) {
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, makeErrorCache(RP_ERROR_SAME_HASH_VAL));
+        final ArrayList<byte[]> caches = _craftCaches;
+        if (caches == null) {
+            Proto.sendRaw(pc, SAME_HASH_REPLY);
             return;
         }
 
-        final CIOClient client = pc.getNetConnection();
+        final CUserSocket client = pc.getNetConnection();
 
         if (client == null || !client.isConnected()) {
             return;
@@ -144,7 +138,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
          * 전송 도중 다른 제작 응답이 끼면
          * 클라 제작 로딩 상태가 깨질 수 있다.
          */
-        if (CRAFT_SENDING.containsKey(client)) {
+        if (client.isCraftListSending()) {
             return;
         }
 
@@ -155,25 +149,23 @@ public final class SC_CRAFT_LIST_ALL_ACK {
          * 기존 연타 제한 적용.
          */
         if (pc.getQuizTime() + 10 > curSecond) {
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _craftSameCache);
+            Proto.sendRaw(pc, SAME_HASH_REPLY);
             return;
         }
 
         pc.setQuizTime(curSecond);
 
-        if (MJHexHelper.compareArrays(Config.CRAFT_VERSION_HASH, hash_val, Config.CRAFT_VERSION_HASH.length)) {
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _craftSameCache);
+        if (HexHelper.compareArrays(Config.CRAFT_VERSION_HASH, hash_val, Config.CRAFT_VERSION_HASH.length)) {
+            Proto.sendRaw(pc, SAME_HASH_REPLY);
             return;
         }
 
-        if (Config.CRAFT_TRANSMIT_SAFELINE <= L1World.getInstance().getAllPlayersSize()) {
+        if (Config.CRAFT_TRANSMIT_SAFELINE <= CWorld.getInstance().getAllPlayersSize()) {
             pc.sendPackets("현재 클라이언트의 제작 정보가 이전 버전임으로 모든 목록이 나오지 않을 수 있습니다.");
             pc.sendPackets("접속기에서 오류패치를 하신 후 다시 접속하면 모든 목록을 받아볼 수 있습니다.");
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _craftSameCache);
+            Proto.sendRaw(pc, SAME_HASH_REPLY);
             return;
         }
-
-        final ArrayList<byte[]> caches = _craftCaches;
 
         if (caches.isEmpty()) {
             return;
@@ -182,19 +174,13 @@ public final class SC_CRAFT_LIST_ALL_ACK {
         /*
          * 여기서부터 이 클라이언트는 제작목록 전송 중.
          */
-        if (CRAFT_SENDING.putIfAbsent(client, Boolean.TRUE) != null) {
+        if (!client.beginCraftListSend()) {
             return;
         }
 
         final long sendId = SEND_SEQUENCE.incrementAndGet();
 
-        // The scheduler returns null on a full/shutting-down queue. Never
-        // retain the per-connection sending barrier for a task that cannot run.
-        if (ThreadPool.getInstance().schedule(
-                () -> sendNextChunk(pc, client, caches, sendId, 0, 0L, System.nanoTime()), 0L) == null) {
-            CRAFT_SENDING.remove(client);
-            _log.warning("[CRAFT ADMISSION] initial chunk rejected id=" + sendId);
-        }
+        scheduleNextChunk(pc, client, caches, sendId, pc.getSessionStamp(), 0, 0L);
     }
 
     // ------------------------------------------------------------------
@@ -203,36 +189,37 @@ public final class SC_CRAFT_LIST_ALL_ACK {
 
     private static void sendNextChunk(
             final L1PcInstance pc, 
-            final CIOClient client, 
+            final CUserSocket client, 
             final ArrayList<byte[]> caches, 
             final long sendId, 
+            final int stamp,
             final int index, 
-            final long sentBytes, 
-            final long startNanos) {
+            final long sentBytes) {
 
-        if (pc == null || client == null || caches == null || !client.isConnected()) {
-            if (client != null) {
-                CRAFT_SENDING.remove(client);
-            }
+        if (!client.isCurrentCharacter(pc) || pc.getSessionStamp() != stamp) {
+            client.endCraftListSend();
             return;
         }
 
         if (index >= caches.size()) {
-            CRAFT_SENDING.remove(client);
+            client.endCraftListSend();
             return;
         }
 
         final byte[] bytes = caches.get(index);
 
         if (bytes == null || bytes.length == 0) {
-            scheduleNextChunk(pc, client, caches, sendId, index + 1, sentBytes, startNanos);
+            scheduleNextChunk(pc, client, caches, sendId, stamp, index + 1, sentBytes);
             return;
         }
 
         try {
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, bytes);
+            if (!Proto.sendRaw(client, bytes)) {
+                client.endCraftListSend();
+                return;
+            }
         } catch (Throwable t) {
-            CRAFT_SENDING.remove(client);
+            client.endCraftListSend();
             _log.log(Level.SEVERE, String.format("[CRAFT SEND FAIL] id=%d idx=%d/%d IP=%s", 
                     sendId, index, caches.size() - 1, client.getHostAddress()), t);
             return;
@@ -247,13 +234,13 @@ public final class SC_CRAFT_LIST_ALL_ACK {
          */
         if (nextIndex >= caches.size()) {
             final boolean registered = client.whenWriteDrained(() -> {
-                CRAFT_SENDING.remove(client);
+                client.endCraftListSend();
                 _log.info(String.format("[CRAFT SEND END] id=%d bytes=%d IP=%s", 
                         sendId, nextSentBytes, client.getHostAddress()));
             });
 
             if (!registered) {
-                CRAFT_SENDING.remove(client);
+                client.endCraftListSend();
             }
             return;
         }
@@ -262,10 +249,10 @@ public final class SC_CRAFT_LIST_ALL_ACK {
          * 소켓 drain 후 다음 청크.
          */
         final boolean registered = client.whenWriteDrained(
-                () -> scheduleNextChunk(pc, client, caches, sendId, nextIndex, nextSentBytes, startNanos));
+                () -> scheduleNextChunk(pc, client, caches, sendId, stamp, nextIndex, nextSentBytes));
 
         if (!registered) {
-            CRAFT_SENDING.remove(client);
+            client.endCraftListSend();
             if (client.isConnected()) {
                 _log.warning(String.format("[CRAFT BACKPRESSURE] callback 등록 실패 id=%d idx=%d IP=%s", 
                         sendId, index, client.getHostAddress()));
@@ -275,47 +262,47 @@ public final class SC_CRAFT_LIST_ALL_ACK {
 
     private static void scheduleNextChunk(
             final L1PcInstance pc, 
-            final CIOClient client, 
+            final CUserSocket client, 
             final ArrayList<byte[]> caches, 
             final long sendId, 
+            final int stamp,
             final int index, 
-            final long sentBytes, 
-            final long startNanos) {
+            final long sentBytes) {
 
-        if (!client.isConnected()) {
-            CRAFT_SENDING.remove(client);
+        if (!client.isCurrentCharacter(pc) || pc.getSessionStamp() != stamp) {
+            client.endCraftListSend();
             return;
         }
 
-        // whenWriteDrained already fired. If this delayed admission fails,
-        // there will be no more callbacks to clear CRAFT_SENDING.
-        if (ThreadPool.getInstance().schedule(
-                () -> sendNextChunk(pc, client, caches, sendId, index, sentBytes, startNanos),
-                CRAFT_CHUNK_DELAY_MS) == null) {
-            CRAFT_SENDING.remove(client);
-            _log.warning("[CRAFT ADMISSION] continuation rejected id=" + sendId
-                    + " index=" + index);
-        }
+        final long delayMs = index == 0 ? 0L : CRAFT_CHUNK_DELAY_MS;
+        CIOThreadCallback.getInstance().completeSession(client, delayMs,
+                () -> sendNextChunk(pc, client, caches, sendId, stamp, index, sentBytes), failure -> {
+                    if (failure != null) {
+                        client.endCraftListSend();
+                        _log.log(Level.WARNING, "[CRAFT ADMISSION] chunk cancelled id="
+                                + sendId + " index=" + index, failure);
+                    }
+                });
     }
 
     // ------------------------------------------------------------------
     // NPC별 craft id list 캐시
     // ------------------------------------------------------------------
 
-    public static void buildNpcCaches() {
-        final HashMap<Integer, byte[]> map = new HashMap<>();
+    public static synchronized void buildNpcCaches() {
+        final HashMap<Integer, NpcCatalog> map = new HashMap<>();
 
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement pstm = con.prepareStatement("select npc_id, craft_list from craftlist");
              ResultSet rs = pstm.executeQuery()) {
 
-            final MJArrangeParsee<Integer> parsee = MJArrangeParseeFactory.createIntArrange();
+            final ArrangeParsee<Integer> parsee = ArrangeParseeFactory.createIntArrange();
 
             while (rs.next()) {
-                map.put(rs.getInt("npc_id"), buildNpcAckBytes(rs.getString("craft_list"), parsee));
+                map.put(rs.getInt("npc_id"), buildNpcCatalog(rs.getString("craft_list"), parsee));
             }
 
-            _npc2craftId = map;
+            npcCatalogs = java.util.Map.copyOf(map);
 
         } catch (Exception e) {
             _log.log(Level.SEVERE, "[SC_CRAFT_LIST_ALL_ACK] npc cache build failed", e);
@@ -327,39 +314,43 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     // NPC craft ID ACK
     // ------------------------------------------------------------------
 
-    private static byte[] buildNpcAckBytes(String craftListCsv, MJArrangeParsee<Integer> parsee) {
-        final ProtoWriter w = ProtoWriter.newInstance();
-
-        w.enumV(1, 0);
-        w.int32(3, 0);
-        w.enumV(4, 0);
-
-        try {
-            final Integer[] ids = (Integer[]) MJArrangeParser.parsing(craftListCsv, ",", parsee).result();
-
-            for (Integer id : ids) {
-                if (id == null) continue;
-
+    private static NpcCatalog buildNpcCatalog(String csv, ArrangeParsee<Integer> parsee) {
+        final Integer[] entries = csv == null || csv.isBlank() ? new Integer[0]
+                : (Integer[]) ArrangeParser.parsing(csv, ",", parsee).result();
+        final int[] craftIds = new int[entries.length];
+        int count = 0;
+        try (ProtoWriter w = ProtoWriter.borrow()) {
+            w.enumV(1, 0);
+            w.int32(3, 0);
+            w.enumV(4, 0);
+            for (Integer id : entries) {
+                if (id == null || id <= 0) continue;
+                craftIds[count++] = id;
                 w.msg(2);
                 w.int32(1, id);
                 w.int32(2, 0);
                 w.int32(3, 0);
                 w.end();
             }
-        } catch (Exception e) {
-            _log.log(Level.WARNING, "[SC_CRAFT_LIST_ALL_ACK] NPC craft id parsing failed", e);
+            final int[] allowed = java.util.Arrays.copyOf(craftIds, count);
+            java.util.Arrays.sort(allowed);
+            return new NpcCatalog(w.finishWithTrailer(ProtoMsg.SC_CRAFT_ID_LIST_ACK), allowed);
         }
-
-        return w.finishWithTrailer(ProtoMsg.SC_CRAFT_ID_LIST_ACK);
     }
 
     public static byte[] getCraftIdListFromNpcId(int npcId) {
-        return _npc2craftId == null ? null : _npc2craftId.get(npcId);
+        final NpcCatalog catalog = npcCatalogs.get(npcId);
+        return catalog == null ? null : catalog.ack();
     }
-    
-    public static void onDisconnect(CIOClient client) {
+
+    static boolean offersRecipe(int npcId, int craftId) {
+        final NpcCatalog catalog = npcCatalogs.get(npcId);
+        return catalog != null && java.util.Arrays.binarySearch(catalog.craftIds(), craftId) >= 0;
+    }
+
+    public static void onDisconnect(CUserSocket client) {
         if (client != null) {
-            CRAFT_SENDING.remove(client);
+            client.endCraftListSend();
         }
     }
 }

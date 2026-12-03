@@ -1,13 +1,8 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.MJInstanceSystem.MJInstanceSpace;
-import l1j.server.MJRaidSystem.MJRaidSpace;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
 
 public final class SC_MAP_ID extends ProtoPacket {
 
@@ -72,8 +67,7 @@ public final class SC_MAP_ID extends ProtoPacket {
 		if (mapId >= 12257 && mapId <= 12357)
 			return 12257;		// 클라우디아 데스나이트
 
-		final int idenMap = MJRaidSpace.getInstance().getIdenMap(mapId);
-		return MJInstanceSpace.getInstance().getIdenMap(idenMap);
+		return RaidSpace.getInstance().getIdenMap(mapId);
 	}
 
 
@@ -86,7 +80,7 @@ public final class SC_MAP_ID extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _mapId, _underwater);
     }
 
-    public static boolean sendFields(CIOClient recipient, int _mapId, boolean _underwater) {
+    public static boolean sendFields(CUserSocket recipient, int _mapId, boolean _underwater) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_MAP_ID, Proto.capacityBound(1024L));
         if (writer == null) return false;
         try {
@@ -103,7 +97,7 @@ public final class SC_MAP_ID extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_MAP_ID);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient, int mapId, boolean underwater) {
+    private static boolean sendCtor(CUserSocket protoRecipient, int mapId, boolean underwater) {
         int proto34_mapId = 0;
         boolean proto34_underwater = false;
 
@@ -113,14 +107,14 @@ public final class SC_MAP_ID extends ProtoPacket {
         return sendFields(protoRecipient, proto34_mapId, proto34_underwater);
     }
 
-    public static boolean sendCreate(CIOClient protoRecipient, int mapId, boolean underwater) {
+    public static boolean sendCreate(CUserSocket protoRecipient, int mapId, boolean underwater) {
         return sendCtor(protoRecipient, mapId, underwater);
     }
 
     public static boolean sendCreate(L1PcInstance protoRecipient, int mapId, boolean underwater) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), mapId, underwater);
     }
-    public static boolean sendConstructed(CIOClient protoRecipient, int mapId, boolean underwater) { return sendCtor(protoRecipient, mapId, underwater); }
+    public static boolean sendConstructed(CUserSocket protoRecipient, int mapId, boolean underwater) { return sendCtor(protoRecipient, mapId, underwater); }
 
     public static boolean sendConstructed(
             L1PcInstance protoRecipient, int mapId, boolean underwater) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), mapId, underwater); }

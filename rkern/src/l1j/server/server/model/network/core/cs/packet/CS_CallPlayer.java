@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class CS_CallPlayer {
 
@@ -11,7 +11,7 @@ public final class CS_CallPlayer {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             String name) {
 
         if (client == null) {
@@ -34,7 +34,7 @@ public final class CS_CallPlayer {
         }
 
         final L1PcInstance target =
-                L1World
+                CWorld
                         .getInstance()
                         .getPlayer(name);
 
@@ -43,13 +43,9 @@ public final class CS_CallPlayer {
         }
 
         final L1Location loc =
-                L1Location.randomLocation(
-                        target.getLocation(),
-                        1,
-                        2,
-                        false);
+                target.randomLocation(1, 2, false);
 
-        pc.start_teleport(
+        pc.TeleportToLocation(
                 loc.getX(),
                 loc.getY(),
                 target.getMapId(),

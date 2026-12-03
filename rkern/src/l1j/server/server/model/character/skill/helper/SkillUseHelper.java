@@ -3,18 +3,19 @@ package l1j.server.server.model.character.skill.helper;
 import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 import java.util.BitSet;
-import java.util.concurrent.ThreadLocalRandom;
 
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.skill.L1BuffUtil;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.trap.L1WorldTraps;
+import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 
 public final class SkillUseHelper {
@@ -413,17 +414,17 @@ public final class SkillUseHelper {
 			return;
 		}
 
-		final L1PcInventory inv = pc.getInventory();
+		final CUserInventory inv = pc.getInventory();
 		if (inv == null) {
 			return;
 		}
 
 		for (int i = 0; i < INVIS_EQUIP_ITEM_IDS.length; i++) {
 			final L1ItemInstance item =
-					inv.getEquippedItem(INVIS_EQUIP_ITEM_IDS[i]);
+					inv.GetFirstEquippedItemByClassID(INVIS_EQUIP_ITEM_IDS[i]);
 
 			if (item != null) {
-				inv.setEquipped(item, false);
+				pc.UnequipItem(item);
 			}
 		}
 	}
@@ -455,7 +456,7 @@ public final class SkillUseHelper {
 	public static void detectionAround(L1PcInstance pc) {
 		if (pc == null) return;
 
-		final L1World world = L1World.getInstance();
+		final CWorld world = CWorld.getInstance();
 
 		for (L1PcInstance tgt : world.getVisiblePlayer(pc)) {
 			if (tgt == null) continue;
@@ -472,7 +473,7 @@ public final class SkillUseHelper {
 			}
 		}
 
-		L1WorldTraps.getInstance().onDetection(pc);
+		CWorldTrapDB.getInstance().OnDetected(pc);
 	}
 	public static void detection(L1PcInstance pc, boolean detectAll) {
 		if (pc == null) return;
@@ -544,7 +545,7 @@ public final class SkillUseHelper {
 	    if (cha == null) return false;
 	    if (!isScaleSkill(applyingSkillId)) return false;
 
-	    final boolean aurakia = cha.isPassive(MJPassiveID.AURAKIA.toInt());
+	    final boolean aurakia = cha.isPassive(PassiveID.AURAKIA.toInt());
 
 	    if (!aurakia) {
 	        // 다른 스케일은 전부 제거
@@ -660,9 +661,7 @@ public final class SkillUseHelper {
 	}
 	
 	public static void cancelAbsoluteBarrier(L1PcInstance pc) {
-		if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
-			pc.removeSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
-		}
+		L1BuffUtil.cancelBarrier(pc);
 	}
 
 	public static void cancelMoebius(L1PcInstance pc) {
@@ -738,7 +737,7 @@ public final class SkillUseHelper {
 	
 	public static int pickMillis(int[] arr) {
         if (arr == null || arr.length == 0) return 0;
-        return arr[ThreadLocalRandom.current().nextInt(arr.length)];
+        return arr[GameRandom.nextInt(arr.length)];
     }
 	
     // =========================================================
@@ -779,7 +778,7 @@ public final class SkillUseHelper {
 	public static int pickRandomPolyId() {
 	    final int[] arr = POLY_ARRAY;
 	    if (arr == null || arr.length == 0) return 0;
-	    return arr[ThreadLocalRandom.current().nextInt(arr.length)];
+	    return arr[GameRandom.nextInt(arr.length)];
 	}
 
 	// =========================================================

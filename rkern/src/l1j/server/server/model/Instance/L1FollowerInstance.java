@@ -1,14 +1,14 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.character.action.CAttackAction;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Quest;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.templates.L1Npc;
@@ -16,96 +16,68 @@ import l1j.server.server.templates.L1Npc;
 public class L1FollowerInstance extends L1NpcInstance {
 	private static final long serialVersionUID = 1L;
 
+    private static final int HANDOFF_IDLE = 0, HANDOFF_PENDING = 1,
+            HANDOFF_COMMITTED = 2, HANDOFF_UNCERTAIN = 3, HANDOFF_DURABLE = 4;
+    // NPC owner admits; CIO owner/receipt publishes only the terminal state.
+    private volatile int questHandoff;
+    private long nextHandoffAt;
+
 	@Override
 	public boolean noTarget() {
-		L1NpcInstance npc = null;
-		L1PcInstance pc = null;
-		for (L1Object object : L1World.getInstance().getVisibleObjects(this)) {
-			if (object == null)
-				continue;
-			if (object instanceof L1NpcInstance) {
-				npc = (L1NpcInstance) object;
-				switch(npc.getNpcTemplate(). get_npcId()){
-				case 70740: //디가르뎅의 병사
-				case 71093: //조사원
-					setParalyzed(true);
-					pc = (L1PcInstance) _master;
-					if (!pc.getInventory().checkItem(40593)) {
-						createNewItem(pc, 40593, 1);
-					}
-					deleteMe();
-					return true;
-				case 71094: //엔디아
-					setParalyzed(true);
-					pc = (L1PcInstance) _master;
-					if (!pc.getInventory().checkItem(40582)) {
-						createNewItem(pc, 40582, 1);
-					}
-					deleteMe();
-					return true;
-				case 71061:
-				case 71062:
-					if (getLocation().getTileLineDistance(_master.getLocation()) < 3) {
-						pc = (L1PcInstance) _master;
-						if ((pc.getX() >= 32448 && pc.getX() <= 32452) // 모퉁이 모스 주변 좌표
-								&& (pc.getY() >= 33048 && pc.getY() <= 33052) && (pc.getMapId() == 440)) {
-							setParalyzed(true);
-							if (!pc.getInventory().checkItem(40711)) {
-								createNewItem(pc, 40711, 1);
-								pc.getQuest().set_step(L1Quest.QUEST_CADMUS, 3);
-							}
-							deleteMe();
-							return true;
-						}
-					}
-					break;
-				case 71074:
-				case 71075:
-					// 완전히 지쳐 버린 리자드만파이타
-					if (getLocation().getTileLineDistance(_master.getLocation()) < 3) {
-						pc = (L1PcInstance) _master;
-						if ((pc.getX() >= 32731 && pc.getX() <= 32735) // 리자드만장로 주변
-			
-								&& (pc.getY() >= 32854 && pc.getY() <= 32858) && (pc.getMapId() == 480)) {
-							setParalyzed(true);
-							if (!pc.getInventory().checkItem(40633)) {
-								createNewItem(pc, 40633, 1);
-								pc.getQuest().set_step(L1Quest.QUEST_LIZARD, 2);
-							}
-							deleteMe();
-							return true;
-						}
-					}
-					break;
-				case 70964:
-				case 70957:
-					if (getLocation().getTileLineDistance(_master.getLocation()) < 3) {
-						pc = (L1PcInstance) _master;
-						if ((pc.getX() >= 32917 && pc.getX() <= 32921) // 밧슈 주변
-																		// 좌표
-								&& (pc.getY() >= 32974 && pc.getY() <= 32978) && (pc.getMapId() == 410)) {
-							setParalyzed(true);
-							createNewItem(pc, 41003, 1);
-							pc.getQuest().set_step(L1Quest.QUEST_ROI, 0);
-							deleteMe();
-							return true;
-						}
-					}
-					break;
-				}
-			}
-		}
+        if (isDestroyed()) return true;
+        if (questHandoff == HANDOFF_COMMITTED) {
+            deleteMe();
+            return true;
+        }
+        final L1PcInstance owner = _master;
+        if (owner == null) {
+            deleteMe();
+            return true;
+        }
+        if (questHandoff != HANDOFF_IDLE) {
+            setSleepTime(1000L);
+            return false;
+        }
+        if (!ownerStillNear(owner)) {
+            onOwnerLogout();
+            return true;
+        }
 
-		if (_master.isDead() || getLocation().getTileLineDistance(_master.getLocation()) > 10) {
-			setParalyzed(true);
-			spawn(getNpcTemplate().get_npcId(), getX(), getY(), getHeading(), getMapId());
-			deleteMe();
-			return true;
-		} else if (_master != null && _master.getMapId() == getMapId()) {
-			if (getLocation().getTileLineDistance(_master.getLocation()) > 2) {
-				setSleepTime(setDirectionMove(moveDirection(_master.getX(), _master.getY())));
-			}
-		}
+        final int followerId = getNpcId();
+        for (CWorldObject object : CWorld.getInstance().getVisibleObjects(this)) {
+            if (!(object instanceof L1NpcInstance recipient) || !validRecipient(recipient)) continue;
+            switch (followerId) {
+                case 71093:
+                    requestHandoff(owner, recipient, 40593, 0, 0, 0, true);
+                    return false;
+                case 71094:
+                    requestHandoff(owner, recipient, 40582, 0, 0, 0, true);
+                    return false;
+                case 71062:
+                    if (handoffPositionStillValid(owner, CQuestSystem.QUEST_CADMUS)) {
+                        requestHandoff(owner, recipient, 40711, CQuestSystem.QUEST_CADMUS, 2, 3, true);
+                        return false;
+                    }
+                    break;
+                case 71075:
+                    if (handoffPositionStillValid(owner, CQuestSystem.QUEST_LIZARD)) {
+                        requestHandoff(owner, recipient, 40633, CQuestSystem.QUEST_LIZARD, 1, 2, true);
+                        return false;
+                    }
+                    break;
+                case 70957:
+                    if (handoffPositionStillValid(owner, CQuestSystem.QUEST_ROI)) {
+                        requestHandoff(owner, recipient, 41003, CQuestSystem.QUEST_ROI, -1, 0, false);
+                        return false;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        if (getTileLineDistance(owner) > 2)
+            setSleepTime(setDirectionMove(moveDirection(owner.getX(), owner.getY())));
 		return false;
 	}
 	
@@ -132,18 +104,18 @@ public class L1FollowerInstance extends L1NpcInstance {
 		target.setParalyzed(true);
 		target.deleteMe();
 
-		L1World.getInstance().storeAndEnterWorld(this);
-		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) {
+		CWorld.getInstance().storeAndEnterWorld(this);
+		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
 			onPerceive(pc);
 		}
 
-		startAI();
 		master.addFollower(this);
+		startAI();
 	}
 
 	@Override
 	public synchronized void deleteMe() {
-		_master.removeFollower(this);
+		if (_master != null) _master.removeFollower(this);
 		super.deleteMe();
 	}
 
@@ -198,28 +170,141 @@ public class L1FollowerInstance extends L1NpcInstance {
 
 	@Override
 	public void onPerceive(L1PcInstance perceivedFrom) {
-		perceivedFrom.addKnownObject(this);
-		l1j.server.server.model.network.core.sc.packet.SC_FollowerPack.send(perceivedFrom, this);
-	}
-
-	private void createNewItem(L1PcInstance pc, int item_id, int count) {
-		L1ItemInstance item = ItemTable.getInstance().createItem(item_id);
-		item.setCount(count);
-		if (item != null) {
-			if (pc.getInventory().checkAddItem(item, count) == L1Inventory.OK) {
-				pc.getInventory().storeItem(item);
-			} else {
-				L1World.getInstance().getInventory(pc.getX(), pc.getY(), pc.getMapId()).storeItem(item);
-			}
-			SC_ServerMessage.send(pc, 403, item.getLogName());
+		if (perceivedFrom == null) return;
+		
+		if (l1j.server.server.model.network.core.sc.packet.SC_FollowerPack.send(perceivedFrom, this)) {
+			perceivedFrom.addKnownObject(this);
 		}
 	}
 
+    /** Arrival is detected on the NPC owner. Submit on the player's CIO
+     * owner; only the NPC owner consumes success and deletes this actor. */
+    private void requestHandoff(L1PcInstance pc, L1NpcInstance recipient, int itemId, int questId,
+            int requiredStep, int nextStep, boolean once) {
+        final long now = System.currentTimeMillis();
+        if (now < nextHandoffAt || questHandoff != HANDOFF_IDLE) {
+            setSleepTime(1000L);
+            return;
+        }
+        final var client = pc.getNetConnection();
+        if (client == null || !client.isConnected() || client.getActiveChar() != pc) {
+            setSleepTime(1000L);
+            return;
+        }
+        final long recipientId = CWorld.getInstance().smartIdOf(recipient);
+        if (recipientId == 0L) return;
+        nextHandoffAt = now + 1000L;
+        questHandoff = HANDOFF_PENDING;
+        setSleepTime(1000L);
+        CIOThreadCallback.getInstance().completeSession(client, () -> {
+            if (isDestroyed() || isDead() || getMaster() != pc || !ownerStillNear(pc)
+                    || CWorld.getInstance().findObjectBySmartId(recipientId) != recipient
+                    || !validRecipient(recipient) || !handoffPositionStillValid(pc, questId)) {
+                questHandoff = HANDOFF_IDLE;
+                return;
+            }
+            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, getNpcId())) {
+                final int followerId = getNpcId();
+                if ((followerId == 71093 && (!pc.isKnight()
+                        || pc.getQuest().get_step(CQuestSystem.QUEST_LEVEL45) != 4))
+                        || (followerId == 71094 && (!pc.isDarkelf()
+                        || pc.getQuest().get_step(CQuestSystem.QUEST_LEVEL50) != 1))) {
+                    questHandoff = HANDOFF_COMMITTED;
+                    return;
+                }
+                if (once && pc.getInventory().HaveItemByClassId(itemId)) {
+                    questHandoff = HANDOFF_COMMITTED;
+                    return;
+                }
+                final int expected = questId == 0 ? 0 : pc.getQuest().get_step(questId);
+                if (requiredStep >= 0 && questId != 0 && expected != requiredStep) {
+                    questHandoff = HANDOFF_COMMITTED;
+                    return;
+                }
+                final L1ItemInstance reward = tx.grant(itemId, 1);
+                if (reward == null) {
+                    questHandoff = HANDOFF_IDLE;
+                    return;
+                }
+                if (questId != 0)
+                    CQuestSystem.StageQuestStep(tx, pc.getId(), questId, expected, nextStep, 0);
+                // Unknown or committed-but-not-replayed outcomes must not retry.
+                // A confirmed rollback invokes onFailure and may retry next tick.
+                tx.onDurableCommit(() -> questHandoff = HANDOFF_DURABLE);
+                tx.onTerminalFailure(() -> {
+                    if (questHandoff == HANDOFF_PENDING)
+                        questHandoff = HANDOFF_UNCERTAIN;
+                });
+                tx.onFailure(() -> questHandoff = HANDOFF_IDLE);
+                tx.commitAfterInventoryRelease(() -> {
+                    if (questId != 0) pc.getQuest().applyCommittedStepIfLoaded(questId, nextStep);
+                }, () -> {
+                    questHandoff = HANDOFF_COMMITTED;
+                    SC_ServerMessage.send(pc, 403, reward.getLogName());
+                });
+            } catch (RuntimeException rejected) {
+                questHandoff = HANDOFF_IDLE;
+            }
+        }, failure -> {
+            if (failure != null && questHandoff == HANDOFF_PENDING)
+                questHandoff = HANDOFF_IDLE;
+        });
+    }
+
+    private boolean ownerStillNear(L1PcInstance pc) {
+        return !pc.isDead() && getMapId() == pc.getMapId() && getMap() == pc.getMap()
+                && getTileLineDistance(pc) <= 10;
+    }
+
+    /** Keep the original recipient IDs, but bind them to the correct escort.
+     * A different player's follower is never a valid delivery NPC. */
+    private static boolean matchesHandoffNpc(int followerId, int recipientId) {
+        return switch (followerId) {
+            case 71093 -> recipientId == 70740 || recipientId == 71093;
+            case 71094 -> recipientId == 71094;
+            case 71062 -> recipientId == 71061 || recipientId == 71062;
+            case 71075 -> recipientId == 71074 || recipientId == 71075;
+            case 70957 -> recipientId == 70964 || recipientId == 70957;
+            default -> false;
+        };
+    }
+
+    private boolean validRecipient(L1NpcInstance recipient) {
+        return recipient != this && !(recipient instanceof L1FollowerInstance)
+                && !recipient.isDestroyed() && !recipient.isDead()
+                && recipient.getMapId() == getMapId() && recipient.getMap() == getMap()
+                && matchesHandoffNpc(getNpcId(), recipient.getNpcId())
+                && isInScreen(recipient);
+    }
+
+    /** Recheck the existing arrival coordinates on the receiving PC owner. */
+    private boolean handoffPositionStillValid(L1PcInstance pc, int questId) {
+        if (questId == 0) return true;
+        if (getMapId() != pc.getMapId()
+                || getTileLineDistance(pc) >= 3) return false;
+        final int x = pc.getX(), y = pc.getY(), map = pc.getMapId();
+        return switch (questId) {
+            case CQuestSystem.QUEST_CADMUS -> map == 440 && x >= 32448 && x <= 32452 && y >= 33048 && y <= 33052;
+            case CQuestSystem.QUEST_LIZARD -> map == 480 && x >= 32731 && x <= 32735 && y >= 32854 && y <= 32858;
+            case CQuestSystem.QUEST_ROI -> map == 410 && x >= 32917 && x <= 32921 && y >= 32974 && y <= 32978;
+            default -> false;
+        };
+    }
+
+    /** Preserve logout respawn except for a confirmed handoff. */
+    public synchronized void onOwnerLogout() {
+        if (isDestroyed()) return;
+        setParalyzed(true);
+        if (questHandoff != HANDOFF_COMMITTED && questHandoff != HANDOFF_DURABLE)
+            spawn(getNpcTemplate().get_npcId(), getX(), getY(), getHeading(), getMapId());
+        deleteMe();
+    }
+
 	public void spawn(int npcId, int X, int Y, int H, short Map) {
-		L1Npc l1npc = NpcTable.getInstance().getTemplate(npcId);
+		L1Npc l1npc = CObjectDB.GetNPC(npcId);
 		if (l1npc != null) {
 			try {
-				L1NpcInstance mob = NpcTable.getInstance().newNpcInstance(l1npc);
+				L1NpcInstance mob = CObjectDB.CreateNPC(l1npc);
 				if (mob == null) return;
 
 				mob.setId(IdFactory.getInstance().nextId());
@@ -230,11 +315,11 @@ public class L1FollowerInstance extends L1NpcInstance {
 				mob.setMap(Map);
 				mob.setHeading(H);
 				
-				L1World.getInstance().storeAndEnterWorld(mob);
+				CWorld.getInstance().storeAndEnterWorld(mob);
 				
 				if (mob instanceof L1QuestInstance newnpc) {
 					newnpc.onNpcAI();
-					newnpc.getLight().turnOnOffLight();
+					newnpc.refreshLight();
 					newnpc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 				}
 			} catch (Exception e) {

@@ -1,22 +1,22 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
-import l1j.server.MJCompanion.Instance.MJCompanionInstanceCache;
-import l1j.server.server.datatables.ItemTable;
 import l1j.server.server.datatables.NoDropItem;
-import l1j.server.server.model.L1GroundInventory;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
+import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.monitor.Logger.ItemActionType;
-import l1j.server.server.monitor.LoggerInstance;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.shop.CEquipmentExchange;
+import l1j.server.server.logd.CLogD.ItemActionType;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.templates.L1Item;
 
 public final class CS_DropItem {
@@ -35,7 +35,7 @@ public final class CS_DropItem {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int length,
             int x,
             int y,
@@ -118,7 +118,7 @@ public final class CS_DropItem {
             return false;
         }
 
-        if (objectId <= 0 || count <= 0 || count > L1Inventory.MAX_AMOUNT) {
+        if (objectId <= 0 || count <= 0 || count > CInventory.MAX_AMOUNT) {
             return false;
         }
 
@@ -144,8 +144,8 @@ public final class CS_DropItem {
             return false;
         }
 
-        final L1Inventory inventory = pc.getInventory();
-        final L1ItemInstance item = inventory.getItem(objectId);
+        final CInventory inventory = pc.getInventory();
+        final L1ItemInstance item = inventory.GetByServerID(objectId);
 
         /*
          * objectId는 반드시 현재 PC inventory가 실제로 소유하고 있어야 한다.
@@ -197,7 +197,7 @@ public final class CS_DropItem {
 
         if (!pc.isGm() && NoDropItem.getInstance().isNoDropItem(itemId)) {
             final String itemName =
-                    ItemTable.getInstance().findItemIdByName(itemId);
+                    CObjectDB.LoadItem().findItemIdByName(itemId);
 
             SC_SystemMessage.send(pc, "서버 특성상 ["
                             + (itemName != null ? itemName : "아이템")
@@ -219,7 +219,7 @@ public final class CS_DropItem {
             return false;
         }
 
-        if (hasActiveChangeItem(pc)) {
+        if (CEquipmentExchange.isOpen(pc)) {
             pc.sendPackets(
                     "변경권을 사용중이거나, 취소하셨으므로 리스후에 해당 행동이 가능합니다.");
             return false;
@@ -235,7 +235,7 @@ public final class CS_DropItem {
             return false;
         }
 
-        if (!MJCompanionInstanceCache.is_companion_oblivion(item.getId())) {
+        if (!CompanionInstanceCache.is_companion_oblivion(item.getId())) {
             SC_ServerMessage.send(pc, 210, template.getName());
             return false;
         }
@@ -260,7 +260,7 @@ public final class CS_DropItem {
          * 수량을 다시 확인한다. 앞의 검증 도중 다른 경로에서 아이템 상태가
          * 바뀌었더라도 stale L1ItemInstance로 드랍하지 못한다.
          */
-        final L1ItemInstance current = inventory.getItem(objectId);
+        final L1ItemInstance current = inventory.GetByServerID(objectId);
 
         if (current != item
                 || current.getCount() <= 0
@@ -270,7 +270,7 @@ public final class CS_DropItem {
         }
 
         final L1GroundInventory ground =
-                L1World.getInstance().getInventory(
+                CWorld.getInstance().getInventory(
                         x,
                         y,
                         (short) mapId);
@@ -282,7 +282,7 @@ public final class CS_DropItem {
         /*
          * 실제 소유권 이전.
          *
-         * 강화된 L1Inventory.tradeItem()이 내부에서 exact object ownership을
+         * 강화된 CInventory.tradeItem()이 내부에서 exact object ownership을
          * 다시 검증하고, 실패하면 null을 반환한다.
          */
         final L1ItemInstance moved =
@@ -315,16 +315,16 @@ public final class CS_DropItem {
              * 부분 드랍이면 source stack이 inventory에 그대로 남아 있으므로
              * 남은 stack에도 기존 의미의 재드랍 delay를 적용한다.
              */
-            final L1ItemInstance remain = inventory.getItem(objectId);
+            final L1ItemInstance remain = inventory.GetByServerID(objectId);
 
             if (remain == current) {
                 remain.setItemdelay3(nextDropTime);
             }
         }
 
-        pc.getLight().turnOnOffLight();
+        pc.refreshLight();
 
-        LoggerInstance.getInstance().addItemAction(
+        CLogD.getInstance().addItemAction(
                 ItemActionType.Drop,
                 pc,
                 moved,
@@ -333,23 +333,9 @@ public final class CS_DropItem {
         return true;
     }
 
-    private static boolean isPetItem(
-            L1PcInstance pc,
-            int objectId) {
-
-        for (Object value : pc.getPetList().values()) {
-            if (!(value instanceof L1PetInstance)) {
-                continue;
-            }
-
-            final L1PetInstance pet = (L1PetInstance) value;
-
-            if (pet.getItemObjId() == objectId) {
-                return true;
-            }
-        }
-
-        return false;
+    private static boolean isPetItem(L1PcInstance pc, int objectId) {
+        final var companion = pc.get_companion();
+        return companion != null && companion.get_control_object_id() == objectId;
     }
 
     private static boolean isDollItem(
@@ -369,30 +355,6 @@ public final class CS_DropItem {
         }
 
         return false;
-    }
-
-    private static boolean hasActiveChangeItem(L1PcInstance pc) {
-        return pc.getIsChangeItem()
-                || pc.getIsChangeItem1()
-                || pc.getIsChangeItem2()
-                || pc.getIsChangeItem3()
-                || pc.getIsChangeItem4()
-                || pc.getIsChangeItem5()
-                || pc.getIsChangeItem6()
-                || pc.getIsChangeItem7()
-                || pc.getIsChangeItem8()
-                || pc.getIsChangeItem9()
-                || pc.getIsChangeItem10()
-                || pc.getIsChangeItem11()
-                || pc.getIsChangeItem12()
-                || pc.getIsChangeItem13()
-                || pc.getIsChangeItem14()
-                || pc.getIsChangeItem15()
-                || pc.getIsChangeItem16()
-                || pc.getIsChangeItem17()
-                || pc.getIsChangeItem18()
-                || pc.getIsChangeItem19()
-                || pc.getIsChangeItem20();
     }
 
     // =========================================================

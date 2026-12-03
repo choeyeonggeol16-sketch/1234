@@ -10,16 +10,13 @@ import java.util.Collection;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.datatables.PetTable;
-import l1j.server.server.model.L1HouseLocation;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
 import l1j.server.server.model.Instance.L1SupportInstance;
 
 
@@ -29,7 +26,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1Pet;
 import l1j.server.server.types.Point;
 
 
@@ -61,7 +57,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -80,7 +75,7 @@ public final class TowerTeleportAmulets {
 		}
 
 		if (isTeleport) {
-			pc.start_teleport(item.getItem().get_locx(), item.getItem().get_locy(), item.getItem().get_mapid(), 5, 169,
+			pc.TeleportToLocation(item.getItem().get_locx(), item.getItem().get_locy(), item.getItem().get_mapid(), 5, 169,
 					true, pc.getAutoHunt());
 		} else {
 			SC_ServerMessage.send(pc, 79);

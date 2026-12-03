@@ -1,11 +1,10 @@
 package l1j.server.server.model.character.skill;
 
 import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
 
-import l1j.server.server.datatables.SkillsTable;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.core.MagicEffectApplier;
@@ -21,6 +20,7 @@ import l1j.server.server.model.character.skill.helper.SkillTargetingHelper;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.helper.SummonHelper;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 
 public class L1SkillUse {
@@ -233,7 +233,7 @@ public class L1SkillUse {
 	}
 
 	public boolean initSkill(int skillid, int x, int y, int time, int type) {
-		_skill = SkillsTable.getInstance().getTemplate(skillid);
+		_skill = CSkillDB.getInstance().getTemplate(skillid);
 		_skillId = skillid;
 		_targetX = x;
 		_targetY = y;
@@ -414,18 +414,28 @@ public class L1SkillUse {
 				return false;
 			}
 
-			su.handleCommands(
-					null,
-					skillId,
-					targetId,
-					x,
-					y,
-					message,
-					timeSecs,
-					type,
-					attacker);
-
-			return true;
+			// NPC-specific synchronous path: handleCommands() swallows
+			// Throwable and returns void, so reporting true after calling it
+			// incorrectly marks a failed cast as UseSkillFinished(well=true).
+			// Execute the same checked path, but preserve the actual outcome.
+			try {
+				if (!su.ensureChecked(null, skillId, targetId, x, y,
+						message, timeSecs, type, attacker)) {
+					return false;
+				}
+				// executeNormal() silently returns when LOS/target rules
+				// disallow the cast. That is not a successful NPC action.
+				if (type == TYPE_NORMAL && !su.canRunNormal()) {
+					return false;
+				}
+				su.executeByType(type, skillId);
+				return true;
+			} catch (Throwable t) {
+				t.printStackTrace();
+				return false;
+			} finally {
+				su.resetChecked();
+			}
 
 		} finally {
 			pool.release(su);
@@ -625,7 +635,7 @@ public class L1SkillUse {
 		case L1SkillId.TELEPORT:
 		case L1SkillId.MASS_TELEPORT:
 		case L1SkillId.TELEPORT_TO_MATHER:
-			_player.tpEndFinish();
+			_player.RejectTeleportRequest();
 			break;
 		default:
 			break;
@@ -839,7 +849,7 @@ public class L1SkillUse {
 	public int hdCalcTypePcPc() { return PC_PC; }
 	public int hdCalcTypeNpcPc() { return NPC_PC; }
 	public int hdSkillCastGfx() { return _skill != null ? _skill.getCastGfx() : 0; }
-	public Random hdRandom() { return ThreadLocalRandom.current(); }
+	public Random hdRandom() { return GameRandom.current(); }
 	public void hdSetShockStunDuration(int ms) { _shockStunDuration = ms; }
 	public void hdSetEarthBindDuration(int ms) { _earthBindDuration = ms; }
 	public int hdSkillsBegin() { return L1SkillId.SKILLS_BEGIN; }
@@ -960,9 +970,9 @@ public class L1SkillUse {
 	public boolean tfBaseTargetByTargetTo(L1Character cha) {
 	    return SkillTargetingHelper.baseTargetByTargetTo(this, cha);
 	}
-	public boolean tfIsControllable(L1Object obj) { return SkillTargetingHelper.isControllable(obj); }
-	public boolean tfIsPcOrControllable(L1Object obj) { return SkillTargetingHelper.isPcOrControllable(obj); }
-	public int tfGetMasterIdOrZero(L1Object obj) { return SkillTargetingHelper.getMasterIdOrZero(obj); }
+	public boolean tfIsControllable(CWorldObject obj) { return SkillTargetingHelper.isControllable(obj); }
+	public boolean tfIsPcOrControllable(CWorldObject obj) { return SkillTargetingHelper.isPcOrControllable(obj); }
+	public int tfGetMasterIdOrZero(CWorldObject obj) { return SkillTargetingHelper.getMasterIdOrZero(obj); }
 
 	// =====================================================
 	// Skill execution

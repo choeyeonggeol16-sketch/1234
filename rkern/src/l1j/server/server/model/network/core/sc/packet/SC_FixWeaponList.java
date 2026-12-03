@@ -1,12 +1,11 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_FixWeaponList {
 
@@ -14,22 +13,17 @@ public final class SC_FixWeaponList {
 
     public static boolean send(L1PcInstance pc) {
         if (pc == null || pc.getInventory() == null) return false;
-        final CIOClient client = pc.getNetConnection();
+        final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final java.util.List<L1ItemInstance> items = pc.getInventory().getItems();
-        int[] entries = new int[Math.max(4, items.size() << 1)];
+        final L1ItemInstance[] items = pc.getInventory().GetItemsByKinds(1);
+        final int[] entries = new int[items.length << 1];
         int size = 0;
         for (L1ItemInstance item : items) {
             if (item == null || item.getItem() == null || item.getItem().getType2() != 1) continue;
             final int durability = item.get_durability();
             if (durability <= 0) continue;
-            if ((size << 1) == entries.length) {
-                int[] grown = new int[entries.length << 1];
-                System.arraycopy(entries, 0, grown, 0, entries.length);
-                entries = grown;
-            }
             entries[size << 1] = item.getId();
             entries[(size << 1) + 1] = durability;
             size++;
@@ -38,7 +32,7 @@ public final class SC_FixWeaponList {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_FIXABLE_ITEM_LIST);
             buffer.writeD(0x000000c8);
             buffer.writeH(size);

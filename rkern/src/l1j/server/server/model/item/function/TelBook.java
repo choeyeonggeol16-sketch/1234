@@ -1,14 +1,9 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.BONE_BREAK;
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
-import static l1j.server.server.model.character.skill.L1SkillId.THUNDER_GRAB;
-
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public final class TelBook {
@@ -135,15 +130,12 @@ public final class TelBook {
 
     public static void clickItem(L1PcInstance pc, int itemId, int bookTel, L1ItemInstance item) {
         if (pc == null || item == null || item.getItemId() != itemId
-                || pc.isParalyzed() || pc.isSleeped() || pc.isDead()) return;
+                || CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead()) return;
         if (!pc.getMap().isEscapable()) {
             SC_SystemMessage.send(pc, "주위의 알수없는 마력에의해 텔레포트를 할 수 없습니다.");
             return;
         }
-        if (pc.hasSkillEffect(SHOCK_STUN) || pc.hasSkillEffect(L1SkillId.EMPIRE)
-                || pc.hasSkillEffect(ICE_LANCE) || pc.hasSkillEffect(BONE_BREAK)
-                || pc.hasSkillEffect(THUNDER_GRAB) || pc.hasSkillEffect(EARTH_BIND)
-                || pc.hasSkillEffect(L1SkillId.이터디스) || pc.hasSkillEffect(L1SkillId.쉐도우제약)) return;
+        if (CCreatureSkillMod.HasSpellbookTeleportRestriction(pc)) return;
         if (pc.hasSkillEffect(L1SkillId.버닝샷)) {
             SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
             return;
@@ -165,16 +157,9 @@ public final class TelBook {
         final int[] dest = destinations[bookTel];
         if (dest[0] == 0 && dest[1] == 0) return;
         if (consumable) {
-            ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
-                try {
-                    pc.start_teleport(dest[0], dest[1], dest[2],
-                            pc.getHeading(), 169, true, true);
-                } finally {
-                    ItemActionCompletion.finishCommittedConsumable(pc, item);
-                }
-            });
-        } else if (pc.getInventory().getItem(item.getId()) == item) {
-            pc.start_teleport(dest[0], dest[1], dest[2],
+            TeleportItemPayment.use(pc, item, dest[0], dest[1], dest[2], true, null, true);
+        } else if (pc.getInventory().GetByServerID(item.getId()) == item) {
+            pc.TeleportToLocation(dest[0], dest[1], dest[2],
                     pc.getHeading(), 169, true, true);
         }
     }

@@ -1,13 +1,25 @@
 package l1j.server.server.model;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.concurrent.locks.StampedLock;
 
+import gnu.trove.list.array.TLongArrayList;
+import gnu.trove.map.hash.TIntIntHashMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
+import gnu.trove.procedure.TLongProcedure;
 
 import l1j.server.Config;
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.action.CCreatureController;
+import l1j.server.server.model.world.trap.CWorldTrap;
+import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.network.core.broadcast.CTLMFilter;
 
 /**
  * Concurrent canonical 8x8 world map. No CIO shard replica, spatial delta pipe,
@@ -22,16 +34,26 @@ public final class LocalWorldMap {
 
     private static final int CELL_SHIFT = 3;
     private static final int CELL_SIZE = 1 << CELL_SHIFT;
+    private static final int CELL_MASK = 0xffff;
+    static final int MAP_MASK = 0xffff;
+    private static final int COORDINATE_MASK = 0xffffff;
+    private static final int MAX_TILE = ((CELL_MASK + 1) << CELL_SHIFT) - 1;
+    private static final int SMALL_QUERY_CELLS = 256;
     private static final int SCREEN_RADIUS = 22;
-    private static final int DELTA_ENTER = 1;
-    private static final int DELTA_LEAVE = 2;
-    private static final int DELTA_MOVE = 3;
     private static final int DELTA_VIEW_ENTER = 4;
     private static final int DELTA_VIEW_LEAVE = 5;
     private static final int DELTA_VIEW_MOVE = 6;
-    private static final long NO_POSITION = -1L;
+    private static final int DELTA_VIEW_WALK = 7;
+    static final long NO_POSITION = -1L;
     private static final int CANONICAL_STRIPE_COUNT = 32;
     private static final int CANONICAL_STRIPE_MASK = CANONICAL_STRIPE_COUNT - 1;
+    private static final int UNLIMITED = Integer.MAX_VALUE;
+    private static final int RETAINED_SCAN_SIZE = 512;
+    private static final ThreadLocal<IdentityHashMap<CWorldObject, Boolean>> SCAN_SEEN =
+            ThreadLocal.withInitial(IdentityHashMap::new);
+    private static final ThreadLocal<TIntIntHashMap> SCAN_IDS =
+            ThreadLocal.withInitial(() -> new TIntIntHashMap(16, 0.5f, 0, -1));
+    private static final ThreadLocal<CellQuery> CELL_QUERY = ThreadLocal.withInitial(CellQuery::new);
 
     private static final class CanonicalStripe {
         final StampedLock lock = new StampedLock();
@@ -41,17 +63,67 @@ public final class LocalWorldMap {
     private final CanonicalStripe[] _canonical =
             new CanonicalStripe[CANONICAL_STRIPE_COUNT];
 
-    // Lazy one-list-per-completion-thread storage; no owner worker or new queue.
-    private final ThreadLocal<ArrayList<L1Object>> _nearbyScratch =
-            ThreadLocal.withInitial(() -> new ArrayList<>(64));
-
     private static final class SightScratch {
-        final ArrayList<L1Object> viewers = new ArrayList<>(32);
-        final ArrayList<L1Object> objects = new ArrayList<>(64);
+        final ArrayList<CWorldObject> viewers = new ArrayList<>(32);
+        final ArrayList<CWorldObject> objects = new ArrayList<>(64);
         boolean inUse;
     }
     private final ThreadLocal<SightScratch> _sightScratch =
             ThreadLocal.withInitial(SightScratch::new);
+
+    // Unlike the legacy single queryNearbyReusable buffer, this scoped
+    // snapshot survives callbacks that recursively query nearby objects.
+    private static final class NearbyFrame {
+        @SuppressWarnings("unchecked")
+        ArrayList<CWorldObject>[] slots =
+                (ArrayList<CWorldObject>[]) new ArrayList<?>[4];
+        int depth;
+    }
+    private final ThreadLocal<NearbyFrame> _nearbyFrames =
+            ThreadLocal.withInitial(NearbyFrame::new);
+
+    /** Borrow a reentrant thread-local snapshot; release in finally. */
+    public List<CWorldObject> borrowNearby(CWorldObject origin, int radius) {
+        return borrowNearby(origin, radius, UNLIMITED);
+    }
+
+    /** Borrow at most the first limit distinct nearby objects in cell order. */
+    public List<CWorldObject> borrowNearby(CWorldObject origin, int radius, int limit) {
+        final NearbyFrame frame = _nearbyFrames.get();
+        final int depth = frame.depth;
+        final ArrayList<CWorldObject> result = borrowObjects(frame);
+        try {
+            queryNearby(origin, radius, limit, result);
+            return result;
+        } catch (RuntimeException | Error failure) {
+            result.clear();
+            frame.depth = depth;
+            throw failure;
+        }
+    }
+
+    private static ArrayList<CWorldObject> borrowObjects(NearbyFrame frame) {
+        final int depth = frame.depth;
+        if (depth == frame.slots.length)
+            frame.slots = Arrays.copyOf(frame.slots, depth << 1);
+        ArrayList<CWorldObject> result = frame.slots[depth];
+        if (result == null) {
+            result = new ArrayList<>(64);
+            frame.slots[depth] = result;
+        }
+        frame.depth = depth + 1;
+        return result;
+    }
+
+    public void releaseNearby(List<CWorldObject> result) {
+        final NearbyFrame frame = _nearbyFrames.get();
+        final int depth = frame.depth - 1;
+        if (depth < 0 || frame.slots[depth] != result)
+            throw new IllegalStateException("AOI nearby release out of order");
+        frame.depth = depth;
+        if (result.size() > RETAINED_SCAN_SIZE) frame.slots[depth] = null;
+        result.clear();
+    }
 
     private static volatile long _lastPosWarn;
 
@@ -74,10 +146,10 @@ public final class LocalWorldMap {
         return total;
     }
 
-    private static boolean isSanePosition(int mapId, int x, int y) {
-        return mapId >= 0 && x >= 0 && y >= 0;
+    static boolean isSanePosition(int mapId, int x, int y) {
+        return mapId >= 0 && mapId < MAP_MASK && x >= 0 && x <= MAX_TILE && y >= 0 && y <= MAX_TILE;
     }
-    private static void warnBadPosition(L1Object obj) {
+    private static void warnBadPosition(CWorldObject obj) {
         final long now = System.currentTimeMillis();
         if (now - _lastPosWarn > 10_000L) {
             _lastPosWarn = now;
@@ -88,8 +160,8 @@ public final class LocalWorldMap {
     }
     private static long packedKey(int mapId, int cellX, int cellY) {
         return (((long) mapId & 0xffffffffL) << 32)
-                | (((long) cellX & 0xffffL) << 16)
-                | ((long) cellY & 0xffffL);
+                | (((long) cellX & CELL_MASK) << 16)
+                | ((long) cellY & CELL_MASK);
     }
     private static int canonicalStripeIndex(long key) {
         long z = key;
@@ -107,30 +179,43 @@ public final class LocalWorldMap {
         return coordinate >> CELL_SHIFT;
     }
     private static int getCellRange(int radius) {
-        return radius <= 0 ? 0 : (radius + CELL_SIZE - 1) >> CELL_SHIFT;
+        return radius <= 0 ? 0 : (Math.min(radius, MAX_TILE) + CELL_SIZE - 1) >> CELL_SHIFT;
     }
-    private static long packPosition(int mapId, int x, int y) {
-        return (((long) mapId & 0xffffL) << 48)
-                | (((long) x & 0xffffffL) << 24)
-                | ((long) y & 0xffffffL);
+    static long packPosition(int mapId, int x, int y) {
+        return (((long) mapId & MAP_MASK) << 48)
+                | (((long) x & COORDINATE_MASK) << 24)
+                | ((long) y & COORDINATE_MASK);
     }
-    private static int positionMap(long packed) { return (int) (packed >>> 48) & 0xffff; }
-    private static int positionX(long packed) { return (int) (packed >>> 24) & 0xffffff; }
-    private static int positionY(long packed) { return (int) packed & 0xffffff; }
+    static int positionMap(long packed) { return (int) (packed >>> 48) & MAP_MASK; }
+    static int positionX(long packed) { return (int) (packed >>> 24) & COORDINATE_MASK; }
+    static int positionY(long packed) { return (int) packed & COORDINATE_MASK; }
+    static int clusterCell(int tile) { return tile == COORDINATE_MASK ? -1 : toCell(tile); }
+    static int clusterTile(int cell) { return cell < 0 || cell > CELL_MASK ? COORDINATE_MASK : cell << CELL_SHIFT; }
+
+    static long publishedPosition(CWorldObject object) {
+        final long position = object.clusterPosition();
+        return positionMap(position) == MAP_MASK || positionX(position) > MAX_TILE
+                || positionY(position) > MAX_TILE ? NO_POSITION : position;
+    }
+
+    /** Call under the object monitor when pairing this generation with its published tile. */
+    static L1Map publishedTerrain(CWorldObject object) {
+        return object.clusterTerrain();
+    }
 
     private static final class CellBucket {
 
         private static final int OBJECT_INIT_CAPACITY = 8;
         private static final int PLAYER_INIT_CAPACITY = 4;
 
-        private L1Object[] _objects = new L1Object[OBJECT_INIT_CAPACITY];
+        private CWorldObject[] _objects = new CWorldObject[OBJECT_INIT_CAPACITY];
         private int _objectCount;
+        private int _groundCount; // item objects + NPC lookup tiles
 
         private L1PcInstance[] _players;
         private int _playerCount;
 
 
-        // NC CTL_Map2 uses an object-indexed linkage instead of scanning a cell.
         // On L1 maps the usual 8x8 cell is sparse: keep its compact linear array.
         // Only dense cells build an allocation-free int -> array-slot index.
         private static final int DENSE_THRESHOLD = 128;
@@ -227,7 +312,7 @@ public final class LocalWorldMap {
             throw new IllegalStateException("missing spatial index object: " + id);
         }
 
-        private void addUnsafe(L1Object obj) {
+        private void addUnsafe(CWorldObject obj) {
             if (_denseSlots != null) {
                 addDenseUnsafe(obj);
                 return;
@@ -237,11 +322,12 @@ public final class LocalWorldMap {
             final int id = obj.getId();
             for (int i = 0; i < _objectCount; i++) {
                 if (_objects[i].getId() == id) {
-                    final L1Object existing = _objects[i];
+                    final CWorldObject existing = _objects[i];
                     if (existing != obj
-                            && L1World.getInstance().findObject(id) != obj) {
+                            && CWorld.getInstance().findObject(id) != obj) {
                         return;
                     }
+                    replaceGroundCount(existing, obj);
                     _objects[i] = obj;
                     removePlayerByIdUnsafe(id);
                     if (obj instanceof L1PcInstance) {
@@ -252,11 +338,12 @@ public final class LocalWorldMap {
             }
 
             if (_objectCount == _objects.length) {
-                final L1Object[] grown = new L1Object[_objects.length << 1];
+                final CWorldObject[] grown = new CWorldObject[_objects.length << 1];
                 System.arraycopy(_objects, 0, grown, 0, _objectCount);
                 _objects = grown;
             }
             _objects[_objectCount++] = obj;
+            if (isGroundEntry(obj)) _groundCount++;
             if (_objectCount == DENSE_THRESHOLD) {
                 buildDenseIndex(_objectCount * 2);
             }
@@ -265,14 +352,15 @@ public final class LocalWorldMap {
             }
         }
 
-        private void addDenseUnsafe(L1Object obj) {
+        private void addDenseUnsafe(CWorldObject obj) {
             final int id = obj.getId();
             final int index = findObjectSlot(id);
             if (index >= 0) {
-                final L1Object existing = _objects[index];
-                if (existing != obj && L1World.getInstance().findObject(id) != obj) {
+                final CWorldObject existing = _objects[index];
+                if (existing != obj && CWorld.getInstance().findObject(id) != obj) {
                     return;
                 }
+                replaceGroundCount(existing, obj);
                 _objects[index] = obj;
                 removePlayerByIdUnsafe(id);
                 if (obj instanceof L1PcInstance) {
@@ -282,12 +370,13 @@ public final class LocalWorldMap {
             }
 
             if (_objectCount == _objects.length) {
-                final L1Object[] grown = new L1Object[_objects.length << 1];
+                final CWorldObject[] grown = new CWorldObject[_objects.length << 1];
                 System.arraycopy(_objects, 0, grown, 0, _objectCount);
                 _objects = grown;
             }
             final int newSlot = _objectCount++;
             _objects[newSlot] = obj;
+            if (isGroundEntry(obj)) _groundCount++;
             final int[] dense = _denseSlots;
             if (_objectCount * 2 > dense.length) {
                 buildDenseIndex(_objectCount * 2);
@@ -297,6 +386,19 @@ public final class LocalWorldMap {
             if (obj instanceof L1PcInstance) {
                 addPlayerUnsafe((L1PcInstance) obj);
             }
+        }
+
+        // Player AOI ignores ground tile buckets, but NPCs still need them.
+        // Count both tile buckets and items as ground-only cell entries so
+        // a stationary viewport can skip an entire crowded 8x8 tile cell.
+        private static boolean isGroundEntry(CWorldObject object) {
+            return object instanceof L1ItemInstance
+                    || object instanceof L1GroundInventory;
+        }
+
+        private void replaceGroundCount(CWorldObject previous, CWorldObject current) {
+            if (isGroundEntry(previous)) _groundCount--;
+            if (isGroundEntry(current)) _groundCount++;
         }
 
         private void addPlayerUnsafe(L1PcInstance pc) {
@@ -315,7 +417,7 @@ public final class LocalWorldMap {
             players[_playerCount++] = pc;
         }
 
-        private void removeUnsafe(L1Object obj) {
+        private void removeUnsafe(CWorldObject obj) {
             if (obj == null) {
                 return;
             }
@@ -327,6 +429,7 @@ public final class LocalWorldMap {
             // The short scan beats a hash lookup for ordinary sparse cells.
             for (int i = 0; i < _objectCount; i++) {
                 if (_objects[i] == obj) {
+                    if (isGroundEntry(obj)) _groundCount--;
                     final int last = --_objectCount;
                     _objects[i] = _objects[last];
                     _objects[last] = null;
@@ -336,11 +439,13 @@ public final class LocalWorldMap {
             if (obj instanceof L1PcInstance) {
                 removePlayerUnsafe((L1PcInstance) obj);
             }
+            trimObjectCapacity();
         }
 
-        private void removeDenseUnsafe(L1Object obj) {
+        private void removeDenseUnsafe(CWorldObject obj) {
             final int index = findObjectSlot(obj.getId());
             if (index >= 0 && _objects[index] == obj) {
+                if (isGroundEntry(obj)) _groundCount--;
                 final int last = _objectCount - 1;
                 removeDenseEntry(obj.getId());
                 if (index != last) {
@@ -351,10 +456,37 @@ public final class LocalWorldMap {
                 _objects[last] = null;
                 if (_objectCount < DENSE_RELEASE) {
                     _denseSlots = null;
+                } else if (_denseSlots.length >= (long) _objectCount * 8L) {
+                    // Dense item piles can shrink to a handful of objects:
+                    // release the oversized id-index before the cell retires.
+                    buildDenseIndex(_objectCount << 1);
                 }
+                trimObjectCapacity();
             }
             if (obj instanceof L1PcInstance) {
                 removePlayerUnsafe((L1PcInstance) obj);
+            }
+        }
+
+        /** Shrink only after a 4x occupancy drop; never allocate on reads/moves. */
+        private void trimObjectCapacity() {
+            final int capacity = _objects.length;
+            if (capacity <= 32 || _objectCount > (capacity >>> 2)) return;
+            final int reduced = Math.max(32, capacity >>> 1);
+            final CWorldObject[] compact = new CWorldObject[reduced];
+            System.arraycopy(_objects, 0, compact, 0, _objectCount);
+            _objects = compact;
+        }
+
+        private void trimPlayerCapacity() {
+            final L1PcInstance[] players = _players;
+            if (players == null) return;
+            if (_playerCount == 0) {
+                _players = null;
+            } else if (players.length > 16 && _playerCount <= (players.length >>> 2)) {
+                final L1PcInstance[] compact = new L1PcInstance[Math.max(16, players.length >>> 1)];
+                System.arraycopy(players, 0, compact, 0, _playerCount);
+                _players = compact;
             }
         }
 
@@ -373,9 +505,7 @@ public final class LocalWorldMap {
                 }
             }
 
-            if (_playerCount == 0) {
-                _players = null;
-            }
+            trimPlayerCapacity();
         }
 
         private void removePlayerByIdUnsafe(int id) {
@@ -393,79 +523,19 @@ public final class LocalWorldMap {
                 }
             }
 
-            if (_playerCount == 0) {
-                _players = null;
-            }
+            trimPlayerCapacity();
         }
 
         private boolean isEmptyUnsafe() {
             return _objectCount == 0;
         }
 
-        private void collectNearby(
-                L1Object origin,
-                int radius,
-                boolean screenMode,
-                List<L1Object> result) {
-
-            final L1Object[] objects = _objects;
-
-            for (int i = 0, size = _objectCount; i < size; i++) {
-                final L1Object obj = objects[i];
-
-                if (l1j.server.server.model.network.core.broadcast.CTLMFilter.nearby(origin, obj, radius, screenMode))
-                    result.add(obj);
-            }
-        }
-
-        private void collectNearbyPlayers(
-                L1Object origin,
-                int radius,
-                boolean screenMode,
-                List<L1PcInstance> result) {
-
-            final L1PcInstance[] players = _players;
-            final int playerCount = _playerCount;
-            if (players == null || playerCount == 0) {
-                return;
-            }
-
-
-            for (int i = 0; i < playerCount; i++) {
-                final L1PcInstance pc = players[i];
-
-                if (l1j.server.server.model.network.core.broadcast.CTLMFilter.nearby(origin, pc, radius, screenMode))
-                    result.add(pc);
-            }
-        }
-
-        private boolean hasNearbyPlayer(
-                L1Object origin,
-                int radius,
-                boolean screenMode) {
-
-            final L1PcInstance[] players = _players;
-            final int playerCount = _playerCount;
-            if (players == null || playerCount == 0) {
-                return false;
-            }
-
-
-            for (int i = 0; i < playerCount; i++) {
-                final L1PcInstance pc = players[i];
-
-                if (l1j.server.server.model.network.core.broadcast.CTLMFilter.nearby(origin, pc, radius, screenMode))
-                    return true;
-            }
-
-            return false;
-        }
     }
 
     private static void addToStripeUnsafe(
             CanonicalStripe stripe,
             long key,
-            L1Object obj) {
+            CWorldObject obj) {
 
         CellBucket cell = stripe.cells.get(key);
         if (cell == null) {
@@ -478,7 +548,7 @@ public final class LocalWorldMap {
     private static void removeFromStripeUnsafe(
             CanonicalStripe stripe,
             long key,
-            L1Object obj) {
+            CWorldObject obj) {
 
         final CellBucket cell = stripe.cells.get(key);
         if (cell == null) {
@@ -491,7 +561,7 @@ public final class LocalWorldMap {
         }
     }
 
-    private void canonicalAdd(long key, L1Object obj) {
+    private void canonicalAdd(long key, CWorldObject obj) {
         final CanonicalStripe stripe = canonicalStripe(key);
         final long stamp = stripe.lock.writeLock();
         try {
@@ -501,7 +571,7 @@ public final class LocalWorldMap {
         }
     }
 
-    private void canonicalRemove(long key, L1Object obj) {
+    private void canonicalRemove(long key, CWorldObject obj) {
         final CanonicalStripe stripe = canonicalStripe(key);
         final long stamp = stripe.lock.writeLock();
         try {
@@ -511,143 +581,165 @@ public final class LocalWorldMap {
         }
     }
 
-    private void canonicalMove(long oldKey, long newKey, L1Object obj) {
-        final int oldIndex = canonicalStripeIndex(oldKey);
-        final int newIndex = canonicalStripeIndex(newKey);
-
-        if (oldIndex == newIndex) {
-            final CanonicalStripe stripe = _canonical[oldIndex];
-            final long stamp = stripe.lock.writeLock();
-            try {
-                removeFromStripeUnsafe(stripe, oldKey, obj);
-                addToStripeUnsafe(stripe, newKey, obj);
-            } finally {
-                stripe.lock.unlockWrite(stamp);
-            }
-            return;
-        }
-
-        final int firstIndex = Math.min(oldIndex, newIndex);
-        final int secondIndex = Math.max(oldIndex, newIndex);
-        final CanonicalStripe first = _canonical[firstIndex];
-        final CanonicalStripe second = _canonical[secondIndex];
-        final long firstStamp = first.lock.writeLock();
-        final long secondStamp = second.lock.writeLock();
-
-        try {
-            removeFromStripeUnsafe(_canonical[oldIndex], oldKey, obj);
-            addToStripeUnsafe(_canonical[newIndex], newKey, obj);
-        } finally {
-            second.lock.unlockWrite(secondStamp);
-            first.lock.unlockWrite(firstStamp);
-        }
+    private static long cellKey(long position) {
+        return packedKey(positionMap(position), toCell(positionX(position)), toCell(positionY(position)));
     }
 
-    private void applyCanonicalDelta(
-            int op,
-            long oldKey,
-            long newKey,
-            L1Object obj) {
+    private static long livePosition(CWorldObject object, L1Map terrain) {
+        final int map = terrain.getId(), x = object.getX(), y = object.getY();
+        if (isSanePosition(map, x, y)) return packPosition(map, x, y);
+        warnBadPosition(object);
+        return NO_POSITION;
+    }
 
-        if (obj == null) {
-            return;
+    /** Caller holds the object monitor, ahead of the stripe locks. */
+    private void commitPosition(CWorldObject object, long previous, long current, L1Map terrain) {
+        final long oldKey = previous == NO_POSITION ? NO_POSITION : cellKey(previous);
+        final long newKey = current == NO_POSITION ? NO_POSITION : cellKey(current);
+        object.publishClusterPosition(current, current == NO_POSITION ? null : terrain);
+        if (oldKey == newKey) return;
+        if (oldKey != NO_POSITION) canonicalRemove(oldKey, object);
+        if (newKey != NO_POSITION) canonicalAdd(newKey, object);
+    }
+
+    /** Exact viewer -> tile predicate, matching Point.isInScreen and canSeeObject. */
+    private static boolean groundVisibleAt(long position, CWorldObject tile, int radius) {
+        if (position == NO_POSITION || positionMap(position) != tile.getMapId()) return false;
+        return visibleAt(position, tile.getX(), tile.getY(), radius);
+    }
+
+    private static boolean visibleAt(long viewerPosition, int x, int y, int radius) {
+        final int dx = x - positionX(viewerPosition);
+        final int dy = y - positionY(viewerPosition);
+        if (radius != -1) return Math.max(Math.abs(dx), Math.abs(dy)) <= radius;
+        return insideScreen(dx, dy);
+    }
+
+    /** Point.isInScreen uses an asymmetric 20–22 tile border. */
+    private static boolean insideScreen(int dx, int dy) {
+        final int distance = Math.abs(dx) + Math.abs(dy);
+        if (distance <= 19) return true;
+        if (distance > SCREEN_RADIUS) return false;
+        final int shifted = Math.abs(dx + 20) + Math.abs(dy + 20);
+        return shifted >= 23 && shifted <= 56;
+    }
+
+    /** Same map/screen predicate as the unbounded radius=-1 object query. */
+    public boolean isPublishedScreenNeighbor(L1Map map, int x, int y, int originId, CWorldObject candidate) {
+        if (map == null || candidate == null || candidate.getId() == originId
+                || candidate.getMap() != map || publishedTerrain(candidate) != map
+                || publishedPosition(candidate) == NO_POSITION) return false;
+        return insideScreen(candidate.getX() - x, candidate.getY() - y);
+    }
+
+    private static int minAxisDistance(int value, int lo, int hi) {
+        return Math.max(0, Math.max(lo - value, value - hi));
+    }
+
+    private static int maxAxisDistance(int value, int lo, int hi) {
+        return Math.max(Math.abs(lo - value), Math.abs(hi - value));
+    }
+
+    /** 0: entirely outside, 1: entirely inside, -1: test boundary tiles. */
+    private static int groundCellSight(long position, int map, int cx, int cy, int radius) {
+        if (position == NO_POSITION || positionMap(position) != map) return 0;
+        final int x = positionX(position), y = positionY(position);
+        final int lx = cx << CELL_SHIFT, ly = cy << CELL_SHIFT;
+        final int hx = lx + CELL_SIZE - 1, hy = ly + CELL_SIZE - 1;
+        final int nearX = minAxisDistance(x, lx, hx), nearY = minAxisDistance(y, ly, hy);
+        final int farX = maxAxisDistance(x, lx, hx), farY = maxAxisDistance(y, ly, hy);
+        if (radius != -1) {
+            if (Math.max(nearX, nearY) > radius) return 0;
+            return Math.max(farX, farY) <= radius ? 1 : -1;
         }
-
-        /*
-         * Canonical is a deferred compatibility mirror for owner-thread writes.
-         * Therefore an older queued MOVE may be drained after the same object has
-         * already moved again or left the world. Never resurrect an old position:
-         * remove the stale source reference, but add only when the object's current
-         * cluster position still matches this delta's destination.
-         */
-        // Hold the same object monitor as the producer while checking its
-        // current cell and updating canonical stripes. Without this boundary,
-        // a position change between check and add could recreate a stale cell.
-        synchronized (obj) {
-            final boolean present = hasClusterPosition(obj);
-            final long currentKey = present ? currentCellKey(obj) : 0L;
-            switch (op) {
-            case DELTA_ENTER:
-                if (present && currentKey == newKey) {
-                    canonicalAdd(newKey, obj);
-                }
-                break;
-
-            case DELTA_LEAVE:
-                if (!present || currentKey != oldKey) {
-                    canonicalRemove(oldKey, obj);
-                }
-                break;
-
-            case DELTA_MOVE:
-                if (!present || currentKey != oldKey) {
-                    canonicalRemove(oldKey, obj);
-                }
-                if (present && currentKey == newKey) {
-                    canonicalAdd(newKey, obj);
-                }
-                break;
-
-            default:
-                break;
-            }
-        }
+        final int nearest = nearX + nearY, farthest = farX + farY;
+        if (nearest > SCREEN_RADIUS) return 0;
+        if (farthest <= 19) return 1;
+        final int nearShift = minAxisDistance(x - 20, lx, hx) + minAxisDistance(y - 20, ly, hy);
+        final int farShift = maxAxisDistance(x - 20, lx, hx) + maxAxisDistance(y - 20, ly, hy);
+        if (nearest > 19 && (farShift < 23 || nearShift > 56)) return 0;
+        if (farthest <= SCREEN_RADIUS && nearShift >= 23 && farShift <= 56) return 1;
+        return -1;
     }
 
-    private void commitSpatialDelta(int op, long oldKey, long newKey, L1Object obj) {
-        applyCanonicalDelta(op, oldKey, newKey, obj);
-    }
-
-    private static boolean hasClusterPosition(L1Object obj) {
-        return obj.getClusterMapId() >= 0
-                && obj.getClusterX() >= 0
-                && obj.getClusterY() >= 0;
-    }
-
-    private static long currentCellKey(L1Object obj) {
-        return packedKey(
-                obj.getClusterMapId(),
-                obj.getClusterX(),
-                obj.getClusterY());
+    private static boolean unchangedGroundCell(long oldPos, long newPos,
+            int map, int cx, int cy, int radius) {
+        if (oldPos == newPos) return true;
+        final int oldSight = groundCellSight(oldPos, map, cx, cy, radius);
+        return oldSight >= 0 && oldSight == groundCellSight(newPos, map, cx, cy, radius);
     }
 
     private void collectSightRect(int mapId, int minX, int maxX,
             int minY, int maxY, int skipMapId,
             int skipMinX, int skipMaxX, int skipMinY, int skipMaxY,
-            boolean playersOnly, ArrayList<L1Object> result) {
-        for (int cx = minX; cx <= maxX; cx++) {
-            for (int cy = minY; cy <= maxY; cy++) {
-                if (mapId == skipMapId
-                        && l1j.server.server.model.network.core.broadcast.CTLMFilter.insideRectangle(
-                                cx, cy, skipMinX, skipMaxX, skipMinY, skipMaxY)) continue;
-                final long key = packedKey(mapId, cx, cy);
-                final CanonicalStripe stripe = canonicalStripe(key);
-                final long stamp = stripe.lock.readLock();
-                try {
-                    final CellBucket cell = stripe.cells.get(key);
-                    if (cell == null) continue;
-                    if (playersOnly) {
-                        final L1PcInstance[] players = cell._players;
-                        if (players != null) {
-                            for (int i = 0; i < cell._playerCount; i++) {
-                                if (players[i] != null) result.add(players[i]);
-                            }
-                        }
-                    } else {
-                        final L1Object[] objects = cell._objects;
-                        for (int i = 0; i < cell._objectCount; i++) {
-                            if (objects[i] != null) result.add(objects[i]);
-                        }
-                    }
-                } finally {
-                    stripe.lock.unlockRead(stamp);
+            boolean playersOnly, boolean groundDelta, long oldPos, long newPos,
+            int radius, ArrayList<CWorldObject> result) {
+        if (mapId == skipMapId && minX >= skipMinX && maxX <= skipMaxX
+                && minY >= skipMinY && maxY <= skipMaxY) return;
+        if (scanGridCells(minX, minY, maxX, maxY)) {
+            for (int cx = minX; cx <= maxX; cx++) {
+                for (int cy = minY; cy <= maxY; cy++) {
+                    collectSightCell(packedKey(mapId, cx, cy), mapId, cx, cy, skipMapId,
+                            skipMinX, skipMaxX, skipMinY, skipMaxY,
+                            playersOnly, groundDelta, oldPos, newPos, radius, result);
                 }
+            }
+        } else {
+            final TLongArrayList keys = occupiedCellKeys(mapId, minX, minY, maxX, maxY);
+            for (int i = 0; i < keys.size(); i++) {
+                final long key = keys.getQuick(i);
+                collectSightCell(key, mapId, (int) (key >>> 16) & CELL_MASK, (int) key & CELL_MASK,
+                        skipMapId, skipMinX, skipMaxX, skipMinY, skipMaxY,
+                        playersOnly, groundDelta, oldPos, newPos, radius, result);
             }
         }
     }
 
+    private void collectSightCell(long key, int mapId, int cx, int cy,
+            int skipMapId, int skipMinX, int skipMaxX, int skipMinY, int skipMaxY,
+            boolean playersOnly, boolean groundDelta, long oldPos, long newPos,
+            int radius, ArrayList<CWorldObject> result) {
+        if (mapId == skipMapId
+                && CTLMFilter.insideRectangle(
+                        cx, cy, skipMinX, skipMaxX, skipMinY, skipMaxY)) return;
+        final CanonicalStripe stripe = canonicalStripe(key);
+        final long stamp = stripe.lock.readLock();
+        try {
+            final CellBucket cell = stripe.cells.get(key);
+            if (cell == null) return;
+            if (playersOnly) {
+                final L1PcInstance[] players = cell._players;
+                if (players != null) {
+                    for (int i = 0; i < cell._playerCount; i++) {
+                        final L1PcInstance player = players[i];
+                        if (player != null && cellKey(publishedPosition(player)) == key) result.add(player);
+                    }
+                }
+            } else {
+                // Interior ground-only cells have no sight work. In mixed
+                // cells preserve creature reconciliation, but visit ground
+                // item objects only on the exact old/new tile difference.
+                final boolean sameGroundSight = groundDelta && cell._groundCount != 0
+                        && unchangedGroundCell(oldPos, newPos, mapId, cx, cy, radius);
+                if (sameGroundSight && cell._groundCount == cell._objectCount) return;
+                final CWorldObject[] objects = cell._objects;
+                for (int i = 0; i < cell._objectCount; i++) {
+                    final CWorldObject candidate = objects[i];
+                    if (candidate == null || candidate instanceof L1GroundInventory) continue;
+                    if (candidate instanceof L1PcInstance && cellKey(publishedPosition(candidate)) != key) continue;
+                    if (groundDelta && candidate instanceof L1ItemInstance
+                            && (sameGroundSight || groundVisibleAt(oldPos, candidate, radius)
+                                    == groundVisibleAt(newPos, candidate, radius))) continue;
+                    result.add(candidate);
+                }
+            }
+        } finally {
+            stripe.lock.unlockRead(stamp);
+        }
+    }
+
     private void collectSightCandidates(long oldPos, long newPos,
-            int radius, boolean playersOnly, ArrayList<L1Object> result) {
+            int radius, boolean playersOnly, boolean groundDelta, ArrayList<CWorldObject> result) {
         result.clear();
         final int range = getCellRange(radius < 0 ? SCREEN_RADIUS : radius);
         int oldMap = -1;
@@ -656,27 +748,54 @@ public final class LocalWorldMap {
             oldMap = positionMap(oldPos);
             final int cx = toCell(positionX(oldPos));
             final int cy = toCell(positionY(oldPos));
-            oldMinX = cx - range;
-            oldMaxX = cx + range;
-            oldMinY = cy - range;
-            oldMaxY = cy + range;
+            oldMinX = Math.max(0, cx - range);
+            oldMaxX = Math.min(CELL_MASK, cx + range);
+            oldMinY = Math.max(0, cy - range);
+            oldMaxY = Math.min(CELL_MASK, cy + range);
             collectSightRect(oldMap, oldMinX, oldMaxX, oldMinY, oldMaxY,
-                    Integer.MIN_VALUE, 1, 0, 1, 0, playersOnly, result);
+                    Integer.MIN_VALUE, 1, 0, 1, 0, playersOnly, groundDelta, oldPos, newPos, radius, result);
         }
         if (newPos != NO_POSITION) {
             final int map = positionMap(newPos);
             final int cx = toCell(positionX(newPos));
             final int cy = toCell(positionY(newPos));
-            collectSightRect(map, cx - range, cx + range,
-                    cy - range, cy + range,
+            collectSightRect(map, Math.max(0, cx - range), Math.min(CELL_MASK, cx + range),
+                    Math.max(0, cy - range), Math.min(CELL_MASK, cy + range),
                     oldMap, oldMinX, oldMaxX, oldMinY, oldMaxY,
-                    playersOnly, result);
+                    playersOnly, groundDelta, oldPos, newPos, radius, result);
         }
     }
 
-    private void publishViewDelta(int op, long oldPosition,
-            long newPosition, L1Object object) {
-        if (object == null) return;
+    /** Same synchronous read that the mover's inline sight action would make. */
+    private static boolean unchangedOwnedSight(L1PcInstance viewer, CWorldObject observed,
+            CCreatureController controller, long before, long after, L1Map terrain, int radius,
+            int sightEpoch, int sessionStamp) {
+        if (!(observed instanceof L1PcInstance || observed instanceof L1NpcInstance)) return false;
+        final long position = publishedPosition(observed);
+        if (position == NO_POSITION || publishedTerrain(observed) != terrain || observed.getMap() != terrain) return false;
+        final int x = positionX(position), y = positionY(position);
+        if (observed.getX() != x || observed.getY() != y
+                || !visibleAt(after, x, y, radius) || !visibleAt(before, x, y, radius)) return false;
+
+        // Unknown or unadmitted objects, and ordinary objects becoming hidden,
+        // must reach reconciliation at their original point in the loop.
+        return viewer.knownsObject(observed) && publishedPosition(observed) == position
+                && publishedTerrain(observed) == terrain
+                && controller.IsExecutingActor(viewer)
+                && viewer.getMap() == terrain && publishedPosition(viewer) == after
+                && viewer.getX() == positionX(after) && viewer.getY() == positionY(after)
+                && viewer.groundSightEpoch() == sightEpoch && viewer.getSessionStamp() == sessionStamp
+                && !viewer.isLogoutStarted() && Config.PC_RECOGNIZE_RANGE == radius
+                && (observed instanceof L1NpcInstance npc
+                        ? npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE && !npc.isDestroyed()
+                        : !((L1PcInstance) observed).isLogoutStarted());
+    }
+
+    private void LookNeighbor(int op, long oldPosition,
+            long newPosition, CWorldObject object, L1Map unchangedTerrain) {
+        // Tile inventories remain spatial for NPC/pet looting, but they are
+        // never sent as player AOI objects. Only their CItem entries are.
+        if (object == null || object instanceof L1GroundInventory) return;
         final SightScratch local = _sightScratch.get();
         // Nested notifications cannot overwrite the outer candidate list.
         final SightScratch scratch = local.inUse ? new SightScratch() : local;
@@ -685,9 +804,9 @@ public final class LocalWorldMap {
             final int radius = Config.PC_RECOGNIZE_RANGE;
             final boolean leaving = op == DELTA_VIEW_LEAVE;
             collectSightCandidates(oldPosition, newPosition, radius,
-                    true, scratch.viewers);
+                    true, false, scratch.viewers);
             for (int i = 0, n = scratch.viewers.size(); i < n; i++) {
-                final L1Object viewer = scratch.viewers.get(i);
+                final CWorldObject viewer = scratch.viewers.get(i);
                 if (viewer != null && viewer != object) {
                     final L1PcInstance pc = (L1PcInstance) viewer;
                     pc.getCreatureController().ReconcileSight(object, leaving);
@@ -695,18 +814,37 @@ public final class LocalWorldMap {
             }
             // When the moved object is itself a player, also reconcile that
             // player's known objects. Never involve CIO shard affinity.
-            if (object instanceof L1PcInstance) {
-                final L1PcInstance pc = (L1PcInstance) object;
+            if (object instanceof L1PcInstance pc && publishedPosition(pc) != NO_POSITION) {
+                // Movement between two established positions changes only the
+                // ground sight boundary. Login, leave and map resets retain full
+                // reconciliation; rejected SENDs retain the existing repair path.
+                final int sightEpoch = pc.groundSightEpoch();
+                final boolean groundDelta = (op == DELTA_VIEW_MOVE || op == DELTA_VIEW_WALK)
+                        && unchangedTerrain != null && pc.getMap() == unchangedTerrain
+                        && publishedPosition(pc) == newPosition
+                        && (sightEpoch & 1) != 0;
+                final CCreatureController controller = pc.getCreatureController();
+                final boolean ownedWalk = op == DELTA_VIEW_WALK && groundDelta
+                        && !pc.needsGroundSightRepair() && controller.IsExecutingActor(pc);
+                final int sessionStamp = ownedWalk ? pc.getSessionStamp() : 0;
                 collectSightCandidates(oldPosition, newPosition, radius,
-                        false, scratch.objects);
+                        false, groundDelta, scratch.objects);
                 for (int i = 0, n = scratch.objects.size(); i < n; i++) {
-                    final L1Object candidate = scratch.objects.get(i);
-                    if (candidate != null && candidate != pc) {
-                        pc.getCreatureController().ReconcileSight(candidate, leaving);
+                    final CWorldObject candidate = scratch.objects.get(i);
+                    if (candidate != null && candidate != pc
+                            && !(ownedWalk && unchangedOwnedSight(pc, candidate, controller,
+                                    oldPosition, newPosition, unchangedTerrain, radius, sightEpoch, sessionStamp))) {
+                        controller.ReconcileSight(candidate, leaving);
                     }
                 }
+                // A failed ground SEND is repaired on the next real movement,
+                // not by a recursive refresh that could spin on a full socket.
+                if (pc.needsGroundSightRepair())
+                    controller.RefreshSight();
             }
         } finally {
+            if (scratch == local && (scratch.viewers.size() > RETAINED_SCAN_SIZE
+                    || scratch.objects.size() > RETAINED_SCAN_SIZE)) _sightScratch.remove();
             scratch.viewers.clear();
             scratch.objects.clear();
             scratch.inUse = false;
@@ -714,289 +852,584 @@ public final class LocalWorldMap {
     }
 
     /** Canonical registration while caller may hold world/identity locks. */
-    long enterSilently(L1Object obj) {
-        if (obj == null) return NO_POSITION;
-        synchronized (obj) {
-            if (!isSanePosition(obj.getMapId(), obj.getX(), obj.getY())) {
-                warnBadPosition(obj);
-                if (hasClusterPosition(obj)) {
-                    final long oldKey = currentCellKey(obj);
-                    obj.setClusterPos(-1, -1);
-                    obj.setClusterMapId(-1);
-                    commitSpatialDelta(DELTA_LEAVE, oldKey, 0L, obj);
-                } else {
-                    obj.setClusterPos(-1, -1);
-                    obj.setClusterMapId(-1);
+    long enterSilently(CWorldObject object) {
+        if (object == null) return NO_POSITION;
+        synchronized (object) {
+            final long previous = publishedPosition(object);
+            final L1Map previousTerrain = publishedTerrain(object);
+            final L1Map terrain = object.getMap();
+            final long current = livePosition(object, terrain);
+            commitPosition(object, previous, current, terrain);
+            return previousTerrain == terrain && previous != NO_POSITION && current != NO_POSITION
+                    && cellKey(previous) == cellKey(current)
+                    ? NO_POSITION : current;
+        }
+    }
+
+    public void enter(CWorldObject object) {
+        reconcileEnter(object, enterSilently(object));
+    }
+
+    void reconcileEnter(CWorldObject object, long position) {
+        if (position != NO_POSITION) LookNeighbor(DELTA_VIEW_ENTER, NO_POSITION, position, object, null);
+    }
+
+    /** Return the last published tile so the caller can notify after its outer locks. */
+    long leaveSilently(CWorldObject object) {
+        if (object == null) return NO_POSITION;
+        synchronized (object) {
+            final long previous = publishedPosition(object);
+            commitPosition(object, previous, NO_POSITION, null);
+            return previous;
+        }
+    }
+
+    public void leave(CWorldObject object) {
+        reconcileLeave(object, leaveSilently(object));
+    }
+
+    void reconcileLeave(CWorldObject object, long position) {
+        if (position != NO_POSITION) LookNeighbor(DELTA_VIEW_LEAVE, position, NO_POSITION, object, null);
+    }
+
+    public void relocate(CWorldObject object) {
+        relocateSilently(object);
+    }
+
+    long relocateSilently(CWorldObject object) {
+        if (object == null) return NO_POSITION;
+        synchronized (object) {
+            final L1Map terrain = object.getMap();
+            final long current = livePosition(object, terrain);
+            commitPosition(object, publishedPosition(object), current, terrain);
+            return current;
+        }
+    }
+
+    /** Caller holds the PC monitor and has admitted the destination in the world map. */
+    long movePcSilently(L1PcInstance pc, int x, int y, L1Map terrain) {
+        final long current = packPosition(terrain.getId(), x, y);
+        final long from = cellKey(publishedPosition(pc));
+        final long to = cellKey(current);
+        if (from == to) {
+            publishPcMove(pc, x, y, terrain, current);
+            return current;
+        }
+
+        final CanonicalStripe source = canonicalStripe(from);
+        final CanonicalStripe destination = canonicalStripe(to);
+        final long stamp = destination.lock.writeLock();
+        try {
+            addToStripeUnsafe(destination, to, pc);
+            publishPcMove(pc, x, y, terrain, current);
+            if (source == destination) removeFromStripeUnsafe(source, from, pc);
+        } finally {
+            destination.lock.unlockWrite(stamp);
+        }
+        // A source reader filters against the new live position until this
+        // removal finishes. Never acquire a second stripe while holding one.
+        if (source != destination) canonicalRemove(from, pc);
+        return current;
+    }
+
+    private static void publishPcMove(CWorldObject object, int x, int y, L1Map terrain, long position) {
+        if (object.getMap() == terrain) object.SetPos(x, y);
+        else object.SetPos(x, y, terrain);
+        object.publishClusterPosition(position, terrain);
+    }
+
+    public void relocate(CWorldObject object, int oldMap, int oldX, int oldY) {
+        if (object == null) return;
+        final long previous, current;
+        final L1Map unchangedTerrain;
+        synchronized (object) {
+            previous = publishedPosition(object);
+            final L1Map before = publishedTerrain(object);
+            current = relocateSilently(object);
+            unchangedTerrain = before == publishedTerrain(object) ? before : null;
+        }
+        reconcileMove(object, previous, current, unchangedTerrain);
+    }
+
+    void reconcileMove(CWorldObject object, long previous, long current, L1Map unchangedTerrain) {
+        if (previous == NO_POSITION) reconcileEnter(object, current);
+        else if (current == NO_POSITION) reconcileLeave(object, previous);
+        else LookNeighbor(DELTA_VIEW_MOVE, previous, current, object, unchangedTerrain);
+    }
+
+    /** Ordinary PC walk after CWorld committed occupancy and the two published tiles. */
+    void reconcileWalk(L1PcInstance pc, long previous, long current, L1Map terrain) {
+        if (previous == NO_POSITION || current == NO_POSITION) reconcileMove(pc, previous, current, terrain);
+        else LookNeighbor(DELTA_VIEW_WALK, previous, current, pc, terrain);
+    }
+
+    /** Trap movement needs one tile and one stable priority, without an AOI result allocation. */
+    public CWorldTrap findArmedTrapAt(L1Map map, int x, int y) {
+        if (map == null || !isSanePosition(map.getId(), x, y)) return null;
+        final long key = packedKey(map.getId(), toCell(x), toCell(y));
+        final long position = packPosition(map.getId(), x, y);
+        final CanonicalStripe stripe = canonicalStripe(key);
+        final long stamp = stripe.lock.readLock();
+        try {
+            final CellBucket cell = stripe.cells.get(key);
+            if (cell == null) return null;
+            CWorldTrap first = null;
+            for (int i = 0; i < cell._objectCount; i++) {
+                if (cell._objects[i] instanceof CWorldTrap trap && trap.isTriggerable()
+                        && trap.isEnable() && publishedTerrain(trap) == map && publishedPosition(trap) == position
+                        && (first == null || Integer.compareUnsigned(trap.getId(), first.getId()) < 0)) {
+                    first = trap;
                 }
-                return NO_POSITION;
             }
-            final int map = obj.getMapId();
-            final int cx = toCell(obj.getX());
-            final int cy = toCell(obj.getY());
-            if (hasClusterPosition(obj)
-                    && obj.getClusterMapId() == map
-                    && obj.getClusterX() == cx
-                    && obj.getClusterY() == cy) return NO_POSITION;
-            final boolean hadOld = hasClusterPosition(obj);
-            final long oldKey = hadOld ? currentCellKey(obj) : 0L;
-            final long newKey = packedKey(map, cx, cy);
-            obj.setClusterPos(cx, cy);
-            obj.setClusterMapId(map);
-            commitSpatialDelta(hadOld ? DELTA_MOVE : DELTA_ENTER,
-                    oldKey, newKey, obj);
-            return packPosition(map, obj.getX(), obj.getY());
+            return first;
+        } finally {
+            stripe.lock.unlockRead(stamp);
         }
     }
 
-    public void enter(L1Object obj) {
-        final long position = enterSilently(obj);
-        if (position != NO_POSITION) reconcileEnter(obj, position);
-    }
-
-    void reconcileEnter(L1Object obj, long position) {
-        if (position != NO_POSITION) {
-            publishViewDelta(DELTA_VIEW_ENTER, NO_POSITION, position, obj);
-        }
-    }
-
-    /** Return old packed position so caller can notify *after* its outer locks. */
-    long leaveSilently(L1Object obj) {
-        if (obj == null) return NO_POSITION;
-        synchronized (obj) {
-            if (!hasClusterPosition(obj)) return NO_POSITION;
-            final long oldKey = currentCellKey(obj);
-            final long oldPos = packPosition(obj.getMapId(), obj.getX(), obj.getY());
-            obj.setClusterPos(-1, -1);
-            obj.setClusterMapId(-1);
-            commitSpatialDelta(DELTA_LEAVE, oldKey, 0L, obj);
-            return oldPos;
-        }
-    }
-
-    public void leave(L1Object obj) {
-        final long oldPosition = leaveSilently(obj);
-        if (oldPosition != NO_POSITION) reconcileLeave(obj, oldPosition);
-    }
-
-    void reconcileLeave(L1Object obj, long oldPosition) {
-        if (oldPosition != NO_POSITION) {
-            publishViewDelta(DELTA_VIEW_LEAVE, oldPosition, NO_POSITION, obj);
-        }
-    }
-
-    public void relocate(L1Object obj) {
-        relocate0(obj, false, 0, 0, 0);
-    }
-
-    public void relocate(L1Object obj, int oldMap, int oldX, int oldY) {
-        relocate0(obj, true, oldMap, oldX, oldY);
-    }
-
-    void reconcileMove(L1Object obj, int oldMap, int oldX, int oldY,
-            int newMap, int newX, int newY) {
-        final long oldPos = packPosition(oldMap, oldX, oldY);
-        if (isSanePosition(newMap, newX, newY)) {
-            publishViewDelta(DELTA_VIEW_MOVE, oldPos,
-                    packPosition(newMap, newX, newY), obj);
-        } else {
-            publishViewDelta(DELTA_VIEW_LEAVE, oldPos, NO_POSITION, obj);
-        }
-    }
-
-    private void relocate0(L1Object obj, boolean publishView,
-            int oldMap, int oldX, int oldY) {
-        if (obj == null) return;
-        int resultOp = 0;
-        long oldPos = NO_POSITION;
-        long newPos = NO_POSITION;
-        synchronized (obj) {
-            if (publishView) oldPos = packPosition(oldMap, oldX, oldY);
-            if (!isSanePosition(obj.getMapId(), obj.getX(), obj.getY())) {
-                warnBadPosition(obj);
-                if (hasClusterPosition(obj)) {
-                    final long oldKey = currentCellKey(obj);
-                    obj.setClusterPos(-1, -1);
-                    obj.setClusterMapId(-1);
-                    commitSpatialDelta(DELTA_LEAVE, oldKey, 0L, obj);
-                    if (publishView) resultOp = DELTA_VIEW_LEAVE;
-                } else {
-                    obj.setClusterPos(-1, -1);
-                    obj.setClusterMapId(-1);
-                }
-            } else {
-                final int map = obj.getMapId();
-                final int x = obj.getX(), y = obj.getY();
-                final int cx = toCell(x), cy = toCell(y);
-                newPos = publishView ? packPosition(map, x, y) : NO_POSITION;
-                if (!hasClusterPosition(obj)) {
-                    obj.setClusterPos(cx, cy);
-                    obj.setClusterMapId(map);
-                    commitSpatialDelta(DELTA_ENTER, 0L, packedKey(map, cx, cy), obj);
-                } else if (obj.getClusterMapId() != map
-                        || obj.getClusterX() != cx
-                        || obj.getClusterY() != cy) {
-                    final long oldKey = currentCellKey(obj);
-                    obj.setClusterPos(cx, cy);
-                    obj.setClusterMapId(map);
-                    commitSpatialDelta(DELTA_MOVE, oldKey, packedKey(map, cx, cy), obj);
-                }
-                if (publishView) resultOp = DELTA_VIEW_MOVE;
-            }
-        }
-        if (resultOp != 0) publishViewDelta(resultOp, oldPos, newPos, obj);
-    }
-
-    /*
-     * 일반 호출부는 그대로 사용 가능.
-     */
-    public List<L1Object> queryNearby(L1Object origin, int radius) {
-        final ArrayList<L1Object> result =
-                new ArrayList<>(radius <= 0 ? 8 : 32);
-
+    public List<CWorldObject> queryNearby(CWorldObject origin, int radius) {
+        final ArrayList<CWorldObject> result = new ArrayList<>(radius <= 0 ? 8 : 32);
         queryNearby(origin, radius, result);
-
         return result;
     }
 
-    /*
-     * 호출할 때 기존 result 내용은 자동 clear.
-     */
-    public void queryNearby(
-            L1Object origin,
-            int radius,
-            List<L1Object> result) {
+    public void queryNearby(CWorldObject origin, int radius, List<CWorldObject> result) {
+        queryNearby(origin, radius, UNLIMITED, result);
+    }
 
+    public void queryNearby(CWorldObject origin, int radius, int limit, List<CWorldObject> result) {
+        collectObjectsAround(origin, radius < 0 ? -1 : radius, limit, result);
+    }
+
+    /** Legacy visible-object semantics use only -1 for screen distance. */
+    public void collectVisibleObjects(CWorldObject origin, int radius, List<CWorldObject> result) {
+        collectObjectsAround(origin, radius, UNLIMITED, result);
+    }
+
+    private void collectObjectsAround(CWorldObject origin, int radius, int limit, List<CWorldObject> result) {
         result.clear();
+        if (origin == null || radius < -1 || limit <= 0) return;
+        final List<CWorldObject> target = lockedDestination(result);
+        queryRadius(origin.getMap(), origin.getX(), origin.getY(), origin, radius, false, target, null, limit);
+        if (limit == UNLIMITED) finishQuery(result, target);
+        else copyQueryResult(result, target);
+    }
 
-        final int mapId = origin.getMapId();
-        final int cellX = toCell(origin.getX());
-        final int cellY = toCell(origin.getY());
+    public void queryPoint(L1Location center, int radius, List<CWorldObject> result) {
+        if (center == null || radius < 0) {
+            result.clear();
+            return;
+        }
+        queryPoint(center.getMap(), center.getX(), center.getY(), radius, result);
+    }
 
-        final boolean screenMode = radius < 0;
-        final int effectiveRadius = screenMode ? SCREEN_RADIUS : radius;
-        final int cellRange = getCellRange(effectiveRadius);
+    void queryPoint(L1Map map, int x, int y, int radius, List<CWorldObject> result) {
+        result.clear();
+        if (radius < 0) return;
+        final List<CWorldObject> target = lockedDestination(result);
+        queryRadius(map, x, y, null, radius, false, target, null, UNLIMITED);
+        finishQuery(result, target);
+    }
 
-        for (int dx = -cellRange; dx <= cellRange; dx++) {
-            for (int dy = -cellRange; dy <= cellRange; dy++) {
-                final long key = packedKey(mapId, cellX + dx, cellY + dy);
-                final CanonicalStripe stripe = canonicalStripe(key);
-                final long stamp = stripe.lock.readLock();
-                try {
-                    final CellBucket cell = stripe.cells.get(key);
-                    if (cell != null) {
-                        cell.collectNearby(origin, radius, screenMode, result);
-                    }
-                } finally {
-                    stripe.lock.unlockRead(stamp);
-                }
-            }
+    /** Inclusive tile bounds on the exact map generation. */
+    public void queryRectangle(L1Map map, int minX, int minY, int maxX, int maxY, List<CWorldObject> result) {
+        result.clear();
+        final List<CWorldObject> target = lockedDestination(result);
+        scanRectangle(map, minX, minY, maxX, maxY, null, 0, 0, false, false, target, null, UNLIMITED);
+        finishQuery(result, target);
+    }
+
+    ArrayList<CWorldObject> queryLine(L1Map map, CWorldObject source, CWorldObject target) {
+        final ArrayList<CWorldObject> result = new ArrayList<>();
+        collectLine(map, source, target, result, false);
+        return result;
+    }
+
+    ArrayList<CWorldObject> borrowLine(L1Map map, CWorldObject source, CWorldObject target) {
+        final ArrayList<CWorldObject> result = borrowObjects(_nearbyFrames.get());
+        try {
+            collectLine(map, source, target, result, true);
+            return result;
+        } catch (RuntimeException | Error failure) {
+            releaseNearby(result);
+            throw failure;
         }
     }
 
-    public List<L1PcInstance> queryNearbyPlayers(
-            L1Object origin,
-            int radius) {
+    private void collectLine(L1Map map, CWorldObject source, CWorldObject target,
+            ArrayList<CWorldObject> result, boolean borrowed) {
+        if (source.getMap() != map) return;
+        final int x0 = source.getX(), y0 = source.getY(), x1 = target.getX(), y1 = target.getY();
+        if (source.getMap() != map || target.getMap() != map) return;
+        scanRectangle(map, Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1),
+                null, 0, 0, false, false, result, null, UNLIMITED);
+        final int rectangleSize = result.size();
+        finishQuery(result, result);
 
-        final ArrayList<L1PcInstance> result =
-                new ArrayList<>(radius <= 0 ? 8 : 16);
+        final long dx = Math.abs((long) x1 - x0), dy = Math.abs((long) y1 - y0);
+        final int sx = x1 >= x0 ? 1 : -1, sy = y1 >= y0 ? 1 : -1;
+        final boolean xMajor = dx >= dy;
+        final long major = xMajor ? dx : dy, minor = xMajor ? dy : dx;
+        int kept = 0;
+        for (int i = 0; i < result.size(); i++) {
+            final CWorldObject object = result.get(i);
+            if (object.getMap() != map || object.equals(source)) continue;
+            final long stepX = ((long) object.getX() - x0) * sx;
+            final long stepY = ((long) object.getY() - y0) * sy;
+            final long along = xMajor ? stepX : stepY;
+            if (along < 0L || along > major) continue;
+            // Match the direction-dependent Bresenham half-step over the full int span.
+            final long across = major == 0L ? 0L
+                    : Long.divideUnsigned(along * minor + major / 2L, major);
+            if ((xMajor ? stepY : stepX) == across) result.set(kept++, object);
+        }
+        for (int i = result.size() - 1; i >= kept; i--) result.remove(i);
+        // A narrow line can leave a large rectangle's backing array behind.
+        if (borrowed && rectangleSize > RETAINED_SCAN_SIZE && kept <= RETAINED_SCAN_SIZE)
+            result.trimToSize();
+    }
 
+    ArrayList<CWorldObject> queryBox(L1Map map, CWorldObject origin, int heading, int width, int height) {
+        if (width < 0 || height < 0) throw new IllegalArgumentException("Negative visibility box size");
+        if (heading < 0 || heading >= 8) throw new ArrayIndexOutOfBoundsException(heading);
+
+        final int x = origin.getX(), y = origin.getY();
+        final ArrayList<CWorldObject> result = new ArrayList<>();
+        if (origin.getMap() != map) return result;
+        // The rotated box is additionally bounded by Chebyshev distance.
+        queryRectangle(map, Math.clamp((long) x - height, Integer.MIN_VALUE, Integer.MAX_VALUE),
+                Math.clamp((long) y - height, Integer.MIN_VALUE, Integer.MAX_VALUE),
+                Math.clamp((long) x + height, Integer.MIN_VALUE, Integer.MAX_VALUE),
+                Math.clamp((long) y + height, Integer.MIN_VALUE, Integer.MAX_VALUE), result);
+
+        final double angle = ((heading + 6) & 7) * Math.PI / 4;
+        final double cos = Math.cos(angle), sin = Math.sin(angle);
+        int kept = 0;
+        for (int i = 0; i < result.size(); i++) {
+            final CWorldObject object = result.get(i);
+            if (object.getMap() != map || object.equals(origin)) continue;
+            final long dx = (long) object.getX() - x;
+            final long dy = (long) object.getY() - y;
+            if (dx == 0L && dy == 0L) {
+                result.set(kept++, object);
+                continue;
+            }
+            if (Math.max(Math.abs(dx), Math.abs(dy)) > height) continue;
+            final long forward = Math.round(dx * cos + dy * sin);
+            final long lateral = Math.round(-dx * sin + dy * cos);
+            if (forward > 0L && lateral >= -width && lateral <= width)
+                result.set(kept++, object);
+        }
+        for (int i = result.size() - 1; i >= kept; i--) result.remove(i);
+        return result;
+    }
+
+    public List<L1PcInstance> queryNearbyPlayers(CWorldObject origin, int radius) {
+        final ArrayList<L1PcInstance> result = new ArrayList<>(radius <= 0 ? 8 : 16);
         queryNearbyPlayers(origin, radius, result);
-
         return result;
     }
 
-    /*
-     * 재사용 버퍼 API.
-     */
-    public void queryNearbyPlayers(
-            L1Object origin,
-            int radius,
-            List<L1PcInstance> result) {
-
-        result.clear();
-
-        final int mapId = origin.getMapId();
-        final int cellX = toCell(origin.getX());
-        final int cellY = toCell(origin.getY());
-
-        final boolean screenMode = radius < 0;
-        final int effectiveRadius = screenMode ? SCREEN_RADIUS : radius;
-        final int cellRange = getCellRange(effectiveRadius);
-
-        for (int dx = -cellRange; dx <= cellRange; dx++) {
-            for (int dy = -cellRange; dy <= cellRange; dy++) {
-                final long key = packedKey(mapId, cellX + dx, cellY + dy);
-                final CanonicalStripe stripe = canonicalStripe(key);
-                final long stamp = stripe.lock.readLock();
-                try {
-                    final CellBucket cell = stripe.cells.get(key);
-                    if (cell != null) {
-                        cell.collectNearbyPlayers(origin, radius, screenMode, result);
-                    }
-                } finally {
-                    stripe.lock.unlockRead(stamp);
-                }
-            }
-        }
+    public void queryNearbyPlayers(CWorldObject origin, int radius, List<L1PcInstance> result) {
+        collectVisiblePlayers(origin, radius < 0 ? -1 : radius, result);
     }
 
-    public List<L1PcInstance> queryScreenPlayers(L1Object origin) {
+    public void collectVisiblePlayers(CWorldObject origin, int radius, List<L1PcInstance> result) {
+        result.clear();
+        if (origin == null || radius < -1) return;
+        final List<L1PcInstance> target = lockedDestination(result);
+        queryRadius(origin.getMap(), origin.getX(), origin.getY(), origin, radius, true, null, target, UNLIMITED);
+        finishQuery(result, target);
+    }
+
+    public List<L1PcInstance> queryScreenPlayers(CWorldObject origin) {
         return queryNearbyPlayers(origin, -1);
     }
 
-    public void queryScreenPlayers(
-            L1Object origin,
-            List<L1PcInstance> result) {
-
+    public void queryScreenPlayers(CWorldObject origin, List<L1PcInstance> result) {
         queryNearbyPlayers(origin, -1, result);
     }
 
-    public boolean hasNearbyPlayer(L1Object origin, int radius) {
-        final int mapId = origin.getMapId();
-        final int cellX = toCell(origin.getX());
-        final int cellY = toCell(origin.getY());
+    public boolean hasNearbyPlayer(CWorldObject origin, int radius) {
+        return origin != null && queryRadius(origin.getMap(), origin.getX(), origin.getY(), origin,
+                radius < 0 ? -1 : radius, true, null, null, UNLIMITED);
+    }
 
-        if (radius == 0) {
-            final long key = packedKey(mapId, cellX, cellY);
-            final CanonicalStripe stripe = canonicalStripe(key);
+    /** Resurrection uses numeric map IDs and all live PCs, including non-occupying ones. */
+    boolean hasOtherLivingPlayerAt(CWorld world, int mapId, int x, int y, int excludedId) {
+        if (!isSanePosition(mapId, x, y)) return false;
+        final long key = packedKey(mapId, toCell(x), toCell(y));
+        final CanonicalStripe stripe = canonicalStripe(key);
+        final long stamp = stripe.lock.readLock();
+        try {
+            final CellBucket cell = stripe.cells.get(key);
+            if (cell == null) return false;
+            for (int i = 0; i < cell._playerCount; i++) {
+                final L1PcInstance pc = cell._players[i];
+                if (pc.getId() != excludedId && !pc.isDead() && pc.getMapId() == mapId
+                        && pc.isSamePoint(x, y) && world.isOnlinePlayer(pc)) return true;
+            }
+            return false;
+        } finally {
+            stripe.lock.unlockRead(stamp);
+        }
+    }
+
+    private boolean queryRadius(L1Map map, int x, int y, CWorldObject origin, int radius, boolean playersOnly,
+            List<CWorldObject> objects, List<L1PcInstance> players, int limit) {
+        final boolean screen = radius == -1;
+        final long range = screen ? SCREEN_RADIUS : radius;
+        return scanRectangle(map, x - range, y - range, x + range, y + range,
+                origin, x, y, screen, playersOnly, objects, players, limit);
+    }
+
+    private boolean scanRectangle(L1Map map, long minX, long minY, long maxX, long maxY,
+            CWorldObject origin, int originX, int originY, boolean screen, boolean playersOnly,
+            List<CWorldObject> objects, List<L1PcInstance> players, int limit) {
+        if (map == null) return false;
+        final int mapId = map.getId();
+        if (mapId < 0) return false;
+        minX = Math.max(0L, minX);
+        minY = Math.max(0L, minY);
+        maxX = Math.min(MAX_TILE, maxX);
+        maxY = Math.min(MAX_TILE, maxY);
+        if (minX > maxX || minY > maxY) return false;
+
+        final int originId = origin == null ? 0 : origin.getId();
+        final CellQuery local = CELL_QUERY.get();
+        final CellQuery scan = local.map == null ? local : new CellQuery();
+        scan.map = map;
+        scan.minX = (int) minX;
+        scan.minY = (int) minY;
+        scan.maxX = (int) maxX;
+        scan.maxY = (int) maxY;
+        scan.excludesOrigin = origin != null;
+        scan.originId = originId;
+        scan.originX = originX;
+        scan.originY = originY;
+        scan.screen = screen;
+        scan.playersOnly = playersOnly;
+        scan.objects = objects;
+        scan.players = players;
+        try {
+            if (limit != UNLIMITED) {
+                scan.limit = limit;
+                scan.ids = limit <= RETAINED_SCAN_SIZE ? scanIds(limit) : new TIntIntHashMap(16, 0.5f, 0, -1);
+            }
+            final boolean stopped = scanCells(mapId, scan);
+            scan.resolveDeferredDuplicates();
+            return stopped;
+        } finally {
+            scan.map = null;
+            scan.objects = null;
+            scan.players = null;
+            scan.clearLimit();
+        }
+    }
+
+    private boolean scanCells(int mapId, CellQuery scan) {
+        final int minX = toCell(scan.minX), minY = toCell(scan.minY);
+        final int maxX = toCell(scan.maxX), maxY = toCell(scan.maxY);
+        if (scanGridCells(minX, minY, maxX, maxY)) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int y = minY; y <= maxY; y++) {
+                    if (scanCell(packedKey(mapId, x, y), scan)) return true;
+                }
+            }
+            return false;
+        }
+
+        final TLongArrayList keys = occupiedCellKeys(mapId, minX, minY, maxX, maxY);
+        for (int i = 0, size = keys.size(); i < size; i++) {
+            if (scanCell(keys.getQuick(i), scan)) return true;
+        }
+        return false;
+    }
+
+    private boolean scanGridCells(int minX, int minY, int maxX, int maxY) {
+        final long area = (long) (maxX - minX + 1) * (maxY - minY + 1);
+        // Only broad rectangles pay to inspect occupancy. Ordinary local lookups never scan the map.
+        return area <= SMALL_QUERY_CELLS || area <= getCellCount();
+    }
+
+    private TLongArrayList occupiedCellKeys(int mapId, int minX, int minY, int maxX, int maxY) {
+        // Avoid enumerating empty cells for a range wider than the populated index.
+        final TLongArrayList keys = new TLongArrayList();
+        final TLongProcedure collect = key -> {
+            if ((int) (key >>> 32) == mapId
+                    && CTLMFilter.insideRectangle((int) (key >>> 16) & CELL_MASK, (int) key & CELL_MASK,
+                            minX, maxX, minY, maxY)) keys.add(key);
+            return true;
+        };
+        for (CanonicalStripe stripe : _canonical) {
             final long stamp = stripe.lock.readLock();
             try {
-                final CellBucket cell = stripe.cells.get(key);
-                return cell != null && cell.hasNearbyPlayer(origin, 0, false);
+                stripe.cells.forEachKey(collect);
             } finally {
                 stripe.lock.unlockRead(stamp);
             }
         }
+        keys.sort();
+        return keys;
+    }
 
-        final boolean screenMode = radius < 0;
-        final int effectiveRadius = screenMode ? SCREEN_RADIUS : radius;
-        final int cellRange = getCellRange(effectiveRadius);
+    private boolean scanCell(long key, CellQuery scan) {
+        final CanonicalStripe stripe = canonicalStripe(key);
+        final long stamp = stripe.lock.readLock();
+        try {
+            final CellBucket cell = stripe.cells.get(key);
+            return cell != null && scan.collect(cell);
+        } finally {
+            stripe.lock.unlockRead(stamp);
+        }
+    }
 
-        for (int dx = -cellRange; dx <= cellRange; dx++) {
-            for (int dy = -cellRange; dy <= cellRange; dy++) {
-                final long key = packedKey(mapId, cellX + dx, cellY + dy);
-                final CanonicalStripe stripe = canonicalStripe(key);
-                final long stamp = stripe.lock.readLock();
-                try {
-                    final CellBucket cell = stripe.cells.get(key);
-                    if (cell != null
-                            && cell.hasNearbyPlayer(origin, radius, screenMode)) {
-                        return true;
+    private static final class CellQuery {
+        L1Map map;
+        int minX, minY, maxX, maxY;
+        int originId, originX, originY;
+        boolean excludesOrigin, screen, playersOnly;
+        List<CWorldObject> objects;
+        List<L1PcInstance> players;
+        int limit;
+        TIntIntHashMap ids;
+        IdentityHashMap<CWorldObject, Boolean> references;
+        ArrayList<CWorldObject> deferredDuplicates;
+
+        boolean collect(CellBucket cell) {
+            final CWorldObject[] candidates = playersOnly ? cell._players : cell._objects;
+            final int size = playersOnly ? cell._playerCount : cell._objectCount;
+            for (int i = 0; i < size; i++) {
+                final CWorldObject candidate = candidates[i];
+                if (candidate.getMap() != map || (excludesOrigin && candidate.getId() == originId)) continue;
+                final int x = candidate.getX(), y = candidate.getY();
+                if (!CTLMFilter.insideRectangle(x, y, minX, maxX, minY, maxY)
+                        || (screen && !insideScreen(x - originX, y - originY))) continue;
+                if (ids != null) {
+                    if (collectLimited(candidate)) return true;
+                } else if (objects != null) objects.add(candidate);
+                else if (players != null) players.add((L1PcInstance) candidate);
+                else return true;
+            }
+            return false;
+        }
+
+        private boolean collectLimited(CWorldObject candidate) {
+            final int size = objects.size();
+            final boolean full = size == limit;
+            final int id = candidate.getId();
+            if (id > 0) {
+                final int previous = full ? ids.get(id) : ids.putIfAbsent(id, size);
+                if (previous >= 0) {
+                    if (objects.get(previous) != candidate) {
+                        if (deferredDuplicates == null) deferredDuplicates = new ArrayList<>(2);
+                        deferredDuplicates.add(candidate);
+                        return full && allSelectedIdsPublished();
                     }
-                } finally {
-                    stripe.lock.unlockRead(stamp);
+                    return false;
                 }
+                if (full) return false;
+            } else {
+                if (full) return false;
+                if (references == null) references = limit <= RETAINED_SCAN_SIZE
+                        ? scanReferences(limit) : new IdentityHashMap<>();
+                if (references.put(candidate, Boolean.TRUE) != null) return false;
+            }
+            objects.add(candidate);
+            return size + 1 == limit && allSelectedIdsPublished();
+        }
+
+        private boolean allSelectedIdsPublished() {
+            // A removed identity already in the prefix can be replaced by a later cell.
+            resolveDeferredDuplicates();
+            for (int i = 0; i < objects.size(); i++) {
+                final CWorldObject candidate = objects.get(i);
+                if (candidate.getId() > 0 && publishedPosition(candidate) == NO_POSITION) return false;
+            }
+            return true;
+        }
+
+        void resolveDeferredDuplicates() {
+            if (deferredDuplicates == null) return;
+            for (int i = 0; i < deferredDuplicates.size(); i++) {
+                final CWorldObject candidate = deferredDuplicates.get(i);
+                final int previous = ids.get(candidate.getId());
+                if (previous >= 0 && publishedPosition(objects.get(previous)) == NO_POSITION
+                        && publishedPosition(candidate) != NO_POSITION) objects.set(previous, candidate);
             }
         }
 
-        return false;
+        void clearLimit() {
+            if (ids != null) {
+                ids.clear();
+                ids = null;
+            }
+            if (references != null) {
+                references.clear();
+                references = null;
+            }
+            deferredDuplicates = null;
+        }
     }
 
-    // Per-completion-thread scratch: same non-owning, non-reentrant return contract
-    // as the old owner-local queryNearbyScratch, without a CIO shard binding.
-    public List<L1Object> queryNearbyReusable(L1Object origin, int radius) {
-        final ArrayList<L1Object> result = _nearbyScratch.get();
-        queryNearby(origin, radius, result);
-        return result;
+    private static <T> List<T> lockedDestination(List<T> result) {
+        // Custom list methods may enter world code, so call them without a stripe lock.
+        return result.getClass() == ArrayList.class ? result : new ArrayList<>();
+    }
+
+    private static <T extends CWorldObject> void finishQuery(List<T> result, List<T> target) {
+        final int size = target.size();
+        if (size > 1) {
+            // A concurrent move or replacement may appear in two different cells.
+            final TIntIntHashMap ids = scanIds(size);
+            IdentityHashMap<CWorldObject, Boolean> seen = null;
+            try {
+                int write = 0;
+                for (int read = 0; read < size; read++) {
+                    final T candidate = target.get(read);
+                    final int id = candidate.getId();
+                    if (id > 0) {
+                        final int previous = ids.putIfAbsent(id, write);
+                        if (previous >= 0) {
+                            if (publishedPosition(target.get(previous)) == NO_POSITION
+                                    && publishedPosition(candidate) != NO_POSITION) target.set(previous, candidate);
+                            continue;
+                        }
+                    } else {
+                        if (seen == null) seen = scanReferences(size);
+                        if (seen.put(candidate, Boolean.TRUE) != null) continue;
+                    }
+                    if (write != read) target.set(write, candidate);
+                    write++;
+                }
+                if (write < size) target.subList(write, size).clear();
+            } finally {
+                ids.clear();
+                if (seen != null) seen.clear();
+            }
+        }
+        copyQueryResult(result, target);
+    }
+
+    private static <T> void copyQueryResult(List<T> result, List<T> target) {
+        if (target != result) {
+            for (T entry : target) result.add(entry);
+        }
+    }
+
+    private static TIntIntHashMap scanIds(int size) {
+        final TIntIntHashMap cached = SCAN_IDS.get();
+        return size <= RETAINED_SCAN_SIZE && cached.isEmpty()
+                ? cached : new TIntIntHashMap(size, 0.5f, 0, -1);
+    }
+
+    private static IdentityHashMap<CWorldObject, Boolean> scanReferences(int size) {
+        final IdentityHashMap<CWorldObject, Boolean> cached = SCAN_SEEN.get();
+        return size <= RETAINED_SCAN_SIZE && cached.isEmpty() ? cached : new IdentityHashMap<>(size);
+    }
+
+    /** Compatibility entry point. Use borrowNearby/releaseNearby for a scoped reusable list. */
+    public List<CWorldObject> queryNearbyReusable(CWorldObject origin, int radius) {
+        return queryNearby(origin, radius);
     }
 }

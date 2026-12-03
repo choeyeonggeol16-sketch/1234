@@ -5,10 +5,15 @@ import static l1j.server.server.model.character.skill.L1SkillId.*;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import gnu.trove.list.array.TIntArrayList;
+import gnu.trove.set.hash.TIntHashSet;
+import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.character.skill.SkillEffectContainer.ActiveSnapshot;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.storage.CacheD;
 
@@ -34,14 +39,15 @@ public class CharBuffTable {
 			SIDE_OF_ME_BLESSING, RE_START_BLESSING, NEW_START_BLESSING, LIFE_BLESSING, 혈맹버프AC, 혈맹버프마방, 혈맹버프PVP추가, 혈맹버프PVP감소, 혈맹버프HP증가, 혈맹버프올내성, 혈맹버프올적중, 혈맹버프올스텟, 혈맹버프회복,
 			
 			/** 버프저장 패킷 차례 */
-			DECREASE_WEIGHT, DECAY_POTION, SILENCE, VENOM_RESIST, WEAKNESS, DISEASE, 일루션리치, 일루션골렘, 버닝, 이베이젼, 비욘드, 무인혈맹,
+			DECREASE_WEIGHT, DECAY_POTION, SILENCE, VENOM_RESIST, WEAKNESS, DISEASE,
+			IllUSION_LICH, IllUSION_DIAMONDGOLEM, BURNING_SPIRIT, DRESS_EVASION, 비욘드, 무인혈맹,
 			BERSERKERS, NATURES_TOUCH, WIND_SHACKLE, CYCLONE,
 			ERASE_MAGIC, ADDITIONAL_FIRE, ELEMENTAL_FIRE, QUAKE, BLOW_ATTACK,
 			STRIKER_GALE, SOUL_OF_FLAME, POLLUTE_WATER, 
 			CONCENTRATION, INSIGHT, PANIC, COUNTER_MIRROR,
-			MORTAL_BODY, HORROR_OF_DEATH, FEAR, 램페이지, 래스트, 맥시멈, 에볼루션, 아머데스티니, 버서크대기, 포스스턴, 레이징포스, 네메시스, 세인트, 가드피어, 가드피어호러, 솔리드캐리지, 프라이드, 리덕션베테랑, 에테리얼, 어드밴스,
-			PATIENCE, GUARD_BREAK, DRAGON_SKIN, 엠파이어오버로드, 샤이닝아머, 마제스티, 기간틱, 카배마스터, 게일샷, lv90, lv91, lv92, lv93, hp300, mp300, ac5, mr15, 경험치10, 모든속성저항20, 힘3, 덱3, 콘3,
-			위즈3, 인트3, pvp대미지7, pvp감소7, 근거리대미지5, 원거리대미지5, sp5, 마법적중5, 기술내성8, 정령내성8, 용언내성3, 공포내성3, 모든내성3, 정령적중5, 용언적중5, 공포적중5, 기술적중5, 모든적중3, 경험치보너스20, 대미지감소5, 킬1, 킬2, 킬3, 킬4, 킬5, 엘리멘탈대기, 라우풀고정,
+			MORTAL_BODY, HORROR_OF_DEATH, FEAR, 램페이지, 래스트, 맥시멈, 에볼루션, 아머데스티니, 버서크대기, 포스스턴, 레이징포스, 네메시스, 세인트, 가드피어, 가드피어호러, SOLID_CARRIAGE, PRIDE, 리덕션베테랑, 에테리얼, 어드밴스,
+			PATIENCE, GUARD_BREAK, DRAGON_SKIN, 엠파이어오버로드, SHINING_ARMOR, MAJESTY, GIGANTIC, 카배마스터, 게일샷, hp300, mp300, ac5, mr15, 경험치10, 모든속성저항20, 힘3, 덱3, 콘3,
+			위즈3, 인트3, pvp대미지7, pvp감소7, 근거리대미지5, 원거리대미지5, sp5, 마법적중5, 기술내성8, 정령내성8, 용언내성3, 공포내성3, 모든내성3, 정령적중5, 용언적중5, 공포적중5, 기술적중5, 모든적중3, 경험치보너스20, 대미지감소5, 킬1, 킬2, 킬3, 킬4, 킬5, 엘리멘탈대기,
 			/** 드래곤 버프 **/
 			ANTA_BUFF, FAFU_BUFF, RIND_BUFF, 할파스의신의, 할파스의신의PVP,
 			
@@ -90,6 +96,53 @@ public class CharBuffTable {
 			BUFF_특별한성장축복, BUFF_특별한방어축복, BUFF_특별한공격축복
 	};
 
+    private static final int[] EMPTY_SNAPSHOT = new int[0];
+    private static final TIntObjectHashMap<TIntArrayList> SAVE_ORDER = new TIntObjectHashMap<>();
+
+    static {
+        for (int index = 0; index < buffSkill.length; index++) {
+            final int skillId = buffSkill[index];
+            TIntArrayList positions = SAVE_ORDER.get(skillId);
+            if (positions == null) {
+                positions = new TIntArrayList(1);
+                SAVE_ORDER.put(skillId, positions);
+            }
+            positions.add(index);
+        }
+    }
+
+    static int[] captureBuffRows(L1PcInstance pc) {
+        return orderBuffRows(pc.snapshotSkillEffects(SAVE_ORDER::containsKey, SHAPE_CHANGE, POLY_RING_MASTER));
+    }
+
+    static int[] orderBuffRows(ActiveSnapshot active) {
+        int size = 0;
+        for (long effect : active.effects()) {
+            final TIntArrayList positions = SAVE_ORDER.get((int) (effect >>> 32));
+            if (positions != null) size += positions.size();
+        }
+        if (size == 0) return EMPTY_SNAPSHOT;
+        final long[] ordered = new long[size];
+        int position = 0;
+        for (long effect : active.effects()) {
+            final TIntArrayList positions = SAVE_ORDER.get((int) (effect >>> 32));
+            if (positions == null) continue;
+            for (int i = 0; i < positions.size(); i++) {
+                ordered[position++] = ((long) positions.getQuick(i) << 32) | Integer.toUnsignedLong((int) effect);
+            }
+        }
+        Arrays.sort(ordered);
+        final int[] rows = new int[size * 3];
+        position = 0;
+        for (long effect : ordered) {
+            final int skillId = buffSkill[(int) (effect >>> 32)];
+            rows[position++] = skillId;
+            rows[position++] = (int) effect;
+            rows[position++] = (skillId == SHAPE_CHANGE || skillId == POLY_RING_MASTER) ? active.spriteId() : 0;
+        }
+        return rows;
+    }
+
 	public static void DeleteBuff(L1PcInstance pc) {
 		String sql = "DELETE FROM character_buff WHERE char_obj_id = ?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -104,42 +157,16 @@ public class CharBuffTable {
     public static void SaveBuff(L1PcInstance pc) {
         if (pc == null) return;
         final int charId = pc.getId();
-        // Capture and job admission share the existing CacheD lock with session
-        // publication and economy reservations. A stale/pending logout never
-        // builds a snapshot that could erase a newly committed paid buff.
+        // Reserve the session's persistence position before reading effects.
+        // Capture runs outside CacheD's monitor; paid buff writes ordered after
+        // this reservation cannot overtake it.
         CacheD.getInstance().submitSessionDbJobOrdered(charId, pc.getCacheDSessionEpoch(), () -> {
-            final int[] snapshot = new int[buffSkill.length * 3];
-            int count = 0;
-            for (int skillId : buffSkill) {
-                if (!pc.hasSkillEffect(skillId)) continue;
-                snapshot[count++] = skillId;
-                snapshot[count++] = pc.getSkillEffectTimeSec(skillId);
-                snapshot[count++] = (skillId == SHAPE_CHANGE || skillId == POLY_RING_MASTER)
-                        ? pc.getCurrentSpriteId() : 0;
-            }
-            final int length = count;
+            final int[] snapshot = captureBuffRows(pc);
             return () -> {
                 try (Connection con = DatabaseFactory.getInstance().getConnection()) {
                     con.setAutoCommit(false);
                     try {
-                        try (PreparedStatement delete = con.prepareStatement(
-                                "DELETE FROM character_buff WHERE char_obj_id = ?")) {
-                            delete.setInt(1, charId);
-                            delete.executeUpdate();
-                        }
-                        if (length != 0) {
-                            try (PreparedStatement insert = con.prepareStatement(
-                                    "INSERT INTO character_buff SET char_obj_id = ?, skill_id = ?, remaining_time = ?, poly_id = ?")) {
-                                for (int i = 0; i < length; i += 3) {
-                                    insert.setInt(1, charId);
-                                    insert.setInt(2, snapshot[i]);
-                                    insert.setInt(3, snapshot[i + 1]);
-                                    insert.setInt(4, snapshot[i + 2]);
-                                    insert.addBatch();
-                                }
-                                insert.executeBatch();
-                            }
-                        }
+                        persistRows(con, charId, snapshot);
                         con.commit();
                     } catch (SQLException | RuntimeException e) {
                         try { con.rollback(); } catch (SQLException rollback) { e.addSuppressed(rollback); }
@@ -152,4 +179,84 @@ public class CharBuffTable {
             };
         });
     }
+
+    static void persistRows(Connection con, int charId, int[] snapshot) throws SQLException {
+        final var stored = new TIntArrayList(snapshot.length);
+        try (PreparedStatement select = con.prepareStatement(
+                "SELECT skill_id,remaining_time,poly_id FROM character_buff WHERE char_obj_id=? FOR UPDATE")) {
+            select.setInt(1, charId);
+            try (var rows = select.executeQuery()) {
+                while (rows.next()) {
+                    final int skill = rows.getInt(1);
+                    final int duration = rows.getInt(2);
+                    final boolean nullDuration = rows.wasNull();
+                    final int sprite = rows.getInt(3);
+                    if (nullDuration || rows.wasNull()) {
+                        // An old nullable row must be replaced using the canonical image.
+                        stored.clear();
+                        stored.add(Integer.MIN_VALUE);
+                        break;
+                    }
+                    stored.add(skill);
+                    stored.add(duration);
+                    stored.add(sprite);
+                }
+            }
+        }
+        if (sameImage(stored, snapshot)) return;
+        if (sameUniqueOrder(stored, snapshot)) {
+            try (PreparedStatement update = con.prepareStatement(
+                    "UPDATE character_buff SET remaining_time=?,poly_id=? WHERE char_obj_id=? AND skill_id=?")) {
+                for (int i = 0; i < snapshot.length; i += 3) {
+                    if (stored.getQuick(i + 1) == snapshot[i + 1] && stored.getQuick(i + 2) == snapshot[i + 2]) continue;
+                    update.setInt(1, snapshot[i + 1]);
+                    update.setInt(2, snapshot[i + 2]);
+                    update.setInt(3, charId);
+                    update.setInt(4, snapshot[i]);
+                    update.addBatch();
+                }
+                for (int count : update.executeBatch()) {
+                    if (count != 1 && count != java.sql.Statement.SUCCESS_NO_INFO)
+                        throw new SQLException("Character buff row changed during save");
+                }
+            }
+            return;
+        }
+
+        // Additions, removals and duplicate IDs keep the established insertion order.
+        if (!stored.isEmpty()) {
+            try (PreparedStatement delete = con.prepareStatement("DELETE FROM character_buff WHERE char_obj_id=?")) {
+                delete.setInt(1, charId);
+                delete.executeUpdate();
+            }
+        }
+        if (snapshot.length == 0) return;
+        try (PreparedStatement insert = con.prepareStatement(
+                "INSERT INTO character_buff (char_obj_id,skill_id,remaining_time,poly_id) VALUES (?,?,?,?)")) {
+            for (int i = 0; i < snapshot.length; i += 3) {
+                insert.setInt(1, charId);
+                insert.setInt(2, snapshot[i]);
+                insert.setInt(3, snapshot[i + 1]);
+                insert.setInt(4, snapshot[i + 2]);
+                insert.addBatch();
+            }
+            insert.executeBatch();
+        }
+    }
+
+    private static boolean sameImage(TIntArrayList stored, int[] snapshot) {
+        if (stored.size() != snapshot.length) return false;
+        for (int i = 0; i < snapshot.length; i++) if (stored.getQuick(i) != snapshot[i]) return false;
+        return true;
+    }
+
+    private static boolean sameUniqueOrder(TIntArrayList stored, int[] snapshot) {
+        if (stored.size() != snapshot.length) return false;
+        final var seen = new TIntHashSet(snapshot.length / 3);
+        for (int i = 0; i < snapshot.length; i += 3) {
+            if (stored.getQuick(i) != snapshot[i] || !seen.add(snapshot[i])) return false;
+        }
+        return true;
+    }
+
 }

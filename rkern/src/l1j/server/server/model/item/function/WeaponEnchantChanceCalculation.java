@@ -1,128 +1,34 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.Config;
-import l1j.server.server.datatables.WeaponEnchantInformationTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-/** Exact original weapon enchant chance and GM diagnostics; no additional RNG calls. */
 final class WeaponEnchantChanceCalculation {
+    private static final String[] NORMAL_LEVEL_SETTINGS = {
+            "무기1", "무기2", "무기3", "무기4", "무기5", "무기6", "무기7", "무기8", "무기9"
+    };
+    private static final String[] SAFE_ZERO_LEVEL_SETTINGS = {
+            "안전무기1", "안전무기2", "안전무기3", "안전무기4", "안전무기5", "안전무기6", "안전무기7",
+            "안전무기8", "안전무기9", "안전무기10", "안전무기11", "안전무기12", "안전무기13",
+            "안전무기14", "안전무기15"
+    };
+
     private WeaponEnchantChanceCalculation() {}
 
-    static int calculate(L1PcInstance pc, L1ItemInstance targetItem,
-                         int weaponId, int enchant_level, int rnd) {
-        // BEGIN_ORIGINAL_WEAPONENCHANTCHANCECALCULATION
-                                int enchant_chance_wepon = 0;
+    static int calculate(CEnchantOptionDB options, L1PcInstance pc, int weaponId,
+                         int safeEnchant, int level, int roll) {
+        String[] settings = safeEnchant == 0 ? SAFE_ZERO_LEVEL_SETTINGS : NORMAL_LEVEL_SETTINGS;
+        int index = safeEnchant == 0 ? level : level - 6;
+        int bonus = options.bonus(Kind.WEAPON, weaponId, level, options.setting("ENCHANT_CHANCE_WEAPON"));
+        int chance = index >= 0 && index < settings.length ? options.setting(settings[index]) + bonus : 0;
 
-                                int chance = WeaponEnchantInformationTable.getInstance().getChance(weaponId,
-                                        enchant_level);
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 6 && enchant_level < 7) {
-                                    enchant_chance_wepon = Config.무기1 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 7 && enchant_level < 8) {
-                                    enchant_chance_wepon = Config.무기2 + chance ;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 8 && enchant_level < 9) {
-                                enchant_chance_wepon = Config.무기3 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 9 && enchant_level < 10) {
-                                    enchant_chance_wepon = Config.무기4 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 10 && enchant_level < 11) {
-                                    enchant_chance_wepon = Config.무기5 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 11 && enchant_level < 12) {
-                                    enchant_chance_wepon = Config.무기6 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 12 && enchant_level < 13) {
-                                    enchant_chance_wepon = Config.무기7 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 13 && enchant_level < 14) {
-                                    enchant_chance_wepon = Config.무기8 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() != 0 &&
-                                        enchant_level >= 14 && enchant_level < 15) {
-                                    enchant_chance_wepon = Config.무기9 + chance;
-                                }
-
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 0 && enchant_level < 1) {
-                                    enchant_chance_wepon = Config.안전무기1 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 1 && enchant_level < 2) {
-                                enchant_chance_wepon = Config.안전무기2 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 2 && enchant_level < 3) {
-                                    enchant_chance_wepon = Config.안전무기3 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 3 && enchant_level < 4) {
-                                    enchant_chance_wepon = Config.안전무기4 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 4 && enchant_level < 5) {
-                                    enchant_chance_wepon = Config.안전무기5 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 5 && enchant_level < 6) {
-                                    enchant_chance_wepon = Config.안전무기6 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 6 && enchant_level < 7) {
-                                    enchant_chance_wepon = Config.안전무기7 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 7 && enchant_level < 8) {
-                                    enchant_chance_wepon = Config.안전무기8 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 8 && enchant_level < 9) {
-                                    enchant_chance_wepon = Config.안전무기9 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 9 && enchant_level < 10) {
-                                    enchant_chance_wepon = Config.안전무기10 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 10 && enchant_level < 11) {
-                                    enchant_chance_wepon = Config.안전무기11 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 11 && enchant_level < 12) {
-                                    enchant_chance_wepon = Config.안전무기12 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 12 && enchant_level < 13) {
-                                    enchant_chance_wepon = Config.안전무기13 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 13 && enchant_level < 14) {
-                                    enchant_chance_wepon = Config.안전무기14 + chance;
-                                }
-                                if (targetItem.getItem().get_safeenchant() == 0 &&
-                                        enchant_level >= 14 && enchant_level < 15) {
-                                    enchant_chance_wepon = Config.안전무기15 + chance;
-                                }
-
-                                if (pc.isGm()) {
-                                    SC_SystemMessage.send(pc, "\\aA확률 : [\\aG " + enchant_chance_wepon + "\\aA ]");
-                                    SC_SystemMessage.send(pc, "\\aA찬스 : [\\aG " + rnd + " \\aA]");
-                                    SC_SystemMessage.send(pc, "\\aA추가확률 : [\\aG " + chance + " \\aA]");
-
-                                }
-
-        // END_ORIGINAL_WEAPONENCHANTCHANCECALCULATION
-        return enchant_chance_wepon;
+        if (pc.isGm()) {
+            SC_SystemMessage.send(pc, "\\aA확률 : [\\aG " + chance + " \\aA ]");
+            SC_SystemMessage.send(pc, "\\aA찬스 : [\\aG " + roll + " \\aA]");
+            SC_SystemMessage.send(pc, "\\aA추가확률 : [\\aG " + bonus + " \\aA]");
+        }
+        return chance;
     }
 }

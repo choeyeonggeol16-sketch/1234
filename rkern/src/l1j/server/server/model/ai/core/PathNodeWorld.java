@@ -15,6 +15,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.utils.GameUtils;
 
 /**
  *   런타임 path graph.
@@ -498,7 +499,7 @@ public final class PathNodeWorld {
             SearchWorkspace ws) {
 
         for (int i = 0; i < goalCount; i++) {
-            ws.goalMark[ws.goalCandidate[i]] = ws.searchId;
+            ws.markGoal(ws.goalCandidate[i]);
         }
 
         for (int i = 0; i < startCount; i++) {
@@ -538,7 +539,7 @@ public final class PathNodeWorld {
             final int currentDepth = ws.popDepth;
             final double currentG = ws.popG;
 
-            if (ws.goalMark[current] == ws.searchId) {
+            if (ws.isPoppedGoal(current)) {
                 ws.reachedNode = current;
                 ws.resultFirst = currentFirst;
                 ws.expandedCount = expanded;
@@ -685,7 +686,7 @@ public final class PathNodeWorld {
             return -1;
         }
 
-        return heading(ddx, ddy);
+        return GameUtils.headingFromDelta(ddx, ddy);
     }
 
     public static boolean moveStraight(
@@ -829,18 +830,6 @@ public final class PathNodeWorld {
         return (int) Math.floor(world / GEO_WORLD);
     }
 
-    private static int heading(int dx, int dy) {
-        if (dx == 0 && dy < 0) return 0;
-        if (dx > 0 && dy < 0) return 1;
-        if (dx > 0 && dy == 0) return 2;
-        if (dx > 0 && dy > 0) return 3;
-        if (dx == 0 && dy > 0) return 4;
-        if (dx < 0 && dy > 0) return 5;
-        if (dx < 0 && dy == 0) return 6;
-        if (dx < 0 && dy < 0) return 7;
-        return -1;
-    }
-
     public static long pack(int x, int y) {
         return ((long) x << 32) | (y & 0xFFFFFFFFL);
     }
@@ -918,14 +907,17 @@ public final class PathNodeWorld {
     }
 
     private static final class SearchWorkspace {
+        private static final int VISITED = 1;
+        private static final int GOAL = 2;
         int searchId;
+        private int visitedStamp;
+        private int goalStamp;
         int openSize;
         byte failReason;
         int expandedCount;
 
         int[] seen = new int[0];
         double[] bestG = new double[0];
-        int[] goalMark = new int[0];
 
         int[] openNode = new int[0];
         int[] openFirst = new int[0];
@@ -956,17 +948,31 @@ public final class PathNodeWorld {
             reachedNode = -1;
             resultFirst = -1;
 
-            if (++searchId == 0) {
+            // Reserve two low bits for independent visit and goal flags.
+            if ((++searchId & 0x3fffffff) == 0) {
                 Arrays.fill(seen, 0);
-                Arrays.fill(goalMark, 0);
                 searchId = 1;
             }
+            visitedStamp = (searchId << 2) | VISITED;
+            goalStamp = (searchId << 2) | GOAL;
+        }
+
+        void markGoal(int node) {
+            // Called before the first visit of this search. Marking a
+            // candidate as a goal does not register a distance.
+            seen[node] = goalStamp;
+        }
+
+        boolean isPoppedGoal(int node) {
+            // Only nodes registered in this search can enter the heap.
+            return (seen[node] & GOAL) != 0;
         }
 
         boolean visit(final int node, final double newG, final boolean update) {
-            if (seen[node] != searchId) {
+            int stamp = seen[node];
+            if ((stamp & ~GOAL) != visitedStamp) {
                 if (update) {
-                    seen[node] = searchId;
+                    seen[node] = stamp == goalStamp ? visitedStamp | GOAL : visitedStamp;
                     bestG[node] = newG;
                 }
                 return true;
@@ -1106,7 +1112,6 @@ public final class PathNodeWorld {
 
             seen = Arrays.copyOf(seen, cap);
             bestG = Arrays.copyOf(bestG, cap);
-            goalMark = Arrays.copyOf(goalMark, cap);
         }
 
         private void ensureOpen(final int required) {

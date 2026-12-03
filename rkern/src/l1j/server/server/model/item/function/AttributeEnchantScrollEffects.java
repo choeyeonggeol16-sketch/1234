@@ -1,74 +1,23 @@
 package l1j.server.server.model.item.function;
 
+import static l1j.server.server.model.item.function.EquipmentItemActions.is_legend_weapon;
+import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-
-import java.util.Random;
 import java.util.logging.Logger;
-import l1j.server.Config;
-import l1j.server.server.storage.CacheD;
-import l1j.server.MJTemplate.MJRnd;
-import l1j.server.server.model.L1PcInventory;
+
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.monitor.LoggerInstance;
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-
-import l1j.server.server.model.network.core.cs.packet.User;
-import l1j.server.server.model.network.core.cs.packet.CDB;
-import static l1j.server.server.model.item.function.PotionEffects.*;
-import static l1j.server.server.model.item.function.TransformationItems.*;
-import static l1j.server.server.model.item.function.SpellBookItems.*;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.*;
-import static l1j.server.server.model.item.function.NearbyItemTargetQueries.*;
-import static l1j.server.server.model.item.function.ResolventItemFacade.*;
-import static l1j.server.server.model.item.function.SupportSummonItems.*;
-import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
-import static l1j.server.server.model.item.function.WandInspectionItems.*;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
-import static l1j.server.server.model.item.function.DogFightEnhancementItems.*;
-import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.*;
-import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
-import static l1j.server.server.model.item.function.PcRoomPassTransactions.*;
-import static l1j.server.server.model.item.function.CashBuffTransactions.*;
-import static l1j.server.server.model.item.function.EquipmentItemActions.*;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
-import static l1j.server.server.model.item.function.DurabilityRepairItems.*;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.*;
-import static l1j.server.server.model.item.function.EnchantedBagTransactions.*;
-import static l1j.server.server.model.item.function.LawfulPotionTransactions.*;
-import static l1j.server.server.model.item.function.InventorySlotExpansionItems.*;
-import static l1j.server.server.model.item.function.ReceiptCraftingItems.*;
-import static l1j.server.server.model.item.function.RevivalScrollCraftingItems.*;
-import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
-import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
-import static l1j.server.server.model.item.function.BossSummonWandItems.*;
-import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
-import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
-import static l1j.server.server.model.item.function.CombatAbilityItems.*;
-import static l1j.server.server.model.item.function.DollEffectItems.*;
-
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
-
-import static l1j.server.server.model.item.function.EnchantmentItems.SuccessEnchant;
 /** AttributeEnchantScrollEffects: original item effect implementation, without changing use order. */
 final class AttributeEnchantScrollEffects {
     private AttributeEnchantScrollEffects() {}
-    private static final Random _random = CreatureItemActions._random;
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
 
-	public static void AttrEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance weapon) {
+	static void AttrEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance weapon,
+			CEnchantOptionDB options) {
 		if (!isOwnedScrollTarget(pc, scroll, weapon) || scroll.isEquipped()
 				|| weapon.isEquipped() || weapon.getItem().getType2() != 1) return;
 		final int scrollId = scroll.getItemId();
@@ -96,27 +45,21 @@ final class AttributeEnchantScrollEffects {
 			SC_ServerMessage.send(pc, 79);
 			return;
 		}
-		// Preserve the exact old roll: nextInt(80)+1 and <30/<20/<10/<7/<4.
-		final int chance = _random.nextInt(80) + 1;
-		final int limit = grade == 0 ? 30 : grade == 1 ? 20 : grade == 2 ? 10
-				: grade == 3 ? 7 : 4;
-		final boolean success = chance < limit;
+		final int outcome = options.roll(CEnchantOptionDB.Kind.ATTRIBUTE, scrollId, weapon.getItemId(),
+				weapon.getItem().get_safeenchant(), grade);
+		if (outcome != 1 && outcome != CEnchantOptionDB.KEEP) {
+			SC_ServerMessage.send(pc, 79);
+			return;
+		}
+		final boolean success = outcome == 1;
 		final int next = base + grade + 1;
 		final String weaponName = weapon.getLogName();
-		try (l1j.server.server.model.L1InventoryTransaction tx =
-				User.CheckAndSetPendingUseETCItem(pc,
-						CacheD.accountOrderKey("item-use:", pc.getId()))) {
+		try (var tx = ItemReceiptOperations.beginEnchantReceipt(pc, scroll, weapon)) {
 			if (!tx.debit(scroll, 1)) return;
 			if (success) tx.change(weapon, image -> image.setAttrEnchantLevel(next));
 			tx.onFailure(() -> SC_SystemMessage.send(pc, "속성 강화 주문서 저장에 실패했습니다."));
 			CDB.RequestUseItem(pc, tx, () -> {
-                if (success) {
-                    try { SC_PacketBox.send(pc, SC_PacketBox.ITEM_ENCHANT_UPDATE, weapon); }
-                    catch (RuntimeException noticeFailure) {
-                        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
-                                "Committed attribute-enchant item notice failed", noticeFailure);
-                    }
-                }
+                ItemActionCompletion.finishCommittedConsumable(pc, scroll);
                 try { SC_ServerMessage.send(pc, success ? 1410 : 1411, weaponName); }
                 catch (RuntimeException noticeFailure) {
                     ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,

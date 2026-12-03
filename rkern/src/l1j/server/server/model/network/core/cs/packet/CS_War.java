@@ -1,17 +1,17 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.Config;
-import l1j.server.MJWarSystem.MJCastleWar;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.MJWarSystem.MJWar;
+import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.model.world.siege.War;
 
 public final class CS_War {
 
@@ -19,7 +19,7 @@ public final class CS_War {
 
     private CS_War() {}
 
-    public static void handle(CIOClient client, int type, String targetClanName) {
+    public static void handle(CUserSocket client, int type, String targetClanName) {
 
         if (client == null) {
             return;
@@ -50,7 +50,7 @@ public final class CS_War {
 
     private static void handleProclaim(L1PcInstance player, String targetClanName) {
 
-        final MJCastleWarBusiness warBusiness = MJCastleWarBusiness.getInstance();
+        final CCastleSiegeManager warBusiness = CCastleSiegeManager.getInstance();
 
         /*
          * 붉은 기사단은 현재 위치의 공성전에 선포.
@@ -63,7 +63,7 @@ public final class CS_War {
                 return;
             }
 
-            final MJCastleWar war = warBusiness.get(castleId);
+            final CCastle war = warBusiness.get(castleId);
 
             if (war == null) {
                 player.sendPackets("공성전이 진행 중이지 않습니다.");
@@ -78,8 +78,8 @@ public final class CS_War {
             return;
         }
 
-        final L1World world = L1World.getInstance();
-        final MJCastleWar war = warBusiness.findWar(targetClanName);
+        final CWorld world = CWorld.getInstance();
+        final CCastle war = warBusiness.findSiege(targetClanName);
 
         if (war != null) {
             warBusiness.proclaim(player, war.getCastleId());
@@ -106,7 +106,7 @@ public final class CS_War {
 
     private static void handleWarRequest(L1PcInstance player, int type, String targetClanName) {
 
-        final L1World world = L1World.getInstance();
+        final CWorld world = CWorld.getInstance();
         final int redKnightClanId = player.getRedKnightClanId();
         
         String playerClanName = player.getClanname();
@@ -174,7 +174,7 @@ public final class CS_War {
          * type 0은 이미 위에서 완전히 처리됐으므로
          * 원본 코드 아래쪽의 type == 0 분기는 전부 제거 가능합니다.
          */
-        final MJWar war = clan.getCurrentWar();
+        final War war = clan.getCurrentWar();
         final boolean inWar = war != null;
 
         /*
@@ -208,13 +208,13 @@ public final class CS_War {
         }
 
         if (redKnightClanId == 0) {
-            if (clan.getOnlineClanMember().length <= Config.혈맹접속인원) {
+            if (clan.getOnlineMemberCount() <= Config.혈맹접속인원) {
                 SC_SystemMessage.send(player, "접속한 혈맹원이 " + Config.혈맹접속인원 + "명 이상이면 선포가 가능합니다.");
                 return;
             }
         }
 
-        final MJWar enemyWar = enemyClan.getCurrentWar();
+        final War enemyWar = enemyClan.getCurrentWar();
 
         /*
          * 일반 혈맹전.

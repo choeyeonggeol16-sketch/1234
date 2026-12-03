@@ -1,30 +1,28 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
-import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
+import static l1j.server.server.model.item.function.CreatureItemActions.*;
+
+
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1EffectInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.poison.L1DamagePoison;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.MJCommons;
+import l1j.server.server.model.character.effect.poison.DamagePoison;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.eKind;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class DemolitionItemEffect {
@@ -32,13 +30,12 @@ final class DemolitionItemEffect {
 
     public static boolean 데몰리션(L1PcInstance pc, int targetId, L1ItemInstance item) {
         if (pc == null || item == null || item.getItemId() != 707781
-                || pc.getInventory().getItem(item.getId()) != item
+                || pc.getInventory().GetByServerID(item.getId()) != item
                 || pc.isDead() || pc.get_teleport()) return false;
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-        L1Object target = L1World.getInstance().findObject(targetId);
-        Random random = ThreadLocalRandom.current();
-        int rnd = random.nextInt(100) + 1;
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
+        int rnd = GameRandom.nextInt(100) + 1;
         if ((pc.getType() == 7 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
                 if (target instanceof L1PcInstance) {
@@ -64,7 +61,7 @@ final class DemolitionItemEffect {
                         SC_SystemMessage.send(pc, "세이프티존에서는 사용할 수 없습니다.");
                         return false;
                     }
-                    if (MJCommons.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return false;
                     }
                     if (pc.isInvisble()) {
@@ -75,7 +72,7 @@ final class DemolitionItemEffect {
                         SC_SystemMessage.send(pc, "한손 둔기 착용 시에만 사용가능합니다.");
                         return false;
                     }
-                    if (!pc.getInventory().checkItem(41246, 100)) {
+                    if (!pc.getInventory().HaveItemByClassId(41246, 100)) {
                         SC_SystemMessage.send(pc, "마법 재료가 부족합니다.");
                         return false;
                     }
@@ -99,14 +96,14 @@ final class DemolitionItemEffect {
                     int probability = 0;
                     attackLevel = pc.getLevel();
                     defenseLevel = member.getLevel();
-                    int shockStunPoint = pc.getResistance().getSpecialPierce(eKind.FEAR) + pc.getResistance().getSpecialPierce(eKind.ALL);
-                    final int 데몰리션시간 = DurationChoiceItems.demolition(random);
+                    int shockStunPoint = pc.GetSpecialPierce(eKind.FEAR) + pc.GetSpecialPierce(eKind.ALL);
+                    final int 데몰리션시간 = DurationChoiceItems.demolition(GameRandom.current());
                     if (shockStunPoint > 0) {
                         attackLevel += Math.round(((double)shockStunPoint * (double)Config.STUNHIT_TO_LEVEL11));
                     }
                     probability = (int)+Config.데페기본확률 + ((attackLevel - defenseLevel) * 2);
                     probability += pc.getImpactUp();
-                    int resistance = (member.getResistance().getSpecialResistance(eKind.FEAR) + member.getResistance().getSpecialResistance(eKind.ALL)) / Config.내성배율;
+                    int resistance = (member.GetSpecialResistance(eKind.FEAR) + member.GetSpecialResistance(eKind.ALL)) / Config.내성배율;
                     if (resistance > 0) {
                         probability -= resistance;
                     }
@@ -132,12 +129,12 @@ final class DemolitionItemEffect {
                         SC_SkillSound.broadcast(member, member.getId(), 14449);
                         int 요정 = (int)((double)데몰리션시간 * Config.리버레이션절감);
                         if (member.hasSkillEffect(L1SkillId.리버레이션)) {
-                            L1DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 요정);
+                            DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 요정);
                             L1EffectSpawn.getInstance().spawnEffect(9418, 요정, member.getX(), member.getY(), member.getMapId());
                             L1EffectSpawn.getInstance().spawnEffect(881162, 요정, member.getX(), member.getY(), member.getMapId());
                             member.setSkillEffect(STATUS_FREEZE, 요정);
                         } else {
-                            L1DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 데몰리션시간);
+                            DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 데몰리션시간);
                             L1EffectSpawn.getInstance().spawnEffect(9418, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
                             L1EffectSpawn.getInstance().spawnEffect(881162, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
                             member.setSkillEffect(STATUS_FREEZE, 데몰리션시간);

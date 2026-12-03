@@ -3,9 +3,8 @@ package l1j.server.server.model.item.function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.L1ItemDelay;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_ItemUse;
 import l1j.server.server.utils.SupplementalItemIds;
 
@@ -14,14 +13,17 @@ final class ItemActionService {
     private static final Logger LOG=Logger.getLogger(CS_ItemUse.class.getName());
     private ItemActionService() {}
 
-    static void use(CIOClient client, L1PcInstance pc, L1ItemInstance item,
+    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         final int itemId=item.getItem().getItemId();
+        // Existing inventories may still contain these retired items.
+        if (itemId == 474747 || itemId == 474748 || itemId == 700085 || itemId == 700086
+                || itemId == 3000109) return; // Retired clan passage scroll.
         if(SupplementalItemIds.contains(itemId)) {
             SupplementalItemActions.use(client,pc,item,targetId);
             return;
         }
-        if(!ItemTargetDecoder.showSelection(pc,itemId)) return;
+        if(!ItemTargetDecoder.showSelection(pc,itemId,name)) return;
         if(!ItemActionAdmission.canUse(pc,item)) return;
         // Keep the diagnostic value/order without allocating a context (or scanning
         // the target inventory) for an item rejected by admission or handled by
@@ -41,10 +43,12 @@ final class ItemActionService {
             if (ItemActionPreparation.stopsDispatch(pc, item, itemId)) return;
         } else {
             // Equipment does not require targeting, a decoded context or
-            // delayed-consumable timestamp persistence. Preserve the existing
-            // dispatcher handling and the same successful-use tail.
+            // delayed-consumable timestamp persistence.
             ItemActionDispatcher.useEquipment(pc, item, type2);
-            L1ItemDelay.onItemUse(pc, item);
+            if (type2 == 2 && (itemId == 20077 || itemId == 20062 || itemId == 120077)
+                    && item.isEquipped() && !pc.isInvisble()) {
+                pc.beginInvisTimer();
+            }
             return;
         }
         final ItemActionContext use = new ItemActionContext(

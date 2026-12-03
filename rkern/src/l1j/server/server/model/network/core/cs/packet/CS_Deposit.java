@@ -1,13 +1,13 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.MJWarSystem.MJCastleWar;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
 public final class CS_Deposit {
 
@@ -15,7 +15,7 @@ public final class CS_Deposit {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int targetId,
             int amount) {
 
@@ -42,7 +42,7 @@ public final class CS_Deposit {
         }
 
         final L1Clan clan =
-                L1World
+                CWorld
                         .getInstance()
                         .getClan(
                                 player.getClanid());
@@ -68,8 +68,8 @@ public final class CS_Deposit {
             return;
         }
 
-        final MJCastleWarBusiness business =
-                MJCastleWarBusiness
+        final CCastleSiegeManager business =
+                CCastleSiegeManager
                         .getInstance();
 
         /*
@@ -86,7 +86,7 @@ public final class CS_Deposit {
             return;
         }
 
-        final MJCastleWar war =
+        final CCastle war =
                 business.get(castleId);
 
         if (war == null) {
@@ -110,8 +110,8 @@ public final class CS_Deposit {
             return;
         }
 
-        try (l1j.server.server.model.L1InventoryTransaction tx =
-                l1j.server.server.model.L1InventoryTransaction.begin(player, MJCastleWarBusiness.TREASURY_ORDER_KEY)) {
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
+                l1j.server.server.model.inventory.L1InventoryTransaction.begin(player, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
             if (!tx.debit(L1ItemId.ADENA, amount)) return;
             final Runnable treasury = business.stageTreasury(tx, castleId, amount);
             tx.commit(treasury);

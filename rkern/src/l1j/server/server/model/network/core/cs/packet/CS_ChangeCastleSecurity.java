@@ -1,12 +1,12 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
-import l1j.server.MJWarSystem.MJCastleWar;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
 public final class CS_ChangeCastleSecurity {
 
@@ -14,7 +14,7 @@ public final class CS_ChangeCastleSecurity {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int objId,
             int type) {
 
@@ -39,7 +39,7 @@ public final class CS_ChangeCastleSecurity {
         }
 
         final L1Clan clan =
-                L1World
+                CWorld
                         .getInstance()
                         .getClan(clanId);
 
@@ -54,11 +54,11 @@ public final class CS_ChangeCastleSecurity {
             return;
         }
 
-        final MJCastleWarBusiness business =
-                MJCastleWarBusiness
+        final CCastleSiegeManager business =
+                CCastleSiegeManager
                         .getInstance();
 
-        final MJCastleWar war =
+        final CCastle war =
                 business.get(castleId);
 
         if (war == null) {
@@ -80,8 +80,8 @@ public final class CS_ChangeCastleSecurity {
             return;
         }
 
-        try (l1j.server.server.model.L1InventoryTransaction tx =
-                l1j.server.server.model.L1InventoryTransaction.begin(pc, MJCastleWarBusiness.TREASURY_ORDER_KEY)) {
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
+                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
             Runnable treasury = type == 1 ? business.stageTreasury(tx, castleId, -100000) : () -> {};
             if (type != 1) tx.sql(con -> { /* owner/FIFO receipt for the state transition */ });
             tx.commit(() -> {

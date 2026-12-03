@@ -3,6 +3,36 @@ package l1j.server.server.model.character.skill;
 import l1j.server.Config;
  
 public class L1SkillId {
+    public static int normalSkillForRemovedPassive(int legacyId) {
+        return switch (legacyId) {
+            case 기간틱 -> GIGANTIC;
+            case 프라이드 -> PRIDE;
+            case 일루션리치 -> IllUSION_LICH;
+            case 일루션골렘 -> IllUSION_DIAMONDGOLEM;
+            case 솔리드캐리지 -> SOLID_CARRIAGE;
+            case 이베이젼 -> DRESS_EVASION;
+            case 버닝 -> BURNING_SPIRIT;
+            case 샤이닝아머 -> SHINING_ARMOR;
+            case 마제스티 -> MAJESTY;
+            default -> 0;
+        };
+    }
+
+    public static boolean isRemovedPassiveConversion(int skillId) {
+        return normalSkillForRemovedPassive(skillId) != 0;
+    }
+
+    public static int restoredActiveSkillClass(int skillId) {
+        return switch (skillId) {
+            case SHINING_ARMOR, MAJESTY -> 0;
+            case SOLID_CARRIAGE, PRIDE -> 1;
+            case BURNING_SPIRIT, DRESS_EVASION -> 4;
+            case IllUSION_LICH, IllUSION_DIAMONDGOLEM -> 6;
+            case GIGANTIC -> 7;
+            default -> -1;
+        };
+    }
+
 	public static final int USER_WANTED = 32423423;
 	public static final int USER_WANTED1 = 32423424;
 	public static final int TELEPORT_RULER = 8463;
@@ -59,7 +89,6 @@ public class L1SkillId {
 	public static final int 엘븐스트라이크대기 = 24444;
 	public static final int 엘리멘탈대기 = 24445;
 	public static final int 접속보상쿨타임 = 24446;
-	public static final int 라우풀고정 = 24447;
 	//public static final int 리버레이션 = 1565;
 	public static final int 리버레이션 = 2794;
 	public static final int 리버레이션대기 = 25121;
@@ -120,7 +149,6 @@ public class L1SkillId {
 	public static final int 수배자의가호 = 77282;//미소피아 공격축복
 	public static final int vip의축복 = 77283;//미소피아 공격축복
 	/** 미소피아 버프 **/
-	public static final int 포커스3단 = 131313;//미소피아 공격축복
 	public static final int TOP_RANKER = 40005;
 	public static final int 정상의가호 = 80004;
 	public static final int 할파스의신의 = 2329;
@@ -202,14 +230,9 @@ public class L1SkillId {
 
 	public static final int STATUS_PET_FOOD = 1019;
 
-	public static final int NO_DIS = 60001; // 디스중첩
-	public static final int NO_DIS2 = 60002; // 디스중첩
-	
 	public static final int DELAY = 9999; // 광역스턴딜레이
 
 	public static final int BRAVE_AVATAR_1ST = 7100;
-	public static final int BRAVE_AVATAR_2ND = 7101;
-	public static final int BRAVE_AVATAR_3RD = 7102;
 	public static final int 주군의버프 = 10534;
 
 	public static final int 피씨방_버프 = 777888;
@@ -401,12 +424,11 @@ public class L1SkillId {
 	public static final int BRAVE_AURA = 117;
 	public static final int MAJESTY = 118;
 
-	public static final int BRAVE_AVATAR = 120;
+	public static final int BRAVE_AVATAR = 121;
 	public static final int GRACE_AVATAR = 122;
 	public static final int EMPIRE = 123;
 
-	// unknown = 119 - 120
-	// none = 121 - 128
+	// unknown = 119 - 120, 124 - 128
 	/*
 	 * Spirit Magic
 	 */
@@ -643,10 +665,6 @@ public class L1SkillId {
 	public static final int COOK_INT = 3076;
 	public static final int COOK_GROW = 3077;
 	
-	public static final int lv90 = 300200;
-	public static final int lv91 = 300201;
-	public static final int lv92 = 300202;
-	public static final int lv93 = 300203;
 
 	/** 수련자 음식 **/
 	public static final int 수련자의한우스테이크 = 3080;

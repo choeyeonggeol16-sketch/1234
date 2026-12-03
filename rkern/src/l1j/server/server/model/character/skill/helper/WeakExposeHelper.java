@@ -1,13 +1,14 @@
 package l1j.server.server.model.character.skill.helper;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.shared.GameRandom;
 
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.server.model.character.Attack.Helper.AttackSkillChanceConfig;
-import l1j.server.server.model.L1Character;
+
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
@@ -47,7 +48,7 @@ public final class WeakExposeHelper {
         // =====================================================
         final int token = pc.getMultiHitToken();
         if (pc.fouIsActive(token)) {
-            final int base = pc.getResistance().getFouDmgUp();
+            final int base = pc.GetFouDmgUp();
             final int add  = pc.fouConsumeAddThisHit(token);
 
             if (pc.fouIsFinished(token)) {
@@ -69,7 +70,7 @@ public final class WeakExposeHelper {
         // =====================================================
         final int probability = AttackSkillChanceConfig.get().weakExposeBaseChance() + addChance;
         if (probability <= 0 || (probability < 100
-                && ThreadLocalRandom.current().nextInt(100) > probability)) {
+                && GameRandom.nextInt(100) > probability)) {
             return 0;
         }
 
@@ -90,7 +91,7 @@ public final class WeakExposeHelper {
             applyStage(pc, 3);
             break;
         case 3:
-            if (pc.isPassive(MJPassiveID.FOU_SLAYER_BRAVE.toInt())) {
+            if (pc.isPassive(PassiveID.FOU_SLAYER_BRAVE.toInt())) {
                 pc.killSkillEffectTimer(STAGE_SKILL[3]);
                 applyStage(pc, 4);
             } else {

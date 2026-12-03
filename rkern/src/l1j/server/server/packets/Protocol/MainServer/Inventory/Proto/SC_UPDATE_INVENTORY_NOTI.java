@@ -1,17 +1,15 @@
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
-import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
-
-import l1j.server.server.model.network.core.session.CIOClient;
 import java.util.LinkedList;
 import java.util.List;
 
-import l1j.server.MJCompanion.Instance.MJCompanionInstanceCache;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.ItemInfo;
 /**
  * 인벤토리 아이템 갱신 통지 (0x024D) — repeated ItemInfo(1)만.
  */
@@ -41,11 +39,11 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
         SC_ItemName.send(pc, itemObjectId, description);
     }
 
-    public static void send_companion_control_item(L1PcInstance pc, int itemObjectId, MJCompanionInstanceCache cache) {
+    public static void send_companion_control_item(L1PcInstance pc, int itemObjectId, CompanionInstanceCache cache) {
         if (pc != null) sendCompanion(pc.getNetConnection(), itemObjectId, cache);
     }
 
-    public static boolean sendCompanion(CIOClient client, int itemObjectId, MJCompanionInstanceCache cache) {
+    public static boolean sendCompanion(CUserSocket client, int itemObjectId, CompanionInstanceCache cache) {
         boolean summoned = cache.get_is_summoned();
         boolean dead = cache.get_is_dead();
         boolean oblivion = cache.get_is_oblivion();
@@ -79,7 +77,7 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _items);
     }
 
-    public static boolean sendFields(CIOClient recipient, List<ItemInfo> _items) {
+    public static boolean sendFields(CUserSocket recipient, List<ItemInfo> _items) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_UPDATE_INVENTORY_NOTI, Proto.capacityBound(65535L));
         if (writer == null) return false;
         try {
@@ -96,12 +94,12 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_UPDATE_INVENTORY_NOTI);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         List<ItemInfo> proto100_items = new LinkedList<>();
 
         return sendFields(protoRecipient, proto100_items);
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 

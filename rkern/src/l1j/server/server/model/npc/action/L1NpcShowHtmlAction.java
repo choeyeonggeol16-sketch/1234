@@ -23,9 +23,9 @@ import java.util.ArrayList;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.npc.L1NpcHtml;
+import l1j.server.server.model.npc.dialog.L1NpcHtml;
 import l1j.server.server.utils.IterableElementList;
 
 public class L1NpcShowHtmlAction extends L1NpcXmlAction {
@@ -47,7 +47,7 @@ public class L1NpcShowHtmlAction extends L1NpcXmlAction {
 	}
 
 	@Override
-	public L1NpcHtml execute(String actionName, L1PcInstance pc, L1Object obj, byte[] args) {
+	public L1NpcHtml execute(String actionName, L1PcInstance pc, CWorldObject obj, byte[] args) {
 		return new L1NpcHtml(_htmlId, _args);
 	}
 

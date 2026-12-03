@@ -16,7 +16,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.prefs.Preferences;
-
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -42,11 +41,12 @@ import com.sun.management.OperatingSystemMXBean;
 
 import l1j.server.Config;
 import l1j.server.Server;
+import l1j.server.server.authd.CAccountContainer;
 import l1j.server.server.GameServer;
-import l1j.server.server.Controller.LoginController;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.datatables.IpTable;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.SystemUtil;
@@ -88,7 +88,7 @@ public class chocco extends JFrame {
     public static javax.swing.JLayeredPane layout1;
     private javax.swing.JLayeredPane layout2, layout3, layout4, layout5;
     private javax.swing.JInternalFrame iframe, iframe2, iframe3;
-    private JTextField chat, name, exp, lawful, karma, adena, item, enweapon, enarmor, weightlimit, chatlvl, maxuser;
+    private JTextField chat, name, exp, lawful, karma, adena, item, weightlimit, chatlvl, maxuser;
     private JTabbedPane tabframe, chocco;
     private JScrollPane spGlobalChat, spClanChat, spPartyChat, spWhisper, spShop, spTrade, spWarehouse, spEnchant, spPickup, spUserList;
 
@@ -98,7 +98,7 @@ public class chocco extends JFrame {
     private JMenuItem menu1, menu2, menu3, menu4, menu5, menu6, menu7;
 
     public static JFrame setting;
-    private JLabel exp1, lawful1, karma1, adena1, item1, enweapon1, enarmor1, weightlimit1, chatlvl1, maxuser1;
+    private JLabel exp1, lawful1, karma1, adena1, item1, weightlimit1, chatlvl1, maxuser1;
 
     private JFrame userFrame;
     private JTextArea statusArea;
@@ -297,28 +297,19 @@ public class chocco extends JFrame {
 
         JMenu report = menu("보고서");
         addItem(report, "메모리", () -> showSimpleReport("메모리", "사용 메모리 : " + SystemUtil.getUsedMemoryMB() + " MB"));
-        addItem(report, "인스턴스", () -> showSimpleReport("인스턴스", "온라인 유저 : " + LoginController.getInstance().getOnlinePlayerCount() + "\n스레드 : " + Thread.activeCount()));
+        addItem(report, "인스턴스", () -> showSimpleReport("인스턴스", "온라인 유저 : " + CAccountContainer.getInstance().getOnlinePlayerCount() + "\n스레드 : " + Thread.activeCount()));
         JMenu creature = menu("크리처 분포");
         addItem(creature, "유저 분포", this::showUserManager);
         addDisabledItem(creature, "NPC 분포");
         report.add(creature);
         addDisabledItem(report, "아이템 분포");
         addDisabledItem(report, "공격형 몬스터 주변");
-        addItem(report, "시간 분석", () -> showNetworkReport("시간 분석", l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics::timings));
-        addItem(report, "시간 분석 초기화", () -> { l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics.resetTiming(); showSimpleReport("시간 분석", "완료 시간 통계를 초기화했습니다."); });
-        addItem(report, "패킷 카운트", () -> showNetworkReport("패킷 카운트", l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics::packetCounts));
-        addItem(report, "패킷 카운트 초기화", () -> { l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics.resetCounts(); showSimpleReport("패킷 카운트", "패킷 카운트를 초기화했습니다. 최근 기록은 유지됩니다."); });
-        addDisabledItem(report, "프로파일 초기화");
-        addItem(report, "프로파일", () -> showNetworkReport("프로파일", this::networkProfile));
         addDisabledItem(report, "테스트");
         addDisabledItem(report, "NPC 핑");
         addItem(report, "소켓", () -> showNetworkReport("소켓", this::networkSockets));
-        addItem(report, "종료 사유·최근 패킷 128개", this::showRecentPackets);
         addItem(report, "유저", this::showUserManager);
         addItem(report, "참조·수명 상태", () -> showNetworkReport("참조·수명 상태", this::networkReferences));
         addItem(report, "풀·회수 진단", this::showPoolReport);
-        addItem(report, "전송량 초기화", () -> { l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics.resetTraffic(); showSimpleReport("전송률", "수신/송신 접수량 통계를 초기화했습니다."); });
-        addItem(report, "전송률", () -> showNetworkReport("전송률", l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics::traffic));
         addItem(report, "서버 시간", () -> showSimpleReport("서버 시간", LocalTime.now().toString()));
         addDisabledItem(report, "공유 팩토리 보고");
 
@@ -396,43 +387,18 @@ public class chocco extends JFrame {
             }
         }.execute();
     }
-    private void showRecentPackets() {
-        String text = JOptionPane.showInputDialog(this, "소켓 보고서의 진단 id를 입력하세요. 확장 요청은 종류·명령 번호도 표시합니다.");
-        if (text == null) return;
-        try {
-            long id = Long.parseLong(text.trim());
-            showNetworkReport("종료 사유·최근 패킷 128개(확장 명령 포함)", () -> l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics.recent(id));
-        } catch (NumberFormatException failure) { showSimpleReport("최근 패킷", "숫자 id를 입력하세요."); }
-    }
-    private String networkProfile() {
-        StringBuilder text = new StringBuilder("Native 성능 샘플(availabilityFlags로 가용성 확인):\n")
-                .append(l1j.server.Server.networkPerformance()).append("\nNative worker 상태:\n");
-        long[] workers = l1j.server.Server.networkThreadDiagnostics();
-        for (int offset = 0; offset + 2 < workers.length; offset += 3) {
-            text.append("owner=").append(offset / 3).append(" callbacks=").append(workers[offset])
-                    .append(" totalMs=").append(workers[offset + 1])
-                    .append(" activeSinceMs=").append(workers[offset + 2]).append('\n');
-        }
-        return text.append("\n확장 요청은 종류·명령 번호를 함께 표시합니다.\n")
-                .append(l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics.workers()).toString();
-    }
     private String networkSockets() {
-        StringBuilder text = new StringBuilder(l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics.connections());
-        text.append("\n선택적 송신 생략=").append(l1j.server.server.model.network.core.connection.CUserSocket.softSendRejections()).append('\n');
         long[][] rows = l1j.server.Server.networkSocketDiagnostics();
-        text.append("\nNative sockets=").append(rows.length)
-                .append("\n[handle,number,socket,closing,terminal,packetLease,readPosted,writePosted,outputBytes,addressFamily,ipv4,port]\n")
-                .append("outputBytes는 native 출력 큐만의 잔여량이며 Java 준비량/실행 전 예약량은 별도입니다.\n");
+        StringBuilder text = new StringBuilder("JProRing sockets=").append(rows.length)
+                .append("\n[id,number,socket,closing,terminal,packetLease,readPosted,writePosted,outputBytes,addressFamily,ipv4,port]\n");
         for (int i = 0; i < Math.min(rows.length, 512); i++) text.append(java.util.Arrays.toString(rows[i])).append('\n');
         if (rows.length > 512) text.append("최대 512개 표시\n");
         return text.toString();
     }
     private String networkReferences() {
-        return "Native 객체의 정확한 refcount를 노출하는 API는 없습니다. 아래는 실제 등록/대여/I/O 상태입니다.\n"
-                + "[보유 번호 소켓,로그인 소켓,진입 계정,중복 진입 거절]\n"
+        return "[보유 번호 소켓,로그인 소켓,진입 계정,중복 진입 거절]\n"
                 + java.util.Arrays.toString(l1j.server.Server.networkAccountRegistryDiagnostics())
-                + "\n[송신 접수,실행,암호화 frame,평문 frame,정상종료,강제종료,거절,pending,owner오류]\n"
-                + java.util.Arrays.toString(l1j.server.Server.networkSendDiagnostics()) + "\n" + networkSockets();
+                + "\n" + networkSockets();
     }
 
     private void showPoolReport() {
@@ -453,7 +419,8 @@ public class chocco extends JFrame {
                         if (p.getName().equals("direct")) text.append("JVM direct 전체 bytes=").append(p.getMemoryUsed()).append('\n');
                     text.append("프로세스/Native 메모리는 위 JVM 수치와 범위가 다릅니다.\n")
                         .append(Server.networkPoolReport()).append("\n화면로그 [대기건수,대기글자,생략건수,갱신예약]=")
-                        .append(java.util.Arrays.toString(ManagerLogBuffer.diagnostics()));
+                        .append(java.util.Arrays.toString(ManagerLogBuffer.diagnostics()))
+                        .append("\nLogD ").append(CLogD.getInstance().diagnostics());
                     return text.toString();
                 }
                 protected void done() {
@@ -622,8 +589,6 @@ public class chocco extends JFrame {
         weightlimit = new JTextField("", 5);
         lawful = new JTextField("", 5);
         karma = new JTextField("", 5);
-        enweapon = new JTextField("", 5);
-        enarmor = new JTextField("", 5);
         set = new JButton("설정 저장");
 
         chatlvl1 = new JLabel(" 채팅 레벨");
@@ -634,8 +599,6 @@ public class chocco extends JFrame {
         weightlimit1 = new JLabel("무게 최대치");
         lawful1 = new JLabel("라우풀 배율");
         karma1 = new JLabel("카르마 배율");
-        enweapon1 = new JLabel("무기 인챈율");
-        enarmor1 = new JLabel("방어 인챈율");
 
         JPanel panel = new JPanel(new GridLayout(0, 2, 5, 3));
         panel.setBackground(WIN_FACE);
@@ -648,8 +611,6 @@ public class chocco extends JFrame {
         panel.add(weightlimit1); panel.add(weightlimit);
         panel.add(lawful1); panel.add(lawful);
         panel.add(karma1); panel.add(karma);
-        panel.add(enweapon1); panel.add(enweapon);
-        panel.add(enarmor1); panel.add(enarmor);
 
         set.setMargin(new Insets(2, 8, 2, 8));
         set.addActionListener(e -> setMouseClicked(null));
@@ -679,8 +640,6 @@ public class chocco extends JFrame {
         weightlimit.setText(String.valueOf(Config.RATE_WEIGHT_LIMIT));
         lawful.setText(String.valueOf(Config.RATE_LAWFUL));
         karma.setText(String.valueOf(Config.RATE_KARMA));
-        enweapon.setText(String.valueOf(Config.ENCHANT_CHANCE_WEAPON));
-        enarmor.setText(String.valueOf(Config.ENCHANT_CHANCE_ARMOR));
 
         setting.setLocation(getX() + 120, getY() + 100);
         setting.setVisible(true);
@@ -699,7 +658,7 @@ public class chocco extends JFrame {
         if (message.isEmpty()) return;
 
         appendLog(txtTrade, "[******]  :  " + message);
-        L1World.getInstance().broadcastServerMessage("[******] " + message);
+        CWorld.getInstance().broadcastServerMessage("[******] " + message);
     }
 
     private void showSimpleReport(String title, String text) {
@@ -754,11 +713,22 @@ public class chocco extends JFrame {
 			first.setText("상태 : 로딩중");
 			first.setForeground(new Color(128, 0, 0));
 			serverStartAt = System.currentTimeMillis();
+			serverstart = true;
 			new Thread(() -> {
-				new Server();
+				try {
+					new Server();
+				} catch (IllegalStateException failure) {
+					java.util.logging.Logger.getLogger(chocco.class.getName())
+							.log(java.util.logging.Level.SEVERE, "서버 준비 실패", failure);
+					SwingUtilities.invokeLater(() -> {
+						serverstart = false;
+						serverStartAt = 0L;
+						first.setText("서버 준비 실패 · DB 확인 후 재시도");
+					});
+					return;
+				}
 				new ServerStart();
 			}, "Lineage Server-Boot").start();
-			serverstart = true;
 		} else {
 			JOptionPane.showMessageDialog(this, "이미 서버가 실행중입니다.", "Lineage Server", JOptionPane.ERROR_MESSAGE);
 		}
@@ -785,10 +755,10 @@ public class chocco extends JFrame {
 				_isManagerCommands = true;
 				new ManagerCommands(x, y);
 			} else {
-				MJMessageBox.show(this, "이미 창이 활성화 되어 있습니다.", false);
+				MessageBox.show(this, "이미 창이 활성화 되어 있습니다.", false);
 			}
 		} else {
-			MJMessageBox.show(this, "서버가 실행중이지 않습니다.", false);
+			MessageBox.show(this, "서버가 실행중이지 않습니다.", false);
 		}
 	}
 
@@ -802,7 +772,7 @@ public class chocco extends JFrame {
 			String value = (String) JOptionPane.showInputDialog(this, "이벤트를 시작하시겠습니까?", " Server Message", JOptionPane.QUESTION_MESSAGE, null, smallList, smallList[0]);
 			if (value != null) {
 				if (value.equals("올버프")) {
-					for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
+					for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 						if (pc == null) {
 							continue;
 						}
@@ -820,10 +790,10 @@ public class chocco extends JFrame {
 						}
 					}
 				} else if (value.equals("전체채금")) {
-					L1World.getInstance().set_worldChatElabled(false);
+					CWorld.getInstance().set_worldChatElabled(false);
 					appendLog(txtGlobalChat, "전체채금 실행");
 				} else if (value.equals("채금해제")) {
-					L1World.getInstance().set_worldChatElabled(true);
+					CWorld.getInstance().set_worldChatElabled(true);
 					appendLog(txtGlobalChat, "채금해제 실행");
 				} else {
 					JOptionPane.showMessageDialog(this, "준비중인 서비스 입니다..", " Server Message", JOptionPane.INFORMATION_MESSAGE);
@@ -853,15 +823,12 @@ public class chocco extends JFrame {
 			Config.RATE_WEIGHT_LIMIT = Double.parseDouble(weightlimit.getText());
 			Config.RATE_LAWFUL = Double.parseDouble(lawful.getText());
 			Config.RATE_KARMA = Double.parseDouble(karma.getText());
-			Config.ENCHANT_CHANCE_ARMOR = Integer.parseInt(enarmor.getText());
-			Config.ENCHANT_CHANCE_WEAPON = Integer.parseInt(enweapon.getText());
 
 			appendLog(txtGlobalChat, "\n        [   서버 설정   ]");
 			appendLog(txtGlobalChat, "    [설정] 채팅 레벨 : " + Config.GLOBAL_CHAT_LEVEL);
 			appendLog(txtGlobalChat, "    [설정] 최대 접속 인원 : " + Config.MAX_ONLINE_USERS);
 			appendLog(txtGlobalChat, "    [설정] 경험치 : " + Config.RATE_XP + " - 아데나 : " + Config.RATE_DROP_ADENA + " - 아이템 : " + Config.RATE_DROP_ITEMS);
 			appendLog(txtGlobalChat, "    [설정] 무게 : " + Config.RATE_WEIGHT_LIMIT + " - 라우풀 : " + Config.RATE_LAWFUL + " - 카르마 : " + Config.RATE_KARMA);
-			appendLog(txtGlobalChat, "    [설정] [인챈트] 무기 : " + Config.ENCHANT_CHANCE_WEAPON + " - 방어구 : " + Config.ENCHANT_CHANCE_ARMOR);
 			appendLog(txtGlobalChat, "       [  서버 설정 완료  ]");
 			setting.setVisible(false);
 		} catch (Exception e) {
@@ -876,9 +843,9 @@ public class chocco extends JFrame {
 				if (!message.isEmpty()) {
 					if (name.getText().trim().isEmpty()) {
 						appendLog(txtTrade, "[******]  :  " + message);
-						L1World.getInstance().broadcastServerMessage("[******] " + message);
+						CWorld.getInstance().broadcastServerMessage("[******] " + message);
 					} else {
-						L1PcInstance pc = L1World.getInstance().getPlayer(name.getText().trim());
+						L1PcInstance pc = CWorld.getInstance().getPlayer(name.getText().trim());
 						if (pc != null) {
 							appendLog(txtWhisper, "[******] -> [" + name.getText() + "]  :  " + message);
 							SC_SystemMessage.send(pc, "[******] -> " + message);
@@ -909,7 +876,7 @@ public class chocco extends JFrame {
 
 	private void menu1ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && userlist.getSelectedItem() != null) {
-			L1PcInstance players = L1World.getInstance().getPlayer(userlist.getSelectedItem());
+			L1PcInstance players = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (players != null) {
 				GameServer.disconnectChar(userlist.getSelectedItem());
 				JOptionPane.showMessageDialog(this, players.getName() + "를 강제추방 하였습니다.", "Server Message", JOptionPane.INFORMATION_MESSAGE);
@@ -922,7 +889,7 @@ public class chocco extends JFrame {
 
 	private void menu2ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = L1World.getInstance().getPlayer(userlist.getSelectedItem());
+			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null && pc.getNetConnection() != null) {
 				IpTable.getInstance().banIp(pc.getNetConnection().getIp());
 				iplist.add(pc.getNetConnection().getIp());
@@ -935,7 +902,7 @@ public class chocco extends JFrame {
 
 	private void menu3ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && !inf && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = L1World.getInstance().getPlayer(userlist.getSelectedItem());
+			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null) new infomation(pc);
 		}
 	}
@@ -959,14 +926,14 @@ public class chocco extends JFrame {
 
 	private void menu7ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = L1World.getInstance().getPlayer(userlist.getSelectedItem());
+			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null) name.setText(pc.getName());
 		}
 	}
 
 	private void menu6ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && !inf && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = L1World.getInstance().getPlayer(userlist.getSelectedItem());
+			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null) new Give(pc);
 		}
 	}
@@ -982,7 +949,7 @@ public class chocco extends JFrame {
 		OperatingSystemMXBean osBean =
 				(OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
 
-		 LoginController lc = LoginController.getInstance();
+		 CAccountContainer lc = CAccountContainer.getInstance();
 
 		monitorScheduler.scheduleAtFixedRate(() -> {
 			try {

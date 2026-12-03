@@ -1,14 +1,13 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.character.skill.passive.PassiveInfo;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
  * SC_ALL_SPELL_PASSIVE_NOTI (0x0191) — 보유 패시브 전체 동기화
@@ -90,7 +89,7 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _passives);
     }
 
-    public static boolean sendFields(CIOClient recipient, List<SpellPassiveData> _passives) {
+    public static boolean sendFields(CUserSocket recipient, List<SpellPassiveData> _passives) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ALL_SPELL_PASSIVE_NOTI, Proto.capacityBound(128L + (_passives == null ? 0L : 64L * _passives.size())));
         if (writer == null) return false;
         try {
@@ -107,38 +106,48 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_ALL_SPELL_PASSIVE_NOTI);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         List<SpellPassiveData> proto12_passives = new ArrayList<>();
 
 
         return sendFields(protoRecipient, proto12_passives);
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 
-    public static boolean sendPassives(L1PcInstance recipient,
-            List<l1j.server.MJPassiveSkill.MJPassiveInfo> passives) {
-        return sendPassives(recipient == null ? null : recipient.getNetConnection(), passives);
-    }
-
-    public static boolean sendPassives(CIOClient recipient,
-            List<l1j.server.MJPassiveSkill.MJPassiveInfo> passives) {
-        final int count = passives.size();
+    /** Serialize the caller's snapshot without modifying or retaining it. */
+    public static boolean sendPassives(CUserSocket recipient, PassiveInfo[] passives, int start) {
         ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ALL_SPELL_PASSIVE_NOTI,
-                Proto.capacityBound(32L + 32L * count));
+                Proto.capacityBound(32L + 32L * (passives.length - start)));
         if (writer == null) return false;
         try {
-            for (int i = 0; i < count; i++) {
-                int id = passives.get(i).getPassiveId();
-                writer.msg(1).int32(1, id);
-                if (id == l1j.server.MJPassiveSkill.MJPassiveID.ARMOR_GUARD.toInt()) writer.int32(2, 10);
-                writer.end();
-            }
+            writePassives(writer, passives, start);
             return Proto.commit(writer);
         } finally {
             Proto.abort(writer);
         }
+    }
+
+    static void writePassives(ProtoWriter writer, PassiveInfo[] passives, int start) {
+        if (start == passives.length) return;
+        if (start == passives.length - 1) {
+            writePassive(writer, passives[start].getPassiveId());
+            return;
+        }
+        // Reproduce the old per-character HashMap iteration order for the login packet.
+        var byId = new HashMap<Integer, PassiveInfo>();
+        for (int i = start; i < passives.length; i++) {
+            PassiveInfo info = passives[i];
+            byId.put(info.getPassiveId(), info);
+        }
+        for (PassiveInfo info : byId.values()) writePassive(writer, info.getPassiveId());
+    }
+
+    private static void writePassive(ProtoWriter writer, int id) {
+        writer.msg(1).int32(1, id);
+        if (id == PassiveID.ARMOR_GUARD.toInt()) writer.int32(2, 10);
+        writer.end();
     }
 }

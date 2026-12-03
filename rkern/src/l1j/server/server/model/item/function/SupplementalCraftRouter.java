@@ -8,7 +8,7 @@ import l1j.server.server.model.L1TownLocation;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.business.RankBusiness;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -19,7 +19,7 @@ final class SupplementalCraftRouter {
 
     private SupplementalCraftRouter() {}
 
-    static void use(CIOClient client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
             
         switch (itemId) {
         case 5200101:
@@ -56,9 +56,6 @@ final class SupplementalCraftRouter {
             break;
         case 210083:
             CharacterSlotReceipt.useCharacterSlotExpansionAtomic(client, pc, l1iteminstance);
-            break;
-        case 474747:
-            ConsignmentItemActions.register(pc, l1iteminstance, l1iteminstance1);
             break;
         case 60035:
         case 40925:

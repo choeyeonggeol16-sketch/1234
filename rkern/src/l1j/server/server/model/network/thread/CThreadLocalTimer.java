@@ -4,13 +4,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jctools.queues.MpmcArrayQueue;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Spawn;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CNpcMaker;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.character.action.CCreatureController;
-import l1j.server.server.model.npc.ai.NpcServer;
+import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback.CIOThread;
 import l1j.server.server.model.network.thread.CIOThreadCallback.TaskHandle;
@@ -26,9 +27,11 @@ public final class CThreadLocalTimer {
 	private static final byte KIND_ITEM = 2;
 	private static final byte KIND_NPC_MAKER = 3;
 	private static final byte KIND_CHARACTER_SKILL = 5;
-	private static final byte KIND_PC_ITEM_DELAY = 6;
 	private static final byte KIND_NPC_TIMER = 7;
     private static final byte KIND_PC_TELEPORT = 8;
+    private static final byte KIND_EQUIPMENT = 9;
+    private static final byte KIND_PC_VIOLET = 10;
+    private static final byte KIND_PC_OBSERVER = 11;
 
     final int tickMs;
     final CSlot[] buckets;
@@ -57,14 +60,14 @@ public final class CThreadLocalTimer {
         if (node == null) node = new Node();
         final long now = CIOThread.nowMs();
         final long delay = Math.max(1L, delayMs);
-        node.dueMs = delay > Long.MAX_VALUE - now ? Long.MAX_VALUE : now + delay;
+        node.dueMs = now > Long.MAX_VALUE - delay ? Long.MAX_VALUE : now + delay;
         return node;
     }
 
     /** Must be called with wheel monitor held after full node initialization. */
     private void publish(Node node) {
-        if (closed || !owner.running ||
-                (node.handle != null && node.handle.isCancelled())) {
+        if (closed || (node.handle != null && node.handle.isCancelled())
+                || (node.payload instanceof CServerTimer timer && timer.isCancelled())) {
             if (node.handle != null) node.handle.cancel();
             recycleNode(node);
             return;
@@ -96,22 +99,47 @@ public final class CThreadLocalTimer {
             distant = extended;
         }
         distantSize = i + 1;
+        siftDistantUp(i, node);
+        // Cancellation may have run just before this node published its wheel.
+        final TaskHandle handle = node.handle;
+        if (handle != null) {
+            handle.distantWheel = this;
+            if (handle.isCancelled()) recycleNode(removeDistant(handle.distantIndex));
+        }
+    }
+
+    private void setDistant(int index, Node node) {
+        distant[index] = node;
+        if (node.payload instanceof CServerTimer timer) timer.distantIndex = index;
+        if (node.handle != null) node.handle.distantIndex = index;
+    }
+
+    private void siftDistantUp(int i, Node node) {
         while (i != 0) {
             final int parent = (i - 1) >>> 1;
             Node other = distant[parent];
             if (other.dueMs <= node.dueMs) break;
-            distant[i] = other;
+            setDistant(i, other);
             i = parent;
         }
-        distant[i] = node;
+        setDistant(i, node);
     }
 
-    private Node popDistant() {
-        final Node first = distant[0];
+    private Node removeDistant(int index) {
+        final Node removed = distant[index];
+        if (removed.payload instanceof CServerTimer timer) timer.distantIndex = -1;
+        if (removed.handle != null) {
+            removed.handle.distantIndex = -1;
+            removed.handle.distantWheel = null;
+        }
         final Node last = distant[--distantSize];
         distant[distantSize] = null;
-        if (distantSize == 0) return first;
-        int i = 0;
+        if (index == distantSize) return removed;
+        if (index > 0 && last.dueMs < distant[(index - 1) >>> 1].dueMs) {
+            siftDistantUp(index, last);
+            return removed;
+        }
+        int i = index;
         while (true) {
             final int left = (i << 1) + 1;
             if (left >= distantSize) break;
@@ -119,11 +147,20 @@ public final class CThreadLocalTimer {
             final int child = right < distantSize && distant[right].dueMs < distant[left].dueMs
                     ? right : left;
             if (last.dueMs <= distant[child].dueMs) break;
-            distant[i] = distant[child];
+            setDistant(i, distant[child]);
             i = child;
         }
-        distant[i] = last;
-        return first;
+        setDistant(i, last);
+        return removed;
+    }
+
+    synchronized void cancelDistant(CServerTimer timer) {
+        final int index = timer.distantIndex;
+        if (index >= 0) recycleNode(removeDistant(index));
+    }
+
+    synchronized void cancelDistant(TaskHandle handle) {
+        if (handle.distantWheel == this) recycleNode(removeDistant(handle.distantIndex));
     }
 
     /** Long-timer -> near wheel promotion during this shard's tick. */
@@ -131,8 +168,29 @@ public final class CThreadLocalTimer {
         final long window = (long) (size - 1) * tickMs;
         final long threshold = tickAtMs > Long.MAX_VALUE - window
                 ? Long.MAX_VALUE : tickAtMs + window;
-        while (distantSize != 0 && distant[0].dueMs <= threshold) {
-            Node node = popDistant();
+        // A cancelled far-future item timer needs no world event and
+        // need not occupy the heap until its original deadline. Limit the
+        // extra work per tick; live timers preserve the ordinary promotion path.
+        int staleBudget = 64;
+        while (distantSize != 0) {
+            final Node head = distant[0];
+            if (staleBudget > 0 && head.kind == KIND_ITEM) {
+                final Object object = CWorld.getInstance().findObjectBySmartId(head.l0);
+                if (!(object instanceof L1ItemInstance item)
+                        || !item.isItemTimerCurrent(head.p0, head.p1)) {
+                    recycleNode(removeDistant(0));
+                    staleBudget--;
+                    continue;
+                }
+            }
+            if (staleBudget > 0 && head.kind == KIND_NPC_MAKER
+                    && ((CNpcMaker) head.payload).isRetired()) {
+                recycleNode(removeDistant(0));
+                staleBudget--;
+                continue;
+            }
+            if (head.dueMs > threshold) break;
+            Node node = removeDistant(0);
             if (node.handle != null && node.handle.isCancelled()) {
                 recycleNode(node);
             } else {
@@ -157,6 +215,46 @@ public final class CThreadLocalTimer {
 		node.payload = task;
 		node.handle = handle;
         publish(node);
+    }
+
+    /** Aura deliveries carry their own session identity and use only the wheel lock. */
+    synchronized boolean schedulePartyAura(long delayMs, WheelTask task) {
+        if (closed || !owner.running) return false;
+        schedule(delayMs, task, null);
+        return true;
+    }
+
+    synchronized boolean scheduleEquipmentTick(long delayMs, CEquipmentTimer timer, long generation) {
+        if (closed) return false;
+        final Node node = obtainNode(delayMs);
+        node.kind = KIND_EQUIPMENT;
+        node.payload = timer;
+        node.l0 = generation;
+        publish(node);
+        return true;
+    }
+
+    synchronized boolean scheduleVioletBoy(long delayMs, L1PcInstance pc, int session, long phaseDeadlineMs) {
+        if (closed || !owner.running || !CServerTimer.ownerSignalsOpen()) return false;
+        final Node node = obtainNode(delayMs);
+        node.kind = KIND_PC_VIOLET;
+        node.payload = pc;
+        node.p0 = session;
+        // The wheel can retry delivery at a new dueMs without moving the old one-second phase.
+        node.l0 = phaseDeadlineMs;
+        publish(node);
+        return true;
+    }
+
+    synchronized boolean scheduleObserver(long delayMs, long smartId, int session, int generation) {
+        if (closed || !owner.running || !CServerTimer.ownerSignalsOpen()) return false;
+        final Node node = obtainNode(delayMs);
+        node.kind = KIND_PC_OBSERVER;
+        node.l0 = smartId;
+        node.p0 = session;
+        node.p1 = generation;
+        publish(node);
+        return true;
     }
 
 	synchronized void scheduleAction(
@@ -187,22 +285,6 @@ public final class CThreadLocalTimer {
         publish(node);
     }
 
-	synchronized void schedulePcItemDelay(
-			long delayMs,
-			long smartId,
-			int delayId,
-			int generation) {
-
-		final Node node =
-				obtainNode(delayMs);
-
-		node.kind = KIND_PC_ITEM_DELAY;
-		node.l0 = smartId;
-		node.p0 = delayId;
-		node.p1 = generation;
-        publish(node);
-    }
-
 	synchronized void scheduleNpcTimer(
 			long delayMs,
 			long smartId,
@@ -225,6 +307,8 @@ public final class CThreadLocalTimer {
 			int timerId,
 			int generation) {
 
+        if (closed || !owner.running)
+            throw new java.util.concurrent.RejectedExecutionException("Item timer wheel stopped");
 		final Node node =
 				obtainNode(delayMs);
 
@@ -237,9 +321,10 @@ public final class CThreadLocalTimer {
 
 	synchronized void scheduleNpcMaker(
 			long delayMs,
-			L1Spawn maker,
+			CNpcMaker maker,
 			int timerId,
 			int generation) {
+        if (maker == null || maker.isRetired()) return;
 
 		final Node node =
 				obtainNode(delayMs);
@@ -263,6 +348,7 @@ public final class CThreadLocalTimer {
 		node.kind = KIND_CHARACTER_SKILL;
 		node.payload = actor;
 		node.p0 = generation;
+		if (actor instanceof L1PcInstance pc) node.p1 = pc.getSessionStamp();
         publish(node);
     }
 
@@ -283,6 +369,7 @@ public final class CThreadLocalTimer {
                 slot.entries[i] = null;
             if (!owner.running) {
                 if (cur.handle != null) cur.handle.cancel();
+                if (cur.payload instanceof CServerTimer timer) timer.discard();
                 recycleNode(cur);
                 continue;
             }
@@ -313,12 +400,12 @@ public final class CThreadLocalTimer {
 						retryAction = !controller.AddExecutableTimer(cur.p0, cur.p1);
 					}
                 } else if (cur.kind == KIND_ITEM) {
-                    final Object item = L1World.getInstance().findObjectBySmartId(cur.l0);
-                    if (item instanceof L1ItemInstance) {
+                    final Object item = CWorld.getInstance().findObjectBySmartId(cur.l0);
+                    if (item instanceof L1ItemInstance live
+                            && live.isItemTimerCurrent(cur.p0, cur.p1)) {
                         // Saturation: keep the same timer node for next tick.
-                        // CWorld rechecks the registered object's identity.
-                        retryAction = !L1World.getInstance().AsyncItemTimer(
-                                (L1ItemInstance) item, cur.p0, cur.p1);
+                        // CWorld rechecks identity and the tile rechecks generation.
+                        retryAction = !CWorld.getInstance().AsyncItemTimer(live, cur.p0, cur.p1);
                     }
 				} else {
                     retryAction = dispatch(owner, cur);
@@ -365,54 +452,42 @@ public final class CThreadLocalTimer {
 			return false;
 		}
 
-		case KIND_ACTION: {
-			final CCreatureController controller =
-					(CCreatureController) node.payload;
-
-			if (controller != null) {
-				controller.TimerExpired(
-						node.p0,
-						node.p1);
-			}
-			return false;
-		}
-
-        case KIND_PC_TELEPORT: {
-            final Object obj = L1World.getInstance().findObjectBySmartId(node.l0);
-            if (obj instanceof L1PcInstance) {
-                final L1PcInstance pc = (L1PcInstance) obj;
-                if (pc.getSessionStamp() == node.p0
-                        && pc.teleportTimerEpoch() == node.p1
-                        && CIOThreadCallback.getInstance().shardOf(pc) == owner) {
-                    final CCreatureController controller = pc.getCreatureController();
-                    if (controller != null && controller.actor() == pc) {
-                        controller.AddExecutableTeleport(node.p1);
-                    }
-                }
-            }
+        case KIND_EQUIPMENT: {
+            ((CEquipmentTimer) node.payload).timerExpired(node.l0);
             return false;
         }
 
-		case KIND_PC_ITEM_DELAY: {
-            final Object obj = L1World.getInstance().findObjectBySmartId(node.l0);
-            if (obj instanceof L1PcInstance) {
-                final L1PcInstance pc = (L1PcInstance) obj;
+        case KIND_PC_VIOLET: {
+            final L1PcInstance pc = (L1PcInstance) node.payload;
+            if (!CServerTimer.ownerSignalsOpen() || !pc.VioletBoyTimerCurrent(node.p0, node.l0)) return false;
+            final CCreatureController controller = pc.getCreatureController();
+            return controller != null && controller.actor() == pc
+                    && !controller.AddExecutableVioletBoy(pc, node.p0, owner.idx, node.l0);
+        }
+
+        case KIND_PC_OBSERVER:
+            return owner.dispatchObserver(node.l0, node.p0, node.p1);
+
+        case KIND_PC_TELEPORT: {
+            final Object obj = CWorld.getInstance().findObjectBySmartId(node.l0);
+            if (obj instanceof L1PcInstance pc && pc.getSessionStamp() == node.p0
+                    && pc.teleportTimerEpoch() == node.p1
+                    && CIOThreadCallback.getInstance().shardOf(pc) == owner) {
                 final CCreatureController controller = pc.getCreatureController();
-                if (controller != null && controller.actor() == pc) {
-                    controller.AddExecutableItemDelay(node.p0, node.p1);
-                }
+                return controller != null && controller.actor() == pc
+                        && !controller.AddExecutableTeleport(pc, node.p0, node.p1);
             }
             return false;
         }
 
 		case KIND_NPC_TIMER: {
 			final Object obj =
-					L1World.getInstance()
+					CWorld.getInstance()
 							.findObjectBySmartId(
 									node.l0);
 
             if (obj instanceof L1NpcInstance) {
-                final NpcServer npcServer = NpcServer.getInstance();
+                final CNPCServer npcServer = CNPCServer.getInstance();
                 return npcServer.isRunning() && !npcServer.postNpcTimer((L1NpcInstance) obj,
                         node.l0, node.p0, node.p1);
             }
@@ -421,11 +496,11 @@ public final class CThreadLocalTimer {
 
 
 		case KIND_NPC_MAKER: {
-			final L1Spawn maker =
-					(L1Spawn) node.payload;
+			final CNpcMaker maker =
+					(CNpcMaker) node.payload;
 
-            if (maker != null) {
-                final NpcServer npcServer = NpcServer.getInstance();
+            if (maker != null && !maker.isRetired()) {
+                final CNPCServer npcServer = CNPCServer.getInstance();
                 return npcServer.isRunning() && !npcServer.postMakerTimer(maker, node.p0, node.p1);
             }
             return false;
@@ -441,19 +516,18 @@ public final class CThreadLocalTimer {
 
             if (actor == null || owner == null
                     || !actor.skillEffectHeartbeatValid(generation)) return false;
-            if (actor instanceof L1PcInstance) {
-                final L1PcInstance pc = (L1PcInstance) actor;
+            if (actor instanceof L1PcInstance pc) {
+                if (pc.getSessionStamp() != node.p1
+                        || CIOThreadCallback.getInstance().shardOf(pc) != owner) return false;
                 final CCreatureController controller = pc.getCreatureController();
-                if (controller != null && controller.actor() == pc) {
-                    controller.AddExecutableSkillHeartbeat(generation);
-                }
-                return false;
+                return controller != null && controller.actor() == pc
+                        && !controller.AddExecutableSkillHeartbeat(pc, node.p1, generation);
             }
 
             if (actor instanceof L1NpcInstance) {
                 // Do not release the heartbeat generation merely because
                 // the NPC event pool is saturated: retry this SAME wheel node.
-                final NpcServer npcServer = NpcServer.getInstance();
+                final CNPCServer npcServer = CNPCServer.getInstance();
                 if (npcServer.postNpcSkillHeartbeat((L1NpcInstance) actor, generation)) return false;
                 if (npcServer.isRunning()) return true;
                 actor.skillEffectHeartbeatRelease(generation);
@@ -495,19 +569,22 @@ public final class CThreadLocalTimer {
 
     // On stop, a scheduled callback must not retain PCs/NPCs/Spawn and
     // active timer handles. Reuse the same pooled nodes, no new executor.
-    synchronized void discardOnShutdown() {
-        // Set first: all subsequent schedules are discarded even if an
-        // external thread races the shutdown drain or arrives afterwards.
-        closed = true;
-        for (int i = 0; i < buckets.length; i++) {
-            CSlot slot = buckets[i];
-            buckets[i] = null;
+    void discardOnShutdown() {
+        final CSlot[] pending;
+        synchronized (this) {
+            closed = true;
+            pending = buckets.clone();
+            java.util.Arrays.fill(buckets, null);
+        }
+        for (CSlot bucket : pending) {
+            CSlot slot = bucket;
             while (slot != null) {
                 final CSlot next = slot.next;
                 for (int j = 0; j < slot.count; j++) {
                     final Node node = slot.entries[j];
                     slot.entries[j] = null;
                     if (node.handle != null) node.handle.cancel();
+                    if (node.payload instanceof CServerTimer timer) timer.discard();
                     recycleNode(node);
                 }
                 slot.clear();
@@ -515,9 +592,14 @@ public final class CThreadLocalTimer {
                 slot = next;
             }
         }
-        while (distantSize != 0) {
-            Node node = popDistant();
+        for (;;) {
+            final Node node;
+            synchronized (this) {
+                if (distantSize == 0) break;
+                node = removeDistant(0);
+            }
             if (node.handle != null) node.handle.cancel();
+            if (node.payload instanceof CServerTimer timer) timer.discard();
             recycleNode(node);
         }
     }
@@ -546,4 +628,27 @@ public final class CThreadLocalTimer {
 			dueMs = 0L;
 		}
 	}
+
+    // Each slot stores up to 1,000 callbacks.
+    // Allocate backing references lazily, preserving memory at low load.
+    static final class CSlot {
+        CThreadLocalTimer.Node[] entries = new CThreadLocalTimer.Node[16];
+        int count;
+        CSlot next;
+
+        void add(CThreadLocalTimer.Node node) {
+            if (count == entries.length) {
+                final int capacity = Math.min(1000, entries.length << 1);
+                final CThreadLocalTimer.Node[] expanded = new CThreadLocalTimer.Node[capacity];
+                System.arraycopy(entries, 0, expanded, 0, count);
+                entries = expanded;
+            }
+            entries[count++] = node;
+        }
+
+        void clear() {
+            next = null;
+            count = 0;
+        }
+    }
 }

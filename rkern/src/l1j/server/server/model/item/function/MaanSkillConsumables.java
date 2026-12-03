@@ -1,13 +1,11 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1ItemDelay;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.SpecialConsumableRouter.nowTimestamp;
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
 
 final class MaanSkillConsumables {
@@ -19,7 +17,7 @@ final class MaanSkillConsumables {
             tx.onFailure(() -> SC_SystemMessage.send(pc, "아이템 사용이 확정되지 않았습니다."));
             tx.commitAfterInventoryRelease(() -> {
                 castSelf(pc, L1SkillId.LIFE_MAAN);
-                L1ItemDelay.onItemUse(pc, item);
+                pc.getSharedReuseDelaysOfItems().UseDelayShareItem(item);
             });
         } catch (IllegalStateException failure) {
             SC_SystemMessage.send(pc, "아이템 처리가 진행 중입니다. 다시 시도해 주세요.");
@@ -33,7 +31,7 @@ final class MaanSkillConsumables {
             int skillId) {
 
         castSelf(pc, skillId);
-        item.setLastUsed(nowTimestamp());
+        item.SetLastUsedMillis(System.currentTimeMillis());
     }
 
     static void castSelf(

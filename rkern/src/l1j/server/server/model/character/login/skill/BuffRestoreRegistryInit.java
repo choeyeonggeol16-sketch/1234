@@ -1,31 +1,26 @@
 package l1j.server.server.model.character.login.skill;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.server.model.L1PolyMorph;
+import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_ElfIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-
+import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
+import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-
-
-import l1j.server.server.utils.eKind;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
-import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 /**
  * 스킬 로그인 복구 핸들러 등록부
  */
@@ -49,25 +44,24 @@ public final class BuffRestoreRegistryInit {
 
         // ================= 2. God_buff =================
         BuffRestoreRegistry.register(L1SkillId.God_buff, (pc, sid, polyId, rt, icon) -> {
-            pc.getAC().addAc(-2);
-            pc.getResistance().addSpecialResistance(eKind.SPIRIT, 10);
-            pc.addMaxHp(20);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-            pc.addMaxMp(13);
             SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
             SC_PacketBox.send(pc, SC_PacketBox.BUFFICON, 4914, rt);
         });
 
         // ================= 3. SHAPE_CHANGE =================
         BuffRestoreRegistry.register(L1SkillId.SHAPE_CHANGE,
-                (pc, sid, polyId, rt, icon) ->
-            L1PolyMorph.doPoly(pc, polyId, rt, L1PolyMorph.MORPH_BY_ITEMMAGIC, false));
+                (pc, sid, polyId, rt, icon) -> {
+                    if (pc.Transform(polyId, rt, TransformType.LOGIN, false))
+                        l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX.send(pc, 35, -1, false);
+                });
 
         // ================= 4. STATUS_BRAVE / ELFBRAVE / HASTE =================
         BuffRestoreRegistry.register(L1SkillId.STATUS_BRAVE, (pc, sid, polyId, rt, icon) -> {
             SC_SkillBrave.send(pc, pc.getId(), 1, rt);
             SC_SkillBrave.broadcast(pc, pc.getId(), 1, 0);
-            pc.setBraveSpeed(1);
+            pc.setStatusBraveMode(1);
         });
         BuffRestoreRegistry.register(L1SkillId.STATUS_ELFBRAVE, (pc, sid, polyId, rt, icon) -> {
             SC_SkillBrave.send(pc, pc.getId(), 3, rt);
@@ -90,16 +84,16 @@ public final class BuffRestoreRegistryInit {
 
         // ================= 6. COUNTER_MIRROR =================
         BuffRestoreRegistry.register(L1SkillId.COUNTER_MIRROR,
-                (pc, sid, polyId, rt, icon) -> pc.addWeightReduction(300));
+                (pc, sid, polyId, rt, icon) -> pc.applySkillModifierFromOwner(sid, 0));
 
         // ================= 7. DECREASE_WEIGHT / REDUCE_WEIGHT (공유 로직) =================
         BuffRestoreRegistry.register(L1SkillId.DECREASE_WEIGHT, (pc, sid, polyId, rt, icon) -> {
             icon[0] = rt / 16;
-            pc.addWeightReduction(180);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.REDUCE_WEIGHT, (pc, sid, polyId, rt, icon) -> {
             icon[0] = rt / 16;
-            pc.addWeightReduction(180);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
 
         // ================= 8. 단순 아이콘 — icon[N] = rt/4 =================
@@ -111,7 +105,10 @@ public final class BuffRestoreRegistryInit {
         registerIconDiv(L1SkillId.ERASE_MAGIC,     10, 4);
         registerIconDiv(L1SkillId.ADDITIONAL_FIRE, 11, 4);
         registerIconDiv(L1SkillId.MORTAL_BODY,     23, 4);
-        registerIconDiv(L1SkillId.FEAR,            25, 4);
+        BuffRestoreRegistry.register(L1SkillId.FEAR, (pc, sid, polyId, rt, icon) -> {
+            icon[25] = rt / 4;
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
+        });
         registerIconDiv(L1SkillId.PATIENCE,        26, 4);
         registerIconDiv(L1SkillId.DRAGON_SKIN,     28, 16);
         registerIconDiv(L1SkillId.CONCENTRATION,   20, 16);
@@ -123,23 +120,19 @@ public final class BuffRestoreRegistryInit {
         // ================= 9. WEAKNESS / DISEASE / BERSERKERS / GUARD_BREAK =================
         BuffRestoreRegistry.register(L1SkillId.WEAKNESS, (pc, sid, polyId, rt, icon) -> {
             icon[4] = rt / 4;
-            pc.addDmgup(-5);
-            pc.addHitup(-1);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
         });
         BuffRestoreRegistry.register(L1SkillId.DISEASE, (pc, sid, polyId, rt, icon) -> {
             icon[5] = rt / 4;
-            pc.addHitup(-6);
-            pc.getAC().addAc(12);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
         });
         BuffRestoreRegistry.register(L1SkillId.BERSERKERS, (pc, sid, polyId, rt, icon) -> {
             icon[7] = rt / 4;
-            pc.getAC().addAc(10);
-            pc.addDmgup(2);
-            pc.addHitup(8);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
         });
         BuffRestoreRegistry.register(L1SkillId.GUARD_BREAK, (pc, sid, polyId, rt, icon) -> {
             icon[27] = rt / 4;
-            pc.getAC().addAc(15);
+            pc.applySkillModifierFromOwner(sid, 15);
         });
 
         // ================= 10. 혈맹버프 8종 + 회복 =================
@@ -190,17 +183,8 @@ public final class BuffRestoreRegistryInit {
         registerSetTrue(L1SkillId.램페이지,        pc -> pc.램페이지(true));
         registerSetTrue(L1SkillId.에테리얼,        pc -> pc.에테리얼(true));
         registerSetTrue(L1SkillId.게일샷,         pc -> pc.게일샷(true));
-        registerSetTrue(L1SkillId.프라이드,        pc -> pc.프라이드(true));
         registerSetTrue(L1SkillId.어드밴스,        pc -> pc.어드밴스(true));
-        registerSetTrue(L1SkillId.솔리드캐리지,     pc -> pc.솔리드캐리지(true));
-        registerSetTrue(L1SkillId.버닝,          pc -> pc.버닝(true));
-        registerSetTrue(L1SkillId.이베이젼,        pc -> pc.이베이젼(true));
-        registerSetTrue(L1SkillId.일루션리치,      pc -> pc.일루션리치(true));
         registerSetTrue(L1SkillId.엠파이어오버로드,   pc -> pc.엠파이어오버로드(true));
-        registerSetTrue(L1SkillId.샤이닝아머,      pc -> pc.샤이닝아머(true));
-        registerSetTrue(L1SkillId.마제스티,        pc -> pc.마제스티(true));
-        registerSetTrue(L1SkillId.기간틱,         pc -> pc.기간틱(true));
-        registerSetTrue(L1SkillId.일루션골렘,      pc -> pc.일루션골렘(true));
         registerSetTrue(L1SkillId.포스스턴,        pc -> pc.포스스턴(true));
         registerSetTrue(L1SkillId.레이징포스,      pc -> pc.레이징포스(true));
         registerSetTrue(L1SkillId.래스트,         pc -> pc.래스트(true));
@@ -237,10 +221,6 @@ public final class BuffRestoreRegistryInit {
         registerSetTrue(L1SkillId.비욘드,         pc -> pc.비욘드(true));
         registerSetTrue(L1SkillId.가드피어호러,      pc -> pc.가드피어호러(true));
 
-        // 라우풀고정
-        BuffRestoreRegistry.register(L1SkillId.라우풀고정,
-                (pc, sid, polyId, rt, icon) -> pc.setLawfulStop(1));
-
         // ================= 13. 경험치보너스20 (이중 setSkillEffect 특수) =================
         BuffRestoreRegistry.register(L1SkillId.경험치보너스20, (pc, sid, polyId, rt, icon) -> {
             if (rt > 0) {
@@ -251,9 +231,9 @@ public final class BuffRestoreRegistryInit {
 
         // ================= 14. 할파스의신의 (장비 착용 조건) =================
         BuffRestoreRegistry.register(L1SkillId.할파스의신의, (pc, sid, polyId, rt, icon) -> {
-            if (pc.getInventory().isEquippedDirect(123111)
-                    || pc.getInventory().isEquippedDirect(123112)
-                    || pc.getInventory().isEquippedDirect(123113)) {
+            if (pc.getInventory().IsEquippedByClassIDCached(123111)
+                    || pc.getInventory().IsEquippedByClassIDCached(123112)
+                    || pc.getInventory().IsEquippedByClassIDCached(123113)) {
                 SC_InventoryIcon.icoEnd(pc, L1SkillId.할파스의신의1);
                 SC_InventoryIcon.icoNew(pc, L1SkillId.할파스의신의, 3942, rt, true);
             }
@@ -263,21 +243,12 @@ public final class BuffRestoreRegistryInit {
         BuffRestoreRegistry.register(L1SkillId.COMA_A, (pc, sid, polyId, rt, icon) -> {
             icon[30] = (rt + 16) / 32;
             icon[31] = 40;
-            pc.getAbility().addAddedCon(1);
-            pc.getAbility().addAddedDex(5);
-            pc.getAbility().addAddedStr(5);
-            pc.addHitRate(3);
-            pc.getAC().addAc(-3);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.COMA_B, (pc, sid, polyId, rt, icon) -> {
             icon[30] = (rt + 16) / 32;
             icon[31] = 41;
-            pc.getAbility().addSp(1);
-            pc.getAbility().addAddedCon(3);
-            pc.getAbility().addAddedDex(5);
-            pc.getAbility().addAddedStr(5);
-            pc.addHitRate(5);
-            pc.getAC().addAc(-8);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
 
         // ================= 16. EXP_POTION / EXP_BUFF =================
@@ -302,7 +273,7 @@ public final class BuffRestoreRegistryInit {
             icon[18] = cashTime(rt);
             icon[19] = 61;
             icon[38] = (rt <= 1020) ? 0 : 1;
-            pc.addMaxHp(50);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
             if (pc.isInParty()) {
                 pc.getParty().refreshPartyMemberStatus(pc);
@@ -313,72 +284,54 @@ public final class BuffRestoreRegistryInit {
             icon[18] = cashTime(rt);
             icon[19] = 62;
             icon[38] = (rt <= 1020) ? 0 : 1;
-            pc.addMaxMp(40);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
         });
         BuffRestoreRegistry.register(L1SkillId.STATUS_CASHSCROLL3, (pc, sid, polyId, rt, icon) -> {
             icon[18] = cashTime(rt);
             icon[19] = 63;
             icon[38] = (rt <= 1020) ? 0 : 1;
-            pc.addDmgup(3);
-            pc.addHitup(3);
-            pc.getAbility().addSp(3);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.STATUS_CASHSCROLL4, (pc, sid, polyId, rt, icon) -> {
             icon[18] = cashTime(rt);
             icon[19] = 63;
             icon[38] = (rt <= 1020) ? 0 : 1;
-            pc.getAbility().addSp(3);
-            pc.addBaseMagicHitUp(5);
-            pc.getResistance().addcalcPcDefense(3);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.STATUS_CASHSCROLL5, (pc, sid, polyId, rt, icon) -> {
             icon[18] = cashTime(rt);
             icon[19] = 63;
             icon[38] = (rt <= 1020) ? 0 : 1;
-            pc.addBowDmgup(3);
-            pc.addBowHitup(5);
-            pc.getResistance().addcalcPcDefense(3);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.STATUS_CASHSCROLL6, (pc, sid, polyId, rt, icon) -> {
             icon[18] = cashTime(rt);
             icon[19] = 63;
             icon[38] = (rt <= 1020) ? 0 : 1;
-            pc.addDmgRate(3);
-            pc.addHitup(5);
-            pc.getResistance().addcalcPcDefense(3);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
 
         // ================= 18. INSIGHT / PANIC / HORROR_OF_DEATH =================
         BuffRestoreRegistry.register(L1SkillId.INSIGHT, (pc, sid, polyId, rt, icon) -> {
             icon[21] = rt / 16;
-            pc.getAbility().addAddedStr((byte) 1);
-            pc.getAbility().addAddedDex((byte) 1);
-            pc.getAbility().addAddedCon((byte) 1);
-            pc.getAbility().addAddedInt((byte) 1);
-            pc.getAbility().addAddedWis((byte) 1);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             pc.resetBaseMr();
         });
         BuffRestoreRegistry.register(L1SkillId.PANIC, (pc, sid, polyId, rt, icon) -> {
             icon[22] = rt / 16;
-            pc.getAbility().addAddedStr((byte) -1);
-            pc.getAbility().addAddedDex((byte) -1);
-            pc.getAbility().addAddedCon((byte) -1);
-            pc.getAbility().addAddedInt((byte) -1);
-            pc.getAbility().addAddedWis((byte) -1);
-            pc.getAbility().addAddedCha((byte) -1);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             pc.resetBaseMr();
         });
         BuffRestoreRegistry.register(L1SkillId.HORROR_OF_DEATH, (pc, sid, polyId, rt, icon) -> {
             icon[24] = rt / 4;
-            pc.getAbility().addAddedStr((byte) -10);
-            pc.getAbility().addAddedInt((byte) -10);
+            pc.applySkillModifierFromOwner(sid, 0x0a000aL);
         });
 
         // ================= 19. STATUS_FRUIT (다크호스 분기) =================
         BuffRestoreRegistry.register(L1SkillId.STATUS_FRUIT, (pc, sid, polyId, rt, icon) -> {
             icon[29] = rt / 4;
-            if (pc.isPassive(MJPassiveID.DARK_HORSE.toInt())) {
+            if (pc.isPassive(PassiveID.DARK_HORSE.toInt())) {
                 SC_SkillBrave.send(pc, pc.getId(), 3, rt);
                 SC_SkillBrave.broadcast(pc, pc.getId(), 3, 0);
                 pc.setBraveSpeed(3);
@@ -391,20 +344,15 @@ public final class BuffRestoreRegistryInit {
 
         // ================= 20. RESIST 계열 =================
         BuffRestoreRegistry.register(L1SkillId.RESIST_MAGIC, (pc, sid, polyId, rt, icon) -> {
-            pc.getResistance().addMr(10);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             SC_ElfIcon.send(pc, rt / 16, 0, 0, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.RESIST_ELEMENTAL, (pc, sid, polyId, rt, icon) -> {
-            pc.getResistance().addAllNaturalResistance(10);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             SC_ElfIcon.send(pc, 0, 0, rt / 16, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.ELEMENTAL_PROTECTION, (pc, sid, polyId, rt, icon) -> {
-            int attr = pc.getElfAttr();
-            if (attr == 1)      pc.getResistance().addEarth(50);
-            else if (attr == 2) pc.getResistance().addFire(50);
-            else if (attr == 4) pc.getResistance().addWater(50);
-            else if (attr == 8) pc.getResistance().addWind(50);
-            pc.getResistance().addSpecialPierce(eKind.SPIRIT, 3);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             SC_ElfIcon.send(pc, 0, 0, 0, rt / 16);
         });
 
@@ -412,99 +360,74 @@ public final class BuffRestoreRegistryInit {
         BuffRestoreRegistry.register(L1SkillId.ANTA_MAAN, (pc, sid, polyId, rt, icon) -> {
             icon[34] = rt / 30;
             icon[35] = 46;
-            pc.getResistance().addSpecialResistance(eKind.DRAGON_SPELL, 5);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.FAFU_MAAN, (pc, sid, polyId, rt, icon) -> {
             icon[34] = rt / 30;
             icon[35] = 47;
-            pc.getResistance().addSpecialResistance(eKind.SPIRIT, 5);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.LIND_MAAN, (pc, sid, polyId, rt, icon) -> {
             icon[34] = rt / 30;
             icon[35] = 48;
-            pc.getAbility().addSp(1);
-            pc.getResistance().addSpecialResistance(eKind.FEAR, 5);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.VALA_MAAN, (pc, sid, polyId, rt, icon) -> {
             icon[34] = rt / 30;
             icon[35] = 49;
-            pc.addDmgup(2);
-            pc.getResistance().addSpecialResistance(eKind.ABILITY, 5);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.BIRTH_MAAN, (pc, sid, polyId, rt, icon) -> {
             icon[34] = rt / 30;
             icon[35] = 50;
-            pc.getResistance().addSpecialResistance(eKind.SPIRIT, 5);
-            pc.getResistance().addSpecialResistance(eKind.DRAGON_SPELL, 5);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.SHAPE_MAAN, (pc, sid, polyId, rt, icon) -> {
             icon[34] = rt / 30;
             icon[35] = 51;
-            pc.getAbility().addSp(1);
-            pc.getResistance().addSpecialResistance(eKind.SPIRIT, 5);
-            pc.getResistance().addSpecialResistance(eKind.DRAGON_SPELL, 5);
-            pc.getResistance().addSpecialResistance(eKind.FEAR, 5);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.LIFE_MAAN, (pc, sid, polyId, rt, icon) -> {
             icon[34] = rt / 30;
             icon[35] = 52;
-            pc.addDmgup(2);
-            pc.getAbility().addSp(1);
-            pc.getResistance().addSpecialResistance(eKind.ALL, 5);
-            pc.getResistance().addSpecialPierce(eKind.ALL, 3);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
 
         // ================= 22. FEATHER_BUFF A~D =================
         BuffRestoreRegistry.register(L1SkillId.FEATHER_BUFF_A, (pc, sid, polyId, rt, icon) -> {
             icon[36] = rt / 16;
             icon[37] = 70;
-            pc.addHpr(3);
-            pc.addMpr(3);
-            pc.addDmgup(2);
-            pc.addHitup(2);
-            pc.addMaxHp(50);
-            pc.addMaxMp(30);
-            pc.getAbility().addSp(2);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.FEATHER_BUFF_B, (pc, sid, polyId, rt, icon) -> {
             icon[36] = rt / 16;
             icon[37] = 71;
-            pc.addHitup(2);
-            pc.getAbility().addSp(1);
-            pc.addMaxHp(50);
-            pc.addMaxMp(30);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.FEATHER_BUFF_C, (pc, sid, polyId, rt, icon) -> {
             icon[36] = rt / 16;
             icon[37] = 72;
-            pc.addMaxHp(50);
-            pc.addMaxMp(30);
-            pc.getAC().addAc(-2);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.FEATHER_BUFF_D, (pc, sid, polyId, rt, icon) -> {
             icon[36] = rt / 16;
             icon[37] = 73;
-            pc.getAC().addAc(-1);
+            pc.applySkillModifierFromOwner(sid, 0);
         });
 
         // ================= 23. DRAGON_BLOOD 3종 =================
         BuffRestoreRegistry.register(L1SkillId.ANTA_BUFF, (pc, sid, polyId, rt, icon) -> {
-            pc.getAC().addAc(-2);
-            pc.getResistance().addWater(50);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_OwnCharStatus.send(pc);
             SC_PacketBox.send(pc, SC_PacketBox.DRAGONBLOOD, 82, rt / 60);
         });
         BuffRestoreRegistry.register(L1SkillId.FAFU_BUFF, (pc, sid, polyId, rt, icon) -> {
-            pc.addHpr(3);
-            pc.addMpr(1);
-            pc.getResistance().addWind(50);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_OwnCharStatus.send(pc);
             SC_PacketBox.send(pc, SC_PacketBox.DRAGONBLOOD, 85, rt / 60);
         });
         BuffRestoreRegistry.register(L1SkillId.RIND_BUFF, (pc, sid, polyId, rt, icon) -> {
-            pc.addHitup(3);
-            pc.addBowHitup(3);
-            pc.getResistance().addFire(50);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_OwnCharStatus.send(pc);
             SC_PacketBox.send(pc, SC_PacketBox.DRAGONBLOOD, 88, rt / 60);
         });
@@ -538,7 +461,7 @@ public final class BuffRestoreRegistryInit {
         // ================= 27. POLY_RING_MASTER =================
         BuffRestoreRegistry.register(L1SkillId.POLY_RING_MASTER,
                 (pc, sid, polyId, rt, icon) ->
-            L1PolyMorph.doPoly(pc, polyId, rt, L1PolyMorph.MORPH_BY_LOGIN, true));
+            pc.Transform(polyId, rt, TransformType.LOGIN, true));
 
         // ================= 28. 축복 계열 4종 =================
         BuffRestoreRegistry.register(L1SkillId.SIDE_OF_ME_BLESSING,
@@ -552,7 +475,7 @@ public final class BuffRestoreRegistryInit {
 
         // ================= 29. FREEZEENG_ARMOR =================
         BuffRestoreRegistry.register(L1SkillId.FREEZEENG_ARMOR, (pc, sid, polyId, rt, icon) -> {
-            pc.addEffectedER(5);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
             sendScBuff(pc, L1SkillId.FREEZEENG_ARMOR, rt, 9490, 5889);
         });
@@ -562,19 +485,13 @@ public final class BuffRestoreRegistryInit {
                 (pc, sid, polyId, rt, icon) ->
             SC_InventoryIcon.icoNew(pc, L1SkillId.miso1, 4995, rt, true));
         BuffRestoreRegistry.register(L1SkillId.miso2, (pc, sid, polyId, rt, icon) -> {
-            pc.addMaxHp(100);
-            pc.getResistance().addMr(10);
-            pc.addHpr(2);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_SPMR.send(pc);
             SC_OwnCharAttrDef.send(pc);
             SC_InventoryIcon.icoNew(pc, L1SkillId.miso2, 4996, rt, true);
         });
         BuffRestoreRegistry.register(L1SkillId.miso3, (pc, sid, polyId, rt, icon) -> {
-            pc.addDmgup(3);
-            pc.addBowDmgup(3);
-            pc.addMaxMp(50);
-            pc.getAbility().addSp(3);
-            pc.addMpr(2);
+            pc.applySkillModifierFromOwner(sid, 0);
             SC_SPMR.send(pc);
             SC_OwnCharAttrDef.send(pc);
             SC_InventoryIcon.icoNew(pc, L1SkillId.miso3, 4997, rt, true);
@@ -582,19 +499,17 @@ public final class BuffRestoreRegistryInit {
 
         // ================= 31. ENCHANT_ACURUCY / CLEAR_MIND / MAJESTY / SHINING_ARMOR =================
         BuffRestoreRegistry.register(L1SkillId.ENCHANT_ACURUCY, (pc, sid, polyId, rt, icon) -> {
-            pc.addHitup(5);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             sendScBuff(pc, L1SkillId.ENCHANT_ACURUCY, rt, 9487, 5888);
         });
         BuffRestoreRegistry.register(L1SkillId.CLEAR_MIND, (pc, sid, polyId, rt, icon) -> {
-            pc.getAbility().addAddedStr((byte) 1);
-            pc.getAbility().addAddedDex((byte) 1);
-            pc.getAbility().addAddedInt((byte) 1);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             sendScBuff(pc, L1SkillId.CLEAR_MIND, rt, 745, 861, 5279);
         });
         BuffRestoreRegistry.register(L1SkillId.MAJESTY,
                 (pc, sid, polyId, rt, icon) -> sendScBuff(pc, L1SkillId.MAJESTY, rt, 9518, 5893));
         BuffRestoreRegistry.register(L1SkillId.SHINING_ARMOR, (pc, sid, polyId, rt, icon) -> {
-            pc.addEffectedER(10);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
             sendScBuff(pc, L1SkillId.SHINING_ARMOR, rt, 9483, 5892);
         });

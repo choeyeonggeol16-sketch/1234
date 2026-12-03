@@ -1,13 +1,15 @@
 package l1j.server.server.model.npc.ai;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.shared.GameRandom;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+
 import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 
 /**
@@ -45,14 +47,20 @@ public final class CDesirePQ {
     public static final byte PS_USE_SKILL         = 10;
     public static final byte PS_MOVE_TO           = 11;
     public static final byte PS_EFFECT_ACTION     = 12;
-    public static final byte PS_PET_DEFAULT       = 13;
+    public static final byte PS_EFFECT_ACTION2    = 13;
+    public static final byte PS_PET_DEFAULT       = 14;
+    public static final byte PS_MOVE_TO_TARGET    = 15;
+    public static final byte PS_MOVE_SUPER_PT     = 16;
+    public static final byte PS_MOVE_FREEWAY      = 17;
+    public static final byte PS_MOVE_FORMATION    = 18;
+
+    public static final int DF_ONE_TIME_METHOD = 0x20000000;
+    public static final int DF_NOT_INTERRUPTABLE = 0x40000000;
 
     public static final byte BLOCKED_ATTACK_NONE = 0;
     public static final byte BLOCKED_ATTACK_LANE = 1;
     public static final byte BLOCKED_ATTACK_RING = 2;
 
-    /** NC DesirePqSize is a warning threshold, not a hard eviction limit. */
-    /** NC value saturation at 0x005A5D70 in CDesirePQ::AddValue. */
     private static final float MAX_DESIRE_VALUE = 3.3e30f;
     private static final float IMMEDIATE_VALUE = -1.0f;
     private static final int IMMEDIATE_INDEX = -2;
@@ -61,8 +69,8 @@ public final class CDesirePQ {
     private static final float MOVE_AROUND_VALUE = 5.0f;
     private static final float ATTACK_DECAY = 6.6f;
     private static final float ATTACK_BOOST = 300.0f;
+    private static final int DEFAULT_ATTACK_BOOST_BITS = Float.floatToRawIntBits(ATTACK_BOOST);
     private static final float USE_SKILL_DECAY = 66000.0f;
-    private static final float USE_SKILL_BOOST = 100000.0f;
 
     private static final long DECAY_INTERVAL_MS = 5_000L;
 
@@ -75,13 +83,19 @@ public final class CDesirePQ {
     /** warrior_aggressive SEE_CREATURE */
     private static final float SIGHT_ATTACK_VALUE = 200.0f;
 
-    private byte[] states = new byte[INITIAL_SIZE];
-    private int[] targetIds = new int[INITIAL_SIZE];
-    private float[] values = new float[INITIAL_SIZE];
+    // A single ordinary desire needs no backing arrays. Promotion keeps the
+    // existing heap layout and is retained until the queue is cleared.
+    private byte inlineState = PS_MOVE_AROUND;
+    private int inlineTargetId;
+    private float inlineValue = MOVE_AROUND_VALUE;
+    private boolean inlineBoosted;
+    private byte[] states;
+    private int[] targetIds;
+    private float[] values;
+    private boolean[] boosted;
 
-    // MakeAttack (+0x58, +0x80, +0x74, +0x1c). One lazily allocated,
-    // flat primitive array rather than four independent per-NPC arrays.
-    // Packed as moveType, flag, auxiliary float bits, auxiliary integer.
+    // Flat optional payload: ordinary warrior ATTACK desires retain the
+    // default 300 boost without allocating this array. Four ints per slot.
     private int[] attackPayload;
     private int immediateAttackMoveType;
     private int immediateAttackFlag;
@@ -94,11 +108,10 @@ public final class CDesirePQ {
     private int[] skillMoveTypes;
     private int[] skillFlags;
     private int[] skillExtras;
-    private float[] skillEffectPoints;
+    private float[] skillBoosts;
 
-    private int size;
+    private int size = 1;
 
-    // NC CDesirePQ keeps its ordinary CDesire[] as a max-heap ordered by
     // CDesire::value (+0xA0).  Heap rebuilding is deferred until the next
     // selection so that several changes in the same AI tick cost one pass.
     private boolean heapDirty;
@@ -114,7 +127,7 @@ public final class CDesirePQ {
     private int immediateSkillMoveType;
     private int immediateSkillFlags;
     private int immediateSkillExtra;
-    private float immediateSkillEffectPoint;
+    private float immediateSkillBoost;
     private boolean activeImmediate;
 
     /** Current desire identity includes skill id for PS_USE_SKILL. */
@@ -122,16 +135,15 @@ public final class CDesirePQ {
     private int activeTargetId;
     private int activeSkillId;
 
+    // L1 admits one nearest ground-item desire at a time. Identity is kept
+    // separately from its primitive heap key so reused IDs never alias.
+    private L1ItemInstance getItemDesire;
+    private L1ItemInstance getItemAction;
+
     private long lastDecayAt;
 
     private CDesirePQ(final long nowMs) {
         lastDecayAt = nowMs;
-
-        // warrior::NO_DESIRE -> AddMoveAroundDesire(5, 5)
-        states[0] = PS_MOVE_AROUND;
-        targetIds[0] = 0;
-        values[0] = MOVE_AROUND_VALUE;
-        size = 1;
     }
 
     public static boolean isActive(final L1MonsterInstance npc) {
@@ -339,7 +351,7 @@ public final class CDesirePQ {
 
         if (packed != 0) {
             COLLISION.cancelNpcMove(
-                    npc._desireResumeAttackMapId,
+                    npc._desireResumeAttackTerrain,
                     (packed >>> 16) & 0xffff,
                     packed & 0xffff,
                     npc.getId());
@@ -348,7 +360,7 @@ public final class CDesirePQ {
         npc._desireResumeAttackTargetId = 0;
         npc._desireResumeAttackTargetPos = 0;
         npc._desireResumeAttackPos = 0;
-        npc._desireResumeAttackMapId = 0;
+        npc._desireResumeAttackTerrain = null;
         npc._desireResumeAttackBlockedRetries = 0;
     }
 
@@ -360,7 +372,14 @@ public final class CDesirePQ {
             final L1MonsterInstance npc) {
 
         if (npc != null) {
-            clearResumeReservation(npc);
+            // The blocked ATTACK gate and a newly selected melee claim may
+            // belong to different target IDs. Clearing gate A must not
+            // release a live reservation already acquired for target B.
+            final int blockedId = npc._desireBlockedAttackTargetId;
+            if (blockedId != 0
+                    && npc._desireResumeAttackTargetId == blockedId) {
+                clearResumeReservation(npc);
+            }
             npc._desireBlockedAttackTargetId = 0;
             npc._desireBlockedLanePos = 0;
             npc._desireBlockedAttackMode = BLOCKED_ATTACK_NONE;
@@ -377,11 +396,31 @@ public final class CDesirePQ {
 
         if (npc._desireBlockedAttackTargetId
                 == target.getId()) {
-            clearResumeReservation(npc);
+            if (npc._desireResumeAttackTargetId == target.getId()) {
+                clearResumeReservation(npc);
+            }
             npc._desireBlockedAttackTargetId = 0;
             npc._desireBlockedLanePos = 0;
             npc._desireBlockedAttackMode = BLOCKED_ATTACK_NONE;
         }
+    }
+
+    /**
+     * Release the temporarily blocked ATTACK gate after a melee slot has
+     * already been reserved. Unlike releaseBlockedAttack(), this must not
+     * cancel the caller's newly refreshed TileOccupancyNpc claim.
+     */
+    public static void releaseBlockedAttackGateOnly(
+            final L1MonsterInstance npc,
+            final L1Character target) {
+
+        if (npc == null || target == null
+                || npc._desireBlockedAttackTargetId != target.getId()) {
+            return;
+        }
+        npc._desireBlockedAttackTargetId = 0;
+        npc._desireBlockedLanePos = 0;
+        npc._desireBlockedAttackMode = BLOCKED_ATTACK_NONE;
     }
 
     // ------------------------------------------------------------------
@@ -412,7 +451,7 @@ public final class CDesirePQ {
             final float desireValue,
             final long nowMs) {
         return addAttackDesire(npc, target, 0, false,
-                desireValue, 0.0f, 0, nowMs);
+                desireValue, ATTACK_BOOST, 0, nowMs);
     }
 
     public static boolean addAttackDesire(
@@ -421,53 +460,44 @@ public final class CDesirePQ {
             final int moveType,
             final boolean flag,
             final float desireValue,
-            final float auxiliaryFloat,
-            final int auxiliaryInt,
+            final float boost,
+            final int levelDifference,
             final long nowMs) {
 
         if (npc == null || npc.isDead() || npc.getCurrentHp() <= 0
                 || !validActorTarget(npc, target)
                 || !Float.isFinite(desireValue)
-                || !Float.isFinite(auxiliaryFloat)) {
+                || !Float.isFinite(boost)) {
             return false;
         }
 
         final CDesirePQ pq = ensure(npc, nowMs);
         final int id = target.getId();
-        // NC AddValue merges keys by identity and copies only its flag
-        // (+0x80) and cumulative value (+0xA0) on duplicate registration.
         pq.decay(nowMs);
         final int previous = pq.findKey(PS_ATTACK, id);
         pq.addValue(PS_ATTACK, id, desireValue, nowMs);
         if (desireValue == IMMEDIATE_VALUE) {
             pq.immediateAttackMoveType = moveType;
             pq.immediateAttackFlag = flag ? 1 : 0;
-            pq.immediateAttackEffectPointBits = Float.floatToRawIntBits(auxiliaryFloat);
-            pq.immediateAttackOffset = auxiliaryInt;
+            pq.immediateAttackEffectPointBits = Float.floatToRawIntBits(boost);
+            pq.immediateAttackOffset = levelDifference;
             return true;
         }
         final int index = pq.findKey(PS_ATTACK, id);
         if (index >= 0) {
             if (previous < 0) {
-                pq.putAttackPayload(index, moveType, flag, auxiliaryFloat, auxiliaryInt);
+                pq.putAttackPayload(index, moveType, flag, boost, levelDifference);
             } else if (pq.attackPayload != null) {
                 pq.attackPayload[(index << 2) + 1] = flag ? 1 : 0;
             } else if (flag) {
                 // Duplicate CDesire updates +0x80 even if the initial
                 // MakeAttack had no nonzero payload to allocate.
-                pq.putAttackPayload(index, 0, true, 0.0f, 0);
+                pq.putAttackPayload(index, 0, true, ATTACK_BOOST, 0);
             }
         }
         return true;
     }
 
-    /**
-     * CNPC::AddAttackDesireEx (0x00485A04), confirmed master branch.
-     * A creature with a resolved GetMaster() receives a separate owner
-     * desire of +5 for nonnegative input or -5 for negative input.
-     * The original function separately tests other NPC conditions; only
-     * its verified master and MakeAttack paths are adapted here.
-     */
     public static boolean addAttackDesireEx(
             final L1MonsterInstance npc,
             final L1Character target,
@@ -488,7 +518,6 @@ public final class CDesirePQ {
                 master = ((L1NpcInstance) target).getMaster();
             }
             if (master != null && validActorTarget(npc, master)) {
-                // NC compares the *signed* original input with 0.0f.
                 CDesireFactory.MakeAttack(npc, master,
                         desireValue >= 0.0f ? 5.0f : -5.0f, nowMs);
             }
@@ -497,19 +526,28 @@ public final class CDesirePQ {
     }
 
     private void putAttackPayload(
-            final int index, final int moveType, final boolean flag,
-            final float auxiliaryFloat, final int auxiliaryInt) {
+            final int index, final int moveType, final boolean force,
+            final float boost, final int levelDifference) {
         if (attackPayload == null) {
-            if (moveType == 0 && !flag && auxiliaryFloat == 0.0f && auxiliaryInt == 0) {
+            if (moveType == 0 && !force && boost == ATTACK_BOOST
+                    && levelDifference == 0) {
                 return;
             }
+            if (states == null) ensureCapacity(INITIAL_SIZE);
             attackPayload = new int[states.length << 2];
+            // Existing ordinary ATTACK keys were represented without a
+            // payload. Materialize their implicit default boost on demand.
+            for (int i = 0; i < size; i++) {
+                if (states[i] == PS_ATTACK) {
+                    attackPayload[(i << 2) + 2] = DEFAULT_ATTACK_BOOST_BITS;
+                }
+            }
         }
         final int pos = index << 2;
         attackPayload[pos] = moveType;
-        attackPayload[pos + 1] = flag ? 1 : 0;
-        attackPayload[pos + 2] = Float.floatToRawIntBits(auxiliaryFloat);
-        attackPayload[pos + 3] = auxiliaryInt;
+        attackPayload[pos + 1] = force ? 1 : 0;
+        attackPayload[pos + 2] = Float.floatToRawIntBits(boost);
+        attackPayload[pos + 3] = levelDifference;
     }
 
     /** Read fields from the active CDesireFactory::MakeAttack payload. */
@@ -538,8 +576,11 @@ public final class CDesirePQ {
         if (pq.activeImmediate) v = pq.immediateAttackEffectPointBits;
         else {
             final int i = pq.findKey(PS_ATTACK, pq.activeTargetId);
-            v = i >= 0 && pq.attackPayload != null
-                    ? pq.attackPayload[(i << 2) + 2] : 0;
+            v = i >= 0
+                    ? (pq.attackPayload != null
+                            ? pq.attackPayload[(i << 2) + 2]
+                            : DEFAULT_ATTACK_BOOST_BITS)
+                    : 0;
         }
         return Float.intBitsToFloat(v);
     }
@@ -553,7 +594,6 @@ public final class CDesirePQ {
                 ? pq.attackPayload[(i << 2) + 3] : 0;
     }
 
-    /** NC CDesireFactory::MakeUseSkill -> CDesirePQ::AddValue bridge. */
     public static boolean addUseSkillDesire(
             final L1MonsterInstance npc,
             final int targetId,
@@ -561,17 +601,17 @@ public final class CDesirePQ {
             final int moveType,
             final int flags,
             final float value,
-            final float effectPoint,
+            final float boost,
             final int extra,
             final long nowMs) {
 
         if (npc == null || skillId <= 0 || targetId < 0
-                || Float.isNaN(value) || Float.isInfinite(value)) {
+                || !Float.isFinite(value) || !Float.isFinite(boost)) {
             return false;
         }
         ensure(npc, nowMs).addSkillValue(
                 targetId, skillId, moveType, flags, value,
-                effectPoint, extra, nowMs);
+                boost, extra, nowMs);
         return true;
     }
 
@@ -623,6 +663,78 @@ public final class CDesirePQ {
         return true;
     }
 
+    public static boolean UseSkillFinished(
+            final L1MonsterInstance npc,
+            final int targetId,
+            final int skillId,
+            final boolean well) {
+
+        final CDesirePQ pq = npc != null ? npc._desirePQ : null;
+        if (pq == null || skillId <= 0) return false;
+
+        if (well) {
+            return removeUseSkillDesire(npc, targetId, skillId);
+        }
+
+        final int index = pq.findSkillKey(targetId, skillId);
+        if (index < 0) return false;
+
+        if ((pq.skillFlags[index] & DF_ONE_TIME_METHOD) != 0) {
+            pq.removeAt(index);
+            if (pq.size == 0) pq.addMoveAround();
+            return true;
+        }
+
+        if (pq.boosted != null && pq.boosted[index]) {
+            pq.values[index] -= pq.boostFor(index);
+            pq.boosted[index] = false;
+            pq.heapDirty = true;
+        }
+        return true;
+    }
+
+    public static boolean addGetItem(final L1MonsterInstance npc,
+            final L1ItemInstance item, final float value, final long nowMs) {
+        if (npc == null || item == null || npc.isDead() || npc.isDestroyed()
+                || npc.getCurrentHp() <= 0 || item.getId() <= 0
+                || item.getMapId() != npc.getMapId()
+                || !Float.isFinite(value) || value <= 0.0f) return false;
+        final CDesirePQ pq = ensure(npc, nowMs);
+        if (pq.getItemDesire == item && pq.findKey(PS_GET_ITEM, item.getId()) >= 0) {
+            npc._targetItem = item;
+            return true;
+        }
+        if (pq.getItemDesire != null) {
+            pq.removeKey(PS_GET_ITEM, pq.getItemDesire.getId());
+        }
+        pq.getItemDesire = item;
+        npc._targetItem = item;
+        pq.addValue(PS_GET_ITEM, item.getId(), value, nowMs);
+        return true;
+    }
+
+    public static L1ItemInstance getItemDesire(final L1MonsterInstance npc) {
+        return npc._desirePQ == null ? null : npc._desirePQ.getItemDesire;
+    }
+
+    public static void SetAsGetItem(final L1MonsterInstance npc,
+            final L1ItemInstance item) {
+        if (npc._desirePQ != null) npc._desirePQ.getItemAction = item;
+    }
+
+    public static L1ItemInstance getItemAction(final L1MonsterInstance npc) {
+        return npc._desirePQ == null ? null : npc._desirePQ.getItemAction;
+    }
+
+    public static void RemoveGetItem(final L1MonsterInstance npc,
+            final L1ItemInstance item) {
+        final CDesirePQ pq = npc._desirePQ;
+        if (pq != null && item != null && pq.getItemDesire == item) {
+            pq.getItemDesire = null;
+            pq.removeKey(PS_GET_ITEM, item.getId());
+        }
+    }
+
     public static byte topState(
             final L1MonsterInstance npc,
             final long nowMs) {
@@ -665,13 +777,13 @@ public final class CDesirePQ {
             if (index < 0 && index != IMMEDIATE_INDEX) {
                 return null;
             }
-            if (index >= 0 && pq.states[index] != PS_ATTACK) {
+            if (index >= 0 && pq.stateAt(index) != PS_ATTACK) {
                 return null;
             }
 
             final int targetId = index == IMMEDIATE_INDEX
                     ? pq.immediateTargetId
-                    : pq.targetIds[index];
+                    : pq.targetIdAt(index);
             final L1Character target =
                     resolveTarget(npc, targetId);
 
@@ -723,12 +835,8 @@ public final class CDesirePQ {
              *
              * Floor only; never stack +200 every retry tick.
              */
-            if (pq.values[index]
-                    < SIGHT_ATTACK_VALUE) {
-
-                pq.values[index] =
-                        SIGHT_ATTACK_VALUE;
-                pq.heapDirty = true;
+            if (pq.valueAt(index) < SIGHT_ATTACK_VALUE) {
+                pq.setValueAt(index, SIGHT_ATTACK_VALUE);
             }
 
             return true;
@@ -757,6 +865,7 @@ public final class CDesirePQ {
         if (index < 0) {
             return false;
         }
+        if (pq.states == null) return true;
 
         float priority = pq.values[index];
         for (int i = 0; i < pq.size; i++) {
@@ -810,6 +919,7 @@ public final class CDesirePQ {
         if (index < 0) {
             return false;
         }
+        if (pq.states == null) return true;
 
         float top =
                 -Float.MAX_VALUE;
@@ -848,97 +958,86 @@ public final class CDesirePQ {
         return true;
     }
 
-    /**
-     * True when another valid ATTACK desire can take over after the current
-     * blocked target is gated. No world/known-object scan and no allocation.
-     */
-    public static boolean hasOtherAttack(
+    public static L1Character GetTopDesire(
             final L1MonsterInstance npc,
             final int excludedTargetId) {
 
-        final CDesirePQ pq =
-                npc != null ? npc._desirePQ : null;
-
+        final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null) {
-            return false;
+            return null;
         }
 
         if (pq.immediatePresent
                 && pq.immediateState == PS_ATTACK
-                && pq.immediateTargetId != excludedTargetId
-                && isAttackRunnable(npc, resolveTarget(
-                        npc, pq.immediateTargetId))) {
-            return true;
+                && pq.immediateTargetId != excludedTargetId) {
+            final L1Character immediate =
+                    resolveTarget(npc, pq.immediateTargetId);
+            if (isAttackRunnable(npc, immediate)) {
+                return immediate;
+            }
         }
 
+        if (pq.states == null) {
+            if (pq.size == 0 || pq.inlineState != PS_ATTACK || pq.inlineTargetId == excludedTargetId) return null;
+            final L1Character target = resolveTarget(npc, pq.inlineTargetId);
+            return isAttackRunnable(npc, target) ? target : null;
+        }
+
+        L1Character best = null;
+        float bestValue = -Float.MAX_VALUE;
         for (int i = 0; i < pq.size; i++) {
             if (pq.states[i] != PS_ATTACK
-                    || pq.targetIds[i] == excludedTargetId) {
+                    || pq.targetIds[i] == excludedTargetId
+                    || pq.values[i] < bestValue) {
                 continue;
             }
 
-            final L1Character target =
-                    resolveTarget(
-                            npc,
-                            pq.targetIds[i]);
-
-            // A stored ATTACK is not necessarily executable: the same
-            // body-block gate used by GetTopDesire may suppress this target.
-            // Yield only if another ATTACK is actually runnable.
-            if (isAttackRunnable(npc, target)) {
-                return true;
+            final L1Character candidate =
+                    resolveTarget(npc, pq.targetIds[i]);
+            if (isAttackRunnable(npc, candidate)) {
+                best = candidate;
+                bestValue = pq.values[i];
             }
         }
+        return best;
+    }
 
-        return false;
+    public static boolean hasOtherAttack(
+            final L1MonsterInstance npc,
+            final int excludedTargetId) {
+        return GetTopDesire(npc, excludedTargetId) != null;
+    }
+
+    private static void retireAttackHandoff(
+            final L1MonsterInstance npc,
+            final int targetId) {
+        if (npc == null || targetId == 0) return;
+        if (npc._desireResumeAttackTargetId == targetId) {
+            clearResumeReservation(npc);
+        }
+        if (npc._desireBlockedAttackTargetId == targetId) {
+            npc._desireBlockedAttackTargetId = 0;
+            npc._desireBlockedLanePos = 0;
+            npc._desireBlockedAttackMode = BLOCKED_ATTACK_NONE;
+        }
     }
 
     public static boolean removeAttack(
             final L1MonsterInstance npc,
             final L1Character target) {
-
-        if (npc == null || target == null || npc._desirePQ == null) {
-            return false;
-        }
-
-        final boolean removed =
-                npc._desirePQ.removeKey(
-                        PS_ATTACK,
-                        target.getId());
-
-        if (npc._desireResumeAttackTargetId == target.getId()) {
-            clearResumeReservation(npc);
-        }
-        if (npc._desireBlockedAttackTargetId == target.getId()) {
-            releaseBlockedAttack(npc, target);
-        }
-
-        return removed;
+        return target != null && removeAttack(npc, target.getId());
     }
 
     public static boolean removeAttack(
             final L1MonsterInstance npc,
             final int targetId) {
-
         if (npc == null || npc._desirePQ == null || targetId == 0) {
             return false;
         }
 
         final boolean removed =
-                npc._desirePQ.removeKey(
-                        PS_ATTACK,
-                        targetId);
-
-        if (npc._desireResumeAttackTargetId == targetId) {
-            clearResumeReservation(npc);
-        }
-        if (npc._desireBlockedAttackTargetId == targetId) {
-            clearResumeReservation(npc);
-            npc._desireBlockedAttackTargetId = 0;
-            npc._desireBlockedLanePos = 0;
-            npc._desireBlockedAttackMode = BLOCKED_ATTACK_NONE;
-        }
-
+                npc._desirePQ.removeKey(PS_ATTACK, targetId);
+        retireAttackHandoff(npc, targetId);
         return removed;
     }
 
@@ -1012,8 +1111,6 @@ public final class CDesirePQ {
 
         decay(nowMs);
 
-        // NC 0x0041EE63..0x0041EE96: -1.0f replaces the separate
-        // immediate desire; it neither enters nor modifies the ordinary heap.
         if (value == IMMEDIATE_VALUE) {
             immediateAttackMoveType = immediateAttackFlag =
                     immediateAttackEffectPointBits = immediateAttackOffset = 0;
@@ -1033,25 +1130,36 @@ public final class CDesirePQ {
         if (existing >= 0) {
             // CDesirePQ::AddValue (0x0041EF5E..0x0041EF99):
             // accumulate the exact key and saturate to the native float limit.
-            final float accumulated = values[existing] + value;
-            values[existing] = accumulated > MAX_DESIRE_VALUE
-                    ? MAX_DESIRE_VALUE : accumulated;
-            heapDirty = true;
+            final float accumulated = valueAt(existing) + value;
+            setValueAt(existing, accumulated > MAX_DESIRE_VALUE ? MAX_DESIRE_VALUE : accumulated);
             return;
         }
 
-        // The NC implementation does not replace the lowest-value desire at
         // DesirePqSize (50). It inserts the new key and may issue a warning
         // when the configured threshold is exceeded. Keep every distinct key.
+        addKey(state, targetId, value);
+    }
+
+    private void addKey(final byte state, final int targetId, final float value) {
+        if (states == null && size == 0) {
+            inlineState = state;
+            inlineTargetId = targetId;
+            inlineValue = value;
+            size = 1;
+            return;
+        }
         ensureCapacity(size + 1);
 
         states[size] = state;
         targetIds[size] = targetId;
         values[size] = value;
+        if (boosted != null) boosted[size] = false;
         if (attackPayload != null) {
             final int pos = size << 2;
-            attackPayload[pos] = attackPayload[pos + 1] =
-                    attackPayload[pos + 2] = attackPayload[pos + 3] = 0;
+            attackPayload[pos] = attackPayload[pos + 1] = 0;
+            attackPayload[pos + 2] = state == PS_ATTACK
+                    ? DEFAULT_ATTACK_BOOST_BITS : 0;
+            attackPayload[pos + 3] = 0;
         }
         size++;
         heapDirty = true;
@@ -1063,7 +1171,7 @@ public final class CDesirePQ {
             final int moveType,
             final int flags,
             final float value,
-            final float effectPoint,
+            final float boost,
             final int extra,
             final long nowMs) {
 
@@ -1077,7 +1185,7 @@ public final class CDesirePQ {
             immediateSkillId = skillId;
             immediateSkillMoveType = moveType;
             immediateSkillFlags = flags;
-            immediateSkillEffectPoint = effectPoint;
+            immediateSkillBoost = boost;
             immediateSkillExtra = extra;
             // Keep an active *ordinary* desire's identity until the next
             // selection. activateTop() must BoostDown that exact ATTACK or
@@ -1102,17 +1210,18 @@ public final class CDesirePQ {
             states[index] = PS_USE_SKILL;
             targetIds[index] = targetId;
             values[index] = value;
+            if (boosted != null) boosted[index] = false;
             skillIds[index] = skillId;
+            skillMoveTypes[index] = moveType;
+            skillFlags[index] = flags;
+            skillBoosts[index] = boost;
+            skillExtras[index] = extra;
             if (attackPayload != null) {
                 final int pos = index << 2;
                 attackPayload[pos] = attackPayload[pos + 1] =
                         attackPayload[pos + 2] = attackPayload[pos + 3] = 0;
             }
         }
-        skillMoveTypes[index] = moveType;
-        skillFlags[index] = flags;
-        skillEffectPoints[index] = effectPoint;
-        skillExtras[index] = extra;
         heapDirty = true;
     }
 
@@ -1139,7 +1248,7 @@ public final class CDesirePQ {
         skillMoveTypes = new int[n];
         skillFlags = new int[n];
         skillExtras = new int[n];
-        skillEffectPoints = new float[n];
+        skillBoosts = new float[n];
     }
 
     private byte activateTop(
@@ -1148,6 +1257,13 @@ public final class CDesirePQ {
 
         decay(nowMs);
         pruneHardInvalidAttackTargets(npc);
+        if (getItemDesire != null && (npc._targetItem != getItemDesire
+                || getItemDesire.getMapId() != npc.getMapId())) {
+            final L1ItemInstance retired = getItemDesire;
+            getItemDesire = null;
+            removeKey(PS_GET_ITEM, retired.getId());
+            if (npc._targetItem == retired) npc._targetItem = null;
+        }
 
         int top = findTopRunnableIndex(npc);
 
@@ -1161,9 +1277,9 @@ public final class CDesirePQ {
         }
 
         final byte topState = top == IMMEDIATE_INDEX
-                ? immediateState : states[top];
+                ? immediateState : stateAt(top);
         final int topTargetId = top == IMMEDIATE_INDEX
-                ? immediateTargetId : targetIds[top];
+                ? immediateTargetId : targetIdAt(top);
         final int topSkill = topState != PS_USE_SKILL ? 0
                 : top == IMMEDIATE_INDEX ? immediateSkillId
                 : skillIds != null ? skillIds[top] : 0;
@@ -1174,18 +1290,6 @@ public final class CDesirePQ {
             return topState;
         }
 
-        if (!activeImmediate) {
-            // Different skills may share the same target. An active skill's
-            // BoostDown must find the exact skill, not the first skill for
-            // that target (or another skill permanently loses its value).
-            final int active = activeState == PS_USE_SKILL
-                    ? findSkillKey(activeTargetId, activeSkillId)
-                    : findKey(activeState, activeTargetId);
-            if (active >= 0) {
-                values[active] -= boostFor(states[active]);
-                heapDirty = true;
-            }
-        }
 
         activeState = -1;
         activeTargetId = 0;
@@ -1211,14 +1315,8 @@ public final class CDesirePQ {
             return PS_IDLE;
         }
 
-        final float boost = boostFor(states[top]);
-        if (boost != 0.0f) {
-            values[top] += boost;
-            heapDirty = true;
-        }
-
-        activeState = states[top];
-        activeTargetId = targetIds[top];
+        activeState = stateAt(top);
+        activeTargetId = targetIdAt(top);
         activeSkillId = activeState == PS_USE_SKILL
                 ? skillIds[top] : 0;
         return activeState;
@@ -1227,7 +1325,6 @@ public final class CDesirePQ {
     private int findTopRunnableIndex(
             final L1MonsterInstance npc) {
 
-        // NC _GetTopDesire: the dedicated immediate desire normally wins.
         // The L1 body-occupancy adapter must still suppress an ATTACK whose
         // target is temporarily blocked, or immediate A would endlessly
         // override the fallback heap without a runnable action.
@@ -1237,29 +1334,21 @@ public final class CDesirePQ {
                                 npc, immediateTargetId)))) {
             return IMMEDIATE_INDEX;
         }
-        makeHeapIfDirty();
         if (size == 0) {
             return -1;
         }
+        if (states == null) return isRunnable(npc, inlineState, inlineTargetId) ? 0 : -1;
+        makeHeapIfDirty();
 
-        if (states[0] != PS_ATTACK
-                || isAttackRunnable(
-                        npc,
-                        resolveTarget(npc, targetIds[0]))) {
-            return 0;
-        }
+        if (isRunnable(npc, states[0], targetIds[0])) return 0;
 
         // L1-specific body-block adapter: a temporarily unrunnable ATTACK
-        // remains in the NC-style heap. Search the rest only in this case;
+        // remains in the reference design heap. Search the rest only in this case;
         // do not remove, change, or demote its stored desire value.
         int top = -1;
         float topValue = -Float.MAX_VALUE;
         for (int i = 1; i < size; i++) {
-            if (states[i] == PS_ATTACK
-                    && !isAttackRunnable(
-                            npc, resolveTarget(npc, targetIds[i]))) {
-                continue;
-            }
+            if (!isRunnable(npc, states[i], targetIds[i])) continue;
             if (top < 0 || values[i] > topValue) {
                 top = i;
                 topValue = values[i];
@@ -1268,12 +1357,18 @@ public final class CDesirePQ {
         return top;
     }
 
-    /**
-     * CDesirePQ::AddValue in NC calls 0x0041CC0C after adding or modifying
-     * ordinary desires. That routine constructs a max heap using comparator
-     * 0x0041ABC8, which compares the +0xA0 float desire value. Reconstruct
-     * the same ordering with parallel primitive arrays (no CDesire objects).
-     */
+    private boolean isRunnable(final L1MonsterInstance npc, final byte state, final int targetId) {
+        if (state == PS_ATTACK) {
+            return isAttackRunnable(npc, resolveTarget(npc, targetId));
+        }
+        if (state == PS_GET_ITEM) {
+            return getItemDesire != null && npc._targetItem == getItemDesire
+                    && targetId == getItemDesire.getId()
+                    && npc.getTarget() == null && npc._desireBlockedAttackTargetId == 0;
+        }
+        return true;
+    }
+
     private void makeHeapIfDirty() {
         if (!heapDirty) {
             return;
@@ -1304,6 +1399,11 @@ public final class CDesirePQ {
             final float value = values[parent];
             values[parent] = values[child];
             values[child] = value;
+            if (boosted != null) {
+                final boolean oldBoosted = boosted[parent];
+                boosted[parent] = boosted[child];
+                boosted[child] = oldBoosted;
+            }
             if (skillIds != null) {
                 swapSkillPayload(parent, child);
             }
@@ -1324,9 +1424,9 @@ public final class CDesirePQ {
         v = skillMoveTypes[a]; skillMoveTypes[a] = skillMoveTypes[b]; skillMoveTypes[b] = v;
         v = skillFlags[a]; skillFlags[a] = skillFlags[b]; skillFlags[b] = v;
         v = skillExtras[a]; skillExtras[a] = skillExtras[b]; skillExtras[b] = v;
-        final float f = skillEffectPoints[a];
-        skillEffectPoints[a] = skillEffectPoints[b];
-        skillEffectPoints[b] = f;
+        final float f = skillBoosts[a];
+        skillBoosts[a] = skillBoosts[b];
+        skillBoosts[b] = f;
     }
 
     private void pruneHardInvalidAttackTargets(
@@ -1335,31 +1435,29 @@ public final class CDesirePQ {
         if (immediatePresent && immediateState == PS_ATTACK) {
             final L1Character target = resolveTarget(npc, immediateTargetId);
             if (!validActorTarget(npc, target)) {
+                final int invalidId = immediateTargetId;
                 removeImmediate();
+                retireAttackHandoff(npc, invalidId);
             }
         }
 
-        for (int i = size - 1; i >= 0; i--) {
-            if (states[i] != PS_ATTACK) {
-                continue;
+        // Invalid ATTACK desires may be pruned before a targetRemove event.
+        // Retire the exact target's reservation and blocked gate as well.
+        if (states == null) {
+            if (size != 0 && inlineState == PS_ATTACK
+                    && !validActorTarget(npc, resolveTarget(npc, inlineTargetId))) {
+                final int invalidId = inlineTargetId;
+                removeAt(0);
+                retireAttackHandoff(npc, invalidId);
             }
-
-            final L1Character target =
-                    resolveTarget(
-                            npc,
-                            targetIds[i]);
-
-            if (target == null
-                    || !validActorTarget(
-                            npc,
-                            target)) {
-
-                if (target != null
-                        && target.isInvisble()
-                        && !npc.getNpcTemplate().is_agrocoi()) {
-                    releaseBlockedAttack(npc, target);
+        } else {
+            for (int i = size - 1; i >= 0; i--) {
+                if (states[i] != PS_ATTACK) continue;
+                final int targetId = targetIds[i];
+                if (!validActorTarget(npc, resolveTarget(npc, targetId))) {
+                    removeAt(i);
+                    retireAttackHandoff(npc, targetId);
                 }
-                removeAt(i);
             }
         }
 
@@ -1370,12 +1468,12 @@ public final class CDesirePQ {
                         resolveTarget(npc, immediateTargetId))) {
             removeImmediate();
         }
-        for (int i = size - 1; i >= 0; i--) {
-            if (npc != null && states[i] == PS_USE_SKILL
-                    && targetIds[i] != 0
-                    && !validActorTarget(npc,
-                            resolveTarget(npc, targetIds[i]))) {
-                removeAt(i);
+        if (states != null && npc != null) {
+            for (int i = size - 1; i >= 0; i--) {
+                if (states[i] == PS_USE_SKILL && targetIds[i] != 0
+                        && !validActorTarget(npc, resolveTarget(npc, targetIds[i]))) {
+                    removeAt(i);
+                }
             }
         }
         if (size == 0) {
@@ -1399,8 +1497,8 @@ public final class CDesirePQ {
             return current;
         }
 
-        final L1Object obj =
-                L1World.getInstance()
+        final CWorldObject obj =
+                CWorld.getInstance()
                         .findObject(targetId);
 
         return obj instanceof L1Character
@@ -1431,18 +1529,24 @@ public final class CDesirePQ {
         // Retail checks the 5000ms gate and performs one Decay pass.
         lastDecayAt = nowMs;
 
-        for (int i = size - 1; i >= 0; i--) {
-            final float decay = decayFor(states[i]);
-
-            if (decay == 0.0f) {
-                continue;
+        if (states == null) {
+            if (size != 0) {
+                final float decay = decayFor(inlineState);
+                if (decay != 0.0f) {
+                    inlineValue -= decay;
+                    if (inlineValue <= 0.0f) removeAt(0);
+                }
             }
+        } else {
+            for (int i = size - 1; i >= 0; i--) {
+                final float decay = decayFor(states[i]);
 
-            values[i] -= decay;
-            heapDirty = true;
+                if (decay == 0.0f) continue;
 
-            if (values[i] <= 0.0f) {
-                removeAt(i);
+                values[i] -= decay;
+                heapDirty = true;
+
+                if (values[i] <= 0.0f) removeAt(i);
             }
         }
 
@@ -1452,21 +1556,7 @@ public final class CDesirePQ {
     }
 
     private void addMoveAround() {
-        if (findKey(PS_MOVE_AROUND, 0) >= 0) {
-            return;
-        }
-
-        ensureCapacity(size + 1);
-        states[size] = PS_MOVE_AROUND;
-        targetIds[size] = 0;
-        values[size] = MOVE_AROUND_VALUE;
-        if (attackPayload != null) {
-            final int pos = size << 2;
-            attackPayload[pos] = attackPayload[pos + 1] =
-                    attackPayload[pos + 2] = attackPayload[pos + 3] = 0;
-        }
-        size++;
-        heapDirty = true;
+        if (findKey(PS_MOVE_AROUND, 0) < 0) addKey(PS_MOVE_AROUND, 0, MOVE_AROUND_VALUE);
     }
 
     private boolean removeKey(
@@ -1498,9 +1588,11 @@ public final class CDesirePQ {
         if (immediatePresent && immediateState == state) {
             removeImmediate();
         }
-        for (int i = size - 1; i >= 0; i--) {
-            if (states[i] == state) {
-                removeAt(i);
+        if (states == null) {
+            if (size != 0 && inlineState == state) removeAt(0);
+        } else {
+            for (int i = size - 1; i >= 0; i--) {
+                if (states[i] == state) removeAt(i);
             }
         }
 
@@ -1514,6 +1606,7 @@ public final class CDesirePQ {
      * and permuted among desires of the same state. No target scan/addition.
      */
     private void randomize(final byte state) {
+        if (size <= 1) return;
         int count = 0;
 
         for (int i = 0; i < size; i++) {
@@ -1526,11 +1619,10 @@ public final class CDesirePQ {
             return;
         }
 
-        final ThreadLocalRandom rnd = ThreadLocalRandom.current();
 
         // Allocation-free Fisher-Yates over same-state slots.
         for (int logical = count - 1; logical > 0; logical--) {
-            final int pick = rnd.nextInt(logical + 1);
+            final int pick = GameRandom.nextInt(logical + 1);
 
             final int a = nthIndex(state, logical);
             final int b = nthIndex(state, pick);
@@ -1568,7 +1660,7 @@ public final class CDesirePQ {
         immediateSkillMoveType = 0;
         immediateSkillFlags = 0;
         immediateSkillExtra = 0;
-        immediateSkillEffectPoint = 0;
+        immediateSkillBoost = 0;
         immediateAttackMoveType = immediateAttackFlag =
                 immediateAttackEffectPointBits = immediateAttackOffset = 0;
         if (activeImmediate) {
@@ -1584,8 +1676,9 @@ public final class CDesirePQ {
             return;
         }
 
-        if (!activeImmediate && isActiveKey(states[index], targetIds[index])
-                && (states[index] != PS_USE_SKILL
+        final byte state = stateAt(index);
+        if (!activeImmediate && isActiveKey(state, targetIdAt(index))
+                && (state != PS_USE_SKILL
                         || activeSkillId == skillIds[index])) {
             activeState = -1;
             activeTargetId = 0;
@@ -1593,18 +1686,26 @@ public final class CDesirePQ {
         }
 
         final int last = --size;
+        if (states == null) {
+            inlineState = 0;
+            inlineTargetId = 0;
+            inlineValue = 0.0f;
+            inlineBoosted = false;
+            return;
+        }
         heapDirty = true;
 
         if (index != last) {
             states[index] = states[last];
             targetIds[index] = targetIds[last];
             values[index] = values[last];
+            if (boosted != null) boosted[index] = boosted[last];
             if (skillIds != null) {
                 skillIds[index] = skillIds[last];
                 skillMoveTypes[index] = skillMoveTypes[last];
                 skillFlags[index] = skillFlags[last];
                 skillExtras[index] = skillExtras[last];
-                skillEffectPoints[index] = skillEffectPoints[last];
+                skillBoosts[index] = skillBoosts[last];
             }
             if (attackPayload != null) {
                 final int a = index << 2, b = last << 2;
@@ -1623,18 +1724,22 @@ public final class CDesirePQ {
             skillMoveTypes[last] = 0;
             skillFlags[last] = 0;
             skillExtras[last] = 0;
-            skillEffectPoints[last] = 0.0f;
+            skillBoosts[last] = 0.0f;
         }
 
         states[last] = 0;
         targetIds[last] = 0;
         values[last] = 0.0f;
+        if (boosted != null) boosted[last] = false;
     }
 
     private int findKey(
             final byte state,
             final int targetId) {
 
+        if (states == null) {
+            return size != 0 && inlineState == state && inlineTargetId == targetId ? 0 : -1;
+        }
         for (int i = 0; i < size; i++) {
             if (states[i] == state
                     && targetIds[i] == targetId) {
@@ -1643,6 +1748,27 @@ public final class CDesirePQ {
         }
 
         return -1;
+    }
+
+    private byte stateAt(final int index) {
+        return states == null ? inlineState : states[index];
+    }
+
+    private int targetIdAt(final int index) {
+        return states == null ? inlineTargetId : targetIds[index];
+    }
+
+    private float valueAt(final int index) {
+        return states == null ? inlineValue : values[index];
+    }
+
+    private void setValueAt(final int index, final float value) {
+        if (states == null) {
+            inlineValue = value;
+        } else {
+            values[index] = value;
+            heapDirty = true;
+        }
     }
 
     private boolean isActiveKey(
@@ -1654,6 +1780,22 @@ public final class CDesirePQ {
     }
 
     private void ensureCapacity(final int wanted) {
+        if (states == null) {
+            final int capacity = Math.max(INITIAL_SIZE, wanted);
+            states = new byte[capacity];
+            targetIds = new int[capacity];
+            values = new float[capacity];
+            if (size != 0) {
+                states[0] = inlineState;
+                targetIds[0] = inlineTargetId;
+                values[0] = inlineValue;
+                if (inlineBoosted) {
+                    boosted = new boolean[capacity];
+                    boosted[0] = true;
+                }
+            }
+            return;
+        }
         if (wanted <= states.length) {
             return;
         }
@@ -1662,7 +1804,6 @@ public final class CDesirePQ {
         if (next < wanted) {
             next = wanted;
         }
-        // Array-backed L1 representation of NC's growable desire sequence.
         // Retaining >50 entries is essential: DesirePqSize is not a cap.
 
         final byte[] newStates = new byte[next];
@@ -1676,16 +1817,42 @@ public final class CDesirePQ {
         states = newStates;
         targetIds = newTargets;
         values = newValues;
+        if (boosted != null) boosted = java.util.Arrays.copyOf(boosted, next);
         if (skillIds != null) {
             skillIds = java.util.Arrays.copyOf(skillIds, next);
             skillMoveTypes = java.util.Arrays.copyOf(skillMoveTypes, next);
             skillFlags = java.util.Arrays.copyOf(skillFlags, next);
             skillExtras = java.util.Arrays.copyOf(skillExtras, next);
-            skillEffectPoints = java.util.Arrays.copyOf(skillEffectPoints, next);
+            skillBoosts = java.util.Arrays.copyOf(skillBoosts, next);
         }
         if (attackPayload != null) {
             attackPayload = java.util.Arrays.copyOf(attackPayload, next << 2);
         }
+    }
+
+    public static void boostExecutedAttack(
+            final L1MonsterInstance npc,
+            final L1Character capturedTarget) {
+        final CDesirePQ pq = npc != null ? npc._desirePQ : null;
+        if (pq == null || capturedTarget == null || pq.activeImmediate
+                || pq.activeState != PS_ATTACK
+                || pq.activeTargetId != capturedTarget.getId()) {
+            return;
+        }
+        final int index = pq.findKey(PS_ATTACK, capturedTarget.getId());
+        if (index < 0) return;
+        if (pq.states == null) {
+            if (!pq.inlineBoosted) {
+                pq.inlineBoosted = true;
+                pq.inlineValue += ATTACK_BOOST;
+            }
+            return;
+        }
+        if (pq.boosted != null && pq.boosted[index]) return;
+        if (pq.boosted == null) pq.boosted = new boolean[pq.states.length];
+        pq.boosted[index] = true;
+        pq.values[index] += pq.boostFor(index);
+        pq.heapDirty = true;
     }
 
     private static float decayFor(final byte state) {
@@ -1694,9 +1861,16 @@ public final class CDesirePQ {
         return 0.0f;
     }
 
-    private static float boostFor(final byte state) {
-        if (state == PS_ATTACK) return ATTACK_BOOST;
-        if (state == PS_USE_SKILL) return USE_SKILL_BOOST;
+    private float boostFor(final int index) {
+        if (states[index] == PS_ATTACK) {
+            return attackPayload == null ? ATTACK_BOOST
+                    : Float.intBitsToFloat(attackPayload[(index << 2) + 2]);
+        }
+        // Native CDesirePQ::_BoostUp/_BoostDown use each CDesire::boost,
+        // not the warrior script's global UseSkill_BoostValue default.
+        if (states[index] == PS_USE_SKILL) {
+            return skillBoosts != null ? skillBoosts[index] : 0.0f;
+        }
         return 0.0f;
     }
 

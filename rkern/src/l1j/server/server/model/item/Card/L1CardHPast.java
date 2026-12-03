@@ -1,6 +1,7 @@
 package l1j.server.server.model.item.Card;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.shared.GameRandom;
+
 
 import l1j.server.server.Account;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,7 +28,7 @@ public class L1CardHPast {
             return;
         }
 
-        shufflePrefix(eligibleIndices, eligibleCount, 4);
+        GameRandom.shufflePrefix(eligibleIndices, eligibleCount, 4);
 
         // 앞의 4개를 선택하여 계정 데이터에 즉시 세팅
         acc.setInfo_card_a(eligibleIndices[0]);
@@ -83,15 +84,4 @@ public class L1CardHPast {
         return count;
     }
 
-    // Select an unbiased, uniformly ordered prefix with no List, boxing, or temporary shuffle copy.
-    // Partial Fisher-Yates: all ordered pairs/quads have equal probability.
-    private static void shufflePrefix(int[] cards, int length, int selected) {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        for (int i = 0; i < selected; i++) {
-            int j = i + random.nextInt(length - i);
-            int tmp = cards[i];
-            cards[i] = cards[j];
-            cards[j] = tmp;
-        }
-    }
 }

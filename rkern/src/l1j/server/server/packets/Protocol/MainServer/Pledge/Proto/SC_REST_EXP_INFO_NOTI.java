@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Pledge.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.datatables.IncreaseEinhasadMap;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -54,8 +54,8 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
         if (pc.getEinhasadBlessper() >= 0) {
             effect += pc.getEinhasadBlessper();
         }
-        if (pc.getResistance().getcalcAinPer() != 0) {
-            effect += pc.getResistance().getcalcAinPer();
+        if (pc.GetAinEfficiency() != 0) {
+            effect += pc.GetAinEfficiency();
         }
         return effect;
     }
@@ -104,9 +104,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
     }
 
     public static void send(L1PcInstance pc) {
-        if (pc == null || pc.getAccount() == null || pc.noPlayerCK)
-            return;
-        if (pc.getAccount().getGrangKinAngerTime() != 0)
+        if (pc == null || pc.getAccount() == null || pc.isNoPlayerCK())
             return;
 
         int hasad = displayedGauge(pc.getAccount().getBlessOfAin());
@@ -126,7 +124,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
         }
 
         L1Clan c = pc.getClan();
-        boolean bless = pc.getClanBuffMap() != 0 && c != null && c.getEinhasadBlessBuff() != 0;
+        boolean bless = pc.getClanBuffMap() >= 0 && c != null && c.getEinhasadBlessBuff() != 0;
 
         SC_REST_EXP_INFO_NOTI.sendConstructed(pc, hasad, ration * 100, extra, calcEinhasadEffect(pc), bless);
     }
@@ -146,7 +144,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            CIOClient recipient, int _restGauge, int _defaultRation, int _extraExpRatio, int _reduceEfficiency,
+            CUserSocket recipient, int _restGauge, int _defaultRation, int _extraExpRatio, int _reduceEfficiency,
             boolean _blessOfBloodPledge) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_REST_EXP_INFO_NOTI, Proto.capacityBound(1024L));
         if (writer == null) return false;
@@ -165,7 +163,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
     }
 
     private static boolean sendCtor(
-            CIOClient protoRecipient, int restGauge, int defaultRation, int extraExpRatio, int reduceEfficiency,
+            CUserSocket protoRecipient, int restGauge, int defaultRation, int extraExpRatio, int reduceEfficiency,
             boolean blessOfBloodPledge) {
         int proto56_restGauge = 0;
         int proto56_defaultRation = 0;
@@ -184,7 +182,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
                 proto56_blessOfBloodPledge);
     }
     public static boolean sendConstructed(
-            CIOClient protoRecipient, int restGauge, int defaultRation, int extraExpRatio, int reduceEfficiency,
+            CUserSocket protoRecipient, int restGauge, int defaultRation, int extraExpRatio, int reduceEfficiency,
             boolean blessOfBloodPledge) { return sendCtor(protoRecipient, restGauge, defaultRation, extraExpRatio, reduceEfficiency, blessOfBloodPledge); }
 
     public static boolean sendConstructed(

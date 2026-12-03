@@ -1,14 +1,12 @@
 package l1j.server.server.model.Instance;
 
-import java.util.Arrays;
 import java.util.Random;
 
-import l1j.server.server.ThreadPool;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.npc.ai.NpcPotionPolicy;
+import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.templates.L1Npc;
 
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
@@ -31,7 +29,7 @@ public class L1SupportInstance extends L1NpcInstance {
 			deleteSupport();
 			return true;
 		} else if (_master != null && _master.getMapId() == getMapId()) {
-			if (getLocation().getTileLineDistance(_master.getLocation()) > 2) {
+			if (getTileLineDistance(_master) > 2) {
 				int dir = moveDirection(_master.getX(), _master.getY());
 				if (dir == -1) {
 					if (!isAiRunning()) {
@@ -72,7 +70,6 @@ public class L1SupportInstance extends L1NpcInstance {
 //		_supportMaster = master;
 //		setSupportType(supportType);
 //		setItemObjId(itemObjId);
-//		GeneralThreadPool.getInstance().schedule(new SupportTimer(), SUPPORT_TIME);
 //		setMaster(master);
 //		setCurrentHp(template.get_hp());
 //		setCurrentMp(template.get_mp());
@@ -82,9 +79,9 @@ public class L1SupportInstance extends L1NpcInstance {
 //		setHeading(5);
 //		setLightSize(template.getLightSize());
 //
-//		L1World.getInstance().storeObject(this);
-//		L1World.getInstance().addVisibleObject(this);
-//		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) {
+//		CWorld.getInstance().storeObject(this);
+//		CWorld.getInstance().addVisibleObject(this);
+//		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
 //			onPerceive(pc);
 //		}
 //		master.addSupport(this);
@@ -98,26 +95,26 @@ public class L1SupportInstance extends L1NpcInstance {
 	}
 
 	public void deleteSupport() {
-//		((L1PcInstance) _master).setSupporting(false);
 //		if (isSupport()) {
 //			((L1PcInstance) _master).stopHelpBySupport();
 //		}
-//		_master.getSupportList().remove(getId());
-//		getMap().setPassable(getLocation(), true);
 //		deleteMe();
 	}
 
 	@Override
 	public void onPerceive(L1PcInstance perceivedFrom) {
-		perceivedFrom.addKnownObject(this);
-		l1j.server.server.model.network.core.sc.packet.SC_SupportPack.send(perceivedFrom, this);
+		if (perceivedFrom == null) return;
+		
+		if (l1j.server.server.model.network.core.sc.packet.SC_SupportPack.send(perceivedFrom, this)) {
+			perceivedFrom.addKnownObject(this);
+		}
 	}
 
 	public boolean isExsistMaster() {
 		boolean isExsistMaster = true;
 		if (this.getMaster() != null) {
 			String masterName = this.getMaster().getName();
-			if (L1World.getInstance().getPlayer(masterName) == null) {
+			if (CWorld.getInstance().getPlayer(masterName) == null) {
 				isExsistMaster = false;
 			}
 		}
@@ -226,7 +223,7 @@ public class L1SupportInstance extends L1NpcInstance {
 	//				}
 	//				if (attacker instanceof L1PcInstance && ((L1PcInstance) attacker).isPinkName()) {
 	//					L1GuardInstance guard = null;
-	//					for (L1Object object : L1World.getInstance().getVisibleObjects(attacker)) {
+	//					for (CWorldObject object : CWorld.getInstance().getVisibleObjects(attacker)) {
 	//						if (object instanceof L1GuardInstance) {
 	//							guard = (L1GuardInstance) object;
 	//							guard.setTarget(((L1PcInstance) attacker));
@@ -262,7 +259,6 @@ public class L1SupportInstance extends L1NpcInstance {
 	//			setStatus(ActionCodes.ACTION_Die);
 	//			setCurrentHp(0);
 	//
-	//			getMap().setPassable(getLocation(), true);
 	//			broadcastPacket(new S_DoActionGFX(getId(), ActionCodes.ACTION_Die));
 	//			L1PcInstance player = null;
 	//			if (lastAttacker instanceof L1PcInstance) {
@@ -342,10 +338,10 @@ public class L1SupportInstance extends L1NpcInstance {
 	public void onItemUse() {
 		if (!isActived()) {
 			// 100%의 확률로 헤이 파업 일부 사용
-			useItem(NpcPotionPolicy.USEITEM_HASTE, 100);
+			useItem(CNpcItemUse.USEITEM_HASTE, 100);
 		}
 		if (getCurrentHp() * 100 / getMaxHp() < 40) {
-			useItem(NpcPotionPolicy.USEITEM_HEAL, 100);
+			useItem(CNpcItemUse.USEITEM_HEAL, 100);
 		}
 	}
 
@@ -354,15 +350,7 @@ public class L1SupportInstance extends L1NpcInstance {
 		if (getNpcTemplate().get_digestitem() > 0) {
 			setDigestItem(item);
 		}
-		Arrays.sort(NpcPotionPolicy.healPotions);
-		Arrays.sort(NpcPotionPolicy.haestPotions);
-		if (Arrays.binarySearch(NpcPotionPolicy.healPotions, item.getItem().getItemId()) >= 0) {
-			if (getCurrentHp() != getMaxHp()) {
-				useItem(NpcPotionPolicy.USEITEM_HEAL, 100);
-			}
-		} else if (Arrays.binarySearch(NpcPotionPolicy.haestPotions, item.getItem().getItemId()) >= 0) {
-			useItem(NpcPotionPolicy.USEITEM_HASTE, 100);
-		}
+		CNpcItemUse.OnGetItem(this, item.getItem().getItemId());
 	}
 
 	public boolean isFastMovable() {

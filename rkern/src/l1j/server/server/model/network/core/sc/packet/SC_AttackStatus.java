@@ -1,13 +1,12 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
 
 public final class SC_AttackStatus {
     private SC_AttackStatus() {}
@@ -20,15 +19,15 @@ public final class SC_AttackStatus {
         return pc != null && send(pc.getNetConnection(), attackerId, heading, receiverId, type);
     }
 
-public static boolean send(CIOClient client, int attackerId, int heading, int receiverId, int type) {
+public static boolean send(CUserSocket client, int attackerId, int heading, int receiverId, int type) {
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(19);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_ATTACK);
             buffer.writeC(type);
             buffer.writeD(attackerId);
@@ -46,12 +45,12 @@ public static boolean send(CIOClient client, int attackerId, int heading, int re
 
     public static void broadcast(L1Character anchor, int attackerId, int heading, int receiverId, int type) {
         if (anchor == null) return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKSTATUS, Opcodes.S_ATTACK, attackerId, heading, receiverId, type, 0, 0, 0, 0, 0, 0, 0, false);
+        CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ATTACKSTATUS, Opcodes.S_ATTACK, attackerId, heading, receiverId, type, 0, 0, 0, 0, 0, 0, 0, false);
     }
 
     public static void broadcastFast(L1Character anchor, int attackerId, int heading, int receiverId, int type) {
         if (anchor == null) return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKSTATUS, Opcodes.S_ATTACK, attackerId, heading, receiverId, type, 0, 0, 0, 0, 0, 0, 0, true);
+        CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ATTACKSTATUS, Opcodes.S_ATTACK, attackerId, heading, receiverId, type, 0, 0, 0, 0, 0, 0, 0, true);
     }
 
     public static void sendAndBroadcast(L1PcInstance pc, int receiverId, int type, boolean fast) {

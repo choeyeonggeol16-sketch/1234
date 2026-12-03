@@ -1,17 +1,16 @@
 package l1j.server.server.model.character.skill.helper;
 
-import l1j.server.MJWarSystem.MJWar;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SupportInstance;
 import l1j.server.server.model.Instance.L1TowerInstance;
+import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.world.siege.War;
 import l1j.server.server.templates.L1Skills;
 
 public enum SkillTargetFilter {
@@ -39,7 +38,7 @@ public enum SkillTargetFilter {
         }
 
         // 문 HP 0/1 제외
-        if (cha instanceof L1DoorInstance) {
+        if (cha instanceof CDoor) {
             final int mhp = cha.getMaxHp();
             if (mhp == 0 || mhp == 1) return false;
         }
@@ -58,8 +57,7 @@ public enum SkillTargetFilter {
             return false;
         }
 
-        // 인형은 HASTE만
-        if (cha instanceof L1DollInstance && skillId != L1SkillId.HASTE) return false;
+        // Doll projections are CWorldObject, not generic creature skill targets.
 
         // PC가 NPC에게 쓸 때(컨트롤 불가 NPC): PC/컨트롤 대상/서포트 제외
         if (calcType == su.tfCalcTypePcNpc()
@@ -115,7 +113,7 @@ public enum SkillTargetFilter {
 
             // 전쟁 중 같은 편 처리
             if (player != null) {
-                if (MJWar.isSameWar(player.getClan(), enemy.getClan())) {
+                if (War.isSameWar(player.getClan(), enemy.getClan())) {
                     return L1CastleLocation.checkInAllWarArea(enemy.getX(), enemy.getY(), enemy.getMapId());
                 }
             }
@@ -148,7 +146,7 @@ public enum SkillTargetFilter {
                     && skillId != L1SkillId.GREATER_RESURRECTION && skillId != L1SkillId.CALL_OF_NATURE) {
                 return false;
             }
-            if ((cha instanceof L1TowerInstance || cha instanceof L1DoorInstance)) return false;
+            if ((cha instanceof L1TowerInstance || cha instanceof CDoor)) return false;
         } else {
             if (skillId == L1SkillId.CREATE_ZOMBIE || skillId == L1SkillId.RESURRECTION
                     || skillId == L1SkillId.GREATER_RESURRECTION || skillId == L1SkillId.CALL_OF_NATURE) {

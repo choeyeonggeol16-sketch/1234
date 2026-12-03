@@ -1,7 +1,9 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.character.skill.BraveSpeedEffects;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.MovementSpeedEffects;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
@@ -16,7 +18,6 @@ import static l1j.server.server.model.character.skill.L1SkillId.HOLY_WALK;
 import static l1j.server.server.model.character.skill.L1SkillId.HURRICANE;
 import static l1j.server.server.model.character.skill.L1SkillId.MOVING_ACCELERATION;
 import static l1j.server.server.model.character.skill.L1SkillId.SAND_STORM;
-import static l1j.server.server.model.character.skill.L1SkillId.SLOW;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BRAVE;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_ELFBRAVE;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FRUIT;
@@ -37,9 +38,6 @@ public static void useGreenPotion(L1PcInstance pc, int itemId) {
 			// 없습니다.
 			return;
 		}
-
-		// 아브소르트바리아의 해제
-		cancelAbsoluteBarrier(pc);
 
 		int time = 0;
 		if (itemId == L1ItemId.POTION_OF_HASTE_SELF || itemId == 7006) { // 그린
@@ -63,27 +61,22 @@ public static void useGreenPotion(L1PcInstance pc, int itemId) {
 			time = 30;
 		}
 
+		if (time <= 0) return; // Reject unrecognized duration before timer and barrier mutation.
+		cancelAbsoluteBarrier(pc);
 		sendSound(pc, pc.getId(), 191);
 		broadcastSound(pc, pc.getId(), 191);
 		sendMessage(pc, 183);
-		// XXX:헤이스트아이템 장비시, 취한 상태가 해제되는지 불명
 		if (pc.getHasteItemEquipped() > 0) {
 			return;
 		}
-		// 취한 상태를 해제
-		pc.setDrink(false);
 
 		// 헤이 파업, 그레이터 헤이 파업과는 중복 하지 않는다
 		if (pc.hasSkillEffect(HASTE)) {
 			pc.killSkillEffectTimer(HASTE);
-			sendHaste(pc, pc.getId(), 0, 0);
-			broadcastHaste(pc, pc.getId(), 0, 0);
-			pc.setMoveSpeed(0);
+			MovementSpeedEffects.endHaste(pc, HASTE);
 		} else if (pc.hasSkillEffect(GREATER_HASTE)) {
 			pc.killSkillEffectTimer(GREATER_HASTE);
-			sendHaste(pc, pc.getId(), 0, 0);
-			broadcastHaste(pc, pc.getId(), 0, 0);
-			pc.setMoveSpeed(0);
+			MovementSpeedEffects.endHaste(pc, GREATER_HASTE);
 		} else if (pc.hasSkillEffect(STATUS_HASTE)) {
 			int currentTime = 0;
 			currentTime = pc.getSkillEffectTimeSec(STATUS_HASTE);
@@ -95,11 +88,7 @@ public static void useGreenPotion(L1PcInstance pc, int itemId) {
 		}
 
 		// 슬로우, 그레이터 슬로우, 엔탕르중은 슬로우 상태를 해제할 뿐
-		if (pc.hasSkillEffect(SLOW)) { // 슬로우
-			pc.killSkillEffectTimer(SLOW);
-			sendHaste(pc, pc.getId(), 0, 0);
-			broadcastHaste(pc, pc.getId(), 0, 0);
-		} else {
+		if (!MovementSpeedEffects.cancelSlowWithPotion(pc)) {
 			sendHaste(pc, pc.getId(), 1, time >= 7200 ? 7200 : time);
 			broadcastHaste(pc, pc.getId(), 1, 0);
 			pc.setMoveSpeed(1);
@@ -117,7 +106,13 @@ public static void useBravePotion(L1PcInstance pc, int item_id) {
 			// 없습니다.
 			return;
 		}
-		// 아브소르트바리아의 해제
+		// A caller with an unknown item must not cancel existing skills or
+		// install a zero-duration (permanent) brave status.
+		if (item_id != L1ItemId.POTION_OF_EMOTION_BRAVERY && item_id != 30073
+				&& item_id != L1ItemId.B_POTION_OF_EMOTION_BRAVERY && item_id != 41415
+				&& item_id != 712 && item_id != 40068 && item_id != 30076
+				&& item_id != 140068 && item_id != 210110 && item_id != 40031
+				&& item_id != 30075 && item_id != 40733) return;
 		cancelAbsoluteBarrier(pc);
 
 		int time = 0;
@@ -136,96 +131,68 @@ public static void useBravePotion(L1PcInstance pc, int item_id) {
 		} else if (item_id == 40068 || item_id == 30076) { // 에르브왓훌
 			time = 480;
 			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기와는 중복 하지 않는다.
-				pc.killSkillEffectTimer(STATUS_BRAVE);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
 			}
 			pc.remove_elf_second_brave();
 		} else if (item_id == 140068) { // 축복된 에르브왓훌
 			time = 700;
 			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기 효과와는 중복 하지 않는다.
-				pc.killSkillEffectTimer(STATUS_BRAVE);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
 			}
 			pc.remove_elf_second_brave();
 		} else if (item_id == 210110) { // 복지 엘븐와퍼
 			time = 1800;
 			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기 효과와는 중복 하지 않는다.
-				pc.killSkillEffectTimer(STATUS_BRAVE);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
 			}
 
 			if (pc.hasSkillEffect(FOCUS_WAVE)) {
-				pc.killSkillEffectTimer(FOCUS_WAVE);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, FOCUS_WAVE);
 			}
 			if (pc.hasSkillEffect(HURRICANE)) {
-				pc.killSkillEffectTimer(HURRICANE);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, HURRICANE);
 			}
 			if (pc.hasSkillEffect(SAND_STORM)) {
-				pc.killSkillEffectTimer(SAND_STORM);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, SAND_STORM);
 			}
 			if (pc.hasSkillEffect(DANCING_BLADES)) { // 댄싱하고는 중복하지않는다
-				pc.killSkillEffectTimer(DANCING_BLADES);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, DANCING_BLADES);
 			}
 		} else if (item_id == 40031 || item_id == 30075) { // 이비르브랏드
 			time = 600;
 		} else if (item_id == 40733) { // 명예의 코인
 			time = 600;
 			if (pc.hasSkillEffect(STATUS_ELFBRAVE)) {
-				pc.killSkillEffectTimer(STATUS_ELFBRAVE);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, STATUS_ELFBRAVE);
 			}
 			if (pc.hasSkillEffect(HOLY_WALK)) { // 호-리 워크와는 중복 하지 않는다
-				pc.killSkillEffectTimer(HOLY_WALK);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, HOLY_WALK);
 			}
 			if (pc.hasSkillEffect(MOVING_ACCELERATION)) { // 무빙 악 세레이션과는 중복 하지
 				// 않는다
-				pc.killSkillEffectTimer(MOVING_ACCELERATION);
-				sendBrave(pc, pc.getId(), 0, 0);
-				broadcastBrave(pc, pc.getId(), 0, 0);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, MOVING_ACCELERATION);
 			}
 			if (pc.hasSkillEffect(STATUS_FRUIT)) { // 유그드라열매와는 중복안됨
-				pc.killSkillEffectTimer(STATUS_FRUIT);
-				pc.setBraveSpeed(0);
+				BraveSpeedEffects.cancelTimer(pc, STATUS_FRUIT);
 			}
 		}
+
+		if (time <= 0) return; // Never turn unknown item IDs into permanent brave statuses.
 
 		if (item_id == 40068 || item_id == 140068 || item_id == 210110 || item_id == 30076) { // 엘븐
 			// 와퍼
 			sendBrave(pc, pc.getId(), 3, time);
 			broadcastBrave(pc, pc.getId(), 3, 0);
 			pc.setSkillEffect(STATUS_ELFBRAVE, time * 1000);
+			pc.setBraveSpeed(1);
 		} else {
 			sendBrave(pc, pc.getId(), 1, time);
 			broadcastBrave(pc, pc.getId(), 1, 0);
 			pc.setSkillEffect(STATUS_BRAVE, time * 1000);
+			pc.setStatusBraveMode(1);
 		}
 		sendSound(pc, pc.getId(), 751);
 		broadcastSound(pc, pc.getId(), 751);
-		pc.setBraveSpeed(1);
 	}
 
 
@@ -237,6 +204,7 @@ public static void useFruit(L1PcInstance pc, int item_id) {
 			sendMessage(pc, 698);
 			return;
 		}
+		if (item_id != 210036 && item_id != 30077 && item_id != 713) return;
 		cancelAbsoluteBarrier(pc);
 
 		int time = 0;
@@ -247,9 +215,7 @@ public static void useFruit(L1PcInstance pc, int item_id) {
 			time = 1800;
 		}
 		if (pc.hasSkillEffect(L1SkillId.STATUS_BRAVE)) {
-			pc.killSkillEffectTimer(L1SkillId.STATUS_BRAVE);
-			sendBrave(pc, pc.getId(), 0, 0);
-			pc.setBraveSpeed(0);
+			BraveSpeedEffects.cancelTimer(pc, L1SkillId.STATUS_BRAVE);
 		}
 
 

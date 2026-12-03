@@ -1,11 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
  * SC_BOX_ATTR_CHANGE_NOTI_PACKET (0x0081) — 맵 이벤트 박스 속성 변경
@@ -20,7 +16,7 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
 
         private Box() {}
 
-        /** MJ create_line_boxes 이관 — 사각 테두리 4변 박스 생성 */
+        /** server create_line_boxes 이관 — 사각 테두리 4변 박스 생성 */
         public static Box[] createLineBoxes(int left, int top, int right, int bottom){
             Box[] boxes = new Box[4];
 
@@ -60,7 +56,7 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
         _attribute = attribute;
     }
 
-    /** MJ create_box 이관 — 반환 타입이 ProtoOutputStream → byte[] 로 변경됨 */
+    /** server create_box 이관 — 반환 타입이 ProtoOutputStream → byte[] 로 변경됨 */
     public static byte[] createBox(int mapId, Box box, int attribute){
         return new SC_BOX_ATTR_CHANGE_NOTI_PACKET(mapId, box, attribute).encode();
     }
@@ -91,7 +87,7 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _worldNumber, _box, _attribute);
     }
 
-    public static boolean sendFields(CIOClient recipient, int _worldNumber, Box _box, int _attribute) {
+    public static boolean sendFields(CUserSocket recipient, int _worldNumber, Box _box, int _attribute) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_BOX_ATTR_CHANGE_NOTI_PACKET, Proto.capacityBound(65535L));
         if (writer == null) return false;
         try {
@@ -108,7 +104,7 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_BOX_ATTR_CHANGE_NOTI_PACKET);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient, int worldNumber, Box box, int attribute) {
+    private static boolean sendCtor(CUserSocket protoRecipient, int worldNumber, Box box, int attribute) {
         int proto18_worldNumber = 0;
         Box proto18_box = null;
         int proto18_attribute = 0;
@@ -120,7 +116,7 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
         return sendFields(protoRecipient, proto18_worldNumber, proto18_box, proto18_attribute);
     }
     public static boolean sendConstructed(
-            CIOClient protoRecipient, int worldNumber, Box box, int attribute) { return sendCtor(protoRecipient, worldNumber, box, attribute); }
+            CUserSocket protoRecipient, int worldNumber, Box box, int attribute) { return sendCtor(protoRecipient, worldNumber, box, attribute); }
 
     public static boolean sendConstructed(
             L1PcInstance protoRecipient, int worldNumber, Box box, int attribute) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), worldNumber, box, attribute); }

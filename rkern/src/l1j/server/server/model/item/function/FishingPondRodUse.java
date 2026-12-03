@@ -4,8 +4,10 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.character.fishing.CFishingController;
+
 import static l1j.server.server.model.item.function.FishingUseRules.*;
-import static l1j.server.server.model.item.function.FishingRodSession.doStartFishing;
+import static l1j.server.server.model.character.fishing.CFishingDB.hasCharge;
 
 final class FishingPondRodUse {
     private FishingPondRodUse() {}
@@ -24,7 +26,7 @@ final class FishingPondRodUse {
             return;
         }
 
-        if (!preCheckCommon(pc)) {
+        if (!CFishingController.CheckFishingCondition(pc)) {
             return;
         }
 
@@ -43,7 +45,7 @@ final class FishingPondRodUse {
             return;
         }
 
-        if (requiresCharge(itemId) && safeCharge(item) <= 0) {
+        if (!hasCharge(item)) {
             return;
         }
 
@@ -57,6 +59,6 @@ final class FishingPondRodUse {
             return;
         }
 
-        doStartFishing(pc, fishX, fishY, itemObjectId);
+        CFishingController.getInstance().StartFishing(pc, fishX, fishY, itemObjectId);
     }
 }

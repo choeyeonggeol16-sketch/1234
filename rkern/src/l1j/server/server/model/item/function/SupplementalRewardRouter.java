@@ -6,14 +6,12 @@ import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATE
 import l1j.server.Config;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_AuctionSystemBoard;
 import l1j.server.server.model.network.core.sc.packet.SC_Board;
-import l1j.server.server.model.network.core.sc.packet.SC_Boarditem;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -29,10 +27,8 @@ final class SupplementalRewardRouter {
         case 3000195:
         case 474750:
         case 474751:
-        case 474752:
             TradingBoardAccessItems.use(pc, l1iteminstance, itemId, l1iteminstance1);
             break;
-        case 474748:
         case 810011:
         case 3000048:
         case 40328:

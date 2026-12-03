@@ -4,6 +4,8 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,11 +14,14 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import l1j.server.server.model.network.core.execution.CIOShardContext;
 
 /**
  * HikariCP를 커넥션 풀로 사용하는 데이터베이스 팩토리 클래스
@@ -24,7 +29,9 @@ import com.zaxxer.hikari.HikariDataSource;
 public class DatabaseFactory {
     private static final Logger LOGGER = Logger.getLogger(DatabaseFactory.class.getName());
 
-    private static HikariDataSource DATABASE_POOL;
+    private static volatile HikariDataSource DATABASE_POOL;
+    private static final long ACQUIRE_LOG_INTERVAL_NS = TimeUnit.SECONDS.toNanos(10);
+    private static final AtomicLong nextAcquireFailureLog = new AtomicLong(System.nanoTime());
 
     private static final DatabaseFactory INSTANCE = new DatabaseFactory();
 
@@ -54,6 +61,7 @@ public class DatabaseFactory {
 
         DatabaseConfig.load();
 
+        HikariDataSource candidate = null;
         try {
             final HikariConfig config = new HikariConfig();
             config.setDriverClassName(DatabaseConfig.DATABASE_DRIVER);
@@ -72,13 +80,14 @@ public class DatabaseFactory {
             config.setRegisterMbeans(true);
             config.setInitializationFailTimeout(-1);
             config.setValidationTimeout(5000);
+            configureDriverTimeouts(config, DatabaseConfig.DATABASE_URL);
 
             // MySQL 5.7.18 서버사이드 프리페어의 BLOB 처리 크래시 우회 설정 유지.
             config.addDataSourceProperty("cachePrepStmts", "true");
             config.addDataSourceProperty("prepStmtCacheSize", "250");
             config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
 
-            DATABASE_POOL = new HikariDataSource(config);
+            candidate = new HikariDataSource(config);
 
             LOGGER.fine("데이터베이스: HikariCP 풀이 성공적으로 초기화되었습니다.");
             if (JDBC_TRACE) {
@@ -86,15 +95,51 @@ public class DatabaseFactory {
                         + "SQL 실행 시간 및 풀 획득 시간 기록. 실제 운영 시 비활성화 권장.");
             }
 
-            final boolean connected = DatabaseConfig.DATABASE_TEST_CONNECTIONS
-                    ? testDatabaseConnections()
-                    : testSingleConnection();
-            if (connected) {
-                System.out.println("데이터베이스 서버 연결이 완료되었습니다.");
+            if (DatabaseConfig.DATABASE_TEST_CONNECTIONS) {
+                testDatabaseConnections(candidate);
+            } else {
+                try (Connection connection = candidate.getConnection()) {
+                    if (!connection.isValid(5)) throw new SQLException("DB startup connection failed validation");
+                }
             }
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "데이터베이스: HikariCP 풀 초기화에 실패했습니다.", e);
+            DATABASE_POOL = candidate;
+            System.out.println("데이터베이스 서버 연결이 완료되었습니다.");
+        } catch (Exception failure) {
+            if (candidate != null) candidate.close();
+            throw new IllegalStateException("데이터베이스 초기화 실패", failure);
         }
+    }
+
+    private static void configureDriverTimeouts(HikariConfig config, String jdbcUrl) {
+        if (!jdbcUrl.startsWith("jdbc:mysql:") && !jdbcUrl.startsWith("jdbc:mysql+srv:")
+                && !jdbcUrl.startsWith("jdbc:mariadb:")) return;
+        // Both drivers support milliseconds. Supply defaults only: driver
+        // precedence between URL settings and Properties is not portable.
+        if (!containsUrlOption(jdbcUrl, "connectTimeout")) {
+            config.addDataSourceProperty("connectTimeout", DatabaseConfig.DATABASE_CONNECT_TIMEOUT_MS);
+        }
+        if (!containsUrlOption(jdbcUrl, "socketTimeout")) {
+            config.addDataSourceProperty("socketTimeout", DatabaseConfig.DATABASE_SOCKET_TIMEOUT_MS);
+        }
+    }
+
+    private static boolean containsUrlOption(String jdbcUrl, String name) {
+        final int queryStart = jdbcUrl.indexOf('?');
+        if (queryStart < 0) return false;
+        for (String option : jdbcUrl.substring(queryStart + 1).split("&")) {
+            final int separator = option.indexOf('=');
+            if (separator <= 0) continue;
+            final String key = option.substring(0, separator).trim();
+            if (name.equalsIgnoreCase(key)) return true;
+            if (key.indexOf('%') >= 0) {
+                try {
+                    if (name.equalsIgnoreCase(URLDecoder.decode(key, StandardCharsets.UTF_8))) return true;
+                } catch (IllegalArgumentException malformedKey) {
+                    // Leave unrelated URL validation to the configured driver.
+                }
+            }
+        }
+        return false;
     }
 
     public static void testLeakDetection() {
@@ -133,88 +178,40 @@ public class DatabaseFactory {
         return Math.max(determineMaxPoolSize(configuredMax) / 10, 2);
     }
 
-    private static boolean testDatabaseConnections() {
-        final List<Connection> connections = new ArrayList<>();
-        int successfulConnections = 0;
-
+    private static void testDatabaseConnections(HikariDataSource candidate) throws SQLException {
+        final List<Connection> opened = new ArrayList<>();
+        final int target = candidate.getMaximumPoolSize();
         try {
-            LOGGER.info("데이터베이스: 데이터베이스 연결 테스트 중...");
-            for (int i = 0; i < DATABASE_POOL.getMaximumPoolSize(); i++) {
-                Connection connection = null;
+            for (int i = 0; i < target; i++) {
                 try {
-                    connection = DATABASE_POOL.getConnection();
-                    connections.add(connection);
-                    successfulConnections++;
-                    LOGGER.info("데이터베이스: 연결 성공적으로 열림: " + connection.toString() + ".");
-                } catch (SQLException e) {
-                    LOGGER.log(Level.SEVERE, "데이터베이스: " + (i + 1) + "번째 연결 열기 실패!", e);
+                    opened.add(candidate.getConnection());
+                } catch (SQLException failure) {
+                    if (opened.isEmpty()) throw failure;
+                    LOGGER.log(Level.WARNING, "DB startup probe opened " + opened.size()
+                            + " of " + target + " configured connections", failure);
                     break;
                 }
             }
-
-            if (successfulConnections == DATABASE_POOL.getMaximumPoolSize()) {
-                LOGGER.info("데이터베이스: 총 " + successfulConnections + "개의 연결로 초기화되었습니다.");
-            } else {
-                LOGGER.warning("데이터베이스: 설정된 " + DATABASE_POOL.getMaximumPoolSize()
-                        + "개 중 " + successfulConnections + "개의 연결만 성공했습니다.");
-                adjustPoolSize(successfulConnections);
-            }
         } finally {
-            for (Connection connection : connections) {
-                if (connection != null) {
-                    try {
-                        connection.close();
-                    } catch (SQLException e) {
-                        LOGGER.log(Level.SEVERE, "데이터베이스: 연결을 닫는 중 오류가 발생했습니다.", e);
-                    }
+            for (Connection connection : opened) {
+                try {
+                    connection.close();
+                } catch (SQLException failure) {
+                    LOGGER.log(Level.WARNING, "DB startup probe connection close failed", failure);
                 }
             }
         }
-        return successfulConnections > 0;
-    }
-
-    private static void adjustPoolSize(int successfulConnections) {
-        LOGGER.warning("데이터베이스: 성공한 연결을 바탕으로 풀 크기를 조정하는 중입니다.");
-
-        int newConnectionCount = successfulConnections;
-        if (successfulConnections > 100) {
-            newConnectionCount = (successfulConnections / 100) * 100;
-        } else if (successfulConnections > 50) {
-            newConnectionCount = (successfulConnections / 50) * 50;
-        }
-
-        newConnectionCount = Math.max(newConnectionCount, 20);
-
-        try {
-            DATABASE_POOL.setMaximumPoolSize(newConnectionCount);
-            DATABASE_POOL.setMinimumIdle(determineMinimumIdle(newConnectionCount));
-            LOGGER.info("데이터베이스: 풀 크기가 다음 값으로 재초기화되었습니다: " + newConnectionCount + ".");
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "데이터베이스: 풀 크기 조정에 실패했습니다.", e);
-        }
-    }
-
-    private static boolean testSingleConnection() {
-        try (Connection connection = DATABASE_POOL.getConnection()) {
-            if (connection.isValid(5)) {
-                LOGGER.fine("데이터베이스: 유효한 연결로 초기화되었습니다.");
-                return true;
-            }
-            LOGGER.warning("데이터베이스: 연결이 유효하지 않습니다.");
-        } catch (SQLException e) {
-            LOGGER.log(Level.SEVERE, "데이터베이스: 커넥션 풀 초기화 중 문제가 발생했습니다.", e);
-        }
-        return false;
     }
 
     public static Connection getConnectionInstance() {
         final long startNs = JDBC_TRACE ? System.nanoTime() : 0L;
         try {
-            if (DATABASE_POOL == null || DATABASE_POOL.isClosed()) {
+            HikariDataSource pool = DATABASE_POOL;
+            if (pool == null || pool.isClosed()) {
                 throw new SQLException("HikariDataSource is closed or not initialized.");
             }
 
-            final Connection con = DATABASE_POOL.getConnection();
+            final Connection con = pool.getConnection();
             if (!JDBC_TRACE) {
                 return con;
             }
@@ -228,13 +225,76 @@ public class DatabaseFactory {
             if (JDBC_TRACE) {
                 traceJdbc("CONNECTION", "getConnection()", System.nanoTime() - startNs, e);
             }
-            LOGGER.log(Level.SEVERE, "데이터베이스: 연결을 가져올 수 없습니다.", e);
+            // A single outage can fail thousands of borrowers. Keep throwing to
+            // every caller while bounding synchronous stack traces from this site.
+            long now = System.nanoTime();
+            long next = nextAcquireFailureLog.get();
+            if (now - next >= 0 && nextAcquireFailureLog.compareAndSet(next, now + ACQUIRE_LOG_INTERVAL_NS)) {
+                LOGGER.log(Level.SEVERE, "DB connection acquisition failed (sampled every 10s)", e);
+            }
             throw new RuntimeException("데이터베이스 연결을 획득할 수 없습니다.", e);
         }
     }
 
     public Connection getConnection() {
         return getConnectionInstance();
+    }
+
+    public static void logOperationFailure(Class<?> source, String operation, Exception failure) {
+        LOGGER.log(Level.WARNING, source.getSimpleName() + "." + operation + " failed", failure);
+    }
+
+    @FunctionalInterface
+    public interface BatchParameters {
+        void bind(PreparedStatement statement, int index) throws SQLException;
+    }
+
+    /** Flush bounded JDBC batches in one transaction so a later failure rolls back the whole operation. */
+    public static void executeBatch(String query, int count, BatchParameters parameters) throws SQLException {
+        if (count == 0) return;
+        final int batchSize = 1000;
+        try (var connection = getConnectionInstance(); var statement = connection.prepareStatement(query)) {
+            connection.setAutoCommit(false);
+            try {
+                for (int index = 0; index < count; index++) {
+                    parameters.bind(statement, index);
+                    statement.addBatch();
+                    statement.clearParameters();
+                    if ((index + 1) % batchSize == 0) {
+                        statement.executeBatch();
+                        statement.clearBatch();
+                    }
+                }
+                if (count % batchSize != 0) statement.executeBatch();
+                connection.commit();
+            } catch (SQLException | RuntimeException | Error failure) {
+                try {
+                    connection.rollback();
+                } catch (SQLException | RuntimeException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                    try {
+                        discardConnection(connection);
+                    } catch (SQLException | RuntimeException discardFailure) {
+                        failure.addSuppressed(discardFailure);
+                    }
+                }
+                throw failure;
+            }
+        }
+    }
+
+    /** An uncertain commit or rollback must never leave a reusable transaction. */
+    public static void discardConnection(Connection connection) throws SQLException {
+        if (Proxy.isProxyClass(connection.getClass())
+                && Proxy.getInvocationHandler(connection) instanceof ConnectionTrace trace) {
+            connection = trace.connection;
+        }
+        HikariDataSource pool = DATABASE_POOL;
+        try {
+            if (pool != null) pool.evictConnection(connection);
+        } finally {
+            connection.abort(Runnable::run);
+        }
     }
 
     public static synchronized void close() {
@@ -256,7 +316,7 @@ public class DatabaseFactory {
     private static void traceJdbc(String operation, String sql, long ns, Throwable failure) {
         final Thread current = Thread.currentThread();
         final String thread = current.getName();
-        final boolean cio = thread.startsWith("CIOThread-");
+        final boolean cio = CIOShardContext.currentShardIndex() >= 0;
         final String caller = findGameCaller();
         final String normalizedSql = oneLine(sql);
         final String key = operation + '\n' + caller + '\n' + normalizedSql + '\n' + cio;

@@ -1,10 +1,9 @@
 package l1j.server.server.model.npc.ai;
 
 import java.util.ArrayList;
+
 import gnu.trove.map.hash.TIntIntHashMap;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+
 import l1j.server.server.model.Instance.L1CastleGuardInstance;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1GuardInstance;
@@ -12,14 +11,71 @@ import l1j.server.server.model.Instance.L1GuardianInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
 import l1j.server.server.model.Instance.L1ScarecrowInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.npc.ai.action.CGetItemAction;
 
 public final class NpcEventFactory {
+
+    public static CNPCEvent CreateSeeCreatureEvent(L1NpcInstance npc, L1Character creature) {
+        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_SIGHT, npc.npcEventEpoch());
+    }
+
+    public static CNPCEvent CreateAttackedEvent(L1NpcInstance npc, L1Character creature, int damage) {
+        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_ATTACKED_TAG
+                | Math.min(damage, L1NpcInstance.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
+    }
+
+    public static CNPCEvent CreateClanAttackedEvent(L1NpcInstance npc, L1Character creature, int damage) {
+        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_CLAN_TAG
+                | Math.min(damage, L1NpcInstance.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
+    }
+
+    public static CNPCEvent CreateHateEvent(L1NpcInstance npc, L1Character creature, int hate) {
+        return CNPCEvent.Create(creature, hate, npc.npcEventEpoch());
+    }
+
+    public static CNPCEvent CreateInvisibilityEvent(L1NpcInstance npc, L1Character creature) {
+        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_INVISIBILITY, npc.npcEventEpoch());
+    }
+
+    /** L1 flying-monster requests reuse the existing pooled NPC inbox. */
+    public static void requestAirFood(final L1NpcInstance npc) {
+        if (!CGetItemAction.canSearchFromAir(npc)) return;
+        postAirEvent(npc, npc, L1NpcInstance.HATE_EVENT_AIR_FOOD);
+    }
+
+    public static void requestAirLanding(final L1NpcInstance npc, final L1PcInstance pc) {
+        if (npc == null || pc == null || npc.isDead() || npc.isDestroyed()
+                || npc.getCurrentHp() <= 0
+                || npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
+                || npc.getMapId() != pc.getMapId()) return;
+        // Existing pooled landing event now also covers the underground state.
+        postAirEvent(npc, pc, L1NpcInstance.HATE_EVENT_AIR_LAND);
+    }
+
+    public static void requestHide(final L1MonsterInstance npc, final int event) {
+        if (npc == null || npc.isDead() || npc.isDestroyed()
+                || npc.getCurrentHp() <= 0
+                || npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE
+                || event < L1NpcInstance.HATE_EVENT_HIDE_SINK
+                || event > L1NpcInstance.HATE_EVENT_HIDE_DRAGON_FLY) return;
+        postAirEvent(npc, npc, event);
+    }
+
+    private static void postAirEvent(final L1NpcInstance npc, final L1Character source,
+            final int event) {
+        CNPCServer.getInstance().HandleEvent(npc,
+                CNPCEvent.Create(source, event, npc.npcEventEpoch()));
+        if (!npc.aiEngineIsRunning()) npc.onNpcAI();
+    }
 
     /*
      * owner-side primitive AI events.
@@ -81,17 +137,9 @@ public final class NpcEventFactory {
 	 * NpcAiTicker worker별로 사실상 하나씩 생성되어 계속 재사용.
 	 * 조회할 때마다 ArrayList 만드는 GC 제거.
 	 */
-	private static final ThreadLocal<ArrayList<L1Object>> OBJECT_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(64));
+	private static final ThreadLocal<ArrayList<CWorldObject>> OBJECT_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(64));
+    private static final ThreadLocal<ArrayList<L1Character>> HATE_TARGET_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(16));
 
-    /*
-     * L2Server retail:
-     *   m_nClanHelpRange default = 500 world units
-     *   candidate collection -> exact distance gate -> clan-help relation table
-     *
-     * L1 does not expose the original world-unit scale nor NC's per-template
-     * clan-help relation list.  12 tiles is the single cross-engine scale
-     * adapter; the event topology itself remains retail-style.
-     */
     private static final int RETAIL_CLAN_HELP_RANGE_WORLD = 500;
     private static final int CLAN_HELP_RANGE_TILES = 12;
     private static final int CLAN_HELP_RANGE_SQ =
@@ -195,12 +243,6 @@ public final class NpcEventFactory {
 
 
 
-	/**
-	 * NC식 SEE_CREATURE 진입점.
-	 *
-	 * 외부/world thread에서는 target/hate를 직접 변경하지 않는다.
-	 * candidate만 HateEvent queue에 싣고 실제 판정/반영은 AI owner에서 한다.
-	 */
 	public static void seeCreature(
 			L1NpcInstance npc,
 			L1Character creature) {
@@ -308,9 +350,7 @@ public final class NpcEventFactory {
                 npc, blocker, nowMs)) {
             return null;
         }
-        if (!npc._hateList.containsKey(blocker)) {
-            npc._hateList.add(blocker, 0);
-        }
+        npc.GetHateInfoList().EnsureHateInfo(blocker);
         return blocker;
 	}
 
@@ -333,7 +373,7 @@ public final class NpcEventFactory {
 		int bestDist = Integer.MAX_VALUE;
 		int bestId = Integer.MAX_VALUE;
 
-		for (L1Object obj : npc.getKnownObjects()) {
+		for (CWorldObject obj : npc.getKnownObjects()) {
 			if (!(obj instanceof L1PcInstance)) {
 				continue;
 			}
@@ -349,9 +389,7 @@ public final class NpcEventFactory {
 			}
 
 			final int dist =
-					npc.getLocation()
-							.getTileLineDistance(
-									pc.getLocation());
+					npc.getTileLineDistance(pc);
 
 			final int id =
 					pc.getId();
@@ -371,9 +409,7 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		if (!npc._hateList.containsKey(best)) {
-			npc._hateList.add(best, 0);
-		}
+		npc.GetHateInfoList().EnsureHateInfo(best);
 
 		CDesirePQ.ensureAttackCandidate(
 				npc,
@@ -431,8 +467,8 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		final L1Object obj =
-				L1World.getInstance()
+		final CWorldObject obj =
+				CWorld.getInstance()
 						.findObject(occupierId);
 
 		if (!(obj instanceof L1PcInstance)) {
@@ -468,12 +504,11 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		final L1Object obj =
-				L1World.getInstance()
+		final CWorldObject obj =
+				CWorld.getInstance()
 						.findObject(occupierId);
 
-		if (!(obj instanceof L1PetInstance)
-				&& !(obj instanceof L1SummonInstance)
+		if (!(obj instanceof L1SummonInstance)
 				&& !(obj instanceof L1CompanionInstance)) {
 
 			return null;
@@ -531,7 +566,7 @@ public final class NpcEventFactory {
 	}
 
 	/**
-	 * AiRuntime owner-side consume.
+	 * CNpcAI owner-side consume.
 	 *
 	 * old target이 아직 그대로일 때만 blocked-retarget을 적용한다.
 	 * stale event가 새 hate target을 덮어쓰지 않게 target id를 검증한다.
@@ -602,9 +637,7 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		if (!npc._hateList.containsKey(candidate)) {
-			npc._hateList.add(candidate, 0);
-		}
+		npc.GetHateInfoList().EnsureHateInfo(candidate);
 
 		npc._target = candidate;
 
@@ -694,8 +727,8 @@ public final class NpcEventFactory {
 				continue;
 			}
 
-			final L1Object obj =
-					L1World.getInstance()
+			final CWorldObject obj =
+					CWorld.getInstance()
 							.findObject(occupierId);
 
 			if (!(obj instanceof L1Character)) {
@@ -735,7 +768,7 @@ public final class NpcEventFactory {
 	 * blocker 자체가 공격 불가였을 때의 fallback.
 	 *
 	 * Monster는 이미 SEE_CREATURE owner drain에서 공격 가능한 후보를
-	 * _hateList에 0 hate로 retained 하고 있다.
+	 * 헤이트 목록에 0 값으로 남아 있다.
 	 *
 	 * 따라서 BLOCKED_RETARGET에서 knownObjects를 다시 뒤지지 않는다.
 	 * 현재 target만 제외하고 retained target 후보 중 가장 가까운 visible 대상을 고른다.
@@ -746,12 +779,14 @@ public final class NpcEventFactory {
 	        int range,
 	        long nowMs) {
 
-	    if (npc._hateList.isEmpty()) {
+	    if (npc.GetHateInfoListOrEmpty().IsEmpty()) {
 	        return null;
 	    }
 
-	    final ArrayList<L1Character> retained =
-	            npc._hateList.toTargetArrayList();
+	    final ArrayList<L1Character> cached = HATE_TARGET_BUFFER.get();
+        final ArrayList<L1Character> retained = cached.isEmpty() ? cached : new ArrayList<>();
+        try {
+            npc.GetHateInfoListOrEmpty().CopyCreaturesTo(retained);
 
 	    L1Character best = null;
 	    int bestDist = Integer.MAX_VALUE;
@@ -771,9 +806,7 @@ public final class NpcEventFactory {
 	        }
 
 	        final int dist =
-	                npc.getLocation()
-	                        .getTileLineDistance(
-	                                cha.getLocation());
+	                npc.getTileLineDistance(cha);
 
 	        if (dist > range) {
 	            continue;
@@ -803,6 +836,7 @@ public final class NpcEventFactory {
 	    }
 
 	    return best;
+        } finally { retained.clear(); }
 	}
 
 	/**
@@ -852,7 +886,7 @@ public final class NpcEventFactory {
 //				return false;
 //			}
 
-			if (npc._hateList.containsKey(pc)) {
+			if (npc.GetHateInfoListOrEmpty().ContainsCreature(pc)) {
 				return true;
 			}
 
@@ -862,8 +896,7 @@ public final class NpcEventFactory {
 					nowMs);
 		}
 
-		if (target instanceof L1PetInstance
-				|| target instanceof L1SummonInstance
+		if (target instanceof L1SummonInstance
 				|| target instanceof L1CompanionInstance) {
 			return true;
 		}
@@ -896,7 +929,7 @@ public final class NpcEventFactory {
 
 	/**
 	 * searchTarget polling을 제거한 NPC 종류.
-	 * 다음 subclass를 event-only로 옮길 때 여기만 추가하면 AiRuntime도 같이 따라간다.
+	 * 다음 subclass를 event-only로 옮길 때 여기만 추가하면 CNpcAI도 같이 따라간다.
 	 */
 	public static boolean usesEventTargeting(L1NpcInstance npc) {
 		return npc instanceof L1MonsterInstance
@@ -939,131 +972,121 @@ public final class NpcEventFactory {
 	}
 
 
-    /**
-     * Retail L2Server clan-help dispatch adapted to L1 template data.
-     *
-     * Native path:
-     *   attacked NPC
-     *     -> local spatial candidates
-     *     -> clan_help_range
-     *     -> precomputed clan-help relation table
-     *     -> per-helper CLAN_ATTACKED event
-     *
-     * Important: this is NOT a broadcast over attacker's known objects.
-     */
-    public static void onClanAttacked(
-            final L1MonsterInstance source,
-            final L1Character attacker,
-            final int damage) {
+    public static CNPCEvent CreateHelpEvent(final L1NpcInstance helper,
+            final L1Character attacker) {
+        return CNPCEvent.Create(attacker, L1NpcInstance.HATE_EVENT_GROUP_LINK,
+                helper.npcEventEpoch());
+    }
 
-        if (source == null
-                || attacker == null
-                || damage <= 0
-                || source.isDead()
-                || source.getCurrentHp() <= 0) {
-            return;
-        }
+    private static void NotifyHelp(final L1NpcInstance helper,
+            final L1Character attacker) {
+        if (helper == null || attacker == null || helper == attacker
+                || helper.isDead() || helper.isDestroyed()
+                || helper.getCurrentHp() <= 0 || attacker.isDead()
+                || attacker.getCurrentHp() <= 0
+                || helper.getMapId() != attacker.getMapId()) return;
+        CNPCServer.getInstance().HandleEvent(helper, CreateHelpEvent(helper, attacker));
+        helper.onNpcAI();
+    }
 
-        final L1Npc sourceTemplate =
-                source.getNpcTemplate();
+    /** L1 MP damage and guardian awareness keep their non-damage assist contract. */
+    public static void OnClanAwareness(final L1NpcInstance source,
+            final L1Character attacker) {
+        if (!CanRequestHelp(source, attacker)) return;
+        DispatchClanHelp(source, attacker, 0);
+        onPartyAttacked(source, attacker);
+    }
 
-        if (sourceTemplate == null
-                || sourceTemplate.get_family() <= 0) {
-            return;
-        }
+    public static void onClanAttacked(final L1MonsterInstance source,
+            final L1Character attacker, final int damage) {
+        if (damage <= 0 || !CanRequestHelp(source, attacker)) return;
+        DispatchClanHelp(source, attacker, damage);
+    }
 
-        final ArrayList<L1Object> nearby =
-                OBJECT_BUFFER.get();
+    private static boolean CanRequestHelp(final L1NpcInstance source,
+            final L1Character attacker) {
+        return source != null && attacker != null && source != attacker
+                && !source.isDestroyed() && !source.isDead()
+                && source.getCurrentHp() > 0 && !attacker.isDead()
+                && attacker.getCurrentHp() > 0
+                && source.getMapId() == attacker.getMapId();
+    }
 
-        L1World.getInstance()
-                .getClusterGrid()
-                .queryNearby(
-                        source,
-                        CLAN_HELP_RANGE_TILES,
-                        nearby);
+    private static void DispatchClanHelp(final L1NpcInstance source,
+            final L1Character attacker, final int damage) {
+        final L1Npc sourceTemplate = source.getNpcTemplate();
+        if (sourceTemplate == null || sourceTemplate.get_family() <= 0) return;
 
         final int sx = source.getX();
         final int sy = source.getY();
         final int mapId = source.getMapId();
-
+        final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
         try {
-            for (int i = 0, size = nearby.size();
-                    i < size;
-                    i++) {
+            CWorld.getInstance().getClusterGrid().queryNearby(
+                    source, CLAN_HELP_RANGE_TILES, nearby);
+            for (int i = 0, n = nearby.size(); i < n; i++) {
+                final CWorldObject object = nearby.get(i);
+                if (!(object instanceof L1NpcInstance helper)
+                        || !IsClanHelpCandidate(source, sourceTemplate, helper,
+                                sx, sy, mapId, damage)) continue;
 
-                final L1Object obj =
-                        nearby.get(i);
-
-                if (!(obj instanceof L1MonsterInstance)) {
-                    continue;
+                if (damage > 0) {
+                    helper.setClanHate(attacker, damage);
+                    helper.onNpcAI();
+                } else {
+                    NotifyHelp(helper, attacker);
                 }
-
-                final L1MonsterInstance helper =
-                        (L1MonsterInstance) obj;
-
-                if (helper == source
-                        || helper.isDead()
-                        || helper.getCurrentHp() <= 0
-                        || helper.getMapId() != mapId) {
-                    continue;
-                }
-
-                final int dx =
-                        helper.getX() - sx;
-                final int dy =
-                        helper.getY() - sy;
-
-                if ((long) dx * dx + (long) dy * dy
-                        > CLAN_HELP_RANGE_SQ) {
-                    continue;
-                }
-
-                if (!isClanHelpRelation(
-                        sourceTemplate,
-                        helper.getNpcTemplate())) {
-                    continue;
-                }
-
-                /*
-                 * Per-helper event.  AiRuntime owner drains this and applies
-                 * warrior::CLAN_ATTACKED desire math.
-                 */
-                helper.setClanHate(
-                        attacker,
-                        damage);
-
-                helper.onNpcAI();
             }
-
         } finally {
             nearby.clear();
         }
     }
 
-    /**
-     * L1 mobGroup is kept as the closest equivalent of NC's explicit
-     * party/private list, but it is deliberately NOT converted into
-     * CLAN_ATTACKED.
-     */
+    private static boolean IsClanHelpCandidate(final L1NpcInstance source,
+            final L1Npc sourceTemplate, final L1NpcInstance helper,
+            final int sx, final int sy, final int mapId, final int damage) {
+        if (helper == source || helper.isDestroyed() || helper.isDead()
+                || helper.getCurrentHp() <= 0 || helper.getMapId() != mapId
+                || !(helper instanceof L1MonsterInstance
+                        || (damage == 0 && helper instanceof L1GuardianInstance))) return false;
+        final long dx = (long) helper.getX() - sx;
+        final long dy = (long) helper.getY() - sy;
+        if (damage > 0 ? dx * dx + dy * dy > CLAN_HELP_RANGE_SQ
+                : Math.max(Math.abs(dx), Math.abs(dy)) > CLAN_HELP_RANGE_TILES) return false;
+        return isClanHelpRelation(sourceTemplate, helper.getNpcTemplate());
+    }
+
     public static void onPartyAttacked(
-            final L1MonsterInstance source,
+            final L1NpcInstance source,
             final L1Character attacker) {
 
-        if (source == null || attacker == null) {
+        if (!CanRequestHelp(source, attacker)) return;
+
+        final L1MobGroupInfo group = source.getMobGroupInfo();
+        final int groupId = source.getMobGroupId();
+
+        if (group != null) {
+            final CWorld world = CWorld.getInstance();
+            final var grid = world.getClusterGrid();
+            final var terrain = source.getMap();
+            final int sx = source.getX(), sy = source.getY(), sourceId = source.getId();
+            for (L1NpcInstance member : group.getMembersSnapshot()) {
+                if (!(member instanceof L1MonsterInstance helper)
+                        || helper == source || helper.getMobGroupInfo() != group
+                        || helper.isDead() || helper.isDestroyed() || helper.getCurrentHp() <= 0
+                        || !grid.isPublishedScreenNeighbor(terrain, sx, sy, sourceId, helper)
+                        || world.findObject(helper.getId()) != helper) continue;
+                NotifyHelp(helper, attacker);
+            }
             return;
         }
+        if (groupId == 0) return;
 
-        final int groupId =
-                source.getMobGroupId();
-
-        if (groupId == 0) {
-            return;
-        }
-
-        final ArrayList<L1Object> nearby =
+        // Legacy ID-only links have no group object; retain the original query.
+        final ArrayList<CWorldObject> nearby =
                 OBJECT_BUFFER.get();
 
-        L1World.getInstance()
+        CWorld.getInstance()
                 .getClusterGrid()
                 .queryNearby(
                         source,
@@ -1075,7 +1098,7 @@ public final class NpcEventFactory {
                     i < size;
                     i++) {
 
-                final L1Object obj =
+                final CWorldObject obj =
                         nearby.get(i);
 
                 if (!(obj instanceof L1MonsterInstance)) {
@@ -1090,8 +1113,8 @@ public final class NpcEventFactory {
                         || helper.getCurrentHp() <= 0
                         || helper.getMapId()
                                 != source.getMapId()
-                        || helper.getMobGroupId()
-                                != groupId) {
+                        || helper.isDestroyed()
+                        || helper.getMobGroupId() != groupId) {
                     continue;
                 }
 
@@ -1099,7 +1122,7 @@ public final class NpcEventFactory {
                  * Preserve existing L1 group-link contract as a separate
                  * zero-hate awareness event.  No CLAN_ATTACKED multiplier.
                  */
-                helper.setLink(attacker);
+                NotifyHelp(helper, attacker);
             }
 
         } finally {
@@ -1107,15 +1130,6 @@ public final class NpcEventFactory {
         }
     }
 
-    /**
-     * NC has a precomputed per-template clan-help relation matrix.
-     * L1 only has family/agrofamily, so use the conservative subset that is
-     * actually representable: helper opted into agro-family behavior AND
-     * helper/source share the same non-zero family.
-     *
-     * This intentionally removes the legacy "agrofamily > 1 => help anyone"
-     * broadcast behavior.
-     */
     private static boolean isClanHelpRelation(
             final L1Npc source,
             final L1Npc helper) {
@@ -1142,7 +1156,7 @@ public final class NpcEventFactory {
 			return;
 		}
 
-		for (L1Object obj : pc.getKnownObjects()) {
+		for (CWorldObject obj : pc.getKnownObjects()) {
 			if (!(obj instanceof L1MonsterInstance)) {
 				continue;
 			}
@@ -1155,9 +1169,8 @@ public final class NpcEventFactory {
 				continue;
 			}
 
-			monster._hateQueue.offer(
-					HateEvent.obtain(pc, L1NpcInstance.HATE_EVENT_INVISIBILITY));
-			NpcServer.getInstance().wake(monster);
+			CNPCServer.getInstance().HandleEvent(monster,
+					CreateInvisibilityEvent(monster, pc));
 		}
 	}
 
@@ -1173,7 +1186,7 @@ public final class NpcEventFactory {
 			return;
 		}
 
-		for (L1Object obj : pc.getKnownObjects()) {
+		for (CWorldObject obj : pc.getKnownObjects()) {
 			if (!(obj instanceof L1MonsterInstance)) {
 				continue;
 			}
@@ -1181,7 +1194,7 @@ public final class NpcEventFactory {
 			if (monster.isDestroyed() || monster.isDead()
 					|| monster.getCurrentHp() <= 0
 					|| monster.getMapId() != pc.getMapId()
-					|| !monster.getLocation().isInScreen(pc.getLocation())) {
+					|| !monster.isInScreen(pc)) {
 				continue;
 			}
 			onSeePlayer(monster, pc);
@@ -1200,7 +1213,7 @@ public final class NpcEventFactory {
 		int bestDist = Integer.MAX_VALUE;
 		int bestId = Integer.MAX_VALUE;
 
-		for (L1PcInstance pc : L1World.getInstance().getVisiblePlayerFast(monster)) {
+		for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayerFast(monster)) {
 			if (pc == null || pc == oldTarget) {
 				continue;
 			}
@@ -1211,12 +1224,11 @@ public final class NpcEventFactory {
 					|| pc.isInvisble()
 					|| pc.isGhost()
 					|| pc.isPrivateShop()
-					|| !monster.getLocation().isInScreen(pc.getLocation())) {
+					|| !monster.isInScreen(pc)) {
 				continue;
 			}
 
-			final int dist = monster.getLocation()
-					.getTileLineDistance(pc.getLocation());
+			final int dist = monster.getTileLineDistance(pc);
 			final int id = pc.getId();
 			if (dist < bestDist || (dist == bestDist && id < bestId)) {
 				best = pc;
@@ -1296,12 +1308,12 @@ public final class NpcEventFactory {
 			return;
 		}
 
-		final ArrayList<L1Object> nearby = OBJECT_BUFFER.get();
-		L1World.getInstance().getClusterGrid().queryNearby(moved, -1, nearby);
+		final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
+		CWorld.getInstance().getClusterGrid().queryNearby(moved, -1, nearby);
 
 		try {
 			for (int i = 0, size = nearby.size(); i < size; i++) {
-				final L1Object obj = nearby.get(i);
+				final CWorldObject obj = nearby.get(i);
 
 				if (obj == null
 						|| obj == moved
@@ -1320,7 +1332,7 @@ public final class NpcEventFactory {
 				 * Guard ↔ Monster SeeCreature.
 				 *
 				 * 외부/world thread에서는 target을 직접 바꾸지 않는다.
-				 * seeCreature() -> HateEvent -> AI owner에서 반영한다.
+				 * seeCreature() -> CNPCEvent -> AI owner에서 반영한다.
 				 */
 				if (guardEvent) {
 					if (moved instanceof L1GuardInstance
@@ -1451,7 +1463,7 @@ public final class NpcEventFactory {
 
 	/**
 	 * zero-hate SeeCreature 후보끼리만 비교한다.
-	 * 실제 hate가 생긴 target은 AiRuntime에서 이 비교 자체를 하지 않는다.
+	 * 실제 hate가 생긴 target은 CNpcAI에서 이 비교 자체를 하지 않는다.
 	 */
 	public static boolean isBetterSightTarget(
 			L1MonsterInstance npc,
@@ -1496,8 +1508,8 @@ public final class NpcEventFactory {
 			}
 		}
 
-		final int ad = npc.getLocation().getTileLineDistance(candidate.getLocation());
-		final int bd = npc.getLocation().getTileLineDistance(current.getLocation());
+		final int ad = npc.getTileLineDistance(candidate);
+		final int bd = npc.getTileLineDistance(current);
 		return ad < bd;
 	}
 
@@ -1545,15 +1557,15 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		final ArrayList<L1Object> nearby = OBJECT_BUFFER.get();
+		final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
 
-		L1World.getInstance().getClusterGrid().queryNearby(npc, -1, nearby);
+		CWorld.getInstance().getClusterGrid().queryNearby(npc, -1, nearby);
 
 		L1MonsterInstance factionTarget = null;
 
 		try {
 			for (int i = 0, size = nearby.size(); i < size; i++) {
-				final L1Object obj = nearby.get(i);
+				final CWorldObject obj = nearby.get(i);
 
 				if (!(obj instanceof L1MonsterInstance)
 						&& !(obj instanceof L1ScarecrowInstance)) {
@@ -1625,9 +1637,9 @@ public final class NpcEventFactory {
 	 * onPerceive()로 이미 들어온 PC 한 명만 기존 선공 규칙으로 검사한다.
 	 *
 	 * 중요:
-	 * - _hateList / _target은 여기서 건드리지 않는다.
+	 * - 헤이트 목록과 현재 대상은 여기서 바꾸지 않는다.
 	 * - 외부 thread에서 호출되어도 NPC owner state를 직접 변경하지 않는다.
-	 * - 실제 target 반영은 setHate() -> AiRuntime owner drain에서 수행한다.
+	 * - 실제 target 반영은 setHate() -> CNpcAI owner drain에서 수행한다.
 	 */
 	public static boolean isPlayerTargetCandidate(
 			L1MonsterInstance npc,
@@ -1694,8 +1706,8 @@ public final class NpcEventFactory {
 				&& (!pc.isInvisble() || agrocoi);
 
 		if (!bypassAgroRule) {
-			if ((karma < 0 && pc.getKarmaLevel() >= 1)
-					|| (karma > 0 && pc.getKarmaLevel() <= -1)) {
+			if ((karma < 0 && pc.GetKarmaLevel() >= 1)
+					|| (karma > 0 && pc.GetKarmaLevel() <= -1)) {
 				return false;
 			}
 
@@ -1766,10 +1778,10 @@ public final class NpcEventFactory {
 	        return;
 	    }
 
-	    final ArrayList<L1Object> nearby =
+	    final ArrayList<CWorldObject> nearby =
 	            OBJECT_BUFFER.get();
 
-	    L1World.getInstance()
+	    CWorld.getInstance()
 	            .getClusterGrid()
 	            .queryNearby(
 	                    source,
@@ -1785,7 +1797,7 @@ public final class NpcEventFactory {
 	                i < size;
 	                i++) {
 
-	            final L1Object obj = nearby.get(i);
+	            final CWorldObject obj = nearby.get(i);
 
 	            if (!(obj instanceof L1NpcInstance)
 	                    || obj == source) {

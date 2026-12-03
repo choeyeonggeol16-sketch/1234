@@ -7,7 +7,6 @@ import l1j.server.server.utils.CommonUtil;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
-import static l1j.server.server.model.item.function.ResolventItemFacade.useResolvent;
 
 /** Item-specific action effects dispatched by item ID. */
 final class DollPotentialEnhancementScrolls {

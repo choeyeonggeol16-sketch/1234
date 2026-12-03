@@ -9,10 +9,9 @@ import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_CharacterConfig {
     private static final Logger LOG = Logger.getLogger(SC_CharacterConfig.class.getName());
@@ -50,9 +49,9 @@ public final class SC_CharacterConfig {
         return pc != null && send(pc.getNetConnection(), snapshot);
     }
 
-    public static boolean send(CIOClient client, Snapshot snapshot) {
+    public static boolean send(CUserSocket client, Snapshot snapshot) {
         if (client == null || !client.isConnected() || snapshot == null) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final boolean hasData = snapshot.length != 0 && snapshot.data.length > 0;
         final CIOFrame frame = connection.beginDirectFrame(
@@ -60,7 +59,7 @@ public final class SC_CharacterConfig {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(41);
             buffer.writeD(hasData ? snapshot.length : 0);

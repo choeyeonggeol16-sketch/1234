@@ -9,6 +9,7 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.set.hash.TIntHashSet;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.L1Clan;
@@ -22,15 +23,18 @@ public final class ClanBuffTable {
 		public int teleportX = 0;
 		public int teleportY = 0;
 		public int teleportM = 0;
-		public String buffmaplist = null;
+		private TIntHashSet maps;
+
+		public boolean appliesToMap(int mapId) { return maps != null && maps.contains(mapId); }
 	}
 
-	private static ClanBuffTable _instance;
+	private static volatile ClanBuffTable _instance;
 	private static final Logger _log = Logger.getLogger(ClanBuffTable.class.getName());
 
 	private final TIntObjectMap<ClanBuff> _ClanBuff = new TIntObjectHashMap<ClanBuff>(32);
+	private final TIntObjectMap<ClanBuff> byBuffId = new TIntObjectHashMap<>(32);
 
-	public static ClanBuffTable getInstance() {
+	public static synchronized ClanBuffTable getInstance() {
 		if (_instance == null) {
 			_instance = new ClanBuffTable();
 		}
@@ -41,12 +45,9 @@ public final class ClanBuffTable {
 		loadMapsFromDatabase();
 	}
 
-	public static void reload() {
-		ClanBuffTable oldInstance = _instance;
-		_instance = new ClanBuffTable();
-		if (oldInstance != null) {
-			oldInstance._ClanBuff.clear();
-		}
+	public static synchronized void reload() {
+		final ClanBuffTable replacement = new ClanBuffTable();
+		if (replacement.loaded || _instance == null) _instance = replacement;
 	}
 
 	/**
@@ -67,16 +68,26 @@ public final class ClanBuffTable {
 				data.teleportX = rs.getInt("teleport_x");
 				data.teleportY = rs.getInt("teleport_y");
 				data.teleportM = rs.getInt("teleport_map_id");
-				data.buffmaplist = rs.getString("buff_map_list");
-				
+				final String mapList = rs.getString("buff_map_list");
+				if (mapList != null) {
+					data.maps = new TIntHashSet();
+					for (String map : mapList.split(",")) {
+						try { data.maps.add(Integer.parseInt(map.trim())); }
+						catch (NumberFormatException ignored) {}
+					}
+				}
 				_ClanBuff.put(data.id, data);
 			}
+			_ClanBuff.forEachValue(buff -> { byBuffId.putIfAbsent(buff.buffnumber, buff); return true; });
+			loaded = true;
 			_log.config("ClanBuff 설정 " + _ClanBuff.size() + "건 로드 완료");
 
 		} catch (SQLException e) {
 			_log.log(Level.SEVERE, "ClanBuffTable load error", e);
 		}
 	}
+
+	private boolean loaded;
 
 	public int getBuff(int number) {
 		ClanBuff buff = _ClanBuff.get(number);
@@ -86,31 +97,13 @@ public final class ClanBuffTable {
 	}
 
 	public static ClanBuff getBuffList(int number) {
-		ClanBuff[] values = _instance._ClanBuff.values(new ClanBuff[_instance._ClanBuff.size()]);
-		for (int i = 0; i < values.length; i++) {
-			ClanBuff buff = values[i];
-			if (buff != null && buff.buffnumber == number) {
-				return buff;
-			}
-		}
-		return null;
+		final ClanBuffTable current = _instance;
+		return current == null ? null : current.byBuffId.get(number);
 	}
 
 	public static boolean isClanBuffMap(int number, int mapid) {
 		ClanBuff buff = getBuffList(number);
-		if (buff == null || buff.buffmaplist == null) {
-			return false;
-		}
-
-		String[] mapsList = buff.buffmaplist.split(",");
-		for (int i = 0; i < mapsList.length; i++) {
-			try {
-				if (Integer.parseInt(mapsList[i].trim()) == mapid) {
-					return true;
-				}
-			} catch (NumberFormatException ignored) {}
-		}
-		return false;
+		return buff != null && buff.appliesToMap(mapid);
 	}
 
 	public static int getRandomBuff(L1Clan clan) {

@@ -18,7 +18,7 @@
  */
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.templates.L1Npc;
 
@@ -26,7 +26,7 @@ public class L1FurnitureInstance extends L1NpcInstance {
 
 	private static final long serialVersionUID = 1L;
 
-	private int _itemObjId;
+	private volatile int _itemObjId;
 
 	public L1FurnitureInstance(L1Npc template) {
 		super(template);
@@ -38,15 +38,14 @@ public class L1FurnitureInstance extends L1NpcInstance {
 	@Override
 	public void deleteMe() {
 		_destroyed = true;
-		if (getInventory() != null) {
-			getInventory().clearItems();
-		}
-		L1World.getInstance().removeVisibleObject(this);
-		L1World.getInstance().removeObject(this);
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
+		CWorld.getInstance().removeVisibleObject(this);
+		CWorld.getInstance().removeObject(this);
 		try {
 		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 		        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) {
+		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
 			if (pc == null) {
 				continue;
 			}
@@ -65,8 +64,9 @@ public class L1FurnitureInstance extends L1NpcInstance {
 		return _itemObjId;
 	}
 
-	public void setItemObjId(int i) {
-		_itemObjId = i;
+	public void setItemObjId(int itemId) {
+		_itemObjId = itemId;
+		CWorld.furnitureItemChanged(this);
 	}
 
 }

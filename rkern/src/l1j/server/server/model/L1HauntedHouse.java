@@ -1,14 +1,13 @@
 package l1j.server.server.model;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import java.util.ArrayList;
-import java.util.Random;
 
-import l1j.server.server.ThreadPool;
+import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -19,7 +18,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.inventory.CInventory;
 
 public class L1HauntedHouse implements Runnable {
     /** Optional game notices must not terminate the timed game-state transition. */
@@ -98,9 +99,9 @@ public class L1HauntedHouse implements Runnable {
 			case EXECUTE_STATUS_NONE: {
 				if (getHauntedHouseStatus() == STATUS_READY) {
 					_executeStatus = EXECUTE_STATUS_PREPARE;
-					ThreadPool.getInstance().scheduleRequired(this, 60000L);
+					CInstanceWork.scheduleRequired(this, 60000L);
 				} else {
-					ThreadPool.getInstance().scheduleRequired(this, 1000L);
+					CInstanceWork.scheduleRequired(this, 1000L);
 				}
 			}
 				break;
@@ -116,7 +117,7 @@ public class L1HauntedHouse implements Runnable {
 					_executeStatus = EXECUTE_STATUS_NONE;
 				}
 
-				ThreadPool.getInstance().scheduleRequired(this, 1000L);
+				CInstanceWork.scheduleRequired(this, 1000L);
 			}
 				break;
 
@@ -130,7 +131,7 @@ public class L1HauntedHouse implements Runnable {
 					_executeStatus = EXECUTE_STATUS_PROGRESS;
 				}
 
-				ThreadPool.getInstance().scheduleRequired(this, 1000L);
+				CInstanceWork.scheduleRequired(this, 1000L);
 			}
 				break;
 
@@ -139,9 +140,9 @@ public class L1HauntedHouse implements Runnable {
 				if (getHauntedHouseStatus() == STATUS_CLEANUP) {
 					if (endCountDown()) {
 						_executeStatus = EXECUTE_STATUS_FINALIZE;
-						ThreadPool.getInstance().scheduleRequired(this, 5 * 60 * 000L);
+						CInstanceWork.scheduleRequired(this, 5 * 60 * 000L);
 					} else {
-						ThreadPool.getInstance().scheduleRequired(this, 1000L);
+						CInstanceWork.scheduleRequired(this, 1000L);
 					}
 				} else {
 					if (--_count == 0) {
@@ -153,7 +154,7 @@ public class L1HauntedHouse implements Runnable {
 						endHauntedHouse();
 
 					}
-					ThreadPool.getInstance().scheduleRequired(this, 1000L);
+					CInstanceWork.scheduleRequired(this, 1000L);
 				}
 			}
 				break;
@@ -162,7 +163,7 @@ public class L1HauntedHouse implements Runnable {
 				_executeStatus = EXECUTE_STATUS_NONE;
 				setHauntedHouseStatus(STATUS_NONE);
 
-				ThreadPool.getInstance().scheduleRequired(this, 1000L);
+				CInstanceWork.scheduleRequired(this, 1000L);
 			}
 				break;
 			}
@@ -225,10 +226,9 @@ for (L1PcInstance player : getMembersArray()) {
 				if (pc.getMapId() == 5140) {
 					// 경기 최소 인원이 2명이 만족하지 않아 경기를 강제 종료 합니다. 1000 아데나를 돌려 드렸습니다.
 					sendGameNotice(shared,pc);
-					pc.getInventory().storeItem(40308, 1000); // 1000 아데나 지급
+					pc.getInventory().CreateOrAddItem(40308, 1000); // 1000 아데나 지급
 
-//					L1Teleport.teleport(pc, 32624, 32813, (short) 4, 5, true);
-					pc.start_teleport(32624, 32813, 4, pc.getHeading(), 169, true, false);
+					pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
 				}
 				removeMember(pc);
 
@@ -259,10 +259,9 @@ for (L1PcInstance player : getMembersArray()) {
 			}
 		}
 
-		for (L1PcInstance pc : L1World.getInstance().getAllPlayers3()) {
+		for (L1PcInstance pc : CWorld.getInstance().getAllPlayers3()) {
 			if (pc.getMapId() == 5140 && !isMember(pc)) {
-//				L1Teleport.teleport(pc, 32624, 32813, (short) 4, 5, true);
-				pc.start_teleport(32624, 32813, 4, pc.getHeading(), 169, true, false);
+				pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
 			}
 		}
 	}
@@ -279,13 +278,10 @@ for (L1PcInstance player : getMembersArray()) {
 
 	private void npcBroadcast(String msg) {
 		if (_guide == null) {
-			for (Object obj : L1World.getInstance().getVisibleObjects(4).values()) {
-				if (obj instanceof L1NpcInstance) {
-					L1NpcInstance n = (L1NpcInstance) obj;
-					if (n.getNpcTemplate().get_npcId() == 80085) {
-						_guide = n;
-						break;
-					}
+			for (L1NpcInstance npc : CWorld.getInstance().getNpcsByTemplateId(80085)) {
+				if (npc.getClusterMapId() == 4) {
+					_guide = npc;
+					break;
 				}
 			}
 		}
@@ -351,37 +347,26 @@ for (L1PcInstance player : getMembersArray()) {
 	}
 
 	private void openDoor() {
-		L1DoorInstance door = null;
-		for (L1Object object : L1World.getInstance().getObject()) {
-			if (object instanceof L1DoorInstance) {
-				door = (L1DoorInstance) object;
-				// 첫번째 문이라면 연다..
-				if (door.getMapId() == 5140 && door.getDoorId() == 3001) {
-					door.open();
-				}
-			}
-		}
+		setDoorOpen(true);
 	}
 
 	private void closeDoor() {
-		L1DoorInstance door = null;
-		for (L1Object object : L1World.getInstance().getObject()) {
-			if (object instanceof L1DoorInstance) {
-				door = (L1DoorInstance) object;
-				// 첫번째 문이라면 닫는다..
-				if (door.getMapId() == 5140 && door.getDoorId() == 3001) {
-					door.close();
-				}
-			}
-		}
+		setDoorOpen(false);
+	}
+
+	private void setDoorOpen(boolean open) {
+		final CDoor door = CDoorDB.getInstance().GetDoor(3001);
+		if (door == null || door.getMapId() != 5140 || CWorld.getInstance().findObject(door.getId()) != door) return;
+		if (open) door.Open();
+		else door.Close();
 	}
 
 	public void spawnFire() {
 		try {
-			L1Npc l1npc = NpcTable.getInstance().getTemplate(81171);
+			L1Npc l1npc = CObjectDB.GetNPC(81171);
 			if (l1npc != null) {
 				try {
-					L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(l1npc);
+					L1NpcInstance npc = CObjectDB.CreateNPC(l1npc);
 
 					npc.setId(IdFactory.getInstance().nextId());
 					npc.setMap((short) 5140);
@@ -391,11 +376,11 @@ for (L1PcInstance player : getMembersArray()) {
 					npc.setHomeY(32830);
 					npc.setHeading(0);
 
-					L1World.getInstance().storeAndEnterWorld(npc);
-					L1Object object = L1World.getInstance().findObject(npc.getId());
+					CWorld.getInstance().storeAndEnterWorld(npc);
+					CWorldObject object = CWorld.getInstance().findObject(npc.getId());
 					_fire = (L1FieldObjectInstance) object;
 					_fire.onNpcAI();
-					_fire.getLight().turnOnOffLight();
+					_fire.refreshLight();
 					_fire.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
 				} catch (Exception e) {
 					// e.printStackTrace();
@@ -415,8 +400,7 @@ for (L1PcInstance player : getMembersArray()) {
 	private void kickAllPlayers() {
 		for (L1PcInstance pc : getMembersArray()) {
 			if (pc.getMapId() == 5140) {
-//				L1Teleport.teleport(pc, 32624, 32813, (short) 4, 5, true);
-				pc.start_teleport(32624, 32813, 4, pc.getHeading(), 169, true, false);
+				pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
 			}
 		}
 
@@ -435,19 +419,18 @@ for (L1PcInstance player : getMembersArray()) {
 		setHauntedHouseStatus(STATUS_CLEANUP);
 		SC_SystemMessage.send(pc, "영혼의 불꽃을 파괴했습니다.");
 
-		final L1ItemInstance item = ItemTable.getInstance().createItem(41308);
+		final L1ItemInstance item = CObjectDB.CreateItem(41308);
 
 		if (item != null) {
 			try {
-				if (pc.getInventory().checkAddItem(item, 1) == L1Inventory.OK) {
+				if (pc.getInventory().CheckAddable(item, 1) == CInventory.OK) {
 					item.setCount(1);
-					if (pc.getInventory().storeItem(item) != null) {
+					if (pc.getInventory().CreateOrAddItem(item) != null) {
 						SC_ServerMessage.send(pc, 403, item.getLogName());
 
-						Random random = new Random(System.nanoTime()); // 펫레이싱
-						if (random.nextInt() < 33) {
+						if (GameRandom.isWinning(100, 33)) {
 							// Reuse the actual grant for the one-item notice.
-							L1ItemInstance bonus = pc.getInventory().storeItem(3000023, 1);
+							L1ItemInstance bonus = pc.getInventory().CreateOrAddItem(3000023, 1);
 							if (bonus != null) {
 								SC_ServerMessage.send(pc, 403, bonus.getNumberedName(1));
 							}
@@ -457,8 +440,8 @@ for (L1PcInstance player : getMembersArray()) {
 			} finally {
 				// ItemTable pre-registers this object. Stack merge/rejection/exception
 				// must not retain a world index entry for the unowned image.
-				if (pc.getInventory().getItem(item.getId()) != item) {
-					L1World.getInstance().removeObject(item);
+				if (pc.getInventory().GetByServerID(item.getId()) != item) {
+					CWorld.getInstance().removeObject(item);
 				}
 			}
 		}

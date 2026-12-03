@@ -1,7 +1,9 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.L1Character;
 
 /**
  * 공격 action.
@@ -58,8 +60,6 @@ public final class CAttackAction {
             return CCreatureController.RESULT_INVALID;
         }
 
-        // NC dPAttack rejects an attacker with no health. The first CIO
-        // action tick skips AI preflight, so preserve its hidden-state gate.
         if (creature.isDead()
                 || creature.getCurrentHp() <= 0
                 || creature.getHiddenStatus()
@@ -73,6 +73,11 @@ public final class CAttackAction {
                 || (target.isInvisble()
                         && !creature.getNpcTemplate().is_agrocoi())) {
             return CCreatureController.RESULT_INVALID;
+        }
+
+        // ATTACK key once. No BoostDown occurs merely on retarget.
+        if (creature instanceof L1MonsterInstance) {
+            CDesirePQ.boostExecutedAttack((L1MonsterInstance) creature, target);
         }
 
         // 기존 전투 우선순위: Effect -> Skill -> 기본 공격.
@@ -96,14 +101,14 @@ public final class CAttackAction {
      *
      * MoveToTargetAction도 같은 로직을 사용한다.
      *
-     * L1MobSkillUse 객체를 NPC가 소유하지 않는다.
+     * CSkillAction2 객체를 NPC가 소유하지 않는다.
      * 이미 MobSkillTable에 로드된 L1MobSkill 정의를 static executor가 사용한다.
      */
     public static boolean tryCombatAbility(
             final L1NpcInstance creature,
             final L1Character target) {
 
-        return CSkillAction.tryUse(creature, target);
+        return dUseSkill.tryUse(creature, target);
     }
 
     public static void basicAttack(
@@ -136,7 +141,7 @@ public final class CAttackAction {
             final byte result) {
 
         if (creature == null
-                || ActionAccess.currentAction(creature)
+                || CCreatureController.currentAction(creature)
                         != CCreatureController.ACTION_ATTACK) {
             return;
         }

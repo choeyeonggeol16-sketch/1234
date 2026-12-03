@@ -1,22 +1,19 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook;
 
+import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.BookQuest.BQSInformation;
-import l1j.server.server.model.BookQuest.BQSWQInformation;
-import l1j.server.server.model.BookQuest.Loader.BQSInformationLoader;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSWQInformationLoader;
-import l1j.server.server.model.BookQuest.Reward.BQSExpReward;
-import l1j.server.server.model.BookQuest.Reward.BQSItemReward;
+import l1j.server.server.model.monsterbook.MonsterBookCard;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
+import l1j.server.server.model.monsterbook.MonsterBookScript;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfoDB;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_REWARD_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI;
 import l1j.server.server.templates.L1Item;
 
@@ -25,8 +22,8 @@ import l1j.server.server.templates.L1Item;
  *
  * 역할 3개:
  *  1) 와이어: SC_MONSTER_BOOK_V2_INFO_NOTI의 info 서브메시지 (saveBody)
- *  2) DB 저장: BQSCharacterData character_data blob의 decks 필드 (DeckT.saveBody / DeckT.loadFrom)
- *  3) 도메인: 보상 지급(doReward), 덱 진행(onUpdateIsComplete), 덱 재생성(deepCopy)
+ *  2) DB 저장: UserMonsterBook character_data blob의 decks 필드 (DeckT.saveBody / DeckT.loadFrom)
+ *  3) 도메인: 보상 정의, 덱 진행(onUpdateIsComplete), 덱 재생성(deepCopy)
  *
  * 와이어 스키마
  *  MonsterBookV2Info { SystemT system=1; repeated DeckT decks=2; }
@@ -111,13 +108,6 @@ public final class MonsterBookV2Info {
         private boolean _has_min_level;
         private SystemT(){}
 
-        public SC_MONSTER_BOOK_V2_REWARD_ACK.eResultCode doReward(L1PcInstance pc, eMonsterBookV2RewardGrade grade){
-            RewardT reward = get_rewards(grade.toInt());
-            return reward == null ?
-            		SC_MONSTER_BOOK_V2_REWARD_ACK.eResultCode.REWARD_FAIL :
-                    reward.doReward(pc);
-        }
-
         public HashMap<Integer, RewardT> get_rewards(){
             return _rewards;
         }
@@ -199,12 +189,9 @@ public final class MonsterBookV2Info {
             public static RewardT newInstance(ResultSet rs) throws SQLException{
                 RewardT reward = RewardT.newInstance();
                 reward.set_grade(eMonsterBookV2RewardGrade.fromInt(rs.getInt("reward_grade")));
-                reward.set_reward_exp(rs.getInt("reward_exp_percent") * BQSLoadManager.BQS_WQ_STD_EXP);
+                reward.set_reward_exp(rs.getInt("reward_exp_percent") * MonsterBookManager.BQS_WQ_STD_EXP);
                 reward.set_item_id(rs.getInt("reward_need_item_id"));
 
-                int reward_exp = reward.get_reward_exp();
-                if(reward_exp > 0)
-                    reward.set_bqsexp_reward(BQSExpReward.newInstance(reward.get_grade().toInt(), reward_exp));
                 return reward;
             }
 
@@ -212,7 +199,6 @@ public final class MonsterBookV2Info {
                 return new RewardT();
             }
             private eMonsterBookV2RewardGrade _grade;
-            private BQSExpReward _bqsexp_reward;
             private int _reward_exp;
             private int _item_id;
             private int _item_name_id;
@@ -222,28 +208,10 @@ public final class MonsterBookV2Info {
             private int _bit;  
             private RewardT(){}
 
-            public SC_MONSTER_BOOK_V2_REWARD_ACK.eResultCode doReward(L1PcInstance pc){
-                if(_item_id > 0 && !pc.getInventory().consumeItem(_item_id, 1)){
-                    return SC_MONSTER_BOOK_V2_REWARD_ACK.eResultCode.REWARD_FAIL_NOT_ENOUGH_ITEM;
-                }
-                if(_bqsexp_reward != null)
-                    _bqsexp_reward.doReward(pc);
-
-                if(has_item_rewards()){
-                    for(ItemRewardT reward : _item_rewards)
-                        reward.doReward(pc);
-                }
-                return SC_MONSTER_BOOK_V2_REWARD_ACK.eResultCode.REWARD_SUCCESS;
-            }
-
-            public void set_bqsexp_reward(BQSExpReward reward){
-                _bqsexp_reward = reward;
-            }
-
             public void set_item_id(int val){
                 _item_id = val;
                 if(_item_id != 0){
-                    L1Item item = ItemTable.getInstance().getTemplate(_item_id);
+                    L1Item item = CObjectDB.GetItem(_item_id);
                     if(item == null){
                         System.out.println(String.format("[도감]아이템 테이블에서 아이템을 찾을 수 없습니다. 아이템아이디 : %d", _item_id));
                         set_item_name_id(0);
@@ -358,36 +326,23 @@ public final class MonsterBookV2Info {
                     rewardT.set_item_id(rs.getInt("reward_item_id"));
                     rewardT.set_amount(rs.getInt("reward_amount"));
 
-                    int itemId = rewardT.get_item_id();
-                    if(itemId > 0)
-                        rewardT.set_bqsitem_reward(BQSItemReward.newInstance(1, itemId, rewardT.get_amount()));
                     return rewardT;
                 }
                 public static ItemRewardT newInstance(){
                     return new ItemRewardT();
                 }
-                private BQSItemReward _bqsitem_reward;
                 private int _item_id;
                 private int _item_name_id;
                 private int _amount;
                 private int _bit;
                 private ItemRewardT(){}
 
-                public void doReward(L1PcInstance pc){
-                    if(_bqsitem_reward != null)
-                        _bqsitem_reward.doReward(pc);
-                }
-
-                public void set_bqsitem_reward(BQSItemReward reward){
-                    _bqsitem_reward = reward;
-                }
-
                 public int get_item_id(){
                     return _item_id;
                 }
                 public void set_item_id(int i){
                     _item_id = i;
-                    L1Item item = ItemTable.getInstance().getTemplate(i);
+                    L1Item item = CObjectDB.GetItem(i);
                     if(item == null){
                         System.out.println(String.format("[도감]아이템 테이블에서 아이템을 찾을 수 없습니다. 아이템아이디 : %d", i));
                         set_item_name_id(0);
@@ -495,16 +450,16 @@ public final class MonsterBookV2Info {
             DeckT current_deck = newInstance();
             current_deck.set_index(i);
             current_deck.set_state(eMonsterBookV2DeckState.DS_IN_PROGRESS);
-            ArrayList<BQSInformation> weeks = BQSInformationLoader.getInstance().createShuffleWeeks(i);
+            ArrayList<MonsterBookCard> weeks = MonsterBookScript.getInstance().createShuffleWeeks(i);
             int size = weeks.size();
-            if(size < BQSLoadManager.BQS_WQ_WIDTH){
+            if(size < MonsterBookManager.BQS_WQ_WIDTH){
                 System.out.println(String.format("[도감] 주간퀘스트 난이도 %d의 할당 갯수가 모자랍니다. %d개", i, size));
             }
-            for(int index = 0; index < BQSLoadManager.BQS_WQ_WIDTH; ++index){
+            for(int index = 0; index < MonsterBookManager.BQS_WQ_WIDTH; ++index){
                 if(index >= size){
                     current_deck.add_cards(CardT.nullInstance(index));
                 }else{
-                    BQSInformation bqs = weeks.get(index);
+                    MonsterBookCard bqs = weeks.get(index);
                     current_deck.add_cards(CardT.newInstance(bqs, index));
                 }
             }
@@ -516,10 +471,10 @@ public final class MonsterBookV2Info {
             int difficulty = rs.getInt("difficulty");
             current_deck.set_index(difficulty);
             current_deck.set_state(eMonsterBookV2DeckState.DS_IN_PROGRESS);
-            BQSInformationLoader loader = BQSInformationLoader.getInstance();
+            MonsterBookScript loader = MonsterBookScript.getInstance();
 
-            for(int index = 0; index < BQSLoadManager.BQS_WQ_WIDTH; ++index){
-                BQSInformation bqs = loader.getInformation(rs.getInt(String.format("col%d", index + 1)));
+            for(int index = 0; index < MonsterBookManager.BQS_WQ_WIDTH; ++index){
+                MonsterBookCard bqs = loader.GetCard(rs.getInt(String.format("col%d", index + 1)));
                 current_deck.add_cards(CardT.newInstance(bqs, index));
             }
             return current_deck;
@@ -535,6 +490,7 @@ public final class MonsterBookV2Info {
         private DeckT(){}
 
         public CardT findCard(int criteria_id){
+            if (_cards == null) return null;
             for(CardT card : _cards){
                 if(card.get_criteria_id() == criteria_id)
                     return card;
@@ -543,7 +499,7 @@ public final class MonsterBookV2Info {
         }
 
         public boolean onUpdateIsComplete(L1PcInstance pc, int criteria_id){
-            if(!_state.equals(eMonsterBookV2DeckState.DS_IN_PROGRESS))
+            if(_state != eMonsterBookV2DeckState.DS_IN_PROGRESS || _cards == null || _cards.isEmpty())
                 return false;
 
             int completed = 0;
@@ -572,7 +528,7 @@ public final class MonsterBookV2Info {
             _index = val;
         }
         // The deck's wire index and each card's wire index must match their
-        // positions used by BQSCharacterData.get_deck/get_card. Old DB blobs
+        // positions used by UserMonsterBook.get_deck/get_card. Old DB blobs
         // may carry a shifted index without a shifted list position.
         public void alignWireIndices(int deckPosition){
             if (_index != deckPosition) set_index(deckPosition);
@@ -604,14 +560,14 @@ public final class MonsterBookV2Info {
         }
         public void add_cards(CardT val){
             if(!has_cards())
-                _cards = new ArrayList<CardT>(BQSLoadManager.BQS_WQ_WIDTH);
+                _cards = new ArrayList<CardT>(MonsterBookManager.BQS_WQ_WIDTH);
             _cards.add(val);
         }
         public boolean has_cards(){
             return _cards != null;
         }
 
-        // ── DB 저장 코덱 (BQSCharacterData blob field 4) ──
+        // ── DB 저장 코덱 (UserMonsterBook blob field 4) ──
         public void saveBody(ProtoWriter w){
             if(has_index())
                 w.uint32(1, _index);
@@ -626,7 +582,7 @@ public final class MonsterBookV2Info {
             }
         }
 
-        /** DB blob → 도메인 (BQSCharacterData.loadFrom에서 호출). 구 generated와 바이트 호환 */
+        /** DB blob → 도메인 (UserMonsterBook.loadFrom에서 호출). 구 generated와 바이트 호환 */
         public static DeckT loadFrom(ProtoReader r){
             DeckT d = new DeckT();
             while(!r.isAtEnd()){
@@ -671,7 +627,8 @@ public final class MonsterBookV2Info {
         // CardT
         // ═══════════════════════════════════════════════════
         public static final class CardT {
-            public static CardT newInstance(BQSInformation bqs, int index){
+            public static CardT newInstance(MonsterBookCard bqs, int index){
+                if (bqs == null) return nullInstance(index);
                 CardT card = CardT.newInstance();
                 card.set_achievement_id(bqs.getAchievementId());
                 card.set_amount(0);
@@ -799,7 +756,7 @@ public final class MonsterBookV2Info {
             public CardT deepCopy(int level){
                 CardT card = CardT.newInstance();
                 card.set_achievement_id(_achievement_id);
-                BQSWQInformation wqInfo = BQSWQInformationLoader.getInstance().get(level);
+                WeeklyMonsterBookInfo wqInfo = WeeklyMonsterBookInfoDB.getInstance().get(level);
                 card.set_required_amount(wqInfo == null ? _required_amount : wqInfo.calc_amount(_required_amount));
                 card.set_amount(_amount);
                 card.set_criteria_id(_criteria_id);

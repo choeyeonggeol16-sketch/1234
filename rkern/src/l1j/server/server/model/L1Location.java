@@ -18,15 +18,16 @@
  */
 package l1j.server.server.model;
 
-import java.util.Random;
+import l1j.server.server.shared.GameRandom;
+
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.types.Point;
+import l1j.server.server.model.world.residence.L1HouseLocation;
 
 public class L1Location extends Point {
-	private static Random _random = new Random(System.nanoTime());
 
 	protected L1Map _map = L1Map.newNull();
 
@@ -135,11 +136,17 @@ public class L1Location extends Point {
 
 	public static L1Location randomLocation(L1Location baseLocation, int min,
 			int max, boolean isRandomTeleport) {
+		return randomLocation(baseLocation.getX(), baseLocation.getY(), baseLocation.getMap(),
+				min, max, isRandomTeleport);
+	}
+
+	static L1Location randomLocation(int locX, int locY, L1Map map, int min,
+			int max, boolean isRandomTeleport) {
 		if (min > max) {
 			throw new IllegalArgumentException("min > max가 되는 인수는 무효");
 		}
 		if (max <= 0) {
-			return new L1Location(baseLocation);
+			return new L1Location(locX, locY, map);
 		}
 		//TODO 순간이동 사용시 제자리 텔레포트 방지
 		if(min < 5){
@@ -149,10 +156,7 @@ public class L1Location extends Point {
 		L1Location newLocation = new L1Location();
 		int newX = 0;
 		int newY = 0;
-		int locX = baseLocation.getX();
-		int locY = baseLocation.getY();
-		short mapId = (short) baseLocation.getMapId();
-		L1Map map = baseLocation.getMap();
+		short mapId = (short) map.getId();
 
 		newLocation.setMap(map);
 
@@ -196,12 +200,12 @@ public class L1Location extends Point {
 
 			if(diffX < 0 ||diffY <0) 
 				continue;
-			newX = locX1 + L1Location._random.nextInt(diffX + 1);
-			newY = locY1 + L1Location._random.nextInt(diffY + 1);
+			newX = locX1 + GameRandom.nextInt(diffX + 1);
+			newY = locY1 + GameRandom.nextInt(diffY + 1);
 
 			newLocation.set(newX, newY);
 
-			if (baseLocation.getTileLineDistance(newLocation) < min) {
+			if (Point.tileLineDistance(locX, locY, newX, newY) < min) {
 				continue;
 
 			}
@@ -289,8 +293,8 @@ public class L1Location extends Point {
 			}
 			trial++;
 
-			newX = locX1 + L1Location._random.nextInt(diffX + 1);
-			newY = locY1 + L1Location._random.nextInt(diffY + 1);
+			newX = locX1 + GameRandom.nextInt(diffX + 1);
+			newY = locY1 + GameRandom.nextInt(diffY + 1);
 
 			newLocation.set(newX, newY);
 

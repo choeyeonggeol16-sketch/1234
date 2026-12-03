@@ -4,15 +4,14 @@ import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
 
 public final class SC_UseArrowSkill {
 
@@ -20,13 +19,13 @@ public final class SC_UseArrowSkill {
 			new AtomicInteger(0);
 
 	private static final int WIRE_SIZE =
-			ConnectionConfig.HEADER_SIZE + 33;
+			CIOConfig.HEADER_SIZE + 33;
 
 	private SC_UseArrowSkill() {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			int attackerId,
 			int ox,
 			int oy,
@@ -56,7 +55,7 @@ public final class SC_UseArrowSkill {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int targetObj,
 			int spellGfx,
@@ -126,7 +125,7 @@ public final class SC_UseArrowSkill {
 						attackerId, ox, oy, oh, actId,
 						targetObj, spellGfx, x, y, isHit, seq);
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(pc, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ARROWSKILL, Opcodes.S_ATTACK, attackerId, ox, oy, oh, actId, targetObj, spellGfx, x, y, (isHit ? 1 : 0), seq, true);
+        CSharedBroadcast.sendExtended(pc, CSharedBroadcast.FORMAT_ARROWSKILL, Opcodes.S_ATTACK, attackerId, ox, oy, oh, actId, targetObj, spellGfx, x, y, (isHit ? 1 : 0), seq, true);
         return selfSent;
 }
 
@@ -153,7 +152,7 @@ public final class SC_UseArrowSkill {
 
 		final int seq = nextSeq();
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(cha, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ARROWSKILL, Opcodes.S_ATTACK, attackerId, ox, oy, oh, actId, targetObj, spellGfx, x, y, (isHit ? 1 : 0), seq, true);
+        CSharedBroadcast.sendExtended(cha, CSharedBroadcast.FORMAT_ARROWSKILL, Opcodes.S_ATTACK, attackerId, ox, oy, oh, actId, targetObj, spellGfx, x, y, (isHit ? 1 : 0), seq, true);
 }
 
 	public static void broadcast(
@@ -175,11 +174,11 @@ public final class SC_UseArrowSkill {
 
 		final int seq = nextSeq();
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ARROWSKILL, Opcodes.S_ATTACK, attackerId, ox, oy, oh, actId, targetId, spellGfx, tx, ty, (isHit ? 1 : 0), seq, true);
+        CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ARROWSKILL, Opcodes.S_ATTACK, attackerId, ox, oy, oh, actId, targetId, spellGfx, tx, ty, (isHit ? 1 : 0), seq, true);
 }
 
 	private static boolean send0(
-			CIOClient client,
+			CUserSocket client,
 			int attackerId,
 			int ox,
 			int oy,
@@ -196,7 +195,7 @@ public final class SC_UseArrowSkill {
 			return false;
 		}
 
-		final CUserSocket connection = client.getConnection();
+		final CUserSocket connection = client;
 		if (connection == null || !connection.isClientConnected()) {
 			return false;
 		}
@@ -209,7 +208,7 @@ public final class SC_UseArrowSkill {
 			return false;
 		}
 
-		final WriteBuffer buffer = frame.buffer();
+		final Assemble buffer = frame.buffer();
 		boolean committed = false;
 
 		try {
@@ -250,7 +249,7 @@ public final class SC_UseArrowSkill {
 	}
 	
 	public static void sendToReceivers(
-			ArrayList<L1Object> receivers,
+			ArrayList<CWorldObject> receivers,
 			int attackerId,
 			int ox,
 			int oy,
@@ -268,8 +267,8 @@ public final class SC_UseArrowSkill {
 
 		final int seq = nextSeq();
 
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtendedObjects(
-                receivers,l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ARROWSKILL,Opcodes.S_ATTACK,
+        CSharedBroadcast.sendExtendedObjects(
+                receivers,CSharedBroadcast.FORMAT_ARROWSKILL,Opcodes.S_ATTACK,
                 attackerId,ox,oy,oh,actId,targetId,spellGfx,tx,ty,
                 isHit?1:0,seq);
 }

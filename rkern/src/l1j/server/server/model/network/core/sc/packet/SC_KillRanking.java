@@ -14,14 +14,11 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.nio.charset.Charset;
 
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
 
 public final class SC_KillRanking {
 
@@ -46,37 +43,10 @@ public final class SC_KillRanking {
 	
 	
 
-	/**
-	 * 킬 랭킹 게시판 목록 패킷 생성 정적 팩토리
-	 */
-	public static void sendReadAsync(L1PcInstance pc, int number) {
-		if (pc == null) return;
-		final CIOClient owner = pc.getNetConnection();
-		if (owner == null || !owner.isConnected() || owner.getActiveChar() != pc) return;
-		try {
-			CacheD.getInstance().submitDbJobOrdered(pc.getId(), () -> {
-				final Data packet = new Data(null, number);
-				CIOThreadCallback.getInstance().completeSessionReply(owner, () -> {
-					if (owner.isConnected() && owner.getActiveChar() == pc
-							&& pc.getNetConnection() == owner) packet.writeTo(owner);
-				});
-			});
-		} catch (RuntimeException e) {
-			java.util.logging.Logger.getLogger(SC_KillRanking.class.getName())
-					.log(java.util.logging.Level.WARNING, "Ranking board request rejected", e);
-		}
-	}
-
-	public static Data create(L1NpcInstance board) {
-		return new Data(board);
-	}
-
-	/**
-	 * 킬 랭킹 상세 내용 읽기 패킷 생성 정적 팩토리
-	 */
-	public static Data create(L1PcInstance pc, int number) {
-		return new Data(pc, number);
-	}
+    public static Runnable prepareRead(CUserSocket receiver, int number) {
+        final Data packet = new Data(null, number);
+        return () -> packet.writeTo(receiver);
+    }
 
 	// 레거시 호출부 호환용 생성자 1 (게시판 목록)
 	
@@ -197,7 +167,7 @@ public Data(L1PcInstance pc, int number) {
 		_content = sb.toString();
 	}
 
-private void writeImpl(CIOClient client, WriteBuffer buffer) {
+private void writeImpl(CUserSocket client, Assemble buffer) {
 		if (_mode == 1) { // 게시판 목록 출력
 			buffer.writeC(Opcodes.S_BOARD_LIST);
 			buffer.writeC(0x00);
@@ -224,9 +194,9 @@ private void writeImpl(CIOClient client, WriteBuffer buffer) {
 		}
 	}
 
-private boolean writeTo(CIOClient client) {
+private boolean writeTo(CUserSocket client) {
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(frameLength());
         if (frame == null) return false;

@@ -1,10 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import java.util.concurrent.ThreadLocalRandom;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -20,8 +18,8 @@ final class RunePowerRemovalReceipt {
             L1ItemInstance rune) {
         if (pc == null || remover == null || rune == null || remover == rune
                 || remover.getItemId() != 60035
-                || pc.getInventory().getItem(remover.getId()) != remover
-                || pc.getInventory().getItem(rune.getId()) != rune) return;
+                || pc.getInventory().GetByServerID(remover.getId()) != remover
+                || pc.getInventory().GetByServerID(rune.getId()) != rune) return;
         final int runeId = rune.getItemId();
         final int rewardId;
         final String message;

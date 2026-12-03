@@ -1,6 +1,7 @@
 package l1j.server.server.model.npc.ai.action;
 
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.Random;
+
 
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1MonsterInstance;
@@ -10,6 +11,7 @@ import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.shared.GameRandom;
 
 /**
  * Retail-observation MOVE_AROUND adapter.
@@ -28,7 +30,6 @@ public final class CMoveAroundAction {
 
     private static final long REST_DELAY_MS = 6_000L;
     private static final long BLOCKED_RETRY_MS = 300L;
-    private static final long OPEN_LANE_CLAIM_MAX_MS = 6_000L;
 
     private static final int MIN_MOVE_DISTANCE = 3;
     private static final int MAX_MOVE_DISTANCE = 6;
@@ -57,7 +58,7 @@ public final class CMoveAroundAction {
             final L1NpcInstance creature) {
 
         if (creature == null
-                || ActionAccess.currentAction(creature)
+                || CCreatureController.currentAction(creature)
                         == CCreatureController.ACTION_MOVE_AROUND_NATIVE) {
             // Re-selecting an already owned random walk must not erase its
             // destination, remaining steps or 6-second rest deadline.
@@ -109,6 +110,13 @@ public final class CMoveAroundAction {
         final long now =
                 System.currentTimeMillis();
 
+        // No extra timer: pickup-capable monsters discover ground items on
+        // the existing wander action cadence, even after a segment/rest.
+        if (CGetItemAction.prepareMonsterItem(monster, now)) {
+            clearRuntime(monster);
+            return CCreatureController.RESULT_DONE;
+        }
+
         // The normal desire arbiter already switches to an ATTACKED/SEE
         // candidate when its value wins. Do not short-circuit MOVE_AROUND
         // merely because some lower-priority attack desire exists; that
@@ -127,11 +135,11 @@ public final class CMoveAroundAction {
          * Melee recovery claims a particular slot atomically. It does not
          * grant priority across all NPCs merely by their wakeup order.
          */
-        if (CDesirePQ.hasBlockedAttack(monster)
-                && tryResumeBlockedAttack(monster)) {
-
-            clearRuntime(monster);
-            return CCreatureController.RESULT_DONE;
+        if (CDesirePQ.hasBlockedAttack(monster)) {
+            final int generation = monster.npcActionGeneration();
+            final byte recovery = tryResumeBlockedAttack(monster);
+            if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
+            if (recovery != CCreatureController.RESULT_BLOCKED) return recovery;
         }
 
         if (hasDestination(monster)) {
@@ -159,7 +167,7 @@ public final class CMoveAroundAction {
                 sleep = BLOCKED_RETRY_MS;
             }
 
-            ActionAccess.sleep(
+            CCreatureController.sleep(
                     monster,
                     sleep);
 
@@ -189,16 +197,16 @@ public final class CMoveAroundAction {
             final L1MonsterInstance monster,
             final long now) {
 
-        final ThreadLocalRandom rnd =
-                ThreadLocalRandom.current();
 
+        final int generation = monster.npcActionGeneration();
+        final var terrain = monster.getMap();
         for (int attempt = 0;
              attempt < DESTINATION_ATTEMPTS;
              attempt++) {
 
             if (!chooseRandomDestination(
                     monster,
-                    rnd)) {
+                    GameRandom.current())) {
 
                 continue;
             }
@@ -212,7 +220,13 @@ public final class CMoveAroundAction {
                             monster._desireMoveAroundTargetX,
                             monster._desireMoveAroundTargetY);
 
-            if (move == SetMoving.RUNNING) {
+            if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
+            if (monster.getMap() != terrain) {
+                clearRuntime(monster);
+                return CCreatureController.RESULT_RUNNING;
+            }
+            if (move == SetMoving.RUNNING
+                    || monster.getX() != beforeX || monster.getY() != beforeY) {
                 return afterRunningStep(
                         monster,
                         beforeX,
@@ -250,14 +264,13 @@ public final class CMoveAroundAction {
 
     private static boolean chooseRandomDestination(
             final L1MonsterInstance monster,
-            final ThreadLocalRandom rnd) {
+            final Random rnd) {
 
         final int distance =
                 rnd.nextInt(
                         MIN_MOVE_DISTANCE,
                         MAX_MOVE_DISTANCE + 1);
 
-        // L2NPC CNPC::dMoveAround generates its own random angular vector.
         // A blocked ATTACK must not bias the entire random walk away from the
         // target: current ATTACK viability is rechecked before every step.
         final double angle = rnd.nextDouble(TWO_PI);
@@ -379,6 +392,8 @@ public final class CMoveAroundAction {
                     now);
         }
 
+        final int generation = monster.npcActionGeneration();
+        final var terrain = monster.getMap();
         final int beforeX = monster.getX();
         final int beforeY = monster.getY();
 
@@ -388,7 +403,13 @@ public final class CMoveAroundAction {
                         tx,
                         ty);
 
-        if (move == SetMoving.RUNNING) {
+        if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
+        if (monster.getMap() != terrain) {
+            clearRuntime(monster);
+            return CCreatureController.RESULT_RUNNING;
+        }
+        if (move == SetMoving.RUNNING
+                || monster.getX() != beforeX || monster.getY() != beforeY) {
             return afterRunningStep(
                     monster,
                     beforeX,
@@ -431,6 +452,14 @@ public final class CMoveAroundAction {
         final int afterX = monster.getX();
         final int afterY = monster.getY();
         if (afterX == beforeX && afterY == beforeY) {
+            // RUNNING may mean a path/commit wait, not a physical step.
+            // Do not pin this vector indefinitely, or count a failed step.
+            // Preserve a longer animation/special-action delay; do not execute
+            // a second move in this tick when no-progress has an unknown cause.
+            clearDestination(monster);
+            SetMoving.clear(monster);
+            scheduleDecision(monster, now,
+                    Math.max(BLOCKED_RETRY_MS, monster.getSleepTime()), WAIT_RETRY);
             return CCreatureController.RESULT_RUNNING;
         }
 
@@ -457,6 +486,12 @@ public final class CMoveAroundAction {
         // SetMoving handles a genuinely blocked next step; only that failure
         // returns to startRandomMove() for a new vector.
         return CCreatureController.RESULT_RUNNING;
+    }
+
+    private static boolean ownsWander(final L1MonsterInstance monster, final int generation) {
+        return monster.npcActionGeneration() == generation
+                && CCreatureController.currentAction(monster) == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                && !monster.isDead() && !monster.isDestroyed() && monster.getCurrentHp() > 0;
     }
 
     private static byte restAfterMove(
@@ -491,7 +526,7 @@ public final class CMoveAroundAction {
                         ? Math.min(delay, BLOCKED_RETRY_MS)
                         : delay;
 
-        ActionAccess.sleep(
+        CCreatureController.sleep(
                 monster,
                 firstSleep);
     }
@@ -526,230 +561,84 @@ public final class CMoveAroundAction {
      * first tile where the chase got blocked. The L1 8-tile melee geometry is
      * the 2D adapter for native current-position move/action selection.
      */
-    private static boolean tryResumeBlockedAttack(
-            final L1MonsterInstance monster) {
-
-        final L1Character target =
-                CDesirePQ.blockedAttackTarget(monster);
+    private static byte tryResumeBlockedAttack(final L1MonsterInstance monster) {
+        final L1Character target = CDesirePQ.blockedAttackTarget(monster);
         if (!validDirectionTarget(monster, target)) {
-            // A dead/invisible/removed blocked enemy is NOT an opened attack
-            // lane. Retire its block, but preserve the live 3..6-step walk
-            // and any outstanding six-second rest deadline.
-            CDesirePQ.releaseBlockedAttack(monster);
-            return false;
+            CDesirePQ.removeAttack(monster, monster._desireBlockedAttackTargetId);
+            return CCreatureController.RESULT_BLOCKED;
         }
 
-        final int ranged = Math.max(1,
-                monster.getNpcTemplate().get_ranged());
+        final int ranged = Math.max(1, monster.getNpcTemplate().get_ranged());
         if (monster.isAttackPosition(target, ranged)) {
             CDesirePQ.releaseBlockedAttack(monster);
-            return true;
+            return CCreatureController.RESULT_DONE;
         }
 
-        // Every melee recovery must prove a CURRENT body-clear route to an
-        // attack slot. A narrow local-search miss must not suppress the larger
-        // opposite-entrance search, nor fall back to a stale straight first step.
-        if (ranged == 1) {
-            final boolean resumed = claimReachableMeleeSlot(monster, target);
-            if (SetMoving.debugTraceActor(monster)) {
-                System.out.println("[CHASE-RESUME-V3] actor=" + monster.getId()
-                        + " pos=" + monster.getX() + "," + monster.getY()
-                        + " target=" + target.getX() + "," + target.getY()
-                        + " resumed=" + resumed);
-            }
-            return resumed;
-        }
-
-        // A clear ordinary ranged lane remains the cheap recovery path.
-        if (CDesirePQ.blockedAttackMode(monster)
+        // Preserve the ordinary ranged-LOS recovery policy. The melee
+        // reservation hand-off below requires an actual committed first step.
+        if (ranged > 1 && CDesirePQ.blockedAttackMode(monster)
                     == CDesirePQ.BLOCKED_ATTACK_LANE
                 && isBlockedAttackLaneOpen(monster)) {
             CDesirePQ.releaseBlockedAttack(monster);
-            return true;
-        }
-        // A stationary allied monster can block that exact first step while
-        // a side route is open. Do not wait for it to die. The existing claimed
-        // route is valid for ranged NPCs too; ATTACK takes over as soon as the
-        // normal range/LOS condition is met, before reaching the melee slot.
-        return claimReachableMeleeSlot(monster, target);
-    }
-
-    /**
-     * Check all eight melee positions from the current NPC position, not the
-     * two sides of an obsolete blocked heading. Use a local static straight
-     * test only; dynamic ownership is decided by one atomic reservation.
-     */
-    // Blocked MOVE_AROUND recovery selects a reachable slot from the LIVE
-    // occupancy map, independently of a historical blocking tile.
-    static boolean claimReachableMeleeSlot(
-            final L1MonsterInstance monster,
-            final L1Character target) {
-
-        if (monster.getMap() == null) {
-            return false;
-        }
-        final int mx = monster.getX();
-        final int my = monster.getY();
-        final int tx = target.getX();
-        final int ty = target.getY();
-        // The router tries its local window first, then a larger reusable
-        // window covering both actor and target. Do not reject by old 12-tile
-        // distance before asking whether another entrance can be reached.
-        final short mapId = (short) monster.getMapId();
-        final int baseHeading = target.targetDirection(mx, my);
-        final boolean clockwiseFirst =
-                ((monster.getId() ^ target.getId()) & 1) == 0;
-
-        // Fully occupied melee rings are common during mass pulls. Avoid a
-        // 25x25 occupancy scan until a physically usable attack slot exists.
-        int openSlotMask = 0;
-        for (int h = 0; h < 8; h++) {
-            final int x = tx + DX[h];
-            final int y = ty + DY[h];
-            if (isUsableMeleeSlot(target, x, y)
-                    && COLLISION.canEnter(mapId, x, y, monster.getId())) {
-                openSlotMask |= 1 << h;
-            }
-        }
-        if (openSlotMask == 0) {
-            return false;
+            return CCreatureController.RESULT_DONE;
         }
 
-        // Scan all currently usable ring candidates with the existing bounded
-        // workspace. Expand only if the local window cannot reach any of them.
-        final PathFinder pathFinder = AstarProvider.get();
-        pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
+        final int generation = monster.npcActionGeneration();
+        final int sx = monster.getX(), sy = monster.getY(), oldHeading = monster.getHeading();
+        if (!CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target))
+            return CCreatureController.RESULT_BLOCKED;
 
-        int attempted = 0;
-        // Admission is atomic per destination tile. If another monster claims
-        // our preferred slot between canEnter() and reserveNpcMove(), try the
-        // next eligible slot instead of stalling despite free neighboring tiles.
-        for (int attempt = 0; attempt < 8; attempt++) {
-            int bestHeading = -1;
-            int bestDistance = Integer.MAX_VALUE;
-            int bestTurn = Integer.MAX_VALUE;
-            int bestX = 0;
-            int bestY = 0;
-            for (int heading = 0; heading < 8; heading++) {
-                if ((openSlotMask & (1 << heading)) == 0
-                        || (attempted & (1 << heading)) != 0) {
-                    continue;
-                }
-                final int x = tx + DX[heading];
-                final int y = ty + DY[heading];
-                final int distance = pathFinder.bodyRouteDistanceTo(x, y);
-                final int turn = ringTurnRank(
-                        baseHeading, heading, clockwiseFirst);
-                if (distance <= 0
-                        || distance > bestDistance
-                        || (distance == bestDistance && turn >= bestTurn)
-                        || !isUsableMeleeSlot(target, x, y)
-                        || !COLLISION.canEnter(mapId, x, y, monster.getId())) {
-                    continue;
-                }
-                bestHeading = heading;
-                bestDistance = distance;
-                bestTurn = turn;
-                bestX = x;
-                bestY = y;
-            }
-            if (bestHeading < 0) {
-                return false;
-            }
-            attempted |= 1 << bestHeading;
-            // The destination was computed for a snapshot of the target.
-            // Never publish a claim after the target moved or the NPC died.
-            if (monster.isDead() || monster.getCurrentHp() <= 0
-                    || target.isDead() || target.getCurrentHp() <= 0
-                    || target.getMapId() != monster.getMapId()
-                    || target.getX() != tx || target.getY() != ty) {
-                return false;
-            }
-            // The destination hand-off can cross a slow NPC animation or
-            // owner wake. Use the same bounded claim lifetime as subsequent
-            // chase ticks, never a shorter distance-based first lease.
-            if (!COLLISION.reserveNpcMove(
-                    mapId, bestX, bestY, monster.getId(),
-                    OPEN_LANE_CLAIM_MAX_MS)) {
-                continue;
-            }
-            // The claim and route scan are separate operations. Revalidate
-            // before handing this exact destination to the next action.
-            if (monster.isDead() || monster.getCurrentHp() <= 0
-                    || target.isDead() || target.getCurrentHp() <= 0
-                    || target.getMapId() != monster.getMapId()
-                    || target.getX() != tx || target.getY() != ty
-                    || !isUsableMeleeSlot(target, bestX, bestY)) {
-                COLLISION.cancelNpcMove(mapId, bestX, bestY, monster.getId());
-                return false;
-            }
-            // The blocked gate has no reservation of its own. Cancel any
-            // obsolete hand-off before publishing the freshly claimed slot.
-            if (monster._desireBlockedAttackTargetId == target.getId()) {
-                CDesirePQ.releaseBlockedAttack(monster);
-            }
-            monster._desireResumeAttackMapId = mapId;
-            monster._desireResumeAttackBlockedRetries = 0;
-            monster._desireResumeAttackTargetId = target.getId();
-            monster._desireResumeAttackTargetPos =
-                    ((tx & 0xffff) << 16) | (ty & 0xffff);
-            monster._desireResumeAttackPos =
-                    ((bestX & 0xffff) << 16) | (bestY & 0xffff);
-            // Death may run off-owner. If it completed while publishing the
-            // hand-off, do not leave a reservation for the old incarnation.
-            if (monster.isDead() || monster.getCurrentHp() <= 0) {
-                CDesirePQ.releaseBlockedAttack(monster);
-                return false;
-            }
-            return true;
-        }
-        return false;
-    }
+        final int packed = monster._desireResumeAttackPos;
+        final int targetPos = monster._desireResumeAttackTargetPos;
+        final var terrain = monster._desireResumeAttackTerrain;
+        final int tx = (targetPos >>> 16) & 0xffff, ty = targetPos & 0xffff;
+        final int x = (packed >>> 16) & 0xffff, y = packed & 0xffff;
+        final byte move = SetMoving.tickToReservedAttackSlot(monster, target, tx, ty, x, y, generation);
+        final boolean moved = monster.getX() != sx || monster.getY() != sy || monster.getMap() != terrain;
 
-    private static int ringTurnRank(
-            final int baseHeading,
-            final int heading,
-            final boolean clockwiseFirst) {
+        // A special movement, death or newer Action owns the state now.
+        // Never overwrite its heading, gate, reservation or timer.
+        if (monster.npcActionGeneration() != generation || monster.isDead()
+                || monster.isDestroyed()
+                || CCreatureController.currentAction(monster) != CCreatureController.ACTION_MOVE_AROUND_NATIVE)
+            return CCreatureController.RESULT_RUNNING;
 
-        if (baseHeading < 0
-                || baseHeading >= 8) {
-
-            return heading;
+        final boolean ownsClaim = packed != 0
+                && monster._desireResumeAttackPos == packed
+                && monster._desireResumeAttackTargetId == target.getId()
+                && monster._desireResumeAttackTargetPos == targetPos
+                && monster._desireResumeAttackTerrain == terrain;
+        if (ownsClaim && monster.getTarget() == target
+                && monster._desireBlockedAttackTargetId == target.getId()
+                && monster.getMap() == terrain && validDirectionTarget(monster, target)
+                && target.getX() == tx && target.getY() == ty
+                && ((move == SetMoving.RUNNING && moved
+                        && Math.max(Math.abs(monster.getX() - sx), Math.abs(monster.getY() - sy)) == 1)
+                    || (move == SetMoving.AT_DISTANCE && monster.isAttackPosition(target, ranged)))) {
+            CDesirePQ.releaseBlockedAttackGateOnly(monster, target);
+            // A real first step consumed this walk interval. THINK must
+            // wait for the existing action deadline, not immediately take
+            // a second step via rethinkNow()/onEnd().
+            CCreatureController.think(monster);
+            return CCreatureController.RESULT_RUNNING;
         }
 
-        final int clockwise =
-                (heading - baseHeading) & 7;
-
-        final int counterClockwise =
-                (baseHeading - heading) & 7;
-
-        final int turn =
-                Math.min(
-                        clockwise,
-                        counterClockwise);
-
-        if (clockwise == counterClockwise) {
-            return turn << 1;
+        if (ownsClaim) CMoveToTargetAction.clearReservedAttackSlot(monster);
+        if (moved) {
+            // A failed hand-off may have consumed a real movement interval.
+            // Never reuse the pre-step wander segment or move again this tick.
+            if (monster.getMap() != terrain || chebyshev(sx, sy, monster.getX(), monster.getY()) != 1) {
+                clearRuntime(monster);
+            } else {
+                SetMoving.clear(monster);
+            }
+            return CCreatureController.RESULT_RUNNING;
         }
-
-        final boolean isClockwise =
-                clockwise < counterClockwise;
-
-        return (turn << 1)
-                + (isClockwise == clockwiseFirst
-                        ? 0
-                        : 1);
-    }
-
-    private static boolean isUsableMeleeSlot(
-            final L1Character target,
-            final int x,
-            final int y) {
-
-        return target != null
-                && target.getMap() != null
-                && target.getMap().isPassable(x, y)
-                && target.glanceCheck(x, y);
+        // Failed reserve/commit can change heading before moving. Retain the
+        // current wander segment/rest and its original facing on failure.
+        if (monster.getTarget() == target && monster.getMap() == terrain)
+            monster.setHeading(oldHeading);
+        return CCreatureController.RESULT_BLOCKED;
     }
 
     private static int chebyshev(
@@ -886,7 +775,7 @@ public final class CMoveAroundAction {
             final byte result) {
 
         if (creature == null
-                || ActionAccess.currentAction(creature)
+                || CCreatureController.currentAction(creature)
                         != CCreatureController.ACTION_MOVE_AROUND_NATIVE) {
             // An old MOVE_AROUND completion cannot clear successor Action
             // movement state after an attack/skill takeover.

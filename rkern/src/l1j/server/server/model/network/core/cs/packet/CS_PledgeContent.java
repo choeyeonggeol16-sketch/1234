@@ -2,9 +2,9 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_Pledge;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -18,7 +18,7 @@ public final class CS_PledgeContent {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int data,
             String content) {
 
@@ -87,7 +87,7 @@ public final class CS_PledgeContent {
             case MEMBER_MEMO: {
 
                 final L1Clan clan =
-                        L1World
+                        CWorld
                                 .getInstance()
                                 .getClan(clanId);
 
@@ -101,18 +101,7 @@ public final class CS_PledgeContent {
                 final String name =
                         pc.getName();
 
-                clan.removeClanMember(
-                        name);
-
-                clan.addClanMember(
-                        name,
-                        pc.getClanRank(),
-                        pc.getLevel(),
-                        content,
-                        pc.getId(),
-                        pc.getType(),
-                        pc.getOnlineStatus(),
-                        pc);
+                if (!clan.UpdateMemberMemo(pc.getId(), content)) return;
 
                 pc.setClanMemberNotes(
                         content);

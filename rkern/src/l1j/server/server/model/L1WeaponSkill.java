@@ -1,7 +1,6 @@
 package l1j.server.server.model;
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 
+import l1j.server.server.shared.GameRandom;
 import static l1j.server.server.model.character.skill.L1SkillId.ABSOLUTE_BARRIER;
 import static l1j.server.server.model.character.skill.L1SkillId.COUNTER_MAGIC;
 import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
@@ -10,35 +9,32 @@ import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
 import static l1j.server.server.model.character.skill.L1SkillId.TURN_UNDEAD;
 
-import java.util.Random;
 
 import l1j.server.Config;
-import l1j.server.MJPassiveSkill.MJPassiveID;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.datatables.SkillsTable;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-
-
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.templates.L1Skills;
+import l1j.server.server.model.world.effect.L1EffectSpawn;
 
 public class L1WeaponSkill {
 
-	private static Random _random = new Random(System.nanoTime());
 
 	private int _weaponId;
 
@@ -124,8 +120,8 @@ public class L1WeaponSkill {
 	
 	public static double 실렌의결의(L1PcInstance pc, L1Character cha, int enchant) { 
 		double dmg = 20;
-		int aa = _random.nextInt(Config.결심최대 - Config.결심최소) + Config.결심최소;
-		int chance = _random.nextInt(100) + 1;
+		int aa = GameRandom.nextIntOrFixed(Config.결심최소, Config.결심최대);
+		int chance = GameRandom.nextInt(100) + 1;
 		int val = enchant * Config.결심인챈트 + Config.결심인챈트트;
 		
 		if (isFreeze(cha)) return 0;
@@ -150,7 +146,7 @@ public class L1WeaponSkill {
 				
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null || !(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
 					if (object instanceof L1PcInstance) {
@@ -158,8 +154,8 @@ public class L1WeaponSkill {
 						if (targetPc.getZoneType() == 1) continue;
 					}
 					if (cha instanceof L1MonsterInstance && !(object instanceof L1MonsterInstance)) continue;
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) continue;
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) continue;
 					}
 					if (dmg <= 0) continue;
 					
@@ -168,7 +164,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -183,8 +179,8 @@ public class L1WeaponSkill {
 	public static double 사이하의집념(L1PcInstance pc, L1Character cha, int enchant) { 	
 		double dmg = 20;
 		// 다시 원본 Config 이름인 '고통'으로 복구
-		int aa = _random.nextInt(Config.고통최대 - Config.고통최소) + Config.고통최소;
-		int chance = _random.nextInt(100) + 1;
+		int aa = GameRandom.nextIntOrFixed(Config.고통최소, Config.고통최대);
+		int chance = GameRandom.nextInt(100) + 1;
 		
 		// 원본 소스에 있던 오타(고통인챈트트) 그대로 복구
 		int val = enchant * Config.고통인챈트 + Config.고통인챈트트; 
@@ -205,7 +201,7 @@ public class L1WeaponSkill {
 				
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null || !(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
 					if (object instanceof L1PcInstance) {
@@ -213,8 +209,8 @@ public class L1WeaponSkill {
 						if (targetPc.getZoneType() == 1) continue;
 					}
 					if (cha instanceof L1MonsterInstance && !(object instanceof L1MonsterInstance)) continue;
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) continue;
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) continue;
 					}
 					if (dmg <= 0) continue;
 					
@@ -223,7 +219,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -242,12 +238,12 @@ public class L1WeaponSkill {
 		int charaIntelligence = 0;
 
 		for (int i = 0; i < diceCount; i++) {
-			KiringkuDamage += (_random.nextInt(dice) + 1);
+			KiringkuDamage += (GameRandom.nextInt(dice) + 1);
 		}
 		KiringkuDamage += value;
 
-		int spByItem = pc.getAbility().getSp() - pc.getAbility().getTrueSp();
-		charaIntelligence = pc.getAbility().getTotalInt() + spByItem - 12;
+		int spByItem = pc.GetStatSp() - pc.GetStatBaseSp();
+		charaIntelligence = pc.GetTotalStatInt() + spByItem - 12;
 		if (charaIntelligence < 1) {
 			charaIntelligence = 1;
 		}
@@ -256,16 +252,16 @@ public class L1WeaponSkill {
 		KiringkuDamage *= KiringkuCoefficientA;
 
 		double Mrfloor = 0;
-		if (cha.getResistance().getEffectedMrBySkill() <= 100) {
-			Mrfloor = Math.floor((cha.getResistance().getEffectedMrBySkill() - pc.getTotalMagicHitup()) / 2);
-		} else if (cha.getResistance().getEffectedMrBySkill() >= 100) {
-			Mrfloor = Math.floor((cha.getResistance().getEffectedMrBySkill() - pc.getTotalMagicHitup()) / 10);
+		if (cha.GetMDefendBySkill() <= 100) {
+			Mrfloor = Math.floor((cha.GetMDefendBySkill() - pc.getTotalMagicHitup()) / 2);
+		} else if (cha.GetMDefendBySkill() >= 100) {
+			Mrfloor = Math.floor((cha.GetMDefendBySkill() - pc.getTotalMagicHitup()) / 10);
 		}
 
 		double KiringkuCoefficientB = 0;
-		if (cha.getResistance().getEffectedMrBySkill() <= 100) {
+		if (cha.GetMDefendBySkill() <= 100) {
 			KiringkuCoefficientB = 1 - 0.01 * Mrfloor;
-		} else if (cha.getResistance().getEffectedMrBySkill() > 100) {
+		} else if (cha.GetMDefendBySkill() > 100) {
 			KiringkuCoefficientB = 0.6 - 0.01 * Mrfloor;
 		}
 
@@ -287,7 +283,7 @@ public class L1WeaponSkill {
 
 	public static double 악운의단검(L1PcInstance pc, L1PcInstance targetPc, L1ItemInstance weapon) {
 		double dmg = 0;
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		if (5 >= chance) {
 			dmg = targetPc.getCurrentHp() / 1.2;
 			if (targetPc.getCurrentHp() - dmg < 0) {
@@ -295,9 +291,9 @@ public class L1WeaponSkill {
 			}
 			String msg = weapon.getLogName();
 			SC_ServerMessage.send(pc, 158, msg);
-			pc.getInventory().removeItem(weapon, 1);
+			pc.getInventory().DeleteItemAmount(weapon, 1);
 		}
-		L1PinkName.onAction(targetPc, pc);
+		L1PcInstance.OnVioletAction(targetPc, pc);
 		return dmg;
 	}
 
@@ -307,7 +303,7 @@ public class L1WeaponSkill {
 		if (isFreeze(cha)) {
 			return;
 		}
-		if ((_random.nextInt(100) + 1) <= 10) {
+		if ((GameRandom.nextInt(100) + 1) <= 10) {
 			if (cha instanceof L1PcInstance) {
 				L1PcInstance targetPc = (L1PcInstance) cha;
                 L1EffectSpawn.getInstance().spawnEffect(81182, fettersTime, cha.getX(), cha.getY(), cha.getMapId());
@@ -315,25 +311,24 @@ public class L1WeaponSkill {
 				SC_SkillSound.send(targetPc, targetPc.getId(), 4184);
 				SC_SkillSound.broadcast(targetPc, targetPc.getId(), 4184);
 				SC_Paralysis.send(targetPc, SC_Paralysis.TYPE_BIND, true);
-			} else if (cha instanceof L1MonsterInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance || cha instanceof L1CompanionInstance) {
+			} else if (cha instanceof L1MonsterInstance || cha instanceof L1SummonInstance || cha instanceof L1CompanionInstance) {
 				L1NpcInstance npc = (L1NpcInstance) cha;
                 if (!npc.trySetSkillEffect(STATUS_FREEZE, fettersTime)) {
                     throw new java.util.concurrent.RejectedExecutionException("NPC weapon bind admission exhausted");
                 }
                 L1EffectSpawn.getInstance().spawnEffect(81182, fettersTime, cha.getX(), cha.getY(), cha.getMapId());
 				SC_SkillSound.broadcast(npc, npc.getId(), 4184);
-				npc.setParalyzed(true);
 			}
 		}
 	}
 
 	public static void 체인소드(L1PcInstance pc) { // 체인소드 대미지.
-		if (pc.getInventory().checkEquipped(123007)) {
-			if (_random.nextInt(100) >= Config.약점노출 + 7)
+		if (pc.getInventory().IsEquippedByClassID(123007)) {
+			if (GameRandom.nextInt(100) >= Config.약점노출 + 7)
 				return;
 		} else {
 
-			if (_random.nextInt(100) >= Config.약점노출)
+			if (GameRandom.nextInt(100) >= Config.약점노출)
 				return;
 		}
 		if(pc.hasSkillEffect(L1SkillId.CHAINSWORD1)){
@@ -345,7 +340,7 @@ public class L1WeaponSkill {
 			pc.setSkillEffect(L1SkillId.CHAINSWORD3, 15000);
 			SC_PacketBox.send(pc, SC_PacketBox.SPOT, 3);	
 		}else if(pc.hasSkillEffect(L1SkillId.CHAINSWORD3)){
-			if(pc.isPassive(MJPassiveID.FOU_SLAYER_BRAVE.toInt())){
+			if(pc.isPassive(PassiveID.FOU_SLAYER_BRAVE.toInt())){
 				pc.setSkillEffect(L1SkillId.CHAINSWORD4, 15000);
 				SC_PacketBox.send(pc, SC_PacketBox.SPOT, 4);
 			}
@@ -357,12 +352,12 @@ public class L1WeaponSkill {
 	}
 
 	public static void getDiseaseWeapon(L1PcInstance pc, L1Character cha, int weaponid) {
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		int skilltime = weaponid == 412003 ? 64 : 20;
 		if (7 >= chance) {
 			if (!cha.hasSkillEffect(56)) {
 				cha.addDmgup(-6);
-				cha.getAC().addAc(12);
+				cha.addAc(12);
 				if (cha instanceof L1PcInstance) {
 					L1PcInstance target = (L1PcInstance) cha;
 					SC_OwnCharAttrDef.send(target);
@@ -378,7 +373,7 @@ public class L1WeaponSkill {
 
 	public static double 블레이즈쇼크(L1PcInstance pc, L1Character cha, int enchant) {
 		double dmg = 0;
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		int val = enchant * 1;
 		if (val <= 0) {
 			val = 1;
@@ -386,7 +381,7 @@ public class L1WeaponSkill {
 			val += 1;
 
 		if (val >= chance) {
-			int randmg = _random.nextInt(50) + 20;
+			int randmg = GameRandom.nextInt(50) + 20;
 			dmg = randmg;
 
 			if (dmg < 20)
@@ -400,7 +395,7 @@ public class L1WeaponSkill {
 
 	public static double 블레이즈쇼크1(L1PcInstance pc, L1Character cha, int enchant) {
 		double dmg = 0;
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		int val = enchant * 1;
 		if (val <= 0) {
 			val = 1;
@@ -408,7 +403,7 @@ public class L1WeaponSkill {
 			val += 1;
 
 		if (val >= chance) {
-			int randmg = _random.nextInt(50) + 25;
+			int randmg = GameRandom.nextInt(50) + 25;
 			dmg = randmg;
 
 			if (dmg < 25)
@@ -422,7 +417,7 @@ public class L1WeaponSkill {
 
 	public static double 체인소드블레이즈쇼크(L1PcInstance pc, L1Character cha, int enchant) {
 		double dmg = 0;
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		int val = enchant * 1;
 		if (val <= 0) {
 			val = 1;
@@ -430,7 +425,7 @@ public class L1WeaponSkill {
 			val += 1;
 
 		if (val >= chance) {
-			int randmg = _random.nextInt(50) + 20;
+			int randmg = GameRandom.nextInt(50) + 20;
 			dmg = randmg;
 
 			if (dmg < 20)
@@ -439,7 +434,7 @@ public class L1WeaponSkill {
 			SC_SkillSound.send(pc, cha.getId(), 3939);
 			SC_SkillSound.broadcast(pc, cha.getId(), 3939);
 		}
-		if (_random.nextInt(100) < 15) {
+		if (GameRandom.nextInt(100) < 15) {
 			if(pc.hasSkillEffect(L1SkillId.CHAINSWORD1)){
 				pc.killSkillEffectTimer(L1SkillId.CHAINSWORD1);
 				pc.setSkillEffect(L1SkillId.CHAINSWORD2, 15000);
@@ -449,7 +444,7 @@ public class L1WeaponSkill {
 				pc.setSkillEffect(L1SkillId.CHAINSWORD3, 15000);
 				SC_PacketBox.send(pc, SC_PacketBox.SPOT, 3);	
 			}else if(pc.hasSkillEffect(L1SkillId.CHAINSWORD3)){
-				if(pc.isPassive(MJPassiveID.FOU_SLAYER_BRAVE.toInt())){
+				if(pc.isPassive(PassiveID.FOU_SLAYER_BRAVE.toInt())){
 					pc.setSkillEffect(L1SkillId.CHAINSWORD4, 15000);
 					SC_PacketBox.send(pc, SC_PacketBox.SPOT, 4);
 				}
@@ -466,7 +461,7 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		if (5 + enchant >= chance) {
 			dmg = 15;
 			if (dmg <= 0) {
@@ -479,8 +474,8 @@ public class L1WeaponSkill {
 	}
 	public static double 파아그리오공포(L1PcInstance pc, L1Character cha, int enchant) { 
 		double dmg = 20;
-		int aa = _random.nextInt(Config.환상최대 - Config.환상최소) + Config.환상최소;
-		int chance = _random.nextInt(100) + 1;
+		int aa = GameRandom.nextIntOrFixed(Config.환상최소, Config.환상최대);
+		int chance = GameRandom.nextInt(100) + 1;
 		int val = enchant * Config.환상인챈트 + Config.환상인챈트트;
 		
 		if (isFreeze(cha)) return 0;
@@ -499,7 +494,7 @@ public class L1WeaponSkill {
 				
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null || !(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
 					if (object instanceof L1PcInstance) {
@@ -507,8 +502,8 @@ public class L1WeaponSkill {
 						if (targetPc.getZoneType() == 1) continue;
 					}
 					if (cha instanceof L1MonsterInstance && !(object instanceof L1MonsterInstance)) continue;
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) continue;
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) continue;
 					}
 					if (dmg <= 0) continue;
 					
@@ -517,7 +512,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -530,8 +525,8 @@ public class L1WeaponSkill {
 	
 	public static double 단테스일격(L1PcInstance pc, L1Character cha, int enchant) { 
 		double dmg = 20;
-		int aa = _random.nextInt(Config.환상최대 - Config.환상최소) + Config.환상최소;
-		int chance = _random.nextInt(100) + 1;
+		int aa = GameRandom.nextIntOrFixed(Config.환상최소, Config.환상최대);
+		int chance = GameRandom.nextInt(100) + 1;
 		
 		// 질문자님이 수정하신 정상적인 인챈트 변수명 유지
 		int val = enchant * Config.환상인챈트 + Config.환상인챈트;
@@ -564,7 +559,7 @@ public class L1WeaponSkill {
 				// 추가된 주변 3칸 광역(스플래시) 데미지 로직
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null || !(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
 					if (object instanceof L1PcInstance) {
@@ -572,8 +567,8 @@ public class L1WeaponSkill {
 						if (targetPc.getZoneType() == 1) continue; // 세이프존 무시
 					}
 					if (cha instanceof L1MonsterInstance && !(object instanceof L1MonsterInstance)) continue;
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) continue;
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) continue;
 					}
 					
 					if (dmg <= 0) continue;
@@ -583,7 +578,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -600,8 +595,8 @@ public class L1WeaponSkill {
 			// 1. 타겟이 유저(PC)일 경우 (단일 타격 + 결박)
 			// ==========================================
 			double dmg = 20;
-			int aa = _random.nextInt(Config.고독최대 - Config.고독최소) + Config.고독최소;
-			int chance = _random.nextInt(100) + 1;
+			int aa = GameRandom.nextIntOrFixed(Config.고독최소, Config.고독최대);
+			int chance = GameRandom.nextInt(100) + 1;
 			int val = enchant * Config.고독인챈트 + Config.고독인챈트;
 			
 			if (isFreeze(cha)) return 0;
@@ -628,8 +623,8 @@ public class L1WeaponSkill {
 			// 2. 타겟이 몬스터(NPC)일 경우 (광역 스플래시 타격)
 			// ==========================================
 			double dmg = 20;
-			int aa = _random.nextInt(Config.고독최대 - Config.고독최소) + Config.고독최소;
-			int chance = _random.nextInt(100) + 1;
+			int aa = GameRandom.nextIntOrFixed(Config.고독최소, Config.고독최대);
+			int chance = GameRandom.nextInt(100) + 1;
 			int val = enchant * Config.고독인챈트 + Config.고독인챈트;
 			
 			if (isFreeze(cha)) return 0;
@@ -645,7 +640,7 @@ public class L1WeaponSkill {
 				// 주변 3칸 광역 데미지 로직 
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null) continue;
 					if (!(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
@@ -657,8 +652,8 @@ public class L1WeaponSkill {
 					if (cha instanceof L1MonsterInstance) {
 						if (!(object instanceof L1MonsterInstance)) continue;
 					}
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) {
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) {
 							continue;
 						}
 					}
@@ -670,7 +665,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -687,8 +682,8 @@ public class L1WeaponSkill {
 			// 1. 타겟이 유저(PC)일 경우 (단일 타격 + 결박)
 			// ==========================================
 			double dmg = 20;
-			int aa = _random.nextInt(Config.아인최대 - Config.아인최소) + Config.아인최소;
-			int chance = _random.nextInt(100) + 1;
+			int aa = GameRandom.nextIntOrFixed(Config.아인최소, Config.아인최대);
+			int chance = GameRandom.nextInt(100) + 1;
 			int val = enchant * Config.아인하사드인챈트트 + Config.아인하사드인챈트;
 			
 			if (isFreeze(cha)) return 0;
@@ -716,9 +711,9 @@ public class L1WeaponSkill {
 			// ==========================================
 			double dmg = 20;
 			// 몬스터용 전용 Config 설정 (뒤에 1이 붙은 변수들) 유지
-			int aa = _random.nextInt(Config.아인최대1 - Config.아인최소1) + Config.아인최소1;
+			int aa = GameRandom.nextIntOrFixed(Config.아인최소1, Config.아인최대1);
 			int val = enchant * Config.아인하사드인챈트트1 + Config.아인하사드인챈트1;
-			int chance = _random.nextInt(100) + 1;
+			int chance = GameRandom.nextInt(100) + 1;
 			
 			if (isFreeze(cha)) return 0;
 			
@@ -733,7 +728,7 @@ public class L1WeaponSkill {
 				// 주변 3칸 광역 데미지 로직 (기존 소스 100% 유지)
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null) continue;
 					if (!(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
@@ -745,8 +740,8 @@ public class L1WeaponSkill {
 					if (cha instanceof L1MonsterInstance) {
 						if (!(object instanceof L1MonsterInstance)) continue;
 					}
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) {
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) {
 							continue;
 						}
 					}
@@ -758,7 +753,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -770,8 +765,8 @@ public class L1WeaponSkill {
 	}
 	public static double 에바의서약(L1PcInstance pc, L1Character cha, int enchant) { 
 		double dmg = 20; 
-		int aa = _random.nextInt(Config.에바최대 - Config.에바최소) + Config.에바최소;
-		int chance = _random.nextInt(100) + 1;
+		int aa = GameRandom.nextIntOrFixed(Config.에바최소, Config.에바최대);
+		int chance = GameRandom.nextInt(100) + 1;
 		int val = enchant * Config.에바인챈트1 + Config.에바인챈트;
 		
 		if (isFreeze(cha)) return 0;
@@ -797,7 +792,7 @@ public class L1WeaponSkill {
 				
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null || !(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
 					
@@ -806,8 +801,8 @@ public class L1WeaponSkill {
 						if (targetPc.getZoneType() == 1) continue;
 					}
 					if (cha instanceof L1MonsterInstance && !(object instanceof L1MonsterInstance)) continue;
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) continue;
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) continue;
 					}
 					
 					if (dmg <= 0) continue;
@@ -817,7 +812,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -834,8 +829,8 @@ public class L1WeaponSkill {
 			// 1. 타겟이 유저(PC)일 경우 (단일 타격 + 결박)
 			// ==========================================
 			double dmg = 20;
-			int aa = _random.nextInt(Config.그랑최대 - Config.그랑최소) + Config.그랑최소;
-			int chance = _random.nextInt(100) + 1;
+			int aa = GameRandom.nextIntOrFixed(Config.그랑최소, Config.그랑최대);
+			int chance = GameRandom.nextInt(100) + 1;
 			int val = enchant * Config.그랑카인인챈트트 + Config.그랑카인인챈트;
 			
 			if (isFreeze(cha)) return 0;
@@ -862,9 +857,9 @@ public class L1WeaponSkill {
 			// 2. 타겟이 몬스터(NPC)일 경우 (광역 스플래시 타격)
 			// ==========================================
 			double dmg = 20;
-			int aa = _random.nextInt(Config.그랑최대1 - Config.그랑최소1) + Config.그랑최소1;
+			int aa = GameRandom.nextIntOrFixed(Config.그랑최소1, Config.그랑최대1);
 			int val = enchant * Config.그랑카인인챈트트1 + Config.그랑카인인챈트1;
-			int chance = _random.nextInt(100) + 1;
+			int chance = GameRandom.nextInt(100) + 1;
 			
 			if (isFreeze(cha)) return 0;
 			
@@ -879,7 +874,7 @@ public class L1WeaponSkill {
 				// 주변 3칸 광역 데미지 로직 (기존 소스 100% 유지)
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null) continue;
 					if (!(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
@@ -891,8 +886,8 @@ public class L1WeaponSkill {
 					if (cha instanceof L1MonsterInstance) {
 						if (!(object instanceof L1MonsterInstance)) continue;
 					}
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) {
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) {
 							continue;
 						}
 					}
@@ -904,7 +899,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -916,17 +911,17 @@ public class L1WeaponSkill {
 	}
 	public static double 아우라키아의초월(L1PcInstance pc, L1Character cha, int enchant) { 
 		double dmg = 0;
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		
 		if (isFreeze(cha)) return 0;
 		
 		// 가져온 소스의 자체 확률 및 데미지 계산 공식 적용
 		if (7 + enchant >= chance) {
-			int Str = pc.getAbility().getTotalStr();
+			int Str = pc.GetTotalStatStr();
 			int div = (int) ((Str / 10) * 10);
 			int min = 160 + div;
 			int max = 420 + div;
-			dmg = _random.nextInt(max - min) + min;
+			dmg = GameRandom.nextIntOrFixed(min, max);
 			if (dmg <= 0) dmg = 0;
 			
 			// 타겟이 유저(PC)인지 몬스터(NPC)인지 확인
@@ -950,7 +945,7 @@ public class L1WeaponSkill {
 				// 주변 3칸 광역(스플래시) 데미지 로직
 				L1PcInstance targetPc = null;
 				L1NpcInstance targetNpc = null;
-				for (L1Object object : L1World.getInstance().getClusterGrid().queryNearby(cha, 3)) {
+				for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(cha, 3)) {
 					if (object == null || !(object instanceof L1Character)) continue;
 					if (object.getId() == pc.getId() || object.getId() == cha.getId()) continue;
 					if (object instanceof L1PcInstance) {
@@ -958,8 +953,8 @@ public class L1WeaponSkill {
 						if (targetPc.getZoneType() == 1) continue; // 세이프존 무시
 					}
 					if (cha instanceof L1MonsterInstance && !(object instanceof L1MonsterInstance)) continue;
-					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance || cha instanceof L1PetInstance) {
-						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance)) continue;
+					if (cha instanceof L1PcInstance || cha instanceof L1SummonInstance) {
+						if (!(object instanceof L1PcInstance || object instanceof L1SummonInstance || object instanceof L1MonsterInstance)) continue;
 					}
 					if (dmg <= 0) continue;
 					
@@ -968,7 +963,7 @@ public class L1WeaponSkill {
 						SC_DoActionGFX.send(targetPc.getNetConnection(), targetPc.getId(), ActionCodes.ACTION_Damage);
 						SC_DoActionGFX.broadcast(targetPc, ActionCodes.ACTION_Damage);
 						targetPc.receiveDamage(pc, 0);
-					} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance || object instanceof L1MonsterInstance) {
+					} else if (object instanceof L1SummonInstance || object instanceof L1MonsterInstance) {
 						targetNpc = (L1NpcInstance) object;
 						SC_DoActionGFX.broadcast(targetNpc, ActionCodes.ACTION_Damage);
 						targetNpc.receiveDamage(pc, (int) dmg);
@@ -983,10 +978,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (2 + enchant >= chance) {
-			dmg = _random.nextInt(intel / 2) + (intel);
+			dmg = GameRandom.nextInt(intel / 2) + (intel);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1000,10 +995,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (1 + enchant >= chance) {
-			dmg = _random.nextInt(intel / 2) + (intel * 2);
+			dmg = GameRandom.nextInt(intel / 2) + (intel * 2);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1017,10 +1012,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (2 + enchant >= chance) {
-			dmg = _random.nextInt(intel / 2) + (intel * 2);
+			dmg = GameRandom.nextInt(intel / 2) + (intel * 2);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1034,10 +1029,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (2 + enchant >= chance) {
-			dmg = _random.nextInt(intel / 2) + (intel);
+			dmg = GameRandom.nextInt(intel / 2) + (intel);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1051,10 +1046,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int dex = pc.getAbility().getTotalDex();
-		int chance = _random.nextInt(100) + 1;
+		int dex = pc.GetTotalStatDex();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (1 + enchant >= chance) {
-			dmg = _random.nextInt(dex) + (dex);
+			dmg = GameRandom.nextInt(dex) + (dex);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1066,10 +1061,10 @@ public class L1WeaponSkill {
 
 	public static double getMoonBowDamage(L1PcInstance pc, L1Character cha, int enchant) {
 		double dmg = 0;
-		int dex = pc.getAbility().getTotalDex();
-		int chance = _random.nextInt(100) + 1;
+		int dex = pc.GetTotalStatDex();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (1 + enchant >= chance) {
-			dmg = _random.nextInt(dex) + (dex);
+			dmg = GameRandom.nextInt(dex) + (dex);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1089,10 +1084,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (1 + enchant >= chance) {
-			dmg = _random.nextInt(intel) + (intel * 2);
+			dmg = GameRandom.nextInt(intel) + (intel * 2);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1106,10 +1101,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (2 + enchant >= chance) {
-			dmg = _random.nextInt(intel) + 20 + (intel * 2);
+			dmg = GameRandom.nextInt(intel) + 20 + (intel * 2);
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1123,10 +1118,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (6 + enchant >= chance) {// 3
-			dmg = _random.nextInt(intel / 2) + (intel * 1.2);
+			dmg = GameRandom.nextInt(intel / 2) + (intel * 1.2);
 			if (cha.getCurrentMp() >= 5) {
 				cha.setCurrentMp(cha.getCurrentMp() - 5);
 				if (dmg <= 0) {
@@ -1143,11 +1138,11 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int sp = pc.getSp();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int sp = pc.GetStatSp();
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (10 + enchant >= chance) {// 3
-			dmg = _random.nextInt(enchant * 2 + 5) + ((sp + intel) * 4); // 공식변경
+			dmg = GameRandom.nextInt(enchant * 2 + 5) + ((sp + intel) * 4); // 공식변경
 			if (cha.getCurrentMp() >= 5) {
 				cha.setCurrentMp(cha.getCurrentMp() - 10);
 				if (5 >= chance) {// 이펙트 랜타 찬스
@@ -1166,13 +1161,13 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int Str = pc.getAbility().getTotalStr();
-		int chance = _random.nextInt(100) + 1;
+		int Str = pc.GetTotalStatStr();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (7 + enchant >= chance) {
 			int div = (int)((Str / 10) * 1.5);
 			int min = 20 + div;
 			int max = 50 + div;	
-			dmg = _random.nextInt(max - min) + min;
+			dmg = GameRandom.nextIntOrFixed(min, max);
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1187,13 +1182,13 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int dex = pc.getAbility().getTotalDex();
-		int chance = _random.nextInt(100) + 1;
+		int dex = pc.GetTotalStatDex();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (4 + enchant >= chance) {
 			int div = (int)((dex / 10) * 1.2);
 			int min = 20 + div;
 			int max = 50 + div;	
-			dmg = _random.nextInt(max - min) + min;
+			dmg = GameRandom.nextIntOrFixed(min, max);
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1208,13 +1203,13 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int Str = pc.getAbility().getTotalStr();
-		int chance = _random.nextInt(100) + 1;
+		int Str = pc.GetTotalStatStr();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (7 + enchant >= chance) {
 			int div = (int)((Str / 10) * 1.2);
 			int min = 15 + div;
 			int max = 40 + div;	
-			dmg = _random.nextInt(max - min) + min;
+			dmg = GameRandom.nextIntOrFixed(min, max);
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1229,13 +1224,13 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int Str = pc.getAbility().getTotalStr();
-		int chance = _random.nextInt(100) + 1;
+		int Str = pc.GetTotalStatStr();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (3 + enchant >= chance) {
 			int div = (int)((Str / 10) * 1.2);
 			int min = 13 + div;
 			int max = 47 + div;	
-			dmg = _random.nextInt(max - min) + min;
+			dmg = GameRandom.nextIntOrFixed(min, max);
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1250,10 +1245,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int Str = pc.getAbility().getTotalStr();
-		int chance = _random.nextInt(100) + 1;
+		int Str = pc.GetTotalStatStr();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (5 + enchant >= chance) {// 찬스
-			dmg = _random.nextInt(Str) + (Str);
+			dmg = GameRandom.nextInt(Str) + (Str);
 			if (3 >= chance) {// 이펙트 랜타 찬스
 				dmg += dmg * 0.1;// 대미지
 			} else if (dmg <= 0) {
@@ -1269,10 +1264,10 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (3 + enchant >= chance) {
-			dmg = _random.nextInt(intel / 2) + (intel * 3);
+			dmg = GameRandom.nextInt(intel / 2) + (intel * 3);
 			if (cha.getCurrentMp() >= 5) {
 				cha.setCurrentMp(cha.getCurrentMp() - 5);
 				if (dmg <= 0) {
@@ -1289,14 +1284,14 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int sp = pc.getSp();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int sp = pc.GetStatSp();
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (5 + enchant >= chance) {
 			int div = (int)((intel+(sp) / 10) * 1.2);
 			int min = 10 + div;
 			int max = 40 + div;
-			dmg = _random.nextInt(max - min) + min;
+			dmg = GameRandom.nextIntOrFixed(min, max);
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1311,14 +1306,14 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int sp = pc.getSp();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int sp = pc.GetStatSp();
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (7 + enchant >= chance) {
 			int div = (int)((intel+(sp) / 10) * 1.2);
 			int min = 10 + div;
 			int max = 40 + div;
-			dmg = _random.nextInt(max - min) + min;
+			dmg = GameRandom.nextIntOrFixed(min, max);
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1333,11 +1328,11 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int sp = pc.getSp();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int sp = pc.GetStatSp();
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (15 + enchant >= chance) {
-			dmg = _random.nextInt(enchant * 2 + 3) + ((sp + intel) * 3); // 리뉴얼로상향
+			dmg = GameRandom.nextInt(enchant * 2 + 3) + ((sp + intel) * 3); // 리뉴얼로상향
 			if (dmg <= 0) {
 				dmg = 0;
 			}
@@ -1351,14 +1346,14 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int sp = pc.getSp();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int sp = pc.GetStatSp();
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (7 + enchant >= chance) {
 			int div = (int)((intel+(sp) / 10) * 2.8);
 			int min = 15 + div;
 			int max = 45 + div;
-			dmg = _random.nextInt(sp + intel) + ((sp + intel) * 2.5) + sp * 2;
+			dmg = GameRandom.nextInt(sp + intel) + ((sp + intel) * 2.5) + sp * 2;
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1372,14 +1367,14 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int sp = pc.getSp();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int sp = pc.GetStatSp();
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (10 + enchant >= chance) {
 			int div = (int)((intel+(sp) / 10) * 2.8);
 			int min = 15 + div;
 			int max = 45 + div;
-			dmg = _random.nextInt(sp + intel) + ((sp + intel) * 2) + sp * 2;
+			dmg = GameRandom.nextInt(sp + intel) + ((sp + intel) * 2) + sp * 2;
 			if(dmg <= 0) dmg = 0;
 			// dex 20일때, 최소 23~최대 53
 			// 70일때, 최소 37~최대 67
@@ -1394,11 +1389,11 @@ public class L1WeaponSkill {
 		double dmg = 0;
 		int locx = cha.getX();
 		int locy = cha.getY();
-		int sp = pc.getSp();
-		int intel = pc.getAbility().getTotalInt();
-		int chance = _random.nextInt(100) + 1;
+		int sp = pc.GetStatSp();
+		int intel = pc.GetTotalStatInt();
+		int chance = GameRandom.nextInt(100) + 1;
 		if (20 + enchant >= chance && 5 <= chance) {
-			dmg = _random.nextInt(sp + intel) + ((sp + intel) * 4.5);
+			dmg = GameRandom.nextInt(sp + intel) + ((sp + intel) * 4.5);
 			if (5 >= chance) {
 				dmg += 50;
 			} else if (dmg <= 0) {
@@ -1411,7 +1406,7 @@ public class L1WeaponSkill {
 	}
 
 	public static void 천사의지팡이(L1PcInstance pc, L1Character cha, int enchant) {
-		int chance = _random.nextInt(100) + 1;
+		int chance = GameRandom.nextInt(100) + 1;
 		int undeadType = ((L1MonsterInstance) cha).getNpcTemplate().get_undead();
 		if (undeadType == 1 || undeadType == 3) {
 			if(pc.getMapId() != 15403 && pc.getMapId() != 111 && pc.getMapId() != 12862){
@@ -1430,8 +1425,8 @@ public class L1WeaponSkill {
 
 		int ran1 = 0; // 랜덤 수치 적용
 		int mrset = 0; // 엠알에서 랜덤 수치를 뺀값
-		int mrs = cha.getResistance().getEffectedMrBySkill();
-		ran1 = _random.nextInt(5) + 1;
+		int mrs = cha.GetMDefendBySkill();
+		ran1 = GameRandom.nextInt(5) + 1;
 		mrset = mrs - ran1;
 		double calMr = 0.00D;
 		calMr = (220 - mrset) / 250.00D;
@@ -1443,13 +1438,13 @@ public class L1WeaponSkill {
 
 		int resist = 0;
 		if (attr == L1Skills.ATTR_EARTH) {
-			resist = cha.getResistance().getEarth();
+			resist = cha.GetEarthResist();
 		} else if (attr == L1Skills.ATTR_FIRE) {
-			resist = cha.getResistance().getFire();
+			resist = cha.GetFireResist();
 		} else if (attr == L1Skills.ATTR_WATER) {
-			resist = cha.getResistance().getWater();
+			resist = cha.GetWaterResist();
 		} else if (attr == L1Skills.ATTR_WIND) {
-			resist = cha.getResistance().getWind();
+			resist = cha.GetWindResist();
 		}
         resist = Math.min(100, resist);
 		int resistFloor = (int) (0.32 * Math.abs(resist));
@@ -1481,7 +1476,7 @@ public class L1WeaponSkill {
 
 		if (cha.hasSkillEffect(COUNTER_MAGIC)) {
 			cha.removeSkillEffect(COUNTER_MAGIC);
-			int castgfx = SkillsTable.getInstance().getTemplate(COUNTER_MAGIC).getCastGfx();
+			int castgfx = CSkillDB.getInstance().getTemplate(COUNTER_MAGIC).getCastGfx();
 			SC_SkillSound.broadcast(cha, cha.getId(), 10702);
 			
 			if (cha instanceof L1PcInstance) {

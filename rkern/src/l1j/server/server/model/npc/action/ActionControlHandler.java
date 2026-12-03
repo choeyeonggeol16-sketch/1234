@@ -1,24 +1,26 @@
 package l1j.server.server.model.npc.action;
+
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Board;
+import l1j.server.server.model.world.community.CCommunity;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Random;
 
 import l1j.server.Config;
-import l1j.server.server.NeigeTower;
+import l1j.server.server.model.world.event.CFieldCycleSystem;
+import l1j.server.server.model.item.teleport.NeigeTower;
 import l1j.server.server.model.L1NeigeSaveChar;
 import l1j.server.server.model.SeasonRewardHandler;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1PolyMorph;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -40,7 +42,6 @@ public class ActionControlHandler {
     private static final ActionControlHandler instance = new ActionControlHandler();
     public static ActionControlHandler getInstance() { return instance; }
 
-    private static final Random _random = new Random(System.nanoTime());
     private final Map<String, GameAction> _actionMap = new HashMap<>();
 
     @FunctionalInterface
@@ -74,7 +75,7 @@ public class ActionControlHandler {
 
         // --- 특수 변신 (Kir 포함) ---
         _actionMap.put("neikir", this::handleKirPolyAction);
-        _actionMap.put("neicen", pc -> { L1PolyMorph.undoPoly(pc); pc.killSkillEffectTimer(L1SkillId.SHAPE_CHANGE); return false; });
+        _actionMap.put("neicen", pc -> { pc.CancelTransform(); return false; });
         
         // 일반 변신 데이터 매핑
         _actionMap.put("neibapo", pc -> applySimplePoly(pc, pc.getAccount().getInfo_bapo_poly(), 13863));
@@ -126,13 +127,13 @@ public class ActionControlHandler {
         });
 
         // --- Config 기반 특수 던전 ---
-        _actionMap.put("neiger01", pc -> configTele(pc, Config.잊섬오픈, 32785, 32762, 1710, "잊혀진 섬", 3));
-        _actionMap.put("neiger02", pc -> configTele(pc, Config.거무오픈, 32769, 32877, 624, "고대인의 무덤", 2));
-        _actionMap.put("neiger05", pc -> configTele(pc, Config.풍둥오픈, 34150, 32793, 15410, "풍룡의 둥지", 3));
-        _actionMap.put("neiger06", pc -> configTele(pc, Config.오설오픈, 34139, 32190, 15420, "오렌 설벽", 3));
-        _actionMap.put("neiger07", pc -> configTele(pc, Config.화둥오픈, 33664, 32400, 15440, "화룡의 둥지", 3));
-        _actionMap.put("neiger08", pc -> configTele(pc, Config.용계오픈, 33332, 32445, 15430, "용의 계곡", 3));
-        _actionMap.put("neiger09", pc -> configTele(pc, Config.테베오픈, 32692, 32893, 10502, "테베라스", 3));
+        _actionMap.put("neiger01", pc -> configTele(pc, 70086, 32785, 32762, 1710, "잊혀진 섬", 3));
+        _actionMap.put("neiger02", pc -> configTele(pc, 77103, 32769, 32877, 624, "고대인의 무덤", 2));
+        _actionMap.put("neiger05", pc -> configTele(pc, 7320177, 34150, 32793, 15410, "풍룡의 둥지", 3));
+        _actionMap.put("neiger06", pc -> configTele(pc, 7320179, 34139, 32190, 15420, "오렌 설벽", 3));
+        _actionMap.put("neiger07", pc -> configTele(pc, 7320183, 33664, 32400, 15440, "화룡의 둥지", 3));
+        _actionMap.put("neiger08", pc -> configTele(pc, 7320190, 33332, 32445, 15430, "용의 계곡", 3));
+        _actionMap.put("neiger09", pc -> configTele(pc, 50000020, 32692, 32893, 10502, "테베라스", 3));
 
         // --- 기타 메뉴 및 게시판 ---
         _actionMap.put("neigeguide", pc -> { openBoardUI(pc, 4200015); return false; });
@@ -179,15 +180,13 @@ public class ActionControlHandler {
     }
 
     private boolean applySimplePoly(L1PcInstance pc, int authCheck, int polyId) {
-        if (authCheck != 0) {
-            L1PolyMorph.doPoly(pc, polyId, 7200, L1PolyMorph.MORPH_BY_ITEMMAGIC, true);
+        if (authCheck != 0 && pc.Transform(polyId, 7200, TransformType.ITEM_MAGIC, true))
             soundAndBroadcast(pc, 6082);
-        }
         return false;
     }
 
     private boolean handleKirPolyAction(L1PcInstance pc) {
-        if (!pc.getInventory().checkItem(875640379, 1)) {
+        if (!pc.getInventory().HaveItemByClassId(875640379, 1)) {
             SC_ChatPacket.sendDirect(pc, pc, "변신주문서가 부족합니다.");
             return false;
         }
@@ -196,41 +195,37 @@ public class ActionControlHandler {
         }
         if (pc.getAccount().getInfo_kir_poly() != 0) {
             int polyId = (pc.getCurrentSpriteId() != 21140) ? 21140 : 19514;
-            L1PolyMorph.doPoly(pc, polyId, -1, L1PolyMorph.MORPH_BY_ITEMMAGIC, true);
-            pc.getInventory().consumeItem(875640379, 1);
-            soundAndBroadcast(pc, 6082);
+            CTransform.TransformWithCost(pc, polyId, -1, TransformType.ITEM_MAGIC, true,
+                    875640379, 1, () -> soundAndBroadcast(pc, 6082));
         }
         return false;
     }
 
     private boolean directTele(L1PcInstance pc, int x, int y, int map) {
-        pc.start_teleport(x, y, map, pc.getHeading(), 169, true, pc.getAutoHunt());
+        pc.TeleportToLocation(x, y, map, pc.getHeading(), 169, true, pc.getAutoHunt());
         return false;
     }
 
     private boolean rndTele(L1PcInstance pc, int x, int y, int map, int range) {
-        int tx = x + _random.nextInt(range);
-        int ty = y + _random.nextInt(range);
-        pc.start_teleport(tx, ty, map, pc.getHeading(), 169, true, pc.getAutoHunt());
+        int tx = x + GameRandom.nextInt(range);
+        int ty = y + GameRandom.nextInt(range);
+        pc.TeleportToLocation(tx, ty, map, pc.getHeading(), 169, true, pc.getAutoHunt());
         return false;
     }
 
-    private boolean configTele(L1PcInstance pc, int config, int x, int y, int map, String name, int range) {
-        if (config == 1) {
-            return rndTele(pc, x, y, map, range);
+    private boolean configTele(L1PcInstance pc, int timedNpc, int x, int y, int map, String name, int range) {
+        if (CFieldCycleSystem.IsOpen(timedNpc)) {
+            CFieldCycleSystem.Enter(pc, timedNpc, x + GameRandom.nextInt(range),
+                    y + GameRandom.nextInt(range), map);
         } else {
             pc.sendPackets(name + "은(는) 현재 준비 중입니다.");
-            return false;
         }
+        return false;
     }
 
     private void openBoardUI(L1PcInstance pc, int npcId) {
-        for (L1Object obj : L1World.getInstance().getObject()) {
-            if (obj instanceof L1NpcInstance && ((L1NpcInstance) obj).getNpcId() == npcId) {
-                SC_Board.send(pc, (L1NpcInstance) obj);
-                break;
-            }
-        }
+        L1NpcInstance board = CWorld.getInstance().findNpcByNpcId(npcId);
+        if (board != null) CCommunity.RequestBBSOpenRemote(pc, board);
     }
 
     private void soundAndBroadcast(L1PcInstance pc, int soundId) {
@@ -258,8 +253,8 @@ public class ActionControlHandler {
         for (String t : timeTable[day]) res.add("   [" + t + "]");
 
         // 오픈 여부 
-        int[] configs = {Config.잊섬오픈, Config.라스타오픈, Config.풍둥오픈, Config.오설오픈, Config.화둥오픈, Config.용계오픈, Config.테베오픈, Config.지배오픈, Config.거무오픈};
-        for (int c : configs) res.add(c == 1 ? "401" : "399");
+        int[] fieldNpcIds = {70086, 77108, 7320177, 7320179, 7320183, 7320190, 50000020, 7320148, 77103};
+        for (int npcId : fieldNpcIds) res.add(CFieldCycleSystem.IsOpen(npcId) ? "401" : "399");
 
         SC_NPCTalkReturn.sendList(pc, pc.getId(), "neigetele2", res);
         return true;

@@ -2,10 +2,10 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
 
 public final class SC_Party {
     private SC_Party() {}
@@ -22,9 +22,9 @@ public final class SC_Party {
     private static boolean sendHypertext0(L1PcInstance receiver, String htmlId, int objId,
                                           String partyName, String partyMembers, int type) {
         if (receiver == null) return false;
-        final CIOClient socket = receiver.getNetConnection();
+        final CUserSocket socket = receiver.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
         final String html = htmlId == null ? "" : htmlId;
         final String name = partyName == null ? "" : partyName;
@@ -35,7 +35,7 @@ public final class SC_Party {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_HYPERTEXT);
             buffer.writeD(objId);
             buffer.writeS(html);
@@ -52,7 +52,7 @@ public final class SC_Party {
 
 
     /** Same fixed 10-byte S_EVENT 0x6c D(objectId) H(color) packet. */
-    public static l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter nativeNameColorWriter(int objectId,int color) {
+    public static CSharedBroadcast.NativeWireWriter nativeNameColorWriter(int objectId,int color) {
         if(color<0||color>2)return null;
         return b -> b.put((byte)Opcodes.S_EVENT).put((byte)0x6c).putInt(objectId).putShort((short)color);
     }
@@ -60,15 +60,15 @@ public final class SC_Party {
 
     public static boolean sendNameColor(L1PcInstance receiver, L1PcInstance subject, int color) {
         if (receiver == null || color < 0 || color > 2) return false;
-        final CIOClient socket = receiver.getNetConnection();
+        final CUserSocket socket = receiver.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(16);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(0x6c);
             buffer.writeD(subject == null ? 0 : subject.getId());

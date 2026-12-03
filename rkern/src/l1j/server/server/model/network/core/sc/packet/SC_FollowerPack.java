@@ -2,10 +2,9 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.*;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_FollowerPack {
     private SC_FollowerPack() {}
@@ -14,9 +13,9 @@ public final class SC_FollowerPack {
         return receiver != null && send(receiver.getNetConnection(), follower);
     }
 
-    public static boolean send(CIOClient client, L1FollowerInstance follower) {
+    public static boolean send(CUserSocket client, L1FollowerInstance follower) {
         if (client == null || !client.isConnected() || follower == null ) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         int x = 0, y = 0, id = 0, spriteId = 0, status = 0, heading = 0;
         int chaLightSize = 0, moveSpeed = 0, poisonStatus = 0, level = 0;
@@ -25,7 +24,7 @@ public final class SC_FollowerPack {
             x = follower.getX(); y = follower.getY(); id = follower.getId();
             spriteId = follower.getCurrentSpriteId(); status = follower.getStatus();
             heading = follower.getHeading();
-            if (follower.getLight() != null) chaLightSize = follower.getLight().getChaLightSize();
+            chaLightSize = follower.getVisibleLightSize();
             moveSpeed = follower.getMoveSpeed();
             nameId = follower.getNameId(); title = follower.getTitle();
             level = follower.getLevel();
@@ -35,7 +34,7 @@ public final class SC_FollowerPack {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
 
                     buffer.writeC(Opcodes.S_PUT_OBJECT);
                     buffer.writeH(x);

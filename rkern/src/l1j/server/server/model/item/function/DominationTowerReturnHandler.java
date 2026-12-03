@@ -2,7 +2,7 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -54,30 +54,21 @@ public class DominationTowerReturnHandler {
             case 12861 -> { destX = 32732; destY = 32802; destMap = 12861; }
             case 12862 -> { destX = 32639; destY = 32797; destMap = 12862; }
             default -> {
-                // Preserve the original escapable/GM test and Getback fallback.
+                // Check whether this floor allows a scroll to use its ordinary escape point.
                 if (!(pc.getMap().isEscapable() || pc.isGm())) {
                     SC_ServerMessage.send(pc, 647);
                     return false;
                 }
-                int[] loc = Getback.GetBack_Location(pc, false);
-                if (loc == null) {
-                    SC_ServerMessage.send(pc, 647);
-                    return false;
-                }
-                destX = loc[0];
-                destY = loc[1];
-                destMap = loc[2];
+                final CSetting settings = CSetting.getInstance();
+                final long point = settings.GetEscapePoint(pc);
+                destX = settings.GetRestartX(point);
+                destY = settings.GetRestartY(point);
+                destMap = settings.GetRestartMap(point);
             }
         }
 
-        ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
-            try {
-                pc.start_teleport(destX, destY, destMap, pc.getHeading(), 169, true, pc.getAutoHunt());
-                pc.cancelAbsoluteBarrier();
-            } finally {
-                ItemActionCompletion.finishCommittedConsumable(pc, item);
-            }
-        });
+        TeleportItemPayment.use(pc, item, destX, destY, destMap, pc.getAutoHunt(),
+                () -> pc.cancelAbsoluteBarrier(), true);
         return true;
     }
 

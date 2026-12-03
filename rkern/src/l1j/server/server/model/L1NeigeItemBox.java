@@ -7,6 +7,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 
 /** Class-specific reward boxes: original box debit and reward grant share a receipt. */
 public final class L1NeigeItemBox {
@@ -25,7 +26,7 @@ public final class L1NeigeItemBox {
     private static boolean useBox(L1PcInstance pc, L1ItemInstance box, int expectedId,
             boolean hero) {
         if (pc == null || box == null || box.getItemId() != expectedId
-                || pc.getInventory().getItem(box.getId()) != box) return false;
+                || pc.getInventory().GetByServerID(box.getId()) != box) return false;
         final int reward = rewardFor(pc.getClassId(), hero);
         if (reward == 0) {
             SC_SystemMessage.send(pc, "해당 클래스는 보상 상자를 사용할 수 없습니다.");

@@ -1,29 +1,35 @@
 package l1j.server.server.model.Attendance;
 
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.Timestamp;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.MJTemplate.MJPropertyReader;
-import l1j.server.MJTemplate.Command.MJCommand;
-import l1j.server.MJTemplate.Command.MJCommandArgs;
-import l1j.server.MJTemplate.Exceptions.MJCommandArgsIndexException;
-import l1j.server.server.ThreadPool;
-import l1j.server.server.model.L1World;
+import l1j.server.Config;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.gametime.RealTimeClock;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_GROUP_INFO;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_INFO_EXTEND;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceDataGroup;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceTimeStatus;
-import l1j.server.server.utils.SQLUtil;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_GROUP_INFO;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_INFO_EXTEND;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
+import l1j.server.server.shared.PropertyReader;
+import l1j.server.server.shared.command.Command;
+import l1j.server.server.shared.command.CommandArgs;
+import l1j.server.server.shared.exception.CommandArgsIndexException;
 
-public class AttendanceLoadManager implements MJCommand{
+public class AttendanceLoadManager implements Command{
+	private static final Logger LOG = Logger.getLogger(AttendanceLoadManager.class.getName());
 	public static AttendanceLoadManager _instance;
 	public static AttendanceLoadManager getInstance(){
 		if(_instance == null)
@@ -31,69 +37,153 @@ public class AttendanceLoadManager implements MJCommand{
 		return _instance;
 	}
 	
-	public static void loadAttendanceStartupCalendar(){
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try{
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("select * from attendance_startup");
-			rs = pstm.executeQuery();
-			if(rs.next()){
-				Calendar cal = RealTimeClock.getInstance().getRealTimeCalendar();
-				ATTEN_STARTUP_CALENDAR = (Calendar)cal.clone();
-				ATTEN_STARTUP_CALENDAR.setTimeInMillis(rs.getTimestamp("startup_info").getTime());
-				
-				long diff = (cal.getTimeInMillis() - ATTEN_STARTUP_CALENDAR.getTimeInMillis()) / 1000; 
-				if(diff > ATTEN_RESET_PERIOD_SECOND)
-					updateServerStartupInfo();
-				cal.clear();
-			}else{
-				updateServerStartupInfo();
-			}
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally{
-			SQLUtil.close(rs, pstm, con);
-		}
+    private static final int RESET_OWNER = CacheD.accountOrderKey("$attendance-reset");
+    private static final int RESET_AUXILIARY = CacheD.accountOrderKey("$attendance-reset-calendar");
+    private static volatile long generation;
+    private static volatile boolean resetting;
+
+    public static boolean isResetting() { return resetting; }
+    public static long generation() { return generation; }
+    public static boolean accepts(long expected) {
+        return expected != 0L && !resetting && generation == expected;
+    }
+
+    public static void loadAttendanceStartupCalendar() {
+        final long expected;
+        final long stored;
+        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+            CTransaction.requireTransactionalTables(con, "attendance_startup", "attendance_userinfo");
+            AttendanceEpoch.ensure(con);
+            con.setAutoCommit(false);
+            expected = AttendanceEpoch.lockShared(con);
+            stored = AttendanceEpoch.readDay(con);
+            con.commit();
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Attendance startup data load failed", failure);
+        }
+        synchronized (AttendanceLoadManager.class) {
+            if (resetting || (generation != 0L && generation != expected)) return;
+            generation = expected;
+            if (stored != 0L) publishDay(stored);
+        }
+        final long now = System.currentTimeMillis();
+        if (stored == 0L || now - stored >= settings.resetSeconds() * 1000L) {
+            updateServerStartupInfo(now, expected);
+        }
+    }
+
+    static boolean updateServerStartupInfo(long dayMillis, long expected) {
+        if (!accepts(expected)) return false;
+        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                if (AttendanceEpoch.lockShared(con) != expected) {
+                    con.rollback();
+                    return false;
+                }
+                AttendanceEpoch.writeDay(con, wholeSecond(dayMillis));
+                con.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try { con.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                throw failure;
+            }
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Attendance startup day save failed", failure);
+        }
+        synchronized (AttendanceLoadManager.class) {
+            if (!accepts(expected)) return false;
+            publishDay(dayMillis);
+        }
+        return true;
+    }
+
+    private static void publishDay(long millis) {
+        final Calendar day = CGameTime.getRealTimeCalendar();
+        day.setTimeInMillis(wholeSecond(millis));
+        ATTEN_STARTUP_CALENDAR = day;
+    }
+
+    public static synchronized boolean requestReset(Consumer<Boolean> completion) {
+        final long before = generation;
+        if (!accepts(before)) return false;
+        final long after = before + 1000L;
+        final long day = wholeSecond(System.currentTimeMillis());
+        final CWorld world = CWorld.getInstance();
+        resetting = true;
+        try (var move = CacheD.beginEconomyMove(RESET_OWNER, RESET_AUXILIARY)) {
+            move.stageWarehouseSql(con -> AttendanceEpoch.stageReset(con, before, after, day));
+            move.onError(failure -> {
+                if (!(failure instanceof CTransaction.OutcomeUnknownException)
+                        && !(failure instanceof CacheD.CommittedReplayException)) {
+                    resetting = false;
+                    CWorldWork.tryExecute(AttendanceScheduler.getInstance()::refreshConfiguration);
+                }
+                LOG.log(Level.WARNING, "Attendance reset failed", failure);
+                completion.accept(false);
+            });
+            move.commit(() -> CIOThreadCallback.getInstance().completeWorldMutation(world,
+                    () -> publishReset(world, after, day), failure -> move.finishOwnerApply(failure,
+                            outcome -> completion.accept(outcome == null))));
+            return true;
+        } catch (RuntimeException failure) {
+            resetting = false;
+            LOG.log(Level.WARNING, "Attendance reset admission failed", failure);
+            return false;
+        }
+    }
+
+    private static void publishReset(CWorld world, long after, long day) {
+        final AttendanceScheduler scheduler = AttendanceScheduler.getInstance();
+        scheduler.dispose();
+        world.getAllPlayerStream().forEach(pc -> pc.setAttendanceData(null));
+        synchronized (AttendanceLoadManager.class) {
+            generation = after;
+            publishDay(day);
+            if (Config.USE_ATTENDANCE_SYSTEM) scheduler.run();
+            resetting = false;
+        }
+        if (!Config.USE_ATTENDANCE_SYSTEM) return;
+        world.getAllPlayerStream().filter(pc -> !pc.is무인상점() && !pc.isLogoutStarted() && pc.getLevel() >= 50)
+                .forEach(pc -> {
+                    SC_ATTENDANCE_BONUS_INFO_EXTEND.send(pc);
+                    SC_ATTENDANCE_BONUS_GROUP_INFO.send(pc);
+                    SC_ATTENDANCE_USER_DATA_EXTEND.send(pc);
+                });
+    }
+
+	private static long wholeSecond(long millis) {
+		return Math.floorDiv(millis, 1000L) * 1000L;
 	}
-	
-	public static void updateServerStartupInfo(){
-		Connection con			= null;
-		PreparedStatement pstm 	= null;
-		Calendar old = ATTEN_STARTUP_CALENDAR;
-		ATTEN_STARTUP_CALENDAR = RealTimeClock.getInstance().getRealTimeCalendar();
-		Timestamp ts = new Timestamp(ATTEN_STARTUP_CALENDAR.getTimeInMillis());
-		try{
-			con 	= DatabaseFactory.getInstance().getConnection();
-			pstm 	= con.prepareStatement("insert into attendance_startup set id=1, startup_info=? on duplicate key update startup_info=?");
-			pstm.setTimestamp(1, ts);
-			pstm.setTimestamp(2, ts);
-			pstm.execute();
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally{
-			SQLUtil.close(pstm, con);
-		}
-		if(old != null){
-			old.clear();
-			old = null;
-		}
+
+	public static long attendanceDayMillis() {
+		final Calendar day = ATTEN_STARTUP_CALENDAR;
+		return day == null ? 0L : day.getTimeInMillis();
 	}
 	
 	private AttendanceLoadManager(){
 	}
 	
-	public static Calendar ATTEN_STARTUP_CALENDAR;
-	public static int ATTEN_CHECK_INTERVAL;
-	public static int ATTEN_RESET_PERIOD_SECOND;
-	public static int ATTEN_DAILY_MAX_COUNT;
-	public static int ATTEN_WEEKEND_MAX_COUNT;
-	public static int ATTEN_TOTAL_TIMESECOND;
+	public static volatile Calendar ATTEN_STARTUP_CALENDAR;
+    public record Settings(int checkInterval, int resetSeconds, int dailyMax, int weekendMax, int requirement) {
+        public Settings {
+            if (checkInterval <= 0 || resetSeconds <= 0 || dailyMax < 0 || weekendMax < 0 || requirement <= 0)
+                throw new IllegalArgumentException("Invalid attendance settings");
+        }
+    }
+
+    private static volatile Settings settings = new Settings(1800, 86400, 1, 1, 3600);
+    public static Settings settings() { return settings; }
+    static void publishSettings(Settings replacement) { settings = replacement; }
+
 	public void load(){
-		loadConfig();
+		publishSettings(readConfig());
+		SC_ATTENDANCE_BONUS_INFO_EXTEND.load();
 		loadBonusGroup();
-		loadAttendanceStartupCalendar();
+		try {
+			loadAttendanceStartupCalendar();
+		} catch (IllegalStateException unavailable) {
+			LOG.log(Level.WARNING, "Attendance startup day unavailable; scheduler will retry", unavailable);
+		}
 		AttendanceScheduler.getInstance().run();
 	}
 	
@@ -101,19 +191,19 @@ public class AttendanceLoadManager implements MJCommand{
 		SC_ATTENDANCE_BONUS_GROUP_INFO.load();
 	}
 	
-	public void loadConfig(){
-		MJPropertyReader reader = new MJPropertyReader("./config/mj_attendance.properties");
-		ATTEN_CHECK_INTERVAL = reader.readInt("checkInterval", "1800");
-		ATTEN_RESET_PERIOD_SECOND = reader.readInt("resetPeriodSecond", "86400");
-		ATTEN_DAILY_MAX_COUNT = reader.readInt("dailyMaxCount", "1");
-		ATTEN_WEEKEND_MAX_COUNT = reader.readInt("weekendMaxCount", "1");
-		ATTEN_TOTAL_TIMESECOND = reader.readInt("totalAttendanceTimeSecond", "3600");
-		reader.dispose();
-		SC_ATTENDANCE_BONUS_INFO_EXTEND.load();
-	}
+    private Settings readConfig() {
+        PropertyReader reader = new PropertyReader("./config/mj_attendance.properties");
+        try {
+            return new Settings(reader.readInt("checkInterval", "1800"), reader.readInt("resetPeriodSecond", "86400"),
+                    reader.readInt("dailyMaxCount", "1"), reader.readInt("weekendMaxCount", "1"),
+                    reader.readInt("totalAttendanceTimeSecond", "3600"));
+        } finally {
+            reader.dispose();
+        }
+    }
 
 	@Override
-	public void execute(MJCommandArgs args) {
+	public void execute(CommandArgs args) {
 		try{
 			switch(args.nextInt()){
 			case 1:
@@ -132,12 +222,20 @@ public class AttendanceLoadManager implements MJCommand{
 		}
 	}
 	
-	private void execReload(MJCommandArgs args){
+	private void execReload(CommandArgs args){
 		try{
 			switch(args.nextInt()){
 			case 1:
-				loadConfig();
-				args.notify("출석체크 컨픽 리로드가 완료되었습니다.");
+                final Settings replacement = readConfig();
+                final L1PcInstance gm = args.getOwner();
+                if (!CWorldWork.tryExecute(() -> {
+                    if (AttendanceScheduler.getInstance().reconfigure(replacement)) {
+                        SC_ATTENDANCE_BONUS_INFO_EXTEND.load();
+                        gm.sendPackets("출석체크 컨픽 리로드가 완료되었습니다.");
+                    } else {
+                        gm.sendPackets("출석체크 설정을 적용하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+                    }
+                })) args.notify("출석체크 설정 리로드를 접수할 수 없습니다.");
 				break;
 			case 2:
 				loadBonusGroup();
@@ -150,9 +248,9 @@ public class AttendanceLoadManager implements MJCommand{
 		}
 	}
 	
-	private L1PcInstance findPc(MJCommandArgs args) throws MJCommandArgsIndexException{
+	private L1PcInstance findPc(CommandArgs args) throws CommandArgsIndexException{
 		String name = args.nextString();
-		L1PcInstance pc = L1World.getInstance().findpc(name);
+		L1PcInstance pc = CWorld.getInstance().getPlayer(name);
 		if(pc == null)
 			args.notify(String.format("%s님을 찾을 수 없습니다.", name));
 		else if(pc.getAttendanceData() == null)
@@ -162,7 +260,7 @@ public class AttendanceLoadManager implements MJCommand{
 		return null;
 	}
 	
-	private void execCharacterCommand(MJCommandArgs args){
+	private void execCharacterCommand(CommandArgs args){
 		try{
 			switch(args.nextInt()){
 			case 1:{
@@ -171,16 +269,18 @@ public class AttendanceLoadManager implements MJCommand{
 					return;
 				
 				SC_ATTENDANCE_USER_DATA_EXTEND userData = pc.getAttendanceData();
-				for(UserAttendanceDataGroup dGroup : userData.get_groups()){
-					args.notify(String.format("%s님의 [%s]정보 - 상태 : %s, 누적시간 : %d, 현재인덱스 : %d, 현재타입에 누적된 보상 : %d", 
-							pc.getName(),
-							dGroup.get_groupType().name(), 
-							dGroup.get_resultCode().name(), 
-							dGroup.get_attendanceTime(), 
-							dGroup.get_currentAttendanceIndex(), 
-							dGroup.get_recvedRewardCount())
-					);
+				if (userData == null) return;
+				final ArrayList<String> summary = new ArrayList<>();
+				synchronized (userData) {
+					if (pc.getAttendanceData() != userData || userData.get_groups() == null) return;
+					for (UserAttendanceDataGroup group : userData.get_groups()) {
+						if (group == null) continue;
+						summary.add(String.format("%s님의 [%s]정보 - 상태 : %s, 누적시간 : %d, 현재인덱스 : %d, 현재타입에 누적된 보상 : %d",
+								pc.getName(), group.get_groupType(), group.get_resultCode(), group.get_attendanceTime(),
+								group.get_currentAttendanceIndex(), group.get_recvedRewardCount()));
+					}
 				}
+				for (String line : summary) args.notify(line);
 				break;
 			}
 			
@@ -190,71 +290,38 @@ public class AttendanceLoadManager implements MJCommand{
 					return;
 				
 				SC_ATTENDANCE_USER_DATA_EXTEND userData = pc.getAttendanceData();
-				for(UserAttendanceDataGroup dGroup : userData.get_groups()){
-					int index = dGroup.get_currentAttendanceIndex();
-					dGroup.get_groupData().get(index).set_time(0);
-					dGroup.set_currentAttendanceIndex(Math.max(0, dGroup.get_currentAttendanceIndex() - 1));
-					dGroup.set_attendanceTime(0);
-					if(dGroup.get_groupType().equals(AttendanceGroupType.NORMAL)){
-						dGroup.set_resultCode(UserAttendanceTimeStatus.ATTENDANCE_NORMAL);
-					}else{
-						dGroup.set_resultCode(pc.PC방_버프 ? UserAttendanceTimeStatus.ATTENDANCE_NORMAL : UserAttendanceTimeStatus.ATTENDANCE_CANT_BE_ACHIEVE_TIME);
+				if (userData == null) return;
+				boolean reset = false;
+				synchronized (userData) {
+					if (pc.getAttendanceData() != userData || userData.get_groups() == null) return;
+					for (UserAttendanceDataGroup group : userData.get_groups()) {
+						if (group == null) continue;
+						final int index = group.get_currentAttendanceIndex();
+						if (index < 0 || index >= group.get_groupData().size()) continue;
+						group.get_groupData().get(index).set_time(0);
+						group.set_currentAttendanceIndex(Math.max(0, index - 1));
+						group.set_attendanceTime(0);
+						group.set_resultCode(group.get_groupType() == AttendanceGroupType.NORMAL || pc.PC방_버프
+								? UserAttendanceTimeStatus.ATTENDANCE_NORMAL
+								: UserAttendanceTimeStatus.ATTENDANCE_CANT_BE_ACHIEVE_TIME);
+						reset = true;
 					}
+				}
+				if (reset) {
 					SC_ATTENDANCE_BONUS_INFO_EXTEND.send(pc);
 					SC_ATTENDANCE_BONUS_GROUP_INFO.send(pc);
 					SC_ATTENDANCE_USER_DATA_EXTEND.send(pc);
 				}
 				break;
 			}
-			case 3:{
-				args.notify("2초 후 모든 출석체크 정보가 초기화됩니다.");
-				AttendanceScheduler.getInstance().dispose();
-				ThreadPool.getInstance().scheduleRequired(new Runnable(){
-					@Override
-					public void run(){
-						L1World.getInstance().getAllPlayerStream()
-						.filter((L1PcInstance pc) -> pc != null && pc.getAttendanceData() != null)
-						.forEach((L1PcInstance pc) ->{
-							try{
-								pc.setAttendanceData(null);
-							}catch(Exception e){
-								e.printStackTrace();
-							}
-						});
-						
-						Connection con = null;
-						PreparedStatement pstm = null;
-						try{
-							con = DatabaseFactory.getInstance().getConnection();
-							pstm = con.prepareStatement("truncate table attendance_startup");
-							pstm.executeUpdate();
-							SQLUtil.close(pstm);
-							pstm = con.prepareStatement("truncate table attendance_userinfo");
-							pstm.executeUpdate();
-						}catch(Exception e){
-							e.printStackTrace();
-						}finally{
-							SQLUtil.close(pstm, con);
-						}
-						try{
-							load();
-							L1World.getInstance().getAllPlayerStream()
-							.filter((L1PcInstance pc) -> pc != null && !pc.is무인상점())
-							.forEach((L1PcInstance pc) ->{
-								try{
-									SC_ATTENDANCE_BONUS_INFO_EXTEND.send(pc);
-									SC_ATTENDANCE_BONUS_GROUP_INFO.send(pc);
-									SC_ATTENDANCE_USER_DATA_EXTEND.send(pc);
-								}catch(Exception e){
-									e.printStackTrace();
-								}
-							});
-
-						}catch(Exception e){}
-					}
-				}, 2000L);
-				break;
-			}
+            case 3: {
+                final L1PcInstance gm = args.getOwner();
+                if (!requestReset(success -> gm.sendPackets(success
+                        ? "모든 출석체크 정보를 초기화했습니다." : "출석체크 초기화 처리에 실패했습니다."))) {
+                    args.notify("출석체크 초기화를 접수할 수 없습니다.");
+                }
+                break;
+            }
 			}
 		}catch(Exception e){
 			args.notify(".출석체크 2");

@@ -5,9 +5,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import java.util.Collection;
 
-import l1j.server.server.ThreadPool;
-import l1j.server.server.datatables.SkillsTable;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
@@ -70,7 +70,7 @@ public class L1BuffUtil {
 		SC_SkillSound.send(pc, objId, 751);
 		SC_SkillSound.broadcast(pc, objId, 751);
 
-		pc.setBraveSpeed(1);
+		pc.setStatusBraveMode(1);
 	}
 
 	public static void thirdSpeed(L1PcInstance pc, int timeMillis) {
@@ -112,11 +112,6 @@ public class L1BuffUtil {
 
 			if (target.isDead()) continue;
 
-			if (target.noPlayerRobot) {
-				sendRobotBuffSounds(target, buffList);
-				continue;
-			}
-
 			for (int i = 0; i < buffList.length; i++) {
 				final int originalSkillId = buffList[i];
 				final int skillId = resolveSkillId(target, originalSkillId);
@@ -132,7 +127,7 @@ public class L1BuffUtil {
 
 					L1SkillUse.cast(target, skillId, targetId, x, y, null, durationSec, L1SkillUse.TYPE_LOGIN);
 
-					final L1Skills skill = SkillsTable.getInstance().getTemplate(skillId);
+					final L1Skills skill = CSkillDB.getInstance().getTemplate(skillId);
 					if (skill != null) {
 						SC_PacketBox.send(target, SC_PacketBox.BUFFICON, skill.getCastGfx(), durationSec);
 					}
@@ -176,7 +171,7 @@ public class L1BuffUtil {
 				_index++;
 
 				if (_index < _buffList.length) {
-					ThreadPool.getInstance().scheduleRequired(this, ALL_BUFF_INTERVAL_MS);
+					CWorldWork.scheduleRequired(this, ALL_BUFF_INTERVAL_MS);
 				}
 
 			} catch (Throwable t) {
@@ -185,7 +180,7 @@ public class L1BuffUtil {
 		}
 
 		private boolean applySkillToRange(int skillId) {
-			final L1World world = L1World.getInstance();
+			final CWorld world = CWorld.getInstance();
 
 			if (_range == null) {
 				return applySkillToCollection(world.getAllPlayers(), skillId);
@@ -229,14 +224,6 @@ public class L1BuffUtil {
 
 			target.setBuffnoch(1);
 			try {
-				if (target.noPlayerRobot) {
-					final L1Skills skill = SkillsTable.getInstance().getTemplate(eachSkillId);
-					if (skill != null) {
-						SC_SkillSound.broadcast(target, target.getId(), skill.getCastGfx());
-					}
-					return true;
-				}
-
 				if (eachSkillId <= SKILLS_END) {
 					L1SkillUse.cast(target, eachSkillId, target.getId(), target.getX(), target.getY(), null, 0, L1SkillUse.TYPE_GMBUFF);
 				} else {
@@ -251,7 +238,7 @@ public class L1BuffUtil {
 
 		private void begin() {
 			if (_buffList.length == 0) return;
-			ThreadPool.getInstance().execute(this);
+			CWorldWork.execute(this);
 		}
 	}
 
@@ -314,13 +301,4 @@ public class L1BuffUtil {
 		return skillId;
 	}
 
-	private static void sendRobotBuffSounds(L1PcInstance target, int[] buffList) {
-		final int objId = target.getId();
-		for (int i = 0; i < buffList.length; i++) {
-			final L1Skills skill = SkillsTable.getInstance().getTemplate(buffList[i]);
-			if (skill == null) continue;
-
-			SC_SkillSound.broadcast(target, objId, skill.getCastGfx());
-		}
-	}
 }

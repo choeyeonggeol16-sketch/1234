@@ -1,72 +1,145 @@
 package l1j.server.server.model.map;
 
+import java.io.IOException;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Logger;
 
 import l1j.server.MapReader;
-import l1j.server.server.utils.PerformanceTimer;
+import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
 
 public class L1WorldMap {
-	private static Logger _log = Logger.getLogger(L1WorldMap.class.getName());
-
-	private static L1WorldMap _instance;
-	private Map<Integer, L1Map> _maps;
+	private static final class Holder {
+		private static final L1WorldMap INSTANCE = new L1WorldMap();
+	}
+	private final Map<Integer, L1Map> _maps = new ConcurrentHashMap<>();
+    // Present from reservation until retirement. Protects new zones even from
+    // older callers whose removal API carries only a numeric map ID.
+    private final Set<Integer> zoneIds = new HashSet<>();
 
 	public static L1WorldMap getInstance() {
-		if (_instance == null) {
-			_instance = new L1WorldMap();
-		}
-		return _instance;
+		return Holder.INSTANCE;
 	}
 
-	private L1WorldMap() {
-		PerformanceTimer timer = new PerformanceTimer();
-//		System.out.print("■ 월  드  맵 데이터 .......................... ");
+    private L1WorldMap() {
+        this(MapReader.getDefaultReader());
+    }
 
-		MapReader in = MapReader.getDefaultReader();
+    L1WorldMap(MapReader reader) {
+        try {
+            final Map<Integer, L1Map> maps = reader.read();
+            if (maps == null) throw new IllegalStateException("Map reader returned no world map data");
+            _maps.putAll(maps);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Failed to load world maps", failure);
+        }
+    }
 
-		try {
-			_maps = in.read();
-			if (_maps == null) {
-				throw new RuntimeException("MAP의 read에 실패");
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
+    L1WorldMap(Map<Integer, L1Map> initialMaps) {
+        _maps.putAll(initialMaps);
+    }
 
-			System.exit(0);
-		}
+    public L1Map getMap(short mapId) {
+        final L1Map map = findMap(mapId);
+        return map == null ? L1Map.newNull() : map;
+    }
 
-//		System.out.println("■ 로딩 정상 완료 " + timer.get() + "ms");
-	}
+    public L1Map findMap(int mapId) {
+        return _maps.get(mapId);
+    }
 
-	public L1Map getMap(short mapId) {
-		L1Map map = _maps.get((int) mapId);
-		if (map == null) { 
-			map = L1Map.newNull(); 
-		}
-		return map;
-	}
-	
-	public void cloneMap(int targetId, int newId){//레이드
-		L1Map copymap = null;
-		copymap = _maps.get(targetId).copyMap(newId);
-		_maps.put(newId, copymap);
-	}
-	
-	public L1Map cloneMapAndGet(int targetId, int newId){
-		L1Map copymap = null;
-		copymap = _maps.get(targetId).copyMap(newId);
-		_maps.put(newId, copymap);
-		return copymap;
-	}
-	
-	// 오림 인던 관련
-	public synchronized void addMap(L1Map map) {
-		_maps.put(map.getId(), map);
-	}
+    /** The instance owner is reserved before borrowing. Wait for any legacy
+     * writer that passed its owner check before that reservation. */
+    public L1Map findMapForZoneBorrow(int mapId) {
+        synchronized (zoneIds) {
+            return _maps.get(mapId);
+        }
+    }
 
-	public synchronized void removeMap(int mapId) {
-		_maps.remove(mapId);
-	}
+    /** Reserve a free ID, then copy terrain outside the publication monitor. */
+    public L1Map tryCloneMap(int templateId, int instanceId) {
+        if (instanceId < 0 || instanceId > Short.MAX_VALUE)
+            throw new IllegalArgumentException("Instance map ID outside protocol range: " + instanceId);
+        final L1Map source = requireMap(templateId);
+        synchronized (zoneIds) {
+            if (_maps.containsKey(instanceId) || !zoneIds.add(instanceId)) return null;
+        }
+
+        boolean published = false;
+        try {
+            final L1Map clone = source.copyMap(instanceId);
+            if (clone == null || clone == source || clone.getId() != instanceId)
+                throw new IllegalStateException("Invalid copy of map " + templateId);
+            synchronized (zoneIds) {
+                _maps.put(instanceId, clone);
+                published = true;
+            }
+            return clone;
+        } finally {
+            if (!published) {
+                synchronized (zoneIds) { zoneIds.remove(instanceId); }
+            }
+        }
+    }
+
+    /** Retire only this generation of a zone created with tryCloneMap. */
+    public boolean removeMap(L1Map expected) {
+        if (expected == null) return false;
+        final int id = expected.getId();
+        synchronized (zoneIds) {
+            if (!zoneIds.contains(id) || _maps.get(id) != expected) return false;
+            _maps.remove(id);
+            // Unpublish the old terrain before detaching its occupancy. A
+            // lazy lookup may now fail, but cannot recreate the old state.
+            retireOccupancy(expected);
+            zoneIds.remove(id);
+        }
+        CWorldTrapDB.retireTerrain(expected);
+        return true;
+    }
+
+    private L1Map requireMap(int mapId) {
+        final L1Map map = findMap(mapId);
+        if (map == null) throw new IllegalArgumentException("Unknown map template: " + mapId);
+        return map;
+    }
+
+    public void cloneMap(int targetId, int newId) {
+        cloneMapAndGet(targetId, newId);
+    }
+
+    public L1Map cloneMapAndGet(int targetId, int newId) {
+        final L1Map copy = requireMap(targetId).copyMap(newId);
+        addMap(copy);
+        return copy;
+    }
+
+    public void addMap(L1Map map) {
+        final int id = map.getId();
+        final L1Map previous;
+        synchronized (zoneIds) {
+            if ((zoneIds.contains(id) || CInstantZoneManager.destination(id) != null) && _maps.get(id) != map)
+                throw new IllegalStateException("Map ID belongs to an instance zone: " + id);
+            previous = _maps.put(id, map);
+            if (previous != map) retireOccupancy(previous);
+        }
+        if (previous != null && previous != map) CWorldTrapDB.retireTerrain(previous);
+    }
+
+    public void removeMap(int mapId) {
+        final L1Map previous;
+        synchronized (zoneIds) {
+            if (zoneIds.contains(mapId) || CInstantZoneManager.destination(mapId) != null) return;
+            previous = _maps.remove(mapId);
+            retireOccupancy(previous);
+        }
+        if (previous != null) CWorldTrapDB.retireTerrain(previous);
+    }
+
+    private static void retireOccupancy(L1Map map) {
+        if (map != null) WorldCollisionHash.getInstance().retireMap(map);
+    }
 }

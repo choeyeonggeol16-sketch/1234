@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import java.sql.Timestamp;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
@@ -15,19 +15,10 @@ final class ItemActionAdmission {
     static boolean canUse(L1PcInstance pc, L1ItemInstance item) {
         if(pc.getCurrentHp()<=0) return false;
         final int itemId=item.getItem().getItemId();
-        int delay_id = 0;
-        if (item.getItem().getType2() == 0) {
-            if (item.getItem() instanceof L1EtcItem) {
-                delay_id = ((L1EtcItem) item.getItem()).get_delayid();
-            }
+        if (item.getItem() instanceof L1EtcItem etc && etc.getType2() == 0 && etc.get_delayid() > 0
+                && pc.getSharedReuseDelaysOfItems().GetReuseRemainTime(etc.get_delayid()) > 0) {
+            return false;
         }
-        if (delay_id != 0) {
-            if (pc.hasItemDelay(delay_id)) {
-                return false;
-            }
-        }
-
-
 
         if (itemId >= 8000000 && itemId <= 9000000) {
             return false;
@@ -37,10 +28,10 @@ final class ItemActionAdmission {
             int delayEffect = ((L1EtcItem) item.getItem()).get_delayEffect();
             if (delayEffect > 0) {
 
-                Timestamp lastUsed = item.getLastUsed();
+                final ItemTime lastUsed = item.GetLastUsedValue();
                 if (lastUsed != null) {
                     final long now = System.currentTimeMillis();
-                    final long remainingSeconds = delayEffect - (now - lastUsed.getTime()) / 1000;
+                    final long remainingSeconds = delayEffect - (now - lastUsed.epochMillis()) / 1000;
                     if (remainingSeconds >= 0) {
                         SC_SystemMessage.send(pc, (remainingSeconds / 60) + "분 "
                                 + (remainingSeconds % 60) + "초 후에 사용할 수 있습니다. ");

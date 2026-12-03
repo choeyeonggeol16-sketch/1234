@@ -1,41 +1,42 @@
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.action.CAttackAction;
-
-
-import java.util.Arrays;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.datatables.CObjectDB;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
-import l1j.server.MJTemplate.MJL1Type;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import l1j.server.server.model.world.CWorldWork;
+
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.DropTable;
-import l1j.server.server.datatables.NpcTable;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.npc.ai.NpcPotionPolicy;
-import l1j.server.server.model.npc.ai.dFollow;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import l1j.server.server.model.network.core.sc.packet.SC_PetMenuPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.ai.CNpcItemUse;
+import l1j.server.server.model.npc.ai.action.dPetDefault;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.utils.NpcAiUtil;
-
-import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 public class L1SummonInstance extends L1NpcInstance {
 	private static final long serialVersionUID = 1L;
 
 	private static final long SUMMON_TIME = 3600000L;
 	private static final int TIMER_LIFETIME = 1;
 	private static final int TIMER_LIFETIME_GENERATION = 1;
+    private static final int TIMER_DEATH_RETURN = 0x53554D52;
+    private static final long DEATH_RETURN_RETRY_MS = 1000L;
+    private int deathReturnGeneration;
+    private static final Logger LOG = Logger.getLogger(L1SummonInstance.class.getName());
 	private int _currentPetStatus;
 	private boolean _tamed;
 	private boolean _isReturnToNature = false;
@@ -44,79 +45,14 @@ public class L1SummonInstance extends L1NpcInstance {
 	@Override
 	public boolean noTarget() {
 		final L1Character master = _master;
-		final boolean hasMasterHere = master != null && master.getMapId() == getMapId();
-
-		// stay
 		if (_currentPetStatus == 3) {
-			return true;
+			return dPetDefault.onTick(this, master, 3);
 		}
-
-		// 주인을 완전히 잃었을 때만 stay 전환
-		if (!hasMasterHere) {
+		if (master == null || master.getMapId() != getMapId()) {
 			_currentPetStatus = 3;
-			return true;
+			return dPetDefault.onTick(this, master, 3);
 		}
-
-		final int dist = getLocation().getTileLineDistance(master.getLocation());
-
-		// extend
-		if (_currentPetStatus == 4) {
-			return handleExtendNoTarget(master, dist);
-		}
-
-		// alert
-		if (_currentPetStatus == 5) {
-			return handleAlertNoTarget();
-		}
-
-		// aggressive / defensive 등 일반 추종
-		return handleFollowNoTarget(master, dist);
-	}
-
-	private boolean handleExtendNoTarget(final L1Character master, final int dist) {
-		// 너무 가까우면 주인 반대 방향으로 벌어짐
-		if (dist < 4) {
-			int dir = targetReverseDirection(master.getX(), master.getY());
-			dir = NpcAiUtil.checkObject(getX(), getY(), getMapId(), dir);
-			if (dir != -1) {
-				setSleepTime(setDirectionMove(dir));
-			}
-			return false;
-		}
-
-		// 너무 멀어지면 다시 주인 쪽으로 붙음
-		if (dist > 7) {
-			final int dir = moveDirection(master.getX(), master.getY());
-			if (dir != -1) {
-				setSleepTime(setDirectionMove(dir));
-			}
-			return false;
-		}
-
-		// 적정 거리 유지
-		return false;
-	}
-
-	private boolean handleAlertNoTarget() {
-		// 경계 상태는 홈 주변 유지
-		if (Math.abs(getHomeX() - getX()) > 1 || Math.abs(getHomeY() - getY()) > 1) {
-			final int dir = moveDirection(getHomeX(), getHomeY());
-			if (dir == -1) {
-				// 길이 완전히 꼬였으면 현재 위치를 새 홈으로 잡음
-				setHomeX(getX());
-				setHomeY(getY());
-			} else {
-				setSleepTime(setDirectionMove(dir));
-			}
-		}
-		return false;
-	}
-
-	private boolean handleFollowNoTarget(final L1Character master, final int dist) {
-		if (dist > 2) {
-			return dFollow.follow(this, master);
-		}
-		return false;
+		return dPetDefault.onTick(this, master, _currentPetStatus);
 	}
 
 	@Override
@@ -133,8 +69,8 @@ public class L1SummonInstance extends L1NpcInstance {
 		setMaster(master);
 		setMap(master.getMapId());
 
-		int nx = master.getX() + ThreadLocalRandom.current().nextInt(5) - 2;
-		int ny = master.getY() + ThreadLocalRandom.current().nextInt(5) - 2;
+		int nx = master.getX() + GameRandom.nextInt(5) - 2;
+		int ny = master.getY() + GameRandom.nextInt(5) - 2;
 
 		if (!getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
 			nx = master.getX();
@@ -144,14 +80,14 @@ public class L1SummonInstance extends L1NpcInstance {
 		setX(nx);
 		setY(ny);
 		
-		setHeading(ThreadLocalRandom.current().nextInt(8));
+		setHeading(GameRandom.nextInt(8));
 		setLightSize(template.getLightSize());
 		_currentPetStatus = 1;
 		
 		_tamed = false;
 
-		L1World.getInstance().storeAndEnterWorld(this);
-		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) {
+		CWorld.getInstance().storeAndEnterWorld(this);
+		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
 			if (pc != null)
 				onPerceive(pc);
 		}
@@ -194,11 +130,11 @@ public class L1SummonInstance extends L1NpcInstance {
 					npcId = 81183;
 				}
 			}
-			L1Npc template = NpcTable.getInstance().getTemplate(npcId);
-			setting_template(template);
+			L1Npc template = CObjectDB.GetNPC(npcId);
+			CopyFrom(template);
 		} else { 
 
-			setting_template(target.getNpcTemplate());
+			CopyFrom(target.getNpcTemplate());
 			setCurrentHp(target.getCurrentHp());
 			setCurrentMp(target.getCurrentMp());
 		}
@@ -212,9 +148,7 @@ public class L1SummonInstance extends L1NpcInstance {
 		setLightSize(target.getLightSize());
 		setPetcost(6);
 
-		if (target instanceof L1MonsterInstance && !((L1MonsterInstance) target).is_storeDroped()) {
-			DropTable.getInstance().setDrop(target, target.getInventory());
-		}
+        if (target instanceof L1MonsterInstance monster) monster.PrepareDropForTransfer();
 
 		setInventory(target.getInventory());
 		target.setInventory(null);
@@ -228,8 +162,8 @@ public class L1SummonInstance extends L1NpcInstance {
 		}
 
 		target.deleteMe();
-		L1World.getInstance().storeAndEnterWorld(this);
-		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) {
+		CWorld.getInstance().storeAndEnterWorld(this);
+		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
 			if(pc != null)
 				onPerceive(pc);
 		}
@@ -250,11 +184,26 @@ public class L1SummonInstance extends L1NpcInstance {
 
 	@Override
 	public void TimerExpired(int timerId, int generation) {
+        if (timerId == TIMER_DEATH_RETURN) {
+            synchronized (this) {
+                if (generation != deathReturnGeneration || !isDeathProcessing()
+                        || !isDead() || _destroyed) return;
+                if (++deathReturnGeneration == 0) ++deathReturnGeneration;
+            }
+            try {
+                CWorldWork.execute(this::finishSummonDeath);
+            } catch (RejectedExecutionException rejected) {
+                synchronized (this) {
+                    if (isDeathProcessing() && isDead() && !_destroyed) retryDeathReturn();
+                }
+            }
+            return;
+        }
 		if (timerId != TIMER_LIFETIME) {
 			super.TimerExpired(timerId, generation);
 			return;
 		}
-		if (generation != TIMER_LIFETIME_GENERATION || _destroyed) {
+		if (generation != TIMER_LIFETIME_GENERATION || _destroyed || isDead() || isDeathProcessing()) {
 			return;
 		}
 
@@ -291,47 +240,93 @@ public class L1SummonInstance extends L1NpcInstance {
         }
 	}
 
-	@Override
-	protected synchronized void onDeath(L1Character lastAttacker) {
-		if (!isDead()) {
-			setDead(true);
-			setCurrentHp(0);
-			setStatus(ActionCodes.ACTION_Die);
-			releaseNpcTileNow();
-			L1Inventory targetInventory = _master.getInventory();
-			List<L1ItemInstance> items = _inventory.getItems();
-			for (L1ItemInstance item : items) {
-				if(item == null) continue;
-				if (_master.getInventory().checkAddItem(item, item.getCount()) == L1Inventory.OK) {
-					_inventory.tradeItem(item, item.getCount(), targetInventory);
-					SC_ServerMessage.send(((L1PcInstance) _master), 143, getName(), item.getLogName());
-				} else {
-					targetInventory = L1World.getInstance().getInventory(getX(), getY(), getMapId());
-					_inventory.tradeItem(item, item.getCount(), targetInventory);
-				}
-			}
-			if (_tamed) {
-				SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Die);
-				startDeleteTimer();
-			} else {
-				deleteMe();
-			}
-		}
-	}
+    @Override
+    protected synchronized void onDeath(L1Character lastAttacker) {
+        if (!Die()) return;
+        setStatus(ActionCodes.ACTION_Die);
+        releaseNpcTileNow();
+        finishSummonDeath();
+    }
+
+    // Keep death processing open until every confirmed transfer settles.
+    private synchronized void finishSummonDeath() {
+        if (_destroyed || !isDead() || !isDeathProcessing()) return;
+        boolean settled = false;
+        final CInventory source = getInventoryIfPresent();
+        try {
+            final L1Character master = _master;
+            // A later retry may run after the owner's old session was removed.
+            // Never write into a retired PC inventory: use ground settlement.
+            final CInventory masterInventory = master instanceof L1PcInstance pc
+                    && CWorld.getInstance().getPlayer(pc.getName()) == pc
+                    ? pc.getInventory() : null;
+            while (source != null && !source.getItems().isEmpty()) {
+                final L1ItemInstance item = source.getItems().get(0);
+                if (item == null) return;
+                final int count = item.getCount();
+                if (count <= 0) return;
+                if (masterInventory != null
+                        && masterInventory.CheckAddable(item, count) == CInventory.OK
+                        && source.tradeItem(item, count, masterInventory) != null) {
+                    if (master instanceof L1PcInstance pc) {
+                        try {
+                            SC_ServerMessage.send(pc, 143, getName(), item.getLogName());
+                        } catch (RuntimeException failure) {
+                            LOG.log(Level.WARNING, "Summon return notification failed", failure);
+                        }
+                    }
+                } else {
+                    final CInventory ground = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
+                    if (source.tradeItem(item, count, ground) == null) return;
+                }
+                // This is a full-stack transfer. A reported success that did
+                // not retire the exact source must not spin on the same item.
+                if (source.GetByServerID(item.getId()) == item) return;
+            }
+            settled = source == null || source.getItems().isEmpty();
+        } catch (RuntimeException failure) {
+            LOG.log(Level.WARNING, "Summon death settlement failed id=" + getId(), failure);
+        } finally {
+            if (!settled && !_destroyed) retryDeathReturn();
+        }
+        if (!settled) return;
+        if (++deathReturnGeneration == 0) ++deathReturnGeneration;
+        if (_tamed) {
+            try {
+                SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Die);
+            } finally {
+                DeathFinished(true);
+            }
+        } else {
+            try {
+                deleteMe();
+            } finally {
+                DeathFinished(false);
+            }
+        }
+    }
+
+    private void retryDeathReturn() {
+        if (++deathReturnGeneration == 0) ++deathReturnGeneration;
+        CIOThreadCallback.getInstance().scheduleNpcTimer(
+                this, TIMER_DEATH_RETURN, deathReturnGeneration, DEATH_RETURN_RETRY_MS);
+    }
 
 	public synchronized void returnToNature() {
+        if (_destroyed || isDead() || isDeathProcessing()) return;
 		_isReturnToNature = true;
 		if (!_tamed) {
-			L1Inventory targetInventory = _master.getInventory();
-			List<L1ItemInstance> items = _inventory.getItems();
+			CInventory targetInventory = _master.getInventory();
+			final CInventory source = getInventoryIfPresent();
+			List<L1ItemInstance> items = source == null ? List.of() : source.getItems();
 			for (L1ItemInstance item : items) {
 				if(item == null) continue;
-				if (_master.getInventory().checkAddItem( item, item.getCount()) == L1Inventory.OK) {
-					_inventory.tradeItem(item, item.getCount(), targetInventory);
+				if (_master.getInventory().CheckAddable( item, item.getCount()) == CInventory.OK) {
+					source.tradeItem(item, item.getCount(), targetInventory);
 					SC_ServerMessage.send(((L1PcInstance) _master), 143, getName(), item.getLogName());
 				} else {
-					targetInventory = L1World.getInstance().getInventory(getX(), getY(), getMapId());
-					_inventory.tradeItem(item, item.getCount(), targetInventory);
+					targetInventory = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
+					source.tradeItem(item, item.getCount(), targetInventory);
 				}
 			}
 			deleteMe();
@@ -340,33 +335,48 @@ public class L1SummonInstance extends L1NpcInstance {
 		}
 	}
 
-	@Override
-	public synchronized void deleteMe() {
-		if (_destroyed) {
-			return;
-		}
-		if(((L1PcInstance)_master).isSM() && this.getNpcId() >= 7320137 && this.getNpcId() <= 7320147)
-			((L1PcInstance)_master).setSM(false);
-		if (!_tamed && !_isReturnToNature) {
-			SC_SkillSound.broadcast(this, getId(), 169);		
-		}
-		
-		Object aobj[] = _master.getPetList().values().toArray();
-		if ( aobj == null) return;
-		for (int i = 0; i < aobj.length; i++){
-			if (aobj[i] == this){
-				SC_ReturnedStat.sendPetParty((L1PcInstance) _master, i * 3, getId(), false);
-			}
-		}
-			
-		this._master.getPetList().remove(Integer.valueOf(getId()));
-		super.deleteMe();
-	
-		_master = null;
+    @Override
+    public synchronized void deleteMe() {
+        if (_destroyed) return;
+        final CInventory source = getInventoryIfPresent();
+        if (isDead() && source != null && !source.getItems().isEmpty()) {
+            // External deletion must not discard an unsettled dead servant.
+            return;
+        }
+        final L1Character master = _master;
+        if (master instanceof L1PcInstance pc) {
+            if (pc.isSM() && getNpcId() >= 7320137 && getNpcId() <= 7320147) {
+                pc.setSM(false);
+            }
+            if (!_tamed && !_isReturnToNature) {
+                try {
+                    SC_SkillSound.broadcast(this, getId(), 169);
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Summon removal notification failed", failure);
+                }
+            }
+            final Object[] pets = pc.getPetList().values().toArray();
+            try {
+                for (int i = 0; i < pets.length; i++) {
+                    if (pets[i] == this) {
+                        SC_ReturnedStat.sendPetParty(pc, i * 3, getId(), false);
+                        break;
+                    }
+                }
+            } catch (RuntimeException failure) {
+                LOG.log(Level.WARNING, "Summon party notification failed", failure);
+            }
+            pc.getPetList().remove(Integer.valueOf(getId()), this);
+        }
+        try {
+            super.deleteMe();
+        } finally {
+            _master = null;
+        }
+    }
 
-	}
-
-	public void liberate() {
+	public synchronized void liberate() {
+        if (_destroyed || isDead() || isDeathProcessing()) return;
 		L1MonsterInstance monster = new L1MonsterInstance(getNpcTemplate());
 		monster.setId(IdFactory.getInstance().nextId());
 
@@ -383,7 +393,7 @@ public class L1SummonInstance extends L1NpcInstance {
 		monster.setLawful(0);
 
 		deleteMe();
-		L1World.getInstance().storeAndEnterWorld(monster);
+		CWorld.getInstance().storeAndEnterWorld(monster);
 	}
 
 	public void setTarget(L1Character target) {
@@ -470,17 +480,20 @@ public class L1SummonInstance extends L1NpcInstance {
 
 	@Override
 	public void onPerceive(L1PcInstance perceivedFrom) {
-		perceivedFrom.addKnownObject(this);
-		SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this, perceivedFrom);
+		if (perceivedFrom == null) return;
+		
+		if (SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this, perceivedFrom)) {
+			perceivedFrom.addKnownObject(this);
+		}
 	}
 
 	@Override
 	public void onItemUse() {
 		if (!isActived()) {
-			useItem(NpcPotionPolicy.USEITEM_HASTE, 100);
+			useItem(CNpcItemUse.USEITEM_HASTE, 100);
 		}
 		if (getCurrentHp() * 100 / getMaxHp() < 40) {
-			useItem(NpcPotionPolicy.USEITEM_HEAL, 100);
+			useItem(CNpcItemUse.USEITEM_HEAL, 100);
 		}
 	}
 
@@ -489,16 +502,7 @@ public class L1SummonInstance extends L1NpcInstance {
 		if (getNpcTemplate().get_digestitem() > 0) {
 			setDigestItem(item);
 		}
-		Arrays.sort(NpcPotionPolicy.healPotions);
-		Arrays.sort(NpcPotionPolicy.haestPotions);
-		if (Arrays.binarySearch(NpcPotionPolicy.healPotions, item.getItem().getItemId()) >= 0) {
-			if (getCurrentHp() != getMaxHp()) {
-				useItem(NpcPotionPolicy.USEITEM_HEAL, 100);
-			}
-		} else if (Arrays
-				.binarySearch(NpcPotionPolicy.haestPotions, item.getItem().getItemId()) >= 0) {
-			useItem(NpcPotionPolicy.USEITEM_HASTE, 100);
-		}
+		CNpcItemUse.OnGetItem(this, item.getItem().getItemId());
 	}
 
 	private int ActionType(String action) {
@@ -562,7 +566,7 @@ public class L1SummonInstance extends L1NpcInstance {
 		boolean isExistMaster = false;
 		if (this.getMaster() != null) {
 			String masterName = this.getMaster().getName();
-			if (L1World.getInstance().getPlayer(masterName) != null) {
+			if (CWorld.getInstance().getPlayer(masterName) != null) {
 				isExistMaster = true;
 			}
 		}
@@ -577,7 +581,7 @@ public class L1SummonInstance extends L1NpcInstance {
 
 		if( _master instanceof L1PcInstance && ((L1PcInstance)_master).isInWarArea()){
 
-			for (L1PcInstance visiblePc : L1World.getInstance().getVisiblePlayer(this)) {
+			for (L1PcInstance visiblePc : CWorld.getInstance().getVisiblePlayer(this)) {
 			    SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(visiblePc, this, visiblePc);
 			}		
 			deleteMe();
@@ -590,6 +594,6 @@ public class L1SummonInstance extends L1NpcInstance {
 	private static int _instanceType = -1;
 	@Override
 	public int getL1Type(){
-		return _instanceType == -1 ? _instanceType = super.getL1Type() | MJL1Type.L1TYPE_SUMMON : _instanceType;		
+		return _instanceType == -1 ? _instanceType = super.getL1Type() | L1Type.L1TYPE_SUMMON : _instanceType;		
 	}
 }

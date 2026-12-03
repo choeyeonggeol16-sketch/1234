@@ -1,64 +1,60 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.templates.L1Npc;
-import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_SellHouse;
+import l1j.server.server.datatables.CObjectDB;
 import java.util.Calendar;
 import java.util.List;
 import java.util.TimeZone;
+
 import l1j.server.Config;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
+import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
-import l1j.server.server.datatables.DoorSpawnTable;
-import l1j.server.server.datatables.HouseTable;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1HouseLocation;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.world.residence.HouseTable;
+import l1j.server.server.model.Instance.L1CataInstance;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.Instance.L1EffectInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1House;
-
-import l1j.server.MJWarSystem.MJWar;
-import l1j.server.server.ActionCodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1EffectSpawn;
-import l1j.server.server.model.Instance.L1CataInstance;
-import l1j.server.server.model.Instance.L1EffectInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
+import l1j.server.server.model.network.core.sc.packet.SC_SellHouse;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.model.world.siege.War;
+import l1j.server.server.model.world.residence.L1House;
+import l1j.server.server.templates.L1Npc;
 
 final class NpcCastleActions {
     private NpcCastleActions() {}
 
     static boolean sendTaxScreen(L1PcInstance pc, int objId, String page, int castleId) {
         if (pc == null) return false;
-        final CIOClient socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
-        final String value = Integer.toString(MJCastleWarBusiness.getInstance().getTaxRate(castleId));
+        final String value = Integer.toString(CCastleSiegeManager.getInstance().getTaxRate(castleId));
         final long size = 24L + 4L * (page.length() + value.length());
         if (size > Integer.MAX_VALUE) return false;
         final CIOFrame frame = connection.beginDirectFrame((int)size);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_HYPERTEXT);
             buffer.writeD(objId);
             buffer.writeS(page);
@@ -73,7 +69,7 @@ final class NpcCastleActions {
     }
 
 	static String sellHouse(L1PcInstance pc, int objectId, int npcId) {
-		L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+		L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 		if (clan == null) {
 			return "";
 		}
@@ -103,70 +99,19 @@ final class NpcCastleActions {
 		return null;
 	}
 
-	static void openCloseDoor(L1PcInstance pc, L1NpcInstance npc, String s) {
-		L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
-		if (clan != null) {
-			int houseId = clan.getHouseId();
-			if (houseId != 0) {
-				L1House house = HouseTable.getInstance().getHouseTable(houseId);
-				int keeperId = house.getKeeperId();
-				if (npc.getNpcTemplate().get_npcId() == keeperId) {
-					L1DoorInstance door1 = null;
-					L1DoorInstance door2 = null;
-					L1DoorInstance door3 = null;
-					L1DoorInstance door4 = null;
-					List<L1DoorInstance> doors = DoorSpawnTable.getInstance().getDoorList();
-					for (L1DoorInstance door : doors) {
-						if (door.getKeeperId() == keeperId) {
-							if (door1 == null) {
-								door1 = door;
-								continue;
-							}
-							if (door2 == null) {
-								door2 = door;
-								continue;
-							}
-							if (door3 == null) {
-								door3 = door;
-								continue;
-							}
-							if (door4 == null) {
-								door4 = door;
-								break;
-							}
-						}
-					}
-					doors = null;
-					if (door1 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door1.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door1.close();
-						}
-					}
-					if (door2 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door2.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door2.close();
-						}
-					}
-					if (door3 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door3.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door3.close();
-						}
-					}
-					if (door4 != null) {
-						if (s.equalsIgnoreCase("open")) {
-							door4.open();
-						} else if (s.equalsIgnoreCase("close")) {
-							door4.close();
-						}
-					}
-				}
-			}
+	static void openCloseDoor(L1PcInstance pc, L1NpcInstance npc, String action) {
+		final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+		if (clan == null || clan.getHouseId() == 0) return;
+		final L1House house = HouseTable.getInstance().getHouseTable(clan.getHouseId());
+		if (house == null || npc.getNpcId() != house.getKeeperId()) return;
+
+		final boolean open = "open".equalsIgnoreCase(action);
+		if (!open && !"close".equalsIgnoreCase(action)) return;
+		final List<CDoor> doors = CDoorDB.getInstance().GetKeeperDoors(house.getKeeperId());
+		final int count = Math.min(4, doors.size());
+		for (int i = 0; i < count; i++) {
+			if (open) doors.get(i).Open();
+			else doors.get(i).Close();
 		}
 	}
 
@@ -174,7 +119,7 @@ final class NpcCastleActions {
 		boolean isNowWar = false;
 		int pcCastleId = 0;
 		if (pc.getClanid() != 0) {
-			L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+			L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 			if (clan != null) {
 				pcCastleId = clan.getCastleId();
 			}
@@ -188,21 +133,21 @@ final class NpcCastleActions {
 					return;
 				}
 			}
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(L1CastleLocation.KENT_CASTLE_ID);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.KENT_CASTLE_ID);
 		} else if (keeperId == 70600) { // OT
 			if (isExistDefenseClan(L1CastleLocation.OT_CASTLE_ID)) {
 				if (pcCastleId != L1CastleLocation.OT_CASTLE_ID) {
 					return;
 				}
 			}
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(L1CastleLocation.OT_CASTLE_ID);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.OT_CASTLE_ID);
 		} else if (keeperId == 70778 || keeperId == 70987 || keeperId == 70687) {
 			if (isExistDefenseClan(L1CastleLocation.WW_CASTLE_ID)) {
 				if (pcCastleId != L1CastleLocation.WW_CASTLE_ID) {
 					return;
 				}
 			}
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(L1CastleLocation.WW_CASTLE_ID);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.WW_CASTLE_ID);
 		} else if (keeperId == 70817 || keeperId == 70800 || keeperId == 70988 || keeperId == 70990 || keeperId == 70989
 				|| keeperId == 70991) {
 			if (isExistDefenseClan(L1CastleLocation.GIRAN_CASTLE_ID)) {
@@ -210,7 +155,7 @@ final class NpcCastleActions {
 					return;
 				}
 			}
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(L1CastleLocation.GIRAN_CASTLE_ID);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.GIRAN_CASTLE_ID);
 
 		} else if (keeperId == 70863 || keeperId == 70992 || keeperId == 70862) {
 			if (isExistDefenseClan(L1CastleLocation.HEINE_CASTLE_ID)) {
@@ -218,48 +163,34 @@ final class NpcCastleActions {
 					return;
 				}
 			}
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(L1CastleLocation.HEINE_CASTLE_ID);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.HEINE_CASTLE_ID);
 		} else if (keeperId == 70995 || keeperId == 70994 || keeperId == 70993) {
 			if (isExistDefenseClan(L1CastleLocation.DOWA_CASTLE_ID)) {
 				if (pcCastleId != L1CastleLocation.DOWA_CASTLE_ID) {
 					return;
 				}
 			}
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(L1CastleLocation.DOWA_CASTLE_ID);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.DOWA_CASTLE_ID);
 		} else if (keeperId == 70996) {
 			if (isExistDefenseClan(L1CastleLocation.ADEN_CASTLE_ID)) {
 				if (pcCastleId != L1CastleLocation.ADEN_CASTLE_ID) {
 					return;
 				}
 			}
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(L1CastleLocation.ADEN_CASTLE_ID);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(L1CastleLocation.ADEN_CASTLE_ID);
 		}
-		List<L1DoorInstance> doors = DoorSpawnTable.getInstance().getDoorList();
-		
-		for (L1DoorInstance door : doors) {
-			if (door.getKeeperId() == keeperId) {
-				if (isNowWar && door.getMaxHp() > 1) {
-				} else {
-					if (isOpen) {
-						door.open();
-					} else {
-						door.close();
-					}
-				}
+		for (CDoor door : CDoorDB.getInstance().GetKeeperDoors(keeperId)) {
+			if (isNowWar && door.getMaxHp() > 1) continue;
+			if (isOpen) {
+				door.Open();
+			} else {
+				door.Close();
 			}
 		}
-		doors = null;
 	}
 
 	static boolean isExistDefenseClan(int castleId) {
-		boolean isExistDefenseClan = false;
-		for (L1Clan clan : L1World.getInstance().getAllClans()) {
-			if (castleId == clan.getCastleId()) {
-				isExistDefenseClan = true;
-				break;
-			}
-		}
-		return isExistDefenseClan;
+		return CWorld.getInstance().findCastleOwner(castleId) != null;
 	}
 
 	static void expelOtherClan(L1PcInstance clanPc, int keeperId) {
@@ -268,21 +199,11 @@ final class NpcCastleActions {
 	        return;
 	    }
 
-	    int houseId = 0;
-
-	    for (L1House house : HouseTable.getInstance().getHouseTableList()) {
-	        if (house == null) {
-	            continue;
-	        }
-	        if (house.getKeeperId() == keeperId) {
-	            houseId = house.getHouseId();
-	            break;
-	        }
-	    }
-
-	    if (houseId == 0) {
+	    L1House house = HouseTable.getInstance().findByKeeperId(keeperId);
+	    if (house == null || house.getHouseId() == 0) {
 	        return;
 	    }
+	    final int houseId = house.getHouseId();
 	    final int[] loc =
 	            L1HouseLocation.getHouseTeleportLoc(
 	                    houseId,
@@ -295,7 +216,7 @@ final class NpcCastleActions {
 	    final int clanId =
 	            clanPc.getClanid();
 
-	    for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
+	    for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 
 	        if (pc == null) {
 	            continue;
@@ -313,7 +234,7 @@ final class NpcCastleActions {
 	            continue;
 	        }
 
-	        pc.start_teleport(
+	        pc.TeleportToLocation(
 	                loc[0],
 	                loc[1],
 	                loc[2],
@@ -325,18 +246,14 @@ final class NpcCastleActions {
 	}
 
 	static void repairGate(L1PcInstance pc) {
-		L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+		L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 		if (clan != null) {
 			int castleId = clan.getCastleId();
 			if (castleId != 0) {
-				if (!MJCastleWarBusiness.getInstance().isNowWar(castleId)) {
-					List<L1DoorInstance> doors = DoorSpawnTable.getInstance().getDoorList();
-					for (L1DoorInstance door : doors) {
-						if (L1CastleLocation.checkInWarArea(castleId, door)) {
-							door.repairGate();
-						}
+				if (!CCastleSiegeManager.getInstance().isNowWar(castleId)) {
+					for (CDoor door : CDoorDB.getInstance().GetCastleDoors(castleId)) {
+						door.ResetDoorState();
 					}
-					doors = null;
 					SC_ServerMessage.send(pc, 990);
 				} else {
 					SC_ServerMessage.send(pc, 991);
@@ -346,7 +263,7 @@ final class NpcCastleActions {
 	}
 
 	static void payFee(L1PcInstance pc, L1NpcInstance npc) {
-		L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+		L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 		if (clan == null || clan.getHouseId() <= 0) return;
 		L1House house = HouseTable.getInstance().getHouseTable(clan.getHouseId());
 		if (house == null || npc.getNpcTemplate().get_npcId() != house.getKeeperId()) return;
@@ -360,34 +277,27 @@ final class NpcCastleActions {
 			SC_SystemMessage.send(pc, "더 이상 납부할 세금이 없습니다.");
 			return;
 		}
-		l1j.server.server.model.L1AuctionTransaction.payTax(pc, house);
+		l1j.server.server.model.world.residence.L1AuctionTransaction.payTax(pc, house);
 	}
 
 	static String[] makeHouseTaxStrings(L1PcInstance pc, L1NpcInstance npc) {
 		String name = npc.getNpcTemplate().get_name();
-		String[] result;
-		result = new String[] { name, "2000", "1", "1", "00" };
-		L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
-		if (clan != null) {
-			int houseId = clan.getHouseId();
-			if (houseId != 0) {
-				L1House house = HouseTable.getInstance().getHouseTable(houseId);
-				int keeperId = house.getKeeperId();
-				if (npc.getNpcTemplate().get_npcId() == keeperId) {
-					Calendar cal = house.getTaxDeadline();
-					int month = cal.get(Calendar.MONTH) + 1;
-					int day = cal.get(Calendar.DATE);
-					int hour = cal.get(Calendar.HOUR_OF_DAY);
-					result = new String[] { name, "2000", String.valueOf(month), String.valueOf(day),
-							String.valueOf(hour) };
+		L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+		if (clan != null && clan.getHouseId() != 0) {
+			L1House house = HouseTable.getInstance().getHouseTable(clan.getHouseId());
+			if (house != null && npc.getNpcTemplate().get_npcId() == house.getKeeperId()) {
+				Calendar cal = house.getTaxDeadline();
+				if (cal != null) {
+					return new String[] { name, "2000", String.valueOf(cal.get(Calendar.MONTH) + 1),
+							String.valueOf(cal.get(Calendar.DATE)), String.valueOf(cal.get(Calendar.HOUR_OF_DAY)) };
 				}
 			}
 		}
-		return result;
+		return new String[] { name, "2000", "1", "1", "00" };
 	}
 
 	static String[] makeWarTimeStrings(int castleId) {		
-		Calendar warTime = MJCastleWarBusiness.getInstance().get(castleId).nextCal();
+		Calendar warTime = CCastleSiegeManager.getInstance().get(castleId).getNextStartCalendar();
 		int year = warTime.get(Calendar.YEAR);
 		int month = warTime.get(Calendar.MONTH) + 1;
 		int day = warTime.get(Calendar.DATE);
@@ -405,7 +315,7 @@ final class NpcCastleActions {
 	}
 
     /** Tax replies do not terminate subsequent legacy dispatch. */
-    static void sendTaxScreens(L1PcInstance pc, L1Object obj, String s) {
+    static void sendTaxScreens(L1PcInstance pc, CWorldObject obj, String s) {
             // Castle tax NPC screens: serialize the hypertext reply directly.
             if (s.equalsIgnoreCase("andyn3")) {
                 sendTaxScreen(pc, obj.getId(), "andyn3", 1);
@@ -428,7 +338,7 @@ final class NpcCastleActions {
     }
 
 
-    static String catapult(L1PcInstance pc, L1Object obj, String s, String htmlid) {
+    static String catapult(L1PcInstance pc, CWorldObject obj, String s, String htmlid) {
 				if (s.equalsIgnoreCase("0-5") // 외성문 방향으로 발사!
 						|| s.equalsIgnoreCase("0-6") // 내성문 방향으로 발사!
 						|| s.equalsIgnoreCase("0-7") // 수호탑 방향으로 발사!
@@ -511,7 +421,7 @@ final class NpcCastleActions {
 					} else if (s.equalsIgnoreCase("0-9")) { // 외성문 방향으로 발사!
 						int pcCastleId = 0;
 						if (pc.getClanid() != 0) {
-							L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+							L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 							if (clan != null) {
 								pcCastleId = clan.getCastleId();
 							}
@@ -570,14 +480,14 @@ final class NpcCastleActions {
 						return htmlid;
 					}
 
-					boolean isNowWar = castleid != 0 && MJCastleWarBusiness.getInstance().isNowWar(castleid);
+					boolean isNowWar = castleid != 0 && CCastleSiegeManager.getInstance().isNowWar(castleid);
 					if (!isNowWar) {
 						SC_ServerMessage.send(pc, 3683);
 						// 투석기 사용: 실패(공성 시간에만 사용 가능)
 						return htmlid;
 					}
 					//
-					boolean inWar = MJWar.isNowWar(pc.getClan());
+					boolean inWar = War.isNowWar(pc.getClan());
 					if (!(pc.isCrown() && inWar && isNowWar)) {
 						SC_ServerMessage.send(pc, 3681);
 						// 투석기 사용: 실패(전쟁을 선포한 군주만 사용 가능)
@@ -592,7 +502,7 @@ final class NpcCastleActions {
 					if (obj != null) {
 						if (obj instanceof L1CataInstance) {
 							L1CataInstance npc = (L1CataInstance) obj;
-							if (pc.getInventory().consumeItem(30124, 1)) {
+							if (pc.getInventory().DeleteItemInInventory(30124, 1)) {
 								SC_DoActionGFX.broadcast(
 										npc,
 										ActionCodes.ACTION_Attack);
@@ -616,7 +526,7 @@ final class NpcCastleActions {
 		L1NpcInstance targetNpc = null;
 		L1EffectInstance effect = L1EffectSpawn.getInstance().spawnEffect(81154, 1 * 1000, locx, locy, (short) 4);
 		if (effect == null) return;
-		for (L1Object object : L1World.getInstance().getVisibleObjects(effect, 3)) {
+		for (CWorldObject object : CWorld.getInstance().getVisibleObjects(effect, 3)) {
 			if (object == null) {
 				continue;
 			}
@@ -637,7 +547,7 @@ final class NpcCastleActions {
 						targetPc,
 						ActionCodes.ACTION_Damage);
 				targetPc.receiveDamage(targetPc, 100, 3);
-			} else if (object instanceof L1SummonInstance || object instanceof L1PetInstance) {
+			} else if (object instanceof L1SummonInstance) {
 				targetNpc = (L1NpcInstance) object;
 				SC_DoActionGFX.broadcast(
 						targetNpc,
@@ -657,8 +567,8 @@ final class NpcCastleActions {
 					 * if (pc.getLevel() < 52) { SC_ServerMessage.send(pc, 3854); // 52레벨
 					 * 이상만 붉은 기사단에 가입이 가능합니다. return htmlid; }
 					 * 
-					 * if (pc.getRedKnightClanId() == 0) { MJCastleWarBusiness business =
-					 * MJCastleWarBusiness.getInstance(); int castleId =
+					 * if (pc.getRedKnightClanId() == 0) { CCastleSiegeManager business =
+					 * CCastleSiegeManager.getInstance(); int castleId =
 					 * business.isNowReady(L1CastleLocation.GIRAN_CASTLE_ID) ?
 					 * L1CastleLocation.GIRAN_CASTLE_ID :
 					 * business.isNowReady(L1CastleLocation.OT_CASTLE_ID) ?
@@ -667,7 +577,7 @@ final class NpcCastleActions {
 					 * L1CastleLocation.KENT_CASTLE_ID : 0; if(castleId == 0){ pc.sendPackets(new
 					 * SC_SystemMessage("공성: 가입 실패 (가입 시간 지남)" )); return htmlid; }
 					 * 
-					 * pc.setRedKnightClanId(castleId); pc.start_teleport(pc.getX(), pc.getY(),
+					 * pc.setRedKnightClanId(castleId); pc.TeleportToLocation(pc.getX(), pc.getY(),
 					 * pc.getMapId(), pc.getHeading(), 169, false, false); pc.sendPackets(new
 					 * SC_ServerMessage(3764)); // 공성: 붉은 기사단 가입 성공 } else pc.sendPackets(new
 					 * SC_ServerMessage(3765)); // 공성: 가입 실패 (가입 상태)
@@ -681,7 +591,7 @@ final class NpcCastleActions {
 
 					pc.setRedKnightClanId(0);
 					SC_SystemMessage.send(pc, "붉은 기사단을 탈퇴하였습니다.");
-					pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
+					pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
 					return htmlid;
 				}
 
@@ -703,16 +613,16 @@ final class NpcCastleActions {
             return false;
         }
         final int castleId = L1CastleLocation.getCastleIdByArea(npc);
-        if (castleId > 0 && MJCastleWarBusiness.getInstance().isNowWar(castleId)) {
+        if (castleId > 0 && CCastleSiegeManager.getInstance().isNowWar(castleId)) {
             SC_SystemMessage.send(pc, "해당성의 공성전이 진행중에는 이용 불가능합니다.");
             return false;
         }
-        final L1Npc template = NpcTable.getInstance().getTemplate(kent ? 7320031 : 7320000);
+        final L1Npc template = CObjectDB.LoadNPC().getTemplate(kent ? 7320031 : 7320000);
         if (template == null) {
             SC_SystemMessage.send(pc, "용병을 고용할 수 없습니다.");
             return false;
         }
-        if (!pc.getInventory().consumeItem(40308, 300000)) {
+        if (!pc.getInventory().DeleteItemInInventory(40308, 300000)) {
             SC_SystemMessage.send(pc, "용병 구입은 아데나 30만 입니다.");
             return false;
         }

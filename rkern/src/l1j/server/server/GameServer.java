@@ -1,134 +1,129 @@
 package l1j.server.server;
 
 import java.util.Collection;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.session.CSessionLifecycle;
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.world.instance.CInstanceEvents;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
+import l1j.server.server.shared.observer.CopyMapObservable;
+import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.storage.CCharacterSaveService;
+
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.character.combat.arena.dogfight.DogFightLoader;
+import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.Server;
-import l1j.server.DogFight.MJDogFightLoader;
-import l1j.server.MJ3SEx.MJNpcSpeedData;
-import l1j.server.MJ3SEx.MJSprBoundary;
-import l1j.server.MJ3SEx.Loader.SpriteInformationLoader;
-import l1j.server.MJActionListener.ActionListenerLinkageLoader;
-import l1j.server.MJActionListener.ActionListenerLoader;
-import l1j.server.MJCTSystem.Loader.MJCTLoadManager;
-import l1j.server.MJCaptchaSystem.Loader.MJCaptchaLoadManager;
-import l1j.server.MJCombatSystem.Loader.MJCombatLoadManager;
-import l1j.server.MJCompanion.MJCompanionLoader;
-import l1j.server.MJDShopSystem.MJDShopStorage;
-import l1j.server.MJDTSSystem.MJDTSLoader;
-import l1j.server.MJDungeonTimer.Loader.DungeonTimeLoadManager;
-import l1j.server.MJEffectSystem.Loader.MJEffectModelLoader;
-import l1j.server.MJExpRevision.MJFishingExpInfo;
-import l1j.server.MJINNSystem.Loader.MJINNHelperLoader;
-import l1j.server.MJInstanceSystem.Loader.MJInstanceLoadManager;
-import l1j.server.MJItemEnchantSystem.MJItemEnchantSystemLoadManager;
-import l1j.server.MJItemSkillSystem.MJItemSkillModelLoader;
-import l1j.server.MJKDASystem.MJKDALoadManager;
-import l1j.server.MJRaidSystem.Loader.MJRaidLoadManager;
-import l1j.server.MJServerMacroSystem.MJServerMacroLoader;
-import l1j.server.MJTemplate.DateSchedulerModel.DateSchedulerLoader;
-import l1j.server.MJTemplate.ObServer.MJCopyMapObservable;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.Payment.MJPaymentCipher;
-import l1j.server.PrideSystem.PrideLoadManager;
-import l1j.server.TowerOfDominance.DominanceDataLoader;
-import l1j.server.TowerOfDominance.BossController.DominanceTimeController;
-import l1j.server.server.command.L1Commands;
+import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
+import l1j.server.server.task.COwnedWork;
+import l1j.server.server.model.CClanBlessing;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
+import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.appcenter.AppCenterService;
-import l1j.server.server.Controller.AuctionTimeController;
-import l1j.server.server.Controller.BossController;
-import l1j.server.server.Controller.AuraController;
-import l1j.server.server.Controller.BugRaceController;
-import l1j.server.server.Controller.HouseTaxTimeController;
-import l1j.server.server.Controller.NpcChatTimeController;
-import l1j.server.server.Controller.OneTimeController;
-import l1j.server.server.Controller.PremiumTimeController;
-import l1j.server.server.Controller.ShipTimeController;
-import l1j.server.server.datatables.AccessoryEnchantInformationTable;
+import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.AlchemyProbability;
-import l1j.server.server.datatables.ArmorEnchantInformationTable;
-import l1j.server.server.datatables.ArmorEnchantList;
-import l1j.server.server.datatables.ArmorSetTable;
-import l1j.server.server.datatables.AuctionBoardTable;
-import l1j.server.server.datatables.BossMonsterSpawnList;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.datatables.AlchemyProbabilityBox;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.world.residence.AuctionBoardTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.CraftProbability;
-import l1j.server.server.datatables.DoorSpawnTable;
-import l1j.server.server.datatables.DropItemTable;
-import l1j.server.server.datatables.DropTable;
+import l1j.server.server.model.world.door.CDoorDB;
+import l1j.server.server.model.item.drop.DropItemTable;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.datatables.GetBackRestartTable;
-import l1j.server.server.datatables.HouseTable;
+import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.datatables.IncreaseEinhasadMap;
 import l1j.server.server.datatables.IpTable;
-import l1j.server.server.datatables.ItemTable;
 import l1j.server.server.datatables.KeyTable;
 import l1j.server.server.datatables.LightSpawnTable;
-import l1j.server.server.datatables.MJAlchemyProbabilityBox;
-import l1j.server.server.datatables.MJNpcMarkTable;
 import l1j.server.server.datatables.MapUserTeleportTable;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.datatables.MobGroupTable;
+import l1j.server.server.model.npc.spawn.group.MobGroupTable;
 import l1j.server.server.datatables.MobSkillTable;
 import l1j.server.server.datatables.MonsterParalyzeDelay;
-import l1j.server.server.datatables.NPCTalkDataTable;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.datatables.NpcActionTable;
-import l1j.server.server.datatables.NpcCashShopSpawnTable;
-import l1j.server.server.datatables.NpcChatTable;
+import l1j.server.server.model.shop.NpcCashShopSpawnTable;
+import l1j.server.server.model.npc.chat.NpcChatTable;
+import l1j.server.server.datatables.NpcMarkTable;
 import l1j.server.server.datatables.NpcSpawnTable;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.datatables.PetTable;
-import l1j.server.server.datatables.PetTypeTable;
-import l1j.server.server.datatables.PolyTable;
+import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.datatables.RaceTable;
 import l1j.server.server.datatables.ReportTable;
 import l1j.server.server.datatables.ResolventTable;
-import l1j.server.server.datatables.ShopTable;
-import l1j.server.server.datatables.SkillsTable;
-import l1j.server.server.datatables.SpawnTable;
+import l1j.server.server.model.shop.ShopTable;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.datatables.UBSpawnTable;
-import l1j.server.server.datatables.UBTable;
 import l1j.server.server.datatables.UserProtectMonsterTable;
 import l1j.server.server.datatables.WeaponAddDamage;
-import l1j.server.server.datatables.WeaponEnchantInformationTable;
-import l1j.server.server.datatables.WeaponEnchantList;
-import l1j.server.server.model.Dungeon;
-import l1j.server.server.model.Getback;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1ClanRanking;
-import l1j.server.server.model.L1HouseLocation;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
-import l1j.server.server.model.BookQuest.Loader.BQSLoadManager;
+import l1j.server.server.model.monsterbook.MonsterBookManager;
+import l1j.server.server.model.Dungeon;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
-import l1j.server.server.model.character.scheduler.AutoSaveChaQuitCheckScheduler;
-import l1j.server.server.model.character.scheduler.CharTamScheduler;
-import l1j.server.server.model.character.scheduler.PcInventoryExpiryScheduler;
-import l1j.server.server.model.gametime.L1GameTimeClock;
-import l1j.server.server.model.gametime.RealTimeClock;
+import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
+import l1j.server.server.model.character.action.listener.ActionListenerLoader;
+import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.character.animation.CSpriteLevelBoundary;
+import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
+import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
+import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
+import l1j.server.server.model.character.combat.statistics.KdaLoadManager;
+import l1j.server.server.model.character.companion.CompanionLoader;
+import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
+import l1j.server.server.model.character.fishing.CFishingDB;
+import l1j.server.server.model.character.scheduler.CInventoryExpiry;
+import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.item.L1TreasureBox;
+import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
+import l1j.server.server.model.inventory.EquipmentEnchantOptions;
+import l1j.server.server.model.item.EquipmentBlessing;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
+import l1j.server.server.model.item.cooking.CookingRegistry;
+import l1j.server.server.model.item.doll.DollRegistry;
+import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.effects.ItemEffectBootstrap;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.function.L1HealingPotion;
+import l1j.server.server.model.item.proc.ItemSkillModelLoader;
+import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
 import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.model.network.client.manager.NetworkClientCounter;
-import l1j.server.server.model.network.safe.NetworkSafeLoadManager;
+import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.npc.ai.NpcServer;
-import l1j.server.server.model.npc.shop.NpcShopManager;
+import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.rank.loader.RankLoadManager;
 import l1j.server.server.model.rank.loader.RankUserLoader;
-import l1j.server.server.model.trap.L1WorldTraps;
-import l1j.server.server.monitor.LoggerInstance;
+import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeLoadManager;
+import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
+import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftLoader;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALCHEMY_DESIGN_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftLoader;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.utils.MJCommons;
+import l1j.server.server.model.world.event.CEventManager;
+import l1j.server.server.model.world.event.CWorldEvents;
+import l1j.server.server.utils.GameUtils;
+import l1j.server.server.model.world.announcement.Announcements;
 
 public class GameServer {
 	private static GameServer _instance;
@@ -147,20 +142,33 @@ public class GameServer {
 	}
 
 	public void initialize() throws Exception {
-		ThreadPool.getInstance();
+		loadGameData();
+		System.gc();
+		Runtime.getRuntime().addShutdownHook(Shutdown.getInstance());
+		startRuntimeServices();
+	}
+
+	private void loadGameData() throws Exception {
+		EquipmentEnchantOptions.loadDefinitions();
+		CEnchantOptionDB.reload();
+		EquipmentBlessing.initialize();
+		ItemEffectBootstrap.loadAll();
+		CookingRegistry.initialize();
+		DollRegistry.initialize();
+		DollPotentialEffects.initialize();
+		CItemAssemblerSendToCLNT.initialize();
 		
-		NetworkClientCounter.getInstance();
-		NetworkSafeLoadManager.getInstance().load();
+		CPacketFilter.getInstance().load();
 		// 나누기
-		MJAlchemyProbabilityBox.getInstance().shuffleList();
+		AlchemyProbabilityBox.getInstance().shuffleList();
 
 		IdFactory.getInstance();
-		L1Commands.reload();
+		BuilderCmdHandler.LoadBuilderCmdHandler();
 		L1WorldMap.getInstance();
-		SpriteInformationLoader.getInstance().loadSpriteInformation();
+		CSpriteTimingTable.getInstance().load();
 
-		MJFishingExpInfo.do_load();
-		MJCommons.load();
+		CFishingDB.ReloadExperience();
+		GameUtils.load();
 		
 		CraftProbability.getInstance();
 		CraftLoader.load();
@@ -168,161 +176,114 @@ public class GameServer {
 		SC_CRAFT_LIST_ALL_ACK.buildNpcCaches();
 		AlchemyProbability.getInstance();
 		SC_ALCHEMY_DESIGN_ACK.load(); 
-		MJAlchemyProbabilityBox.getInstance();	
+		AlchemyProbabilityBox.getInstance();	
 		
 		
-		CharacterTable.getInstance().loadAllCharName();
-		MJSprBoundary.do_load();
+		CUserDb.getInstance().loadAllCharName();
+		CSpriteLevelBoundary.reload();
 		// 온라인 상태 리셋트
-		CharacterTable.clearOnlineStatus();
-		// 게임 시간 시계
-		L1GameTimeClock.init();
-		// 현재 시간 시계
-		RealTimeClock.init();
+		CUserDb.clearOnlineStatus();
+		// Loaders can read time and register listeners before callbacks start.
+		CGameTime.prepare();
 		
 		KeyTable.initBossKey();
 
-		ArmorEnchantList.getInstance(); // 방어구 인챈 정보 리스트
-		WeaponEnchantList.getInstance(); // 무기 인챈 정보 리스트
-		// 퀘스트 몬스터 시스템
-	//	CharacterQuestMonsterTable.getInstance();
 
-		// 정령의 돌 타임 컨트롤러
-//		if (Config.ELEMENTAL_STONE_AMOUNT > 0) {
-//			ElementalStoneGenerator elementalStoneGenerator = ElementalStoneGenerator.getInstance();
-//			GeneralThreadPool.getInstance().scheduleAtFixedRate(elementalStoneGenerator, 0, ElementalStoneGenerator.SLEEP_TIME);
-//		}
 		/** 로그파일저장 **/
-		LoggerInstance.getInstance();
+		CLogD.getInstance();
 
-		OneTimeController.start();
-		
 		AuctionBoardTable.getInstance();
-		// 아지트 경매
-		AuctionTimeController.getInstance();
-		// 아지트 세금
-		HouseTaxTimeController.getInstance();
-
-		// 실행
-		NpcChatTimeController.getInstance().start();
-
-		BugRaceController.getInstance().start();
 
 //		L1HauntedHouse hauntedHouse = L1HauntedHouse.getInstance();
-//		ThreadPool.getInstance().execute(hauntedHouse);
 //
 //		L1Racing race = L1Racing.getInstance();
-//		ThreadPool.getInstance().execute(race);
 
-		NpcTable.getInstance();
-		MJNpcSpeedData.do_load();
+		CObjectDB.LoadNPC();
+		NpcSpeedData.do_load();
+		NpcChatTable.getInstance();
 
-		if (!NpcTable.getInstance().isInitialized()) {
+		if (!CObjectDB.LoadNPC().isInitialized()) {
 			throw new Exception("Could not initialize the npc table");
 		}
         MobSkillTable.getInstance();
-		l1j.server.IndunSystem.Gludio.GludioInstanceDungeon.getInstance().initialize();
+		l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon.getInstance().initialize();
 
 		// 패키지상점
 		NpcCashShopSpawnTable.getInstance();
 		NpcCashShopSpawnTable.getInstance().Start();
-		MJItemSkillModelLoader.getInstance();
-		SpawnTable.getInstance();
+		ItemSkillModelLoader.getInstance();
+		CNpcMakerDB.getInstance();
 		MobGroupTable.getInstance();
-		SkillsTable.getInstance();
-		PolyTable.getInstance();
-		ItemTable.getInstance();
-		ItemTable.getInstance().initRace();
-		DropTable.getInstance();
+		CSkillDB.getInstance();
+		CTransformDB.getInstance();
+		CObjectDB.LoadItem().initRace();
+		CObjectDB.LoadNPCDropData();
 		DropItemTable.getInstance();
 		ShopTable.getInstance();
 		NPCTalkDataTable.getInstance();
-		L1World.getInstance();
-		L1WorldTraps.getInstance();
+		CWorld.getInstance();
+		CWorldTrapDB.getInstance();
 		Dungeon.getInstance();
 		NpcSpawnTable.getInstance();
 		IpTable.getInstance();
 		MapsTable.getInstance();
 		UBSpawnTable.getInstance();
-		PetTable.getInstance();
 		ClanTable.getInstance();
 		ClanBuffTable.getInstance();
 		ClanTable.getInstance().createTutorialClan();
 		
 		L1CastleLocation.setCastleTaxRate(); 
-		GetBackRestartTable.getInstance();
-		DoorSpawnTable.getInstance();
+		CSetting.loadRestartPoints();
+		CDoorDB.getInstance().Reload();
 		NpcActionTable.load();
-		GMCommandsConfig.load();
-		Getback.loadGetBack();
-		PetTypeTable.load();
+		BuilderCmdConfig.load();
+		CSetting.loadGetBack();
 		L1TreasureBox.load();
 		L1HealingPotion.load();
-		DominanceDataLoader.getInstance();
-		DominanceTimeController.getInstance();
+		DominanceDataLoader.Initialize();
 		RaceTable.getInstance();
 		ResolventTable.getInstance();
 		FurnitureSpawnTable.getInstance();
-		NpcChatTable.getInstance();
 		LightSpawnTable.getInstance();
 		Announcements.getInstance();
 		WeaponAddDamage.getInstance();
-		ArmorSetTable.getInstance();
+		CObjectDB.LoadSetItem();
+		CObjectDB.PostLoad();
 		MapUserTeleportTable.getInstance();
 
-		ArmorEnchantInformationTable.getInstance();
-		WeaponEnchantInformationTable.getInstance();
-		AccessoryEnchantInformationTable.getInstance();
 
 
-		ShipTimeController.getInstance().start();//배표
-
-		if (Config.Use_Show_Announcecycle) { // 자동 공지사항
-			Announcecycle.getInstance();
-		}
 		ReportTable.getInstance(); // 신고 테이블
-		
-		L1ClanRanking.getInstance().start();
 		
 		RankLoadManager.getInstance().load();
 
-		MJKDALoadManager.getInstance().load();
-		// TODO 말하는 섬 퀘스트 저장
-	//	CharacterQuestTable.getInstance();
-	//	QuestInfoTable.getInstance();
+		KdaLoadManager.getInstance().load();
 
-		MJNpcMarkTable.getInstance();
+
+		NpcMarkTable.getInstance();
 
 		/** 레이드 **/
-		MJRaidLoadManager.getInstance().load();
-		MJEffectModelLoader.initialize();
+		RaidLoadManager.getInstance().load();
+		EffectModelLoader.initialize();
 
-		/** 2016.11.26 MJ 앱센터 LFC **/
-		MJInstanceLoadManager.getInstance().load();
-
-		MJServerMacroLoader.getInstance().start();
-
-		MJCopyMapObservable.getInstance();
-		MJINNHelperLoader.getInstance();
+		CopyMapObservable.getInstance();
+		InnHelperLoader.getInstance();
 
 		if (Config.USE_ATTENDANCE_SYSTEM) {
 			AttendanceLoadManager.getInstance().load();
 		}
 
-		BQSLoadManager.getInstance().run();
+		MonsterBookManager.getInstance().run();
 
-		DateSchedulerLoader.getInstance().run();
 		ActionListenerLoader.getInstance();
 		ActionListenerLinkageLoader.getInstance();
 
-		MJCombatLoadManager.getInstance().load();
-		MJCaptchaLoadManager.getInstance().load();
-		MJItemEnchantSystemLoadManager.getInstance().load();
+		CombatLoadManager.getInstance().load();
+		CaptchaLoadManager.getInstance().load();
 
-		MJDTSLoader.getInstance();
+		DesignatedTeleportLoader.getInstance();
 
-		DungeonTimeLoadManager.getInstance().load();
-		//MJItemExChangeLoader.getInstance();
+		DungeonTimeLoadManager.load();
 		IncreaseEinhasadMap.getInstance();
 		UserProtectMonsterTable.getInstance();
 
@@ -330,92 +291,60 @@ public class GameServer {
 		
 		MonsterParalyzeDelay.getInstance();
 
-		MJCompanionLoader.getInstance();
-		MJPaymentCipher.getInstance();
-		MJDogFightLoader.getInstance();
+		CompanionLoader.getInstance();
+		DogFightLoader.getInstance();
 		
-		MJCastleWarBusiness.getInstance().run();
+		CCastleSiegeManager.getInstance().start();
 
-		/** MJCTSystem **/
-		MJCTLoadManager.getInstance().load();
+		CollectionLoadManager.getInstance().load();
 		
 		HouseTable.getInstance();       // 캐시 로드
 		L1HouseLocation.rebuildCaches();
 		
-		// 아이템 정보 등록 처리 
-		ItemEffectBootstrap.loadAll();
-		
-		// 보스몬스터 스폰 처리
-		BossMonsterSpawnList.init();
-		BossController.start();
+	}
 
-		if (Config.깃털지급) {
-			PremiumTimeController.getInstance().start();
-		}
-
-		// 캐릭터 탐 시스템  쓰레드 처리
-		CharTamScheduler.getInstance().start();
-		
-		// 스킬 아우라 쓰레드 처리
-		AuraController.getInstance().start();
-
-		// 캐릭터 시간제 아이템 삭제 쓰레드 로직 처리 (/
-		PcInventoryExpiryScheduler.getInstance().start();
-		/** 서버관리 스레드 로직 처리 **/
-		AutoSaveChaQuitCheckScheduler.getInstance().start();
-		
-		// CIOThreadCallback 각종 모니터 스레드 처리
+	private void startRuntimeServices() {
 		CIOThreadCallback.getInstance();
-		
-		UBTable.getInstance().getUb(1).start();
-		
-
-		if (Config.AUTO_GM_SHOP) {
-			NpcShopManager.getInstance().start();
-		}
-		
-//		
-//		PathNodeWorld.getInstance().dumpPathNodes(
-//		        4,
-//		        32639,
-//		        32872,
-//		        24);
-//		
-		// ai용 맵데이터 읽기 처리
-	//	PathNodeMaps.prepare();
-		
-		System.gc();
-		Runtime.getRuntime().addShutdownHook(Shutdown.getInstance());
-		NpcServer.getInstance();
+		CNPCServer.getInstance().start();
 		System.out.println("엔피시 서버 연결이 완료되었습니다.");
-		AppCenterService.start();
+
+        CClanBlessing.getInstance().start();
+        CInventoryExpiry.getInstance().start();
+        CWorldEvents.Load();
+		CEventManager.getInstance().Init();
+		CGameTime.start();
 	}
 
     public void disconnectAllCharacters() {
         // Two phases: request close for every remaining session, then await all
         // completed PC logouts. This does NOT invoke pc.logout concurrently
         // with an in-progress packet or a previously submitted logout job.
-        final L1PcInstance[] pcs = L1World.getInstance().getAllPlayers()
+        final L1PcInstance[] pcs = CWorld.getInstance().getAllPlayers()
                 .toArray(new L1PcInstance[0]);
-        final l1j.server.server.model.network.core.session.CIOClient[] clients =
-                new l1j.server.server.model.network.core.session.CIOClient[pcs.length];
-        final long started = System.nanoTime();
+        final CUserSocket[] clients = new CUserSocket[pcs.length];
+        long teardownDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         for (int i = 0; i < pcs.length; i++) {
             final L1PcInstance pc = pcs[i];
-            if (pc == null || pc.noPlayerck2) continue;
-            final l1j.server.server.model.network.core.session.CIOClient client = pc.getNetConnection();
+            if (pc == null || pc.isNoPlayerck2()) continue;
+            final CUserSocket client = pc.getNetConnection();
             clients[i] = client;
-            if (client != null && client.getConnection() != null)
-                client.getConnection().close();
+            if (client != null) client.close();
         }
         for (int i = 0; i < pcs.length; i++) {
             final L1PcInstance pc = pcs[i];
-            if (pc == null || pc.noPlayerck2) continue;
-            final l1j.server.server.model.network.core.session.CIOClient client = clients[i];
+            if (pc == null || pc.isNoPlayerck2()) continue;
+            final CUserSocket client = clients[i];
+            // Physical input has stopped. An offline merchant may still be a
+            // participant in another actor's admitted receipt.
+            if (awaitShutdownReceipt(pc))
+                teardownDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             if (client != null) {
                 while (!client.isLogoutComplete()) {
-                    if (System.nanoTime() - started >= 30_000_000_000L)
-                        throw new IllegalStateException("CIO logout drain incomplete after 30s; PC=" + pc.getId());
+                    if (System.nanoTime() - teardownDeadline >= 0L) {
+                        if (!awaitShutdownReceipt(pc))
+                            throw new IllegalStateException("CIO logout drain incomplete after 30s; PC=" + pc.getId());
+                        teardownDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+                    }
                     java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
                     if (Thread.interrupted()) {
                         Thread.currentThread().interrupt();
@@ -428,7 +357,7 @@ public class GameServer {
             // them after all packet owners have been released.
             if (!pc.isLogoutStarted()) pc.logout();
             while (!pc.isLogoutComplete()) {
-                if (System.nanoTime() - started >= 30_000_000_000L)
+                if (System.nanoTime() - teardownDeadline >= 0L)
                     throw new IllegalStateException("PC logout teardown incomplete after 30s; PC=" + pc.getId());
                 java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
                 if (Thread.interrupted()) {
@@ -439,18 +368,82 @@ public class GameServer {
         }
     }
 
+    private static boolean awaitShutdownReceipt(L1PcInstance pc) {
+        final CacheD cache = CacheD.getInstance();
+        final int id = pc.getId();
+        boolean waited = false;
+        long nextReport = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        try {
+            while (true) {
+                if (cache.hasPendingOwnerApply(id) && !cache.isOwnerPersistenceBlocked(id)) {
+                    CountDownLatch retired = new CountDownLatch(1);
+                    if (cache.deferLogoutForOwnerApply(id, retired::countDown)) {
+                        waited = true;
+                        while (!retired.await(30, TimeUnit.SECONDS))
+                            System.err.println("[CacheD] Waiting for character receipt before logout: " + id);
+                    }
+                }
+                if (!pc.hasItemTransferContinuation()
+                        && (!pc.isItemTransferBusy() || cache.isOwnerPersistenceBlocked(id))) return waited;
+                waited = true;
+                if (System.nanoTime() - nextReport >= 0L) {
+                    System.err.println("[CacheD] Waiting for character inventory callback before logout: " + id);
+                    nextReport = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+                }
+                TimeUnit.MILLISECONDS.sleep(10);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while draining character receipt: " + id, e);
+        }
+    }
+
 	/**
 	 * 온라인중의 플레이어에 대해서 kick , 캐릭터 정보의 보존을 한다.
 	 */
-	public static void disconnectChar(L1PcInstance pc) {
-		if (pc.getNetConnection() != null) {
-			pc.getNetConnection().kick();
-		}
-		pc.logout();
-	}
+    public static void disconnectChar(L1PcInstance pc) {
+        tryDisconnectChar(pc);
+    }
+
+    public static boolean tryDisconnectChar(L1PcInstance pc) {
+        final int stamp = pc.getSessionStamp();
+        final CUserSocket client = pc.getNetConnection();
+        if (client != null) return client.tryKickAndLogout(pc, stamp);
+
+        final var opening = pc.privateStoreState();
+        final CWorld world = CWorld.getInstance();
+        if (pc.isLogoutStarted()) return false;
+        if (!opening.open()) {
+            pc.logout();
+            return true;
+        }
+        if (world.findObject(pc.getId()) != pc) return false;
+
+        // The detached merchant still owns its world inventory. Claim the same
+        // gate as settlement before disposing the exact opening observed above.
+        final var inventory = pc.getInventory();
+        if (!inventory.tryBeginEquipmentChange()) return false;
+        try {
+            if (pc.privateStoreState() != opening || pc.getSessionStamp() != stamp
+                    || pc.getNetConnection() != null || pc.isLogoutStarted()
+                    || CWorld.getInstance() != world || world.findObject(pc.getId()) != pc
+                    || pc.hasItemTransferContinuation()
+                    || CacheD.getInstance().hasPendingOwnerApply(pc.getId())
+                    || CacheD.getInstance().isOwnerPersistenceBlocked(pc.getId())) return false;
+            try {
+                if (!pc.closePrivateStore(opening.generation())) return false;
+            } catch (RejectedExecutionException busy) {
+                return false;
+            }
+            pc.logout();
+            return true;
+        } finally {
+            inventory.endEquipmentChange();
+        }
+    }
 
 	public static void disconnectChar(String name) {
-		L1PcInstance pc = L1World.getInstance().getPlayer(name);
+		L1PcInstance pc = CWorld.getInstance().getPlayer(name);
 
 		if (pc != null) {
 			disconnectChar(pc);
@@ -466,7 +459,7 @@ public class GameServer {
 
 		@Override
 		public void run() {
-			L1World world = L1World.getInstance();
+			CWorld world = CWorld.getInstance();
 			try {
 				int secondsCount = _secondsCount;
 				world.broadcastServerMessage("잠시 후, 서버를 종료 합니다.");
@@ -500,9 +493,9 @@ public class GameServer {
 		}
 		_shutdownThread = new ServerShutdownThread(secondsCount);
 		_shutdownThread.start();
-		Collection<L1PcInstance> pcList = L1World.getInstance().getAllPlayers();
+		Collection<L1PcInstance> pcList = CWorld.getInstance().getAllPlayers();
 		for (L1PcInstance pc : pcList) {
-			if (pc == null || pc.noPlayerck2)
+			if (pc == null || pc.isNoPlayerck2())
 				continue;
 			pc.서버다운중 = true;
 		}
@@ -513,6 +506,11 @@ public class GameServer {
     private int resourceShutdownStatus;
 
     public void shutdown() {
+        if (CIOThreadCallback.currentShardIndex() >= 0 || COwnedWork.onServiceWorker()
+                || CInstanceEvents.isEventThread()) {
+            shutdownWithCountdown(0);
+            return;
+        }
         final int status = shutdownResources();
         System.exit(status);
     }
@@ -536,98 +534,128 @@ public class GameServer {
 	    Throwable fatal = null;
 	    try {
 	        Server.stopNewConnections();
+	        CEventManager.getInstance().Stop();
+	        PlaySupportWindow.stopIndependent();
+	        DogFightLoader.getInstance().stopTimers();
+	        CBossNpcMaker.stop();
+	        CClanBlessing.getInstance().stop();
 	        AppCenterService.stop();
-	        OneTimeController.stop();
-	        NpcChatTimeController.getInstance().stop();
 	        L1CompanionInstance.do_store_companions();
 
             // The native transport is joined while CIO shard owners are still
             // alive. Never save or dispose a character while its RECV handler
             // can be executing on one of those owners.
             Server.stopLoginServer();
+            CInstantZoneManager.stopAccepting();
             disconnectAllCharacters();
-	        MJRaidLoadManager.getInstance().release();
+            CGameTime.stop();
+            // Let accepted off-owner work finish before removing the world, its
+            // owner threads, or the database that those callbacks may still use.
+            RaidSpace.release();
+            CopyMapObservable.getInstance().disposes();
+            CInstanceEvents.stop();
+            while (!CInstanceEvents.awaitTermination(30L, TimeUnit.SECONDS)) {
+                System.err.println("[Instance] Waiting for running events to finish");
+            }
+            CInstantZoneManager.closePrepared();
+            CServerTimer.stopOwnerSignals();
+            CSessionLifecycle.stopAccepting();
+            CCharacterSaveService.stopAccepting();
+            CInstanceWork.stopAccepting();
+            CWorldWork.stopAccepting();
+            while (!CSessionLifecycle.awaitDrained(30L, TimeUnit.SECONDS)) {
+                System.err.println("[Session] Waiting for accepted session transitions");
+            }
+            while (!CCharacterSaveService.awaitDrained(30L, TimeUnit.SECONDS)) {
+                System.err.println("[CharacterSave] Waiting for accepted snapshots");
+            }
+            while (!CInstanceWork.awaitDrained(30L, TimeUnit.SECONDS)) {
+                System.err.println("[Instance] Waiting for accepted instance work");
+            }
+            while (!CWorldWork.awaitDrained(30L, TimeUnit.SECONDS)) {
+                System.err.println("[World] Waiting for accepted world work");
+            }
+	        RaidLoadManager.getInstance().release();
 
-	        MJInstanceLoadManager.getInstance().release();
+	        DynamicShopStorage.clearProcess();
 
-	        MJDShopStorage.clearProcess();
+	        CollectionLoadManager.getInstance().release();
 
-	        MJCTLoadManager.getInstance().release();
+	        ItemSkillModelLoader.release();
 
-	        MJItemSkillModelLoader.release();
+	        KdaLoadManager.getInstance().release();
 
-	        MJKDALoadManager.getInstance().release();
+	        CPacketFilter.getInstance().release();
 
-	        NetworkSafeLoadManager.getInstance().release();
 
-	        CharTamScheduler.getInstance().stop();
+	        CInventoryExpiry.getInstance().stop();
 
-	        PcInventoryExpiryScheduler.getInstance().stop();
 
-	        AutoSaveChaQuitCheckScheduler.getInstance().stop();
+            final CBugRace bugRace = CBugRace.getInstance();
+            while (!bugRace.awaitPersistence(30_000L)) {
+                System.err.println("[BugRace] Waiting for pending results to save");
+            }
 
-	        PremiumTimeController.getInstance().stop();
-	        BugRaceController.getInstance().stop();
-
-	        NetworkSafeLoadManager.getInstance().release();
+	        CPacketFilter.getInstance().release();
 
 	        RankUserLoader.getInstance().release();
 
-	        NetworkClientCounter.getInstance().release();
-	        LoggerInstance.getInstance().flushImmediately();
-	        TileOccupancyNpc.getInstance().destroy();
-	        TileOccupancy.getInstance().destroy();
+	        // Release delayed effect casts before closing their NPC owners.
+	        EffectModelLoader.release();
+	        CNPCServer npcServer = CNPCServer.getInstance();
+	        npcServer.shutdown();
+	        if (!npcServer.awaitTermination(30L, java.util.concurrent.TimeUnit.SECONDS))
+	            throw new IllegalStateException("NPC owner termination exceeded 30 seconds");
+	        Server.printShutdownStatus("엔피시 서버가 종료되었습니다.");
 
-	        // Release any delayed MJEffect cast before NPC owner/shard shutdown.
-        MJEffectModelLoader.release();
-        NpcServer.getInstance().shutdown();
-	        l1j.server.Server.printShutdownStatus("엔피시 서버가 종료되었습니다.");
-
-	        CIOThreadCallback.getInstance().shutdown();
-            // No game owner may still be running a packet or actor timer when
-            // the shared executor and CacheD are torn down.
-            if (!CIOThreadCallback.getInstance().awaitTermination(
-                    30L, java.util.concurrent.TimeUnit.SECONDS))
-                throw new IllegalStateException("CIO game shard termination exceeded 30 seconds");
-
-	        // Cancel clock futures before destroying the shared scheduler;
-	        // stale periodic callbacks must not retain listeners/game objects.
-	        L1GameTimeClock.stop();
-	        RealTimeClock.stop();
-            // Keep storage alive until every accepted instant job has finished.
-            ThreadPool pool = ThreadPool.getInstance();
-            while (!pool.shutdown(30L, java.util.concurrent.TimeUnit.SECONDS)) {
-                System.err.println("[ThreadPool] Waiting for accepted tasks to finish before storage shutdown");
-                if (Thread.currentThread().isInterrupted())
-                    throw new IllegalStateException("Interrupted while waiting for ThreadPool shutdown");
+            final CacheD cache = CacheD.getInstance();
+            // Already committed receipts can still need their game owner.
+            // Keep SQL admission open until those CIO callbacks have returned.
+            while (!cache.drainBeforeOwnerShutdown(30_000L)) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException("CacheD owner drain interrupted");
+                }
+                System.err.println("[CacheD] 저장 대기: accounts=" + cache.pendingAccounts()
+                        + ", characters=" + cache.pendingCharacters() + ", items=" + cache.pendingItems()
+                        + ", dbJobs=" + cache.pendingDbJobs());
+                Throwable failure = cache.lastFailure();
+                if (failure != null) failure.printStackTrace();
             }
 
-	        CacheD cache = CacheD.getInstance();
-	        while (!cache.shutdown(30_000L)) {
-	            System.err.println("[CacheD] 저장 대기: accounts=" + cache.pendingAccounts()
-	                    + ", characters=" + cache.pendingCharacters()
-	                    + ", items=" + cache.pendingItems());
-	            Throwable failure = cache.lastFailure();
-	            if (failure != null) {
-	                failure.printStackTrace();
-	            }
-	            LoggerInstance.getInstance().flushImmediately();
-	            try {
-	                Thread.sleep(5000L);
-	            } catch (InterruptedException e) {
-	                Thread.currentThread().interrupt();
-	            }
-	        }
+            CCastleSiegeManager.getInstance().dispose();
+            ClanTable.checkpointActiveBlessings(CWorld.getInstance(), cache);
+
+            final CIOThreadCallback cio = CIOThreadCallback.getInstance();
+            cio.shutdown();
+            if (!cio.awaitTermination(30L, TimeUnit.SECONDS))
+                throw new IllegalStateException("CIO game shard termination exceeded 30 seconds");
+            TileOccupancyNpc.getInstance().destroy();
+            TileOccupancy.getInstance().destroy();
+
+            // An owner may have queued follow-up writes after acknowledging
+            // replay. Its callback has now finished, so seal and drain CacheD.
+            final CUserKillDeathDB killDeathDB = CUserKillDeathDB.getLoadedInstance();
+            while (killDeathDB != null && !killDeathDB.flushPending(30_000L)) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException("K/D persistence drain interrupted");
+                }
+                System.err.println("[CacheD] Waiting for pending K/D saves");
+            }
+            while (!cache.shutdown(30_000L)) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException("CacheD final shutdown interrupted");
+                }
+            }
 
 	       Server.printShutdownStatus("게임서버가 종료되었습니다.");
 	        DatabaseFactory.getInstance().shutdown();
 
 	    } catch (Throwable t) {
 	        fatal = t;
+            if (t instanceof InterruptedException) Thread.currentThread().interrupt();
 	        t.printStackTrace();
-	        LoggerInstance.getInstance().flushImmediately();
 	    } finally {
-	        LoggerInstance.getInstance().flushImmediately();
+	        CLogD.getInstance().shutdown();
 	        if (fatal != null) {
 	            System.err.println("=== 셧다운 중 치명 오류 — 5초 후 종료 (로그 확인용) ===");
 	            try {

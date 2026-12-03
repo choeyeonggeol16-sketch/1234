@@ -1,16 +1,5 @@
 package l1j.server.server.appcenter;
 
-import l1j.server.DatabaseFactory;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.MJDShopSystem.MJDShopItem;
-
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
-import com.sun.net.httpserver.HttpServer;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -18,8 +7,6 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -35,8 +22,25 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
+import l1j.server.server.model.network.thread.CServerTimer;
+import l1j.server.server.model.world.CWorldWork;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+
+import l1j.server.DatabaseFactory;
+import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.shop.CBuySell;
+import l1j.server.server.model.shop.NpcShopManager;
+import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 
 /**
  * Embedded read-only app center: same RKern JVM, isolated fixed HTTP executor.
@@ -44,6 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Client HTML is untrusted; it cannot authorize any operation.
  */
 public final class AppCenterService {
+    private static final int MARKET_MAP_ID = 800;
     private static final int MAX_SHOP_ROWS = 30_000;
     private static final int MAX_CHARACTER_ROWS = 20_000;
     private static final int MAX_RESPONSE = 64 * 1024;
@@ -135,8 +140,7 @@ public final class AppCenterService {
 
     private static volatile HttpServer listener;
     private static volatile ThreadPoolExecutor httpPool;
-    private static volatile Thread snapshotWorker;
-    private static volatile boolean running;
+    private static CServerTimer snapshotTimer;
 
     /** Start after the existing DB pool, world and CIO have initialized.
      * Never fail game startup if HTTP port is unavailable. */
@@ -155,54 +159,64 @@ public final class AppCenterService {
             // Public read-only endpoints, one additional TCP port on SAME server.
             // No reverse proxy or second JVM is required. No secrets enter HTTP.
             HttpServer service=HttpServer.create(new InetSocketAddress("0.0.0.0",18085),64);
+            listener=service;
             ThreadPoolExecutor executor=new ThreadPoolExecutor(8,8,0,TimeUnit.SECONDS,
                 new ArrayBlockingQueue<>(256),new NamedThread("app-http-"),new ThreadPoolExecutor.AbortPolicy());
+            httpPool=executor;
             service.createContext("/",new Handler(HTML,CSS,JS));
             service.setExecutor(executor);
             service.start();
-            listener=service;
-            httpPool=executor;
-            running=true;
-            Thread worker=new Thread(()->{
-                long nextDatabase=0L;
-                while(running&&!Thread.currentThread().isInterrupted()){
-                    try {liveProfiles=refreshProfiles();}
-                    catch(RuntimeException ignored){liveProfiles=Map.of();}
-                    try {liveMarkets=refreshMarket();}
-                    catch(RuntimeException ignored){/* retain last complete snapshot */}
-                    if (!pendingMarketSearch.isEmpty()) {
-                        long time=System.nanoTime();
-                        pendingMarketSearch.entrySet().removeIf(e -> time-e.getValue().deadlineNanos() >= 0);
-                    }
-                    long now=System.nanoTime();
-                    if(now>=nextDatabase){
-                        try {
-                            Snapshot s=refresh();
-                            if(running)snapshot=s;
-                        }catch(Exception e){
-                            if(running)System.err.println("[AppCenter] Snapshot unavailable: " +
-                                e.getClass().getSimpleName());
-                        }
-                        nextDatabase=System.nanoTime()+CACHE_INTERVAL_SEC*NANO;
-                    }
-                    try{Thread.sleep(5_000L);}
-                    catch(InterruptedException e){Thread.currentThread().interrupt();break;}
-                }
-            },"app-db-snapshot");
-            worker.setDaemon(true);
-            snapshotWorker=worker;
-            worker.start();
+            snapshotTimer=CWorldWork.scheduleWithFixedDelay(new SnapshotTimer(service),0L,5_000L);
+            if(snapshotTimer==null)throw new IllegalStateException("AppCenter snapshot timer rejected");
             System.out.println("앱센터 서버가 연결되었습니다.");
         }catch(IOException|RuntimeException e){
             System.err.println("[AppCenter] Disabled (game server continues): "+e.getClass().getSimpleName());
-            running=false;
+            stop();
         }
     }
+
+    private static final class SnapshotTimer implements Runnable {
+        private final HttpServer owner;
+        private long nextDatabase;
+
+        private SnapshotTimer(HttpServer owner) {
+            this.owner=owner;
+            nextDatabase=System.nanoTime();
+        }
+
+        @Override public void run() {
+            if(listener!=owner)return;
+            try {
+                final var profiles=refreshProfiles();
+                synchronized(AppCenterService.class){if(listener==owner)liveProfiles=profiles;}
+            } catch(RuntimeException ignored){
+                synchronized(AppCenterService.class){if(listener==owner)liveProfiles=Map.of();}
+            }
+            try {
+                final var markets=refreshMarket();
+                synchronized(AppCenterService.class){if(listener==owner)liveMarkets=markets;}
+            } catch(RuntimeException ignored){/* retain last complete snapshot */}
+            if (!pendingMarketSearch.isEmpty()) {
+                final long now=System.nanoTime();
+                pendingMarketSearch.entrySet().removeIf(e -> now-e.getValue().deadlineNanos() >= 0);
+            }
+            if(listener!=owner || System.nanoTime()-nextDatabase<0L)return;
+            try {
+                final Snapshot result=refresh();
+                synchronized(AppCenterService.class){if(listener==owner)snapshot=result;}
+            } catch(Exception failure){
+                if(listener==owner)System.err.println("[AppCenter] Snapshot unavailable: " +
+                        failure.getClass().getSimpleName());
+            } finally {
+                nextDatabase=System.nanoTime()+CACHE_INTERVAL_SEC*NANO;
+            }
+        }
+    }
+
     /** No new requests or snapshots after shutdown begins. */
     public static synchronized void stop(){
-        running=false;
-        Thread t=snapshotWorker;snapshotWorker=null;
-        if(t!=null)t.interrupt();
+        if(snapshotTimer!=null)snapshotTimer.cancel();
+        snapshotTimer=null;
         HttpServer s=listener;listener=null;
         if(s!=null)s.stop(0);
         ThreadPoolExecutor e=httpPool;httpPool=null;
@@ -583,48 +597,98 @@ public final class AppCenterService {
     }
     private static List<Market> refreshMarket() {
         ArrayList<Market> result = new ArrayList<>(1024);
-        // Read only the market map and shops already in the world registry.
-        // Avoid a JDBC connection and never hold world locks across HTTP requests.
-        for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
-            if (pc == null || pc.getMapId() != 800 || !pc.isPrivateShop()) continue;
-            String seller = validText(pc.getName(),32);
-            if (seller.isEmpty()) continue;
-            final int x=pc.getX(),y=pc.getY();
-            try {
-                appendListings(result,pc.getSellings(),seller,x,y,0);
-                appendListings(result,pc.getPurchasings(),seller,x,y,1);
-            } catch (IndexOutOfBoundsException | java.util.ConcurrentModificationException transientChange) {
-                // A shop edited its mutable listing while this worker read it.
-                // A complete list will be picked up on the next five-second tick.
-            }
-            if (result.size() >= MAX_SHOP_ROWS) break;
+        CWorld world = CWorld.getInstance();
+        if (appendPlayerShops(result, world, world.getOnlinePlayersOnMap(MARKET_MAP_ID), true)) {
+            // Preserve the old encounter order at the cap or if two sanitized seller names could tie.
+            result.clear();
+            appendPlayerShops(result, world, world.getAllPlayers(), false);
         }
-        // Offline/stationary shops are L1NpcShopInstance, not L1PcInstance.
-        // They are registered separately in L1World and otherwise never appear
-        // in market search despite having active stock.
-        for (L1NpcShopInstance npc : L1World.getInstance().getAllShopNpc()) {
-            if (npc == null || npc.getState() != 1 || npc.getMapId() != 800) continue;
-            String seller=validText(npc.getName(),32);
-            if(seller.isEmpty()) continue;
-            int x=npc.getX(),y=npc.getY();
-            try {
-                appendListings(result,npc.getSellings(),seller,x,y,0);
-                appendListings(result,npc.getPurchasings(),seller,x,y,1);
-            } catch (IndexOutOfBoundsException | java.util.ConcurrentModificationException changed) {
-                // A racing shop refill will be captured on a later snapshot.
+
+        // An active merchant stays in the market while its world registration outlives spatial visibility.
+        NpcShopManager shops = NpcShopManager.getInstance();
+        for (CMerchant npc : world.getAllShopNpc()) {
+            if (result.size() >= MAX_SHOP_ROWS) break;
+            final int mapRevision = npc.terrainPublicationRevision();
+            if (npc.getState() != 1 || npc.getMapId() != MARKET_MAP_ID
+                    || world.findObject(npc.getId()) != npc) continue;
+            String seller = validText(npc.getName(), 32);
+            if (seller.isEmpty()) continue;
+            final int x = npc.getX(), y = npc.getY();
+            CBuySell shop = shops.getShop(npc.getNpcId());
+            if (shop == null) continue;
+            final int firstRow = result.size();
+            appendNpcListings(result, shop, seller, x, y, false);
+            appendNpcListings(result, shop, seller, x, y, true);
+            if (npc.getState() != 1 || npc.getMapId() != MARKET_MAP_ID || world.findObject(npc.getId()) != npc
+                    || npc.terrainPublicationRevision() != mapRevision) {
+                result.subList(firstRow, result.size()).clear();
             }
-            if(result.size()>=MAX_SHOP_ROWS)break;
         }
         result.sort(Comparator.comparing((Market m)->m.name).thenComparingLong(m->m.low)
             .thenComparing(m->m.seller));
         return List.copyOf(result);
     }
-    private static void appendListings(List<Market> out,List<MJDShopItem> listings,
+
+    /** Returns true when capped or tied rows must use the original online traversal order. */
+    private static boolean appendPlayerShops(List<Market> result, CWorld world,
+                                             Iterable<L1PcInstance> candidates, boolean mapOrder) {
+        for (L1PcInstance pc : candidates) {
+            final int mapRevision = pc.terrainPublicationRevision();
+            if (pc.getMapId() != MARKET_MAP_ID) continue;
+            final var store = pc.privateStoreState();
+            if (!store.open()) continue;
+            String name = pc.getName();
+            String seller = validText(name, 32);
+            if (seller.isEmpty() || world.getPlayer(name) != pc) continue;
+            final int x = pc.getX(), y = pc.getY();
+            final int firstRow = result.size();
+            appendPlayerListings(result, store.sellings(), seller, x, y, 0);
+            appendPlayerListings(result, store.purchasings(), seller, x, y, 1);
+            if (pc.privateStoreState() != store || pc.getMapId() != MARKET_MAP_ID
+                    || pc.terrainPublicationRevision() != mapRevision || world.getPlayer(pc.getName()) != pc) {
+                // Drop this merchant's rows if their generation retired during the copy.
+                result.subList(firstRow, result.size()).clear();
+                continue;
+            }
+            if (result.size() >= MAX_SHOP_ROWS) return mapOrder;
+            if (mapOrder && result.size() > firstRow && !seller.equals(name)) return true;
+        }
+        return false;
+    }
+
+    private static void appendNpcListings(List<Market> out, CBuySell shop, String seller,
+                                          int x, int y, boolean buyback) {
+        List<L1ShopItem> offers = buyback ? shop.getBuyingItems() : shop.getSellingItems();
+        L1TaxCalculator taxes = buyback ? null : new L1TaxCalculator(shop.getNpcId());
+        int limit = Math.min(offers.size(), 7);
+        for (int i = 0; i < limit && out.size() < MAX_SHOP_ROWS; i++) {
+            L1ShopItem offer = offers.get(i);
+            int count = offer.getCount();
+            if (offer.getItem() == null || count <= 0) continue;
+            int price = buyback ? shop.getAssessedPrice(offer) : shop.checkoutPrice(offer, taxes);
+            if (price <= 0) continue;
+            String name = validText(offer.getItem().getName(), 80);
+            if (name.isEmpty()) continue;
+            out.add(new Market(name, seller, offer.getEnchant(), buyback ? 1 : 0,
+                    offer.getItem().getGfxId(), price, count, x, y));
+        }
+    }
+
+    private static void appendPlayerListings(List<Market> out, List<DynamicShopItem> listings,
+                                             String seller, int x, int y, int kind) {
+        if (listings == null) return;
+        // Receipt replay changes quantity and membership under this same list monitor.
+        synchronized (listings) {
+            appendListings(out, listings, seller, x, y, kind);
+        }
+    }
+
+    private static void appendListings(List<Market> out,List<DynamicShopItem> listings,
                                        String seller,int x,int y,int kind) {
         if (listings == null) return;
         int count=Math.min(listings.size(),7);
         for (int i=0;i<count&&out.size()<MAX_SHOP_ROWS;i++) {
-            MJDShopItem item=listings.get(i);
+            DynamicShopItem item=listings.get(i);
             if (item==null || item.price<=0 || item.count<=0) continue;
             String name=validText(item.name,80);
             if (name.isEmpty()) continue;
@@ -636,7 +700,7 @@ public final class AppCenterService {
     // a native /시세 item-name search; never authorizes a game action over HTTP.
     public static void registerMarketSearch(L1PcInstance pc,String raw) {
         if (pc==null || raw==null || listener==null) return;
-        CIOClient client=pc.getNetConnection();
+        CUserSocket client=pc.getNetConnection();
         if (client==null || !client.isConnected()) return;
         String term=validText(raw.strip(),MAX_QUERY);
         if (term.length()<2 || term.length()>MAX_QUERY || !term.equals(raw.strip())) return;
@@ -669,9 +733,9 @@ public final class AppCenterService {
     private static Map<String,Profile> refreshProfiles(){
         HashMap<String,Profile> found=new HashMap<>();
         java.util.HashSet<String> ambiguous=new java.util.HashSet<>();
-        for(L1PcInstance pc:L1World.getInstance().getAllPlayers()){
+        for(L1PcInstance pc:CWorld.getInstance().getAllPlayers()){
             if(pc==null)continue;
-            CIOClient client=pc.getNetConnection();
+            CUserSocket client=pc.getNetConnection();
             if(client==null||!client.isConnected())continue;
             String ip=client.getIp();
             if(ip==null||ip.isEmpty()||ambiguous.contains(ip))continue;

@@ -1,18 +1,18 @@
 package l1j.server.server.model.character.skill.helper;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.L1Skills;
 
 public enum SkillTargetListBuilder {
@@ -60,16 +60,17 @@ public enum SkillTargetListBuilder {
 
         // ===== LIGHTNING: 선형 타겟 =====
         if (su.tlSkillId() == L1SkillId.LIGHTNING) {
-            final List<L1Object> olist = L1World.getInstance().getVisibleLineObjects(user, target);
-            if (olist == null || olist.isEmpty()) return;
+            final CWorld world = CWorld.getInstance();
+            final List<CWorldObject> objects = world.borrowVisibleLineObjects(user, target);
+            if (objects == null) return;
 
-            for (int i = 0, n = olist.size(); i < n; i++) {
-                final L1Object obj = olist.get(i);
-                if (!(obj instanceof L1Character)) continue;
-
-                final L1Character cha = (L1Character) obj;
-                if (!su.tlIsTarget(cha)) continue;
-                su.tlAddTarget(cha, true);
+            try {
+                for (int i = 0, n = objects.size(); i < n; i++) {
+                    if (objects.get(i) instanceof L1Character character && su.tlIsTarget(character))
+                        su.tlAddTarget(character, true);
+                }
+            } finally {
+                world.releaseVisibleLineObjects(objects);
             }
             return;
         }
@@ -127,21 +128,32 @@ public enum SkillTargetListBuilder {
         int added = su.exTargetCount();
         if (added >= cap) return;
 
-        final List<L1Object> objects = getAreaObjects(su, area);
-        if (objects == null || objects.isEmpty()) return;
+        final LocalWorldMap grid;
+        final List<CWorldObject> objects;
+        try {
+            grid = CWorld.getInstance().getClusterGrid();
+            objects = grid.borrowNearby(area == -1 ? user : target, area, cap);
+        } catch (Throwable queryFailure) {
+            return;
+        }
 
-        for (int i = 0, n = objects.size(); i < n; i++) {
-            final L1Object obj = objects.get(i);
-            if (!(obj instanceof L1Character)) continue;
+        try {
+            // Limit the inspected positions, including entries rejected below.
+            for (int i = 0, n = objects.size(); i < n; i++) {
+                final CWorldObject obj = objects.get(i);
+                if (!(obj instanceof L1Character)) continue;
 
-            final L1Character cha = (L1Character) obj;
+                final L1Character cha = (L1Character) obj;
 
-            if (!isSpecialAreaTargetAllowed(skillId, cha)) continue;
-            if (!su.tlIsTarget(cha)) continue;
-            if (su.tlAlreadyInList(cha)) continue;
+                if (!isSpecialAreaTargetAllowed(skillId, cha)) continue;
+                if (!su.tlIsTarget(cha)) continue;
+                if (su.tlAlreadyInList(cha)) continue;
 
-            su.tlAddTarget(cha, true);
-            if (++added >= cap) break;
+                su.tlAddTarget(cha, true);
+                if (++added >= cap) break;
+            }
+        } finally {
+            grid.releaseNearby(objects);
         }
     }
 
@@ -180,36 +192,13 @@ public enum SkillTargetListBuilder {
         return true;
     }
 
-    private static final ThreadLocal<ArrayList<L1Object>> TL_AREA =
-            ThreadLocal.withInitial(() -> new ArrayList<>(128));
-
-    private List<L1Object> getAreaObjects(L1SkillUse su, int area) {
-        final ArrayList<L1Object> out = TL_AREA.get();
-
-        final int limit = 64;
-        final int sid = su.tlSkillId();
-        final int lim = (sid == 65 ? 48 : limit);
-
-        try {
-            if (area == -1) {
-                L1World.getInstance().fillVisibleObjectsLimit(su.tlUser(), -1, lim, out);
-            } else {
-                L1World.getInstance().fillVisibleObjectsLimit(su.tlTarget(), area, lim, out);
-            }
-            return out;
-        } catch (Throwable t) {
-            out.clear();
-            return out;
-        }
-    }
-
     private boolean isInRangeOrScreen(L1SkillUse su, L1Character from, L1Character to) {
         try {
             final int ranged = su.tlSkill().getRanged();
             if (ranged != -1) {
-                return from.getLocation().getTileLineDistance(to.getLocation()) <= ranged;
+                return from.getTileLineDistance(to) <= ranged;
             }
-            return from.getLocation().isInScreen(to.getLocation());
+            return from.isInScreen(to);
         } catch (Throwable t) {
             return false;
         }
@@ -235,7 +224,7 @@ public enum SkillTargetListBuilder {
         if (castleId == 0) return false;
 
         try {
-            return MJCastleWarBusiness.getInstance().isNowWar(castleId);
+            return CCastleSiegeManager.getInstance().isNowWar(castleId);
         } catch (Throwable t) {
             return false;
         }

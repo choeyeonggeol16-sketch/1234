@@ -1,4 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
+
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_CharPass;
 import l1j.server.server.appcenter.AppCenterService;
 
@@ -10,7 +12,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.concurrent.ThreadLocalRandom;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
@@ -18,23 +19,22 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.Account;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.datatables.ItemTable;
 import l1j.server.server.datatables.ReportTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.packet.ServerPacket;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.packet.CServerPacket;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeCharName;
 
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1BookMark;
-import l1j.server.server.templates.L1ItemBookMark;
+import l1j.server.server.templates.BookmarkSlot;
+import l1j.server.server.templates.CItemBookmark;
 
 import l1j.server.server.model.network.core.sc.packet.SC_CharAmount;
 public final class CS_Channel {
@@ -76,7 +76,7 @@ public final class CS_Channel {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int type,
             int readD1,
             int readD2,
@@ -187,7 +187,7 @@ public final class CS_Channel {
         }
     }
 
-    private static void handleCharPasswordCreate(CIOClient client, String password) {
+    private static void handleCharPasswordCreate(CUserSocket client, String password) {
         if (!Config.CHAR_PASSWORD || client == null) return;
         final Account account = client.getAccount();
         if (account == null || password == null
@@ -198,7 +198,7 @@ public final class CS_Channel {
         persistCharPassword(client, account, null, password, true);
     }
 
-    private static void handleCharPasswordChange(CIOClient client, String password,
+    private static void handleCharPasswordChange(CUserSocket client, String password,
                                                  String modPassword) {
         if (!Config.CHAR_PASSWORD || client == null) return;
         final Account account = client.getAccount();
@@ -219,10 +219,10 @@ public final class CS_Channel {
      * Compare the previous database value so overlapping requests cannot
      * silently overwrite a password already committed by another session.
      */
-    private static void persistCharPassword(CIOClient client, Account account,
+    private static void persistCharPassword(CUserSocket client, Account account,
                                             String expected, String replacement, boolean create) {
         final String login = account.getName();
-        final var connection = client.getConnection();
+        final var connection = client;
         try {
             CacheD.getInstance().submitDbJobOrdered(login, () -> {
                 boolean committed = false;
@@ -266,7 +266,7 @@ public final class CS_Channel {
                     // callback was lost must not keep authenticating against
                     // an obsolete in-memory password until reconnect.
                     if (success && client.isConnected() && client.getAccount() == account
-                            && client.getConnection() == connection) client.close();
+                            && client == connection) client.close();
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
@@ -275,7 +275,7 @@ public final class CS_Channel {
         }
     }
 
-    private static void handleCharPasswordAuth(CIOClient client, String password) {
+    private static void handleCharPasswordAuth(CUserSocket client, String password) {
         if (!Config.CHAR_PASSWORD || client == null) {
             return;
         }
@@ -313,7 +313,7 @@ public final class CS_Channel {
 
     private static void handleAutoReport(L1PcInstance pc, int objid) {
         if (pc == null || pc.getNetConnection() == null) return;
-        final L1Object obj = L1World.getInstance().findObject(objid);
+        final CWorldObject obj = CWorld.getInstance().findObject(objid);
         if (!(obj instanceof L1PcInstance)) return;
         final L1PcInstance target = (L1PcInstance) obj;
         if (target.isGm()) {
@@ -326,7 +326,7 @@ public final class CS_Channel {
         }
         final String targetName = target.getName();
         final String reporterName = pc.getName();
-        final CIOClient socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         final int ownerId = pc.getId();
         try {
             CacheD.getInstance().submitDbJobOrdered(ownerId, () -> {
@@ -340,7 +340,7 @@ public final class CS_Channel {
                         already = rs.next();
                     }
                     if (!already) {
-                        ReportTable.getInstance().reportUpdate(targetName, reporterName,
+                        ReportTable.getInstance().reportUpdate(con, targetName, reporterName,
                                 new Timestamp(System.currentTimeMillis()));
                         inserted = true;
                     }
@@ -357,7 +357,7 @@ public final class CS_Channel {
        SC_SystemMessage.nativeWriter("\\fY 피신고자 : " + targetName),Integer.MIN_VALUE,Integer.MAX_VALUE);
  var shared2=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\fY해당 유저를 소환하여 취조하길 바랍니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance gm : L1World.getInstance().getAllPlayers()) {
+for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
                         if (gm.isGm()) {
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared0,gm);
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared1,gm);
@@ -365,7 +365,7 @@ for (L1PcInstance gm : L1World.getInstance().getAllPlayers()) {
                         }
                     }
 }
-                    pc.startReportDeley();
+                    pc.SetStopBotReport();
                 });
             });
         } catch (RuntimeException ex) {
@@ -387,14 +387,14 @@ for (L1PcInstance gm : L1World.getInstance().getAllPlayers()) {
                 || pc.isGhost() || pc.isItemTransferBusy() || pc.isTradeResolving()) return;
         String seller=name.strip();
         if (seller.isEmpty() || seller.length()>32) return;
-        final L1PcInstance merchant=L1World.getInstance().getPlayer(seller);
-        final L1Object target;
+        final L1PcInstance merchant=CWorld.getInstance().getPlayer(seller);
+        final CWorldObject target;
         if (merchant!=null && merchant!=pc && merchant.getMapId()==800
                 && merchant.isPrivateShop()) {
             target=merchant;
         } else {
             // Preserve the existing NPC merchant-search behavior as well.
-            L1NpcShopInstance npc=L1World.getInstance().getShopNpc(seller);
+            CMerchant npc=CWorld.getInstance().getShopNpc(seller);
             if (npc==null || npc.getMapId()!=800 || npc.getState()!=1) {
                 SC_SystemMessage.send(pc,"상인찾기 : 현재 판매 중인 상인이 없습니다.");
                 return;
@@ -412,7 +412,7 @@ for (L1PcInstance gm : L1World.getInstance().getAllPlayers()) {
             if(!map.isInMap(nx,ny) || !map.isPassable(nx,ny))continue;
             if(occ.getOccupier(800,nx,ny)!=0 || occ.getReservedBy(800,nx,ny)!=0)continue;
             pc.setFindMerchantId(target.getId());
-            pc.start_teleport(nx,ny,800,pc.getHeading(),169,false,false);
+            pc.TeleportToLocation(nx,ny,800,pc.getHeading(),169,false,false);
             return;
         }
         SC_SystemMessage.send(pc,"상인찾기 : 상인 주변에 빈자리가 없습니다.");
@@ -432,127 +432,12 @@ for (L1PcInstance gm : L1World.getInstance().getAllPlayers()) {
     }
 
     private static void handleBookmarkColor(L1PcInstance pc, BookmarkColorPayload payload) {
-        if (pc == null || payload == null || payload.size() == 0) return;
-        final CIOClient client = pc.getNetConnection();
-        if (client == null) return;
-        final int ownerId = pc.getId();
-        final int[] ids = new int[payload.size()];
-        final String[] names = new String[ids.length];
-        final L1BookMark[] books = new L1BookMark[ids.length];
-        int count = 0;
-        for (int i = 0; i < ids.length; i++) {
-            final int numId = payload.numIds[i];
-            for (L1BookMark book : pc.getBookMarkArray()) {
-                if (book.getNumId() == numId) {
-                    ids[count] = book.getId();
-                    names[count] = payload.names[i];
-                    books[count] = book;
-                    count++;
-                    break;
-                }
-            }
-        }
-        if (count == 0) return;
-        final int size = count;
-        final var connection = client.getConnection();
-        try {
-            CacheD.getInstance().submitDbJobOrdered(ownerId, () -> {
-                try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-                    con.setAutoCommit(false);
-                    try (PreparedStatement ps = con.prepareStatement(
-                            "UPDATE character_teleport SET name=? WHERE id=? AND char_id=?")) {
-                        for (int i = 0; i < size; i++) {
-                            ps.setString(1, names[i]);
-                            ps.setInt(2, ids[i]);
-                            ps.setInt(3, ownerId);
-                            ps.addBatch();
-                        }
-                        ps.executeBatch();
-                        con.commit();
-                    } catch (SQLException ex) {
-                        try { con.rollback(); } catch (SQLException roll) { ex.addSuppressed(roll); }
-                        throw ex;
-                    }
-                } catch (SQLException ex) {
-                    java.util.logging.Logger.getLogger(CS_Channel.class.getName())
-                            .log(java.util.logging.Level.SEVERE,
-                                    "Bookmark name update failed: " + ownerId, ex);
-                    CIOThreadCallback.getInstance().completeSession(client, () -> {
-                        if (client.getActiveChar() == pc)
-                            SC_SystemMessage.send(pc, "북마크 이름 저장에 실패했습니다.");
-                    });
-                    return;
-                }
-                // A successful queue admission is NOT a successful commit.
-                // Apply only on the socket's CIO owner after JDBC commit.
-                CIOThreadCallback.getInstance().completeSession(client, () -> {
-                    if (client.getActiveChar() != pc) return;
-                    final L1BookMark[] current = pc.getBookMarkArray();
-                    for (int i = 0; i < size; i++) {
-                        // A bookmark removed while SQL was in flight must not
-                        // be resurrected through its old Java object reference.
-                        for (L1BookMark book : current) {
-                            if (book == books[i]) {
-                                book.setName(names[i]);
-                                break;
-                            }
-                        }
-                    }
-                }, failure -> {
-                    if (failure != null && client.isConnected()
-                            && client.getConnection() == connection
-                            && client.getActiveChar() == pc) client.close();
-                });
-            });
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            SC_SystemMessage.send(pc, "북마크 이름 저장이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.");
-        }
+        if (pc != null && payload != null)
+            pc.getUserBookmark().ModifySlot(pc, payload.numIds, payload.names);
     }
 
     private static void handleBookmarkSave(L1PcInstance pc, byte[] data) {
-        if (pc == null || data == null || data.length <= 0) {
-            return;
-        }
-
-        int pos = 0;
-
-        // 기존 runImpl()의 첫 readC() 버림.
-        if (pos >= data.length) {
-            return;
-        }
-        pos++;
-
-        final int size = pc._bookmarks.size();
-
-        for (int i = 0; i < size; i++) {
-            if (pos >= data.length) {
-                return;
-            }
-
-            final int num = data[pos++] & 0xFF;
-            pc._bookmarks.get(i).setTemp_id(num);
-        }
-
-        pc._speedbookmarks.clear();
-
-        for (int i = 0; i < 5; i++) {
-            if (pos >= data.length) {
-                return;
-            }
-
-            final int num = data[pos++] & 0xFF;
-
-            if (num == 255) {
-                return;
-            }
-
-            if (pc._bookmarks.size() - 1 < num) {
-                return;
-            }
-
-            pc._bookmarks.get(num).setSpeed_id(i);
-            pc._speedbookmarks.add(pc._bookmarks.get(num));
-        }
+        if (pc != null) pc.getUserBookmark().ChangeSlot(pc, data);
     }
 
     private static void handleBookmarkLoadingSave(L1PcInstance pc, int itemId) {
@@ -572,10 +457,10 @@ for (L1PcInstance gm : L1World.getInstance().getAllPlayers()) {
             return;
         }
 
-        final L1ItemInstance useItem = pc.getInventory().getItem(itemId);
+        final L1ItemInstance useItem = pc.getInventory().GetByServerID(itemId);
 
         if (useItem != null) {
-            기억저장구슬(pc, useItem);
+            CItemBookmark.SaveItemSlots(pc, useItem);
         }
     }
 
@@ -617,36 +502,35 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         int locx = pc.getX();
         int locy = pc.getY();
 
-        final ThreadLocalRandom rnd = ThreadLocalRandom.current();
 
         if (mapIndex == 1) {
             if (point == 0) {
-                locx = 34079 + rnd.nextInt(12);
-                locy = 33136 + rnd.nextInt(15);
+                locx = 34079 + GameRandom.nextInt(12);
+                locy = 33136 + GameRandom.nextInt(15);
             } else if (point == 1) {
-                locx = 33970 + rnd.nextInt(10);
-                locy = 33243 + rnd.nextInt(14);
+                locx = 33970 + GameRandom.nextInt(10);
+                locy = 33243 + GameRandom.nextInt(14);
             } else if (point == 2) {
-                locx = 33925 + rnd.nextInt(14);
-                locy = 33351 + rnd.nextInt(9);
+                locx = 33925 + GameRandom.nextInt(14);
+                locy = 33351 + GameRandom.nextInt(9);
             }
 
         } else if (mapIndex == 2) {
             if (point == 0) {
-                locx = 32615 + rnd.nextInt(11);
-                locy = 32719 + rnd.nextInt(7);
+                locx = 32615 + GameRandom.nextInt(11);
+                locy = 32719 + GameRandom.nextInt(7);
             } else if (point == 1) {
-                locx = 32621 + rnd.nextInt(9);
-                locy = 32788 + rnd.nextInt(13);
+                locx = 32621 + GameRandom.nextInt(9);
+                locy = 32788 + GameRandom.nextInt(13);
             }
 
         } else if (mapIndex == 3) {
             if (point == 0) {
-                locx = 33501 + rnd.nextInt(11);
-                locy = 32765 + rnd.nextInt(9);
+                locx = 33501 + GameRandom.nextInt(11);
+                locy = 32765 + GameRandom.nextInt(9);
             } else if (point == 1) {
-                locx = 33440 + rnd.nextInt(11);
-                locy = 32784 + rnd.nextInt(11);
+                locx = 33440 + GameRandom.nextInt(11);
+                locy = 32784 + GameRandom.nextInt(11);
             }
 
         } else if (mapIndex == 4) {
@@ -657,12 +541,12 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             };
 
             if (point >= 0 && point < marketCoords.length) {
-                locx = marketCoords[point][0] + rnd.nextInt(2);
-                locy = marketCoords[point][1] + rnd.nextInt(2);
+                locx = marketCoords[point][0] + GameRandom.nextInt(2);
+                locy = marketCoords[point][1] + GameRandom.nextInt(2);
             }
         }
 
-        pc.start_teleport(
+        pc.TeleportToLocation(
                 locx, locy,
                 pc.getMapId(),
                 pc.getHeading(),
@@ -685,7 +569,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             return;
         }
 
-        final L1PcInstance target = L1World.getInstance().getPlayer(targetName);
+        final L1PcInstance target = CWorld.getInstance().getPlayer(targetName);
 
         if (target == null) {
             SC_ServerMessage.send(pc, 1782);
@@ -708,7 +592,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
     }
 
     private static void handleCharNameChanged(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc,
             String sourceName,
             String destinationName) {
@@ -717,36 +601,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             return;
         }
 
-        final int result = SC_ChangeCharName.doChangeCharName(
-                pc,
-                sourceName,
-                destinationName);
-
-        if (result >= 0) {
-            SC_ChangeCharName.sendResult(client, result == 1);
-        }
-
-        final Account acc = client.getAccount();
-
-        if (acc != null) {
-            CS_CommonClick.sendCharAmountAndPacks(client);
-        }
+        SC_ChangeCharName.requestChange(pc, sourceName, destinationName);
     }
 
-    private static void 기억저장구슬(
-            L1PcInstance pc,
-            L1ItemInstance useItem) {
-
-        final ArrayList<L1BookMark> books = pc._bookmarks;
-        final L1ItemInstance item = ItemTable.getInstance().createItem(700023);
-
-        if (item != null) {
-            for (int i = 0; i < books.size(); i++) {
-                L1ItemBookMark.addBookmark(pc, item, books.get(i));
-            }
-
-            pc.getInventory().storeItem(item);
-            pc.getInventory().removeItem(useItem, 1);
-        }
-    }
 }

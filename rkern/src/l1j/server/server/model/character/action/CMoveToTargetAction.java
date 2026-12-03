@@ -1,9 +1,10 @@
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
 public final class CMoveToTargetAction extends CNewAction {
 
@@ -26,7 +27,8 @@ public final class CMoveToTargetAction extends CNewAction {
         }
 
         final int targetId = controller.i0();
-        final L1Object obj = L1World.getInstance().findObject(targetId);
+        final CWorldObject obj = CWorld.getInstance().findObject(targetId);
+        if (controller.isForceAttack() && PlaySupport2019.rejectHuntTarget(actor, targetId, obj)) return true;
         if (!(obj instanceof L1Character)) {
             return true;
         }
@@ -38,7 +40,7 @@ public final class CMoveToTargetAction extends CNewAction {
             return true;
         }
 
-        if (actor.getLocation().getTileLineDistance(target.getLocation())
+        if (actor.getTileLineDistance(target)
                 <= actor.getAttackRang()) {
             if (controller.isForceAttack()) {
                 controller.Attack(
@@ -51,15 +53,17 @@ public final class CMoveToTargetAction extends CNewAction {
         }
 
         final int heading = actor.targetDirection(target.getX(), target.getY());
-        final boolean moved = controller.MoveStepDirect(
+        final long step = controller.MoveStepDirect(
                 actor.getX(), actor.getY(), heading, nowMs);
 
-        if (!moved) {
+        if (step == CMoveAction.BLOCKED) {
             controller.EnterMoveToTargetWait(1);
-            return false;
+        } else if (step == CMoveAction.MOVED) {
+            AddTimer(1);
+        } else {
+            final long waitMillis = (step - 1L) / 1_000_000L + 1L;
+            AddTimer(controller.millisToTicks(waitMillis));
         }
-
-        AddTimer(1);
         return false;
     }
 

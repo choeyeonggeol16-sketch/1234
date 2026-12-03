@@ -4,7 +4,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_UNDERWATER_BREATH;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -20,7 +20,7 @@ final class NpcBuffCommands {
     private static final int[] CLAN_BUFF_SKILLS = { 14, 26, 42, 54, 48, 79, 160, 206, 211, 216, 158, 168 };
     private static final int[] BASIC_BUFF_SKILLS = { 26, 42, 48, 158 };
 
-	static String birthday(L1PcInstance pc, String s, String htmlid, L1Object obj) {
+	static String birthday(L1PcInstance pc, String s, String htmlid, CWorldObject obj) {
 				L1NpcInstance npc = (L1NpcInstance) obj;
 				if (pc.isInvisble()) {
 					SC_NpcChatPacket.sendNpc(pc, npc, "투명 상태에서 받을 수 없습니다.", 0);
@@ -30,7 +30,7 @@ final class NpcBuffCommands {
 					htmlid = "birthday6";
 				}
 				if (s.equalsIgnoreCase("b")) {
-					if (pc.getInventory().consumeItem(3000048, 1)) {
+					if (pc.getInventory().DeleteItemInInventory(3000048, 1)) {
 						L1SkillUse.cast(pc, L1SkillId.COMA_B, pc.getId(), pc.getX(), pc.getY(), null, 0,
 								L1SkillUse.TYPE_SPELLSC);
 						
@@ -67,7 +67,7 @@ final class NpcBuffCommands {
 				}
 
 				if (count == 0) return "yuris3";
-				if (pc.getInventory().consumeItem(3000155, count)) {
+				if (pc.getInventory().DeleteItemInInventory(3000155, count)) {
 					pc.addLawful(lawful);
 					SC_ServerMessage.send(pc, 674);
 					SC_SkillSound.send(pc, pc.getId(), 8473);
@@ -81,8 +81,8 @@ final class NpcBuffCommands {
 
 	static String dragonHunter(L1PcInstance pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
-					if (pc.getInventory().checkItem(40308, 300000)
-                            && pc.getInventory().consumeItem(40308, 300000)) {
+					if (pc.getInventory().HaveItemByClassId(40308, 300000)
+                            && pc.getInventory().DeleteItemInInventory(40308, 300000)) {
 						L1SkillUse.cast(pc, L1SkillId.DRAGON_HUNTER_BLESS, pc.getId(), pc.getX(), pc.getY(), null, 0,
 								L1SkillUse.TYPE_GMBUFF);
 						SC_SkillSound.broadcast(pc, pc.getId(), 3944);
@@ -101,8 +101,8 @@ final class NpcBuffCommands {
 
 	static String miso(L1PcInstance pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
-					if (pc.getInventory().checkItem(40308, 1000)
-                            && pc.getInventory().consumeItem(40308, 1000)) {
+					if (pc.getInventory().HaveItemByClassId(40308, 1000)
+                            && pc.getInventory().DeleteItemInInventory(40308, 1000)) {
 
 						final int targetId = pc.getId();
 						final int targetX = pc.getX();
@@ -305,7 +305,7 @@ final class NpcBuffCommands {
 					
 					if (!pc.hasSkillEffect(STATUS_UNDERWATER_BREATH)) {
 						pc.setSkillEffect(STATUS_UNDERWATER_BREATH, 1800 * 1000);
-						SC_SkillIconBlessOfEva.send(pc, pc.getId(), 1800);
+						SC_SkillIconBlessOfEva.send(pc, pc.getId(), pc.getEquipment().evaIconDuration(1800));
 					}
 				}
 				// 쿠루 몽섬 집시촌이동
@@ -314,8 +314,8 @@ final class NpcBuffCommands {
 
 	static String hunterBless(L1PcInstance pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("giveto")) {
-					if (pc.getInventory().checkItem(40308, 200000)
-                            && pc.getInventory().consumeItem(40308, 200000)) {
+					if (pc.getInventory().HaveItemByClassId(40308, 200000)
+                            && pc.getInventory().DeleteItemInInventory(40308, 200000)) {
 					
 						
 						L1SkillUse.cast(pc, L1SkillId.HUNTER_BLESS, pc.getId(), pc.getX(), pc.getY(), null, 0,
@@ -340,7 +340,7 @@ final class NpcBuffCommands {
             SC_ServerMessage.send(pc, 79);
             return;
         }
-        if (!pc.getInventory().checkItem(40308, 100)) {
+        if (!pc.getInventory().HaveItemByClassId(40308, 100)) {
             SC_SystemMessage.send(pc, "아데나가 부족합니다.");
             return;
         }
@@ -349,8 +349,8 @@ final class NpcBuffCommands {
             return;
         }
         // Legacy weapon branch required the equipped object to be in the inventory.
-        if (weapon && !pc.getInventory().getItems().contains(equipped)) return;
-        if (!pc.getInventory().consumeItem(40308, 100)) {
+        if (weapon && !pc.getInventory().HasItemInstance(equipped)) return;
+        if (!pc.getInventory().DeleteItemInInventory(40308, 100)) {
             SC_SystemMessage.send(pc, "아데나가 부족합니다.");
             return;
         }
@@ -366,8 +366,8 @@ final class NpcBuffCommands {
     static String featherBuff(L1PcInstance pc) {
         for (int i=0; i<FEATHER_SKILLS.length; i++) {
             final int token=410057+i;
-            if (!pc.getInventory().checkItem(token,1)) continue;
-            if (!pc.getInventory().consumeItem(token,1)) return "suschef4";
+            if (!pc.getInventory().HaveItemByClassId(token,1)) continue;
+            if (!pc.getInventory().DeleteItemInInventory(token,1)) return "suschef4";
             for (int j : FEATHER_REMOVE_ORDER[i]) {
                 if (pc.hasSkillEffect(FEATHER_SKILLS[j])) pc.removeSkillEffect(FEATHER_SKILLS[j]);
             }

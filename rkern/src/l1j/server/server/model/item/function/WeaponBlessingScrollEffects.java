@@ -1,12 +1,13 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.shared.GameRandom;
+
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -26,10 +27,6 @@ import static l1j.server.server.model.item.function.PotionEffects.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.SpellBookItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.*;
-import static l1j.server.server.model.item.function.NearbyItemTargetQueries.*;
-import static l1j.server.server.model.item.function.ResolventItemFacade.*;
-import static l1j.server.server.model.item.function.SupportSummonItems.*;
 import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
 import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
@@ -52,7 +49,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -64,7 +60,8 @@ final class WeaponBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private WeaponBlessingScrollEffects() {}
 
-    static void 무기축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 무기축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
         if (target.getBless() >= 128) {
             pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -84,14 +81,14 @@ final class WeaponBlessingScrollEffects {
             return;
         }
         if (level < 0 || level > 5) return;
-        final int roll = ThreadLocalRandom.current().nextInt(100);
-        final boolean success = (level == 0 ? roll < Config.축복1단
-                : level == 1 ? roll < Config.축복2단
-                : level == 2 ? roll < Config.축복3단
-                : level == 3 ? roll < Config.축복4단
-                : roll < Config.축복5단);
+        final int roll = GameRandom.nextInt(100);
+        final boolean success = (level == 0 ? roll < options.setting("축복1단")
+                : level == 1 ? roll < options.setting("축복2단")
+                : level == 2 ? roll < options.setting("축복3단")
+                : level == 3 ? roll < options.setting("축복4단")
+                : roll < options.setting("축복5단"));
         final String itemName = target.getLogName();
-        try (l1j.server.server.model.L1InventoryTransaction tx =
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                 User.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;
@@ -143,7 +140,7 @@ final class WeaponBlessingScrollEffects {
         }
         if (level < 0 || level > 5) return;
         final String itemName = target.getLogName();
-        try (l1j.server.server.model.L1InventoryTransaction tx =
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                 User.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;

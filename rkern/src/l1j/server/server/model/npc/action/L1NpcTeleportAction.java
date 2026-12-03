@@ -21,11 +21,11 @@ package l1j.server.server.model.npc.action;
 import org.w3c.dom.Element;
 
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.npc.L1NpcHtml;
+import l1j.server.server.model.npc.dialog.L1NpcHtml;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 public class L1NpcTeleportAction extends L1NpcXmlAction {
@@ -34,7 +34,6 @@ public class L1NpcTeleportAction extends L1NpcXmlAction {
 	private final int _price;
 	private final boolean _effect;
 
-	// private static Random _rand = new Random(System.nanoTime());
 
 	public L1NpcTeleportAction(Element element) {
 		super(element);
@@ -51,7 +50,7 @@ public class L1NpcTeleportAction extends L1NpcXmlAction {
 	}
 
 	@Override
-	public L1NpcHtml execute(String actionName, L1PcInstance pc, L1Object obj, byte[] args) {
+	public L1NpcHtml execute(String actionName, L1PcInstance pc, CWorldObject obj, byte[] args) {
         if (_price < 0 || _heading < 0 || _heading > 7
                 || !_loc.getMap().isInMap(_loc.getX(), _loc.getY())) {
             return L1NpcHtml.HTML_CLOSE;
@@ -60,7 +59,7 @@ public class L1NpcTeleportAction extends L1NpcXmlAction {
             return L1NpcHtml.HTML_CLOSE;
         }
         final L1ItemInstance payment = _price == 0 ? null
-                : pc.getInventory().findItemId(L1ItemId.ADENA);
+                : pc.getInventory().GetFirstItemByClassID(L1ItemId.ADENA);
         if (_price > 0 && (payment == null || payment.getCount() < _price)) {
             SC_ServerMessage.send(pc, 337, "$4");
             return L1NpcHtml.HTML_CLOSE;
@@ -74,11 +73,11 @@ public class L1NpcTeleportAction extends L1NpcXmlAction {
             return L1NpcHtml.HTML_CLOSE;
         }
         // Keep the synchronous XML list contract. Validate actual debit result.
-        if (_price > 0 && pc.getInventory().removeItem(payment, _price) != _price) {
+        if (_price > 0 && pc.getInventory().DeleteItemAmount(payment, _price) != _price) {
             SC_ServerMessage.send(pc, 337, "$4");
             return L1NpcHtml.HTML_CLOSE;
         }
-        pc.start_teleport(location.getX(), location.getY(), location.getMapId(), _heading, 169, _effect, false);
+        pc.TeleportToLocation(location.getX(), location.getY(), location.getMapId(), _heading, 169, _effect, false);
         return null;
     }
 }

@@ -2,10 +2,9 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.*;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_NewCharPacket {
     private SC_NewCharPacket() {}
@@ -14,28 +13,28 @@ public final class SC_NewCharPacket {
         return receiver != null && send(receiver.getNetConnection(), pc);
     }
 
-    public static boolean send(CIOClient client, L1PcInstance pc) {
+    public static boolean send(CUserSocket client, L1PcInstance pc) {
         if (client == null || !client.isConnected() || pc == null ) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final String name = pc.getName() == null ? "" : pc.getName();
         final int type = pc.getType(), sex = pc.get_sex(), lawful = pc.getLawful();
         final int maxHp = pc.getMaxHp(), maxMp = pc.getMaxMp();
-        final int ac = pc.getAC() == null ? 0 : pc.getAC().getAc();
+        final int ac = pc.getAc();
         final int level = pc.getLevel();
-        final int str = pc.getAbility() == null ? 0 : pc.getAbility().getStr();
-        final int dex = pc.getAbility() == null ? 0 : pc.getAbility().getDex();
-        final int con = pc.getAbility() == null ? 0 : pc.getAbility().getCon();
-        final int wis = pc.getAbility() == null ? 0 : pc.getAbility().getWis();
-        final int cha = pc.getAbility() == null ? 0 : pc.getAbility().getCha();
-        final int intel = pc.getAbility() == null ? 0 : pc.getAbility().getInt();
+        final int str = pc.GetStatStr();
+        final int dex = pc.GetStatDex();
+        final int con = pc.GetStatCon();
+        final int wis = pc.GetStatWis();
+        final int cha = pc.GetStatCha();
+        final int intel = pc.GetStatInt();
         final int birthDay = pc.getBirthDay();
         final int code = level ^ str ^ dex ^ con ^ wis ^ cha ^ intel;
         final CIOFrame frame = connection.beginDirectFrame(64 + (name.length() << 1));
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
 
                     buffer.writeC(Opcodes.S_NEW_CHAR_INFO);
                     buffer.writeS(name);

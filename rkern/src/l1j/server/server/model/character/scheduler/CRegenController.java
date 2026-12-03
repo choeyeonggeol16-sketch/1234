@@ -1,21 +1,22 @@
 package l1j.server.server.model.character.scheduler;
 
-import java.util.concurrent.ThreadLocalRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import l1j.server.Config;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1HouseLocation;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.CDollHandler;
 import l1j.server.server.model.Instance.L1EffectInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
-import l1j.server.server.utils.CalcStat;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.utils.CPCParamDB;
 
 /**
  * Per-PC creature heartbeat regen owner.
@@ -111,6 +112,7 @@ public final class CRegenController {
             return;
         }
 
+        CDollHandler.repairTimers(pc);
         final int epoch = dollEpoch;
         if (seenDollEpoch != epoch) {
             seenDollEpoch = epoch;
@@ -219,8 +221,7 @@ public final class CRegenController {
         if (pc.getCurrentMp() >= pc.getMaxMp()) return;
         if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) return;
 
-        int baseMpr = CalcStat.naturalMpRegen(pc.getLevel(),
-                pc.getAbility().getTotalWis(), pc.getAbility().getWis());
+        int baseMpr = pc.GetStatMPRegen();
 
         if (pc.hasSkillEffect(L1SkillId.STATUS_BLUE_POTION2)) baseMpr += 1;
         else if (pc.hasSkillEffect(L1SkillId.STATUS_BLUE_POTION)) baseMpr += 2;
@@ -255,8 +256,8 @@ public final class CRegenController {
 
         if (pc.get_food() < 40) return;
 
-        int mpr = CalcStat.naturalRegenAfterWeight(baseMpr + itemMpr,
-                isOverWeight(pc), pc.getAbility().getWis());
+        int mpr = CPCParamDB.naturalRegenAfterWeight(baseMpr + itemMpr,
+                isOverWeight(pc), pc.GetStatWis());
         int newMp = pc.getCurrentMp() + mpr;
         if (newMp > pc.getMaxMp()) newMp = pc.getMaxMp();
         pc.setCurrentMp(newMp);
@@ -269,15 +270,15 @@ public final class CRegenController {
         if (pc.getCurrentHp() >= pc.getMaxHp() && !isUnderwater(pc)) return;
 
         int maxBonus = 1;
-        if (pc.getLevel() > 11 && pc.getAbility().getTotalCon() >= 14) {
-            maxBonus = pc.getAbility().getTotalCon() - 12;
-            if (pc.getAbility().getTotalCon() > 25) maxBonus = 14;
+        if (pc.getLevel() > 11 && pc.GetTotalStatCon() >= 14) {
+            maxBonus = pc.GetTotalStatCon() - 12;
+            if (pc.GetTotalStatCon() > 25) maxBonus = 14;
         }
 
-        int basebonus = CalcStat.피회복틱(pc.getAbility().getCon());
+        int basebonus = pc.GetStatHPRegen();
         int equipHpr = pc.getHpr();
 
-        int bonus = ThreadLocalRandom.current().nextInt(maxBonus) + 1;
+        int bonus = GameRandom.nextInt(maxBonus) + 1;
 
         if (pc.hasSkillEffect(L1SkillId.NATURES_TOUCH)) bonus += 15;
         if (L1HouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) bonus += 5;
@@ -304,8 +305,8 @@ public final class CRegenController {
         }
 
         int normalHpr = bonus + equipHpr + basebonus;
-        int recovered = CalcStat.naturalRegenAfterWeight(normalHpr,
-                isOverWeight(pc), pc.getAbility().getCon());
+        int recovered = CPCParamDB.naturalRegenAfterWeight(normalHpr,
+                isOverWeight(pc), pc.GetStatCon());
         int newHp = pc.getCurrentHp() + recovered;
         if (newHp < 1) newHp = 1;
 
@@ -347,7 +348,7 @@ public final class CRegenController {
         if (doll == null) return;
 
         final int actionId =
-                66 + ThreadLocalRandom.current().nextInt(2);
+                66 + GameRandom.nextInt(2);
 
         SC_DoActionGFX.send(
                 pc.getNetConnection(),
@@ -414,13 +415,13 @@ public final class CRegenController {
                 || pc.isDead()
                 || pc.getNetConnection() == null
                 || pc.getCurrentHp() == 0
-                || pc.noPlayerCK
-                || pc.noPlayerck2;
+                || pc.isNoPlayerCK()
+                || pc.isNoPlayerck2();
     }
 
     private static boolean isUnderwater(L1PcInstance pc) {
         if (pc.hasSkillEffect(L1SkillId.STATUS_UNDERWATER_BREATH)) return false;
-        if (pc.getInventory().isEquippedDirect(22207)) return false;
+        if (pc.getInventory().IsEquippedByClassIDCached(22207)) return false;
         return pc.getMap().isUnderwater();
     }
 
@@ -446,20 +447,18 @@ public final class CRegenController {
         try {
             if (isPcCk(pc)) return;
 
-            L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan == null) return;
 
-            if (pc.getClanid() != 0
-                    && clan.getOnlineClanMember().length >= Config.CLAN_COUNT
-                    && !pc.isClanBuff()) {
+            if (pc.getClanid() == 0) return;
+            boolean enoughOnline = clan.hasAtLeastOnlineMembers(Config.CLAN_COUNT);
+            if (enoughOnline && !pc.isClanBuff()) {
 
                 pc.setSkillEffect(L1SkillId.CLANBUFF_YES, 0);
                 SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, 450, true);
                 pc.setClanBuff(true);
 
-            } else if (pc.getClanid() != 0
-                    && clan.getOnlineClanMember().length < Config.CLAN_COUNT
-                    && pc.isClanBuff()) {
+            } else if (!enoughOnline && pc.isClanBuff()) {
 
                 pc.killSkillEffectTimer(L1SkillId.CLANBUFF_YES);
                 SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, 450, false);
@@ -471,12 +470,12 @@ public final class CRegenController {
 
     private static boolean isPlayerInLifeStream(L1PcInstance pc) {
         try {
-            for (L1Object object : pc.getKnownObjects()) {
+            for (CWorldObject object : pc.getKnownObjects()) {
                 if (!(object instanceof L1EffectInstance)) continue;
 
                 L1EffectInstance effect = (L1EffectInstance) object;
                 if (effect.getNpcId() == 81169
-                        && effect.getLocation().getTileLineDistance(pc.getLocation()) < 4) {
+                        && effect.getTileLineDistance(pc) < 4) {
 
                     return true;
                 }

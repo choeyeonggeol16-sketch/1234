@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -28,6 +29,21 @@ public class KeyTable {
 			_log.log(Level.SEVERE, "StoreKey error for item id: " + item.getId(), e);
 		}
 	}
+
+    public static void storeTrainingKeys(Connection con, int mapId, int[] keyIds) throws SQLException {
+        try (PreparedStatement insert = con.prepareStatement(
+                "INSERT INTO item_key_boss (item_obj_id,key_id) VALUES (?,?)")) {
+            insert.setInt(2, mapId);
+            for (int keyId : keyIds) {
+                insert.setInt(1, keyId);
+                insert.addBatch();
+            }
+            for (int rows : insert.executeBatch()) {
+                if (rows != 1 && rows != java.sql.Statement.SUCCESS_NO_INFO)
+                    throw new SQLException("Training room key insert failed: " + mapId);
+            }
+        }
+    }
 
 	public static void DeleteKey(L1ItemInstance item) {
 		String sql = "DELETE FROM item_key_boss WHERE item_obj_id=?";
@@ -71,6 +87,23 @@ public class KeyTable {
 			_log.log(Level.SEVERE, "initBossKey error", e);
 		}
 	}
+
+    /** Resolve all loaded boss keys on the inventory connection. A legacy object can
+     * have multiple mappings; its first key in composite primary-key order wins. */
+    public static void loadInventoryKeys(Connection con, int ownerId, Map<Integer, L1ItemInstance> keys) throws SQLException {
+        String sql = "SELECT k.item_obj_id, MIN(k.key_id) FROM character_items i "
+                + "JOIN item_key_boss k ON k.item_obj_id=i.id "
+                + "WHERE i.char_id=? AND i.item_id=80500 GROUP BY k.item_obj_id";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, ownerId);
+            try (ResultSet rows = ps.executeQuery()) {
+                while (rows.next()) {
+                    L1ItemInstance key = keys.get(rows.getInt(1));
+                    if (key != null) key.setKeyId(rows.getInt(2));
+                }
+            }
+        }
+    }
 
 	public static boolean checkey(L1ItemInstance item) {
 		String sql = "SELECT key_id FROM item_key_boss WHERE item_obj_id=?";

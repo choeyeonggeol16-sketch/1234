@@ -1,14 +1,14 @@
 package l1j.server.server.model.Instance;
 
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Magic;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.L1Npc;
 
 public class L1EffectInstance extends L1NpcInstance {
@@ -53,7 +53,7 @@ public class L1EffectInstance extends L1NpcInstance {
     }
 
     private void applyFireWallDamage() {
-        for (L1Object obj : L1World.getInstance().getClusterGrid().queryNearby(this, 0)) {
+        for (CWorldObject obj : CWorld.getInstance().getClusterGrid().queryNearby(this, 0)) {
             if (_destroyed) {
                 return;
             }
@@ -72,7 +72,7 @@ public class L1EffectInstance extends L1NpcInstance {
 
                 if (pc.getZoneType() == 1) {
                     int castleId = L1CastleLocation.getCastleIdByArea(pc);
-                    if (castleId <= 0 || !MJCastleWarBusiness.getInstance().isNowWar(castleId)) {
+                    if (castleId <= 0 || !CCastleSiegeManager.getInstance().isNowWar(castleId)) {
                         continue;
                     }
                 }
@@ -111,20 +111,19 @@ public class L1EffectInstance extends L1NpcInstance {
     @Override
     public void deleteMe() {
     	_destroyed = true;
-		if (getInventory() != null) {
-			getInventory().clearItems();
-		}
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
 		allTargetClear();
-		L1World.getInstance().removeVisibleObject(this);
-		L1World.getInstance().removeObject(this);
+		CWorld.getInstance().removeVisibleObject(this);
+		CWorld.getInstance().removeObject(this);
 		try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-            for(L1PcInstance pc:L1World.getInstance().getVisiblePlayerFast(this)) {
+            for(L1PcInstance pc:CWorld.getInstance().getVisiblePlayerFast(this)) {
                 if(pc==null)continue;
                 pc.removeKnownObject(this);
                 final var client=pc.getNetConnection();
                 if(client!=null && client.isConnected()) {
-                    final var socket=client.getConnection();
+                    final var socket=client;
                     if(socket!=null && socket.isClientConnected())
                         shared.send(socket,pc.getId());
                 }

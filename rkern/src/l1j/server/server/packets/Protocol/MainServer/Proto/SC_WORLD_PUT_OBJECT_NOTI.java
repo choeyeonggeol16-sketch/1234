@@ -1,32 +1,30 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.DogFight.Instance.MJDogFightInstance;
-import l1j.server.MJ3SEx.EActionCodes;
-import l1j.server.MJTemplate.L1Instance.MJEffectTriggerInstance;
-import l1j.server.server.datatables.MJNpcMarkTable;
-import l1j.server.server.datatables.NPCTalkDataTable;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1NpcTalkData;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.datatables.NpcMarkTable;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
 import l1j.server.server.model.Instance.L1MerchantInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SignboardInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.utils.MJCommons;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.animation.EActionCodes;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.world.instance.shared.EffectTriggerInstance;
+import l1j.server.server.utils.GameUtils;
 
 /**
  * SC_WORLD_PUT_OBJECT_NOTI (0x0077) — 오브젝트 스폰 통보
- * MJ 원본과 필드번호·조건부 방출(has bit) 완전 동일.
+ * server 원본과 필드번호·조건부 방출(has bit) 완전 동일.
  * 스폰 핫패스: encode() 1회 → Raw 공유 권장.
  */
 public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
@@ -78,11 +76,8 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
 
     private static int get_presentation_npc_emblem(L1NpcInstance npc){
         if (npc.getNpcId() == 6200008) {
-            for (L1Clan checkClan : L1World.getInstance().getAllClans()) {
-                if (checkClan.getCastleId() == 4) {
-                    return checkClan.getEmblemId();
-                }
-            }
+            final L1Clan owner = CWorld.getInstance().findCastleOwner(4);
+            if (owner != null) return owner.getEmblemId();
         }
         return 0;
     }
@@ -102,7 +97,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     private static String get_presentation_npc_desc(L1NpcInstance npc){
         if(npc.getNpcId() == 6200008){
             String clan_name = ((L1MerchantInstance) npc).getClanname();
-            return MJCommons.isNullOrEmpty(clan_name) ? null : clan_name;
+            return GameUtils.isNullOrEmpty(clan_name) ? null : clan_name;
         }
         else if((npc instanceof L1SignboardInstance))
             return null;
@@ -133,9 +128,9 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return npc.getStatus();
     }
 
-    // ────────────── 팩토리 (MJ 시그니처 유지) ──────────────
+    // ────────────── 팩토리 (server 시그니처 유지) ──────────────
 
-    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(MJEffectTriggerInstance trigger){
+    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(EffectTriggerInstance trigger){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(trigger.get_long_location_reverse());
         noti.set_objectnumber(trigger.getId());
@@ -202,7 +197,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return noti;
     }
 
-    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(MJDogFightInstance dogfight){
+    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(DogFightInstance dogfight){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(dogfight.getLongLocationReverse());
         noti.set_objectnumber(dogfight.getId());
@@ -276,7 +271,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         noti.set_weakelemental(npc.getNpcTemplate().get_weakAttr());
         noti.set_manaratio((int)npc.getCurrentMpPercent());
         noti.set_botindex(0);
-        noti.set_team_id(MJNpcMarkTable.getInstance().get(npc.getNpcId()));
+        noti.set_team_id(NpcMarkTable.getInstance().get(npc.getNpcId()));
         noti.set_dialog_radius(0);
         noti.set_speed_value_flag(0);
         noti.set_second_speed_type(0);
@@ -371,9 +366,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
            nameId = summon.getNameId() != null ? summon.getNameId() : "";
            title = summon.getTitle() != null ? summon.getTitle() : "";
 
-           if (summon.getLight() != null) {
-               lightSize = summon.getLight().getChaLightSize();
-           }
+           lightSize = summon.getVisibleLightSize();
 
            boolean isOwner = false;
            if (summon.isExsistMaster() && summon.getMaster() != null) {
@@ -582,12 +575,16 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         public Companion set_pvp_dmg_ratio(int v){ _pvp_dmg_ratio = v; return this; }
 
         void writeTo(ProtoWriter w){
-            w.doubleV(1, _move_delay_reduce);		// fixed64
-            w.doubleV(2, _attack_delay_reduce);		// fixed64
-            w.uint32(3, _pvp_dmg_ratio);
+            writeCompanionFields(w, _move_delay_reduce, _attack_delay_reduce, _pvp_dmg_ratio);
         }
     }
 
+
+    private static void writeCompanionFields(ProtoWriter writer, double moveDelay, double attackDelay, int pvpRatio) {
+        writer.doubleV(1, moveDelay);
+        writer.doubleV(2, attackDelay);
+        writer.uint32(3, pvpRatio);
+    }
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
@@ -599,6 +596,29 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
             int _weakelemental, int _manaratio, int _botindex, int _homeserverno, int _team_id, int _dialog_radius,
             int _speed_value_flag, int _second_speed_type, int _explosion_remain_time_ms, boolean _proclamation_siege_mark,
             int _npc_class_id, Companion _companion) {
+        writeObjectFields(w, _bit, _point, _objectnumber, _objectsprite, _action, _direction,
+                _lightRadius, _objectcount, _alignment, _desc, _title, _speeddata, _emotion, _drunken,
+                _isghost, _isparalyzed, _isuser, _isinvisible, _ispoisoned, _emblemid, _pledgename,
+                _mastername, _altitude, _hitratio, _safelevel, _shoptitle, _weaponsprite, _couplestate,
+                _boundarylevelindex, _weakelemental, _manaratio, _botindex, _homeserverno, _team_id,
+                _dialog_radius, _speed_value_flag, _second_speed_type, _explosion_remain_time_ms,
+                _proclamation_siege_mark, _npc_class_id);
+        if ((_bit & 549755813888L) != 0L) {
+            w.msg(40);
+            _companion.writeTo(w);
+            w.end();
+        }
+    }
+
+    private static void writeObjectFields(
+            ProtoWriter w, long _bit, int _point, int _objectnumber, int _objectsprite, int _action, int _direction,
+            int _lightRadius, int _objectcount, int _alignment, String _desc, String _title, int _speeddata, int _emotion,
+            int _drunken, boolean _isghost, boolean _isparalyzed, boolean _isuser, boolean _isinvisible,
+            boolean _ispoisoned, int _emblemid, String _pledgename, String _mastername, int _altitude, int _hitratio,
+            int _safelevel, String _shoptitle, int _weaponsprite, int _couplestate, int _boundarylevelindex,
+            int _weakelemental, int _manaratio, int _botindex, int _homeserverno, int _team_id, int _dialog_radius,
+            int _speed_value_flag, int _second_speed_type, int _explosion_remain_time_ms, boolean _proclamation_siege_mark,
+            int _npc_class_id) {
         if (((_bit & 1L) != 0L)) w.uint32(1, _point);
             if (((_bit & 2L) != 0L)) w.uint32(2, _objectnumber);
             if (((_bit & 4L) != 0L)) w.int32(3, _objectsprite);
@@ -638,11 +658,6 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
             if (((_bit & 68719476736L) != 0L)) w.uint32(37, _explosion_remain_time_ms);
             if (((_bit & 137438953472L) != 0L)) w.bool(38, _proclamation_siege_mark);
             if (((_bit & 274877906944L) != 0L)) w.int32(39, _npc_class_id);
-            if (((_bit & 549755813888L) != 0L)) {
-                w.msg(40);
-                _companion.writeTo(w);
-                w.end();
-            }
     }
 
     public static boolean sendFields(
@@ -664,7 +679,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            CIOClient recipient, long _bit, int _point, int _objectnumber, int _objectsprite, int _action, int _direction,
+            CUserSocket recipient, long _bit, int _point, int _objectnumber, int _objectsprite, int _action, int _direction,
             int _lightRadius, int _objectcount, int _alignment, String _desc, String _title, int _speeddata, int _emotion,
             int _drunken, boolean _isghost, boolean _isparalyzed, boolean _isuser, boolean _isinvisible,
             boolean _ispoisoned, int _emblemid, String _pledgename, String _mastername, int _altitude, int _hitratio,
@@ -672,7 +687,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
             int _weakelemental, int _manaratio, int _botindex, int _homeserverno, int _team_id, int _dialog_radius,
             int _speed_value_flag, int _second_speed_type, int _explosion_remain_time_ms, boolean _proclamation_siege_mark,
             int _npc_class_id, Companion _companion) {
-        final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI, Proto.capacityBound(1024L + (_desc == null ? 0L : 2L * _desc.length()) + (_title == null ? 0L : 2L * _title.length()) + (_pledgename == null ? 0L : 2L * _pledgename.length()) + (_mastername == null ? 0L : 2L * _mastername.length()) + (_shoptitle == null ? 0L : 2L * _shoptitle.length()) + 64L));
+        final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI, worldObjectCapacity(_desc, _title, _pledgename, _mastername, _shoptitle));
         if (writer == null) return false;
         try {
             writeFields(
@@ -686,6 +701,15 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         } finally {
             Proto.abort(writer);
         }
+    }
+
+    private static int worldObjectCapacity(String desc, String title, String pledge, String master, String shop) {
+        return Proto.capacityBound(1088L + stringCapacity(desc) + stringCapacity(title)
+                + stringCapacity(pledge) + stringCapacity(master) + stringCapacity(shop));
+    }
+
+    private static long stringCapacity(String text) {
+        return text == null ? 0 : 2L * text.length();
     }
 
     public static byte[] encodeFields(
@@ -708,7 +732,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         long proto112_bit = 0;
         int proto112_point = 0;
         int proto112_objectnumber = 0;
@@ -765,7 +789,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 proto112_companion);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, MJEffectTriggerInstance trigger) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, EffectTriggerInstance trigger) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -851,11 +875,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, MJEffectTriggerInstance trigger) {
+    public static boolean sendNewInstance(L1PcInstance protoRecipient, EffectTriggerInstance trigger) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), trigger);
     }
 
-    public static boolean sendNew_namechat_isntance(CIOClient protoRecipient, L1NpcInstance npc, String name, boolean is_ghost) {
+    public static boolean sendNew_namechat_isntance(CUserSocket protoRecipient, L1NpcInstance npc, String name, boolean is_ghost) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -943,7 +967,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return sendNew_namechat_isntance(protoRecipient == null ? null : protoRecipient.getNetConnection(), npc, name, is_ghost);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, MJDogFightInstance dogfight) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, DogFightInstance dogfight) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -1029,11 +1053,23 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, MJDogFightInstance dogfight) {
+    public static boolean sendNewInstance(L1PcInstance protoRecipient, DogFightInstance dogfight) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), dogfight);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, L1NpcInstance npc) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, L1NpcInstance npc) {
+        return writeNpcForSend(protoRecipient, npc, null);
+    }
+
+    /** Freeze the current presentation once for all viewers of a rename. */
+    public static CAsyncSendConstBuffer openNpcBroadcast(L1NpcInstance npc) {
+        try (ProtoWriter writer = ProtoWriter.borrow()) {
+            writeNpcForSend(null, npc, writer);
+            return CSharedBroadcast.openOwnedRaw(writer.finishWithTrailer(ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI));
+        }
+    }
+
+    private static boolean writeNpcForSend(CUserSocket protoRecipient, L1NpcInstance npc, ProtoWriter supplied) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -1074,7 +1110,9 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 int notiWire_explosion_remain_time_ms = 0;
                 boolean notiWire_proclamation_siege_mark = false;
                 int notiWire_npc_class_id = 0;
-                Companion notiWire_companion = null;
+                double companionMoveDelay = 0;
+                double companionAttackDelay = 0;
+                int companionPvpRatio = 0;
 
 
                 boolean is_companion = npc instanceof L1CompanionInstance;
@@ -1115,7 +1153,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 { notiWire_bit |= 268435456L; notiWire_weakelemental = (npc.getNpcTemplate().get_weakAttr()); }
                 { notiWire_bit |= 536870912L; notiWire_manaratio = ((int)npc.getCurrentMpPercent()); }
                 { notiWire_bit |= 1073741824L; notiWire_botindex = 0; }
-                { notiWire_bit |= 4294967296L; notiWire_team_id = (MJNpcMarkTable.getInstance().get(npc.getNpcId())); }
+                { notiWire_bit |= 4294967296L; notiWire_team_id = (NpcMarkTable.getInstance().get(npc.getNpcId())); }
                 { notiWire_bit |= 8589934592L; notiWire_dialog_radius = 0; }
                 { notiWire_bit |= 17179869184L; notiWire_speed_value_flag = 0; }
                 { notiWire_bit |= 34359738368L; notiWire_second_speed_type = 0; }
@@ -1123,33 +1161,46 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                     { notiWire_bit |= 68719476736L; notiWire_explosion_remain_time_ms = ((int)npc.getExplosionTime()); }
                 if(is_companion){
                     { notiWire_bit |= 274877906944L; notiWire_npc_class_id = (companion_instance.get_class_info().get_class_id()); }
-                    Companion companion = new Companion();
-                    companion.set_attack_delay_reduce(companion_instance.get_attackdelay_reduce());
-                    companion.set_move_delay_reduce(companion_instance.get_movedelay_reduce());
-                    companion.set_pvp_dmg_ratio(companion_instance.get_pvp_dmg_ratio());
-                    { notiWire_bit |= 549755813888L; notiWire_companion = companion; }
+                    companionAttackDelay = companion_instance.get_attackdelay_reduce();
+                    companionMoveDelay = companion_instance.get_movedelay_reduce();
+                    companionPvpRatio = companion_instance.get_pvp_dmg_ratio();
                 } else if (npc instanceof L1MonsterInstance && npc.getNpcTemplate().get_npc_class_id() > 0) {
                     notiWire_bit |= 274877906944L;
                     notiWire_npc_class_id = npc.getNpcTemplate().get_npc_class_id();
                 }
-                return SC_WORLD_PUT_OBJECT_NOTI.sendFields(
-                        protoRecipient, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
-                        notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
-                        notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
-                        notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
-                        notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
-                        notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
-                        notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
-                        notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
-                        notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
-                        notiWire_npc_class_id, notiWire_companion);
+        final boolean ownsFrame = supplied == null;
+        final ProtoWriter writer = ownsFrame ? Proto.begin(protoRecipient, ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI,
+                worldObjectCapacity(notiWire_desc, notiWire_title, notiWire_pledgename,
+                        notiWire_mastername, notiWire_shoptitle)) : supplied;
+        if (writer == null) return false;
+        try {
+            writeObjectFields(
+                    writer, notiWire_bit, notiWire_point, notiWire_objectnumber, notiWire_objectsprite,
+                    notiWire_action, notiWire_direction, notiWire_lightRadius, notiWire_objectcount, notiWire_alignment,
+                    notiWire_desc, notiWire_title, notiWire_speeddata, notiWire_emotion, notiWire_drunken,
+                    notiWire_isghost, notiWire_isparalyzed, notiWire_isuser, notiWire_isinvisible, notiWire_ispoisoned,
+                    notiWire_emblemid, notiWire_pledgename, notiWire_mastername, notiWire_altitude, notiWire_hitratio,
+                    notiWire_safelevel, notiWire_shoptitle, notiWire_weaponsprite, notiWire_couplestate,
+                    notiWire_boundarylevelindex, notiWire_weakelemental, notiWire_manaratio, notiWire_botindex,
+                    notiWire_homeserverno, notiWire_team_id, notiWire_dialog_radius, notiWire_speed_value_flag,
+                    notiWire_second_speed_type, notiWire_explosion_remain_time_ms, notiWire_proclamation_siege_mark,
+                    notiWire_npc_class_id);
+            if (is_companion) {
+                writer.msg(40);
+                writeCompanionFields(writer, companionMoveDelay, companionAttackDelay, companionPvpRatio);
+                writer.end();
+            }
+            return !ownsFrame || Proto.commit(writer);
+        } finally {
+            if (ownsFrame) Proto.abort(writer);
+        }
     }
 
     public static boolean sendNewInstance(L1PcInstance protoRecipient, L1NpcInstance npc) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), npc);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, L1DollInstance doll) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, L1DollInstance doll) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -1266,7 +1317,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), doll);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, L1SummonInstance summon, L1PcInstance viewer) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, L1SummonInstance summon, L1PcInstance viewer) {
         long notiWire_bit = 0;
                int notiWire_point = 0;
                int notiWire_objectnumber = 0;
@@ -1337,9 +1388,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                    nameId = summon.getNameId() != null ? summon.getNameId() : "";
                    title = summon.getTitle() != null ? summon.getTitle() : "";
 
-                   if (summon.getLight() != null) {
-                       lightSize = summon.getLight().getChaLightSize();
-                   }
+                   lightSize = summon.getVisibleLightSize();
 
                    boolean isOwner = false;
                    if (summon.isExsistMaster() && summon.getMaster() != null) {
@@ -1408,14 +1457,14 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), summon, viewer);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient) {
         return sendCtor(protoRecipient);
     }
 
     public static boolean sendNewInstance(L1PcInstance protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 

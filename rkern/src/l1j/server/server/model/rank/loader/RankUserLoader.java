@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.ThreadPool;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
 import l1j.server.server.utils.SQLUtil;
@@ -130,7 +130,7 @@ public class RankUserLoader {
         if(pc == null || pc.isGm())
             return;
         
-        pc.getInventory().findAndRemoveItemId(RankLoadManager.MRK_TOPPROTECTION_ID);
+        pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
         if(noti != null)
             noti.set_characterInstance(null);
@@ -139,7 +139,7 @@ public class RankUserLoader {
     public void banUser(L1PcInstance pc){
         if(pc == null || pc.isGm())
             return;
-        pc.getInventory().findAndRemoveItemId(RankLoadManager.MRK_TOPPROTECTION_ID);
+        pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
         SC_TOP_RANKER_NOTI noti = remove(pc.getId());
         
         if(noti != null)
@@ -150,13 +150,13 @@ public class RankUserLoader {
         if(pc == null || pc.isGm())
             return;
         
-        pc.getInventory().findAndRemoveItemId(RankLoadManager.MRK_TOPPROTECTION_ID);
+        pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
         remove(pc.getId());
     
     }
 
     public void offBuff(){
-        ThreadPool.getInstance().execute(new Runnable(){
+        CWorldWork.execute(new Runnable(){
             @Override
             public void run(){
                 try{

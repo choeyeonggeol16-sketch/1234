@@ -1,31 +1,30 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
 
 public final class SC_Strup {
     private static final int WIRE_SIZE = 12;
 
     private SC_Strup() {}
 
-    public static boolean send(CIOClient client, L1PcInstance actor, int type, int time) {
-        if (actor == null || actor.getAbility() == null || actor.getInventory() == null) return false;
-        final int totalStr = actor.getAbility().getTotalStr();
+    public static boolean send(CUserSocket client, L1PcInstance actor, int type, int time) {
+        if (actor == null || actor.getInventory() == null) return false;
+        final int totalStr = actor.GetTotalStatStr();
         final int weight100 = actor.getInventory().getWeight100();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(WIRE_SIZE);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_MAGE_STRENGTH);
             buffer.writeH(time);
             buffer.writeC(totalStr);
@@ -45,18 +44,18 @@ public final class SC_Strup {
 
     public static void broadcast(L1Character anchor, L1PcInstance actor, int type, int time) {
         if(anchor==null)return;
-        if(actor == null || actor.getAbility()==null || actor.getInventory()==null)return;
-        final int totalStr=actor.getAbility().getTotalStr();
+        if(actor == null || actor.getInventory()==null)return;
+        final int totalStr=actor.GetTotalStatStr();
         final int weight100=actor.getInventory().getWeight100();
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendFormatted(anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_STRUP, Opcodes.S_MAGE_STRENGTH, time, totalStr, weight100, type, false, -1, null);
+        CSharedBroadcast.sendFormatted(anchor, CSharedBroadcast.FORMAT_STRUP, Opcodes.S_MAGE_STRENGTH, time, totalStr, weight100, type, false, -1, null);
     }
 
     public static void broadcastFast(L1Character anchor, L1PcInstance actor, int type, int time) {
         if(anchor==null)return;
-        if(actor == null || actor.getAbility()==null || actor.getInventory()==null)return;
-        final int totalStr=actor.getAbility().getTotalStr();
+        if(actor == null || actor.getInventory()==null)return;
+        final int totalStr=actor.GetTotalStatStr();
         final int weight100=actor.getInventory().getWeight100();
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendFormatted(anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_STRUP, Opcodes.S_MAGE_STRENGTH, time, totalStr, weight100, type, true, -1, null);
+        CSharedBroadcast.sendFormatted(anchor, CSharedBroadcast.FORMAT_STRUP, Opcodes.S_MAGE_STRENGTH, time, totalStr, weight100, type, true, -1, null);
     }
 
 }

@@ -2,13 +2,11 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
 
 public final class SC_AttackPacket {
 
@@ -17,19 +15,19 @@ public final class SC_AttackPacket {
 	private static final int MODE_3 = 3;
 
 	private static final int WIRE_SIZE_MODE_1 =
-			ConnectionConfig.HEADER_SIZE + 18;
+			CIOConfig.HEADER_SIZE + 18;
 
 	private static final int WIRE_SIZE_MODE_2 =
-			ConnectionConfig.HEADER_SIZE + 18;
+			CIOConfig.HEADER_SIZE + 18;
 
 	private static final int WIRE_SIZE_MODE_3 =
-			ConnectionConfig.HEADER_SIZE + 24;
+			CIOConfig.HEADER_SIZE + 24;
 
 	private SC_AttackPacket() {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int objId,
 			int type) {
@@ -52,7 +50,7 @@ public final class SC_AttackPacket {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int objId,
 			int type,
@@ -76,7 +74,7 @@ public final class SC_AttackPacket {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int objId,
 			int type,
@@ -161,16 +159,16 @@ public final class SC_AttackPacket {
         final int chaId=cha.getId();
         final int heading=cha.getHeading();
         final int nativeKind = switch(mode) {
-            case MODE_1 -> l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKPACKET1;
-            case MODE_2 -> l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKPACKET2;
-            case MODE_3 -> l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKPACKET3;
+            case MODE_1 -> CSharedBroadcast.FORMAT_ATTACKPACKET1;
+            case MODE_2 -> CSharedBroadcast.FORMAT_ATTACKPACKET2;
+            case MODE_3 -> CSharedBroadcast.FORMAT_ATTACKPACKET3;
             default -> throw new IllegalArgumentException("Unsupported attack mode " + mode);
         };
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(cha, nativeKind, Opcodes.S_ATTACK, 0, chaId, objId, type, heading, attackType, gfx, 0, 0, 0, 0, true);
+        CSharedBroadcast.sendExtended(cha, nativeKind, Opcodes.S_ATTACK, 0, chaId, objId, type, heading, attackType, gfx, 0, 0, 0, 0, true);
     }
 
 private static boolean send0(
-			CIOClient client,
+			CUserSocket client,
 			int mode,
 			int chaId,
 			int objId,
@@ -183,7 +181,7 @@ private static boolean send0(
 			return false;
 		}
 
-		final CUserSocket connection = client.getConnection();
+		final CUserSocket connection = client;
 		if (connection == null || !connection.isClientConnected()) {
 			return false;
 		}
@@ -215,7 +213,7 @@ private static boolean send0(
 			return false;
 		}
 
-		final WriteBuffer buffer = frame.buffer();
+		final Assemble buffer = frame.buffer();
 		boolean committed = false;
 
 		try {

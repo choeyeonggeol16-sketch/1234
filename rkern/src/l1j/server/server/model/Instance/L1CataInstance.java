@@ -18,18 +18,17 @@
  */
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.action.CAttackAction;
-
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.datatables.NPCTalkDataTable;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1NpcTalkData;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.L1Npc;
 
 public class L1CataInstance extends L1NpcInstance {
@@ -42,11 +41,14 @@ public class L1CataInstance extends L1NpcInstance {
 
 	@Override
 	public void onPerceive(L1PcInstance perceivedFrom) {
-		perceivedFrom.addKnownObject(this);
+		if (perceivedFrom == null) return;
+		
 		if (0 < getCurrentHp()) {
 			onNpcAI();
 		}
-		SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this);
+		if (SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this)) {
+			perceivedFrom.addKnownObject(this);
+		}
 	}
 
 	@SuppressWarnings("unused")
@@ -118,7 +120,7 @@ public class L1CataInstance extends L1NpcInstance {
 		}
 
 		boolean isNowWar = false;
-		isNowWar = MJCastleWarBusiness.getInstance().isNowWar(castleid);
+		isNowWar = CCastleSiegeManager.getInstance().isNowWar(castleid);
 		if (!isNowWar) {
 			return;
 		}
@@ -135,9 +137,6 @@ public class L1CataInstance extends L1NpcInstance {
 			if (newHp == 0 && !isDead()) {
 				int transformId = getNpcTemplate().getTransformId();
 				if (transformId == -1) {
-					setCurrentHp(0);
-					setDead(true);
-					setStatus(ActionCodes.ACTION_Die);
 					die(this);
 				}
 			}
@@ -155,18 +154,12 @@ public class L1CataInstance extends L1NpcInstance {
 	}
 
 	public void die(L1Character lastAttacker) {
-		try {
-			setDeathProcessing(true);
-			setCurrentHp(0);
-			setDead(true);
-			setStatus(ActionCodes.ACTION_Die);
-
-			SC_DoActionGFX.broadcast(
-					this,
-					ActionCodes.ACTION_Die);
-
-			setDeathProcessing(false);
-		} catch (Exception e) {
-		}
-	}
+        if (!Die()) return;
+        try {
+            setStatus(ActionCodes.ACTION_Die);
+            SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Die);
+        } finally {
+            DeathFinished(false);
+        }
+    }
 }

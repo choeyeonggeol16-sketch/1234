@@ -2,10 +2,9 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_IvenBuffIcon {
     private SC_IvenBuffIcon() {}
@@ -21,9 +20,9 @@ public final class SC_IvenBuffIcon {
         return pc != null && send(pc.getNetConnection(), skillId, on, msgNum, time);
     }
 
-    public static boolean send(CIOClient client, int skillId, boolean on, int msgNum, int time) {
+    public static boolean send(CUserSocket client, int skillId, boolean on, int msgNum, int time) {
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final boolean nBuff = skillId >= 4075 && skillId <= 4094;
         final int iconId = nBuff ? 6679 : skillId;
@@ -42,7 +41,7 @@ public final class SC_IvenBuffIcon {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
             buffer.writeH(110);
             buffer.writeC(0x08); buffer.writeBit(on ? 2 : 3);

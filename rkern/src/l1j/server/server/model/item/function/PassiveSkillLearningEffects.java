@@ -1,6 +1,5 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -64,23 +63,9 @@ final class PassiveSkillLearningEffects {
                 SC_SystemMessage.send(pc, "\\aH[쉐도우 아머:데스티니]를 습득하였습니다.");
                 SC_SystemMessage.send(pc, "\\aH쉐도우 아머를 사용 시 데스티니의 효과가 지속됩니다.");
             };
-            case 210122 -> () -> {
-                SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-                pc.기간틱(true);
-                finishPassive(pc, L1SkillId.기간틱);
-                SC_SystemMessage.send(pc, "\\aH[기간틱] 패시브를 습득하였습니다.");
-            };
             case 50512 -> () -> {
                 pc.엠파이어오버로드(true);
                 finishPassive(pc, L1SkillId.엠파이어오버로드);
-            };
-            case 40228 -> () -> {
-                pc.샤이닝아머(true);
-                finishPassive(pc, L1SkillId.샤이닝아머);
-            };
-            case 40231 -> () -> {
-                pc.마제스티(true);
-                finishPassive(pc, L1SkillId.마제스티);
             };
             case 70712 -> () -> {
                 pc.포스스턴(true);
@@ -130,31 +115,6 @@ final class PassiveSkillLearningEffects {
                 finishPassive(pc, L1SkillId.비욘드);
                 SC_SystemMessage.send(pc, "\\aH[메디테이션:비욘드]를 습득하였습니다.");
             };
-            case 40271 -> () -> {
-                pc.버닝(true);
-                finishPassive(pc, L1SkillId.버닝);
-                SC_SystemMessage.send(pc, "\\aH[버닝 스피릿츠]를 습득하였습니다.");
-            };
-            case 40279 -> () -> {
-                pc.이베이젼(true);
-                finishPassive(pc, L1SkillId.이베이젼);
-                SC_SystemMessage.send(pc, "\\aH[드레스 이베이젼]을 습득하였습니다.");
-            };
-            case 210008 -> () -> {
-                pc.일루션리치(true);
-                finishPassive(pc, L1SkillId.일루션리치);
-                SC_SystemMessage.send(pc, "\\aH[일루션:리치]를 습득하였습니다.");
-            };
-            case 210013 -> () -> {
-                pc.일루션골렘(true);
-                finishPassive(pc, L1SkillId.일루션골렘);
-                SC_SystemMessage.send(pc, "\\aH[일루션:골렘]을 습득하였습니다.");
-            };
-            case 41147 -> () -> {
-                pc.솔리드캐리지(true);
-                finishPassive(pc, L1SkillId.솔리드캐리지);
-                SC_SystemMessage.send(pc, "\\aH[솔리드 캐리지]를 습득하였습니다.");
-            };
             case 70720 -> () -> {
                 if (pc.hasSkillEffect(L1SkillId.REDUCTION_ARMOR)) {
                     pc.removeSkillEffect(L1SkillId.REDUCTION_ARMOR);
@@ -170,12 +130,6 @@ final class PassiveSkillLearningEffects {
                 pc.어드밴스(true);
                 finishPassive(pc, L1SkillId.어드밴스);
                 SC_SystemMessage.send(pc, "\\aH[어드밴스 스피릿]이 적용되었습니다.");
-            };
-            case 4100100 -> () -> {
-                SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-                pc.프라이드(true);
-                finishPassive(pc, L1SkillId.프라이드);
-                SC_SystemMessage.send(pc, "\\aH[프라이드]를 습득하였습니다.");
             };
             default -> throw new IllegalArgumentException("Unknown learning item: " + itemId);
         };

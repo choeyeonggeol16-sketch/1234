@@ -5,11 +5,11 @@
 
 package l1j.server.swing;
 
+import l1j.server.server.datatables.CObjectDB;
 import javax.swing.JOptionPane;
 
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -129,16 +129,16 @@ public class Give extends javax.swing.JFrame {
 		int count = Integer.parseInt(ItemCount.getText());
 		int enchant = Integer.parseInt(ItemEn.getText());		
 		String name2 = PcName.getText();		
-		for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
+		for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
 			if(pc.getName().equalsIgnoreCase(name2)){					   
-				L1Item temp = ItemTable.getInstance().getTemplate(itemid);
+				L1Item temp = CObjectDB.GetItem(itemid);
 				if (temp != null) {
-					L1ItemInstance item = ItemTable.getInstance().createItem(itemid);
+					L1ItemInstance item = CObjectDB.LoadItem().createItem(itemid);
 					item.setEnchantLevel(enchant);
 					item.setCount(count);					
 					item.setIdentified(true);
-					if (pc.getInventory().checkAddItem(item, count) == L1Inventory.OK) {
-						pc.getInventory().storeItem(item);												
+					if (pc.getInventory().CheckAddable(item, count) == CInventory.OK) {
+						pc.getInventory().CreateOrAddItem(item);												
 						if(item.getItem().getType2() == 1 || item.getItem().getType2() == 2){
 							SC_SystemMessage.send(pc, "운영자가 +"+ enchant + " " + temp.getName() + " 을(를) 생성해 주었습니다.");
 							jop.showMessageDialog(this, name2+" : +"+enchant+" "+temp.getName());
@@ -150,10 +150,10 @@ public class Give extends javax.swing.JFrame {
 						L1ItemInstance item1 = null;
 						int createCount;
 						for (createCount = 0; createCount < count; createCount++) {
-							item1 = ItemTable.getInstance().createItem(itemid);
+							item1 = CObjectDB.LoadItem().createItem(itemid);
 							item1.setEnchantLevel(enchant);
-							if (pc.getInventory().checkAddItem(item, 1) == L1Inventory.OK) {
-								pc.getInventory().storeItem(item);
+							if (pc.getInventory().CheckAddable(item, 1) == CInventory.OK) {
+								pc.getInventory().CreateOrAddItem(item);
 							} else
 								break;
 						}

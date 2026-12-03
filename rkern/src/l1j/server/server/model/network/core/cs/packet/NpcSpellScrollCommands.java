@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -66,9 +66,9 @@ final class NpcSpellScrollCommands {
         final int material = 40090 + recipe / 5;
         final int fee = amount * (recipe < 5 ? 50 : recipe < 15 ? 100 : 200);
         final boolean extra = recipe == 18 || recipe == 19;
-        if (!pc.getInventory().checkItem(material, amount)
-                || !pc.getInventory().checkItem(40308, fee)
-                || (extra && !pc.getInventory().checkItem(40318, amount))) {
+        if (!pc.getInventory().HaveItemByClassId(material, amount)
+                || !pc.getInventory().HaveItemByClassId(40308, fee)
+                || (extra && !pc.getInventory().HaveItemByClassId(40318, amount))) {
             sendResult(pc, objid, false);
             return;
         }
@@ -96,7 +96,7 @@ final class NpcSpellScrollCommands {
             SC_ChatPacket.sendDirect(pc, pc, "무기를 착용하고 받을 수 있습니다.");
             return;
         }
-        if (!pc.getInventory().checkItem(40308, 1000) || !pc.getInventory().consumeItem(40308, 1000)) {
+        if (!pc.getInventory().HaveItemByClassId(40308, 1000) || !pc.getInventory().DeleteItemInInventory(40308, 1000)) {
             SC_SystemMessage.send(pc, "아데나가 부족합니다.");
             return;
         }
@@ -105,7 +105,7 @@ final class NpcSpellScrollCommands {
         cast(pc, 37);
         cast(pc, 42);
         cast(pc, bow ? 149 : 48);
-        L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+        L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
         if (clan != null && clan.getCastleId() != 0) cast(pc, L1SkillId.성혈버프);
         SC_NPCTalkReturn.send(pc, objid, "", EMPTY_PAGE_ARGS);
     }

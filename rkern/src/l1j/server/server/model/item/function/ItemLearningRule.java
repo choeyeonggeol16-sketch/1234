@@ -1,12 +1,11 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.datatables.SkillsTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.utils.MJCommons;
 
 /** Immutable learning policy. Rules retain IDs and text, never a player or item. */
 final class ItemLearningRule {
@@ -29,7 +28,7 @@ final class ItemLearningRule {
 
         boolean allows(L1PcInstance pc) {
             if (playerClass>=0 && pc.getType()!=playerClass) return false;
-            if (this==GALE_85 && !SkillsTable.getInstance().spellCheck(pc.getId(), 174)) return false;
+            if (this==GALE_85 && !pc.HaveSkill(174)) return false;
             if (minimumLevel<0) return true;
             int level=switch(this) {
                 case CROWN_ADVANCE -> Config.어드밴스레벨;
@@ -58,7 +57,7 @@ final class ItemLearningRule {
 
         boolean allows(L1PcInstance pc) {
             if (this==NONE) return true;
-            boolean known=persisted ? SkillsTable.getInstance().spellCheck(pc.getId(), skill) : pc.hasSkillEffect(skill);
+            boolean known=persisted ? pc.HaveSkill(skill) : pc.hasSkillEffect(skill);
             if (known==required) return true;
             pc.sendPackets(failure);
             return false;
@@ -94,13 +93,13 @@ final class ItemLearningRule {
     boolean canLearn(L1PcInstance pc) {
         // Some original items report class/level failure before checking ownership.
         if (!duplicateFirst && !gate.allows(pc)) return unavailable(pc);
-        if (passive ? pc.hasSkillEffect(target) : pc.getInventory().checkItem(target)) {
+        if (passive ? pc.hasSkillEffect(target) : pc.getInventory().HaveItemByClassId(target)) {
             pc.sendPackets(alreadyKnown);
             return false;
         }
         if (!requirement.allows(pc)) return false;
         if (duplicateFirst && !gate.allows(pc)) return unavailable(pc);
-        return !requiresAction || !MJCommons.isNonAction(pc);
+        return !requiresAction || CCreatureSkillMod.CanUseItem(pc);
     }
 
     private boolean unavailable(L1PcInstance pc) {

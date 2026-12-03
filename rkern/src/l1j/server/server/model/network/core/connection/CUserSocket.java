@@ -1,47 +1,55 @@
 package l1j.server.server.model.network.core.connection;
 
-import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
-import l1j.server.server.model.network.core.config.CIOConfig;
-import l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.core.transport.CIOPacketCodec;
-import l1j.server.server.model.network.core.transport.CSocket;
-
-import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import java.util.concurrent.TimeUnit;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.util.concurrent.atomic.AtomicLongArray;
-import java.util.concurrent.atomic.AtomicLong;
-import l1j.server.server.model.network.core.diagnostics.CNetworkDiagnostics.CloseReason;
+import java.nio.ByteBuffer;
+import java.util.Collection;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
+import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.utill.ConnectionState;
-import java.util.concurrent.locks.ReentrantLock;
-import l1j.server.server.model.network.buffer.ReadBuffer;
-import l1j.server.server.model.network.codec.Cryptor;
-import l1j.server.server.model.network.safe.NetworkSafeLoadManager;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.utill.ConnectionConfig;
-
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.packet.CPacketHandler;
-import l1j.server.server.model.network.packet.WritablePacket;
+import l1j.server.server.authd.CAccountContainer;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
+import l1j.server.server.model.inventory.warehouse.WarehouseManager;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.buffer.Disassemble;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedPacketFormat;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
+import l1j.server.server.model.network.core.session.CSessionLifecycle;
+import l1j.server.server.model.network.core.session.DominationHybrid;
+import l1j.server.server.model.network.core.transport.selector.CSelectorTransport.Connection;
+import l1j.server.server.model.network.packet.CBytesPacket;
+import l1j.server.server.model.network.packet.CServerPacket;
+import l1j.server.server.model.network.packet.IPacketWriter;
+import l1j.server.server.model.network.packet.UserPacketCallbackMap;
+import l1j.server.server.model.network.safe.CPacketFilter;
+import l1j.server.server.model.network.utill.CConnectionState;
+import l1j.server.server.model.shop.NpcShopView;
+import l1j.server.server.model.shop.PlayerShopView;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PssConfig;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoOutputStream;
+import l1j.server.server.storage.CacheD;
 
 /**
- * Native Windows IOCP transport with a per-socket 512-slot callback serializer.
+ * Game packet framing and the per-socket 512-slot callback serializer.
  * WRITE completions and SEND starts follow the connection's ticket/FIFO
  * execution rule. READ framing retains its independent direct callback path;
- * creature actions execute on completion workers through their own
- * controller serializer; session/wheel ownership is still isolated.
+ * game state remains subject to the session and creature ownership rules.
  */
-public final class CUserSocket implements AutoCloseable, CIOThreadCallback.PacketTask {
-    // Process-wide opcode membership table: no per-connection/per-packet allocation.
-    // Preserve the exact list of session opcodes and reject invalid values.
+public final class CUserSocket extends CSocket {
     private static final boolean[] SESSION_OPCODE = new boolean[256];
     static {
         SESSION_OPCODE[Opcodes.C_LOGIN & 0xFF] = true;
@@ -59,31 +67,28 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     public static boolean isSessionOpcode(int opcode) {
         return (opcode & ~255) == 0 && SESSION_OPCODE[opcode];
     }
-    static boolean sessionOwner(int opcode, boolean ready) {
-        return !ready || isSessionOpcode(opcode);
-    }
-    static boolean allowed(int opcode, ConnectionState state, boolean hasAccount,
+    static boolean allowed(int opcode, CConnectionState state, boolean hasAccount,
                            boolean hasCharacter, boolean ready) {
-        if (opcode < 0 || opcode > 255 || state == null || state == ConnectionState.DISCONNECTED) return false;
+        if (opcode < 0 || opcode > 255 || state == null || state == CConnectionState.DISCONNECTED) return false;
         if (opcode == (Opcodes.C_ALIVE & 255) || opcode == (Opcodes.C_QUIT & 255)
                 || opcode == (Opcodes.C_EXTENDED & 255)
                 || opcode == (Opcodes.C_EXTENDED_PROTOBUF & 255)
                 || opcode == (Opcodes.C_CHANNEL & 255)
                 || opcode == (Opcodes.C_HYPERTEXT_INPUT_RESULT & 255)) return true;
         if (opcode == (Opcodes.C_LOGIN & 255))
-            return state == ConnectionState.CONNECTED && !hasAccount && !hasCharacter;
+            return state == CConnectionState.CONNECTED && !hasAccount && !hasCharacter;
         if (opcode == (Opcodes.C_READ_NEWS & 255))
             return !hasCharacter;
         if (opcode == (Opcodes.C_CREATE_CUSTOM_CHARACTER & 255)
                 || opcode == (Opcodes.C_DELETE_CHARACTER & 255)
                 || opcode == (Opcodes.C_ENTER_WORLD & 255))
-            return hasAccount && !hasCharacter && (state == ConnectionState.AUTHENTICATED
-                    || state == ConnectionState.OUT_GAME);
+            return hasAccount && !hasCharacter && (state == CConnectionState.AUTHENTICATED
+                    || state == CConnectionState.OUT_GAME);
         if (opcode == (Opcodes.C_RESTART & 255) || opcode == (Opcodes.C_LOGOUT & 255))
             return hasAccount;
         // L1 game handlers require a fully published active player. Character
         // loading packets use the multiplexed exceptions above.
-        return state == ConnectionState.IN_GAME && hasAccount && hasCharacter && ready;
+        return state == CConnectionState.IN_GAME && hasAccount && hasCharacter && ready;
     }
 
     @FunctionalInterface
@@ -93,9 +98,14 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         default void onCleanupComplete(CUserSocket connection) {}
     }
 
-    private final CSocket _channel;
-    private final CIOBufferPool _pool;
-    private final ReentrantLock _stateLock = new ReentrantLock();
+    private final CIOServer registry;
+    // Transport identity is guarded by the CIOServer registry monitor.
+    int transportAccount;
+    long transportMac;
+    boolean transportEntered;
+    boolean cleanupIpReserved; // shared IP registry monitor
+    private volatile long loginDeadlineNs;
+
     private static final Logger LOG = Logger.getLogger(CUserSocket.class.getName());
     // Diagnostics only; no new per-connection atomics or per-SEND allocation.
     public static final int REJECT_WIRE_BYTES = 1;
@@ -103,161 +113,78 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     public static final int REJECT_SERIALIZER = 3;
     public static final int REJECT_POOL = 4;
     public static final int REJECT_ENCODING = 5;
-    private static final AtomicLongArray SEND_REJECTIONS = new AtomicLongArray(6);
-    private static final AtomicLong SOFT_SEND_REJECTIONS = new AtomicLong();
-    public static long softSendRejections() { return SOFT_SEND_REJECTIONS.get(); }
     private boolean rejectDirectSend(boolean optional, int reason) {
-        if (optional) { SOFT_SEND_REJECTIONS.incrementAndGet(); return false; }
+        if (optional) return false;
         return rejectSend(reason);
     }
-    public static long sendRejections(int reason) {
-        if (reason <= 0 || reason >= SEND_REJECTIONS.length())
-            throw new IllegalArgumentException("invalid SEND rejection reason");
-        return SEND_REJECTIONS.get(reason);
-    }
+
+
+
     // Written only on rejected sends. No additional work in the SEND hot path.
     private volatile int _lastSendReject;
     private boolean rejectSend(int reason) {
         _lastSendReject = reason;
-        SEND_REJECTIONS.incrementAndGet(reason);
         return false;
     }
     // Claim an idle serializer owner directly when no earlier reservation exists.
     // The normal FIFO drain/release handshake still owns completion and closing.
-    private static final class DecodeState {
-        final ReadBuffer buffer = new ReadBuffer();
-        boolean active;
-        DecodeState nested;
-    }
-    private static final ThreadLocal<DecodeState> DECODE = ThreadLocal.withInitial(DecodeState::new);
-    private static DecodeState acquireDecodeState() {
-        DecodeState state = DECODE.get();
-        while (state.active) {
-            if (state.nested == null) state.nested = new DecodeState();
-            state = state.nested;
-        }
-        state.active = true;
-        return state;
-    }
-    private volatile Cryptor _cryptor;
-    private volatile CIOPacketCodec _nativeCodec;
-    // A single native plaintext packet is leased to its execution role at a time.
-    // Until the task finishes, C++ cannot call codec.next(), so
-    // the codec's direct scratch buffer cannot be overwritten. No per-packet
-    // heap byte[] copy or per-packet Runnable allocation is necessary.
-    private volatile boolean _nativeGamePending;
-
-    private ByteBuffer _nativePacketBuffer;
-    private int _nativePacketLength;
-    private l1j.server.server.model.Instance.L1PcInstance _nativePacketActor;
-    private int _nativePacketStamp;
-    private boolean _nativePacketOnIo;
-    private long _nativePacketSequence;
-    private final java.util.concurrent.atomic.AtomicInteger nativePacketPhase=new java.util.concurrent.atomic.AtomicInteger();
-    private volatile boolean nativeDirect;
     private long deadlinePriorProgress,deadlineStalledSince;
-    private volatile boolean _handshakePlainPending;
-    public void SetKey(long seed) {
-        final Cryptor cryptor = new Cryptor();
-        cryptor.initKey(seed);
-        // Native framing/crypto is mandatory for all admitted sessions.
-        // If its DLL is unavailable, reject the connection rather than
-        // silently mixing Java and C++ cryptographic states.
-        final CIOPacketCodec nativeCodec = new CIOPacketCodec(_channel,seed);
-        nativeDirect=true;
-        _cryptor = cryptor;
-
-        _nativeCodec = nativeCodec;
-        _handshakePlainPending = true;
-    }
-    public void clearCipher() {
-        _handshakePlainPending = false;
-        final CIOPacketCodec nativeCodec = _nativeCodec;
-        _nativeCodec = null;
-
-        _cryptor = null;
-        if (nativeCodec != null) nativeCodec.close();
-    }
-    private Cryptor readCipher() { return _cryptor; }
-    public boolean encrypt(WriteBuffer buffer, int offset, int length) {
-        if (_handshakePlainPending) {
-            _handshakePlainPending = false;
-            return true;
-        }
-        final CIOPacketCodec nativeCodec = _nativeCodec;
-        final Cryptor cipher = _cryptor;
-        if (nativeCodec == null && cipher == null) return true;
-        try {
-            if (nativeCodec != null) {
-                nativeCodec.encrypt(buffer.getBuffer(), buffer.baseOffset() + offset, length);
-            } else {
-                cipher.encrypt(buffer, offset, length);
-            }
-            return true;
-        } catch (Exception error) {
-            LOG.log(Level.SEVERE, "[CUserSocket] packet encryption failed", error);
-            return false;
-        }
-    }
-    public boolean decrypt(ReadBuffer buffer, int offset, int length) {
-        final Cryptor cipher = _cryptor;
-        if (cipher == null) return true;
-        try {
-            cipher.decrypt(buffer, offset, length);
-            return true;
-        } catch (Exception error) {
-            LOG.log(Level.WARNING, "[CUserSocket] packet decryption failed", error);
-            return false;
-        }
-    }
-    private volatile CIOClient _client;
-    private final String _remoteAddress;
-    private final int _affinityShard;
-    private volatile int _closing;
-    private volatile int _disconnecting;
+    private final boolean _gameSession;
     // Progress is measured by completed positive WRITE bytes, not admissions.
     // The native network wheel performs the periodic deadline check.
     static final long NETWORK_WRITE_STALL_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static final long NETWORK_GRACEFUL_CLOSE_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static final long NETWORK_PARTIAL_READ_NANOS = TimeUnit.SECONDS.toNanos(30);
-    private volatile long _networkWriteProgress;
     private volatile long _gracefulCloseStartedNs;
     // Zero for ordinary graceful close; a denial retains its original grace.
     // The WRITE completion and native deadline inspect this under _stateLock.
     private long _closeNotBeforeNs;
-    interface NetworkDeadline {
-        boolean scheduleEarlier(long delayMs);
-    }
-    private volatile NetworkDeadline _networkDeadline;
-    private final CNetworkDiagnostics.Trace networkTrace;
+    private volatile boolean deadlinesConfigured;
 
-    public void configureNativeDeadlines(boolean loginTimeout) {
-        _networkDeadline=_channel::requestDeadline;
-        if(!_channel.configureDeadlines(loginTimeout?CIOConfig.LOGIN_TIMEOUT_MS:0))throw new IllegalStateException("Native network deadline admission failed");
+    public void configureTransportDeadlines(boolean loginTimeout) {
+        final int loginMs = loginTimeout ? CIOConfig.loginTimeoutMs() : 0;
+        if (loginMs > 0) loginDeadlineNs = System.nanoTime() + loginMs * 1_000_000L;
+        deadlinesConfigured = true;
+        if (!requestTransportDeadline(loginMs == 0 ? 5000 : Math.min(loginMs, 5000)))
+            throw new IllegalStateException("Network deadline admission failed");
     }
-    public void onAccountChanged(l1j.server.server.Account account){
-        if(!nativeDirect||_closed!=0||!_channel.isOpen())return;
-        final int accountId=account==null?0:account.getAccountId();
-        if((account!=null&&accountId<=0)||!_channel.setAccountIdentity(accountId)){
-            close();throw new IllegalStateException("Native account identity rejected (missing MAC, invalid account or closed socket)");
+
+    @Override public void onRawDeadline() {
+        if (!isOpen()) return;
+        long login = loginDeadlineNs;
+        long remaining = login == 0 ? Long.MAX_VALUE : login - System.nanoTime();
+        int delay = transportNetworkDeadline();
+        if (delay < 0 || remaining <= 0) close();
+        else if (delay > 0) peer.scheduleRawDeadline(Math.min(delay, 1 + (remaining - 1) / 1_000_000));
+    }
+
+    public void onAccountChanged(l1j.server.server.Account account) {
+        if (!isOpen()) return;
+        final int accountId = account == null ? 0 : account.getAccountId();
+        if ((account != null && accountId <= 0) || !registry.setAccount(this, accountId)) {
+            close();
+            throw new IllegalStateException("Account identity rejected (missing MAC, invalid account or closed socket)");
         }
     }
-    public void onCharacterChanged(l1j.server.server.model.Instance.L1PcInstance pc){
-        if(nativeDirect&&_closed==0&&_channel.isOpen()&&!_channel.setCharacterEntered(pc!=null)){
-            close();throw new IllegalStateException("Native entering-character account registration rejected");
+    public void onCharacterChanged(l1j.server.server.model.Instance.L1PcInstance pc) {
+        if (isOpen() && !registry.setEntered(this, pc != null)) {
+            close();
+            throw new IllegalStateException("Entering-character account registration rejected");
         }
     }
-    /** Only a server-side provider that verified the identity may call this.
-     * This method does not add a client packet or change independent PSS. */
-    public boolean bindVerifiedMacIdentity(long identity){
-        return identity!=0&&nativeDirect&&_closed==0&&_channel.isOpen()&&_channel.setMacIdentity(identity);
+    /** Only a server-side provider that verified the identity may call this. */
+    public boolean bindVerifiedMacIdentity(long identity) {
+        return identity != 0 && isOpen() && registry.setMac(this, identity);
     }
-    public void onSessionStateChanged(l1j.server.server.model.network.utill.ConnectionState state) {
-        if(nativeDirect&&_closed==0&&_channel.isOpen()&&!_channel.setUserState(state.ordinal())){
-            close();throw new IllegalStateException("Native session registry transition rejected");
+    public void onSessionStateChanged(l1j.server.server.model.network.utill.CConnectionState state) {
+        if (!isOpen()) return;
+        if (!registry.setState(this, state.ordinal())) {
+            close();
+            throw new IllegalStateException("Session registry transition rejected");
         }
+        if (state.ordinal() != 0) loginDeadlineNs = 0;
     }
-    public int transportNetworkDeadline() {
+    private int transportNetworkDeadline() {
         // An earlier request can overlap the currently running wheel callback.
         // Share the existing socket state lock with SEND/grace transitions.
         _stateLock.lock();
@@ -267,15 +194,11 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             if(hasPendingNetworkSend()) {
                 if(deadlineStalledSince==0||deadlinePriorProgress!=progress)deadlineStalledSince=now;
                 if(now-deadlineStalledSince>=NETWORK_WRITE_STALL_NANOS){
-                    CNetworkDiagnostics.javaClose(networkTrace, CloseReason.WRITE_TIMEOUT);return -1;
+                    return -1;
                 }
             }else deadlineStalledSince=0;
             deadlinePriorProgress=progress;
             if (networkDeadlineExpired(now)) {
-                CNetworkDiagnostics.javaClose(networkTrace,
-                        _gracefulCloseStartedNs != 0L && now - _gracefulCloseStartedNs >= NETWORK_GRACEFUL_CLOSE_NANOS
-                                ? CloseReason.GRACE_TIMEOUT : _closing == 2 && isWriteIdleLocked()
-                                ? CloseReason.GRACEFUL_CLOSE : CloseReason.PARTIAL_READ_TIMEOUT);
                 return -1;
             }
             return (int)nextNetworkDeadlineDelayMs(now,5000);
@@ -300,12 +223,9 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             return delayMs;
         } finally { _stateLock.unlock(); }
     }
-    private volatile long _partialReadStartedNs;
     // Only SEND-watermark transitions touch the pause start under _stateLock.
     // Pause time is excluded from the current partial-frame deadline on resume.
-    private volatile long _partialReadPausedAtNs;
 
-    long networkWriteProgress() { return _networkWriteProgress; }
     boolean hasPendingNetworkSend() {
         _stateLock.lock();
         try { return _closed == 0 && (_outstandingWireBytes != 0 || _reservedDirect != 0); }
@@ -333,104 +253,31 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     private volatile Runnable _onDrained;
     // The final packet is retained only until preceding accepted SENDs drain.
     // No extra worker, queue, or physical SEND lease is reserved for it.
-    private WritablePacket<CIOClient> _deferredClosePacket;
+    private IPacketWriter<CUserSocket> _deferredClosePacket;
 
     private final Closed _closedCallback;
-    private CIOBufferEx[] _pending;
-    private final int _maxQueuedFrames;
     // Volatile primitives avoid five standalone Atomic* objects per connection.
     // VarHandles preserve CAS/getAndAdd semantics when completion threads race.
-    private volatile int _closed;
     private volatile int _closeNotified;
 
-    private static final int SOCKET_SLOTS = 512;
-    private static final int SOCKET_MASK = SOCKET_SLOTS - 1;
-    private static final int SOCKET_REJECT_AT = SOCKET_SLOTS - 8;
-    private static final long SOCKET_SEND_START = 1L;
-    private static final long SOCKET_WRITE_COMPLETE = 2L;
-    private static final long SOCKET_SEND_ENQUEUE = 3L;
-    private static final long SOCKET_CANCELLED = 4L;
-    // The existing serializer ring can carry an 8-byte action in one long.
-    // No SEND lease is rented while an earlier foreign producer ticket is unsealed.
-    private static final long SOCKET_PACKED_ACTION = 5L;
-    private final long[] _socketCallbacks = new long[SOCKET_SLOTS];
-    private final long[] _socketArguments = new long[SOCKET_SLOTS];
-    private final CIOBufferEx[] _socketSendArguments = new CIOBufferEx[SOCKET_SLOTS];
-
-    private volatile long _socketTicket;
-    // The producer may inspect whether a staged ticket was already claimed.
-    private volatile long _socketHead;
-    private volatile int _socketPending;
-    private volatile int _socketDraining;
-    // Optional SEND_START ticket coalescing: a reusable one-bit wake-up. The
-    // serializer clears it only while owning the socket callback token.
-    private volatile int _socketStartPending;
-    private volatile Thread _socketOwner;
-    // Owner-only scope: a single complete READ frame can reuse the otherwise
-    // idle socket serializer. No additional ring slot or worker is allocated.
-    private boolean _readSocketOwnerActive;
-    // Java NIO.2 may complete synchronously inside the write() invocation.
-    // Such a callback must not retire its pooled ByteBuffer until write() returns.
-    private volatile boolean _socketPosting;
-    // Owner-thread-only: a completion observed inside write() is consumed by
-    // the serializer loop after write() returns, without a second ring ticket.
-    // Never consume it from the completion handler or recurse into the pump.
-    private long _inlineWriteCompletion;
-    // A completed WRITE already committed before a later SEND reservation.
-    // Published by the callback, consumed only by the socket serializer owner.
-    // Unlike a ring ticket this cannot sit behind an unpublished SEND head.
-    private volatile long _prefixWriteCompletion;
-    // The current callback has already advanced _socketHead but is still
-    // included in _socketPending until its finally block runs.
-    private boolean _socketExecutingTicket;
-    // A socket issues at most one outstanding WRITE. The mailbox rejects a
-    // duplicate completion before its serializer ticket can run.
-    private volatile long _writeEvent;
-    // Diagnostic timestamps: one in-flight WRITE per socket, no event allocation.
-    // Windows IOCP diagnostic stages. One READ can be outstanding per socket.
-    private static final int WRITE_DONE = 1;
-    private static final int WRITE_FAILED = 2;
-    private static final int GATHER_DONE = 3;
-    private static final int GATHER_FAILED = 4;
-    private volatile int _readKick;
     // Defer automatic SEND burst flushing until the current READ
     // buffer pass ends, but only if that buffer holds multiple complete frames.
     // Forced flushSendBurst(), close and READ-pressure boundaries stay intact.
     // Most window-1 game requests are below this size. Do not inspect the
     // packet header or enter a burst scope unless the READ holds enough data
     // for meaningful cross-request batching.
-    private static final int READ_PASS_MIN_BUFFERED_BYTES = 64;
     // P8: a completed READ may directly claim the idle READ pump token.
     // The already-owned/inline callback path still publishes its mailbox event.
-    private static final boolean READ_WRITE_OWNER_FUSION = true;
-    private static final int FUSED_READ_MAX_BYTES = 256;
     // READ completion is consumed only by the existing per-socket READ pump.
     // 0=empty, 1=failure, >=2=successful completion (transferred bytes + 2).
     // This keeps _readPending and zero-completion handling off foreign I/O threads.
-    private volatile int _readEvent;
-    private static final VarHandle CLOSED, CLOSE_NOTIFIED, READ_KICK, READ_ACTIVE,
-            WRITE_EVENT, READ_EVENT, SOCKET_TICKET, SOCKET_PENDING, SOCKET_DRAINING,
-            SOCKET_START_PENDING,
-            DISCONNECTING, CLOSING, ON_DRAINED, PARTIAL_READ_STARTED;
-    private static final VarHandle SOCKET_CALLBACK_SLOT = MethodHandles.arrayElementVarHandle(long[].class);
-    private static final VarHandle SOCKET_ARGUMENT_SLOT = MethodHandles.arrayElementVarHandle(long[].class);
+    private static final VarHandle CLOSE_NOTIFIED, LIFECYCLE, ON_DRAINED;
     static {
         try {
             final MethodHandles.Lookup lookup = MethodHandles.lookup();
-            CLOSED = lookup.findVarHandle(CUserSocket.class, "_closed", int.class);
             CLOSE_NOTIFIED = lookup.findVarHandle(CUserSocket.class, "_closeNotified", int.class);
-            SOCKET_TICKET = lookup.findVarHandle(CUserSocket.class, "_socketTicket", long.class);
-            SOCKET_PENDING = lookup.findVarHandle(CUserSocket.class, "_socketPending", int.class);
-            SOCKET_DRAINING = lookup.findVarHandle(CUserSocket.class, "_socketDraining", int.class);
-            SOCKET_START_PENDING = lookup.findVarHandle(CUserSocket.class, "_socketStartPending", int.class);
-            WRITE_EVENT = lookup.findVarHandle(CUserSocket.class, "_writeEvent", long.class);
-            READ_KICK = lookup.findVarHandle(CUserSocket.class, "_readKick", int.class);
-            READ_EVENT = lookup.findVarHandle(CUserSocket.class, "_readEvent", int.class);
-            READ_ACTIVE = lookup.findVarHandle(CUserSocket.class, "_readActive", int.class);
-            DISCONNECTING = lookup.findVarHandle(CUserSocket.class, "_disconnecting", int.class);
-            CLOSING = lookup.findVarHandle(CUserSocket.class, "_closing", int.class);
+            LIFECYCLE = lookup.findVarHandle(CUserSocket.class, "socketLifecycle", int.class);
             ON_DRAINED = lookup.findVarHandle(CUserSocket.class, "_onDrained", Runnable.class);
-            PARTIAL_READ_STARTED = lookup.findVarHandle(CUserSocket.class, "_partialReadStartedNs", long.class);
         } catch (ReflectiveOperationException e) {
             throw new ExceptionInInitializerError(e);
         }
@@ -450,10 +297,8 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     // Experimental: avoid a separate SEND_START ticket for foreign callers.
     // Retain the original ticket path unless a matched correctness/CPU trial
     // explicitly opts in; no new worker or packet queue is introduced.
-    private static final boolean COALESCE_SEND_START = true;
     // Retire a synchronous owner-thread WRITE callback only after write()
     // returns. Profiling keeps the old ticket path for comparable traces.
-    private static final boolean INLINE_WRITE_COMPLETION = true;
     // Experimental P6-A: one already-published first Action SEND may be
     // consumed by the existing SendBurst.flush() instead of entering the
     // serializer twice. Disabled until matched TCP performance checks pass.
@@ -472,7 +317,6 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     // READ-pass-only WRITE start threshold. Does not alter action/producer packing.
     private static final int READ_PASS_WRITE_START_BYTES = 32 * 1024;
     // Scatter/gather covers multiple independent 16K leases; this is not a lease size.
-    private static final int GATHER_MAX_BYTES = 64 * 1024;
     private static final int BURST_INITIAL_SOCKETS = 32;
     private static final int BURST_MAX_SOCKETS = 256;
 
@@ -592,12 +436,12 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         ++burst.depth;
     }
 
-    private static void beginReadPassSendBurst() {
+    @Override final void beginReadPassSendBurst() {
         beginSendBurst();
         ++SEND_BURST.get().readPassDepth;
     }
 
-    private static void endReadPassSendBurst() {
+    @Override final void endReadPassSendBurst() {
         final SendBurst burst = SEND_BURST.get();
         if (burst == null || burst.readPassDepth <= 0)
             throw new IllegalStateException("unbalanced READ-pass SEND burst");
@@ -619,11 +463,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     }
 
     /* Queue and active WRITE mutations use _stateLock, never a global pool lock. */
-    private int _head;
-    private int _tail;
-    private int _queued;
     // Frames admitted to the 512-slot serializer but not yet attached to SEND.
-    private int _stagedSends;
     // One still-unconsumed SEND_ENQUEUE can absorb consecutive small packets
     // before the socket FIFO owner encrypts it. State-lock protected. The
     // later tickets remain CANCELLED FIFO positions, never bypassed.
@@ -632,100 +472,14 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     private long _stagedPacketLastTicket;
     // Byte-based connection-local backpressure, independent of the physical lease bound.
     // Counts all committed wire bytes including gather writes and packed frames.
-    private static final int MAX_PENDING_WIRE_BYTES = 2 * 1024 * 1024;
     // Flow-control stops inbound processing before a slow client accumulates
     // hundreds of 16K leases. The wire-byte and physical SEND lease caps are
     // preserved; logical frame pressure is READ backpressure, not a lease cap.
-    private static final boolean SEND_READ_WATERMARK = true;
-    private static final int SEND_READ_HIGH_WATER_BYTES = 256 * 1024;
-    private static final int SEND_READ_LOW_WATER_BYTES = SEND_READ_HIGH_WATER_BYTES / 2;
-    private static final int SEND_READ_HIGH_WATER_FRAMES = 256;
-    private static final int SEND_READ_LOW_WATER_FRAMES = SEND_READ_HIGH_WATER_FRAMES / 2;
-    private int _outstandingWireBytes;
     // Uncommitted direct producers own pooled leases too. Include their maximum
     // wire sizes in admission and READ watermark decisions until commit/abort.
-    private int _reservedWireBytes;
-    private int _outstandingFrames;
-    private volatile boolean _sendReadPaused;
-
-    /** Always invoked with this socket's state lock held. */
-    private boolean canAdmitBytes(int count) {
-        return count > 0 && count <= MAX_PENDING_WIRE_BYTES - _outstandingWireBytes - _reservedWireBytes;
-    }
-
-    /** Physical SEND leases under _stateLock, including every in-flight gather member. */
-    private int physicalSendLeasesLocked() {
-        return _queued + _reservedDirect + _stagedSends
-                + (_writing == null ? 0 : _gatherCount > 0 ? _gatherCount : 1);
-    }
-
-    private boolean physicalSendFullLocked() {
-        return physicalSendLeasesLocked() >= _maxQueuedFrames + 1;
-    }
-
-    // _maxQueuedFrames bounds physical SEND leases (all gather members plus
-    // queued leases and reservations), not packets packed into those leases. The
-    // logical packet count is separately tracked for READ backpressure.  Each
-    // accepted frame consumes at least HEADER_BYTES + 1 wire bytes, so the
-    // MAX_PENDING_WIRE_BYTES admission cap also strictly bounds that count.
-
-    private void bytesAdmitted(int count) {
-        bytesAdmittedBatch(count, 1);
-    }
-
-    /** Caller holds _stateLock. A validated batch publishes one watermark change. */
-    private void bytesAdmittedBatch(int wireBytes, int frames) {
-        CNetworkDiagnostics.admitted(wireBytes);
-        _outstandingWireBytes += wireBytes;
-        _outstandingFrames += frames;
-        updateSendReadPauseLocked();
-    }
-
-    /** Under the state lock, accounting both published and uncommitted frames. */
-    private boolean updateSendReadPauseLocked() {
-        if (!SEND_READ_WATERMARK) return false;
-        final int bytes = _outstandingWireBytes + _reservedWireBytes;
-        final int frames = _outstandingFrames + _reservedDirect;
-        if (!_sendReadPaused && (bytes >= SEND_READ_HIGH_WATER_BYTES
-                || frames >= SEND_READ_HIGH_WATER_FRAMES)) {
-            _partialReadPausedAtNs = System.nanoTime();
-            _sendReadPaused = true;
-        } else if (_sendReadPaused && bytes <= SEND_READ_LOW_WATER_BYTES
-                && frames <= SEND_READ_LOW_WATER_FRAMES) {
-            // The READ pump may finish one frame and start another while SEND
-            // admission is turning the pause off. CAS protects that new clock;
-            // only the overlap between this frame and the pause is excluded.
-            final long pausedAt = _partialReadPausedAtNs;
-            if (pausedAt != 0L) {
-                final long now = System.nanoTime();
-                for (;;) {
-                    final long started = (long) PARTIAL_READ_STARTED.getVolatile(this);
-                    if (started == 0L) break;
-                    final long overlapFrom = Math.max(started, pausedAt);
-                    if (now <= overlapFrom || PARTIAL_READ_STARTED.compareAndSet(this,
-                            started, started + now - overlapFrom)) break;
-                }
-            }
-            _partialReadPausedAtNs = 0L;
-            _sendReadPaused = false;
-            return _closed == 0 && _readActive != 0;
-        }
-        return false;
-    }
-
-    /** Under the state lock; caller kicks READ only after unlocking. */
-    private boolean bytesReleased(int count, int frames) {
-        _outstandingWireBytes -= count;
-        _outstandingFrames -= frames;
-        if (_outstandingWireBytes < 0 || _outstandingFrames < 0)
-            throw new IllegalStateException("negative outstanding SEND accounting");
-        return updateSendReadPauseLocked();
-    }
 
     // Reserved producer slots for existing direct-frame serializers. A reservation
     // survives the serializer and is consumed atomically by commit or abort.
-    private int _reservedDirect;
-    private volatile CIOBufferEx _writing;
     // State-lock-owned first Action lease: only while a P6-A SEND_ENQUEUE is
     // published but has not yet been accepted by its FIFO serializer callback.
     // Do not store a lease after commit: it may be recycled by the pool.
@@ -734,7 +488,6 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     // Native gathering WRITE maps to WSABUF arrays on Windows IOCP.
     // No new staging buffers or copies: select a wider gather only when a
     // connection already has enough committed SEND leases. Default unchanged.
-    private static final int GATHER_MAX_FRAMES = 8;
     // On a partial asynchronous WRITE the current lease is still the oldest
     // committed output. Reposting from the existing serializer avoids
     // reacquiring the state lock, without adding a completion worker or
@@ -742,330 +495,115 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     // P19: retain the serializer-driven partial WRITE progression; no runtime flag.
     // Medium S-packets share the same ordered wire batch when space permits.
     private static final int PACK_MAX_FRAME_BYTES = 2048;
-    private CIOBufferEx[] _gatherFrames;
-    private ByteBuffer[] _gatherBuffers;
-    private int _gatherCount;
-    private int _zeroWriteCompletions;
-    private int _zeroReadCompletions;
 
     /* READ lease is released only after the last completion callback, never during a pending read. */
-    private volatile int _readActive;
-    private CIOBufferEx _reading;
-    private volatile boolean _readReleased;
-    private volatile boolean _readPending;
     // Only the READ pump touches this; preserves buffered frames if an ACK races pause.
-    private boolean _readYielded;
     // READ pump only. Do not add a ThreadLocal.get() to single-frame dispatch.
-    private boolean _readPassBurstActive;
 
     // Native completion publishes into the existing READ pump, without a
     // JDK asynchronous channel or provider adapter.
-    public void transportReadCompleted(int bytes) { publishReadCompletion(bytes); }
-
-    private void publishReadCompletion(int bytes) {
-
-        final int event = bytes < 0 || bytes > CIOBufferPool.LARGE_BYTES
-                ? 1 : bytes + 2;
-        // A single READ is outstanding per socket. With an idle pump there
-        // cannot be a preceding unretired READ completion. Claim its existing
-        // ownership token and consume this event directly: no mailbox CAS,
-        // mailbox exchange, or second ownership atomic on the common path.
-        // If postRead() completed inline while the pump was active, use the
-        // old mailbox + kick path to trampoline without recursion.
-        if (READ_KICK.compareAndSet(this, 0, 1)) {
-            drainReadPump(1, event);
-            return;
-        }
-        if (!READ_EVENT.compareAndSet(this, 0, event)) {
-            // An already-published completion cannot be overwritten by a
-            // second callback; the first one must still release its READ lease.
-            close();
-            return;
-        }
-        kickRead();
-    }
-
-    public void transportWriteCompleted(int bytes) {
-        publishWriteCompletion(WRITE_DONE, WRITE_FAILED, bytes);
-    }
-    public void transportGatherCompleted(long bytes) {
-        publishWriteCompletion(GATHER_DONE, GATHER_FAILED, bytes);
-    }
-
-    /**
-     * A WRITE's pending I/O keeps its lease attached to this socket. The native IOCP
-     * completion thread only publishes the result; the existing WRITE pump is
-     * the sole executor of completion, next-send and buffer-release transitions.
-     * There is only one in-flight WRITE per connection, so a single completion
-     * mailbox is sufficient. The existing bounded _pending ring continues to
-     * retain queued outbound buffers without a redundant callback queue.
-     */
-    private void publishWriteCompletion(int okKind, int failKind, long transferred) {
-
-        final boolean ok = transferred >= 0L && transferred <= Integer.MAX_VALUE;
-        final long event = (ok ? (transferred << 3) | okKind : failKind);
-        if (!WRITE_EVENT.compareAndSet(this, 0L, event)) {
-            // A second completion for one in-flight WRITE is a transport violation.
-            // Never overwrite the first callback or release its lease twice.
-            close();
-            return;
-        }
-        // Native IOCP completions run inside write() while this thread
-        // already owns the serializer. Defer their retirement until the write
-        // invocation returns, then consume in the existing nonrecursive loop.
-        if (INLINE_WRITE_COMPLETION && deferOwnerInlineWriteCompletion(event)) return;
-        // A WRITE already on the wire must be able to retire while a later
-        // SEND producer holds an unpublished FIFO reservation. Retire only
-        // this completed prefix under the existing socket serializer token;
-        // never consume or move the reserved SEND ticket itself.
-        if (tryRetireCommittedWriteAcrossUnpublishedSend(event)) return;
-        if (!serializeSocketCallback(SOCKET_WRITE_COMPLETE, event)) {
-            // The completion remains in the mailbox. Close and let the current
-            // drainer retire it once earlier callback tickets have finished.
-            close();
-        }
-    }
-
-    /**
-     * Only the serializer owner may publish this local deferral. A ticket
-     * reserved before this WRITE callback must still execute first. While
-     * dispatching a ticket, _socketPending includes that one active ticket;
-     * it has already been consumed and cannot be an earlier reservation.
-     * Checking the pending reservation count first also sees unpublished
-     * producer tickets whose ring slots are not yet visible.
-     */
-    private boolean deferOwnerInlineWriteCompletion(long event) {
-        if (!_socketPosting || _socketOwner != Thread.currentThread()
-                || _inlineWriteCompletion != 0L) return false;
-        final int active = _socketExecutingTicket ? 1 : 0;
-        if ((int) SOCKET_PENDING.getVolatile(this) != active
-                || (long) SOCKET_TICKET.getVolatile(this) != _socketHead
-                || (COALESCE_SEND_START
-                    && (int) SOCKET_START_PENDING.getAcquire(this) != 0)) {
-            // The current WRITE was committed before this callback. A later
-            // SEND may have reserved the oldest pending slot but not sealed
-            // it yet. Retiring the WRITE cannot overtake that SEND's bytes;
-            // the reserved slot remains untouched until its producer seals it.
-            if (!hasUnpublishedSendBehindWriting(active)) return false;
-        }
-        _inlineWriteCompletion = event;
-        return true;
-    }
-
-    /**
-     * Only a WRITE already in flight may retire ahead of a later producer's
-     * unsealed SEND reservation. This does not claim or consume the reservation.
-     * The serializer token must already be held before calling this check.
-     */
-    private boolean hasUnpublishedSendBehindWriting(int active) {
-        if (_writing == null || !_writing._ioPending || _closed != 0
-                || (int) SOCKET_PENDING.getVolatile(this) <= active) return false;
-        final int slot = (int) _socketHead & SOCKET_MASK;
-        return (long) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot) == 0L;
-    }
-
-    /**
-     * An earlier committed WRITE may finish while a newer SEND encoder has
-     * reserved, but not published, the head FIFO slot. Waiting for that
-     * encoder would stall completion/lease retirement of an older WRITE.
-     * Only consume the WRITE mailbox with the normal serializer ownership;
-     * later SEND tickets stay reserved and are executed in their FIFO order.
-     * The active provider call and owner-inline callback stay on their
-     * original, write()-return-safe path.
-     */
-    private boolean tryRetireCommittedWriteAcrossUnpublishedSend(long event) {
-        // The common inline completion was already handled by the owner.
-        // A FOREIGN completion can arrive before write() returns while the
-        // posting owner is blocked in the provider and a later SEND ticket
-        // is reserved but unpublished. Hand off only the notification, never
-        // its lease. Keep this rare case outside the ordinary serializer CAS.
-        if (_socketPosting) {
-            if (_closed != 0 || _socketOwner == Thread.currentThread()
-                    || (int) SOCKET_PENDING.getAcquire(this) == 0
-                    || (int) SOCKET_DRAINING.getAcquire(this) == 0) return false;
-            final CIOBufferEx active = _writing;
-            if (active == null || !active._ioPending) return false;
-            _prefixWriteCompletion = event;
-            drainSocketCallbacks();
-            return true;
-        }
-        // Uncontended and already-returned completions retain the P8 path.
-        if (_closed != 0 || (int) SOCKET_PENDING.getAcquire(this) == 0) return false;
-        if (SOCKET_DRAINING.compareAndSet(this, 0, 1)) {
-            _socketOwner = Thread.currentThread();
-            try {
-                if (!hasUnpublishedSendBehindWriting(0)) return false;
-                if (WRITE_EVENT.compareAndSet(this, event, 0L))
-                    drainWriteCompletion(event);
-                return true;
-            } catch (Throwable failure) {
-                close();
-                return true;
-            } finally {
-                drainSocketCallbacksAcquired();
-            }
-        }
-        // The READ-fusion owner (or another callback drainer) already owns
-        // the token. Do NOT append WRITE_COMPLETE behind a reserved/unsealed
-        // SEND head: the owner would stop at that head and strand this WRITE.
-        // The in-flight WRITE predates any newer SEND; hand its one completion
-        // to the existing owner without moving any SEND ticket or lease.
-        final CIOBufferEx active = _writing;
-        if (active == null || !active._ioPending) return false;
-        _prefixWriteCompletion = event;
-        // A race with owner release is closed by the ordinary recheck below.
-        // The callback may claim the token if the old owner has left.
-        drainSocketCallbacks();
-        return true;
-    }
-
-    /**
-     * Claim the existing serializer token only when its FIFO is empty.
-     * A concurrent producer's reservation is visible through _socketPending
-     * before its ticket is published. Any contention takes the original
-     * ticket path without changing WRITE ownership or lease lifetime.
-     */
-
-
-    /** Runs only with the socket serializer's execution token. */
-    private void drainWriteCompletion(long event) {
-
-        final int kind = (int) (event & 7L);
-        if (kind == WRITE_DONE || kind == GATHER_DONE)
-            _networkWriteProgress += event >>> 3;
-        if (kind == WRITE_FAILED) {
-            final CIOBufferEx lease = _writing;
-            if (lease != null) completeWrite(lease, false);
-            else close();
-            return;
-        }
-        if (kind == GATHER_FAILED) {
-            completeGather(false);
-            return;
-        }
-        if (kind == WRITE_DONE) {
-            final CIOBufferEx lease = _writing;
-            if (lease == null) { close(); return; }
-            if (_closed != 0) { completeWrite(lease, false); return; }
-            final ByteBuffer buffer = lease.buffer();
-            if (buffer.hasRemaining()) {
-                final long written = event >>> 3;
-
-                if (written == 0L && ++_zeroWriteCompletions >= 8) {
-                    completeWrite(lease, false);
-                    return;
-                }
-                if (written != 0L) {
-                    _zeroWriteCompletions = 0;
-                }
-                // This lease was already selected and has not been retired.
-                // A partial WRITE must finish before any later queued frame.
-                // The current serializer owns its lifetime; an inline callback
-                // is published and drained iteratively by the same serializer.
-                lease._ioPending = false;
-                kickWrite();
-            } else {
-                _zeroWriteCompletions = 0;
-                completeWrite(lease, true);
-            }
-            return;
-        }
-        if (kind == GATHER_DONE) {
-            if (_closed != 0) { completeGather(false); return; }
-            boolean remaining = false;
-            for (int i = 0; i < _gatherCount; i++) {
-                if (_gatherBuffers[i].hasRemaining()) {
-                    remaining = true;
-                    break;
-                }
-            }
-            if (remaining) {
-                final long written = event >>> 3;
-
-                if (written == 0L && ++_zeroWriteCompletions >= 8) {
-                    completeGather(false);
-                    return;
-                }
-                if (written != 0L) {
-                    _zeroWriteCompletions = 0;
-                }
-                if (_writing == null) { close(); return; }
-                // Like the single-buffer partial path: the same serializer
-                // still owns every gather lease. Repost the remaining WSABUFs
-                // without reacquiring _stateLock or changing the FIFO head.
-                // The provider call remains outside the state lock and inline
-                // completions are trampolined by the existing callback ring.
-                _writing._ioPending = false;
-                kickWrite();
-            } else {
-                _zeroWriteCompletions = 0;
-                completeGather(true);
-            }
-            return;
-        }
-        close();
-    }
-
-    public CUserSocket(CSocket channel, CIOBufferPool pool,
-                         CIOThreadCallback scheduler, String remoteAddress,
-                         int affinityShard, int maxQueuedFrames, Closed closedCallback) {
-        if (channel == null || pool == null || scheduler == null
-                || affinityShard < 0 || affinityShard >= scheduler.shardCount()
-                || maxQueuedFrames < 1)
-            throw new IllegalArgumentException("invalid game socket arguments");
-        _channel = channel;
-        _pool = pool;
-        _remoteAddress = remoteAddress == null ? "Unknown" : remoteAddress;
-        networkTrace = CNetworkDiagnostics.open(_remoteAddress, _channel.id());
-        _affinityShard = affinityShard;
+    CUserSocket(CIOServer registry, Connection peer, long id, CIOBufferPool pool,
+            int maxQueuedFrames, Closed closedCallback, boolean gameSession) {
+        super(validateSocketArguments(registry, peer, pool, maxQueuedFrames), id, pool, maxQueuedFrames);
+        this.registry = registry;
         _closedCallback = closedCallback;
-        _maxQueuedFrames = maxQueuedFrames;
-        _channel.bindUserSocketOwner(this);
+        _gameSession = gameSession;
     }
 
-    /** Bind the L1 session before the first native READ is posted. */
-
-
-    public void bindClient(CIOClient client) {
-        if (client == null || client.getConnection() != this || _client != null || _closed != 0)
-            throw new IllegalStateException("socket client already bound or closed");
-        _client = client;
+    private static Connection validateSocketArguments(CIOServer registry, Connection peer,
+            CIOBufferPool pool, int maxQueuedFrames) {
+        if (registry == null || peer == null || pool == null || maxQueuedFrames < 1)
+            throw new IllegalArgumentException("invalid game socket arguments");
+        return peer;
     }
 
-    private final java.util.concurrent.atomic.AtomicBoolean closeStarted = new java.util.concurrent.atomic.AtomicBoolean();
-    private volatile boolean clientCleanupComplete;
-    public void onNativeCloseStatus(int operation, int error) {
-        CNetworkDiagnostics.nativeClose(networkTrace, operation, error);
+    private static final int CLOSE_STARTED = 1, CLEANUP_COMPLETE = 2, SERVER_DRAIN_REPORTED = 4,
+            LOGOUT_STARTED = 8, IO_DRAINED = 16, CRAFT_LIST_SENDING = 32, FORCED_CHARACTER_CLOSE = 64;
+    private volatile int socketLifecycle;
+    private record ForcedLogout(L1PcInstance pc, int stamp) { }
+    private volatile ForcedLogout forcedLogout;
+    private volatile CUserSocketReleaseTask terminalRelease;
+    private static final AtomicReferenceFieldUpdater<CUserSocket, ForcedLogout> FORCED_LOGOUT =
+            AtomicReferenceFieldUpdater.newUpdater(CUserSocket.class, ForcedLogout.class, "forcedLogout");
+
+    private boolean markLifecycle(int event) {
+        return ((int) LIFECYCLE.getAndBitwiseOr(this, event) & event) == 0;
     }
+
+    public boolean isRetiringItemTransfers() {
+        return !isClientCleanupComplete() && (_closed != 0 || _closing != 0
+                || (socketLifecycle & (CLOSE_STARTED | LOGOUT_STARTED | FORCED_CHARACTER_CLOSE)) != 0);
+    }
+
+    public void onItemTransferFinished(L1PcInstance pc) {
+        final CUserSocketReleaseTask release = terminalRelease;
+        if (release != null && release.pc == pc) release.requestRelease();
+    }
+
+    /** An already closing actor is retired by the exact socket's release task. */
+    public boolean requiresTransportLogout(L1PcInstance pc) {
+        if (_activeChar != pc || !isRetiringItemTransfers()) return false;
+        final CUserSocketReleaseTask release = terminalRelease;
+        return release == null || release.pc != pc || release.logoutThread != Thread.currentThread();
+    }
+
+    boolean markServerDrainReported() { return markLifecycle(SERVER_DRAIN_REPORTED); }
+    boolean isServerDrainReported() { return (socketLifecycle & SERVER_DRAIN_REPORTED) != 0; }
+    public boolean isCraftListSending() { return (socketLifecycle & CRAFT_LIST_SENDING) != 0; }
+    public boolean beginCraftListSend() {
+        int state;
+        do {
+            state = socketLifecycle;
+            if ((state & (CLOSE_STARTED | LOGOUT_STARTED | CRAFT_LIST_SENDING)) != 0
+                    || !isConnected()) return false;
+        } while (!LIFECYCLE.compareAndSet(this, state, state | CRAFT_LIST_SENDING));
+        return true;
+    }
+    public void endCraftListSend() { LIFECYCLE.getAndBitwiseAnd(this, ~CRAFT_LIST_SENDING); }
+
     public void onTransportClosing() {
-        if (!closeStarted.compareAndSet(false, true)) return;
-        CNetworkDiagnostics.close(networkTrace);
-        CIOClient client = _client;
-        if (client != null) client.onTransportClosing();
-        cancelQueuedNativePacket();
+        if (!markLifecycle(CLOSE_STARTED)) return;
+        CWorld.playerSocketDisconnected(this);
+        endCraftListSend();
+        if (_gameSession) {
+            _gameSessionReady = false;
+            playerShopView = null;
+            npcShopView = null;
+        }
         if (_closedCallback != null) {
             try { _closedCallback.onClosing(this); }
             catch (Throwable failure) { LOG.log(Level.WARNING, "User-socket closing observer failed", failure); }
         }
     }
-    public boolean isCloseStarted() { return closeStarted.get(); }
-    public void onTransportTerminated() {
-        close(false, null);
-        notifyClosedWhenReleased();
+    void onTransportTerminated() {
+        onTransportClosing();
+        loginDeadlineNs = 0;
+        markLifecycle(IO_DRAINED);
+        try { cancelQueuedWrite(); }
+        finally {
+            close(false);
+            notifyClosedWhenReleased();
+        }
     }
-    public boolean isClientCleanupComplete() { return clientCleanupComplete; }
+
+    long[] selectorReport() {
+        var remote = transportAddress();
+        byte[] ip = remote.getAddress().getAddress();
+        long address = (ip[0] & 255L) << 24 | (ip[1] & 255L) << 16 | (ip[2] & 255L) << 8 | ip[3] & 255L;
+        return new long[] {id, id, 0, _closed != 0 ? 1 : 0, (socketLifecycle & IO_DRAINED) != 0 ? 1 : 0, 0,
+                isTransportReadPending() ? 1 : 0, isTransportWritePending() ? 1 : 0, 0, 2, address, remote.getPort()};
+    }
+
+    public boolean isClientCleanupComplete() { return (socketLifecycle & CLEANUP_COMPLETE) != 0; }
     public void onClientCleanupComplete() {
-        clientCleanupComplete = true;
+        if (!markLifecycle(CLEANUP_COMPLETE)) return;
         if (_closedCallback != null) {
             try { _closedCallback.onCleanupComplete(this); }
             catch (Throwable failure) { LOG.log(Level.WARNING, "User-socket cleanup observer failed", failure); }
         }
     }
 
-    public CIOClient client() { return _client; }
-
-    public String getRemoteAddress() { return _remoteAddress; }
-    public int affinityShard() { return _affinityShard; }
+    public CUserSocket client() { return _gameSession ? this : null; }
 
     public boolean isClientConnected() {
         return isOpen() && _closing == 0 && _disconnecting == 0;
@@ -1075,11 +613,10 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     public void read() { startRead(); }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public void enqueuePacket(WritablePacket packet) {
+    public void enqueuePacket(IPacketWriter packet) {
         if (packet == null || !isClientConnected()) return;
-        final CIOClient client = _client;
-        if (client == null) close();
-        else if (!tryWritePacket(client, packet)) close(CloseReason.SEND_REJECTED);
+        if (!_gameSession) close();
+        else if (!tryWritePacket(this, packet)) close();
     }
 
     /**
@@ -1089,12 +626,20 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
      * close(), which remains the immediate error/cancellation path.
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public void requestClientClose(WritablePacket packet) {
+    public void requestClientClose(IPacketWriter packet) {
+        if (beginClientClose()) finishClientClose(packet);
+    }
+
+    private boolean beginClientClose() {
         if (_disconnecting != 0 || !isOpen()
-                || !CLOSING.compareAndSet(this, 0, 1)) return;
-        CNetworkDiagnostics.javaClose(networkTrace, CloseReason.GRACEFUL_CLOSE);
+                || !CLOSING.compareAndSet(this, 0, 1)) return false;
+        CWorld.playerSocketDisconnected(this);
         _gracefulCloseStartedNs = System.nanoTime();
-        if (_client == null) {
+        return true;
+    }
+
+    private void finishClientClose(IPacketWriter<CUserSocket> packet) {
+        if (!_gameSession) {
             close();
             return;
         }
@@ -1120,37 +665,90 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     public boolean sendAction(int objectId, int actionId) {
         if (!isClientConnected()) return false;
         if (tryWriteAction(objectId, actionId)) return true;
-        close(CloseReason.SEND_REJECTED);
+        close();
         return false;
     }
-    public boolean supportsConstBuffer() { return nativeDirect && !_handshakePlainPending; }
-    public CAsyncSendConstBuffer.Source createConstBuffer(byte[] wire) { return _channel.server().createConstBuffer(wire); }
-    public CAsyncSendConstBuffer.Source createPooledActionConstBuffer(
-            int opcode, int objectId, int actionId) {
-        return _channel.server().createPooledActionConstBuffer(opcode, objectId, actionId);
+
+    public CAsyncSendConstBuffer.Source createConstBuffer(byte[] wire) {
+        if (wire == null || wire.length < 3 || wire.length > 0xffff
+                || ((wire[0] & 255) | ((wire[1] & 255) << 8)) != wire.length) return null;
+        CAsyncSendConstBuffer.Source source = createPooledWritableConstBuffer(wire.length);
+        if (source == null) return null;
+        try {
+            source.mutableWire.put(wire);
+            source.sealJava(wire.length);
+            return source;
+        } catch (RuntimeException | Error failure) {
+            releaseSharedSourceAfterFailure(source, failure);
+            throw failure;
+        }
     }
-    public CAsyncSendConstBuffer.Source createPooledMoveConstBuffer(
-            int opcode, int objectId, int x, int y, int heading) {
-        return _channel.server().createPooledMoveConstBuffer(opcode, objectId, x, y, heading);
+
+    public CAsyncSendConstBuffer.Source createPooledActionConstBuffer(int opcode, int objectId, int actionId) {
+        return createPooledFormattedConstBuffer(1, opcode, objectId, actionId, 0, 0);
     }
-    public CAsyncSendConstBuffer.Source createPooledFormattedConstBuffer(
-            int kind, int opcode, int p0, int p1, int p2, int p3) {
-        return _channel.server().createPooledFormattedConstBuffer(
-                kind, opcode, p0, p1, p2, p3);
+
+    public CAsyncSendConstBuffer.Source createPooledMoveConstBuffer(int opcode, int objectId, int x, int y, int heading) {
+        return createPooledFormattedConstBuffer(2, opcode, objectId, x, y, heading);
     }
+
+    public CAsyncSendConstBuffer.Source createPooledFormattedConstBuffer(int kind, int opcode, int p0, int p1, int p2, int p3) {
+        CAsyncSendConstBuffer.Source source = createPooledWritableConstBuffer();
+        if (source == null) return null;
+        try {
+            source.mutableWire.position(2);
+            CSharedPacketFormat.writeFormatted(source.mutableWire, kind, opcode, p0, p1, p2, p3);
+            source.sealJava(source.mutableWire.position());
+            return source;
+        } catch (RuntimeException | Error failure) {
+            releaseSharedSourceAfterFailure(source, failure);
+            throw failure;
+        }
+    }
+
     public CAsyncSendConstBuffer.Source createPooledExtendedConstBuffer(
-            int kind,int opcode,int p0,int p1,int p2,int p3,int p4,int p5,
-            int p6,int p7,int p8,int p9,int p10) {
-        return _channel.server().createPooledExtendedConstBuffer(
-                kind,opcode,p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10);
+            int kind, int opcode, int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8, int p9, int p10) {
+        CAsyncSendConstBuffer.Source source = createPooledWritableConstBuffer();
+        if (source == null) return null;
+        try {
+            source.mutableWire.position(2);
+            CSharedPacketFormat.writeExtended(source.mutableWire, kind, opcode, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10);
+            source.sealJava(source.mutableWire.position());
+            return source;
+        } catch (RuntimeException | Error failure) {
+            releaseSharedSourceAfterFailure(source, failure);
+            throw failure;
+        }
     }
+
+    private static void releaseSharedSourceAfterFailure(CAsyncSendConstBuffer.Source source, Throwable failure) {
+        try { source.release(); }
+        catch (RuntimeException | Error cleanup) {
+            if (cleanup != failure) failure.addSuppressed(cleanup);
+        }
+    }
+
     public CAsyncSendConstBuffer.Source createPooledWritableConstBuffer() {
-        return _channel.server().createPooledWritableConstBuffer();
+        return createPooledWritableConstBuffer(CIOBufferPool.SMALL_SEND_BYTES);
     }
-    public void sealPooledWritableConstBuffer(CAsyncSendConstBuffer.Source source,int length) {
-        _channel.server().sealPooledWritableConstBuffer(source,length);
+
+    public CAsyncSendConstBuffer.Source createPooledWritableConstBuffer(int capacity) {
+        CIOBufferEx lease = _pool.acquireSharedSource(capacity);
+        if (lease == null) return null;
+        try { return new CAsyncSendConstBuffer.Source(_pool, lease); }
+        catch (RuntimeException | Error failure) {
+            try { _pool.release(lease); }
+            catch (RuntimeException | Error cleanup) {
+                if (cleanup != failure) failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
     }
-    public boolean ownsConstBuffer(CAsyncSendConstBuffer.Source source) { return source.owner == _channel.server(); }
+
+    public void sealPooledWritableConstBuffer(CAsyncSendConstBuffer.Source source, int length) {
+        source.sealJava(length);
+    }
+
 
     /** Frozen bytes need no encoder reservation; their SEND_ENQUEUE still
      * takes an ordinary FIFO ticket behind any unpublished earlier encoder.
@@ -1161,44 +759,42 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     public void requestClientCloseAfter(long delayMs) {
         if (delayMs < 0L || delayMs > 30_000L)
             throw new IllegalArgumentException("close grace must be between 0 and 30000 ms");
-        final NetworkDeadline deadline;
+        final boolean deadlineConfigured;
         final boolean publish;
         _stateLock.lock();
         try {
             if (_closed != 0 || _disconnecting != 0
                     || !CLOSING.compareAndSet(this, 0, 1)) return;
-            CNetworkDiagnostics.javaClose(networkTrace, CloseReason.GRACEFUL_CLOSE);
             final long now = System.nanoTime();
             _gracefulCloseStartedNs = now;
             _closeNotBeforeNs = now + TimeUnit.MILLISECONDS.toNanos(delayMs);
             publish = publishProducerLeaseLocked();
-            deadline = _networkDeadline;
+            deadlineConfigured = deadlinesConfigured;
             CLOSING.setRelease(this, 2);
         } finally { _stateLock.unlock(); }
+        CWorld.playerSocketDisconnected(this);
         if (publish) drainSocketCallbacks();
         flushSendBurst();
         kickWrite();
         onSendProgress();
-        // Reuse the already installed weak-reference task. Bring its normal
-        // 5-second check forward only when this grace period requires it.
+        // Bring the existing Selector deadline forward for this grace period.
         // Failed deadline admission must not leave an orphaned denied peer.
-        if (_closed == 0 && (deadline == null
-                || !deadline.scheduleEarlier(Math.max(1L, delayMs)))) close();
+        if (_closed == 0 && (!deadlineConfigured || !requestTransportDeadline(Math.max(1L, delayMs)))) close();
     }
 
     public boolean beginClientDisconnect() {
         if (!DISCONNECTING.compareAndSet(this, 0, 1)) return false;
+        CWorld.playerSocketDisconnected(this);
         if (_gracefulCloseStartedNs == 0L) _gracefulCloseStartedNs = System.nanoTime();
         _closing = 1;
         ON_DRAINED.setVolatile(this, null);
+        endCraftListSend();
         return true;
     }
 
     public void finishClientDisconnect() { close(); }
-    public int drainOnOwner() { return 0; }
     public void onSendDrainedOwner() { onSendProgress(); }
     public boolean hasDrainWorkOnOwner() { return getEstimateQueueSize() != 0; }
-    public void requestDrain() { /* WRITE completion pump owns the drain. */ }
 
     public boolean whenWriteDrained(Runnable callback) {
         if (callback == null || _closed != 0) return false;
@@ -1215,11 +811,11 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         ON_DRAINED.setVolatile(this, null);
     }
 
-    private void onSendProgress() {
+    @Override final void onSendProgress() {
         // Admission is blocked during close. An accepted encoder reservation
         // remains visible until it has attached its FIFO ticket.
         if (_closing == 0 && ON_DRAINED.getVolatile(this) == null) return;
-        WritablePacket<CIOClient> finalPacket = null;
+        IPacketWriter<CUserSocket> finalPacket = null;
         Runnable callback = null;
         _stateLock.lock();
         try {
@@ -1236,7 +832,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         if (finalPacket != null) {
             final boolean accepted;
             try {
-                accepted = tryWritePacketInternal(_client, finalPacket, true);
+                accepted = tryWritePacketInternal(this, finalPacket, true);
             } catch (Throwable failed) {
                 close();
                 return;
@@ -1263,13 +859,9 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                                 || System.nanoTime() - _closeNotBeforeNs >= 0L);
             }
             finally { _stateLock.unlock(); }
+            // The provider drains its own I/O only. The game FIFO must be idle before handing off closure.
             if (closeNow) closeGracefully();
         }
-    }
-
-    /** Acquire a packet-writing slot; false/null means backpressure, not a silent successful SEND. */
-    public CIOBufferEx beginOutboundFrame(int maxWireBytes) {
-        return (_closed != 0) ? null : _pool.acquireSend(maxWireBytes);
     }
 
     /**
@@ -1348,23 +940,27 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                 }
             }
         } finally { _stateLock.unlock(); }
-        if (publishProducer) drainSocketCallbacks();
         if (refused) {
             // A packet that cannot be admitted must never look like a successful SEND.
-            if (!optional) close(CloseReason.SEND_LIMIT);
+            if (!optional) close();
             return null;
         }
 
         CIOBufferEx lease = null;
         try {
-            lease = beginOutboundFrame(maxWireBytes);
-            if (lease != null) {
-                final CIOFrame frame = lease.beginDirectFrame(this);
-                frame.setReservation(maxWireBytes, slot, ticket);
-                frame.setOptional(optional);
-                return frame;
+            // Draining a published producer can run a close callback. Include
+            // it in rollback coverage for the new reservation.
+            if (publishProducer) drainSocketCallbacks();
+            if (_closed == 0) {
+                lease = beginOutboundFrame(maxWireBytes);
+                if (lease != null) {
+                    final CIOFrame frame = lease.beginDirectFrame(this);
+                    frame.setReservation(maxWireBytes, slot, ticket);
+                    frame.setOptional(optional);
+                    return frame;
+                }
+                rejectDirectSend(optional, REJECT_POOL);
             }
-            rejectDirectSend(optional, REJECT_POOL);
         } catch (Throwable failure) {
             rejectSend(REJECT_ENCODING);
             // The original encoder/pool failure takes precedence; a Native
@@ -1373,7 +969,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             catch (Throwable cleanup) {
                 if (cleanup != failure) failure.addSuppressed(cleanup);
             }
-            try { close(CloseReason.ENCODING_ERROR); }
+            try { close(); }
             catch (Throwable closing) {
                 if (closing != failure) failure.addSuppressed(closing);
             }
@@ -1381,10 +977,10 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         }
         try { rollbackDirectBegin(maxWireBytes, slot, lease); }
         catch (Throwable cleanup) {
-            close(CloseReason.ENCODING_ERROR);
+            close();
             throw cleanup;
         }
-        if (!optional) close(CloseReason.SEND_POOL);
+        if (!optional) close();
         return null;
     }
 
@@ -1441,6 +1037,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         final int reservedBytes = frame.reservedBytes();
         final int slot = frame.reservedTicket();
         final long ticket = frame.reservedTicketId();
+        final boolean optional = frame.optional();
         boolean accepted = false;
         boolean packed = false;
         boolean resumeRead = false;
@@ -1457,7 +1054,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                 if (length > CIOBufferPool.HEADER_BYTES && length <= reservedBytes) {
                     packed = packAdjacentStagedPacketLocked(lease,
                             ticket, slot, true);
-                    accepted = packed || stageOutboundFrameLocked(lease, false, slot);
+                    accepted = packed || stageOutboundFrameLocked(lease, false, slot, optional);
                     if (accepted) {
                         // Finish the reusable DirectFrame BEFORE releasing its
                         // lease: the pool may immediately hand it to another
@@ -1477,7 +1074,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                             _stagedPacketLastTicket = _stagedPacketFirstTicket;
                             if (_stagedSends >= Math.max(8, _maxQueuedFrames >>> 2)) {
                                 compactReadyStagedPacketsLocked();
-                                packed = (long) SOCKET_CALLBACK_SLOT.getAcquire(
+                                packed = (byte) SOCKET_CALLBACK_SLOT.getAcquire(
                                         _socketCallbacks, slot) == SOCKET_CANCELLED;
                             }
                         }
@@ -1496,9 +1093,9 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             else finishStagedSend(lease, false);
         }
         if (resumeRead && _closed == 0) kickRead();
-        if (!accepted) {
+        if (!accepted && !optional) {
             // The caller's finally aborts the still-owned frame/ticket.
-            close(CloseReason.SEND_REJECTED);
+            close();
         }
         return accepted;
         } catch (Throwable failure) {
@@ -1516,7 +1113,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             } catch (Throwable ignored) {
                 // Logging handlers must not re-expose the recycled frame.
             }
-            try { close(CloseReason.ENCODING_ERROR); }
+            try { close(); }
             catch (Throwable closing) {
                 try { LOG.log(Level.SEVERE,
                         "[CIO SEND] close after admitted frame failed remote=" + _remoteAddress,
@@ -1543,7 +1140,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         // A failed Native cleanup is fatal even for optional packets. A plain
         // optional admission refusal retains its original non-fatal policy.
         if (_closed == 0 && (!optional || failure != null)) {
-            try { close(CloseReason.ENCODING_ERROR); }
+            try { close(); }
             catch (Throwable closing) {
                 if (failure == null) failure = closing;
                 else if (failure != closing) failure.addSuppressed(closing);
@@ -1557,30 +1154,6 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                     failure); }
             catch (Throwable ignored) { /* socket has been closed */ }
         }
-    }
-
-    /**
-     * Allocate the large pending ring only when a connection actually has a burst.
-     * Called with the connection state lock held. The ring grows at most to the
-     * original configured bound; no extra queue or per-frame nodes are created.
-     */
-    private boolean ensurePendingSlot() {
-        final CIOBufferEx[] old = _pending;
-        if (old == null) {
-            _pending = new CIOBufferEx[Math.min(_maxQueuedFrames, 8)];
-            return true;
-        }
-        if (_queued < old.length) return true;
-        if (old.length >= _maxQueuedFrames) return false;
-        final int capacity = (int) Math.min((long) _maxQueuedFrames, (long) old.length << 1);
-        final CIOBufferEx[] next = new CIOBufferEx[capacity];
-        final int first = Math.min(_queued, old.length - _head);
-        System.arraycopy(old, _head, next, 0, first);
-        if (_queued > first) System.arraycopy(old, 0, next, first, _queued - first);
-        _pending = next;
-        _head = 0;
-        _tail = _queued;
-        return true;
     }
 
     /**
@@ -1598,7 +1171,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     private boolean packAdjacentStagedPacketLocked(CIOBufferEx packet,
             long ticket, int slot, boolean directFrame) {
         final CIOBufferEx earlier = _stagedPacketPack;
-        if (packet.shared() || earlier == null || earlier.shared() || ticket != _stagedPacketLastTicket + 1L
+        if (earlier == null || ticket != _stagedPacketLastTicket + 1L
                 || _socketHead > _stagedPacketFirstTicket || _closed != 0
                 || !earlier.reserved() || earlier._writePrepared || earlier._ioPending
                 || earlier.buffer().capacity() != CIOBufferPool.SMALL_SEND_BYTES)
@@ -1658,7 +1231,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
      * Caller holds _stateLock. No new work queue or buffers are allocated.
      */
     private void compactReadyStagedPacketsLocked() {
-        if (_stagedSends < 2) return;
+        if (_stagedSends < 2 || _tailEncoding != null) return;
         final long end = (long) SOCKET_TICKET.getVolatile(this);
         final long start = Math.max(_socketHead, end - SOCKET_SLOTS);
         CIOBufferEx first = null;
@@ -1666,11 +1239,11 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         for (long ticket = start; ticket < end; ++ticket) {
             if (ticket < _socketHead) { first = null; continue; }
             final int slot = (int) ticket & SOCKET_MASK;
-            final long kind = (long) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot);
+            final long kind = (byte) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot);
             if (kind == SOCKET_CANCELLED) continue;
             if (kind != SOCKET_SEND_ENQUEUE) { first = null; continue; }
             final CIOBufferEx next = _socketSendArguments[slot];
-            if (next == null || next.shared() || !next.reserved() || next._writePrepared
+            if (next == null || !next.reserved() || next._writePrepared
                     || next._ioPending || next.buffer().capacity() != CIOBufferPool.SMALL_SEND_BYTES) {
                 first = null;
                 continue;
@@ -1733,21 +1306,26 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
 
     private boolean stageOutboundFrameLocked(CIOBufferEx lease, boolean direct,
             int reservedTicketSlot) {
-        if (lease == null || !_pool.owns(lease) || !lease.reserved()) return false;
-        final int length = lease.shared() ? lease.wireLength() : lease.writer().position();
+        return stageOutboundFrameLocked(lease, direct, reservedTicketSlot, false);
+    }
+
+    private boolean stageOutboundFrameLocked(CIOBufferEx lease, boolean direct,
+            int reservedTicketSlot, boolean optional) {
+        if (!_pool.ownsSend(lease) || !lease.reserved()) return false;
+        final int length = lease.writer().position();
         if (length <= CIOBufferPool.HEADER_BYTES
                 || length > lease._reservedWireBytes
                 || length > CIOBufferPool.MAX_WIRE_BYTES
                 || _closed != 0) return false;
-        if (!canAdmitBytes(length)) return rejectSend(REJECT_WIRE_BYTES);
+        if (!canAdmitBytes(length)) return rejectDirectSend(optional, REJECT_WIRE_BYTES);
         if (physicalSendFullLocked()) {
             compactReadyStagedPacketsLocked();
             if (physicalSendFullLocked())
-                return rejectSend(REJECT_LOCAL_FRAMES);
+                return rejectDirectSend(optional, REJECT_LOCAL_FRAMES);
         }
 
         final int frames = lease._packedFrames ? lease._frameCount : 1;
-        if (frames < 1) return rejectSend(REJECT_LOCAL_FRAMES);
+        if (frames < 1) return rejectDirectSend(optional, REJECT_LOCAL_FRAMES);
 
         // Every staged SEND with no prior reservation takes a ticket unless
         // it is an inline completed action with no earlier work in the FIFO.
@@ -1760,7 +1338,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                 final int pending = (int) SOCKET_PENDING.getAndAdd(this, 1);
                 if (pending >= SOCKET_REJECT_AT) {
                     SOCKET_PENDING.getAndAdd(this, -1);
-                    return rejectSend(REJECT_SERIALIZER);
+                    return rejectDirectSend(optional, REJECT_SERIALIZER);
                 }
                 slot = (int) (long) SOCKET_TICKET.getAndAdd(this, 1L) & SOCKET_MASK;
                 if (_producerLease != null) {
@@ -1774,7 +1352,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         ++_stagedSends;
         bytesAdmittedBatch(length, frames);
         final SendBurst burst = SEND_BURST.get();
-        if (!lease.shared() && _burstOwner == null && burst != null && burst.depth != 0
+        if (_burstOwner == null && burst != null && burst.depth != 0
                 && _writing == null && _queued == 0) {
             final int startBytes = burst.readPassDepth != 0
                     ? READ_PASS_WRITE_START_BYTES : BURST_MAX_BYTES;
@@ -1786,25 +1364,6 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, SOCKET_SEND_ENQUEUE);
         }
         return true;
-    }
-
-    private boolean isSocketSerializerOwner() {
-        return _socketOwner == Thread.currentThread() && !_socketPosting;
-    }
-
-    /**
-     * A ticket-free READ owner may execute a SEND control callback directly
-     * only while the FIFO is still empty. Foreign producers can reserve a
-     * ticket without taking _stateLock, including before publishing its slot.
-     * Normal ticket-owning serializer callbacks retain their existing path.
-     */
-    private boolean canExecuteOwnerControlDirect() {
-        if (!isSocketSerializerOwner()) return false;
-        if (!READ_WRITE_OWNER_FUSION || !_readSocketOwnerActive) return true;
-        return (int) SOCKET_PENDING.getVolatile(this) == 0
-                && (long) SOCKET_TICKET.getVolatile(this) == _socketHead
-                && (!COALESCE_SEND_START
-                    || (int) SOCKET_START_PENDING.getAcquire(this) == 0);
     }
 
     /**
@@ -1861,7 +1420,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     }
 
     /** Consume SEND under the current socket serializer token. */
-    private void acceptStagedSend(CIOBufferEx lease) {
+    @Override final void acceptStagedSend(CIOBufferEx lease) {
         boolean start = false;
         boolean resumeRead = false;
         boolean success = false;
@@ -1872,7 +1431,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             // burst before this callback acquired the state lock.
             if (_stagedBurstAction == lease) _stagedBurstAction = null;
             --_stagedSends;
-            final int length = lease.shared() ? lease.wireLength() : lease.writer().position();
+            final int length = lease.writer().position();
             if (_closed == 0) {
                 success = commitStagedOutboundFrameLocked(lease);
                 if (success && _writing != null && !_writing._ioPending) {
@@ -1964,7 +1523,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                 || !lease.reserved() || !lease._actionOnly
                 || lease._packedFrames || lease._frameCount != 1
                 || lease.writer().position() != 8
-                || (long) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot)
+                || (byte) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot)
                         != SOCKET_SEND_ENQUEUE)
             return false;
         if (!SOCKET_DRAINING.compareAndSet(this, 0, 1)) return false;
@@ -1991,7 +1550,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         final int slot = (int) _socketHead & SOCKET_MASK;
         final CIOBufferEx lease = _socketSendArguments[slot];
         if (lease == null || lease != _stagedBurstAction
-                || (long) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot)
+                || (byte) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot)
                         != SOCKET_SEND_ENQUEUE)
             return null;
         --_stagedSends;
@@ -2004,7 +1563,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         _stagedBurstAction = null;
         _socketSendArguments[slot] = null;
         SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, 0L);
-        SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, 0L);
+        SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, (byte) 0);
         ++_socketHead;
         lease._ioPending = true;
         return lease;
@@ -2013,9 +1572,9 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     /** Only the FIFO serializer owner may attach a staged SEND lease. */
     private boolean commitStagedOutboundFrameLocked(CIOBufferEx lease) {
         if (lease == null) return false;
-        if (!_pool.owns(lease)) throw new IllegalArgumentException("foreign SEND lease");
-        final WriteBuffer writer = lease.shared() ? null : lease.writer();
-        final int length = lease.shared() ? lease.wireLength() : writer.position();
+        if (!_pool.ownsSend(lease)) throw new IllegalArgumentException("foreign SEND lease");
+        final Assemble writer = lease.writer();
+        final int length = writer.position();
         if (length <= CIOBufferPool.HEADER_BYTES
                 || length > lease._reservedWireBytes
                 || length > CIOBufferPool.MAX_WIRE_BYTES) return false;
@@ -2050,11 +1609,11 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             lease.unpublish();
             return false;
         }
-        if (!lease.shared() && _writing != null && length <= PACK_MAX_FRAME_BYTES) {
+        if (_writing != null && length <= PACK_MAX_FRAME_BYTES) {
             final CIOBufferEx tail = _queued != 0
                     ? _pending[_tail == 0 ? _pending.length - 1 : _tail - 1]
                     : (_burstOwner != null ? _writing : null);
-            if (tail != null && !tail.shared() && !tail._ioPending && !tail._writePrepared
+            if (tail != null && !tail._ioPending && !tail._writePrepared
                     && tail.buffer().capacity() == CIOBufferPool.SMALL_SEND_BYTES
                     && tail._wireLength + length <= CIOBufferPool.SMALL_SEND_BYTES) {
                 // Source packet is already serialized, but not yet encrypted.
@@ -2097,21 +1656,118 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
 
     /** Reserve FIFO position before serializing; encode does not hold the socket lock.
      * A true result means admitted to SEND, not delivered to the peer. */
-    public boolean tryWritePacket(CIOClient client, WritablePacket<CIOClient> packet) {
+    public boolean tryWritePacket(CUserSocket client, IPacketWriter<CUserSocket> packet) {
         return tryWritePacketInternal(client, packet, false);
     }
 
-    private boolean tryWritePacketInternal(CIOClient client,
-            WritablePacket<CIOClient> packet, boolean finalPacket) {
+    // The existing serializer token pins the staged lease while an encoder runs
+    // outside _stateLock. The compaction pass must not return that lease either.
+    private CIOBufferEx _tailEncoding; // guarded by _stateLock
+    private Assemble _tailWriter;   // used only by the pinned encoder
+
+    private CIOBufferEx reservePacketTailLocked(long ticket, int maxWireBytes) {
+        final CIOBufferEx tail = _stagedPacketPack;
+        if (maxWireBytes < 3 || maxWireBytes > PACK_MAX_FRAME_BYTES || tail == null
+                || _tailEncoding != null || !tail.reserved() || tail._writePrepared || tail._ioPending
+                || _stagedPacketLastTicket + 1 != ticket || _socketHead > _stagedPacketFirstTicket
+                || tail.buffer().capacity() != CIOBufferPool.SMALL_SEND_BYTES || !canAdmitBytes(maxWireBytes)
+                || tail.writer().position() > tail._reservedWireBytes - maxWireBytes)
+            return null;
+        if (!SOCKET_DRAINING.compareAndSet(this, 0, 1)) return null;
+        // A drainer that claimed this staged SEND still needs _stateLock to
+        // commit or retire it. Holding the lock and winning the token pins it.
+        _socketOwner = Thread.currentThread();
+        _socketExecutingTicket = true;
+        _tailEncoding = tail;
+        _reservedWireBytes += maxWireBytes;
+        updateSendReadPauseLocked();
+        return tail;
+    }
+
+    private boolean encodePacketTail(CUserSocket client, IPacketWriter<CUserSocket> packet,
+            CIOBufferEx tail, int slot, long ticket, int maxWireBytes) {
+        final ByteBuffer bytes = tail.buffer();
+        final int start = tail.writer().position();
+        final int oldPosition = bytes.position();
+        final int oldLimit = bytes.limit();
+        boolean admitted = false;
+        boolean encodeFailed = false;
+        boolean resumeRead = false;
+        int length = 0;
+        try {
+            try {
+                if (_tailWriter == null) _tailWriter = new Assemble();
+                _tailWriter.armExternal(bytes, start, maxWireBytes);
+                _tailWriter.preparePacket(packet.getClass());
+                packet.writeData(client, _tailWriter);
+                length = _tailWriter.position();
+                if (length < 3 || length > maxWireBytes || !_tailWriter.isExternalBacking(bytes)
+                        || _tailWriter.baseOffset() != start)
+                    throw new IllegalStateException("Invalid bounded tail encoder result");
+                _tailWriter.notePacketSize();
+            } catch (Throwable failure) {
+                encodeFailed = true;
+            } finally {
+                if (_tailWriter != null) _tailWriter.releaseResources();
+                bytes.clear().limit(oldLimit).position(oldPosition);
+            }
+
+            _stateLock.lock();
+            final boolean pausedBeforeCommit = _sendReadPaused;
+            try {
+                --_reservedDirect;
+                _reservedWireBytes -= maxWireBytes;
+                if (!encodeFailed && _closed == 0) {
+                    final boolean packed = tail._packedFrames;
+                    if (!packed) tail.writer().writeShort(0, (short) start);
+                    tail.writer().writeShort(start, (short) length);
+                    tail.writer().position(start + length);
+                    tail._packedFrames = true;
+                    tail._frameCount = packed ? tail._frameCount + 1 : 2;
+                    tail._actionOnly = false;
+                    if (_stagedPacketPack == tail) _stagedPacketLastTicket = ticket;
+                    bytesAdmitted(length);
+                    admitted = true;
+                }
+            } catch (Throwable failure) {
+                encodeFailed = true;
+            } finally {
+                _tailEncoding = null;
+                SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, 0L);
+                SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, SOCKET_CANCELLED);
+                try {
+                    updateSendReadPauseLocked();
+                    resumeRead = pausedBeforeCommit && !_sendReadPaused;
+                }
+                finally { _stateLock.unlock(); }
+            }
+            if (encodeFailed) {
+                rejectSend(REJECT_ENCODING);
+                close();
+            }
+        } finally {
+            _socketExecutingTicket = false;
+            drainSocketCallbacksAcquired();
+        }
+        if (resumeRead && _closed == 0) kickRead();
+        return admitted;
+    }
+
+
+    private boolean tryWritePacketInternal(CUserSocket client,
+            IPacketWriter<CUserSocket> packet, boolean finalPacket) {
         if (client == null || packet == null || !isOpen()
                 || (!finalPacket && _closing != 0)) return false;
         if ((int) SOCKET_PENDING.getAcquire(this) >= SOCKET_REJECT_AT - 32)
             drainPublishedSocketCallbacks();
-        final int learned = WriteBuffer.learnedPacketSize(packet.getClass());
+        final int learned = Assemble.learnedPacketSize(packet.getClass());
+        final int maxTailWireBytes = packet instanceof IPacketWriter.DirectTail bounded
+                && peer.isOwnerThread() ? bounded.maximumWireBytes() : 0;
         final boolean direct;
         final int slot;
         final long ticket;
         boolean publishProducer = false;
+        CIOBufferEx packetTail = null;
         _stateLock.lock();
         try {
             if (_closed != 0 || (!finalPacket && _closing != 0)) return false;
@@ -2144,10 +1800,13 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                 publishProducer = publishProducerLeaseLocked();
             }
             ++_reservedDirect;
+            if (maxTailWireBytes > 0 && !publishProducer)
+                packetTail = reservePacketTailLocked(ticket, maxTailWireBytes);
         } finally {
             _stateLock.unlock();
         }
         if (publishProducer) drainSocketCallbacks();
+        if (packetTail != null) return encodePacketTail(client, packet, packetTail, slot, ticket, maxTailWireBytes);
 
         CIOBufferEx encoded = null;
         boolean encodeFailed = false;
@@ -2162,11 +1821,11 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                     rejectSend(REJECT_POOL);
                     break;
                 }
-                final WriteBuffer writer = lease.beginPacket(packet.getClass());
+                final Assemble writer = lease.beginPacket(packet.getClass());
                 packet.writeData(client, writer);
                 writer.notePacketSize();
                 encoded = lease;
-            } catch (WriteBuffer.RegisteredCapacityExceededException oversized) {
+            } catch (Assemble.RegisteredCapacityExceededException oversized) {
                 retryLarge = capacity < CIOBufferPool.MAX_WIRE_BYTES;
                 if (!retryLarge) encodeFailed = true;
             } catch (Throwable failure) {
@@ -2194,7 +1853,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                         _stagedPacketLastTicket = ticket;
                         if (_stagedSends >= Math.max(8, _maxQueuedFrames >>> 2)) {
                             compactReadyStagedPacketsLocked();
-                            packed = (long) SOCKET_CALLBACK_SLOT.getAcquire(
+                            packed = (byte) SOCKET_CALLBACK_SLOT.getAcquire(
                                     _socketCallbacks, slot) == SOCKET_CANCELLED;
                         }
                     }
@@ -2228,7 +1887,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         } else {
             if (encodeFailed) rejectSend(REJECT_ENCODING);
             if (slot >= 0) drainSocketCallbacks();
-            if (encodeFailed || encoded != null) close(encodeFailed ? CloseReason.ENCODING_ERROR : CloseReason.SEND_LIMIT);
+            if (encodeFailed || encoded != null) close();
             if (_closed != 0) kickWrite();
             notifyClosedWhenReleased();
         }
@@ -2300,7 +1959,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     }
 
     /** Convert one FIFO-reserved primitive action to wire bytes on the owner. */
-    private void acceptPackedAction(long packed) {
+    @Override final void acceptPackedAction(long packed) {
         boolean valid = true;
         boolean resume = false;
         _stateLock.lock();
@@ -2316,7 +1975,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                 } else if (_writing != null) {
                     tail = _writing;
                 }
-                if (tail != null && !tail.shared() && !tail._ioPending && !tail._writePrepared
+                if (tail != null && !tail._ioPending && !tail._writePrepared
                         && tail.buffer().capacity() == CIOBufferPool.SMALL_SEND_BYTES
                         && tail._wireLength <= CIOBufferPool.SMALL_SEND_BYTES - 8) {
                     final ByteBuffer dest = tail.buffer();
@@ -2401,7 +2060,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                             rejectSend(REJECT_POOL);
                         } else {
                             try {
-                                final WriteBuffer writer = lease.writer();
+                                final Assemble writer = lease.writer();
                                 putAction(lease.buffer(), 0, objectId, actionId);
                                 writer.position(8);
                                 lease._frameCount = 1;
@@ -2543,7 +2202,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         if ((int) SOCKET_PENDING.getVolatile(this) != 0
                 && !canInlineActionLocked()) return null;
         final CIOBufferEx tail = _writing;
-        if (tail == null || tail.shared() || tail._ioPending || tail._writePrepared
+        if (tail == null || tail._ioPending || tail._writePrepared
                 || tail.buffer().capacity() != CIOBufferPool.SMALL_SEND_BYTES)
             return null;
         return tail;
@@ -2565,7 +2224,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             return null;
         final CIOBufferEx tail = _pending[_tail == 0
                 ? _pending.length - 1 : _tail - 1];
-        return tail != null && !tail.shared() && !tail._ioPending && !tail._writePrepared
+        return tail != null && !tail._ioPending && !tail._writePrepared
                 && tail.buffer().capacity() == CIOBufferPool.SMALL_SEND_BYTES
                 ? tail : null;
     }
@@ -2709,613 +2368,41 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
                         | ((actionId & 0xffL) << 56));
     }
 
-    /**
-     * The client cipher advances per game packet, not per transport write.
-     * Each packed frame is encrypted individually in wire order.
-     */
-    /** Java owns packet construction/lease order; native owns cipher+SEND execution. */
-    private void prepareNativeFrames(CIOBufferEx lease){
-        if(!lease._writePrepared){
-            lease._nativeSendFlags=_handshakePlainPending?3:1;
-            _handshakePlainPending=false;
-            lease.buffer().limit(lease.wireLength());lease.buffer().position(0);
-            lease._writePrepared=true;
-        }
-    }
-    private boolean preparePackedEncryption(CIOBufferEx lease) {
-        final WriteBuffer writer = lease.writer();
-        final ByteBuffer bytes = lease.buffer();
-        final int length = lease.wireLength();
-        if (lease._actionOnly) {
-            if (length != lease._frameCount * 8) return false;
-            for (int offset = 0; offset < length; offset += 8) {
-                // Per-frame cipher initialization/advancement is unchanged.
-                if (!encrypt(writer, offset + CIOBufferPool.HEADER_BYTES, 6)) return false;
-            }
-            return true;
-        }
-        int offset = 0;
-        while (offset < length) {
-            if (length - offset < CIOBufferPool.HEADER_BYTES) return false;
-            final int frameLength = Short.toUnsignedInt(bytes.getShort(offset));
-            if (frameLength <= CIOBufferPool.HEADER_BYTES
-                    || frameLength > length - offset) return false;
-            if (!encrypt(writer,
-                    offset + CIOBufferPool.HEADER_BYTES,
-                    frameLength - CIOBufferPool.HEADER_BYTES)) return false;
-            offset += frameLength;
-        }
-        return true;
-    }
-
-    /** Only call this for a frame that was NOT committed. */
-    public void abortOutboundFrame(CIOBufferEx lease) {
-        if (lease == null) return;
-        if (!_pool.owns(lease) || !lease.reserved())
-            throw new IllegalStateException("abort after commit or foreign SEND lease");
-        _pool.release(lease);
-    }
-
-    /** Exactly one pending read per socket. */
-    public void startRead() {
-        if(nativeDirect){if(_closed==0&&READ_ACTIVE.compareAndSet(this,0,1))kickRead();return;}
-        try {
-            _stateLock.lock(); try {
-                if ((_closed != 0) || !READ_ACTIVE.compareAndSet(this, 0, 1)) return;
-                try {
-                    _reading = _pool.acquireRecv();
-                } catch (RuntimeException | Error failure) {
-                    READ_ACTIVE.setVolatile(this, 0);
-                    close();
-                    throw failure;
-                }
-                if (_reading == null) {
-                    READ_ACTIVE.setVolatile(this, 0);
-                    close();
-                    return;
-                }
-            } finally { _stateLock.unlock(); }
-        } finally {
-            // close() may reenter under the state lock on pool failure.
-            if (_closed != 0) kickWrite();
-        }
-        kickRead();
-    }
-
-    /**
-     * Only one thread may touch the compacting READ ByteBuffer at a time.
-     * Synchronous completed() callbacks are trampolined without recursion.
-     * Cross-thread SEND acknowledgements may race with the NIO completion.
-     */
-    private void kickRead() {
-        if(nativeDirect){
-            if(_closed!=0){cancelQueuedNativePacket();finishReadIfClosed();notifyClosedWhenReleased();return;}
-            if(!_channel.isOpen())return;
-            boolean pause=_sendReadPaused||_closing!=0;
-            if(!_channel.pauseNativeUser(pause)){close();return;}
-            if(!pause)dispatchNativePacket();
-            return;
-        }
-        if ((int) READ_KICK.getAndAdd(this, 1) != 0) return;
-        drainReadPump(1, 0);
-    }
-
-    /** Called with READ_KICK ownership; firstEvent is an unposted completion. */
-    private void drainReadPump(int missed, int firstEvent) {
-        do {
-            // The callback may be invoked inline, even before channel.read()
-            // returns. Only this pump retires an outstanding READ operation.
-            final int event;
-            if (firstEvent != 0) {
-                event = firstEvent;
-                firstEvent = 0;
+    @Override final boolean dispatchPlaintext(Disassemble decoded) {
+        final int opcode = decoded.readUnsignedByte();
+        if (this.checkPacketRateLimit(System.currentTimeMillis())) return false;
+        if (!allowed(opcode, this.getConnectionState(), this.getAccount() != null,
+                this.getActiveChar() != null, this.isGameSessionReady())) return inboundHandlerConnected();
+        final UserPacketCallbackMap.PacketFunc callback = UserPacketCallbackMap.gPacketTableFromClient[opcode];
+        if (callback == UserPacketCallbackMap.DummyUserPacket) {
+            CPacketFilter.isFilter(this, opcode);
+        } else if (CPacketFilter.isFilter(this, opcode) != CPacketFilter.RESULT_FILTER) {
+            if (UserPacketCallbackMap.isDirectOpcode(opcode) || (this.isGameSessionReady() && !isSessionOpcode(opcode))) {
+                dispatchDecodedFrame(callback, decoded);
             } else {
-                event = (int) READ_EVENT.getAndSet(this, 0);
-            }
-            if (event != 0) {
-
-                _readPending = false;
-                if (event == 1 || _closed != 0) {
-                    close();
-                } else if (event == 2) {
-                    if (++_zeroReadCompletions >= 8) close();
-                } else {
-                    _zeroReadCompletions = 0;
+                synchronized (this) {
+                    if (this.isConnected()) dispatchDecodedFrame(callback, decoded);
                 }
             }
-            if (_closed == 0 && _closing == 0 && !_readPending && !_sendReadPaused) {
-                try {
-                    // Only one short, fully buffered frame may borrow an idle
-                    // WRITE token. The READ pump still owns framing and read()
-                    // registration. Queued SEND reservations retain original FIFO.
-                    // Native framing owns its own bounded byte queue. Do not
-                    // run Java-frame fusion against its consumed READ buffer.
-                    final boolean nativeFraming = false;
-                    final boolean fused = !nativeFraming && tryOwnReadWritePass();
-                    boolean accepted;
-                    try {
-                        accepted = fused ? onReadSingleCompleteFrame() : onRead();
-                    } finally {
-                        // Dispatch releases the borrowed SEND token before any
-                        // game handler executes. If decode/filtering exited before
-                        // dispatch, the READ pump must still release that token.
-                        if (fused && _readSocketOwnerActive)
-                            releaseFusedReadSendOwner();
-                    }
-                    if (!accepted) {
-                        close();
-                    } else if (_closed == 0 && !_sendReadPaused && !_readYielded) {
-                        postRead();
-                    }
-                } catch (Throwable failure) {
-                    LOG.log(Level.SEVERE, "[CIO READ] dispatch failed remote=" + _remoteAddress, failure);
-                    close();
-                }
-            }
-            missed = ((int) READ_KICK.getAndAdd(this, -missed) - missed);
-        } while (missed != 0);
-        finishReadIfClosed();
-    }
-
-    /**
-     * Borrow the existing 512-slot serializer only for an uncontended,
-     * complete small READ frame. A pending/unpublished producer reservation,
-     * WRITE completion or SEND_START must execute in original FIFO order.
-     * READ ownership remains with READ_KICK; this only joins the SEND pump.
-     */
-    private boolean tryOwnReadWritePass() {
-        if (!READ_WRITE_OWNER_FUSION || _closed != 0 || _closing != 0
-                || _sendReadPaused || _readYielded || _reading == null) return false;
-        final ByteBuffer recv = _reading.buffer();
-        final int filled = recv.position();
-        if (filled < CIOBufferPool.HEADER_BYTES + 1
-                || filled > FUSED_READ_MAX_BYTES
-                || Short.toUnsignedInt(recv.getShort(0)) != filled) return false;
-        if ((int) SOCKET_PENDING.getVolatile(this) != 0
-                || (long) SOCKET_TICKET.getVolatile(this) != _socketHead
-                || (COALESCE_SEND_START
-                    && (int) SOCKET_START_PENDING.getAcquire(this) != 0)
-                || (long) WRITE_EVENT.getVolatile(this) != 0L) return false;
-        if (!SOCKET_DRAINING.compareAndSet(this, 0, 1)) return false;
-        // A producer may reserve a FIFO position concurrently with the CAS.
-        // Never execute this READ ahead of any earlier unpublished reservation.
-        if ((int) SOCKET_PENDING.getVolatile(this) != 0
-                || (long) SOCKET_TICKET.getVolatile(this) != _socketHead
-                || (COALESCE_SEND_START
-                    && (int) SOCKET_START_PENDING.getAcquire(this) != 0)
-                || (long) WRITE_EVENT.getVolatile(this) != 0L) {
-            drainSocketCallbacksAcquired();
-            return false;
         }
-        _socketOwner = Thread.currentThread();
-        _readSocketOwnerActive = true;
-        return true;
-    }
-
-
-
-    private void postRead() {
-        if (_closed != 0 || _closing != 0) return;
-        final ByteBuffer recv = _reading.buffer();
-        if (!recv.hasRemaining()) {
-            close();
-            return;
-        }
-        // Set before the call: async I/O may invoke completed() synchronously.
-        _readPending = true;
-
-        try {
-            _channel.read(recv, this);
-        } catch (Throwable t) {
-            _readPending = false;
-            close();
-        } finally {
-
-        }
-    }
-
-    /** Release the READ lease on close only after the last completion. */
-    private void finishReadIfClosed() {
-        if(nativeDirect&&_closed!=0){READ_ACTIVE.setVolatile(this,0);_readReleased=true;return;}
-        if ((_closed != 0) && !_readPending && _readKick == 0) {
-            _stateLock.lock(); try {
-                if (!_readPending && _readKick == 0) endRead();
-            } finally { _stateLock.unlock(); }
-        }
-    }
-
-    /**
-     * Called only after tryOwnReadWritePass() verified an entire, single small
-     * frame and claimed the socket serializer. The ordinary decoder keeps all
-     * partial/multi-frame, contention, close and backpressure cases.
-     */
-    private boolean onReadSingleCompleteFrame() {
-        _readYielded = false;
-        // CLOSE or a foreign SEND producer may change pressure after the
-        // READ owner claim. Let the established loop handle those races.
-        if (_closed != 0 || _closing != 0 || _sendReadPaused) return onRead();
-        final ByteBuffer recv = _reading.buffer();
-        final int wireLength = recv.position();
-        recv.flip();
-        if (!onReadFrame(recv, CIOBufferPool.HEADER_BYTES,
-                wireLength - CIOBufferPool.HEADER_BYTES) || _closed != 0) return false;
-        recv.position(wireLength);
-        _partialReadStartedNs = 0L;
-        // Graceful-close preserves the original un-compacted receive view.
-        if (_closing != 0) return true;
-        if (_sendReadPaused) _readYielded = true;
-        // Exactly one whole frame was consumed: no trailing bytes to compact.
-        recv.clear();
-        return true;
-    }
-
-    /** READ pump only; preserve the clock while extending the SAME partial frame. */
-    private void refreshPartialReadDeadline(ByteBuffer inbound) {
-        final int buffered = inbound.position();
-        if (buffered == 0) {
-            _partialReadStartedNs = 0L;
-            return;
-        }
-        if (buffered >= CIOBufferPool.HEADER_BYTES) {
-            final int frameBytes = Short.toUnsignedInt(inbound.getShort(0));
-            if (frameBytes >= CIOBufferPool.HEADER_BYTES && frameBytes <= buffered) {
-                // SEND pressure may yield with a complete frame still buffered.
-                // It must not inherit the old partial-frame clock on resume.
-                _partialReadStartedNs = 0L;
-                return;
-            }
-        }
-        if (_partialReadStartedNs == 0L) _partialReadStartedNs = System.nanoTime();
-    }
-
-    /** Leased C++ plaintext; wire assembly and codec Feed/Next stay native. */
-    public boolean transportNativePacket(long sequence,ByteBuffer decoded,int bytes) {
-        if(_closed!=0||_closing!=0||_client==null||!_client.isConnected())return false;
-        if(bytes==0)return _client.incrementEmptyPacketCount()<=ConnectionConfig.PACKET_LIMIT_PER_SEC;
-        if(bytes<4||sequence==0||!nativePacketPhase.compareAndSet(0,5))return false;
-        _nativePacketBuffer=decoded;_nativePacketLength=bytes;_nativePacketSequence=sequence;
-        _nativeGamePending=true;
-        try {
-            _nativePacketActor=_client.getActiveChar();
-            _nativePacketStamp=_nativePacketActor==null?0:_nativePacketActor.getSessionStamp();
-            _nativePacketOnIo=!CUserSocket.sessionOwner(decoded.get(0)&255,_client.isGameSessionReady());
-            _client.resetEmptyPacketCount();
-        } catch(Throwable failure) {
-            // Publish the owned lease before close/cancel can return it. A
-            // failed session lookup must not strand phase 5 during shutdown.
-            nativePacketPhase.set(1);
-            LOG.log(Level.WARNING,"Native packet session capture failed",failure);
-            close();cancelQueuedNativePacket();return true;
-        }
-        nativePacketPhase.set(1); // waiting for SEND pressure/dispatch
-        if(_closed!=0||!_client.isConnected()){close();cancelQueuedNativePacket();return true;}
-        if(_sendReadPaused){_channel.pauseNativeUser(true);return true;}
-        dispatchNativePacket();return true;
-    }
-    private void dispatchNativePacket() {
-        if(_closed!=0||_closing!=0){cancelQueuedNativePacket();return;}
-        if(_sendReadPaused||!nativePacketPhase.compareAndSet(1,2))return;
-        try {
-            if(_nativePacketOnIo&&_channel.currentNativeOwner()>=0)executeNativePacket();
-            else if(!(_nativePacketOnIo?_channel.postCompletion(this)
-                    :CIOThreadCallback.getInstance().enqueuePacketImmediate(_affinityShard,this)))close();
-        }catch(Throwable failure){LOG.log(Level.WARNING,"Native packet dispatch admission failed",failure);close();}
-    }
-    @Override public void run(){executeNativePacket();}
-    @Override public void cancel(){close();cancelQueuedNativePacket();}
-    private void cancelQueuedNativePacket() {
-        for(;;){int phase=nativePacketPhase.get();if(phase!=1&&phase!=2)return;
-            if(nativePacketPhase.compareAndSet(phase,4)){finishNativePacket();return;}}
-    }
-    private void finishNativePacket() {
-        long sequence=_nativePacketSequence;
-        _nativePacketBuffer=null;_nativePacketLength=0;_nativePacketActor=null;_nativePacketSequence=0;
-        _nativeGamePending=false;nativePacketPhase.set(0);
-        // Publish all Java lease release before C++ may deliver the next packet.
-        // Release remains legal during shutdown until native Stop has drained.
-        if(_channel.isOpen())_channel.pauseNativeUser(_sendReadPaused||_closing!=0);
-        if(sequence!=0)_channel.releaseUserPacket(sequence);
-        notifyClosedWhenReleased();
-    }
-    private void executeNativePacket() {
-        if(!nativePacketPhase.compareAndSet(2,3))return;
-        if(_closed==0&&_sendReadPaused){nativePacketPhase.set(1);kickRead();return;}
-        try {
-            final var actor=_nativePacketActor;
-            boolean current=actor==null||(actor==_client.getActiveChar()&&actor.getNetConnection()==_client&&actor.getSessionStamp()==_nativePacketStamp);
-            if(_closed==0&&_client.isConnected()&&current){
-                if(_nativePacketOnIo?_channel.currentNativeOwner()<0:CIOThreadCallback.currentShardIndex()!=_affinityShard)
-                    throw new IllegalStateException("Packet executed outside its native/session role");
-                CNetworkDiagnostics.Work work = CNetworkDiagnostics.begin(networkTrace,
-                        _nativePacketBuffer.get(0) & 255, _nativePacketLength);
-                try { if(!onNativePlaintext(_nativePacketBuffer,_nativePacketLength))close(CloseReason.PROTOCOL_ERROR); }
-                finally { CNetworkDiagnostics.end(work); }
-            }
-        }catch(Throwable failure){LOG.log(Level.WARNING,"[CIO NATIVE] packet execution failed",failure);close(CloseReason.HANDLER_ERROR);}
-        finally{finishNativePacket();}
-    }
-
-    private boolean onNativePlaintext(ByteBuffer payload, int bytes) {
-        if (_closing != 0) return _closed == 0;
-        if (!_client.isConnected() || bytes < 4) return false;
-        final DecodeState state = acquireDecodeState();
-        try {
-            final ReadBuffer decoded = state.buffer;
-            decoded.resetTrusted(payload, 0, bytes);
-            final int opcode = decoded.readUnsignedByte();
-            // Native decrypt already advanced the rolling key before filtering.
-            if (_client.checkPacketRateLimit(System.currentTimeMillis())) return false;
-            if (!CUserSocket.allowed(opcode, _client.getConnectionState(),
-                    _client.getAccount() != null, _client.getActiveChar() != null,
-                    _client.isGameSessionReady())) return inboundHandlerConnected();
-            if (!CPacketHandler.isFastOpcode(opcode)) {
-                NetworkSafeLoadManager.isFilter(_client, opcode);
-                return inboundHandlerConnected();
-            }
-            if (NetworkSafeLoadManager.isFilter(_client, opcode)
-                    != NetworkSafeLoadManager.RESULT_FILTER) {
-                if (CPacketHandler.isDirectOpcode(opcode)
-                        || (_client.isGameSessionReady()
-                            && !CPacketHandler.isSessionOpcode(opcode))) {
-                    dispatchDecodedFrame(opcode, decoded);
-                } else {
-                    synchronized (_client) {
-                        if (_client.isConnected()) dispatchDecodedFrame(opcode, decoded);
-                    }
-                }
-            }
-            return inboundHandlerConnected();
-        } finally {
-            state.buffer.clear();
-            state.active = false;
-        }
-    }
-
-    private boolean onRead() {
-        _readYielded = false;
-        ByteBuffer recv = _reading.buffer();
-        if (recv.position() == 0) return true;
-        // Avoid an extra ThreadLocal scope for a single completed request.
-        // Every pass, including fairness yield or an exception, flushes in
-        // finally before the READ pump can post another asynchronous read.
-        boolean passBurst = false;
-        if (recv.position() >= READ_PASS_MIN_BUFFERED_BYTES) {
-            final int first = Short.toUnsignedInt(recv.getShort(0));
-            final int filled = recv.position();
-            if (first >= CIOBufferPool.HEADER_BYTES
-                    && first <= filled - CIOBufferPool.HEADER_BYTES) {
-                final int second = Short.toUnsignedInt(recv.getShort(first));
-                passBurst = second >= CIOBufferPool.HEADER_BYTES
-                        && second <= filled - first;
-            }
-        }
-        if (passBurst) {
-            beginReadPassSendBurst();
-            _readPassBurstActive = true;
-        }
-        try {
-        recv.flip();
-        // The READ pump owns framing and posts the next read only after the
-        // current handler returns; fairness yields at complete frame boundaries.
-        while (recv.remaining() >= CIOBufferPool.HEADER_BYTES) {
-            if (_closing != 0) break;
-            // A READ already in flight may complete after SEND pressure rises.
-            // Keep its frame encrypted/buffered until the low-water release.
-            if (_sendReadPaused) {
-                _readYielded = true;
-                break;
-            }
-            final int start = recv.position();
-            final int wireLength = Short.toUnsignedInt(recv.getShort(start));
-            if (wireLength < CIOBufferPool.HEADER_BYTES
-                    || wireLength > CIOBufferPool.MAX_WIRE_BYTES) return false;
-            if (recv.remaining() < wireLength) break;
-            // This frame is complete, even when the same TCP read already
-            // contains the beginning of the next frame. Its old partial-read
-            // deadline must never carry over to that next frame.
-            _partialReadStartedNs = 0L;
-            final boolean accepted = onReadFrame(recv, start + CIOBufferPool.HEADER_BYTES,
-                    wireLength - CIOBufferPool.HEADER_BYTES);
-            if (!accepted || (_closed != 0)) return false;
-            recv.position(start + wireLength);
-            // requestClientClose() ends inbound dispatch, not the outbound
-            // drain. Never decode the remaining coalesced requests or re-arm.
-            if (_closing != 0) break;
-            if (_sendReadPaused) {
-                _readYielded = true;
-                break;
-            }
-        }
-        // Graceful close leaves any later coalesced inbound frames unread.
-        // Do not treat a full READ lease as a malformed large frame here:
-        // the lease belongs to the socket until the final SEND drains.
-        if (_closing != 0) return true;
-        // Avoid compact's copy when all bytes were consumed, or when an
-        // incomplete frame already begins at offset zero.
-        if (!recv.hasRemaining()) {
-            recv.clear();
-        } else if (recv.position() == 0) {
-            final int buffered = recv.limit();
-            recv.clear();
-            recv.position(buffered);
-        } else {
-            recv.compact();
-        }
-        if (!recv.hasRemaining()) {
-            // A complete compact-buffer-sized frame can fill this lease exactly.
-            // SEND-pressure backpressure can retain a complete frame.
-            if (_readYielded) return true;
-            if (recv.position() < CIOBufferPool.HEADER_BYTES) return false;
-            final int wireLength = Short.toUnsignedInt(recv.getShort(0));
-            if (wireLength <= recv.capacity()) return false;
-            final CIOBufferEx large = _pool.acquireLargeRecv();
-            if (large == null) return false;
-            recv.flip();
-            large.buffer().put(recv);
-            final CIOBufferEx old = _reading;
-            _reading = large;
-            _pool.release(old);
-        } else if (_reading.buffer().capacity() > CIOBufferPool.RECV_BYTES
-                && recv.position() == 0) {
-            final CIOBufferEx compact = _pool.acquireRecv();
-            if (compact != null) {
-                final CIOBufferEx old = _reading;
-                _reading = compact;
-                _pool.release(old);
-            }
-        }
-        // _reading may now be a large receive lease after an upgrade above.
-        // Only the incomplete frame at the *current head* owns a deadline:
-        // a fully buffered frame held behind SEND backpressure is not partial.
-        refreshPartialReadDeadline(_reading.buffer());
-        return true;
-        } finally {
-            if (passBurst) {
-                _readPassBurstActive = false;
-                endReadPassSendBurst();
-            }
-        }
-    }
-
-    private void endRead() {
-        if (!READ_ACTIVE.compareAndSet(this, 1, 0)) return;
-        releaseReadWhenIdle();
-        notifyClosedWhenReleased();
-    }
-
-    private void releaseReadWhenIdle() {
-        Throwable releaseFailure = null;
-        _stateLock.lock();
-        try {
-            if (_readReleased || _readActive != 0) return;
-            final CIOBufferEx recv = _reading;
-            _reading = null;
-            try { if (recv != null) _pool.release(recv); }
-            catch (Throwable failure) { releaseFailure = failure; }
-            // CIOBufferEx.release() retires its owned slot even if a Native
-            // cleanup throws. Keeping _readReleased=false after clearing
-            // _reading would permanently block close-complete notification.
-            _readReleased = true;
-        } finally {
-            _stateLock.unlock();
-        }
-        if (releaseFailure != null) {
-            try { LOG.log(Level.WARNING,
-                    "[CIO READ] lease release failed remote=" + _remoteAddress,
-                    releaseFailure); }
-            catch (Throwable ignored) { /* must still close */ }
-            if (_closed == 0) close(CloseReason.ENCODING_ERROR);
-        }
-    }
-
-    private boolean onReadFrame(ByteBuffer wire, int bodyStart, int bodyLength) {
-        if (_closing != 0) return _closed == 0 && _disconnecting == 0;
-        if (!_client.isConnected()) return false;
-
-        // Preserve the empty-packet flood handling (wire length == 2).
-        if (bodyLength == 0) {
-            if (_client.incrementEmptyPacketCount() <= ConnectionConfig.PACKET_LIMIT_PER_SEC) {
-                return true;
-            }
-            _client.disconnect();
-            return false;
-        }
-        _client.resetEmptyPacketCount();
-
-        // Lineage decrypt consumes its 4-byte cipher prefix and requires 8 bytes.
-        if (bodyLength < 8) {
-            _client.disconnect();
-            return false;
-        }
-
-        // Exactly one full decrypt per frame: it advances the rolling cipher
-        // state, including filtered and unknown opcodes. Do not preview first.
-        final DecodeState state = acquireDecodeState();
-        try {
-            final ReadBuffer decoded = state.buffer;
-            boolean success = false;
-            try {
-                final boolean hasCipher = readCipher() != null;
-                decoded.resetTrusted(wire, bodyStart, bodyLength);
-                if (decrypt(decoded, 0, bodyLength)) {
-                    decoded.limit(bodyLength - 4);
-                    if (decoded.remaining() == 0) {
-                        success = inboundHandlerConnected();
-                    } else if (!_client.checkPacketRateLimit(System.currentTimeMillis())) {
-                        final int opcode = decoded.readUnsignedByte();
-                        if (hasCipher
-                                && !CPacketHandler.isFastOpcode(opcode)) {
-                            // The unknown-opcode filter runs AFTER decrypt,
-                            // so later packets retain the correct key state.
-                            NetworkSafeLoadManager.isFilter(_client, opcode);
-                            success = true;
-                        } else if (NetworkSafeLoadManager.isFilter(_client, opcode)
-                                != NetworkSafeLoadManager.RESULT_FILTER) {
-                            if (CPacketHandler.isDirectOpcode(opcode)
-                                    || (_client.isGameSessionReady()
-                                    && !CPacketHandler.isSessionOpcode(opcode))) {
-                                dispatchDecodedFrame(opcode, decoded);
-                            } else {
-                                synchronized (_client) {
-                                    if (_client.isConnected()) {
-                                        dispatchDecodedFrame(opcode, decoded);
-                                    }
-                                }
-                            }
-                            success = inboundHandlerConnected();
-                        } else {
-                            success = inboundHandlerConnected();
-                        }
-                    } else {
-                        _client.disconnect();
-                        return false;
-                    }
-                } else {
-                }
-            } catch (Throwable error) {
-                LOG.log(Level.WARNING, "[I/O OnRead] packet decode failed", error);
-            }
-            // DecodeState's outer finally releases the same ReadBuffer once.
-            if (!success) _client.disconnect();
-            return success;
-        } finally {
-            state.buffer.clear();
-            state.active = false;
-        }
+        return inboundHandlerConnected();
     }
 
     /** Graceful disconnect is an accepted handler outcome, not a decode error. */
     private boolean inboundHandlerConnected() {
         return _closed == 0 && _disconnecting == 0
-                && (_closing != 0 || _client.isConnected());
+                && (_closing != 0 || this.isConnected());
     }
 
-    /**
-     * A fused READ owns the SEND serializer only while decoding/framing.
-     * Game opcode handlers can run for tens of milliseconds; retaining the
-     * 512-slot SEND token across them strands unrelated NPC/send producers
-     * and causes false REJECT_SERIALIZER at only a few KiB of wire backlog.
-     * Release using the existing drain/reacquire handshake BEFORE the handler;
-     * the READ pump still owns its READ buffer and next-read registration.
-     */
-    private void releaseFusedReadSendOwner() {
-        if (!_readSocketOwnerActive) return;
-        if (_socketOwner != Thread.currentThread()
-                || (int) SOCKET_DRAINING.getVolatile(this) == 0)
-            throw new IllegalStateException("fused READ lost socket serializer ownership");
-        _readSocketOwnerActive = false;
-        drainSocketCallbacksAcquired();
-    }
 
-    private void dispatchDecodedFrame(int opcode, ReadBuffer decoded) {
+    private void dispatchDecodedFrame(UserPacketCallbackMap.PacketFunc callback, Disassemble decoded) {
         // Even if this handler blocks on game logic or client synchronization,
         // unrelated SEND ticket owners must be able to drain immediately.
         releaseFusedReadSendOwner();
-        final CPacketHandler.PacketHandler handler = CPacketHandler.HANDLERS[opcode & 0xFF];
         // Only the current socket READ pump can set this flag. A full buffer
         // owns the SEND burst and its finally always flushes it.
         if (_readPassBurstActive) {
-            if (handler != null) handler.execute(decoded, _client);
+            callback.execute(decoded, this);
             // With large responses, READ pressure may stop the pass after a
             // single request. Submit its already accepted output immediately;
             // do not make that request wait for the outer frame-loop epilogue.
@@ -3332,7 +2419,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         }
         ++burst.depth;
         try {
-            if (handler != null) handler.execute(decoded, _client);
+            callback.execute(decoded, this);
             // The ordinary single-frame path exits the scope below. Its
             // finally performs the one mandatory flush, including on throw.
             // Nested dispatch must still flush immediately even while the
@@ -3343,541 +2430,13 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         }
     }
 
-    private boolean serializeSocketCallback(long kind, long argument) {
-        if (canExecuteOwnerControlDirect()) {
-            if (kind == SOCKET_SEND_START) driveWriteOnce();
-            else if (kind == SOCKET_WRITE_COMPLETE
-                    && WRITE_EVENT.compareAndSet(this, argument, 0L))
-                drainWriteCompletion(argument);
-            return true;
-        }
-        for (;;) {
-            final int pending = (int) SOCKET_PENDING.getVolatile(this);
-            if (pending >= SOCKET_REJECT_AT) return false;
-            if (SOCKET_PENDING.compareAndSet(this, pending, pending + 1)) break;
-        }
-        final long ticket = (long) SOCKET_TICKET.getAndAdd(this, 1L);
-        final int slot = (int) ticket & SOCKET_MASK;
-        SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, argument);
-        SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, kind);
-        drainSocketCallbacks();
-        return true;
-    }
-
-    /**
-     * A packed SEND still occupies a FIFO CANCELLED ticket until the owner
-     * consumes it. If the current thread already owns the serializer, a plain
-     * drainSocketCallbacks() CAS fails and leaves hundreds of ready slots in
-     * the 512-entry ring. Drive the ready prefix with the existing owner token.
-     *
-     * Never recurse during an active ticket or inside write(): their outer
-     * serializer loop will drain after the callback/provider returns.
-     */
-    private void drainPublishedSocketCallbacks() {
-        if (_socketOwner == Thread.currentThread()
-                && (int) SOCKET_DRAINING.getVolatile(this) != 0) {
-            if (!_socketPosting && !_socketExecutingTicket)
-                drainSocketCallbacksOwnedReady();
-            return;
-        }
-        drainSocketCallbacks();
-    }
-
-    /** First contender becomes the inline drainer; other callers return. */
-    private void drainSocketCallbacks() {
-        if (!SOCKET_DRAINING.compareAndSet(this, 0, 1)) return;
-        drainSocketCallbacksAcquired();
-    }
-
-    /**
-     * Consume only ready FIFO callbacks while the current thread holds the
-     * serializer. Never releases the ownership bit: a fused READ still owns
-     * it until its outer finally runs. An unsealed foreign ticket stops the
-     * drain rather than permitting later SENDs to overtake it.
-     */
-    private void drainSocketCallbacksOwnedReady() {
-            for (;;) {
-                // Deferred owner-inline completions precede any SEND ticket
-                // reserved after their callback. Consume only after write()
-                // returned; kickWrite may post another inline completion, so
-                // drive this iteratively rather than recursively.
-                if (INLINE_WRITE_COMPLETION && _inlineWriteCompletion != 0L) {
-                    final long inline = _inlineWriteCompletion;
-                    _inlineWriteCompletion = 0L;
-                    try {
-                        // A mailbox retirement must be atomic. Keeping the
-                        // compare-and-clear protects a late/duplicate provider
-                        // callback or unexpected CLOSE race from losing an event.
-                        // The owner still consumes only after write() returns.
-                        if (WRITE_EVENT.compareAndSet(this, inline, 0L))
-                            drainWriteCompletion(inline);
-                    } catch (Throwable failure) { close(); }
-                    continue;
-                }
-                final int pending = (int) SOCKET_PENDING.getVolatile(this);
-                final int slot = (int) _socketHead & SOCKET_MASK;
-                final long kind = pending == 0 ? 0L
-                        : (long) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, slot);
-                // Consume a completed on-wire WRITE only at an empty or
-                // unpublished FIFO head. Published earlier tickets still run
-                // in order. No WRITE_COMPLETE ticket exists for this event,
-                // so an identical later completion value cannot be mistaken
-                // for an old queued callback.
-                if (_prefixWriteCompletion != 0L && !_socketPosting
-                        && (pending == 0 || kind == 0L)) {
-                    final long prefix = _prefixWriteCompletion;
-                    _prefixWriteCompletion = 0L;
-                    try {
-                        if (WRITE_EVENT.compareAndSet(this, prefix, 0L))
-                            drainWriteCompletion(prefix);
-                    } catch (Throwable failure) { close(); }
-                    continue;
-                }
-                if (pending == 0 || kind == 0L) break;
-                final long argument = (long) SOCKET_ARGUMENT_SLOT.getAcquire(_socketArguments, slot);
-                final CIOBufferEx sendLease = kind == SOCKET_SEND_ENQUEUE
-                        ? _socketSendArguments[slot] : null;
-                _socketSendArguments[slot] = null;
-                SOCKET_ARGUMENT_SLOT.setRelease(_socketArguments, slot, 0L);
-                SOCKET_CALLBACK_SLOT.setRelease(_socketCallbacks, slot, 0L);
-                ++_socketHead;
-                // An on-send-progress callback can reenter this owner drain.
-                // Preserve the surrounding ticket's posting/inline state.
-                final boolean outerExecutingTicket = _socketExecutingTicket;
-                if (INLINE_WRITE_COMPLETION) _socketExecutingTicket = true;
-                try {
-                    if (kind == SOCKET_WRITE_COMPLETE) {
-                        if (WRITE_EVENT.compareAndSet(this, argument, 0L))
-                            drainWriteCompletion(argument);
-                    } else if (kind == SOCKET_SEND_START) {
-                        driveWriteOnce();
-                    } else if (kind == SOCKET_SEND_ENQUEUE && sendLease != null) {
-
-                        acceptStagedSend(sendLease);
-                    } else if (kind == SOCKET_PACKED_ACTION) {
-                        acceptPackedAction(argument);
-                    } else if (kind != SOCKET_CANCELLED) {
-                        close();
-                    }
-                } catch (Throwable failure) {
-                    close();
-                } finally {
-                    if (INLINE_WRITE_COMPLETION) _socketExecutingTicket = outerExecutingTicket;
-                    SOCKET_PENDING.getAndAdd(this, -1);
-                }
-            }
-    }
-
-    /** The caller already holds _socketDraining == 1. */
-    private void drainSocketCallbacksAcquired() {
-        for (;;) {
-            _socketOwner = Thread.currentThread();
-            drainSocketCallbacksOwnedReady();
-
-            // A SEND_START notification is not a payload reservation. Every
-            // attached SEND was already consumed in ticket order above; any
-            // earlier unsealed ticket keeps later SENDs in that FIFO ring.
-            // A reserved but not yet published FIFO ticket bars newer SENDs.
-            // It cannot hold up an already committed, ready _writing prefix.
-            if (COALESCE_SEND_START
-                    && (int) SOCKET_START_PENDING.getAcquire(this) != 0
-                    && ((int) SOCKET_PENDING.getVolatile(this) == 0
-                        || hasCommittedWriteReady())
-                    && (int) SOCKET_START_PENDING.getAndSet(this, 0) != 0) {
-                try { driveWriteOnce(); }
-                catch (Throwable failure) { close(); }
-            }
-
-            if (_closed != 0 && (int) SOCKET_PENDING.getVolatile(this) == 0) {
-                final long stranded = (long) WRITE_EVENT.getAndSet(this, 0L);
-                if (stranded != 0L) {
-                    try { drainWriteCompletion(stranded); }
-                    catch (Throwable ignored) { close(); }
-                }
-                try { driveWriteOnce(); }
-                catch (Throwable ignored) { close(); }
-            }
-            
-            // The coalesced SEND_START drive above can complete write()
-            // inline after the inner loop has already exited. Keep the
-            // current owner until the deferred completion is retired.
-            if (INLINE_WRITE_COMPLETION && _inlineWriteCompletion != 0L)
-                continue;
-
-            final int nextSlot = (int) _socketHead & SOCKET_MASK;
-            _socketOwner = null;
-            // This store must precede the readiness loads below (StoreLoad).
-            // A release-only store permits both this owner to miss a newly
-            // published callback and its publisher to observe the old owner.
-            // Then the ready callback has no drainer and no future I/O to
-            // wake it. Volatile release closes that lost-wakeup window.
-            SOCKET_DRAINING.setVolatile(this, 0);
-            
-            // Release/reacquire handshake: a writer that posts just before
-            // release sees the old owner, which must recheck this bit; a
-            // writer arriving afterwards can itself acquire the token.
-            // A deferred start may progress across an unpublished head only
-            // when an earlier committed WRITE is ready. Otherwise wait for
-            // the publisher instead of spinning on an empty slot.
-            final int pending = (int) SOCKET_PENDING.getVolatile(this);
-            final boolean startReady = COALESCE_SEND_START
-                    && (int) SOCKET_START_PENDING.getAcquire(this) != 0
-                    && (pending == 0 || hasCommittedWriteReady());
-            final boolean callbackReady = pending != 0
-                    && (long) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, nextSlot) != 0L;
-            // A foreign completion may publish the prefix after this owner
-            // checked the blocked head but before it released its token.
-            // Reacquire rather than losing the sole completion notification.
-            final boolean prefixReady = _prefixWriteCompletion != 0L && !_socketPosting;
-            if ((!startReady && !callbackReady && !prefixReady)
-                    || !SOCKET_DRAINING.compareAndSet(this, 0, 1)) break;
-        }
-        notifyClosedWhenReleased();
-    }
-
-    /**
-     * An unpublished FIFO ticket bars later SENDs, not the already committed
-     * prefix. A ready _writing lease was selected before that ticket and can
-     * be posted without consuming or overtaking the unpublished slot.
-     * Check under the existing state lock; never issue provider WRITE in it.
-     */
-    private boolean hasCommittedWriteReady() {
-        _stateLock.lock();
-        try {
-            return _writing != null && !_writing._ioPending;
-        } finally {
-            _stateLock.unlock();
-        }
-    }
-
-    /** SEND registration and next-WRITE selection, executed by the serializer. */
-    private void kickWrite() {
-        if (!COALESCE_SEND_START) {
-            if (!serializeSocketCallback(SOCKET_SEND_START, 0L)) close();
-            return;
-        }
-        // A ticket-free READ owner cannot bypass an earlier reserved SEND.
-        if (canExecuteOwnerControlDirect()) {
-            // Already-posted WRITE owns the committed FIFO prefix. Its
-            // completion (or failure/close) drives the next lease. Avoid
-            // reacquiring _stateLock only to find _ioPending=true. Keep the
-            // original wakeup path for foreign/unpublished FIFO reservations.
-            final CIOBufferEx active = _writing;
-            if (_closed == 0 && _closing == 0 && active != null && active._ioPending)
-                return;
-            driveWriteOnce();
-            return;
-        }
-        SOCKET_START_PENDING.setRelease(this, 1);
-        drainSocketCallbacks();
-    }
-
-    private void driveWriteOnce() {
-        CIOBufferEx current = null;
-        boolean gather = false;
-        boolean cancelled = false;
-        _stateLock.lock();
-        try {
-            if (_writing != null && !_writing._ioPending) {
-                current = _writing;
-                cancelled = (_closed != 0);
-                if (!cancelled && !current.shared() && _gatherCount == 0 && _queued != 0) {
-                    if (_gatherFrames == null) {
-                        _gatherFrames = new CIOBufferEx[GATHER_MAX_FRAMES];
-                        _gatherBuffers = new ByteBuffer[GATHER_MAX_FRAMES];
-                    }
-                    int totalBytes = current.wireLength();
-                    _gatherFrames[0] = current;
-                    _gatherCount = 1;
-                    while (_queued != 0 && _gatherCount < GATHER_MAX_FRAMES) {
-                        final CIOBufferEx candidate = _pending[_head];
-                        if (candidate.shared()) break; // immutable source is an ordered WRITE boundary
-                        if (totalBytes + candidate.wireLength() > GATHER_MAX_BYTES)
-                            break;
-                        _pending[_head] = null;
-                        if (++_head == _pending.length) _head = 0;
-                        --_queued;
-                        _gatherFrames[_gatherCount++] = candidate;
-                        totalBytes += candidate.wireLength();
-                    }
-                    if (_gatherCount == 1) {
-                        _gatherFrames[0] = null;
-                        _gatherCount = 0;
-                    }
-                }
-                gather = _gatherCount > 1;
-                current._ioPending = true;
-            }
-        } finally {
-            _stateLock.unlock();
-
-        }
-
-        if (current != null) {
-            if (cancelled) {
-                if (gather) completeGather(false);
-                else completeWrite(current, false);
-            } else if (gather) postGather();
-            else postWrite(current);
-        }
-    }
-
-    /** Ordered packet leases; native owns per-frame cipher and serialized SEND/WRITE. */
-    private void postGather() {
-        if (_closed != 0) {
-            completeGather(false);
-            return;
-        }
-        try {
-            boolean preparedAny = false;
-            for (int i = 0; i < _gatherCount; i++) {
-                final CIOBufferEx lease = _gatherFrames[i];
-                final ByteBuffer bytes = lease.buffer();
-                if(nativeDirect)prepareNativeFrames(lease);
-                else if (!lease._writePrepared) {
-                    preparedAny = true;
-                    if (lease._packedFrames ? !preparePackedEncryption(lease)
-                            : !encrypt(lease.writer(),
-                                    CIOBufferPool.HEADER_BYTES,
-                                    lease.wireLength() - CIOBufferPool.HEADER_BYTES)) {
-                        completeGather(false);
-                        return;
-                    }
-                    bytes.limit(lease.wireLength());
-                    bytes.position(0);
-                    lease._writePrepared = true;
-
-                }
-                _gatherBuffers[i] = bytes;
-            }
-
-
-            _socketPosting = true;
-            try {
-                if(nativeDirect)_channel.SendConstBuffer(_gatherBuffers,0,_gatherCount,this,_gatherFrames[0]._nativeSendFlags);
-                else _channel.write(_gatherBuffers, 0, _gatherCount, this);
-            } finally {
-                _socketPosting = false;
-
-            }
-        } catch (Throwable error) {
-            LOG.log(Level.WARNING, "[CIO WRITE] gather post failed remote=" + _remoteAddress, error);
-            // A provider may publish a completion before throwing. Let the
-            // serializer consume the mailbox exactly once after write returns.
-            if (INLINE_WRITE_COMPLETION && (long) WRITE_EVENT.getVolatile(this) != 0L) close();
-            else completeGather(false);
-        }
-    }
-
-    private void completeGather(boolean success) {
-
-        CIOBufferEx next = null;
-        boolean resumeInbound = false;
-        Throwable releaseFailure = null;
-        _stateLock.lock();
-        try {
-            if (_gatherCount <= 1 || _writing != _gatherFrames[0]) {
-                close();
-                return;
-            }
-            int releasedBytes = 0;
-            int releasedFrames = 0;
-            for (int i = 0; i < _gatherCount; i++) {
-                final CIOBufferEx frame = _gatherFrames[i];
-                releasedBytes += frame.wireLength();
-                releasedFrames += frame._frameCount;
-                try { _pool.release(frame); }
-                catch (Throwable failed) {
-                    if (releaseFailure == null) releaseFailure = failed;
-                    else if (releaseFailure != failed) releaseFailure.addSuppressed(failed);
-                    success = false;
-                } finally {
-                    _gatherFrames[i] = null;
-                    _gatherBuffers[i] = null;
-                }
-            }
-            // READ resumes once, after all gather frames have been retired.
-            resumeInbound = bytesReleased(releasedBytes, releasedFrames);
-            _gatherCount = 0;
-            _writing = null;
-            if (success && _closed == 0 && _queued != 0) {
-                // The next lease is already committed in FIFO order. Do not
-                // bypass unsealed producer tickets or the gather path.
-                next = _pending[_head];
-                _pending[_head] = null;
-                if (++_head == _pending.length) _head = 0;
-                --_queued;
-                _writing = next;
-                _zeroWriteCompletions = 0;
-            }
-        } finally {
-            _stateLock.unlock();
-
-        }
-        if (releaseFailure != null) try {
-            LOG.log(Level.WARNING, "[CIO WRITE] gather lease release failed remote="
-                    + _remoteAddress, releaseFailure);
-        } catch (Throwable ignored) { /* close broken connection below */ }
-        if (!success) close();
-        else if (next != null) {
-
-            kickWrite();
-        }
-        if (resumeInbound && _closed == 0) kickRead();
-        if (success && _closed == 0) notifySendSlotAvailable();
-        notifyClosedWhenReleased();
-    }
-
-    private void notifySendSlotAvailable() {
-        try { onSendProgress(); } catch (Throwable failure) { close(); }
-    }
-
-    private void postWrite(CIOBufferEx lease) {
-        if (_closed != 0) {
-            lease._ioPending = false;
-            completeWrite(lease, false);
-            return;
-        }
-        try {
-            final ByteBuffer bytes = lease.buffer();
-            final boolean preparing = !lease._writePrepared;
-            if(nativeDirect)prepareNativeFrames(lease);
-            else if (preparing) {
-                final WriteBuffer writer = lease.writer();
-                if (lease._packedFrames ? !preparePackedEncryption(lease)
-                        : !encrypt(writer,
-                                CIOBufferPool.HEADER_BYTES,
-                                lease.wireLength() - CIOBufferPool.HEADER_BYTES)) {
-                    lease._ioPending = false;
-                    completeWrite(lease, false);
-                    return;
-                }
-                bytes.limit(lease.wireLength());
-                bytes.position(0);
-                lease._writePrepared = true;
-
-            }
-
-
-            _socketPosting = true;
-            try {
-                if (lease.shared()) {
-                    // Transfer this FIFO reference to the downcall. Native
-                    // retains the CIOBufferEx block before returning, so the
-                    // shared producer handle need not wait for wire completion.
-                    final CAsyncSendConstBuffer.Source source = lease._sharedSource;
-                    if (source == null) throw new IllegalStateException("shared WRITE submitted twice");
-                    lease._sharedSource = null;
-                    try { _channel.SendConstBuffer(bytes,source.handle,this,lease._nativeSendFlags); }
-                    finally { source.release(); }
-                }
-                else if(nativeDirect)_channel.SendV(bytes,this,lease._nativeSendFlags);
-                else _channel.write(bytes, this);
-            } finally {
-                _socketPosting = false;
-
-            }
-        } catch (Throwable error) {
-            LOG.log(Level.WARNING, "[CIO WRITE] post failed remote=" + _remoteAddress, error);
-            if (INLINE_WRITE_COMPLETION && (long) WRITE_EVENT.getVolatile(this) != 0L) close();
-            else {
-                lease._ioPending = false;
-                completeWrite(lease, false);
-            }
-        }
-    }
-
-    private void completeWrite(CIOBufferEx lease, boolean success) {
-
-        CIOBufferEx next = null;
-        boolean resumeInbound;
-        Throwable releaseFailure = null;
-        _stateLock.lock();
-        try {
-            if (_writing != lease) {
-                close();
-                return;
-            }
-            resumeInbound = bytesReleased(lease.wireLength(), lease._frameCount);
-            try { _pool.release(lease); }
-            catch (Throwable failed) { releaseFailure = failed; success = false; }
-            // Release failures must not leave the completed lease as _writing:
-            // otherwise close()/the next WRITE can never make progress.
-            _writing = null;
-            if (success && _closed == 0 && _queued != 0) {
-                // The next lease is already committed in FIFO order. Do not
-                // bypass unsealed producer tickets or the gather path.
-                next = _pending[_head];
-                _pending[_head] = null;
-                if (++_head == _pending.length) _head = 0;
-                --_queued;
-                _writing = next;
-                _zeroWriteCompletions = 0;
-            }
-        } finally {
-            _stateLock.unlock();
-
-        }
-        if (releaseFailure != null) try {
-            LOG.log(Level.WARNING, "[CIO WRITE] completed lease release failed remote="
-                    + _remoteAddress, releaseFailure);
-        } catch (Throwable ignored) { /* close broken connection below */ }
-        if (!success) {
-            close();
-        } else if (next != null) {
-
-            kickWrite();
-        }
-        if (resumeInbound && _closed == 0) kickRead();
-        if (success && _closed == 0) notifySendSlotAvailable();
-        notifyClosedWhenReleased();
-    }
-
-    /** No allocation; useful for admission diagnostics and slow-peer checks. */
-    public int pendingSendBytes() {
-        _stateLock.lock();
-        try { return _outstandingWireBytes + _reservedWireBytes; }
-        finally { _stateLock.unlock(); }
-    }
-
-    /** True when the connection's outbound backlog allows further socket reads. */
-    public boolean isSendReadWritable() { return !_sendReadPaused; }
-
-    /** Snapshot only; includes the active WRITE, queued frames and reserved producers. */
-    public int pendingSendFrames() {
-        _stateLock.lock();
-        try { return physicalSendLeasesLocked(); }
-        finally { _stateLock.unlock(); }
-    }
-
-    private boolean isWriteIdleLocked() {
-        // A primitive SOCKET_PACKED_ACTION is already accepted and charged
-        // to outstanding accounting BEFORE it becomes a physical SEND lease.
-        // A drain callback or graceful close must not overtake that FIFO ticket.
-        // Do not use _socketPending here: it includes the currently executing
-        // WRITE-completion control ticket and could prevent drain forever.
-        return _queued == 0 && _reservedDirect == 0 && _stagedSends == 0
-                && _writing == null && _outstandingWireBytes == 0
-                && _outstandingFrames == 0 && _reservedWireBytes == 0;
-    }
-
-    public boolean isWriteIdle() {
-        _stateLock.lock();
-        try { return isWriteIdleLocked(); }
-        finally { _stateLock.unlock(); }
-    }
-
-    public boolean isOpen() {
-        return _closed == 0 && _channel.isOpen();
-    }
-
     /** Transport close callback is emitted after every in-flight I/O lease is released. */
     public boolean isCloseComplete() {
         return (_closeNotified != 0);
     }
 
-    private void notifyClosedWhenReleased() {
-        if (_closed == 0 || !_channel.isNativeIoDrained() || !_readReleased || _nativeGamePending
+    @Override final void notifyClosedWhenReleased() {
+        if (_closed == 0 || (socketLifecycle & IO_DRAINED) == 0 || !_readReleased
                 || _socketDraining != 0 || _socketPending != 0
                 || _writeEvent != 0L) return;
         _stateLock.lock(); try {
@@ -3885,21 +2444,38 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         } finally { _stateLock.unlock(); }
         if (!CLOSE_NOTIFIED.compareAndSet(this, 0, 1)) return;
         clearCipher();
-        if (_closedCallback != null) {
-            try {
-                _closedCallback.onClosed(this);
-            } catch (Throwable ignored) {
-                // Never retain a closed socket when a lifecycle observer fails.
+        try {
+            if (_gameSession) onTransportClosed();
+        } finally {
+            if (_closedCallback != null) {
+                try {
+                    _closedCallback.onClosed(this);
+                } catch (Throwable ignored) {
+                    // Never retain a closed socket when a lifecycle observer fails.
+                }
             }
         }
     }
 
-    private void closeGracefully(){close(true, CloseReason.GRACEFUL_CLOSE);}
-    @Override public void close(){close(false, CloseReason.SERVER_CLOSE);}
-    private void close(CloseReason reason) { close(false, reason); }
-    private void close(boolean graceful, CloseReason reason) {
+    private void closeGracefully(){close(true);}
+    @Override public void close(){_gameSessionReady = false; close(false);}
+    private void close(boolean graceful) {
         if (!CLOSED.compareAndSet(this, 0, 1)) return;
-        CNetworkDiagnostics.javaClose(networkTrace, reason);
+        finishClose(graceful);
+    }
+
+    /** Claim the disconnect while the original actor still owns this socket. */
+    public void closeIfCurrentCharacter(L1PcInstance pc, int stamp) {
+        synchronized (this) {
+            if (pc == null || !pc.isItemTransferSession(this, stamp)
+                    || !CLOSED.compareAndSet(this, 0, 1)) return;
+            _gameSessionReady = false;
+        }
+        // Transport teardown has its own locks and must not run under this monitor.
+        finishClose(false);
+    }
+
+    private void finishClose(boolean graceful) {
         // Session observer / Native packet cleanup can fail independently of
         // transport shutdown. Neither may strand the SEND/READ leases.
         try { onTransportClosing(); }
@@ -3907,12 +2483,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             try { LOG.log(Level.WARNING, "[CIO CLOSE] session cleanup failed", failure); }
             catch (Throwable ignored) { /* continue closing */ }
         }
-        try { cancelQueuedNativePacket(); }
-        catch (Throwable failure) {
-            try { LOG.log(Level.WARNING, "[CIO CLOSE] pending Native packet cleanup failed", failure); }
-            catch (Throwable ignored) { /* continue closing */ }
-        }
-        _networkDeadline = null;
+        deadlinesConfigured = false;
         // Failure-only report, outside state-lock/serializer ownership. A
         // rejected frame can be the cause of this disconnect, but is not
         // treated as proof: the peer may have closed for a different reason.
@@ -3935,7 +2506,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             } finally { _stateLock.unlock(); }
             final long head = _socketHead;
             final Thread owner = _socketOwner;
-            final long headKind = (long) SOCKET_CALLBACK_SLOT.getAcquire(
+            final long headKind = (byte) SOCKET_CALLBACK_SLOT.getAcquire(
                     _socketCallbacks, (int) head & SOCKET_MASK);
             LOG.warning("[CIO SEND] closing socket after rejection reason=" + reject
                     + " remote=" + _remoteAddress
@@ -3956,8 +2527,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         }
         ON_DRAINED.setVolatile(this, null);
         try {
-            if (graceful) _channel.closeGracefully();
-            else _channel.close();
+            peer.requestClose(graceful);
         } catch (Throwable failure) {
             // Native transport close failure must not skip Java FIFO cleanup.
             try { LOG.log(Level.WARNING, "[CIO CLOSE] transport close failed remote="
@@ -4001,63 +2571,40 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
     }
 
 
-    /**
-     * Receipt-bearing constant-buffer admission for stateful broadcasts.
-     * Unlike enqueueConstBuffer(), false means no shared frame was staged.
-     * No existing sender semantics are changed.
-     */
-    public boolean enqueueConstBufferConfirmed(CAsyncSendConstBuffer.Source source, int pendingLimit) {
-        CIOBufferEx lease = null;
-        boolean accepted = false, failed = false;
-        _stateLock.lock();
-        try {
-            if (_closed != 0 || _closing != 0 || !ownsConstBuffer(source)
-                    || _outstandingWireBytes + _reservedWireBytes >= pendingLimit) return false;
-            lease = _pool.acquireShared(source);
-            accepted = lease != null && stageOutboundFrameLocked(lease, false);
-            failed = !accepted;
-        } catch (Throwable failure) {
-            failed = true;
-        } finally {
-            try { if (!accepted && lease != null) _pool.release(lease); }
-            finally { _stateLock.unlock(); }
-        }
-        if (accepted) finishStagedSend(lease, false);
-        else if (failed) close(CloseReason.SEND_REJECTED);
-        return accepted;
+    /** Immutable pooled plaintext -> regular ordered per-socket SEND lease. */
+    public boolean sendFrozenWire(ByteBuffer frozenFrame) {
+        return sendFrozenWire(frozenFrame, false);
     }
 
+    /** Visual broadcast backpressure may skip this socket without closing it. */
+    public boolean sendFrozenWireBestEffort(ByteBuffer frozenFrame) {
+        return sendFrozenWire(frozenFrame, true);
+    }
 
-    /** Uniform frozen-frame admission for transport modes without a reusable
-     * native ConstBuffer handle. Bytes are already serialized once by the
-     * broadcaster. This is NOT a packet-specific serializer or fallback.
-     * The normal direct frame reserves a FIFO ticket before any byte is copied.
-     */
-    /** Immutable native pooled plaintext -> regular per-socket FIFO lease.
-     * Used only when the recipient belongs to a different native pool owner
-     * or cannot accept a native shared source. No Java byte[] is created.
-     */
-    public boolean sendFrozenWire(java.nio.ByteBuffer nativeFrame) {
-        if (nativeFrame == null || !isClientConnected()) return false;
-        final int length = nativeFrame.remaining();
-        final int begin = nativeFrame.position();
+    private boolean sendFrozenWire(ByteBuffer frozenFrame, boolean optional) {
+        if (frozenFrame == null || !isClientConnected()) return false;
+        final int length = frozenFrame.remaining();
+        final int begin = frozenFrame.position();
         if (length <= CIOBufferPool.HEADER_BYTES || length > CIOBufferPool.MAX_WIRE_BYTES
-                || ((nativeFrame.get(begin) & 255)
-                    | ((nativeFrame.get(begin + 1) & 255) << 8)) != length) return false;
-        final CIOFrame frame = beginDirectFrame(length);
-        if (frame == null) return false;
+                || ((frozenFrame.get(begin) & 255)
+                    | ((frozenFrame.get(begin + 1) & 255) << 8)) != length) return false;
+        final CIOFrame frame = beginDirectFrame(length, 0, optional);
+        if (frame == null) {
+            if (optional && isClientConnected()) _pool.recordOptionalBroadcastRefusal();
+            return false;
+        }
         boolean committed = false;
         try {
-            final var writer = frame.buffer();
-            final java.nio.ByteBuffer dest = writer.getBuffer();
-            dest.position(writer.baseOffset() + writer.position());
-            dest.put(dest.position(),nativeFrame,
-                    begin+CIOBufferPool.HEADER_BYTES,
-                    length-CIOBufferPool.HEADER_BYTES);
+            final Assemble writer = frame.buffer();
+            final ByteBuffer dest = writer.getBuffer();
+            dest.put(writer.baseOffset() + writer.position(), frozenFrame,
+                    begin + CIOBufferPool.HEADER_BYTES, length - CIOBufferPool.HEADER_BYTES);
             writer.position(length);
             committed = commitDirectFrame(frame);
+            if (!committed && optional && isClientConnected()) _pool.recordOptionalBroadcastRefusal();
             return committed;
-        } catch (Throwable failure) {
+        } catch (RuntimeException failure) {
+            LOG.log(Level.WARNING, "Failed to enqueue frozen broadcast frame", failure);
             return false;
         } finally {
             if (!committed) abortDirectFrame(frame);
@@ -4073,7 +2620,7 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
         if(frame==null)return false;
         boolean committed=false;
         try {
-            final l1j.server.server.model.network.buffer.WriteBuffer writer=frame.buffer();
+            final l1j.server.server.model.network.buffer.Assemble writer=frame.buffer();
             final java.nio.ByteBuffer memory=writer.getBuffer();
             memory.position(writer.baseOffset()+writer.position());
             memory.put(frameBytes,CIOBufferPool.HEADER_BYTES,
@@ -4081,10 +2628,1110 @@ public final class CUserSocket implements AutoCloseable, CIOThreadCallback.Packe
             writer.position(frameBytes.length);
             committed=commitDirectFrame(frame);
             return committed;
-        } catch(Throwable failure) {
+        } catch(RuntimeException failure) {
+            LOG.log(Level.WARNING, "Failed to enqueue frozen wire frame", failure);
             return false;
         } finally {
             if(!committed)abortDirectFrame(frame);
+        }
+    }
+
+    // L1 game-session state and operations (same socket lifetime).
+
+
+
+
+	private volatile int _packetShard = -1;
+
+	// Authentication-only connections need no separate AtomicBoolean object.
+	private volatile int _shardLogged;
+	private static final VarHandle SHARD_LOGGED;
+	static {
+		try {
+			SHARD_LOGGED = MethodHandles.lookup().findVarHandle(
+					CUserSocket.class, "_shardLogged", int.class);
+		} catch (ReflectiveOperationException e) {
+			throw new ExceptionInInitializerError(e);
+		}
+	}
+
+	private int _emptyPacketCount;
+
+	private volatile Account account;
+	private volatile L1PcInstance _activeChar;
+    private String loginRegistryKey; // guarded by this, published by CAccountContainer
+    // Published only after the full asynchronous character-enter completion.
+    // Prevents a half-initialized IN_GAME state from bypassing session guard.
+    private volatile boolean _gameSessionReady;
+	private int chatCount;
+
+    // Shutdown may dispose the PC only after network drain and asynchronous cleanup.
+    public boolean isLogoutComplete() { return isClientCleanupComplete(); }
+	
+
+	private int _packetCount = 0;
+	private long _lastCheckTime = System.currentTimeMillis();
+
+
+    /** An admitted session must have its initial key packet staged for SEND. */
+    public boolean onConnected() {
+        try {
+            if (!isOpen()) return false;
+            SetKey(Opcodes.getSeed());
+            // sendPacket(byte[]) swallows staging failures. ACCEPT must not treat
+            // a failed initial SEND reservation as a successful login handshake.
+            if (!tryWritePacket(this, new CBytesPacket(Opcodes.S_KEYBYTES))) {
+                clearCipher();
+                return false;
+            }
+            return isOpen();
+        } catch (Exception e) {
+            clearCipher();
+            LOG.log(Level.SEVERE,
+                    String.format("[GameClient Handshake Err] 초기 핸드셰이크 키 전송 실패 - IP: %s", getIp()), e);
+            return false;
+        }
+    }
+
+	protected void onDisconnection() {
+		close();
+	}
+
+
+
+	public void kick() {
+		try {
+            logKick();
+            SC_Disconnect.send(this);
+        }
+		finally { close(); }
+	}
+
+    private void logKick() {
+        LOG.info(String.format(
+                "[GameClient Kick] 강제 강퇴 처리 (DISCONNECT 전송) - IP: %s, Account: %s",
+                getIp(), getAccountName()));
+    }
+
+    /** An administrative kick also retires the exact private-store or auto-clan
+     * session after its transport and packets have drained. */
+    public void kickAndLogout(L1PcInstance pc, int stamp) {
+        tryKickAndLogout(pc, stamp);
+    }
+
+    public boolean tryKickAndLogout(L1PcInstance pc, int stamp) {
+        final boolean startClose;
+        synchronized (this) {
+            if (_activeChar != pc || pc.getNetConnection() != this || pc.getSessionStamp() != stamp) return false;
+            pc.fenceForcedItemTransferRetirement();
+            FORCED_LOGOUT.compareAndSet(this, null, new ForcedLogout(pc, stamp));
+            markLifecycle(FORCED_CHARACTER_CLOSE);
+            startClose = beginClientClose();
+            if (startClose) _gameSessionReady = false;
+        }
+        try {
+            if (startClose) {
+                try {
+                    logKick();
+                    finishClientClose(SC_Disconnect.closePacket());
+                }
+                catch (RuntimeException | Error failure) {
+                    close();
+                    throw failure;
+                }
+            }
+        }
+        finally {
+            if (isClientCleanupComplete()) finishForcedLogout();
+        }
+        return true;
+    }
+
+    /** Terminal packet/I/O drain starts one deferred L1 logout operation. */
+    private void onTransportClosed() {
+        if (!isCloseComplete())
+            throw new IllegalStateException("logout before transport/packet drain");
+        _gameSessionReady = false;
+		if (!markLifecycle(LOGOUT_STARTED)) {
+			// 종료 과정에서는 여러 경로에서 close()가 재진입할 수 있으므로 로그 도배 방지
+			LOG.fine(String.format(
+					"[GameClient Close Dup] 이미 close 처리 중인 클라이언트 - IP: %s", getIp()));
+			return;
+		}
+
+        try { PlaySupport2019.onClientDetached(this); }
+        catch (RuntimeException failure) { LOG.log(Level.WARNING, "Session detach failed during close", failure); }
+        automationSession = null;
+		final L1PcInstance pc = _activeChar;
+
+        if (pc == null) {
+            cleanupAfterLogout(null);
+            return;
+        }
+        final CUserSocketReleaseTask task = new CUserSocketReleaseTask(pc);
+        terminalRelease = task;
+        task.requestRelease();
+    }
+
+    private boolean matchesForcedLogout(L1PcInstance pc, int stamp) {
+        final ForcedLogout request = forcedLogout;
+        return request != null && request.pc() == pc && request.stamp() == stamp;
+    }
+
+    /** A kick arriving after the ordinary release made its decision must still
+     * complete after that release has finished, even if it detached the PC. */
+    private void finishForcedLogout() {
+        final ForcedLogout request = FORCED_LOGOUT.getAndSet(this, null);
+        if (request == null || request.pc().isLogoutStarted()) return;
+        submitTerminalRelease(() -> {
+            final L1PcInstance pc = request.pc();
+            final CUserSocket current = pc.getNetConnection();
+            if (pc.getSessionStamp() == request.stamp() && (current == this || current == null))
+                logoutPlayer(pc);
+        });
+    }
+
+    private static void logoutPlayer(L1PcInstance pc) {
+        try { pc.logout(); }
+        catch (Throwable failure) {
+            LOG.log(Level.SEVERE, "[GameClient Close] deferred player logout failed", failure);
+        }
+    }
+
+    private void submitTerminalRelease(Runnable task) {
+        try {
+            CSessionLifecycle.release(task);
+        } catch (Exception failure) {
+            LOG.log(Level.SEVERE, "[GameClient Close] deferred logout admission failed", failure);
+            // Wakes may come from CacheD or a game owner as well as the transport.
+            try { Thread.ofVirtual().name("CIO-logout-recovery").start(task); return; }
+            catch (Throwable startFailure) {
+                LOG.log(Level.SEVERE, "[GameClient Close] emergency logout thread unavailable", startFailure);
+            }
+            task.run();
+        }
+    }
+
+
+	private void cleanupAfterLogout(L1PcInstance pc) {
+        try { registry.releaseCleanupIp(this); }
+        catch (RuntimeException failure) { LOG.log(Level.WARNING, "Connection limit release failed", failure); }
+
+		try {
+			CAccountContainer.getInstance().logout(this);
+		} catch (Throwable e) {
+			LOG.log(Level.WARNING, "CAccountContainer logout 예외 발생", e);
+		}
+
+		try {
+			if (_activeChar == pc) {
+                final boolean detachPrivateStore = pc != null && pc.isPrivateShop() && pc.getNetConnection() == this;
+                try {
+                    setActiveChar(null);
+                } finally {
+                    if (detachPrivateStore && pc.getNetConnection() == this) pc.setNetConnection(null);
+                }
+			}
+		} catch (Throwable ignored) {
+		}
+
+		try {
+			// 메모리 제거
+			SC_CRAFT_LIST_ALL_ACK.onDisconnect(this);
+            clearCipher();
+			setAccount(null);
+
+			disconnect();
+
+			setConnectionState(CConnectionState.DISCONNECTED);
+		} catch (Throwable e) {
+			LOG.log(Level.WARNING, "disconnect 처리 중 예외 발생", e);
+		} finally {
+            // Hybrid handoff is allowed only after full logout/session removal.
+            try { DominationHybrid.onClientClosed(this); }
+            finally {
+                onClientCleanupComplete();
+                finishForcedLogout();
+            }
+		}
+	}
+
+    // Coalesce re-entry requests while the detached merchant is being retired.
+    private volatile boolean privateStoreRetirementPending;
+    private volatile LoginDbLoad loginDbLoad;
+
+    public boolean isPrivateStoreRetirementPending() { return privateStoreRetirementPending; }
+
+    public synchronized boolean tryBeginPrivateStoreRetirement() {
+        if (privateStoreRetirementPending || loginDbLoad != null) return false;
+        privateStoreRetirementPending = true;
+        return true;
+    }
+
+    public synchronized void endPrivateStoreRetirement() {
+        privateStoreRetirementPending = false;
+    }
+
+    /** A single detached login read owns the socket until its owner completes it. */
+    public static final class LoginDbLoad {
+        private final CConnectionState state;
+        private final Account account;
+
+        private LoginDbLoad(CConnectionState state, Account account) {
+            this.state = state;
+            this.account = account;
+        }
+    }
+
+    public boolean isLoginDbLoadPending() { return loginDbLoad != null; }
+
+    public synchronized LoginDbLoad tryBeginLoginDbLoad(CConnectionState state, Account account) {
+        if (loginDbLoad != null || privateStoreRetirementPending || !matchesLoginState(state, account)) return null;
+        return loginDbLoad = new LoginDbLoad(state, account);
+    }
+
+    public boolean isCurrentLoginDbLoad(LoginDbLoad request) {
+        return request != null && loginDbLoad == request && matchesLoginState(request.state, request.account);
+    }
+
+    public synchronized boolean finishLoginDbLoad(LoginDbLoad request) {
+        if (request == null || loginDbLoad != request) return false;
+        loginDbLoad = null;
+        return true;
+    }
+
+    private boolean matchesLoginState(CConnectionState state, Account account) {
+        return isConnected() && getActiveChar() == null && getConnectionState() == state && getAccount() == account;
+    }
+
+    private volatile PlayerShopView playerShopView;
+
+    public PlayerShopView getPlayerShopView() { return playerShopView; }
+
+    /** Retain only the view whose exact viewer had its list admitted to SEND. */
+    public synchronized void publishPlayerShopView(L1PcInstance viewer, PlayerShopView view) {
+        if (!view.currentFor(this, viewer)) return;
+        playerShopView = view;
+        // Transport closing can clear readiness before acquiring the session monitor.
+        if (view.currentFor(this, viewer)) npcShopView = null;
+        else playerShopView = null;
+    }
+
+    public synchronized void clearPlayerShopView(PlayerShopView expected) {
+        if (playerShopView == expected) playerShopView = null;
+    }
+
+    private volatile NpcShopView npcShopView;
+
+    public NpcShopView getNpcShopView() { return npcShopView; }
+
+    /** Publish only after the matching shop list is admitted to SEND. */
+    public synchronized void publishNpcShopView(L1PcInstance pc, NpcShopView view) {
+        if (view != null && view.currentFor(this, pc)) {
+            playerShopView = null;
+            npcShopView = view;
+        }
+    }
+
+    public void clearNpcShopView(NpcShopView view) {
+        takeNpcShopView(view);
+    }
+
+    public synchronized boolean takeNpcShopView(NpcShopView view) {
+        if (view == null || npcShopView != view) return false;
+        npcShopView = null;
+        return true;
+    }
+
+    public synchronized void clearNpcShopViewFor(L1PcInstance pc) {
+        if (_activeChar == pc) npcShopView = null;
+    }
+
+    public void checkNpcShopRange(L1PcInstance pc) {
+        final NpcShopView view = npcShopView;
+        if (view != null && !view.currentFor(this, pc)) clearNpcShopView(view);
+    }
+
+    // Owned by this session's CIO. Only deferred NPC replies use this state.
+    private long npcDialogueTarget;
+    private int npcDialogueVersion;
+
+    public synchronized void trackNpcDialogue(long smartId, boolean newTalk) {
+        if (newTalk || smartId != npcDialogueTarget) {
+            npcShopView = null;
+            warehouseNpcTarget = 0L;
+            ClearWarehouseView();
+            npcDialogueTarget = smartId;
+            npcDialogueVersion++;
+        }
+        if (smartId != 0L && warehouseNpcTarget != smartId
+                && IsWarehouseActor(_activeChar)
+                && CWorld.getInstance().findObjectBySmartId(smartId) instanceof L1NpcInstance npc
+                && IsWarehouseNpc(npc) && IsInWarehouseRange(_activeChar, npc)) {
+            warehouseNpcTarget = smartId;
+        }
+    }
+
+    // Warehouse-specific dialogue identity; invalidating it does not cancel unrelated NPC replies.
+    // The volatile fast path avoids a monitor or world lookup for ordinary movement.
+    private volatile long warehouseNpcTarget;
+    private int warehouseViewGeneration;
+    private int warehouseViewObjectId;
+    private int warehouseViewKind;
+    private int warehouseViewClanId;
+    private int warehouseViewPassword;
+    private int warehouseViewSession;
+    private int[] warehouseViewItemIds;
+    // One cold-only continuation for the current dialogue. Cancellation can
+    // run under a CIO shard monitor, so it must not acquire the session monitor.
+    private record WarehouseLoad(long ticket, Runnable resume) {}
+    private volatile WarehouseLoad warehouseLoad;
+    private static final AtomicReferenceFieldUpdater<CUserSocket, WarehouseLoad> WAREHOUSE_LOAD =
+            AtomicReferenceFieldUpdater.newUpdater(CUserSocket.class, WarehouseLoad.class, "warehouseLoad");
+    private ClanWarehouse pledgeWarehouseView;
+    private long pledgeWarehouseLease;
+
+    public synchronized int WarehouseViewGeneration() { return warehouseViewGeneration; }
+
+    public synchronized void DeferWarehouseLoad(long ticket, int generation, Runnable resume) {
+        if (ticket <= 0L || generation == 0 || generation != warehouseViewGeneration || resume == null) return;
+        final WarehouseLoad pending = warehouseLoad;
+        if (pending != null && pending.ticket() == ticket) return;
+        warehouseLoad = new WarehouseLoad(ticket, resume);
+    }
+
+    public boolean HasWarehouseLoad(long ticket) {
+        final WarehouseLoad pending = warehouseLoad;
+        return pending != null && pending.ticket() == ticket;
+    }
+
+    public Runnable TakeWarehouseLoad(long ticket) {
+        if (ticket <= 0L) return null;
+        for (;;) {
+            final WarehouseLoad pending = warehouseLoad;
+            if (pending == null || pending.ticket() != ticket) return null;
+            if (WAREHOUSE_LOAD.compareAndSet(this, pending, null)) return pending.resume();
+        }
+    }
+
+    // A valid deposit selection supersedes any deferred list or deposit.
+    public synchronized void ConsumePendingWarehouseDeposit() {
+        if (warehouseLoad != null || warehouseViewKind == -2 || warehouseViewKind == -4 || warehouseViewKind == -8)
+            ClearWarehouseView();
+    }
+
+    public synchronized void ClearWarehouseView() {
+        final ClanWarehouse vault = pledgeWarehouseView;
+        final long lease = pledgeWarehouseLease;
+        pledgeWarehouseView = null;
+        pledgeWarehouseLease = 0L;
+        if (++warehouseViewGeneration == 0) ++warehouseViewGeneration;
+        warehouseViewObjectId = 0;
+        warehouseViewKind = 0;
+        warehouseViewClanId = 0;
+        warehouseViewPassword = 0;
+        warehouseViewSession = 0;
+        warehouseViewItemIds = null;
+        warehouseLoad = null;
+        if (vault != null) vault.ReleaseWarehouseUser(this, lease);
+    }
+
+    public synchronized void ClearWarehouseViewFor(L1PcInstance pc) {
+        if (pc != null && _activeChar == pc) {
+            warehouseNpcTarget = 0L;
+            ClearWarehouseView();
+        }
+    }
+
+    public void CheckWarehouseRange(L1PcInstance pc) {
+        if (warehouseNpcTarget == 0L) return;
+        synchronized (this) {
+            if (_activeChar != pc || warehouseNpcTarget == 0L) return;
+            if (!IsWarehouseActor(pc)
+                    || !(CWorld.getInstance().findObjectBySmartId(warehouseNpcTarget) instanceof L1NpcInstance npc)
+                    || !IsWarehouseNpc(npc) || !IsInWarehouseRange(pc, npc)) {
+                warehouseNpcTarget = 0L;
+                // A supplementary service uses the character, not this NPC.
+                if (warehouseViewKind != 20 && warehouseViewKind != -20) ClearWarehouseView();
+            }
+        }
+    }
+
+    private boolean IsWarehouseActor(L1PcInstance pc) {
+        return pc != null && _activeChar == pc && pc.getNetConnection() == this
+                && isConnected() && getConnectionState() == CConnectionState.IN_GAME
+                && !pc.isLogoutStarted() && !pc.isDead() && !pc.isGhost()
+                && !pc.get_teleport() && !pc.isPrivateShop() && !pc.is무인상점()
+                && !pc.isAutoClanjoin() && getAccount() != null;
+    }
+
+    private static boolean IsWarehouseNpc(L1NpcInstance npc) {
+        return !npc.isDead() && "L1Dwarf".equalsIgnoreCase(npc.getNpcTemplate().getImpl());
+    }
+
+    private static boolean IsInWarehouseRange(L1PcInstance pc, L1NpcInstance npc) {
+        return pc.getMapId() == npc.getMapId()
+                && Math.abs((long) pc.getX() - npc.getX()) <= 12
+                && Math.abs((long) pc.getY() - npc.getY()) <= 12;
+    }
+
+    // Called under the vault monitor by another session. Never take this
+    // socket's monitor here (session -> inventory -> warehouse lock order).
+    public boolean IsWarehouseLeaseTargetLive(L1PcInstance pc) {
+        final long target = warehouseNpcTarget;
+        return target != 0L && IsWarehouseActor(pc)
+                && CWorld.getInstance().findObjectBySmartId(target) instanceof L1NpcInstance npc
+                && IsWarehouseNpc(npc) && IsInWarehouseRange(pc, npc);
+    }
+
+    public boolean IsWarehouseNpcInRange(L1PcInstance pc, int objectId) {
+        final long target = warehouseNpcTarget;
+        if (!IsWarehouseActor(pc) || target == 0L) return false;
+        return CWorld.getInstance().findObjectBySmartId(target) instanceof L1NpcInstance npc
+                && npc.getId() == objectId && IsWarehouseNpc(npc) && IsInWarehouseRange(pc, npc);
+    }
+
+    private boolean IsWarehouseViewTarget(L1PcInstance pc, int objectId, int kind) {
+        if (kind == 20) return IsWarehouseActor(pc) && objectId == pc.getId();
+        return IsWarehouseNpcInRange(pc, objectId);
+    }
+
+    private boolean CanOpenWarehouseView(L1PcInstance pc, int objectId, int kind,
+            int suppliedPassword, int expectedClanId) {
+        if (!IsWarehouseViewTarget(pc, objectId, kind)) return false;
+        return switch (kind) {
+            case 2 -> true;
+            case 4 -> expectedClanId > 0 && pc.getClanid() == expectedClanId && pc.getClan() != null;
+            case 8 -> pc.getLevel() >= 5 && pc.isElf();
+            case 3 -> pc.getLevel() >= 5
+                    && (getAccount().getGamePassword() == 0
+                        || getAccount().getGamePassword() == suppliedPassword);
+            case 5 -> pc.getLevel() >= 5 && expectedClanId > 0
+                    && pc.getClanid() == expectedClanId && pc.getClan() != null;
+            case 9 -> pc.getLevel() >= 5 && pc.isElf();
+            case 10, 20 -> true;
+            default -> false;
+        };
+    }
+
+    public synchronized int BeginWarehouseView(L1PcInstance pc, int objectId, int kind,
+            int suppliedPassword, int expectedClanId) {
+        if (!IsWarehouseActor(pc)) return 0;
+        // Preserve the only admitted cold request on duplicate clicks.
+        // A live pledge withdrawal lease still follows its old close/reopen path.
+        if ((kind != 5 || pledgeWarehouseView == null)
+                && warehouseViewKind == -kind && warehouseViewObjectId == objectId
+                && ((kind != 4 && kind != 5) || warehouseViewClanId == expectedClanId)
+                && CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId))
+            return warehouseViewGeneration;
+        ClearWarehouseView();
+        if (!CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return 0;
+        warehouseViewObjectId = objectId;
+        warehouseViewClanId = kind == 4 || kind == 5 ? expectedClanId : 0;
+        warehouseViewKind = -kind; // pending list or cold deposit; never grants withdrawal access
+        if (kind == 20) warehouseNpcTarget = 0L;
+        return warehouseViewGeneration;
+    }
+
+    // Only cold-load continuation, not permission to send or withdraw a pledge list.
+    public synchronized boolean IsPendingClanWarehouseLoad(L1PcInstance pc, int objectId,
+            int kind, int clanId, int generation) {
+        return (kind == 4 || kind == 5) && pledgeWarehouseView == null
+                && generation != 0 && generation == warehouseViewGeneration
+                && warehouseViewObjectId == objectId && warehouseViewKind == -kind
+                && warehouseViewClanId == clanId && CanOpenWarehouseView(pc, objectId, kind, 0, clanId);
+    }
+
+    public synchronized boolean IsPendingWarehouseView(L1PcInstance pc, int objectId, int kind, int generation) {
+        return generation != 0 && generation == warehouseViewGeneration
+                && warehouseViewObjectId == objectId && warehouseViewKind == -kind
+                && IsWarehouseViewTarget(pc, objectId, kind)
+                && (kind != 5 || OwnsPledgeWarehouse(pc, pledgeWarehouseView));
+    }
+
+    // Call only after the complete list was admitted by the existing SEND path.
+    public synchronized boolean BindWarehouseView(L1PcInstance pc, int objectId, int kind,
+            int suppliedPassword, int expectedClanId, int generation, int[] listedItemIds) {
+        if (generation == 0 || generation != warehouseViewGeneration
+                || objectId != warehouseViewObjectId || warehouseViewKind != -kind
+                || listedItemIds == null || listedItemIds.length == 0
+                || !CanOpenWarehouseView(pc, objectId, kind, suppliedPassword, expectedClanId)) return false;
+        if (kind == 5 && !OwnsPledgeWarehouse(pc, pledgeWarehouseView)) return false;
+        // The list sender transfers this private array only after all frames are queued.
+        java.util.Arrays.sort(listedItemIds);
+        warehouseViewItemIds = listedItemIds;
+        warehouseViewSession = pc.getSessionStamp();
+        warehouseViewClanId = kind == 5 ? expectedClanId : 0;
+        warehouseViewPassword = kind == 3 ? getAccount().getGamePassword() : 0;
+        warehouseViewKind = kind;
+        return true;
+    }
+
+    public synchronized boolean IsListedWarehouseItem(int itemId) {
+        return itemId > 0 && warehouseViewItemIds != null
+                && java.util.Arrays.binarySearch(warehouseViewItemIds, itemId) >= 0;
+    }
+
+    public synchronized boolean CanUseWarehouse(L1PcInstance pc, int objectId, int kind) {
+        // L1 deposit is selected locally from inventory after NPC dialogue.
+        if (kind == 2 || kind == 4 || kind == 8) return IsWarehouseNpcInRange(pc, objectId);
+        if (warehouseViewKind != kind || warehouseViewObjectId != objectId) return false;
+        if (!IsWarehouseViewTarget(pc, objectId, kind)
+                || warehouseViewSession != pc.getSessionStamp()) {
+            if (_activeChar == pc) {
+                warehouseNpcTarget = 0L;
+                ClearWarehouseView();
+            }
+            return false;
+        }
+        return switch (kind) {
+            case 3 -> warehouseViewPassword == getAccount().getGamePassword();
+            case 5 -> warehouseViewClanId > 0 && pc.getClanid() == warehouseViewClanId
+                    && pc.getClan() != null && OwnsPledgeWarehouse(pc, pledgeWarehouseView);
+            case 9 -> pc.isElf() && pc.getLevel() >= 5;
+            case 10, 20 -> true;
+            default -> false;
+        };
+    }
+
+    public synchronized boolean CloseWarehouseView(L1PcInstance pc, int objectId, int kind) {
+        if (pc == null || _activeChar != pc || kind <= 0 || warehouseViewObjectId != objectId
+                || (warehouseViewKind != kind && warehouseViewKind != -kind)) return false;
+        ClearWarehouseView();
+        return true;
+    }
+
+    public synchronized long AcquirePledgeWarehouseView(L1PcInstance pc, ClanWarehouse vault,
+            int objectId, int clanId, int generation) {
+        if (generation == 0 || generation != warehouseViewGeneration || objectId != warehouseViewObjectId
+                || warehouseViewKind != -5 || vault == null || pledgeWarehouseView != null
+                || !CanOpenWarehouseView(pc, objectId, 5, 0, clanId)) return 0L;
+        final long lease = WarehouseManager.nextSessionLease();
+        if (!vault.AcquireWarehouseUser(pc, this, lease)) return 0L;
+        pledgeWarehouseView = vault;
+        pledgeWarehouseLease = lease;
+        return lease;
+    }
+
+    public synchronized boolean OwnsPledgeWarehouse(L1PcInstance pc, ClanWarehouse vault) {
+        return vault != null && pledgeWarehouseView == vault
+                && vault.OwnsWarehouseUser(pc, this, pledgeWarehouseLease);
+    }
+
+    public synchronized boolean BindPledgeWarehouseView(L1PcInstance pc, int objectId,
+            int clanId, ClanWarehouse vault, long lease, int generation, int[] listedItemIds) {
+        return pledgeWarehouseView == vault && pledgeWarehouseLease == lease
+                && BindWarehouseView(pc, objectId, 5, 0, clanId, generation, listedItemIds);
+    }
+
+    public synchronized void ReleasePledgeWarehouseView(ClanWarehouse vault, long lease) {
+        if (vault == null || lease <= 0L) return;
+        if (pledgeWarehouseView == vault && pledgeWarehouseLease == lease) ClearWarehouseView();
+        else vault.ReleaseWarehouseUser(this, lease);
+    }
+
+    public int npcDialogueVersion() { return npcDialogueVersion; }
+
+    public boolean canReplyToNpcDialogue(L1PcInstance pc, long smartId, int version) {
+        if (smartId == 0 || npcDialogueTarget != smartId || npcDialogueVersion != version
+                || !isConnected() || _activeChar != pc || pc.getNetConnection() != this
+                || getConnectionState() != CConnectionState.IN_GAME || pc.isDead()
+                || pc.isGhost() || pc.isPrivateShop() || pc.is무인상점() || pc.isAutoClanjoin()) return false;
+        return CWorld.getInstance().findObjectBySmartId(smartId) instanceof L1NpcInstance npc
+                && !npc.isDead() && pc.getMapId() == npc.getMapId()
+                && Math.abs((long) pc.getX() - npc.getX()) <= 6
+                && Math.abs((long) pc.getY() - npc.getY()) <= 6;
+    }
+
+	public void setActiveChar(L1PcInstance pc) {
+        onCharacterChanged(pc);
+        if (_activeChar != pc || pc == null) {
+            _gameSessionReady = false;
+            PlaySupport2019.onClientDetached(this);
+            automationSession = null;
+            clearPssWindowSession();
+        }
+        synchronized (this) {
+            if (pc != null && _activeChar != pc && (socketLifecycle & FORCED_CHARACTER_CLOSE) != 0)
+                throw new IllegalStateException("Cannot replace the character during a forced logout");
+            if (_activeChar != pc || pc == null) {
+                playerShopView = null;
+                trackNpcDialogue(0L, true);
+            }
+            _activeChar = pc;
+        }
+	}
+
+    private volatile ClientAutomationSession automationSession;
+    private volatile int pssClaimPending, pssQueryPending;
+    private static final AtomicIntegerFieldUpdater<CUserSocket> PSS_CLAIM =
+            AtomicIntegerFieldUpdater.newUpdater(CUserSocket.class, "pssClaimPending");
+    private static final AtomicIntegerFieldUpdater<CUserSocket> PSS_QUERY =
+            AtomicIntegerFieldUpdater.newUpdater(CUserSocket.class, "pssQueryPending");
+    private volatile PssConfig.Settings pssCacheSettings;
+    private volatile long pssCacheDay;
+    private volatile int pssCacheSeconds = -1;
+
+    public boolean tryBeginPssClaim() { return PSS_CLAIM.compareAndSet(this, 0, 1); }
+    public void endPssClaim() { pssClaimPending = 0; }
+    public boolean isPssClaimPending() { return pssClaimPending != 0; }
+    public boolean tryBeginPssQuery() { return PSS_QUERY.compareAndSet(this, 0, 1); }
+    public void endPssQuery() { pssQueryPending = 0; }
+    public int cachedPssSeconds(PssConfig.Settings settings, long day) {
+        return pssCacheSettings == settings && pssCacheDay == day ? pssCacheSeconds : -1;
+    }
+    public void cachePssSeconds(PssConfig.Settings settings, long day, int seconds) {
+        pssCacheSeconds = seconds;
+        pssCacheDay = day;
+        pssCacheSettings = settings;
+    }
+    public void invalidatePssCache() { pssCacheSettings = null; }
+
+    private volatile l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session pssWindowSession;
+
+    public l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session peekPssWindowSession() {
+        return pssWindowSession;
+    }
+
+    public synchronized l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session pssWindowSession() {
+        if (pssWindowSession == null)
+            pssWindowSession = new l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.Session(this);
+        return pssWindowSession;
+    }
+
+    private void clearPssWindowSession() {
+        final var current = pssWindowSession;
+        pssWindowSession = null;
+        if (current != null) current.close();
+    }
+    private volatile boolean clientPssMapRules;
+    private static final AtomicReferenceFieldUpdater<CUserSocket, ClientAutomationSession> AUTOMATION =
+            AtomicReferenceFieldUpdater.newUpdater(CUserSocket.class, ClientAutomationSession.class, "automationSession");
+
+    public ClientAutomationSession getAutomationSession() { return automationSession; }
+    public boolean requiresPlayerTeleportRules() { return clientPssMapRules; }
+
+    public boolean tryClaimAutomation(ClientAutomationSession requested) {
+        if (requested == null) throw new NullPointerException("requested");
+        if (!requested.clientDriven()) return AUTOMATION.compareAndSet(this, null, requested);
+        if (!isConnected() || !_gameSessionReady || !changePlaySupportAutomation(null, requested)) return false;
+        clientPssMapRules = true;
+        if (!isConnected() || !_gameSessionReady) {
+            changePlaySupportAutomation(requested, null);
+            return false;
+        }
+        return true;
+    }
+
+    public boolean releaseAutomation(ClientAutomationSession expected) {
+        return expected != null && (expected.clientDriven()
+                ? changePlaySupportAutomation(expected, null) : AUTOMATION.compareAndSet(this, expected, null));
+    }
+
+    /** CAS replacement keeps PSS running while the persisted daily lease rotates. */
+    public boolean replaceAutomation(ClientAutomationSession expected, ClientAutomationSession next) {
+        return expected != null && next != null && expected.clientDriven()
+                && next.clientDriven() && changePlaySupportAutomation(expected, next);
+    }
+
+    private boolean changePlaySupportAutomation(ClientAutomationSession expected, ClientAutomationSession next) {
+        final L1PcInstance pc = getActiveChar();
+        if (pc == null || !_gameSessionReady) return AUTOMATION.compareAndSet(this, expected, next);
+        // A walk commits under this same monitor, so it cannot leave the
+        // pre-PSS tile before we release that tile's claim.
+        synchronized (pc) {
+            if (!AUTOMATION.compareAndSet(this, expected, next)) return false;
+            if (_gameSessionReady && isCurrentCharacter(pc))
+                CWorld.getInstance().refreshPlaySupportOccupancy(pc, this);
+            return true;
+        }
+    }
+
+    public boolean isGameSessionReady() {
+        return _gameSessionReady;
+    }
+
+    public boolean isCurrentCharacter(L1PcInstance pc) {
+        return pc != null && isConnected() && getActiveChar() == pc
+                && pc.getNetConnection() == this;
+    }
+
+    public boolean ownsReadyGameSession() {
+        if (!_gameSessionReady || getConnectionState() != CConnectionState.IN_GAME
+                || getAccount() == null) {
+            return false;
+        }
+        final L1PcInstance pc = getActiveChar();
+        return isCurrentCharacter(pc) && !pc.isLogoutStarted();
+    }
+
+    public void publishGameSessionReady(L1PcInstance pc) {
+        if (pc != null && _activeChar == pc &&
+                _connectionState == CConnectionState.IN_GAME && isConnected()) {
+            _gameSessionReady = true;
+        }
+    }
+
+    public void clearGameSessionReady() {
+        _gameSessionReady = false;
+        playerShopView = null;
+        PlaySupport2019.onClientDetached(this);
+        automationSession = null;
+        clearPssWindowSession();
+    }
+
+	public L1PcInstance getActiveChar() {
+		return _activeChar;
+	}
+
+	public void setAccount(Account account) {
+        onAccountChanged(account);
+		this.account = account;
+	}
+
+    /** Called by a verified server-side identity provider before authentication. */
+
+	public Account getAccount() {
+		return account;
+	}
+
+    public String loginRegistryKey() { return loginRegistryKey; }
+    public void setLoginRegistryKey(String key) { loginRegistryKey = key; }
+
+	public String getAccountName() {
+		return account != null ? account.getName() : null;
+	}
+
+	public String getIp() {
+		return _remoteAddress;
+	}
+
+	public String getHostname() {
+		return getIp();
+	}
+
+	public boolean isConnected() {
+		return _gameSession && isClientConnected() && (socketLifecycle & LOGOUT_STARTED) == 0;
+	}
+
+	public boolean isClosed() {
+		return !isConnected();
+	}
+
+	private void enqueue(CServerPacket data) {
+		if (data == null || !isConnected()) return;
+
+		try {
+			enqueuePacket(data);
+		} catch (Exception e) {
+			LOG.log(Level.SEVERE, "Failed to enqueue packet write", e);
+		}
+	}
+
+	public void sendPacket(byte[] data) {
+		enqueue(data);
+	}
+
+	public void sendPacket(CServerPacket bp) {
+		enqueue(bp);
+	}
+
+	private void enqueue(byte[] data) {
+		if (data == null || data.length == 0 || !isConnected()) return;
+
+		try {
+            enqueuePacket(new CBytesPacket(data));
+		} catch (Exception e) {
+			LOG.log(Level.SEVERE, "Failed to enqueue packet write", e);
+		}
+	}
+
+	    
+
+    
+
+    
+
+    public void sendPacket(ProtoOutputStream stream, boolean isClear) {
+		if (stream == null) return;
+
+		try {
+			if (!stream.isCreated()) {
+				stream.createProtoBytes();
+			}
+			enqueue(stream.getProtoBytes());
+
+		} finally {
+			if (isClear) {
+				stream.dispose();
+			}
+		}
+	}
+
+	public void directSendPacketBytes(Collection<byte[]> col) {
+		if (col == null || col.isEmpty()) return;
+
+		for (byte[] data : col) {
+			if (data == null) continue;
+
+			try {
+				enqueue(data);
+			} catch (Exception e) {
+				LOG.log(Level.WARNING, "directSendPacketBytes 실패", e);
+			}
+		}
+	}
+
+
+	// ------------------------------------------------------------------
+	// Game-session operations
+	// ------------------------------------------------------------------
+
+	protected void writePacket(
+			IPacketWriter<CUserSocket> packet) {
+
+		if (packet == null || !isConnected()) {
+			return;
+		}
+
+		enqueuePacket(packet);
+	}
+
+
+
+
+
+
+
+	public void close(
+			IPacketWriter<CUserSocket> packet) {
+
+		if (!isConnected()) {
+			LOG.warning(
+					String.format(
+							"[GameClient Close Skip] 이미 종료 중 - IP: %s",
+							getHostAddress()));
+			return;
+		}
+
+		requestClientClose(packet);
+	}
+
+	public void disconnect() {
+		if (!beginClientDisconnect()) {
+			return;
+		}
+
+		try {
+			onDisconnection();
+
+		} catch (Throwable t) {
+			/*
+			 * RWorker owner close path에서도 들어올 수 있다.
+			 * 상위 게임 life-cycle 예외가 owner pump까지 빠져나가지 않게 한다.
+			 */
+			LOG.log(
+					Level.SEVERE,
+					String.format(
+							"[GameClient Disconnect Err] onDisconnection() 중 예외 발생 - IP: %s",
+							getHostAddress()),
+					t);
+
+		} finally {
+			finishClientDisconnect();
+		}
+	}
+
+	/** Socket shard chosen when the connection was admitted. */
+
+	public String getHostAddress() {
+		return getRemoteAddress();
+	}
+
+
+	public int incrementEmptyPacketCount() {
+		return ++_emptyPacketCount;
+	}
+
+	public void resetEmptyPacketCount() {
+		_emptyPacketCount = 0;
+	}
+
+	public boolean markShardLogged() {
+		return SHARD_LOGGED.compareAndSet(this, 0, 1);
+	}
+
+	public void initPacketShard(int shardMask) {
+		if (_packetShard >= 0) {
+			return;
+		}
+
+		_packetShard = affinityShard();
+	}
+
+	public int getPacketShard() {
+		return _packetShard;
+	}
+
+	// 현재 클라이언트의 연결 상태 (기본값: 최초 접속인 CONNECTED)
+	private volatile CConnectionState _connectionState = CConnectionState.CONNECTED;
+
+	public CConnectionState getConnectionState() {
+		return _connectionState;
+	}
+
+	public void setConnectionState(CConnectionState connectionState) {
+        if (connectionState != CConnectionState.IN_GAME) {
+            _gameSessionReady = false;
+            PlaySupport2019.onClientDetached(this);
+            clearPssWindowSession();
+        }
+		_connectionState = connectionState;
+        onSessionStateChanged(connectionState);
+	}
+
+	public boolean isLoggedIn() {
+		return _connectionState == CConnectionState.IN_GAME || _connectionState == CConnectionState.AUTHENTICATED
+				|| _connectionState == CConnectionState.OUT_GAME || _connectionState == CConnectionState.DISCONNECTED;
+	}
+
+	// 패킷 도배 방지
+	//
+	// 일반 호출 호환용. network completion hot path는 completion당 한 번 읽은 now를
+	// checkPacketRateLimit(long)으로 넘겨 System.currentTimeMillis()를
+	// 패킷마다 호출하지 않는다.
+	public boolean checkPacketRateLimit() {
+		return checkPacketRateLimit(System.currentTimeMillis());
+	}
+
+	public boolean checkPacketRateLimit(long now) {
+		if (now < _lastCheckTime) {
+			_lastCheckTime = now;
+			_packetCount = 0;
+			return false;
+		}
+
+		if (now - _lastCheckTime > 1000L) {
+			_packetCount = 0;
+			_lastCheckTime = now;
+		}
+
+		_packetCount++;
+		return _packetCount > CIOConfig.PACKET_LIMIT_PER_SEC;
+	}
+
+	// 2차 비번 인증 캐릭터 이름
+	private String _lastSelectedCharName;
+	public String getLastSelectedCharName() {
+		return _lastSelectedCharName;
+	}
+	public void setLastSelectedCharName(String name) {
+		_lastSelectedCharName = name;
+	}
+
+	public int getChatCount() {
+		return chatCount;
+	}
+
+	public void setChatCount(int i) {
+		chatCount = i;
+	}
+
+	private int secondpasswordfailurecount = 0;
+	public int getSecondPasswordFailureCount() {
+		return secondpasswordfailurecount;
+	}
+	public int incSecondPasswordFailureCount() {
+		return ++secondpasswordfailurecount;
+	}
+	public void resetSecondPasswordFailureCount() {
+		secondpasswordfailurecount = 0;
+	}
+
+
+    /** Keep exact actor ownership until admitted receipt work has settled. */
+    private final class CUserSocketReleaseTask implements Runnable {
+        private final L1PcInstance pc;
+        private final int stamp;
+        private volatile boolean waitingForCacheD;
+        private volatile Thread logoutThread;
+        private boolean scheduled;
+        private boolean signaled;
+        private boolean complete;
+
+        private CUserSocketReleaseTask(L1PcInstance pc) {
+            this.pc = pc;
+            stamp = pc.getSessionStamp();
+        }
+
+        private void requestRelease() {
+            synchronized (this) {
+                if (complete) return;
+                if (scheduled) {
+                    signaled = true;
+                    return;
+                }
+                scheduled = true;
+            }
+            submitTerminalRelease(this);
+        }
+
+        private void ownerApplyFinished() {
+            waitingForCacheD = false;
+            requestRelease();
+        }
+
+        private boolean ownsActor() {
+            return _activeChar == pc && pc.getNetConnection() == CUserSocket.this
+                    && pc.getSessionStamp() == stamp;
+        }
+
+        private boolean awaitItemTransfers() {
+            if (waitingForCacheD) return true;
+            final CacheD cache = CacheD.getInstance();
+            final int ownerId = pc.getId();
+            waitingForCacheD = true;
+            if (cache.deferLogoutForOwnerApply(ownerId, this::ownerApplyFinished)) return true;
+            waitingForCacheD = false;
+            // A terminal effect acquires its continuation hold before releasing
+            // the item gate. Read the gate first to observe that handoff.
+            return (pc.hasReservedItemTransfer() && !cache.isOwnerPersistenceBlocked(ownerId))
+                    || pc.hasItemTransferContinuation();
+        }
+
+        private boolean releaseActor() {
+            if (pc.isLogoutStarted() && !pc.isLogoutComplete()) return false;
+            if (ownsActor() && awaitItemTransfers()) return false;
+            try {
+                if (ownsActor() && ((!pc.isPrivateShop() && !pc.isAutoClanjoin())
+                        || matchesForcedLogout(pc, stamp)
+                        || CacheD.getInstance().isOwnerPersistenceBlocked(pc.getId()))) {
+                    logoutThread = Thread.currentThread();
+                    try { logoutPlayer(pc); }
+                    finally { logoutThread = null; }
+                }
+            } finally {
+                try { cleanupAfterLogout(pc); }
+                catch (RuntimeException failure) { LOG.log(Level.SEVERE, "Terminal session cleanup failed", failure); }
+                finally { terminalRelease = null; }
+            }
+            return true;
+        }
+
+        @Override public void run() {
+            boolean released = false;
+            try {
+                released = releaseActor();
+            } finally {
+                final boolean repeat;
+                synchronized (this) {
+                    complete = released;
+                    scheduled = false;
+                    repeat = !released && signaled;
+                    signaled = false;
+                }
+                if (repeat) requestRelease();
+            }
         }
     }
 }

@@ -1,15 +1,18 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.character.skill.acquire.CSkillBook;
+import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
+import l1j.server.server.model.character.skill.L1SkillId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-import l1j.server.server.datatables.SkillsTable;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -23,10 +26,6 @@ import static l1j.server.server.model.item.function.EnchantmentItems.*;
 import static l1j.server.server.model.item.function.PotionEffects.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.*;
-import static l1j.server.server.model.item.function.NearbyItemTargetQueries.*;
-import static l1j.server.server.model.item.function.ResolventItemFacade.*;
-import static l1j.server.server.model.item.function.SupportSummonItems.*;
 import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
@@ -50,7 +49,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -58,6 +56,26 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class SpellBookItems {
     private SpellBookItems() {}
+
+    static void learnRestored(L1PcInstance pc, L1ItemInstance item, int skillId) {
+        if (pc.HaveSkill(skillId)) {
+            SC_SystemMessage.send(pc, "이미 배운 마법입니다.");
+            return;
+        }
+        if (pc.getType() != L1SkillId.restoredActiveSkillClass(skillId) || pc.getLevel() < 1) {
+            SC_SystemMessage.send(pc, "이 스킬을 배울 수 없는 직업 또는 레벨입니다.");
+            return;
+        }
+        final L1Skills skill = CSkillDB.getInstance().getTemplate(skillId);
+        if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) {
+            SC_SystemMessage.send(pc, "습득할 수 있는 스킬을 찾지 못했습니다.");
+            return;
+        }
+        final int[] levels = new int[30];
+        levels[skill.getSkillLevel() - 1] = skill.getId();
+        CSkillBook.commitLearning(pc, item, skill, levels, 224);
+    }
+
 	public static void useSpellBook(L1PcInstance pc, L1ItemInstance item, int itemId) {
         GeneralSpellbookConsumable.useSpellBook(pc, item, itemId);
     }
@@ -71,28 +89,28 @@ public final class SpellBookItems {
         GeneralSpellbookLearning.SpellBook(pc, item, isLawful);
     }
 
-	public static void SpellBook1(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.DARK_ELF);
+	public static void SpellBook1(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.DARK_ELF);
     }
 
 	public static void SpellBook2(L1PcInstance pc, L1ItemInstance l1iteminstance) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.ELF);
+        CSkillBook.learn(pc, l1iteminstance, Book.ELF);
     }
 
-	public static void SpellBook3(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.KNIGHT);
+	public static void SpellBook3(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.KNIGHT);
     }
 
-	public static void SpellBook4(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.PRINCE);
+	public static void SpellBook4(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.PRINCE);
     }
 
-	public static void SpellBook5(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.DRAGON_KNIGHT);
+	public static void SpellBook5(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.DRAGON_KNIGHT);
     }
 
-	public static void SpellBook6(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.ILLUSIONIST);
+	public static void SpellBook6(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.ILLUSIONIST);
     }
 
 }

@@ -1,13 +1,94 @@
 package l1j.server.server.utils;
 
+import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
+import java.util.Objects;
+
 public class ItemPresentOutStream extends BinaryOutputStream {
+    private static final int INITIAL_CAPACITY = 64;
+    private static final int MAX_RETAINED_CAPACITY = 512;
+    private static final ThreadLocal<ItemPresentOutStream> SCRATCH =
+            ThreadLocal.withInitial(() -> new ItemPresentOutStream(INITIAL_CAPACITY));
+
+    // One writer owns the bytes. Use ByteArrayOutputStream's original growth
+    // path only when the retained array is too small for a write.
+    private static final class ItemBuffer extends ByteArrayOutputStream {
+        ItemBuffer(int capacity) { super(capacity); }
+
+        @Override public void write(int value) {
+            if (count == buf.length) super.write(value);
+            else buf[count++] = (byte) value;
+        }
+
+        @Override public void write(byte[] source, int offset, int length) {
+            Objects.checkFromIndexSize(offset, length, source.length);
+            if (length > buf.length - count) {
+                super.write(source, offset, length);
+            } else {
+                System.arraycopy(source, offset, buf, count, length);
+                count += length;
+            }
+        }
+
+        @Override public int size() { return count; }
+        @Override public void reset() { count = 0; }
+        @Override public byte[] toByteArray() { return Arrays.copyOf(buf, count); }
+
+        byte[] array() { return buf; }
+    }
+
+    private final ItemBuffer buffer;
+    private boolean borrowed;
+
+    /** Thread-confined. Finish a write or take an owned copy before closing. */
+    public static ItemPresentOutStream borrow() {
+        final ItemPresentOutStream out = SCRATCH.get();
+        if (out.borrowed) return new ItemPresentOutStream(INITIAL_CAPACITY);
+        out.borrowed = true;
+        return out;
+    }
+
+    /** Length of the legacy tooltip without a packet prefix. */
+    public int size() { return buffer.size(); }
+
+    /** Only the first size() bytes are valid, and only until this writer closes. */
+    public byte[] buffer() { return buffer.array(); }
+
+    @Override public void close() {
+        if (!borrowed) return;
+        borrowed = false;
+        buffer.reset();
+        if (buffer.array().length > MAX_RETAINED_CAPACITY) SCRATCH.remove();
+    }
+
+    public void writeText(String text) {
+        if (text == null || text.isEmpty()) return;
+        writeC(39);
+        writeS(text);
+    }
+
+    public void writeNumericOption(int opcode, int value, int width) {
+        writeC(opcode);
+        switch (width) {
+            case 1 -> writeC(value);
+            case 2 -> writeH(value);
+            case 4 -> writeD(value);
+            default -> throw new IllegalArgumentException("Unsupported item option width " + width);
+        }
+    }
+
 
 	public ItemPresentOutStream() {
-		super();
+		this(32);
 	}
 
 	public ItemPresentOutStream(int capacity) {
-		super(capacity);
+		this(new ItemBuffer(capacity));
+	}
+
+	private ItemPresentOutStream(ItemBuffer buffer) {
+		super(buffer);
+		this.buffer = buffer;
 	}
 
 	// =====================================================================
@@ -23,8 +104,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 			return;
 		}
 
-		writeC(opcode);
-		writeC(value);
+		writeNumericOption(opcode, value, 1);
 	}
 
 	/**
@@ -36,8 +116,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 			return;
 		}
 
-		writeC(opcode);
-		writeH(value);
+		writeNumericOption(opcode, value, 2);
 	}
 
 	/**
@@ -49,8 +128,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 			return;
 		}
 
-		writeC(opcode);
-		writeD(value);
+		writeNumericOption(opcode, value, 4);
 	}
 
 	// TODO 작은몹 대미지

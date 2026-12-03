@@ -1,14 +1,14 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.NPCTalkDataTable;
-import l1j.server.server.model.L1NpcTalkData;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1AuctionBoardInstance;
 import l1j.server.server.model.Instance.L1BoardInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 
 public final class CS_Plate {
@@ -20,7 +20,7 @@ public final class CS_Plate {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int objectId) {
 
         if (client == null) {
@@ -34,8 +34,8 @@ public final class CS_Plate {
             return;
         }
 
-        final L1Object object =
-                L1World
+        final CWorldObject object =
+                CWorld
                         .getInstance()
                         .findObject(objectId);
 

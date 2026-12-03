@@ -3,17 +3,15 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.utils.CommonUtil;
 
-import java.util.concurrent.ThreadLocalRandom;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1Inventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,7 +25,7 @@ final class ClassGiftRewardTransactions {
 
     static void useClassGiftBundle(L1PcInstance pc, L1ItemInstance voucher) {
         if (pc == null || voucher == null || voucher.getItemId() != 5922794
-                || pc.getInventory().getItem(voucher.getId()) != voucher) return;
+                || pc.getInventory().GetByServerID(voucher.getId()) != voucher) return;
         final int classType = pc.getType();
         final int classReward;
         switch (classType) {
@@ -35,7 +33,7 @@ final class ClassGiftRewardTransactions {
             classReward = 600209;
             break;
         case 2:
-            classReward = pc.getAbility().getStr() < 40 ? 600210 : 600209;
+            classReward = pc.GetStatStr() < 40 ? 600210 : 600209;
             break;
         case 3: case 6:
             classReward = 600211;

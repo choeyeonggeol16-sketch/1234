@@ -1,13 +1,9 @@
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.L1Character;
 
-/**
- * NC CDesireFactory::MakeUseSkill, adapted to primitive slots in CDesirePQ.
- * NC MakeUseSkill initializes state 10, target ID, skill ID, move type,
- * effect point, flag and desire value. L1 retains its 2-D skill executor.
- */
 public final class CDesireFactory {
     private CDesireFactory() { }
 
@@ -25,23 +21,22 @@ public final class CDesireFactory {
                 npc, target, desireValue, nowMs);
     }
 
-    /**
-     * CDesireFactory::MakeAttack(int, NpcAttackMoveType, bool,
-     * float, float, int) at 0x0041B520.
-     * The two trailing numeric fields are copied as supplied by NC.
-     * L1's existing attack event adapters do not infer their 3D meanings.
-     */
     public static boolean MakeAttack(
             final L1MonsterInstance npc,
             final L1Character target,
             final int moveType,
             final boolean flag,
             final float desireValue,
-            final float auxiliaryFloat,
-            final int auxiliaryInt,
+            final float boost,
+            final int levelDifference,
             final long nowMs) {
         return CDesirePQ.addAttackDesire(npc, target, moveType,
-                flag, desireValue, auxiliaryFloat, auxiliaryInt, nowMs);
+                flag, desireValue, boost, levelDifference, nowMs);
+    }
+
+    public static boolean MakeGetItem(final L1MonsterInstance npc,
+            final L1ItemInstance item, final float value, final long nowMs) {
+        return CDesirePQ.addGetItem(npc, item, value, nowMs);
     }
 
     public static boolean MakeUseSkill(
@@ -51,7 +46,7 @@ public final class CDesireFactory {
             final int moveType,
             final int flags,
             final float desireValue,
-            final float effectPoint,
+            final float boost,
             final int extra) {
 
         if (npc == null || skillId <= 0 || targetId < 0
@@ -72,10 +67,10 @@ public final class CDesireFactory {
         }
         final boolean added = CDesirePQ.addUseSkillDesire(
                 npc, targetId, skillId, moveType, flags,
-                desireValue, effectPoint, extra,
+                desireValue, boost, extra,
                 System.currentTimeMillis());
         if (added) {
-            NpcServer.getInstance().wake(npc);
+            CNPCServer.getInstance().wake(npc);
         }
         return added;
     }

@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import java.sql.Timestamp;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -80,26 +80,26 @@ public final class SpecialConsumableRouter {
         // Preserve any pre-existing cooldown, but never create or mutate the
         // consumable's last-used timestamp ahead of the durable debit.
         if (itemId == ITEM_LIFE_MAAN_ONCE) {
-            final Timestamp previous = item.getLastUsed();
-            if (previous != null && System.currentTimeMillis() < previous.getTime())
+            final ItemTime previous = item.GetLastUsedValue();
+            if (previous != null && System.currentTimeMillis() < previous.epochMillis())
                 return Result.HANDLED;
             return MaanSkillConsumables.useLifeMaanOnce(pc, item);
         }
 
-        Timestamp lastUsed = item.getLastUsed();
+        ItemTime lastUsed = item.GetLastUsedValue();
 
         // Raid consumables have a deferred durable debit. Do not modify their
         // live cooldown timestamp until the receipt is committed.
         final boolean raid = itemId == ITEM_RAID_1 || itemId == ITEM_RAID_2
                 || itemId == ITEM_RAID_3;
         if (lastUsed == null && !raid) {
-            lastUsed = nowTimestamp();
-            item.setLastUsed(lastUsed);
+            lastUsed = ItemTime.ofMillis(System.currentTimeMillis());
+            item.SetLastUsedValue(lastUsed);
         }
 
         final long now = System.currentTimeMillis();
 
-        if (lastUsed != null && now < lastUsed.getTime()) {
+        if (lastUsed != null && now < lastUsed.epochMillis()) {
             return Result.HANDLED;
         }
 
@@ -177,5 +177,4 @@ public final class SpecialConsumableRouter {
     }
 
 
-    static Timestamp nowTimestamp() { return new Timestamp(System.currentTimeMillis()); }
 }

@@ -1,21 +1,20 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import java.util.concurrent.ThreadLocalRandom;
 
 import l1j.server.Config;
 import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.gametime.L1GameTimeClock;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1BookMark;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.templates.BookmarkSlot;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
 
 public final class TeleportUseService {
@@ -55,31 +54,26 @@ public final class TeleportUseService {
                         TeleportRandomTravel.doRandomTeleport(pc, 0, consumeItem);
                     } else {
                         SC_ServerMessage.send(pc, 79);
-                        pc.tpEndFinish();
+                        pc.RejectTeleportRequest();
                     }
                     return;
                 }
 
                 if (!(pc.getMap().isEscapable() || TeleportUseService.canBypassMapRestrictions(pc))) {
                     SC_ServerMessage.send(pc, 79);
-                    pc.tpEndFinish();
+                    pc.RejectTeleportRequest();
                     return;
                 }
                 if (consumeItem != null) {
-                    ItemReceiptOperations.UseDurableConsume(pc, consumeItem, () -> {
+                    TeleportItemPayment.use(pc, consumeItem, bookmarkX, bookmarkY, bookmarkMapId, false, () -> {
                         try {
-                            pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
+                            pc.cancelAbsoluteBarrier();
                         } finally {
-                            try {
-                                pc.cancelAbsoluteBarrier();
-                                pc.cancelMoebius();
-                            } finally {
-                                ItemActionCompletion.finishCommittedConsumable(pc, consumeItem);
-                            }
+                            pc.cancelMoebius();
                         }
-                    });
+                    }, true);
                 } else {
-                    pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
+                    pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, false);
                 }
                 return;
             }
@@ -112,10 +106,11 @@ public final class TeleportUseService {
             final boolean hasBookmark = (bookmarkX != 0);
 
             if (hasBookmark) {
-                if (!(pc.getMap().isEscapable() || TeleportUseService.canBypassMapRestrictions(pc))) {
+                if (!TeleportItemRules.isValidBookmark(pc, bookmarkX, bookmarkY, bookmarkMapId)
+                        || !(pc.getMap().isEscapable() || TeleportUseService.canBypassMapRestrictions(pc))) {
                     SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
                     SC_ServerMessage.send(pc, 79);
-                    pc.tpEndFinish();
+                    pc.RejectTeleportRequest();
                     return;
                 }
 
@@ -126,14 +121,14 @@ public final class TeleportUseService {
                 }
                 final boolean precise = pc.getInventory().checkEquippedAtOnce(EQUIP_PRECISE_TELEPORT);
                 if (precise) {
-                    pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
+                    pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
                 } else {
-                    int nx = bookmarkX + ThreadLocalRandom.current().nextInt(15);
-                    int ny = bookmarkY + ThreadLocalRandom.current().nextInt(15);
+                    int nx = bookmarkX + GameRandom.nextInt(15);
+                    int ny = bookmarkY + GameRandom.nextInt(15);
                     if (map.isInMap(nx, ny) && map.isPassable(nx, ny)) {
-                        pc.start_teleport(nx, ny, bookmarkMapId, pc.getHeading(), 169, true, true);
+                        pc.TeleportToLocation(nx, ny, bookmarkMapId, pc.getHeading(), 169, true, true);
                     } else {
-                        pc.start_teleport(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
+                        pc.TeleportToLocation(bookmarkX, bookmarkY, bookmarkMapId, pc.getHeading(), 169, true, true);
                     }
                 }
                 return;

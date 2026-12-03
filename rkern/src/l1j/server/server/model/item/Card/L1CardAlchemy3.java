@@ -1,4 +1,6 @@
 package l1j.server.server.model.item.Card;
+
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -7,12 +9,11 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import java.util.ArrayList;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.util.Random;
 import java.util.function.Consumer;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
-import l1j.server.server.ThreadPool;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.utils.DelaySender;
 import l1j.server.server.utils.MessageUtil;
@@ -21,7 +22,6 @@ import l1j.server.server.utils.MessageUtil;
  * 신화/유일 카드 합성 시스템 
  */
 public class L1CardAlchemy3 {
-	private static final Random _random = new Random(System.nanoTime());
 
 	// 카드 ID별 계정 데이터 차감 매핑 (4장 통합 처리용)
 	@SuppressWarnings("unchecked")
@@ -95,20 +95,20 @@ public class L1CardAlchemy3 {
 			return false;
 		}
 
-		if (!(pc.getInventory().checkItem(40308, Config.myth_cost))) {
+		if (!(pc.getInventory().HaveItemByClassId(40308, Config.myth_cost))) {
 			SC_SystemMessage.send(pc, "합성에 필요한 아데나가 부족합니다.");
 			return false;
 		}
 
-		if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+		if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
 			SC_SystemMessage.send(pc, "안전한 지역에서만 사용할 수 있습니다.");
 			return false;
 		}
 
         final int chance = Config.sole_per + (pc.신화합성확률증가 ? Config.sole_per_potion : 0);
-        final int rnd = _random.nextInt(100) + 1;
+        final int rnd = GameRandom.nextInt(100) + 1;
         final boolean isUniqueSuccess = rnd <= chance;
-        int selectedRx = _random.nextInt(11) + 1;
+        int selectedRx = GameRandom.nextInt(11) + 1;
         if (isUniqueSuccess) selectedRx = 1;
         else if (selectedRx == 1) selectedRx = 11;
         final int rx = selectedRx;
@@ -248,7 +248,7 @@ public class L1CardAlchemy3 {
     };
 
     private static void broadcastUniqueSuccess(L1PcInstance pc) {
-        ThreadPool.getInstance().scheduleRequired(UNIQUE_BROADCAST, 2300L);
+        CWorldWork.scheduleRequired(UNIQUE_BROADCAST, 2300L);
     }
 
 

@@ -1,4 +1,6 @@
 package l1j.server.server.model.item.function;
+
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
@@ -6,14 +8,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.L1Quest;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1TreasureBox;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -32,11 +33,11 @@ public class StarterSupportHandler {
      */
     public void handle(L1PcInstance pc, int itemId, L1ItemInstance item) {
         if (pc == null || item == null) return;
-        if (!pc.getMap().isSafetyZone(pc.getLocation())) {
+        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
             SC_ChatPacket.sendDirect(pc, pc, "이 아이템은 마을에서만 사용 할 수 있습니다.");
             return;
         }
-        if (pc.getInventory().getItem(item.getId()) != item || item.getItemId() != itemId) return;
+        if (pc.getInventory().GetByServerID(item.getId()) != item || item.getItemId() != itemId) return;
 
         final int configuredLevel = Config.STARTER_REWARD_LEVEL;
         if (configuredLevel < 1 || configuredLevel > ExpTable.MAX_LEVEL) {
@@ -100,8 +101,8 @@ public class StarterSupportHandler {
                     "INSERT INTO character_quests (char_id,quest_id,quest_step) VALUES (?,?,?) "
                     + "ON DUPLICATE KEY UPDATE quest_step=VALUES(quest_step)")) {
                 update.setInt(1, characterId);
-                update.setInt(2, L1Quest.QUEST_FIRSTQUEST);
-                update.setInt(3, L1Quest.QUEST_END);
+                update.setInt(2, CQuestSystem.QUEST_FIRSTQUEST);
+                update.setInt(3, CQuestSystem.QUEST_END);
                 // MySQL may report zero affected rows for an already-ended quest.
                 // The idempotent UPSERT is still successful in that case.
                 update.executeUpdate();
@@ -114,7 +115,7 @@ public class StarterSupportHandler {
         // writes still belong to the existing character levelUp path. If the
         // process dies here, loadCharacter().refresh() detects the old DB level
         // and applies the missing growth from the committed EXP on next login.
-        pc.getQuest().applyCommittedStepIfLoaded(L1Quest.QUEST_FIRSTQUEST, L1Quest.QUEST_END);
+        pc.getQuest().applyCommittedStepIfLoaded(CQuestSystem.QUEST_FIRSTQUEST, CQuestSystem.QUEST_END);
         if (pc.getExp() < exp) {
             pc.setExp(exp);
             pc.onChangeExp();
