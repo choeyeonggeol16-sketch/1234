@@ -710,7 +710,7 @@ public final class CS_Craft {
 
 	private static void echoDoppelgangerChat(L1PcInstance speaker, String message, int chatType) {
 		final CWorld world = CWorld.getInstance();
-		final int radius = chatType == CHAT_SHOUT ? 50 : -1;
+		final int radius = chatType == CHAT_SHOUT ? 20 : -1;
 		final var known = speaker.borrowKnownObjects();
 		try {
 			for (int i = 0, size = known.size(); i < size; i++) {
