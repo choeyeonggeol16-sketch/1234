@@ -1,5 +1,8 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import static l1j.server.server.model.network.core.sc.packet.SC_ChatMessageNoti.CHAT_NORMAL;
+import static l1j.server.server.model.network.core.sc.packet.SC_ChatMessageNoti.CHAT_SHOUT;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -33,12 +36,14 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_NewChat;
+import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_Pledge;
 import l1j.server.server.model.network.core.sc.packet.SC_RankingClan;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.CDoppelganger;
 import l1j.server.server.logd.CLogD.ChatType;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
@@ -530,7 +535,8 @@ public final class CS_Craft {
 		}
 
 		switch (chatType) {
-		case 0: {
+		case CHAT_NORMAL, CHAT_SHOUT: {
+			final boolean shouting = chatType == CHAT_SHOUT;
 			if (!BuilderCmdHandler.일반채팅 && !pc.isGm() && pc.getAccessLevel() != Config.SUB_GMCODE) {
 				if (!chatText.startsWith(".")) {
 					SC_SystemMessage.send(pc, "운영자에 의해 현재 채팅이 비활성화되었습니다.");
@@ -539,7 +545,7 @@ public final class CS_Craft {
 			}
 
 			if (chatText.startsWith(".")) {
-				if (handleClientCommand(pc, chatText.substring(1).trim())) {
+				if (shouting || handleClientCommand(pc, chatText.substring(1).trim())) {
 					return;
 				}
 			}
@@ -548,7 +554,7 @@ public final class CS_Craft {
 				return;
 			}
 
-			SC_NewChat.send(pc, pc, 3, chatType, chatText, "");
+			if (!shouting) SC_NewChat.send(pc, pc, 3, chatType, chatText, "");
 			final SC_NewChat.ChatData sChatPacket = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
 
 			final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(sChatPacket);
@@ -559,17 +565,14 @@ public final class CS_Craft {
 				}
 
 				for (L1PcInstance listener : CWorld.getInstance().getVisiblePlayerFast(pc)) {
-					if (listener.getMapId() == 5554 && !listener.isGm() && !pc.isGm()) {
-						continue;
-					}
-
-					if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+					if (canReceiveLocalChat(listener, pc)) {
 						CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 					}
 				}
 			}
 
-			CLogD.getInstance().addChat(ChatType.Normal, pc, chatText);
+			if (chatBytes != null && !chatText.isEmpty()) echoDoppelgangerChat(pc, chatText, chatType);
+			CLogD.getInstance().addChat(shouting ? ChatType.Shouting : ChatType.Normal, pc, chatText);
 			break;
 		}
 
@@ -697,6 +700,37 @@ public final class CS_Craft {
 
 		if (!pc.isGm()) {
 			pc.checkChatInterval();
+		}
+	}
+
+	private static boolean canReceiveLocalChat(L1PcInstance listener, L1PcInstance speaker) {
+		return (listener.getMapId() != 5554 || listener.isGm() || speaker.isGm())
+				&& !listener.IsInBlockList(L1ExcludingList.CHAT, speaker.getId(), speaker.getName());
+	}
+
+	private static void echoDoppelgangerChat(L1PcInstance speaker, String message, int chatType) {
+		final CWorld world = CWorld.getInstance();
+		final int radius = chatType == CHAT_SHOUT ? 50 : -1;
+		final var known = speaker.borrowKnownObjects();
+		try {
+			for (int i = 0, size = known.size(); i < size; i++) {
+				if (!(known.get(i) instanceof CDoppelganger mimic)) continue;
+				final var form = mimic.imitatedForm();
+				if (!mimic.canEchoChat(speaker, form)) continue;
+
+				final var listeners = world.borrowVisiblePlayerFast(mimic, radius);
+				try {
+					listeners.removeIf(listener -> !canReceiveLocalChat(listener, speaker));
+					final var writer = SC_NpcChatPacket.nativeNpcWriter(mimic, message, chatType);
+					if (mimic.canEchoChat(speaker, form)) {
+						CSharedBroadcast.sendWrittenRecipientsBestEffort(listeners, writer);
+					}
+				} finally {
+					world.releaseVisiblePlayerFast(listeners);
+				}
+			}
+		} finally {
+			speaker.releaseKnownObjects(known);
 		}
 	}
 

@@ -77,6 +77,14 @@ public final class CDoppelganger extends L1MonsterInstance {
         return current == null ? null : current.form();
     }
 
+    public boolean canEchoChat(L1PcInstance speaker, Form expected) {
+        final Imitation current = imitation;
+        return current != null && current.form() == expected && current.source() == speaker
+                && getTarget() == speaker
+                && !isDead() && !isDestroyed() && isPublishedIn(speaker.getMap())
+                && speaker.canSeeObject(this) && validOpponent(speaker);
+    }
+
     public synchronized Form appearanceForm() {
         final Form current = imitatedForm();
         if (current != null) return current;
