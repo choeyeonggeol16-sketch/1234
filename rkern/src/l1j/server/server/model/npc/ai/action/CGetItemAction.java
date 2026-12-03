@@ -1,11 +1,19 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1GroundInventory;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import java.util.List;
+
+import l1j.server.server.model.LocalWorldMap;
+import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.npc.ai.CDesireFactory;
+import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
 
 /**
  * 바닥 아이템 획득 action.
@@ -16,7 +24,10 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 public final class CGetItemAction {
 
     private static final int SEARCH_COOLDOWN_TICKS = 20;
+    // L1 policy: outrank ordinary wandering (5), never an active combat target.
+    private static final float GET_ITEM_VALUE = 6.0f;
     private static final int MAX_TARGET_DISTANCE = 15;
+    private static final int AIR_FOOD_RADIUS = 4;
     private static final int SOFT_BLOCK_GIVEUP = 6;
 
     private static final long RETRY_SLEEP_MS = 120L;
@@ -36,6 +47,14 @@ public final class CGetItemAction {
                 CCreatureController.ACTION_GET_ITEM);
 
         onStart(creature);
+        if (creature instanceof L1MonsterInstance monster) {
+            final L1ItemInstance item = targetItem(monster);
+            if (item != null) {
+                CDesireFactory.MakeGetItem(monster, item, GET_ITEM_VALUE,
+                        System.currentTimeMillis());
+            }
+            CDesirePQ.SetAsGetItem(monster, CDesirePQ.getItemDesire(monster));
+        }
     }
 
     public static void onStart(final L1NpcInstance creature) {
@@ -47,26 +66,14 @@ public final class CGetItemAction {
     }
 
     public static byte onTick(final L1NpcInstance creature) {
-        if (creature == null) {
-            return CCreatureController.RESULT_INVALID;
+        if (creature instanceof L1MonsterInstance monster) {
+            final L1ItemInstance captured = CDesirePQ.getItemAction(monster);
+            if (captured == null) return CCreatureController.RESULT_DONE;
+            if (CDesirePQ.topState(monster, System.currentTimeMillis())
+                    != CDesirePQ.PS_GET_ITEM) return CCreatureController.RESULT_DONE;
+            return dGetItem.dGetItem(monster, captured);
         }
-
-        final L1ItemInstance targetItem = ActionAccess.targetItem(creature);
-        if (targetItem == null) {
-            return CCreatureController.RESULT_DONE;
-        }
-
-        if (!isValidTargetItem(creature, targetItem)) {
-            ActionAccess.targetItem(creature, null);
-            ActionAccess.sleep(creature, INVALID_TARGET_SLEEP_MS);
-            return CCreatureController.RESULT_DONE;
-        }
-
-        creature.onTargetItem();
-
-        return ActionAccess.targetItem(creature) == null
-                ? CCreatureController.RESULT_DONE
-                : CCreatureController.RESULT_RUNNING;
+        return dGetItem.dGetItem(creature, creature != null ? targetItem(creature) : null);
     }
 
     public static void onEnd(
@@ -80,7 +87,6 @@ public final class CGetItemAction {
         switch (result) {
         case CCreatureController.RESULT_DONE:
         case CCreatureController.RESULT_INVALID:
-            clearMoveState(creature);
             CCreatureController.doPendingAction(creature);
             return;
 
@@ -92,22 +98,114 @@ public final class CGetItemAction {
         }
     }
 
+    public static boolean canSearchFromAir(final L1NpcInstance npc) {
+        return npc != null && !npc.isDestroyed() && !npc.isDead()
+                && npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_FLY
+                && npc.getCurrentHp() > 0 && npc.getCurrentHp() < npc.getMaxHp();
+    }
+
+    private static boolean isAirFood(final L1ItemInstance item) {
+        if (item == null || item.getItem() == null) return false;
+        final int type = item.getItem().getType();
+        return type == 6 || type == 7;
+    }
+
+    private static int checkAddable(CInventory inventory, L1ItemInstance item) {
+        return inventory == null ? CInventory.CheckAddableToEmptyNpcInventory(item, item.getCount())
+                : inventory.CheckAddable(item, item.getCount());
+    }
+
+    static void searchItemFromAir(final L1NpcInstance npc) {
+        if (!canSearchFromAir(npc)) return;
+        if (npc.isInventoryRetired()) return;
+        final CInventory inventory = npc.getInventoryIfPresent();
+        L1ItemInstance found = null;
+        int nearest = AIR_FOOD_RADIUS + 1;
+        final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
+        final List<CWorldObject> nearby = grid.borrowNearby(npc, AIR_FOOD_RADIUS);
+        try {
+            for (CWorldObject obj : nearby) {
+                if (!(obj instanceof L1GroundInventory)) continue;
+                final L1GroundInventory ground = (L1GroundInventory) obj;
+                for (L1ItemInstance item : ground.getItems()) {
+                    if (!isAirFood(item) || !isAllowedItem(npc, item)
+                            || item.getMapId() != npc.getMapId() || item.getCount() <= 0) continue;
+                    final int distance = chebyshev(npc.getX(), npc.getY(), item.getX(), item.getY());
+                    if (distance >= nearest || distance > AIR_FOOD_RADIUS
+                            || checkAddable(inventory, item) != CInventory.OK
+                            || ground.GetByServerID(item.getId()) != item) continue;
+                    found = item;
+                    nearest = distance;
+                }
+                if (nearest == 0) break;
+            }
+        } finally {
+            grid.releaseNearby(nearby);
+        }
+        if (found == null || !canSearchFromAir(npc) || !isValidTargetItem(npc, found)
+                || !npc.tryLandFromAir()) return;
+        selectItem(npc, found, System.currentTimeMillis());
+        CNpcAI.broadcastAirLanding(npc);
+    }
+
+    /** Existing owner cadence, including MOVE_AROUND, admits one GET_ITEM key. */
+    static boolean prepareMonsterItem(final L1MonsterInstance npc, final long nowMs) {
+        if (npc.isDead() || npc.isDestroyed() || npc.getCurrentHp() <= 0
+                || npc.getTarget() != null || npc._desireBlockedAttackTargetId != 0) return false;
+        L1ItemInstance item = targetItem(npc);
+        if (!npc.isPickupItem() && !isAirFood(item)) {
+            if (item != null) retireItem(npc, item);
+            return false;
+        }
+        tickSearchCooldown(npc);
+        checkTarget(npc);
+        if (targetItem(npc) == null && npc.isPickupItem()) {
+            npc.searchTargetItem();
+        }
+        item = targetItem(npc);
+        return item != null && CDesireFactory.MakeGetItem(npc, item, GET_ITEM_VALUE, nowMs)
+                && CDesirePQ.topState(npc, nowMs) == CDesirePQ.PS_GET_ITEM;
+    }
+
+    private static void selectItem(final L1NpcInstance npc,
+            final L1ItemInstance item, final long nowMs) {
+        if (npc instanceof L1MonsterInstance monster) {
+            CDesireFactory.MakeGetItem(monster, item, GET_ITEM_VALUE, nowMs);
+        } else {
+            targetItem(npc, item);
+        }
+    }
+
+    static void retireItem(final L1NpcInstance npc, final L1ItemInstance item) {
+        if (npc instanceof L1MonsterInstance monster) CDesirePQ.RemoveGetItem(monster, item);
+        if (targetItem(npc) == item) targetItem(npc, null);
+    }
+
+    static void onInterrupted(final L1NpcInstance npc) {
+        if (npc instanceof L1MonsterInstance monster) CDesirePQ.SetAsGetItem(monster, null);
+        clearMoveState(npc);
+    }
+
     public static void tickSearchCooldown(final L1NpcInstance creature) {
-        final int cooldown = ActionAccess.itemSearchCooldown(creature);
+        final int cooldown = CGetItemAction.itemSearchCooldown(creature);
         if (cooldown > 0) {
-            ActionAccess.itemSearchCooldown(creature, cooldown - 1);
+            CGetItemAction.itemSearchCooldown(creature, cooldown - 1);
         }
     }
 
     public static void checkTarget(final L1NpcInstance creature) {
-        final L1ItemInstance targetItem = ActionAccess.targetItem(creature);
+        final L1ItemInstance targetItem = CGetItemAction.targetItem(creature);
         if (targetItem == null) {
             return;
         }
 
-        if (!isValidTargetItem(creature, targetItem)) {
-            ActionAccess.targetItem(creature, null);
-            clearMoveState(creature);
+        if (!isValidTargetItem(creature, targetItem)
+                && CGetItemAction.targetItem(creature) == targetItem) {
+            retireItem(creature, targetItem);
+            if (CCreatureController.currentAction(creature)
+                    == CCreatureController.ACTION_GET_ITEM) {
+                clearMoveState(creature);
+            }
         }
     }
 
@@ -116,71 +214,80 @@ public final class CGetItemAction {
      * 화면 전체(-1) 첫 항목을 잡지 않으므로 멀리 있는 아이템 때문에 가까운 아이템을 놓치지 않는다.
      */
     public static void searchTarget(final L1NpcInstance creature) {
-        if (creature == null
-                || ActionAccess.itemSearchCooldown(creature) > 0) {
+        searchTarget(creature, MAX_TARGET_DISTANCE);
+    }
+
+    /**
+     * Shared GET_ITEM candidate selection. Pet and companion command scans
+     * keep their original ten-tile radius and owner/item restrictions.
+     */
+    public static void searchTarget(
+            final L1NpcInstance creature, final int maxDistance) {
+        if (creature == null || maxDistance <= 0
+                || CGetItemAction.itemSearchCooldown(creature) > 0) {
             return;
         }
 
-        ActionAccess.itemSearchCooldown(creature, SEARCH_COOLDOWN_TICKS);
+        CGetItemAction.itemSearchCooldown(creature, SEARCH_COOLDOWN_TICKS);
 
-        final L1Inventory inventory = creature.getInventory();
-        if (inventory == null) {
-            return;
-        }
+        if (creature.isInventoryRetired()) return;
+        final CInventory inventory = creature.getInventoryIfPresent();
 
         L1ItemInstance nearest = null;
-        int nearestDistance = MAX_TARGET_DISTANCE + 1;
+        int nearestDistance = maxDistance + 1;
 
-        for (L1Object obj : L1World.getInstance()
-                .getClusterGrid()
-                .queryNearbyReusable(
-                        creature,
-                        MAX_TARGET_DISTANCE)) {
-
-            if (!(obj instanceof L1GroundInventory)) {
-                continue;
-            }
-
-            final L1GroundInventory ground = (L1GroundInventory) obj;
-            if (ground.getSize() <= 0) {
-                continue;
-            }
-
-            for (L1ItemInstance item : ground.getItems()) {
-                if (item == null
-                        || item.getMapId() != creature.getMapId()) {
+        final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
+        final List<CWorldObject> nearby = grid.borrowNearby(creature, maxDistance);
+        try {
+            for (CWorldObject obj : nearby) {
+                if (!(obj instanceof L1GroundInventory)) {
                     continue;
                 }
 
-                final int distance = chebyshev(
-                        creature.getX(),
-                        creature.getY(),
-                        item.getX(),
-                        item.getY());
-
-                if (distance > MAX_TARGET_DISTANCE
-                        || distance >= nearestDistance) {
+                final L1GroundInventory ground = (L1GroundInventory) obj;
+                if (ground.getSize() <= 0) {
                     continue;
                 }
 
-                if (inventory.checkAddItem(
-                        item,
-                        item.getCount()) != L1Inventory.OK) {
-                    continue;
-                }
+                for (L1ItemInstance item : ground.getItems()) {
+                    if (item == null
+                            || item.getMapId() != creature.getMapId()
+                            || item.getCount() <= 0
+                            || ground.GetByServerID(item.getId()) != item
+                            || !isAllowedItem(creature, item)) {
+                        continue;
+                    }
 
-                nearest = item;
-                nearestDistance = distance;
+                    final int distance = chebyshev(
+                            creature.getX(),
+                            creature.getY(),
+                            item.getX(),
+                            item.getY());
 
-                if (distance == 0) {
-                    ActionAccess.targetItem(creature, nearest);
-                    return;
+                    if (distance > maxDistance
+                            || distance >= nearestDistance) {
+                        continue;
+                    }
+
+                    if (checkAddable(inventory, item) != CInventory.OK) {
+                        continue;
+                    }
+
+                    nearest = item;
+                    nearestDistance = distance;
+
+                    if (distance == 0) {
+                        selectItem(creature, nearest, System.currentTimeMillis());
+                        return;
+                    }
                 }
             }
+        } finally {
+            grid.releaseNearby(nearby);
         }
 
         if (nearest != null) {
-            ActionAccess.targetItem(creature, nearest);
+            selectItem(creature, nearest, System.currentTimeMillis());
         }
     }
 
@@ -189,9 +296,10 @@ public final class CGetItemAction {
      */
     public static void onTargetItem(final L1NpcInstance creature) {
         final L1ItemInstance targetItem =
-                ActionAccess.targetItem(creature);
+                CGetItemAction.targetItem(creature);
 
-        if (targetItem == null) {
+        if (targetItem == null
+                || !isAllowedItem(creature, targetItem)) {
             return;
         }
 
@@ -208,7 +316,9 @@ public final class CGetItemAction {
          * 따라서 같은 타일 또는 인접 1칸이면 획득한다.
          */
         if (dx <= 1 && dy <= 1) {
-            creature.pickupTargetItem(targetItem);
+            if (CGetItemAction.targetItem(creature) == targetItem) {
+                creature.pickupTargetItem(targetItem);
+            }
             return;
         }
 
@@ -219,6 +329,29 @@ public final class CGetItemAction {
             return;
         }
 
+        // Keep pet/companion's established command movement unchanged.
+        if (creature instanceof L1MonsterInstance) {
+            final int oldX = creature.getX(), oldY = creature.getY();
+            final byte move = SetMoving.tickToPoint(creature,
+                    targetItem.getX(), targetItem.getY());
+            if (targetItem(creature) != targetItem) return;
+            switch (move) {
+            case SetMoving.RUNNING:
+                if (creature.getX() != oldX || creature.getY() != oldY)
+                    CMoveAction.moveStuck(creature, 0);
+                return;
+            case SetMoving.AT_DISTANCE:
+                creature.pickupTargetItem(targetItem);
+                return;
+            case SetMoving.DYNAMIC_BLOCKED:
+                softBlocked(creature);
+                return;
+            default:
+                abandonTarget(creature, INVALID_TARGET_SLEEP_MS);
+                return;
+            }
+        }
+
         final int dir =
                 CMoveAction.direction(
                         creature,
@@ -226,11 +359,14 @@ public final class CGetItemAction {
                         targetItem.getY());
 
         if (dir >= 0 && dir < 8) {
-            if (ActionAccess.moveOneStep(
+            if (CGetItemAction.targetItem(creature) != targetItem) {
+                return;
+            }
+            if (CMoveAction.moveOneStep(
                     creature,
                     dir)) {
 
-                ActionAccess.moveStuck(
+                CMoveAction.moveStuck(
                         creature,
                         0);
 
@@ -243,7 +379,7 @@ public final class CGetItemAction {
 
         switch (dir) {
         case CMoveAction.DIR_RETRY:
-            ActionAccess.sleep(
+            CCreatureController.sleep(
                     creature,
                     RETRY_SLEEP_MS);
             return;
@@ -266,55 +402,79 @@ public final class CGetItemAction {
             final L1NpcInstance creature,
             final L1ItemInstance targetItem) {
 
-        if (creature == null || targetItem == null) {
+        if (creature == null || targetItem == null
+                || CGetItemAction.targetItem(creature) != targetItem) {
             return;
         }
 
-        final L1Inventory groundInventory =
-                L1World.getInstance().findGroundInventory(
+        // The candidate can become forbidden (owner changed / pet item)
+        // between discovery and pickup. Never bypass the L1 restriction.
+        if (!isAllowedItem(creature, targetItem)) {
+            dGetItem.GetItemFinished(creature, targetItem, null);
+            return;
+        }
+
+        final CInventory groundInventory =
+                CWorld.getInstance().findGroundInventory(
                         targetItem.getX(),
                         targetItem.getY(),
                         targetItem.getMapId());
 
-        if (groundInventory == null || groundInventory.getItem(targetItem.getId()) != targetItem) {
-            ActionAccess.targetItem(creature, null);
+        if (groundInventory == null
+                || groundInventory.GetByServerID(targetItem.getId()) != targetItem) {
+            dGetItem.GetItemFinished(creature, targetItem, null);
             return;
         }
 
-        final boolean oldGiveItem = targetItem.isGiveItem();
-        targetItem.setGiveItem(true);
+        final CInventory destination = creature.getInventory();
+        if (destination == null) {
+            dGetItem.GetItemFinished(creature, targetItem, null);
+            return;
+        }
 
-        final L1ItemInstance item =
-                groundInventory.tradeItem(
-                        targetItem,
-                        targetItem.getCount(),
-                        creature.getInventory());
-
-        if (item == null) {
-            /* transfer 실패 시 아직 바닥에 남아 있는 exact object만 flag를 복구한다. */
-            if (groundInventory.getItem(targetItem.getId()) == targetItem) {
-                targetItem.setGiveItem(oldGiveItem);
+        final int acquiredCount;
+        final L1ItemInstance transferred;
+        synchronized (groundInventory) {
+            if (groundInventory.GetByServerID(targetItem.getId()) != targetItem
+                    || !isAllowedItem(creature, targetItem)) {
+                acquiredCount = 0;
+                transferred = null;
+            } else {
+                acquiredCount = targetItem.getCount();
+                final boolean oldGiveItem = targetItem.isGiveItem();
+                try {
+                    targetItem.setGiveItem(true);
+                    transferred = groundInventory.tradeItem(targetItem, acquiredCount, destination);
+                } catch (IllegalStateException pendingTransfer) {
+                    if (groundInventory.GetByServerID(targetItem.getId()) == targetItem)
+                        targetItem.setGiveItem(oldGiveItem);
+                    if (!"Item mutation refused while CacheD transfer pending".equals(pendingTransfer.getMessage()))
+                        throw pendingTransfer;
+                    CCreatureController.sleep(creature, INVALID_TARGET_SLEEP_MS);
+                    return;
+                } catch (RuntimeException | Error failure) {
+                    if (groundInventory.GetByServerID(targetItem.getId()) == targetItem)
+                        targetItem.setGiveItem(oldGiveItem);
+                    throw failure;
+                }
+                if (transferred == null && groundInventory.GetByServerID(targetItem.getId()) == targetItem)
+                    targetItem.setGiveItem(oldGiveItem);
             }
-
-            ActionAccess.targetItem(creature, null);
-            ActionAccess.sleep(creature, INVALID_TARGET_SLEEP_MS);
-            return;
         }
 
-        creature.onGetItem(item);
-        ActionAccess.targetItem(creature, null);
-        ActionAccess.sleep(creature, PICKUP_SLEEP_MS);
+        // onGetItem only runs after successful inventory transfer.
+        dGetItem.GetItemFinished(creature, targetItem, transferred, acquiredCount);
     }
 
     private static void softBlocked(final L1NpcInstance creature) {
-        final int stuck = ActionAccess.incrementMoveStuck(creature);
+        final int stuck = CMoveAction.incrementMoveStuck(creature);
 
         if (stuck >= SOFT_BLOCK_GIVEUP) {
             abandonTarget(creature, INVALID_TARGET_SLEEP_MS);
             return;
         }
 
-        ActionAccess.sleep(
+        CCreatureController.sleep(
                 creature,
                 RETRY_SLEEP_MS
                         + (stuck * 20L)
@@ -325,22 +485,24 @@ public final class CGetItemAction {
             final L1NpcInstance creature,
             final long sleepMs) {
 
-        ActionAccess.targetItem(creature, null);
+        retireItem(creature, targetItem(creature));
         clearMoveState(creature);
-        ActionAccess.sleep(creature, sleepMs);
+        CCreatureController.sleep(creature, sleepMs);
     }
 
     private static void clearMoveState(final L1NpcInstance creature) {
-        ActionAccess.resetMoveBlockedState(creature);
+        if (creature instanceof L1MonsterInstance) SetMoving.clear(creature);
+        CMoveAction.resetMoveBlockedState(creature);
         CMoveAction.invalidatePath(creature);
     }
 
-    private static boolean isValidTargetItem(
+    static boolean isValidTargetItem(
             final L1NpcInstance creature,
             final L1ItemInstance item) {
 
         if (creature == null
-                || item == null
+                || item == null || item.getCount() <= 0
+                || !isAllowedItem(creature, item)
                 || item.getMapId() != creature.getMapId()
                 || chebyshev(
                         creature.getX(),
@@ -350,14 +512,31 @@ public final class CGetItemAction {
             return false;
         }
 
-        final L1Inventory groundInventory =
-                L1World.getInstance().findGroundInventory(
+        final CInventory groundInventory =
+                CWorld.getInstance().findGroundInventory(
                         item.getX(),
                         item.getY(),
                         item.getMapId());
 
         /* itemId가 아니라 exact objectId/object identity를 확인한다. */
-        return groundInventory != null && groundInventory.getItem(item.getId()) == item;
+        return groundInventory != null && groundInventory.GetByServerID(item.getId()) == item;
+    }
+
+    /** L1 pet item restrictions and companion's owner-only ground loot. */
+    static boolean isAllowedItem(
+            final L1NpcInstance creature, final L1ItemInstance item) {
+        if (creature == null || item == null || item.getItem() == null) {
+            return false;
+        }
+        if (!item.TryPickContributedItem(creature)) return false;
+        if (creature instanceof L1CompanionInstance) {
+            final L1PcInstance master =
+                    ((L1CompanionInstance) creature).get_master();
+            if (master == null) return false;
+            final L1PcInstance owner = item.getItemOwner();
+            return owner == null || owner.getId() == master.getId();
+        }
+        return true;
     }
 
     private static int chebyshev(
@@ -366,5 +545,25 @@ public final class CGetItemAction {
             final int x1,
             final int y1) {
         return Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    }
+
+    public static L1ItemInstance targetItem(final L1NpcInstance npc) {
+        return npc._targetItem;
+    }
+
+    public static void targetItem(
+            final L1NpcInstance npc,
+            final L1ItemInstance item) {
+        npc._targetItem = item;
+    }
+
+    public static int itemSearchCooldown(final L1NpcInstance npc) {
+        return npc._itemSearchCooldown;
+    }
+
+    public static void itemSearchCooldown(
+            final L1NpcInstance npc,
+            final int cooldown) {
+        npc._itemSearchCooldown = cooldown;
     }
 }

@@ -4,9 +4,8 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -26,10 +25,6 @@ import static l1j.server.server.model.item.function.PotionEffects.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.SpellBookItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.*;
-import static l1j.server.server.model.item.function.NearbyItemTargetQueries.*;
-import static l1j.server.server.model.item.function.ResolventItemFacade.*;
-import static l1j.server.server.model.item.function.SupportSummonItems.*;
 import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
 import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
@@ -52,7 +47,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -64,10 +58,11 @@ final class WeaponEvolutionScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private WeaponEvolutionScrollEffects() {}
 
-    static void 집행진화주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 집행진화주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
 		if (scroll == null || target == null || scroll == target
-				|| pc.getInventory().getItem(scroll.getId()) != scroll
-				|| pc.getInventory().getItem(target.getId()) != target) return;
+				|| pc.getInventory().GetByServerID(scroll.getId()) != scroll
+				|| pc.getInventory().GetByServerID(target.getId()) != target) return;
 		if (target.getBless() >= 128) {
 			pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
 			return;
@@ -76,8 +71,9 @@ final class WeaponEvolutionScrollEffects {
 			SC_ServerMessage.send(pc, 4302);
 			return;
 		}
-		if (target.getEnchantLevel() < Config.qqq) {
-			pc.sendPackets("+" + Config.qqq + "이하 인첸트는 진화 불가 합니다.");
+		final int minimumLevel = options.setting("qqq");
+		if (target.getEnchantLevel() < minimumLevel) {
+			pc.sendPackets("+" + minimumLevel + "이하 인첸트는 진화 불가 합니다.");
 			return;
 		}
 
@@ -120,7 +116,7 @@ final class WeaponEvolutionScrollEffects {
 
 		// Preserve the original unsupported-target failure: spend one scroll.
 		// Unlike the old live removeItem(), it is durable before the notice.
-		try (l1j.server.server.model.L1InventoryTransaction tx =
+		try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
 				User.CheckAndSetPendingUseETCItem(pc,
 						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(scroll, 1)) return;

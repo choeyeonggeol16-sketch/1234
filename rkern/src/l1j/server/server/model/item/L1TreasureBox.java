@@ -1,8 +1,8 @@
 package l1j.server.server.model.item;
 
+import l1j.server.server.datatables.CObjectDB;
 import java.io.File;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -18,14 +18,12 @@ import javax.xml.bind.annotation.XmlAttribute;
 import javax.xml.bind.annotation.XmlElement;
 import javax.xml.bind.annotation.XmlRootElement;
 import l1j.server.Config;
-import l1j.server.server.datatables.ItemTable;
 import java.util.ArrayList;
-import java.util.concurrent.ThreadLocalRandom;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1ItemDelay;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1EtcItem;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -161,7 +159,7 @@ public class L1TreasureBox {
 	private void init() {
 		for (Item each : getItems()) {
 			_totalChance += each.getChance();
-			if (ItemTable.getInstance().getTemplate(each.getItemId()) == null) {
+			if (CObjectDB.GetItem(each.getItemId()) == null) {
 				getItems().remove(each);
 				_log.warning("아이템 ID " + each.getItemId() + " 의 템플릿이 발견되지 않았습니다.");
 				System.out.println("아이템 ID " + each.getItemId() + " 의 템플릿이 발견되지 않았습니다.");
@@ -174,7 +172,6 @@ public class L1TreasureBox {
 	}
 
 	public static boolean load() {
-		// PerformanceTimer timer = new PerformanceTimer();
 		// System.out.print("■ 트래져박스 데이터 .......................... ");
 		try {
 			JAXBContext context = JAXBContext.newInstance(L1TreasureBox.TreasureBoxList.class);
@@ -244,7 +241,7 @@ public class L1TreasureBox {
                            java.util.function.Consumer<L1InventoryTransaction> prepareSettlement,
                            Runnable afterCommitted) {
         if (pc == null || source == null || source.getItemId() != getBoxId()
-                || pc.getInventory().getItem(source.getId()) != source) return;
+                || pc.getInventory().GetByServerID(source.getId()) != source) return;
         final int boxId=getBoxId();
         final boolean erzabe=boxId==30102 && pc._ErzabeBox;
         final boolean sandworm=boxId==30103 && pc._SandwormBox;
@@ -255,9 +252,9 @@ public class L1TreasureBox {
             SC_SystemMessage.send(pc,"보물상자 확률 설정을 확인해 주세요.");return;
         }
         final int roll=(erzabe || sandworm || _type==TYPE.SPECIFIC) ? -1
-                : ThreadLocalRandom.current().nextInt(_totalChance);
-        final int specialReward=erzabe ? ERZABE_REWARDS[ThreadLocalRandom.current().nextInt(ERZABE_REWARDS.length)]
-                : sandworm ? SANDWORM_REWARDS[ThreadLocalRandom.current().nextInt(SANDWORM_REWARDS.length)] : 0;
+                : GameRandom.nextInt(_totalChance);
+        final int specialReward=erzabe ? ERZABE_REWARDS[GameRandom.nextInt(ERZABE_REWARDS.length)]
+                : sandworm ? SANDWORM_REWARDS[GameRandom.nextInt(SANDWORM_REWARDS.length)] : 0;
         final int delay=((L1EtcItem)source.getItem()).get_delayEffect();
         final long now=System.currentTimeMillis();
         final l1j.server.server.model.L1Clan clan=(_type==TYPE.SPECIFIC
@@ -268,7 +265,7 @@ public class L1TreasureBox {
         final String clanName=clan==null ? null : clan.getClanName();
         try (L1InventoryTransaction tx=L1InventoryTransaction.begin(
                 pc,CacheD.accountOrderKey("item-use:"+pc.getId()))) {
-            if (delay>0 && afterCommitted==null) tx.change(source,image->image.setLastUsed(new Timestamp(now)));
+            if (delay>0 && afterCommitted==null) tx.change(source,image->image.SetLastUsedMillis(now));
             else if (!tx.debit(source,1)) return;
             final ArrayList<TreasureNotice> outputs=new ArrayList<>();
             if (specialReward!=0) {
@@ -288,9 +285,9 @@ public class L1TreasureBox {
                     if (!selected) continue;
                     int enchant=spec.getEnchant();
                     if (boxId==3000045)
-                        enchant=ANCIENT_WEAPON_ENCHANT[ThreadLocalRandom.current().nextInt(ANCIENT_WEAPON_ENCHANT.length)];
+                        enchant=ANCIENT_WEAPON_ENCHANT[GameRandom.nextInt(ANCIENT_WEAPON_ENCHANT.length)];
                     else if (boxId>=3000038 && boxId<=3000044)
-                        enchant=ANCIENT_ARMOR_ENCHANT[ThreadLocalRandom.current().nextInt(ANCIENT_ARMOR_ENCHANT.length)];
+                        enchant=ANCIENT_ARMOR_ENCHANT[GameRandom.nextInt(ANCIENT_ARMOR_ENCHANT.length)];
                     prepareReward(tx,outputs,spec.getItemId(),spec.getCount(),enchant,
                             _type==TYPE.SPECIFIC ? spec.getAttr():0,spec.getBless(),
                             spec.getTime(),now,spec.getChance()>0);
@@ -314,7 +311,7 @@ public class L1TreasureBox {
                 for(TreasureNotice notice:outputs) {
                     // Notification failures cannot unwind an already committed reward.
                     try {
-                        L1ItemInstance live=pc.getInventory().getItem(notice.objectId);
+                        L1ItemInstance live=pc.getInventory().GetByServerID(notice.objectId);
                         if(live!=null) live.setOpenEffect(live.getItem().isEndedTimeMessage()?0x01:0x20);
                         SC_ServerMessage.send(pc,403,notice.acquiredName);
                         announceCommitted(pc,boxId,notice,erzabe,sandworm);
@@ -324,7 +321,7 @@ public class L1TreasureBox {
                 }
                 try { SC_SkillSound.send(pc,pc.getId(),470); }
                 catch(RuntimeException e){_log.log(Level.WARNING,"Treasure sound failed",e);}
-                try { L1ItemDelay.onItemUse(pc,source); }
+                try { pc.getSharedReuseDelaysOfItems().UseDelayShareItem(source); }
                 catch(RuntimeException e){_log.log(Level.WARNING,"Treasure item delay failed",e);}
                 if(afterCommitted!=null) {
                     try { afterCommitted.run(); }
@@ -346,17 +343,17 @@ public class L1TreasureBox {
                                int itemId,int count,int enchant,int attr,int bless,
                                int minutes,long now,boolean randomReward) {
         if(count<=0) throw new IllegalStateException("Nonpositive treasure reward: "+itemId);
-        // Never register a speculative reward in L1World before its DB receipt.
+        // Never register a speculative reward in CWorld before its DB receipt.
         // ItemTable.createItem() publishes immediately and leaves a ghost on rollback.
-        final l1j.server.server.templates.L1Item template=ItemTable.getInstance().getTemplate(itemId);
+        final l1j.server.server.templates.L1Item template=CObjectDB.GetItem(itemId);
         if(template==null) throw new IllegalStateException("Missing treasure reward: "+itemId);
         L1ItemInstance reward=new L1ItemInstance(template,count);
         reward.setId(l1j.server.server.IdFactory.getInstance().nextId());
         reward.setEnchantLevel(enchant);reward.setBless(bless);
         reward.setIdentified(true);
         if(_type==TYPE.SPECIFIC) reward.setAttrEnchantLevel(attr);
-        if(minutes>0) reward.setEndTime(new Timestamp(Math.addExact(now,
-                Math.multiplyExact(60000L,(long)minutes))));
+        if(minutes>0) reward.SetEndTimeMillis(Math.addExact(now,
+                Math.multiplyExact(60000L,(long)minutes)));
         L1ItemInstance staged=tx.grant(reward);
         if(staged==null) throw new IllegalStateException("Cannot prepare treasure grant: "+itemId);
         outputs.add(new TreasureNotice(staged.getId(),itemId,reward.getLogName(),reward.getName(),randomReward));

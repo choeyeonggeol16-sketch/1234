@@ -1,27 +1,23 @@
 package l1j.server.server.model.item.Exp;
 
-import java.util.ArrayList;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.HateInfoList;
+
 import java.util.Arrays;
 import java.util.logging.Logger;
+
 import l1j.server.Config;
-import l1j.server.MJCompanion.CompanionSettings;
-import l1j.server.server.GameServerSetting;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.datatables.PetTable;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
-import l1j.server.server.templates.L1Pet;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.utils.IntRange;
 
 public class CalcExp {
@@ -54,56 +50,6 @@ public class CalcExp {
 		pc.addMonsterKill(1);
 	}
 
-	private static void AddExpPet(L1PetInstance pet, int exp) {
-		if (pet == null) return;
-		if (exp <= 0) return;
-
-		if (!(pet.getMaster() instanceof L1PcInstance)) return;
-		final L1PcInstance pc = (L1PcInstance) pet.getMaster();
-
-		final int petItemObjId = pet.getItemObjId();
-		final int levelBefore = pet.getLevel();
-
-		int totalExp = (int) (exp * 50L + pet.getExp());
-		final int cap = ExpTable.getExpByLevel(51) - 1;
-		if (totalExp > cap) totalExp = cap;
-
-		pet.setExp(totalExp);
-		pet.setLevel(ExpTable.getLevelByExp(totalExp));
-
-		final int expPercentage = ExpTable.getExpPercentage(pet.getLevel(), totalExp);
-		final int gap = pet.getLevel() - levelBefore;
-
-		for (int i = 1; i <= gap; i++) {
-			final IntRange hpUpRange = pet.getPetType().getHpUpRange();
-			final IntRange mpUpRange = pet.getPetType().getMpUpRange();
-			pet.addMaxHp(hpUpRange.randomValue());
-			pet.addMaxMp(mpUpRange.randomValue());
-		}
-
-		pet.setExpPercent(expPercentage);
-
-		byte[] data = SC_WORLD_PUT_OBJECT_NOTI.newInstance(pet).encode();
-		l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRawRecipients(l1j.server.server.model.L1World.getInstance().getVisiblePlayer(pc),data);
-
-		if (gap != 0) {
-			SC_SkillSound.send(pc, pet.getId(), 6353);
-			SC_SkillSound.broadcast(pc, pet.getId(), 6353);
-
-			final L1Pet petTemplate = PetTable.getInstance().getTemplate(petItemObjId);
-			if (petTemplate == null) {
-				_log.warning("L1Pet == null");
-				return;
-			}
-			petTemplate.set_exp(pet.getExp());
-			petTemplate.set_level(pet.getLevel());
-			petTemplate.set_hp(pet.getMaxHp());
-			petTemplate.set_mp(pet.getMaxMp());
-			PetTable.getInstance().storePet(petTemplate);
-
-			SC_ServerMessage.send(pc, 320, pet.getName());
-		}
-	}
 
 	/**
 	 * 클라우디아 경험치 지급용
@@ -113,12 +59,13 @@ public class CalcExp {
 	public static void AddExp(L1PcInstance pc, int exp) {
 		if (pc == null) return;
 		if (Config.STANDBY_SERVER) return;
-		if (pc.getLevel() > GameServerSetting.getInstance().get_maxLevel()) return;
+		final int maxLevel = Config.LIMITLEVEL;
+		if (pc.getLevel() > maxLevel) return;
 		if (pc.isDead()) return;
 		if (exp <= 0) return;
 
 		final int add_exp = exp;
-		final int max = ExpTable.getExpByLevel(GameServerSetting.getInstance().get_maxLevel() + 1);
+		final int max = ExpTable.getExpByLevel(maxLevel + 1);
         if ((long) max <= (long) pc.getExp() + add_exp) {
             pc.setExp(max - 1);
             pc.onChangeExp();
@@ -201,20 +148,20 @@ public class CalcExp {
 	// =========================================================
 	// calcExp (분배)
 	// =========================================================
-	public static void calcExp(L1PcInstance killerPc, int targetid, ArrayList<?> acquisitorList, ArrayList<?> hateList, int baseExp) {
+	public static void calcExp(L1PcInstance killerPc, int targetid, HateInfoList.Snapshot snapshot, int baseExp) {
 		if (killerPc == null) return;
 		if (baseExp <= 0) return;
-		if (acquisitorList == null || hateList == null) return;
+		if (snapshot == null) return;
 
-		final int n = hateList.size();
+		final int n = snapshot.GetCount();
 		if (n <= 0) return;
-		if (acquisitorList.size() != n) return;
+		
 
-		final L1Object obj = L1World.getInstance().findObject(targetid);
+		final CWorldObject obj = CWorld.getInstance().findObject(targetid);
 		if (!(obj instanceof L1NpcInstance)) return;
 		final L1NpcInstance npc = (L1NpcInstance) obj;
 
-		if (npc instanceof L1PetInstance || npc instanceof L1SummonInstance) return;
+		if (npc instanceof L1SummonInstance) return;
 
 		// 저레벨 즉시 지급
 		if (killerPc.getLevel() < 10) {
@@ -234,7 +181,7 @@ public class CalcExp {
 		// 재진입 감지 -> 세이프 경로
 		if (w.busy++ != 0) {
 			w.busy--;
-			calcExpSafePath(killerPc, npc, acquisitorList, hateList, baseExp);
+			calcExpSafePath(killerPc, npc, snapshot, baseExp);
 			return;
 		}
 
@@ -250,14 +197,9 @@ public class CalcExp {
 			long totalHateLawful = 0L;
 
 			for (int i = 0; i < n; i++) {
-				final Object aObj = acquisitorList.get(i);
-				final Object hObj = hateList.get(i);
-
-				if (!(aObj instanceof L1Character)) continue;
-				if (!(hObj instanceof Integer)) continue;
-
-				L1Character cha = (L1Character) aObj;
-				final int ht = (Integer) hObj;
+				L1Character cha = snapshot.GetCreature(i);
+				final int ht = snapshot.GetHateValue(i);
+				if (cha == null) continue;
 				if (ht <= 0) continue;
 
 				if (cha instanceof L1CompanionInstance) {
@@ -280,10 +222,7 @@ public class CalcExp {
 				return;
 			}
 
-			if (!L1World.getInstance().isProcessingContributionTotal() && killerPc.getHomeTownId() > 0) {
-				final int contribution = npc.getLevel() / 10;
-				killerPc.addContribution(contribution);
-			}
+			killerPc.addContribution(npc.getLevel() / 10);
 
 			final int lawful = npc.getLawful();
 
@@ -312,9 +251,9 @@ public class CalcExp {
 	// =========================================================
 	// 세이프 경로 (재진입/이상 호출 시)
 	// =========================================================
-	private static void calcExpSafePath(L1PcInstance killerPc, L1NpcInstance npc, ArrayList<?> acquisitorList, ArrayList<?> hateList, int baseExp) {
+	private static void calcExpSafePath(L1PcInstance killerPc, L1NpcInstance npc, HateInfoList.Snapshot snapshot, int baseExp) {
 		try {
-			final int n = hateList.size();
+			final int n = snapshot.GetCount();
 			if (n <= 0) return;
 
 			final L1Character[] acq = new L1Character[n];
@@ -325,14 +264,9 @@ public class CalcExp {
 			long totalHateLawful = 0L;
 
 			for (int i = 0; i < n; i++) {
-				final Object aObj = acquisitorList.get(i);
-				final Object hObj = hateList.get(i);
-
-				if (!(aObj instanceof L1Character)) continue;
-				if (!(hObj instanceof Integer)) continue;
-
-				L1Character cha = (L1Character) aObj;
-				final int ht = (Integer) hObj;
+				L1Character cha = snapshot.GetCreature(i);
+				final int ht = snapshot.GetHateValue(i);
+				if (cha == null) continue;
 				if (ht <= 0) continue;
 
 				if (cha instanceof L1CompanionInstance) {
@@ -352,10 +286,7 @@ public class CalcExp {
 
 			if (m == 0 || totalHateExp <= 0L) return;
 
-			if (!L1World.getInstance().isProcessingContributionTotal() && killerPc.getHomeTownId() > 0) {
-				final int contribution = npc.getLevel() / 10;
-				killerPc.addContribution(contribution);
-			}
+			killerPc.addContribution(npc.getLevel() / 10);
 
 			final int lawful = npc.getLawful();
 
@@ -396,9 +327,6 @@ public class CalcExp {
 							acquireLawful = (int) (((long) lawful * (long) ht) / totalHateLawful);
 						}
 						AddExp((L1PcInstance) a, acquireExp, acquireLawful);
-
-					} else if (a instanceof L1PetInstance) {
-						AddExpPet((L1PetInstance) a, acquireExp);
 
 					} else if (a instanceof L1SummonInstance) {
 						final L1SummonInstance s = (L1SummonInstance) a;
@@ -464,27 +392,6 @@ public class CalcExp {
 					AddExp(pc, acquireExp, acquireLawful);
 				}
 
-			} else if (a instanceof L1PetInstance) {
-				final L1PetInstance pet = (L1PetInstance) a;
-				final L1PcInstance master = ownerPc;
-
-				if (master != null && psi.isPartyMember(master)) {
-					partyHateExp += (long) ht;
-
-					// 화면 내 소유자면 기록 (펫도 소유자 그룹에 포함)
-					final int idx = psi.indexOfInScreen(master);
-					if (idx >= 0) {
-						ownerIdxOfAcq[i] = idx;
-						w.ownedHateSum[idx] += (long) ht;
-					} else {
-						ownerIdxOfAcq[i] = -1;
-					}
-				} else {
-					ownerIdxOfAcq[i] = -1;
-					final int acquireExp = (totalHateExp > 0L) ? (int) (((long) exp * (long) ht) / totalHateExp) : 0;
-					AddExpPet(pet, acquireExp);
-				}
-
 			} else if (a instanceof L1SummonInstance) {
 
 				final L1PcInstance master = ownerPc;
@@ -545,9 +452,6 @@ public class CalcExp {
 
 			if (a instanceof L1PcInstance) {
 				AddExp((L1PcInstance) a, acquireExp, memberLawful);
-
-			} else if (a instanceof L1PetInstance) {
-				AddExpPet((L1PetInstance) a, acquireExp);
 
 			} else if (a instanceof L1SummonInstance) {
 				final L1SummonInstance s = (L1SummonInstance) a;
@@ -618,23 +522,6 @@ public class CalcExp {
 					AddExp(pc, acquireExp, acquireLawful);
 				}
 
-			} else if (a instanceof L1PetInstance) {
-				final L1PetInstance pet = (L1PetInstance) a;
-				final L1PcInstance master = ownerPc;
-
-				if (master != null && psi.isPartyMember(master)) {
-					partyHateExp += (long) ht;
-
-					final int idx = psi.indexOfInScreen(master);
-					if (idx >= 0) {
-						ownerIdxOfAcq[i] = idx;
-						ownedHateSum[idx] += (long) ht;
-					}
-				} else {
-					final int acquireExp = (totalHateExp > 0L) ? (int) (((long) exp * (long) ht) / totalHateExp) : 0;
-					AddExpPet(pet, acquireExp);
-				}
-
 			} else if (a instanceof L1SummonInstance) {
 
 				final L1PcInstance master = ownerPc;
@@ -687,9 +574,6 @@ public class CalcExp {
 			if (a instanceof L1PcInstance) {
 				AddExp((L1PcInstance) a, acquireExp, memberLawful);
 
-			} else if (a instanceof L1PetInstance) {
-				AddExpPet((L1PetInstance) a, acquireExp);
-
 			} else if (a instanceof L1SummonInstance) {
 				final L1SummonInstance s = (L1SummonInstance) a;
 				if (s.getNpcTemplate() != null && s.getNpcTemplate().get_npcId() == 7320000) {
@@ -714,10 +598,6 @@ public class CalcExp {
 	private static L1PcInstance getOwnerPcOrNull(L1Character a) {
 		if (a instanceof L1PcInstance) return (L1PcInstance) a;
 
-		if (a instanceof L1PetInstance) {
-			final L1PetInstance p = (L1PetInstance) a;
-			return (p.getMaster() instanceof L1PcInstance) ? (L1PcInstance) p.getMaster() : null;
-		}
 		if (a instanceof L1SummonInstance) {
 			final L1SummonInstance s = (L1SummonInstance) a;
 			return (s.getMaster() instanceof L1PcInstance) ? (L1PcInstance) s.getMaster() : null;

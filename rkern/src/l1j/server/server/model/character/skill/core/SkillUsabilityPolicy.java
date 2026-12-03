@@ -1,14 +1,15 @@
 package l1j.server.server.model.character.skill.core;
 
-import l1j.server.server.datatables.PolyTable;
+import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1PolyMorph;
+import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -20,6 +21,17 @@ public enum SkillUsabilityPolicy {
 	INSTANCE;
 
 	public boolean checkUsabilityByType(L1SkillUse su, int type) {
+		if (su != null && su.hdUser() instanceof L1PcInstance pc) {
+			final int skillId = su.hdSkillId();
+			if (L1SkillId.isRetiredPlayerActiveSkill(skillId)) return false;
+			if ((skillId == L1SkillId.EMPIRE || skillId == L1SkillId.BLOW_ATTACK)
+					&& !pc.getEquipment().hasAppliedArmor(7)) {
+				if (type == L1SkillUse.TYPE_NORMAL || type == L1SkillUse.TYPE_SPELLSC) {
+					SC_SystemMessage.send(pc, "방패를 착용해야 사용할 수 있습니다.");
+				}
+				return false;
+			}
+		}
 		if (type == L1SkillUse.TYPE_NORMAL) {
 			return canCastNormal(su);
 		}
@@ -39,8 +51,8 @@ public enum SkillUsabilityPolicy {
 
 		final L1PcInstance pc = su.hdPlayer();
 
-		if (pc.isParalyzed()) return false;
-		if ((pc.isInvisble() || pc.isInvisDelay() && !SkillUseHelper.canCastWithInvis(su.hdSkillId()))) {
+		if (!CCreatureSkillMod.CanSpell(pc)) return false;
+		if (SkillUseHelper.isInvisibilityBlockingSpell(pc, su.hdSkillId())) {
 			return false;
 		}
 
@@ -61,11 +73,16 @@ public enum SkillUsabilityPolicy {
 			final L1PcInstance pc = su.hdPlayer();
 			final int skillId = su.hdSkillId();
 
+            if (SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)) return false;
+
+			final int skillClass = L1SkillId.restoredActiveSkillClass(skillId);
+			if (skillClass >= 0 && pc.getType() != skillClass) return false;
+
 			// 행동 불가
-			if (pc.isParalyzed()) return false;
+			if (!CCreatureSkillMod.CanSpell(pc)) return false;
 
 			// 변신 상태 스킬 사용 가능 여부
-			final L1PolyMorph poly = PolyTable.getInstance().getTemplate(pc.getCurrentSpriteId());
+			final CTransform poly = CTransformDB.getInstance().find(pc.getCurrentSpriteId());
 			if (poly != null && !poly.canUseSkill()) {
 				SC_ServerMessage.send(pc, 285);
 				return false;
@@ -85,7 +102,7 @@ public enum SkillUsabilityPolicy {
 
 			// 세이프존 제한
 			final L1Map map = pc.getMap();
-			if (map != null && map.isSafetyZone(pc.getLocation()) && SkillUseHelper.isBlockedInSafetyZone(skillId)) {
+			if (map != null && map.isSafetyZone(pc.getX(), pc.getY()) && SkillUseHelper.isBlockedInSafetyZone(skillId)) {
 				SC_SystemMessage.send(pc, "이 마법은 마을에서는 사용할 수 없습니다.");
 				return false;
 			}
@@ -105,15 +122,10 @@ public enum SkillUsabilityPolicy {
 			}
 
 			// 침묵
-			if (skillId != L1SkillId.TRUE_TARGET) {
-				final boolean silenced = pc.hasSkillEffect(L1SkillId.SILENCE)
-						|| pc.hasSkillEffect(L1SkillId.AREA_OF_SILENCE)
-						|| pc.hasSkillEffect(L1SkillId.STATUS_POISON_SILENCE);
-
-				if (silenced && !SkillUseHelper.canUseWhileSilenced(skillId)) {
-					SC_ServerMessage.send(pc, 285);
-					return false;
-				}
+			if (skillId != L1SkillId.TRUE_TARGET && CCreatureSkillMod.HasSpellSilence(pc)
+					&& !SkillUseHelper.canUseWhileSilenced(skillId)) {
+				SC_ServerMessage.send(pc, 285);
+				return false;
 			}
 
 			// 무기 제한
@@ -137,7 +149,7 @@ public enum SkillUsabilityPolicy {
 			}
 
 			// 컨퓨전
-			if (pc.hasSkillEffect(L1SkillId.CONFUSION)) {
+			if (CCreatureSkillMod.HasConfusion(pc)) {
 				SC_ServerMessage.send(pc, 285);
 				return false;
 			}
@@ -155,11 +167,11 @@ public enum SkillUsabilityPolicy {
 			if (su.hdSkillId() != L1SkillId.TRUE_TARGET) {
 				final L1Character u = su.hdUser();
 
-				if (u.hasSkillEffect(L1SkillId.CONFUSION)) {
+				if (CCreatureSkillMod.HasConfusion(u)) {
 					u.removeSkillEffect(L1SkillId.CONFUSION);
 					return false;
 				}
-				if (u.hasSkillEffect(L1SkillId.SILENCE)) {
+				if (CCreatureSkillMod.HasSilence(u)) {
 					u.removeSkillEffect(L1SkillId.SILENCE);
 					return false;
 				}
@@ -215,7 +227,7 @@ public enum SkillUsabilityPolicy {
 		// 홀리워크 : 에볼루션 (마력의 돌 2개)
 		// -----------------------------------------------------
 		if (skillId == L1SkillId.HOLY_WALK && pc.hasSkillEffect(L1SkillId.에볼루션)) {
-			if (!pc.getInventory().checkItem(40318, 2)) {
+			if (!pc.getInventory().HaveItemByClassId(40318, 2)) {
 				SC_SystemMessage.send(pc, "홀리워크:에볼루션 효과를 받기 위해서는 마력의 돌 2개가 필요합니다.");
 				return false;
 			}
@@ -225,30 +237,10 @@ public enum SkillUsabilityPolicy {
 		// 무빙 악셀레이션 : 맥시멈 (흑요석 2개)
 		// -----------------------------------------------------
 		if (skillId == L1SkillId.MOVING_ACCELERATION && pc.hasSkillEffect(L1SkillId.맥시멈)) {
-			if (!pc.getInventory().checkItem(40321, 2)) {
+			if (!pc.getInventory().HaveItemByClassId(40321, 2)) {
 				SC_SystemMessage.send(pc, "무빙 악셀레이션:맥시멈 효과를 받기 위해서는 흑요석 2개가 필요합니다.");
 				return false;
 			}
-		}
-
-		// -----------------------------------------------------
-		// 패시브로 변형된 스킬
-		// -----------------------------------------------------
-		if (isPassiveConvertedSkill(skillId)) {
-			final String msg = "\\f3패시브로 변형 된 스킬입니다.";
-			pc.sendPackets(msg);
-			SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, msg);
-			return false;
-		}
-
-		// -----------------------------------------------------
-		// 디스트로이로 대체
-		// -----------------------------------------------------
-		if (skillId == L1SkillId.FEAR || skillId == L1SkillId.HORROR_OF_DEATH) {
-			final String msg = "\\f3디스트로이 스킬로 대체되어서 해당 스킬은 사용할 수 없습니다.";
-			pc.sendPackets(msg);
-			SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, msg);
-			return false;
 		}
 
 		// -----------------------------------------------------
@@ -262,7 +254,7 @@ public enum SkillUsabilityPolicy {
 		// 쉐도우 아머 : 데스티니 (흑요석 2개)
 		// -----------------------------------------------------
 		if (skillId == L1SkillId.SHADOW_ARMOR && pc.hasSkillEffect(L1SkillId.아머데스티니)) {
-			if (!pc.getInventory().checkItem(40321, 2)) {
+			if (!pc.getInventory().HaveItemByClassId(40321, 2)) {
 				SC_SystemMessage.send(pc, "쉐도우 아머:데스티니 효과를 받기 위해서는 흑요석 2개가 필요합니다.");
 				return false;
 			}
@@ -270,26 +262,6 @@ public enum SkillUsabilityPolicy {
 		}
 
 		return true;
-	}
-
-	// =========================================================
-	// 패시브 전환 스킬
-	// =========================================================
-	private boolean isPassiveConvertedSkill(int skillId) {
-		switch (skillId) {
-		case L1SkillId.IllUSION_LICH:
-		case L1SkillId.IllUSION_DIAMONDGOLEM:
-		case L1SkillId.SOLID_CARRIAGE:
-		case L1SkillId.PRIDE:
-		case L1SkillId.DRESS_EVASION:
-		case L1SkillId.BURNING_SPIRIT:
-		case L1SkillId.SHINING_ARMOR:
-		case L1SkillId.MAJESTY:
-		case L1SkillId.GIGANTIC:
-			return true;
-		default:
-			return false;
-		}
 	}
 
 	// =========================================================

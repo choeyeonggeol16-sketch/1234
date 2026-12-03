@@ -19,6 +19,7 @@
 package l1j.server.server.templates;
 
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
 import l1j.server.server.utils.SpecialStats;
 
 public class L1Weapon extends L1Item {
@@ -32,6 +33,30 @@ public class L1Weapon extends L1Item {
 	}
 
 	private int _doubleDmgChance;
+
+	private boolean doubleEnchantDamage;
+	private CWeaponEnchantMagic.Definition enchantMagic;
+
+	public void setEnchantMagic(CWeaponEnchantMagic.Definition definition) {
+		enchantMagic = definition;
+	}
+
+	@Override
+	public CWeaponEnchantMagic.Definition getEnchantMagic() {
+		return enchantMagic;
+	}
+
+	public void setEnchantDamagePerLevel(int damagePerLevel) {
+		doubleEnchantDamage = damagePerLevel == 2;
+	}
+
+	@Override
+	public int getWeaponEnchantDamage(int enchant) {
+		if (!doubleEnchantDamage || enchant <= 0) return enchant;
+		// The 2018 enhancement bonus applies through +10.
+		return (int) Math.min(Integer.MAX_VALUE, (long) enchant + Math.min(enchant, 10));
+	}
+
 	@Override
 	public int getDoubleDmgChance() {
 		return _doubleDmgChance;

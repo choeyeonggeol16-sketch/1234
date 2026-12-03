@@ -1,27 +1,20 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.NeigeCard;
-import l1j.server.server.NeigeCard2;
-import l1j.server.server.NeigeCard3;
-import l1j.server.server.NeigeGM;
-import l1j.server.server.NeigeLow;
-import l1j.server.server.NeigeNormal;
+import l1j.server.server.model.item.Card.command.NeigeCard;
+import l1j.server.server.model.item.Card.command.NeigeCard2;
+import l1j.server.server.model.item.Card.command.NeigeCard3;
+import l1j.server.server.model.item.Card.command.NeigeLow;
+import l1j.server.server.model.item.Card.command.NeigeNormal;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.npc.action.ActionControlHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 
-import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.L1PolyMorph;
-import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 import java.text.DecimalFormat;
@@ -45,7 +38,7 @@ final class NpcLocalCommands {
 		if(s.contains("nenome") || s.contains("nenormal")){
 			SC_SkillSound.send(pc, pc.getId(), 21174);
 			if(s.contains("nenormal")){
-				if (!(pc.getInventory().checkItem(875640379, 1))) {
+				if (!(pc.getInventory().HaveItemByClassId(875640379, 1))) {
 					SC_ChatPacket.sendDirect(pc, pc, "\\aG변신주문서가 부족합니다.");
 					return true;
 				}
@@ -53,10 +46,6 @@ final class NpcLocalCommands {
 					pc.sendPackets("지금은 사용할 수 없는 상태입니다.");
 					return true;
 				}
-				if (!pc.getInventory().consumeItem(875640379, 1)) {
-                    SC_ChatPacket.sendDirect(pc, pc, "\\aG변신주문서가 부족합니다.");
-                    return true;
-                }
 			}
 			NeigeNormal.Normal(pc, s);
 			return true;
@@ -68,7 +57,7 @@ final class NpcLocalCommands {
 					SC_ChatPacket.sendDirect(pc, pc, "\\aG희귀 등급 변신은 48레벨 부터 변신할 수 있습니다.");
 					return true;
 				}
-				if (!(pc.getInventory().checkItem(875640379, 1))) {
+				if (!(pc.getInventory().HaveItemByClassId(875640379, 1))) {
 					SC_ChatPacket.sendDirect(pc, pc, "\\aG변신주문서가 부족합니다.");
 					return true;
 				}
@@ -76,10 +65,6 @@ final class NpcLocalCommands {
 					pc.sendPackets("지금은 사용할 수 없는 상태입니다.");
 					return true;
 				}
-				if (!pc.getInventory().consumeItem(875640379, 1)) {
-                    SC_ChatPacket.sendDirect(pc, pc, "\\aG변신주문서가 부족합니다.");
-                    return true;
-                }
 			}
 			NeigeLow.Low(pc, s);
 			return true;
@@ -104,17 +89,6 @@ final class NpcLocalCommands {
 			NeigeCard3.NeigeMyth(pc, s);
 			return true;
 		}
-		if(s.contains("neigma")){
-			if(!pc.isGm()){
-				pc.sendPackets("관리자만 이용할 수 있습니다.");
-				return true;
-			}else{
-			SC_SkillSound.send(pc, pc.getId(), 21174);
-			NeigeGM.getInstance().gm(pc, s);
-			}
-			return true;
-		}
-		
 		// Retired legacy auto commands: do not pass them to NPC actions.
             if (s.startsWith("ps_potion_") || s.startsWith("ps_autobuff_")
                     || (s.startsWith("ps_") && NpcPlayerMenuHandler.isAsciiNumber(s, 3))) return true;
@@ -127,61 +101,25 @@ final class NpcLocalCommands {
 		return false;
 	}
 
-    static void poly(CIOClient clientthread, int polyId) {
+    static void poly(CUserSocket clientthread, int polyId) {
 		L1PcInstance pc = clientthread.getActiveChar();
 
 		if (pc == null) return;
-		if (pc.getInventory().checkItem(L1ItemId.ADENA, 100)
-                && pc.getInventory().consumeItem(L1ItemId.ADENA, 100)) {
-
-			L1PolyMorph.doPoly(pc, polyId, 1800, L1PolyMorph.MORPH_BY_NPC, false);
+		if (pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 100)) {
+            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.NPC, false, L1ItemId.ADENA, 100, null);
 		} else {
 			SC_ServerMessage.send(pc, 337, "$4");
 		}
 	}
 
-    static void polyByKeplisha(CIOClient clientthread, int polyId) {
+    static void polyByKeplisha(CUserSocket clientthread, int polyId) {
 		L1PcInstance pc = clientthread.getActiveChar();
 
 		if (pc == null) return;
-		if (pc.getInventory().checkItem(L1ItemId.ADENA, 100)
-                && pc.getInventory().consumeItem(L1ItemId.ADENA, 100)) {
-
-			L1PolyMorph.doPoly(pc, polyId, 1800, L1PolyMorph.MORPH_BY_KEPLISHA, false);
+		if (pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 100)) {
+            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.KEPLISHA, false, L1ItemId.ADENA, 100, null);
 		} else {
 			SC_ServerMessage.send(pc, 337, "$4");
-		}
-	}
-
-    static void StatInitialize(L1PcInstance pc) {
-		
-		L1SkillUse.cast(pc, L1SkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(), null, 0,
-				L1SkillUse.TYPE_LOGIN);
-
-
-		if (pc.getWeapon() != null) {
-			pc.getInventory().setEquipped(pc.getWeapon(), false, false, false, false);
-		}
-
-		SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
-		SC_OwnCharStatus2.send(pc);
-
-		for (L1ItemInstance armor : pc.getInventory().getItems()) {
-			for (int type = 0; type <= 12; type++) {
-				if (armor != null) {
-					pc.getInventory().setEquipped(armor, false, false, false, false);
-				}
-			}
-		}
-		pc.setReturnStat(pc.getExp());
-		SC_SPMR.send(pc);
-		SC_OwnCharAttrDef.send(pc);
-		SC_OwnCharStatus2.send(pc);
-		SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.START);
-		try {
-			pc.save();
-		} catch (Exception e) {
-			e.printStackTrace();
 		}
 	}
 
@@ -233,7 +171,7 @@ final class NpcLocalCommands {
             htmldata = new String[] { new DecimalFormat("#,##0").format(elementalResetCost(pc)) };
         } else if (s.equalsIgnoreCase("money")) {
             if (!pc.isElf()) htmlid = "siabeth6";
-            else if (pc.getInventory().consumeItem(40308, elementalResetCost(pc))) {
+            else if (pc.getInventory().DeleteItemInInventory(40308, elementalResetCost(pc))) {
                 clearElementalProtection(pc);
                 pc.addElfAttrInitCount(1);
                 SC_SkillIconGFX.send(pc, 15, 0);
@@ -244,7 +182,7 @@ final class NpcLocalCommands {
             }
         } else if (s.equalsIgnoreCase("bm")) {
             if (!pc.isElf()) htmlid = "siabeth6";
-            else if (pc.getInventory().consumeItem(200000, 2)) {
+            else if (pc.getInventory().DeleteItemInInventory(200000, 2)) {
                 clearElementalProtection(pc);
                 SC_SkillIconGFX.send(pc, 15, 0);
                 htmlid = "";
@@ -285,9 +223,8 @@ final class NpcLocalCommands {
             pc.sendPackets("레벨83 이상인 용사에게는 해줄수가 없소!");
             return false;
         }
-        if (pc.getInventory().checkItem(L1ItemId.ADENA, 100)
-                && pc.getInventory().consumeItem(L1ItemId.ADENA, 100)) {
-            L1PolyMorph.doPoly(pc, polyId, 1800, L1PolyMorph.MORPH_BY_NPC, false);
+        if (pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 100)) {
+            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.NPC, false, L1ItemId.ADENA, 100, null);
         } else {
             SC_ServerMessage.send(pc, 189);
         }

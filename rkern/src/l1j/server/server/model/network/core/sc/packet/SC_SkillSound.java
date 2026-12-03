@@ -1,13 +1,12 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_SkillSound {
     private static final int WIRE_SIZE = 2 + 13;
@@ -15,11 +14,11 @@ public final class SC_SkillSound {
     private SC_SkillSound() {
     }
 
-    public static boolean send(CIOClient client, int objectId, int gfxId) {
+    public static boolean send(CUserSocket client, int objectId, int gfxId) {
         if (client == null || !client.isConnected()) {
             return false;
         }
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) {
             return false;
         }
@@ -29,7 +28,7 @@ public final class SC_SkillSound {
         }
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EFFECT);
             buffer.writeD(objectId);
             buffer.writeH(gfxId);
@@ -57,14 +56,14 @@ public final class SC_SkillSound {
     }
 
 
-    public static l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter nativeWriter(int objectId,int gfxId) {
+    public static CSharedBroadcast.NativeWireWriter nativeWriter(int objectId,int gfxId) {
         return b -> b.put((byte)Opcodes.S_EFFECT).putInt(objectId)
             .putShort((short)gfxId).putShort((short)0).putInt(0);
     }
 
     private static void broadcast0(L1Character anchor, int objectId, int gfxId, boolean fast) {
-        if (anchor != null) l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendFormatted(
-                anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_SKILL_SOUND,
+        if (anchor != null) CSharedBroadcast.sendFormattedBestEffort(
+                anchor, CSharedBroadcast.FORMAT_SKILL_SOUND,
                 Opcodes.S_EFFECT, objectId, gfxId, 0, 0, fast, -1, null);
     }
 
@@ -105,21 +104,10 @@ public final class SC_SkillSound {
         broadcastFast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastM(l1j.server.server.model.L1Character c, int objectId, int gfxId) {
-        if (c == null) return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendFormatted(
-                c, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_SKILL_SOUND,
-                Opcodes.S_EFFECT, objectId, gfxId, 0, 0, false, -1, pc -> pc.getLinMeff() != 2);
-    }
-
-    public static void broadcastMPacked(l1j.server.server.model.L1Character c, long p) {
-        broadcastM(c, (int) (p >> 32), (int) p & 0xffff);
-    }
-
     public static void broadcastWide(l1j.server.server.model.L1Character c, int objectId, int gfxId) {
         if (c == null) return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendFormatted(
-                c, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_SKILL_SOUND,
+        CSharedBroadcast.sendFormattedBestEffort(
+                c, CSharedBroadcast.FORMAT_SKILL_SOUND,
                 Opcodes.S_EFFECT, objectId, gfxId, 0, 0, false, 50, null);
     }
 

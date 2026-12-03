@@ -6,8 +6,7 @@ import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -23,8 +22,8 @@ final class PureShirtSoapExchange {
     public static void exchangePureShirt(L1PcInstance pc, L1ItemInstance soap, L1ItemInstance shirt) {
         if (pc == null || soap == null || shirt == null || soap == shirt
                 || soap.getItemId() != 30116
-                || pc.getInventory().getItem(soap.getId()) != soap
-                || pc.getInventory().getItem(shirt.getId()) != shirt) {
+                || pc.getInventory().GetByServerID(soap.getId()) != soap
+                || pc.getInventory().GetByServerID(shirt.getId()) != shirt) {
             if (pc != null) SC_ServerMessage.send(pc, 79);
             return;
         }

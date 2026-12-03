@@ -1,31 +1,29 @@
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.datatables.CObjectDB;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
-import l1j.server.MJCTSystem.MJCTItem;
-import l1j.server.MJCTSystem.MJCTSpell;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Warehouse.ClanWarehouse;
-import l1j.server.server.model.Warehouse.PrivateWarehouse;
-import l1j.server.server.model.Warehouse.SupplementaryService;
-import l1j.server.server.model.Warehouse.WarehouseManager;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
+import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
+import l1j.server.server.model.inventory.warehouse.SupplementaryService;
+import l1j.server.server.model.inventory.warehouse.WarehouseManager;
+import l1j.server.server.model.item.collection.CollectionItem;
+import l1j.server.server.model.item.collection.CollectionSpell;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.ItemInfo;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.templates.L1Item;
 
 /**
@@ -83,6 +81,11 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
     // 1) 혈맹 창고
     // ============================================================
     public static void send_user_pledge_warehouse_items(L1PcInstance pc, int npc_object_id){
+        final CUserSocket client = pc == null ? null : pc.getNetConnection();
+        final int clanId = pc == null ? 0 : pc.getClanid();
+        if (client == null) return;
+        final int generation = client.BeginWarehouseView(pc, npc_object_id, 5, 0, clanId);
+        if (generation == 0) return;
         if (pc.getInventory().getSize() >= 180){
             SC_ServerMessage.send(pc, 263);
             return;
@@ -97,156 +100,175 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
             return;
         }
         ClanWarehouse whouse = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
-        if(whouse.getSize() <= 0){
-            SC_NPCTalkReturn.send(pc, npc_object_id, "noitemret", null);
+        if (!whouse.ItemsLoaded() && !WarehouseManager.RequestClanLoadItems(pc, clan, whouse, npc_object_id, 5, generation, () -> {
+            if (pc.getClan() == clan && client.IsPendingClanWarehouseLoad(pc, npc_object_id, 5, clanId, generation))
+                send_user_pledge_warehouse_items(pc, npc_object_id);
+        })) return;
+        final long lease = client.AcquirePledgeWarehouseView(pc, whouse, npc_object_id, clanId, generation);
+        if (lease == 0L) {
+            pc.sendPackets("다른 혈맹원이 창고를 이용 중이거나 이전 창고 처리가 진행 중입니다. 잠시 후 이용해 주세요.");
             return;
         }
-        if (!whouse.setWarehouseUsingChar(pc.getId(), 0)) {
-            int id = whouse.getWarehouseUsingChar();
-            L1Object prev_user = L1World.getInstance().findObject(id);
-            if (prev_user instanceof L1PcInstance) {
-                L1PcInstance using_pc = (L1PcInstance) prev_user;
-                if (using_pc.getClan() == clan) {
-                    pc.sendPackets(String.format("혈맹원 %s님이 혈맹창고를 사용중입니다.잠시 후 이용해 주세요.", using_pc.getName()));
-                    return;
-                }
-            }
-            if(!whouse.setWarehouseUsingChar(pc.getId(), id)){
-                pc.sendPackets(String.format("혈맹원 %s님이 혈맹창고를 사용중입니다. 잠시 후 이용해 주세요.", whouse.getName()));
+        boolean opened = false;
+        try {
+            final List<L1ItemInstance> items = whouse.GetItemsSnapshot();
+            if (items.isEmpty()) {
+                SC_NPCTalkReturn.send(pc, npc_object_id, "noitemret", null);
                 return;
             }
+            final int[] listed = sendWarehouseItemsChunked(client, pc, npc_object_id, items,
+                    500, eWarehouseType.TRADE_RETRIEVE_PLEDGE, 5, generation);
+            opened = listed != null && pc.getClan() == clan
+                    && client.BindPledgeWarehouseView(pc, npc_object_id, clanId, whouse, lease, generation, listed);
+        } finally {
+            if (!opened) client.ReleasePledgeWarehouseView(whouse, lease);
         }
-        sendWarehouseItemsChunked(pc, npc_object_id, castItemsSnapshot(whouse.getItems()),
-                whouse.getSize(), 500, eWarehouseType.TRADE_RETRIEVE_PLEDGE);
     }
 
     // ============================================================
     // 2) 부가 창고
     // ============================================================
     public static void send_user_supplementary_service(L1PcInstance pc, int npc_object_id){
-        if (pc.getInventory().getSize() >= 180){
+        send_user_supplementary_service(pc, npc_object_id, false);
+    }
+
+    public static void send_user_supplementary_service(L1PcInstance pc, int npc_object_id, boolean adenShop){
+        final CUserSocket client = pc == null ? null : pc.getNetConnection();
+        if (client == null) return;
+        final int generation = client.BeginWarehouseView(pc, npc_object_id, 20, 0, 0);
+        if (generation == 0) return;
+        if (!adenShop && pc.getInventory().getSize() >= 180){
             SC_ServerMessage.send(pc, 263);
             return;
         }
         SupplementaryService whouse = WarehouseManager.getInstance().getSupplementaryService(pc.getAccountName());
-        if(whouse.getSize() <= 0){
+        if (!whouse.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, whouse, generation, () -> {
+            if (client.IsPendingWarehouseView(pc, npc_object_id, 20, generation))
+                send_user_supplementary_service(pc, npc_object_id, adenShop);
+        })) return;
+        if (whouse.getSize() <= 0){
+            SC_ServerMessage.send(pc, adenShop ? 1625 : 263);
+            return;
+        }
+        if (pc.getInventory().getSize() >= 180){
             SC_ServerMessage.send(pc, 263);
             return;
         }
-        sendWarehouseItemsChunked(pc, npc_object_id, castItemsSnapshot(whouse.getItems()),
-                whouse.getSize(), 0x00, eWarehouseType.TRADE_RETRIEVE_CONTRACT);
+        final int[] listed = sendWarehouseItemsChunked(client, pc, npc_object_id, whouse.GetItemsSnapshot(),
+                0x00, eWarehouseType.TRADE_RETRIEVE_CONTRACT, 20, generation);
+        if (listed != null) client.BindWarehouseView(pc, npc_object_id, 20, 0, 0, generation, listed);
     }
 
     // ============================================================
     // 3) 개인 창고
     // ============================================================
     public static void send_user_warehouse_items(L1PcInstance pc, int npc_object_id){
+        final CUserSocket client = pc == null ? null : pc.getNetConnection();
+        if (client == null) return;
+        final int generation = client.BeginWarehouseView(pc, npc_object_id, 3, 0, 0);
+        if (generation == 0) {
+            // Password-protected accounts must use the existing CS_WarehouseControl authentication.
+            if (client.IsWarehouseNpcInRange(pc, npc_object_id)
+                    && client.getAccount().getGamePassword() != 0) SC_ServerMessage.send(pc, 835);
+            return;
+        }
         if (pc.getInventory().getSize() >= 180){
             SC_ServerMessage.send(pc, 263);
             return;
         }
         PrivateWarehouse whouse = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
+        if (!whouse.ItemsLoaded(pc.getWarehouseCacheLease()) && !WarehouseManager.RequestLoadItems(pc, whouse, generation, () -> {
+            if (client.IsPendingWarehouseView(pc, npc_object_id, 3, generation))
+                send_user_warehouse_items(pc, npc_object_id);
+        })) return;
         if(whouse.getSize() <= 0){
             SC_NPCTalkReturn.send(pc, npc_object_id, "noitemret", null);
             return;
         }
-        sendWarehouseItemsChunked(pc, npc_object_id, castItemsSnapshot(whouse.getItems()),
-                whouse.getSize(), 300, eWarehouseType.TRADE_RETRIEVE);
+        final int[] listed = sendWarehouseItemsChunked(client, pc, npc_object_id, whouse.GetItemsSnapshot(),
+                300, eWarehouseType.TRADE_RETRIEVE, 3, generation);
+        if (listed != null) client.BindWarehouseView(pc, npc_object_id, 3, 0, 0, generation, listed);
     }
 
     // ============================================================
     // 청크 전송 
     // ============================================================
-    private static List<L1ItemInstance> castItemsSnapshot(Iterable<?> src){
-        ArrayList<L1ItemInstance> out = new ArrayList<>(256);
-        try{
-            if (src != null){
-                for (Object o : src){
-                    if (o instanceof L1ItemInstance){
-                        out.add((L1ItemInstance)o);
-                    }
+    private static int[] sendWarehouseItemsChunked(CUserSocket client, L1PcInstance pc, int npc_object_id,
+            List<L1ItemInstance> items, int price, eWarehouseType type, int kind, int generation){
+        if (pc == null || items == null || items.isEmpty()
+                || !client.IsPendingWarehouseView(pc, npc_object_id, kind, generation)) return null;
+
+        final int totalSize = items.size();
+        final int[] listedItemIds = new int[totalSize];
+        int listed = 0;
+        int count = 0;
+        // Stage one complete row so a chunk boundary never rereads a mutable item.
+        try (ProtoWriter chunk = ProtoWriter.borrow(); ProtoWriter row = ProtoWriter.borrow()) {
+            for (L1ItemInstance item : items) {
+                if (item == null || item.getItem() == null) continue;
+                row.rewindBody(0);
+                final int objectId = item.getId();
+                try {
+                    row.msg(6);
+                    ItemInfo.writeWarehouseBody(row, item, objectId);
+                    row.end();
+                } catch (RuntimeException failure) {
+                    System.err.println("[WH] Item display failed: pc=" + pc.getName() + " objId=" + objectId);
+                    continue;
+                }
+
+                if (count > 0 && (count >= WH_CHUNK_MAX_ITEMS
+                        || (long) chunk.length() + row.length() >= WH_CHUNK_MAX_BYTES)) {
+                    if (!sendWarehouseViewChunk(client, pc, npc_object_id, price, totalSize, type, kind,
+                            generation, chunk, count, false)) return null;
+                    chunk.rewindBody(0);
+                    count = 0;
+                }
+                listedItemIds[listed++] = objectId;
+                if (row.length() >= WH_CHUNK_MAX_BYTES) {
+                    if (!sendWarehouseViewChunk(client, pc, npc_object_id, price, totalSize, type, kind,
+                            generation, row, 1, false)) return null;
+                } else {
+                    chunk.appendBody(row);
+                    count++;
                 }
             }
-        }catch(Throwable t){ }
-        return out;
-    }
-
-    private static void sendWarehouseItemsChunked(L1PcInstance pc, int npc_object_id,
-            List<L1ItemInstance> items, int totalSize, int price, eWarehouseType type){
-        if (pc == null) return;
-        if (items == null || items.isEmpty()) {
-            sendEncodedChunk(pc, npc_object_id, price, 0, type, null, 0, true);
-            return;
-        }
-
-        int idx = 0, sent = 0;
-        final int n = items.size();
-        int cntInChunk = 0, bytesInChunk = 0;
-
-        byte[][] encodedChunk = new byte[WH_CHUNK_MAX_ITEMS][];
-
-        while (idx < n){
-            L1ItemInstance item = items.get(idx++);
-            if (item == null || item.getItem() == null) continue;
-
-            final byte[] encoded;
-            try{
-                encoded = ItemInfo.encodeWarehouseBody(item);
-            }catch(Throwable t){
-                try{
-                    System.out.println("[WH] ItemInfo build fail: pc=" + pc.getName()
-                            + " objId=" + item.getId() + " itemId=" + item.getItemId()
-                            + " name=" + item.getName());
-                }catch(Throwable ignore){}
-                continue;
-            }
-            final int addBytes = 1 + ProtoWriter.varintLenOf(encoded.length) + encoded.length;
-
-            if (addBytes >= WH_CHUNK_MAX_BYTES){
-                if (cntInChunk > 0){
-                    sendEncodedChunk(pc, npc_object_id, price, totalSize, type, encodedChunk, cntInChunk, false);
-                    sent += cntInChunk;
-
-                    cntInChunk = 0; bytesInChunk = 0;
-                }
-                encodedChunk[0] = encoded;
-                sendEncodedChunk(pc, npc_object_id, price, totalSize, type, encodedChunk, 1, false);
-                sent += 1;
-                continue;
-            }
-
-            if (cntInChunk > 0 && (cntInChunk >= WH_CHUNK_MAX_ITEMS
-                    || (bytesInChunk + addBytes) >= WH_CHUNK_MAX_BYTES)){
-                sendEncodedChunk(pc, npc_object_id, price, totalSize, type, encodedChunk, cntInChunk, false);
-                sent += cntInChunk;
-
-                cntInChunk = 0; bytesInChunk = 0;
-            }
-
-            encodedChunk[cntInChunk] = encoded;
-            cntInChunk++;
-            bytesInChunk += addBytes;
-        }
-
-        if (cntInChunk > 0) {
-            sendEncodedChunk(pc, npc_object_id, price, totalSize, type, encodedChunk, cntInChunk, true);
-        } else {
-            sendEncodedChunk(pc, npc_object_id, price, totalSize, type, null, 0, true);
+            if (listed == 0) return null;
+            // An oversized last row is followed by the protocol's empty final chunk.
+            return sendWarehouseViewChunk(client, pc, npc_object_id, price, totalSize, type, kind,
+                    generation, chunk, count, true) ? listedItemIds : null;
         }
     }
 
-    private static boolean sendEncodedChunk(L1PcInstance pc, int checker, int price, int totalSize,
-            eWarehouseType type, byte[][] bodies, int count, boolean last) {
-        return sendEncodedChunk(pc == null ? null : pc.getNetConnection(), checker, price,
-                totalSize, type, bodies, count, last);
+    private static boolean sendWarehouseViewChunk(CUserSocket client, L1PcInstance pc, int checker,
+            int price, int totalSize, eWarehouseType type, int kind, int generation,
+            ProtoWriter rows, int count, boolean last) {
+        if (!client.IsPendingWarehouseView(pc, checker, kind, generation)) return false;
+        ProtoWriter frame = Proto.begin(client, ProtoMsg.SC_WAREHOUSE_ITEM_LIST_NOTI, Proto.capacityBound(128L + rows.length()));
+        if (frame == null) return false;
+        try {
+            frame.int32(1, checker).int32(2, count);
+            if (type != null) frame.enumV(3, type.toInt());
+            frame.int32(4, price).int32(5, totalSize);
+            frame.appendBody(rows);
+            frame.bool(7, last);
+            return Proto.commit(frame);
+        } finally {
+            Proto.abort(frame);
+        }
     }
 
-    public static boolean sendEncodedChunk(CIOClient client, int checker, int price, int totalSize,
+    public static boolean sendEncodedChunk(CUserSocket client, int checker, int price, int totalSize,
             eWarehouseType type, byte[][] bodies, int count, boolean last) {
         if (count < 0 || (count > 0 && (bodies == null || count > bodies.length)))
             throw new IllegalArgumentException("Invalid warehouse chunk range");
         long capacity = 128L;
         for (int i = 0; i < count; i++) capacity += 1L + ProtoWriter.varintLenOf(bodies[i].length) + bodies[i].length;
+        return sendMeasuredChunk(client, checker, price, totalSize, type, bodies, count, capacity, last);
+    }
+
+    private static boolean sendMeasuredChunk(CUserSocket client, int checker, int price, int totalSize,
+            eWarehouseType type, byte[][] bodies, int count, long capacity, boolean last) {
         ProtoWriter writer = Proto.begin(client, ProtoMsg.SC_WAREHOUSE_ITEM_LIST_NOTI, Proto.capacityBound(capacity));
         if (writer == null) return false;
         try {
@@ -264,15 +286,15 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
     // ============================================================
     // CT / 디스플레이 생성
     // ============================================================
-    public static SC_WAREHOUSE_ITEM_LIST_NOTI create_ct_sp_info(ArrayDeque<MJCTSpell> spQ){
+    public static SC_WAREHOUSE_ITEM_LIST_NOTI create_ct_sp_info(ArrayDeque<CollectionSpell> spQ){
         SC_WAREHOUSE_ITEM_LIST_NOTI noti = newInstance();
         noti.set_checker(1);
         int real_size = 0;
 
-        L1ItemInstance item = ItemTable.getInstance().createItem(40005);
+        L1ItemInstance item = CObjectDB.LoadItem().createItem(40005);
         if(spQ != null){
             while(!spQ.isEmpty()){
-                MJCTSpell ct_spell = spQ.poll();
+                CollectionSpell ct_spell = spQ.poll();
                 item.setId(item.getId());
                 item.setBless(item.getItem().getType2());
                 item.setIdentified(true);
@@ -296,14 +318,14 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         return noti;
     }
 
-    public static SC_WAREHOUSE_ITEM_LIST_NOTI create_ct_item_info(ArrayDeque<MJCTItem> itemQ){
+    public static SC_WAREHOUSE_ITEM_LIST_NOTI create_ct_item_info(ArrayDeque<CollectionItem> itemQ){
         SC_WAREHOUSE_ITEM_LIST_NOTI noti = newInstance();
         noti.set_checker(1);
         int real_size = 0;
 
         if(itemQ != null){
             while(!itemQ.isEmpty()){
-                MJCTItem ct_item = itemQ.poll();
+                CollectionItem ct_item = itemQ.poll();
                 L1Item temp = ct_item.item;
                 L1ItemInstance item = new L1ItemInstance();
                 item.setItem(temp);
@@ -335,7 +357,7 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         noti.set_checker(object_id);
         int real_size = 0;
         for(int i=0; i<count; ++i){
-            L1Item temp = ItemTable.getInstance().getTemplate(40005);
+            L1Item temp = CObjectDB.LoadItem().getTemplate(40005);
             L1ItemInstance item = new L1ItemInstance();
             int real_number = start + i;
             int real_index = index + i;
@@ -387,9 +409,10 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
 
         /** 전체 본문 선인코딩 — 청킹 측정/재사용용 */
         public byte[] encodeBody() {
-            ProtoWriter w = ProtoWriter.newInstance();
-            body(w);
-            return w.bodyBytes();
+            try (ProtoWriter w = ProtoWriter.borrow()) {
+                body(w);
+                return w.bodyBytes();
+            }
         }
     }
 
@@ -439,7 +462,7 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
                 warehouseSize, items, rawItems, serialLast);
     }
 
-    public static boolean sendFields(CIOClient recipient, long presentMask, int checker, int count, eWarehouseType warehouseType, int price, int warehouseSize, List<WarehouseItemInfo> items, List<byte[]> rawItems, boolean serialLast) {
+    public static boolean sendFields(CUserSocket recipient, long presentMask, int checker, int count, eWarehouseType warehouseType, int price, int warehouseSize, List<WarehouseItemInfo> items, List<byte[]> rawItems, boolean serialLast) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_WAREHOUSE_ITEM_LIST_NOTI, Proto.capacityBound(65535L));
         if (writer == null) return false;
         try {
@@ -456,7 +479,7 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_WAREHOUSE_ITEM_LIST_NOTI);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         long proto102_present = 0L;
         int proto102_checker = 0;
         int proto102_count = 0;
@@ -473,14 +496,14 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
                 proto102_warehouseSize, proto102_items, proto102_rawItems, proto102_serialLast);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient) {
         return sendCtor(protoRecipient);
     }
 
     public static boolean sendNewInstance(L1PcInstance protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 

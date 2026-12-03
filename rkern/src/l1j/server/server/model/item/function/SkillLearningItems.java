@@ -62,7 +62,7 @@ final class SkillLearningItems {
         if (rule != null && rule.canLearn(pc)) rule.learn(pc, item, effectFor(pc, itemId));
     }
 
-    private static ItemLearningRule ruleFor(int itemId) {
+    static ItemLearningRule ruleFor(int itemId) {
         return switch (itemId) {
             case 90905 -> VISION_TELEPORT;
             case 80889 -> ETERNITY;

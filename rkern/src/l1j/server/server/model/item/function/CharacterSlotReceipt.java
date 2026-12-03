@@ -10,11 +10,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import l1j.server.server.Account;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1Quest;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
@@ -28,11 +26,11 @@ final class CharacterSlotReceipt {
 
     private CharacterSlotReceipt() {}
 
-    static void useCharacterSlotExpansionAtomic(CIOClient client,
+    static void useCharacterSlotExpansionAtomic(CUserSocket client,
             L1PcInstance pc, L1ItemInstance input) {
         if (client == null || client.getAccount() == null || pc == null || input == null
                 || input.getItemId() != 210083
-                || pc.getInventory().getItem(input.getId()) != input) return;
+                || pc.getInventory().GetByServerID(input.getId()) != input) return;
         final int before = client.getAccount().getCharSlot();
         if (before >= 8) {
             SC_SystemMessage.send(pc, "캐릭터 슬롯이 이미 가득찼습니다.");
@@ -41,7 +39,7 @@ final class CharacterSlotReceipt {
         if (before < 0) return;
         final int after = before + 1;
         final String accountName = client.getAccount().getName();
-        try (l1j.server.server.model.L1InventoryTransaction tx =
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                 User.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey(accountName))) {
             if (!tx.debit(input, 1)) return;

@@ -1,15 +1,15 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 
+import l1j.server.server.datatables.CObjectDB;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -51,7 +51,7 @@ final class NpcExperienceCommands {
 					if (pc.getLevel() >= Config.New_Cha) {// 이하
 						SC_SystemMessage.send(pc, "신규가 아니므로, 더 이상 지원은 불가능 합니다.");
 						return htmlid;
-					} else if (pc.getInventory().checkItem(7241, 1) || pc.getInventory().checkItem(1000004, 1)) {
+					} else if (pc.getInventory().HaveItemByClassId(7241, 1) || pc.getInventory().HaveItemByClassId(1000004, 1)) {
 						SC_SystemMessage.send(pc, "중복 지급은 불가능합니다.");
 						return htmlid;
 					}
@@ -73,7 +73,7 @@ final class NpcExperienceCommands {
         else if ("b".equalsIgnoreCase(command)) { catalyst = 810002; reward = 1; diamond = false; largeExp = true; }
         else if ("a".equalsIgnoreCase(command)) { catalyst = 810001; reward = 1; diamond = false; largeExp = false; }
         else return tail;
-        if (!pc.getInventory().checkItem(catalyst, 1) || (diamond && !pc.getInventory().checkItem(1000004, 1))) return "ekins5";
+        if (!pc.getInventory().HaveItemByClassId(catalyst, 1) || (diamond && !pc.getInventory().HaveItemByClassId(1000004, 1))) return "ekins5";
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 7200000)) {
             if (!NpcExchangeCommands.debitLegacy(tx, pc, catalyst, 1)
                     || (diamond && !NpcExchangeCommands.debitLegacy(tx, pc, 1000004, 1))
@@ -94,7 +94,7 @@ final class NpcExperienceCommands {
 	private static boolean 봉인템(L1PcInstance pc, int item_id, int count, int EnchantLevel, int Bless, int attr,
 			boolean identi) {
 		// 봉인템(pc, 5000045, 1, 5, 128);
-		L1ItemInstance item = ItemTable.getInstance().createItem(item_id);
+        L1ItemInstance item = CObjectDB.LoadItem().createItem(item_id);
 		if (item != null) {
 			try {
 				item.setCount(count);
@@ -102,12 +102,12 @@ final class NpcExperienceCommands {
 				item.setEnchantLevel(EnchantLevel);
 				item.setAttrEnchantLevel(attr);
 				item.setIdentified(true);
-				if (pc.getInventory().checkAddItem(item, count) == L1Inventory.OK) {
-					L1ItemInstance stored = pc.getInventory().storeItem(item);
+				if (pc.getInventory().CheckAddable(item, count) == CInventory.OK) {
+					L1ItemInstance stored = pc.getInventory().CreateOrAddItem(item);
 					if (stored == null) return false;
 					stored.setBless(Bless);
-					pc.getInventory().updateItem(stored, L1PcInventory.COL_BLESS);
-					pc.getInventory().saveItem(stored, L1PcInventory.COL_BLESS);
+					pc.getInventory().updateItem(stored, CUserInventory.COL_BLESS);
+					pc.getInventory().saveItem(stored, CUserInventory.COL_BLESS);
 				} else { // 가질 수 없는 경우는 지면에 떨어뜨리는 처리의 캔슬은 하지 않는다(부정 방지)
 					SC_ServerMessage.send(pc, 82);
 					// 무게 게이지가 부족하거나 인벤토리가 꽉차서 더 들 수 없습니다.
@@ -117,9 +117,9 @@ final class NpcExperienceCommands {
 				return true;
 			} finally {
 				// ItemTable registers before an inventory decision; rejected or
-				// stack-merged item images must not survive in L1World.
-				if (pc.getInventory().getItem(item.getId()) != item) {
-					L1World.getInstance().removeObject(item);
+				// stack-merged item images must not survive in CWorld.
+				if (pc.getInventory().GetByServerID(item.getId()) != item) {
+					CWorld.getInstance().removeObject(item);
 				}
 			}
 		} else {
@@ -130,7 +130,7 @@ final class NpcExperienceCommands {
 	static String arcFreePass(L1PcInstance pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
 					if (pc.getLevel() >= 56 && pc.getLevel() <= 59) {
-						if (!pc.getInventory().consumeItem(700016, 3)) {
+						if (!pc.getInventory().DeleteItemInInventory(700016, 3)) {
 							SC_SystemMessage.send(pc, "재료 또는 레벨이 맞지 않습니다.");
 							htmlid = "archekins2";
 							return htmlid;
@@ -148,7 +148,7 @@ final class NpcExperienceCommands {
 					}
 				} else if (s.equalsIgnoreCase("b")) {
 					if (pc.getLevel() >= 60 && pc.getLevel() <= 64) {
-						if (!pc.getInventory().consumeItem(700016, 5)) {
+						if (!pc.getInventory().DeleteItemInInventory(700016, 5)) {
 							SC_SystemMessage.send(pc, "재료 또는 레벨이 맞지 않습니다.");
 							htmlid = "archekins2";
 							return htmlid;
@@ -166,12 +166,12 @@ final class NpcExperienceCommands {
 					}
 				} else if (s.equalsIgnoreCase("c")) {
 					if (pc.getLevel() >= 65 && pc.getLevel() <= 69) {
-						if (!pc.getInventory().consumeItem(700016, 10)) {
+						if (!pc.getInventory().DeleteItemInInventory(700016, 10)) {
 							SC_SystemMessage.send(pc, "재료 또는 레벨이 맞지 않습니다.");
 							htmlid = "archekins2";
 							return htmlid;
 						}
-						pc.getInventory().storeItem(3000213, 1);
+						pc.getInventory().CreateOrAddItem(3000213, 1);
 						pc.addExp((ExpTable.getExpByLevel(70) - 1) - pc.getExp()
 								+ ((ExpTable.getExpByLevel(70) - 1) / 30000000));
 						pc.setCurrentHp(pc.getMaxHp());
@@ -233,9 +233,9 @@ final class NpcExperienceCommands {
     static String 게렝(L1PcInstance pc, String s) {
 		String htmlid = "";
 		if (s.equalsIgnoreCase("a")) {
-			if (pc.getInventory().checkItem(6003, 1) && pc.getInventory().checkItem(6013, 100) && pc.getLevel() < 70) {
-				pc.getInventory().consumeItem(6003, 1);
-				pc.getInventory().consumeItem(6013, 100);
+			if (pc.getInventory().HaveItemByClassId(6003, 1) && pc.getInventory().HaveItemByClassId(6013, 100) && pc.getLevel() < 70) {
+				pc.getInventory().DeleteItemInInventory(6003, 1);
+				pc.getInventory().DeleteItemInInventory(6013, 100);
 				int needExp = ExpTable.getNeedExpNextLevel(52);
 				double exppenalty = ExpTable.getPenaltyRate(pc.getLevel());
 				int exp = 0;
@@ -306,8 +306,8 @@ final class NpcExperienceCommands {
         final int second = diamond ? 1000004 : 700016;
         final String failure = small ? "marbinquest9" : gift ? "marbinquest8" : "marbinquest7";
         final String success = small ? "marbinquest4" : gift ? "marbinquest2" : "marbinquest6";
-        if (!gift && (!pc.getInventory().checkItem(first, 1) || !pc.getInventory().checkItem(second, 1)
-                || !pc.getInventory().checkItem(700015, 100))) return failure;
+        if (!gift && (!pc.getInventory().HaveItemByClassId(first, 1) || !pc.getInventory().HaveItemByClassId(second, 1)
+                || !pc.getInventory().HaveItemByClassId(700015, 100))) return failure;
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 70000)) {
             if (!gift && (!NpcExchangeCommands.debitLegacy(tx, pc, first, 1)
                     || !NpcExchangeCommands.debitLegacy(tx, pc, second, 1)

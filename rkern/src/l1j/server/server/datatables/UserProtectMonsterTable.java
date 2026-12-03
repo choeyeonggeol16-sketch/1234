@@ -1,63 +1,41 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
+import java.util.Arrays;
 
+import gnu.trove.list.array.TIntArrayList;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.utils.SQLUtil;
 
-public class UserProtectMonsterTable {
-	private static UserProtectMonsterTable _instance;
-	public static UserProtectMonsterTable getInstance() {
-		if(_instance == null) {
-			_instance = new UserProtectMonsterTable();
-		}
-		return _instance;
-	}
-	
-	private static ArrayList<Integer> _list = new ArrayList<Integer>();
-	
-	private UserProtectMonsterTable() {
-		load(_list);
-	}
-	
-	public void reload() {
-		ArrayList<Integer> list = new ArrayList<Integer>();
-		load(list);
-		_list = list;
-	}
-	
-	public void load(ArrayList<Integer> list) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("select * from UserProtectMonster");
-			rs = pstm.executeQuery();
-			while (rs.next()) {
-				_list.add(rs.getInt("monster_id"));
-			}
-		} catch (SQLException e) {
-            e.printStackTrace();
-        } finally {
-            SQLUtil.close(rs);
-            SQLUtil.close(pstm);
-            SQLUtil.close(con);
+public final class UserProtectMonsterTable {
+    private static final class Holder {
+        private static final UserProtectMonsterTable INSTANCE = new UserProtectMonsterTable();
+    }
+
+    private volatile int[] monsterIds = new int[0];
+
+    public static UserProtectMonsterTable getInstance() {
+        return Holder.INSTANCE;
+    }
+
+    private UserProtectMonsterTable() {
+        reload();
+    }
+
+    public synchronized void reload() {
+        final TIntArrayList loaded = new TIntArrayList();
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var statement = connection.prepareStatement("SELECT monster_id FROM userprotectmonster");
+                var rows = statement.executeQuery()) {
+            while (rows.next()) loaded.add(rows.getInt(1));
+        } catch (SQLException failure) {
+            DatabaseFactory.logOperationFailure(UserProtectMonsterTable.class, "reload", failure);
+            return;
         }
-	}
-	
-	public int getUserProtectMonsterId(int id) {
-		int monid = 0;
-		for(Integer a : _list) {
-			if(a == id) {
-				return a;
-			}
-		}
-		return monid;
-	}
+        loaded.sort();
+        monsterIds = loaded.toArray();
+    }
+
+    public int getUserProtectMonsterId(int id) {
+        return Arrays.binarySearch(monsterIds, id) >= 0 ? id : 0;
+    }
 }

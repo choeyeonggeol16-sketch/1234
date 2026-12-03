@@ -1,14 +1,14 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Inventory;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.inventory.CInventory;
 import java.util.Random;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -23,6 +23,7 @@ final class NpcExchangeCommands {
     private static final int[] GOLEM_LEFT = {5, 145, 52, 125, 99, 32};
     private static final int[] GOLEM_RIGHT = {6, 148, 64, 129, 104, 42};
     private static final int[] GOLEM_REWARD = {602, 605, 601, 603, 604, 600};
+    private static final int[] PIERS_INPUTS = {13, 81, 162, 177, 194};
     private static final String[] GOLEM_PAGES = {"joegolem9", "joegolem10", "joegolem11", "joegolem12", "joegolem13", "joegolem14"};
     private static final String[] RUNE_MESSAGES = {"힘의 엘릭서 룬을 획득했습니다.", "민첩의 엘릭서 룬을 획득했습니다.",
             "체력의 엘릭서 룬을 획득했습니다.", "지식의 엘릭서 룬을 획득했습니다.", "지혜의 엘릭서 룬을 획득했습니다."};
@@ -35,11 +36,11 @@ final class NpcExchangeCommands {
         };
         if (i < 0) return tail;
         // Original A requires possession of 30,000 but charges 3,000. Do not change price policy.
-        if (!pc.getInventory().checkEnchantItem(GOLEM_LEFT[i], 7, 1)
-                || !pc.getInventory().checkEnchantItem(GOLEM_RIGHT[i], 7, 1)
+        if (!pc.getInventory().HaveUnequippedItemByClassIdEnchanted(GOLEM_LEFT[i], 7, 1)
+                || !pc.getInventory().HaveUnequippedItemByClassIdEnchanted(GOLEM_RIGHT[i], 7, 1)
                 || !has(pc, 41246, 30000)) return "joegolem15";
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 200201)) {
-            if (!debitEnchantWeapon(tx, pc, GOLEM_LEFT[i]) || !debitEnchantWeapon(tx, pc, GOLEM_RIGHT[i])
+            if (!debitEnchant(tx, pc, GOLEM_LEFT[i], 7) || !debitEnchant(tx, pc, GOLEM_RIGHT[i], 7)
                     || !debitLegacy(tx, pc, 41246, i == 0 ? 3000 : 30000)
                     || tx.grant(GOLEM_REWARD[i], 1) == null) return "joegolem15";
             tx.onFailure(() -> SC_NPCTalkReturn.send(pc, npcObjectId, "joegolem15"));
@@ -125,7 +126,7 @@ final class NpcExchangeCommands {
             L1ItemInstance reward = tx.grant(210106 + random.nextInt(4), 1);
             if (reward == null) return "camus3";
             // Use the staged reward rather than createItem(), which registers a
-            // second object in L1World even for a name-only lookup.
+            // second object in CWorld even for a name-only lookup.
             final String rewardName = reward.getNumberedName(1);
             tx.onFailure(() -> SC_NPCTalkReturn.send(pc, npcObjectId, "camus3"));
             tx.commitAfterInventoryRelease(() -> {
@@ -331,7 +332,7 @@ final class NpcExchangeCommands {
         final int outputEnchant = staff ? (index == 10 ? 0 : index == 11 ? 8 : 9)
                 : axe ? FIRE_AXE_OUTPUT_ENCHANT[axeIndex] : 7 + (index & 1);
         // Gear is nonstackable. Never change enchant on a grant which could merge into an existing stack.
-        L1Item definition = ItemTable.getInstance().getTemplate(output);
+        L1Item definition = CObjectDB.LoadItem().getTemplate(output);
         if (definition == null || definition.isStackable()) {
             SC_SystemMessage.send(pc, missing);
             return tail;
@@ -375,8 +376,8 @@ final class NpcExchangeCommands {
 
     private static boolean debitFirstEnchant(L1InventoryTransaction tx, L1PcInstance pc, int[] candidates, int enchant) {
         for (int template : candidates) {
-            for (L1ItemInstance item : pc.getInventory().getItems()) {
-                if (item != null && !item.isEquipped() && item.getItemId() == template && item.getEnchantLevel() == enchant)
+            for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassID(template)) {
+                if (!item.isEquipped() && item.getEnchantLevel() == enchant)
                     return tx.debit(item, item.getCount());
             }
         }
@@ -388,9 +389,10 @@ final class NpcExchangeCommands {
     }
 
     private static boolean debitEnchant(L1InventoryTransaction tx, L1PcInstance pc, int template, int enchant) {
-        for (L1ItemInstance item : pc.getInventory().getItems()) {
-            if (item != null && !item.isEquipped() && item.getItemId() == template && item.getEnchantLevel() == enchant)
-                return tx.debit(item, item.getCount());
+        for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassID(template)) {
+            if (item.getEnchantLevel() != enchant) continue;
+            final int remaining = tx.GetPreparedItemAmount(pc, item);
+            if (remaining > 0) return tx.debit(pc, item, remaining);
         }
         return false;
     }
@@ -398,13 +400,17 @@ final class NpcExchangeCommands {
     /** Legacy first-stack and stable lowest-enchant order. Multi-unit nonstackable
      * templates use a temporary snapshot only on that uncommon path; no shared scratch state. */
     static boolean debitRecipe(L1InventoryTransaction tx, L1PcInstance pc, int template, int count) {
-        L1Item def = ItemTable.getInstance().getTemplate(template);
+        L1Item def = CObjectDB.LoadItem().getTemplate(template);
         if (def == null || count <= 0) return false;
         if (def.isStackable() || count == 1) return debitLegacy(tx, pc, template, count);
-        L1ItemInstance[] items = pc.getInventory().findItemsId(template);
-        if (items.length < count) return false;
-        if (items.length > count) java.util.Arrays.sort(items, ENCHANT_ORDER);
-        for (int i = 0; i < count; i++) if (!tx.debit(items[i], 1)) return false;
+        L1ItemInstance[] items = pc.getInventory().GetUnequippedItemListByClassID(template);
+        int eligible = 0;
+        for (L1ItemInstance item : items) {
+            if (tx.GetPreparedItemAmount(pc, item) > 0) items[eligible++] = item;
+        }
+        if (eligible < count) return false;
+        if (eligible > count) java.util.Arrays.sort(items, 0, eligible, ENCHANT_ORDER);
+        for (int i = 0; i < count; i++) if (!tx.debit(pc, items[i], 1)) return false;
         return true;
     }
 
@@ -415,36 +421,28 @@ final class NpcExchangeCommands {
     }
 
     private static boolean has(L1PcInstance pc, int itemId, int count) {
-        return ItemTable.getInstance().getTemplate(itemId) != null && pc.getInventory().checkItem(itemId, count);
+        return CObjectDB.LoadItem().getTemplate(itemId) != null && pc.getInventory().HaveItemByClassId(itemId, count);
     }
 
-    /** Original consumeEnchantItem removes the whole first matching object. */
-    private static boolean debitEnchantWeapon(L1InventoryTransaction tx, L1PcInstance pc, int template) {
-        for (L1ItemInstance item : pc.getInventory().getItems()) {
-            if (item != null && !item.isEquipped() && item.getItemId() == template && item.getEnchantLevel() == 7)
-                return tx.debit(item, item.getCount());
-        }
-        return false;
-    }
-
-    /** Preserve legacy first stack / lowest-enchant single-item selection without temporary arrays. */
+    /** Choose the first stack or the lowest-enchant eligible nonstackable row. */
     static boolean debitLegacy(L1InventoryTransaction tx, L1PcInstance pc, int template, int count) {
-        L1Item def = ItemTable.getInstance().getTemplate(template);
+        L1Item def = CObjectDB.LoadItem().getTemplate(template);
         if (def == null) return false;
         if (def.isStackable()) {
-            L1ItemInstance item = pc.getInventory().findItemId(template);
-            return item != null && tx.debit(item, count);
+            L1ItemInstance item = pc.getInventory().GetFirstItemByClassID(template);
+            return count > 0 && item != null && tx.GetPreparedItemAmount(pc, item) >= count
+                    && tx.debit(pc, item, count);
         }
         if (count != 1) return false; // no multi-unit nonstackable recipes in these handlers
         L1ItemInstance chosen = null;
-        for (L1ItemInstance item : pc.getInventory().getItems()) {
-            if (item == null || item.isEquipped() || item.getItemId() != template) continue;
+        for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassID(template)) {
+            if (tx.GetPreparedItemAmount(pc, item) <= 0) continue;
             if (chosen == null || item.getEnchantLevel() < chosen.getEnchantLevel()) chosen = item;
         }
-        return chosen != null && tx.debit(chosen, 1);
+        return chosen != null && tx.debit(pc, chosen, 1);
     }
 
-    static String fireGolem(L1PcInstance pc, L1Object obj, String command, String tail) {
+    static String fireGolem(L1PcInstance pc, CWorldObject obj, String command, String tail) {
         if (command.length() != 1 || command.charAt(0) < 'A' || command.charAt(0) > 'P')
             return fireGolemWeapon(pc, obj.getId(), command, tail);
         final L1NpcInstance npc = (L1NpcInstance) obj;
@@ -455,7 +453,7 @@ final class NpcExchangeCommands {
         final int rewardId = 222300 + index;
         final int objectId = npc.getId();
         final String npcName = npc.getNpcTemplate().get_name();
-        final L1Item definition = ItemTable.getInstance().getTemplate(rewardId);
+        final L1Item definition = CObjectDB.LoadItem().getTemplate(rewardId);
         // Never apply an enchant to a grant that could have merged with a live stack.
         if (definition == null || definition.isStackable()) return fireArmorFailure(pc, tail);
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 5066)) {
@@ -486,25 +484,25 @@ final class NpcExchangeCommands {
     }
 
     static boolean createNewItem(L1PcInstance pc, String npcName, int item_id, int count, int enchant) {
-        if (count <= 0 || count > L1Inventory.MAX_AMOUNT) return false;
-        final L1ItemInstance item = ItemTable.getInstance().createItem(item_id);
+        if (count <= 0 || count > CInventory.MAX_AMOUNT) return false;
+        final L1ItemInstance item = CObjectDB.LoadItem().createItem(item_id);
         if (item == null) return false;
-        final L1World world = L1World.getInstance();
-        L1Inventory destination = null;
+        final CWorld world = CWorld.getInstance();
+        CInventory destination = null;
         L1ItemInstance stored = null;
         try {
             item.setCount(count);
             item.setEnchantLevel(enchant);
-            destination = pc.getInventory().checkAddItem(item, count) == L1Inventory.OK
+            destination = pc.getInventory().CheckAddable(item, count) == CInventory.OK
                     ? pc.getInventory() : world.getInventory(pc.getX(), pc.getY(), pc.getMapId());
-            stored = destination.storeItem(item);
+            stored = destination.CreateOrAddItem(item);
             if (stored == null) return false;
             SC_ServerMessage.send(pc, 143, npcName, item.getLogName());
             return true;
         } finally {
             // A merged stack never adopts the newly registered world object.
             // On a rejected insertion, retain it only if the destination did adopt it.
-            if (stored != item && (destination == null || destination.getItem(item.getId()) != item)
+            if (stored != item && (destination == null || destination.GetByServerID(item.getId()) != item)
                     && world.findObject(item.getId()) == item) {
                 world.removeObject(item);
             }
@@ -522,7 +520,7 @@ final class NpcExchangeCommands {
         final L1NpcInstance npc = (L1NpcInstance) obj;
         final int objectId = npc.getId();
         final String npcName = npc.getNpcTemplate().get_name();
-        final L1Item definition = ItemTable.getInstance().getTemplate(rewardId);
+        final L1Item definition = CObjectDB.LoadItem().getTemplate(rewardId);
         if (definition == null || definition.isStackable()) return "vjaya04";
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 5161)) {
             if (!debitEnchant(tx, pc, input, enchant) || !debitLegacy(tx, pc, 40308, price)) return "vjaya04";
@@ -542,7 +540,7 @@ final class NpcExchangeCommands {
     }
 
     static void PiersItem(L1PcInstance pc, int objid, String npcName, int objectId, int checkEnchant, int adena) {
-        final L1ItemInstance input = objectId > 0 ? pc.getInventory().getItem(objectId) : null;
+        final L1ItemInstance input = objectId > 0 ? pc.getInventory().GetByServerID(objectId) : null;
         if (input == null || input.isEquipped() || input.getEnchantLevel() != checkEnchant
                 || !validPiersSelection(pc, input.getItemId(), checkEnchant, adena)) {
             SC_NPCTalkReturn.send(pc, objid, "piers04");
@@ -550,7 +548,7 @@ final class NpcExchangeCommands {
         }
         final int rewardId = pc.PiersItemId[16];
         final int rewardEnchant = pc.PiersItemId[17];
-        final L1Item definition = ItemTable.getInstance().getTemplate(rewardId);
+        final L1Item definition = CObjectDB.LoadItem().getTemplate(rewardId);
         if (definition == null || definition.isStackable()) {
             SC_NPCTalkReturn.send(pc, objid, "piers04");
             return;
@@ -587,27 +585,16 @@ final class NpcExchangeCommands {
 		for (int i = 0; i < 10; i++) {
 			list[i] = " ";
 		}
-		for (L1ItemInstance item : pc.getInventory().getItems()) {
+		for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassIDs(PIERS_INPUTS)) {
 			if (listcount == list.length) break;
-            if (item.isEquipped()) continue;
-			switch (item.getItemId()) {
-			case 13:
-			case 81:
-			case 162:
-			case 177:
-			case 194:
-				if (item.getEnchantLevel() == enchant && pc.getInventory().checkItem(40308, adena)) {
-					list[listcount] = "+" + item.getEnchantLevel() + " " + item.getName();
-					pc.PiersItemId[listcount] = item.getId(); // bind exact owned object
-					pc.PiersEnchant[listcount] = enchant;
-					listcount++;
-				}
-				break;
-			default:
-				break;
-			}
+            if (item.isEquipped() || item.getEnchantLevel() != enchant
+                    || !pc.getInventory().HaveItemByClassId(40308, adena)) continue;
+            list[listcount] = "+" + item.getEnchantLevel() + " " + item.getName();
+            pc.PiersItemId[listcount] = item.getId(); // bind exact owned object
+            pc.PiersEnchant[listcount] = enchant;
+            listcount++;
 		}
-		if (listcount == 0 || !pc.getInventory().checkItem(40308, adena)) {
+		if (listcount == 0 || !pc.getInventory().HaveItemByClassId(40308, adena)) {
 			SC_NPCTalkReturn.send(pc, objid, "piers04");
 		} else {
 			pc.PiersItemId[16] = newItem;
@@ -636,15 +623,10 @@ final class NpcExchangeCommands {
         if (command.equals("a")) {
             clearPiersSelection(pc); // opening a new top-level menu invalidates previous selections
             int flags = 0;
-            for (L1ItemInstance item : pc.getInventory().getItems()) {
+            for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassIDs(PIERS_INPUTS)) {
                 if (item.isEquipped()) continue;
-                switch (item.getItemId()) {
-                    case 13, 81, 162, 177, 194 -> {
-                        if (item.getEnchantLevel() == 8 && pc.getInventory().checkItem(40308, 5000000)) flags |= 1;
-                        else if (item.getEnchantLevel() == 9 && pc.getInventory().checkItem(40308, 10000000)) flags |= 2;
-                    }
-                    default -> { }
-                }
+                if (item.getEnchantLevel() == 8 && pc.getInventory().HaveItemByClassId(40308, 5000000)) flags |= 1;
+                else if (item.getEnchantLevel() == 9 && pc.getInventory().HaveItemByClassId(40308, 10000000)) flags |= 2;
             }
             return switch (flags) {
                 case 1 -> "piers03";
@@ -673,7 +655,7 @@ final class NpcExchangeCommands {
 
     /** The donation and (if present) ring charge image share one receipt. */
     static void rechargeWeddingRing(L1PcInstance pc) {
-        if (!pc.getInventory().checkItem(L1ItemId.ADENA, 1000)) {
+        if (!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 1000)) {
             SC_SystemMessage.send(pc, "아데나가 부족합니다.");
             return;
         }
@@ -685,7 +667,7 @@ final class NpcExchangeCommands {
             L1ItemInstance ring = null;
             if (pc.getPartnerId() != 0) {
                 for (int id = 40906; id >= 40903 && ring == null; --id)
-                    ring = pc.getInventory().findItemId(id);
+                    ring = pc.getInventory().GetFirstItemByClassID(id);
                 if (ring != null) tx.changeChargeCount(ring, ring.getItem().getMaxChargeCount());
             }
             final boolean recharged = ring != null;
@@ -705,7 +687,7 @@ final class NpcExchangeCommands {
     }
 
     static String hugrint(L1PcInstance pc, int objectId) {
-        if (pc.getInventory().checkItem(L1ItemId.MAGIC_BREATH, 1)) return "hugrint4";
+        if (pc.getInventory().HaveItemByClassId(L1ItemId.MAGIC_BREATH, 1)) return "hugrint4";
         return paidPurchase(pc, 900146, objectId, L1ItemId.ADENA, 1000, L1ItemId.MAGIC_BREATH, 1,
                 "hugrint2", "hugrint3", null, null);
     }
@@ -768,12 +750,12 @@ final class NpcExchangeCommands {
     }
 
     static void rechargeCrownRelic(L1PcInstance pc, int objectId) {
-        if (!pc.isCrown() || !pc.getInventory().checkItem(20383,1)) return;
-        if (!pc.getInventory().checkItem(L1ItemId.ADENA,100000)) {
+        if (!pc.isCrown() || !pc.getInventory().HaveItemByClassId(20383,1)) return;
+        if (!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA,100000)) {
             SC_ServerMessage.send(pc,337,"$4");
             return;
         }
-        final L1ItemInstance relic=pc.getInventory().findItemId(20383);
+        final L1ItemInstance relic=pc.getInventory().GetFirstItemByClassID(20383);
         if (relic == null || relic.getChargeCount()==50) return;
         try (L1InventoryTransaction tx=L1InventoryTransaction.begin(pc,80105)) {
             if (!debitLegacy(tx,pc,L1ItemId.ADENA,100000)) {
@@ -817,12 +799,11 @@ final class NpcExchangeCommands {
                 final int first = index < 3 ? 1126 : 22328;
                 L1ItemInstance chosen = null;
                 // First available template ID, then lowest enchant, in inventory order.
-                for (L1ItemInstance item : pc.getInventory().getItems()) {
-                    if (item == null || item.isEquipped() || item.getCount() <= 0
-                            || item.getItemId() < first || item.getItemId() >= first + 8) continue;
-                    if (chosen == null || item.getItemId() < chosen.getItemId()
-                            || (item.getItemId() == chosen.getItemId()
-                            && item.getEnchantLevel() < chosen.getEnchantLevel())) chosen = item;
+                for (int template = first; template < first + 8 && chosen == null; template++) {
+                    for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassID(template)) {
+                        if (item.isEquipped() || item.getCount() <= 0) continue;
+                        if (chosen == null || item.getEnchantLevel() < chosen.getEnchantLevel()) chosen = item;
+                    }
                 }
                 if (chosen == null || !tx.debit(chosen, 1)) return failure;
             }
@@ -870,7 +851,7 @@ final class NpcExchangeCommands {
         final int rewardId = 222300 + index;
         final int objectId = npc.getId();
         final String npcName = npc.getNpcTemplate().get_name();
-        final L1Item definition = ItemTable.getInstance().getTemplate(rewardId);
+        final L1Item definition = CObjectDB.LoadItem().getTemplate(rewardId);
         // Never apply an enchant to a grant that could have merged with a live stack.
         if (definition == null || definition.isStackable()) return antonFailure(pc, tail);
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 70614)) {

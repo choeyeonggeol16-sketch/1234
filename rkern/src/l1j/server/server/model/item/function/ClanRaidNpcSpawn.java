@@ -1,11 +1,11 @@
 package l1j.server.server.model.item.function;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.shared.GameRandom;
 
 final class ClanRaidNpcSpawn {
     private ClanRaidNpcSpawn() {}
@@ -21,14 +21,14 @@ final class ClanRaidNpcSpawn {
 
         try {
             final L1NpcInstance npc =
-                    NpcTable.getInstance().newNpcInstance(npcId);
+                    CObjectDB.CreateNPC(npcId);
 
             npc.setId(IdFactory.getInstance().nextId());
             npc.setMap(mapId);
 
             if (randomRange == 0) {
-                npc.getLocation().set(x, y, mapId);
-                npc.getLocation().forward(heading);
+                npc.setLocation(x, y, mapId);
+                npc.forwardPosition(heading);
 
             } else {
                 int tryCount = 0;
@@ -38,29 +38,29 @@ final class ClanRaidNpcSpawn {
 
                     npc.setX(
                             x
-                            + ThreadLocalRandom.current().nextInt(randomRange)
-                            - ThreadLocalRandom.current().nextInt(randomRange));
+                            + GameRandom.nextInt(randomRange)
+                            - GameRandom.nextInt(randomRange));
 
                     npc.setY(
                             y
-                            + ThreadLocalRandom.current().nextInt(randomRange)
-                            - ThreadLocalRandom.current().nextInt(randomRange));
+                            + GameRandom.nextInt(randomRange)
+                            - GameRandom.nextInt(randomRange));
 
-                    if (npc.getMap().isInMap(npc.getLocation())
-                            && npc.getMap().isPassable(npc.getLocation())) {
+                    if (npc.getMap().isInMap(npc.getX(), npc.getY())
+                            && npc.getMap().isPassable(npc.getX(), npc.getY())) {
                         break;
                     }
 
                 } while (tryCount < 50);
 
                 if (tryCount >= 50) {
-                    npc.getLocation().forward(heading);
+                    npc.forwardPosition(heading);
                 }
             }
 
-            if (npc instanceof L1DoorInstance) {
-                final L1DoorInstance door =
-                        (L1DoorInstance) npc;
+            if (npc instanceof CDoor) {
+                final CDoor door =
+                        (CDoor) npc;
 
                 switch (npc.getNpcId()) {
                 case 5147:
@@ -102,9 +102,9 @@ final class ClanRaidNpcSpawn {
             npc.setHomeY(npc.getY());
             npc.setHeading(heading);
 
-            L1World.getInstance().storeAndEnterWorld(npc);
+            CWorld.getInstance().storeAndEnterWorld(npc);
 
-            npc.getLight().turnOnOffLight();
+            npc.refreshLight();
             npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
 
         } catch (Exception e) {

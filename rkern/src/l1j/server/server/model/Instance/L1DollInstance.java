@@ -1,42 +1,37 @@
 package l1j.server.server.model.Instance;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import java.util.Arrays;
-import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
+import l1j.server.server.shared.GameRandom;
 
 import l1j.server.Config;
-import l1j.server.MJTemplate.MJL1Type;
-import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.doll.DollRegistry;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.ai.core.PathFinder;
+import l1j.server.server.model.character.animation.CSpriteTiming;
+import l1j.server.server.model.character.animation.NpcSpeedData;
+import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.npc.ai.AstarProvider;
+import l1j.server.server.model.npc.ai.action.CMoveAction;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import l1j.server.server.model.item.doll.DollPotentialEffects;
+import l1j.server.server.model.item.doll.CDoll;
 import l1j.server.server.model.item.function.ItemBonusHooks;
-import l1j.server.server.model.npc.ai.NpcPotionPolicy;
-import l1j.server.server.model.npc.ai.dFollow;
+import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_DOLL_ON_OFF;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
-
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
+import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.utils.eKind;
 
-public class L1DollInstance extends L1NpcInstance {
+public final class L1DollInstance extends CWorldObject implements CIOThreadCallback.WheelTask {
 	private static final long serialVersionUID = 1L;
 
 	// TODO 1단계 마법인형
@@ -150,275 +145,256 @@ public class L1DollInstance extends L1NpcInstance {
 	public static final int DOLLTYPE_기르타스 = 95;
 	// TODO 그외 설정
 	public static final int DOLL_TIME = 1800000;
-	private static final int TIMER_LIFETIME = 1;
-	private static final int TIMER_LIFETIME_GENERATION = 1;
+    private static final AtomicIntegerFieldUpdater<L1DollInstance> TIMER =
+            AtomicIntegerFieldUpdater.newUpdater(L1DollInstance.class, "timerState");
+    private static final int IDLE = 0, WHEEL = 1, OWNER = 2;
+    private static final long NO_GOAL = Long.MIN_VALUE;
 
-	private static Random _random = new Random(System.nanoTime());
-	private int _dollType;
-	private int _dollLevel;
-	private int _itemObjId;
-	
+    final DollActivationInfo activation;
+    private final L1Npc npcTemplate;
+    private final L1PcInstance master;
+    private final int sessionStamp;
+    private final int level;
+    private volatile int heading;
+    private int moveSpeed;
+    private int braveSpeed;
+    private volatile int timerState;
+    private long goal = NO_GOAL;
+    private int anchorX, anchorY;
+
     public transient double _expBonusDeltaExp = 0.0;
     public int _dollHpTickDelta = 0;
     public int _dollMpTickDelta = 0;
 
-	// 타겟이 없는 경우의 처리
-	@Override
-	public boolean noTarget() {
-		if (_master == null) {
-			deleteDoll(true);
-			return true;
-		}
-		if (_master.isDead()) {
-			deleteDoll(true);
-			return true;
-		}
-		if (_master.isInvisble()) {
-			deleteDoll(true);
-			return true;
-		}
-		if (_master.getMapId() == getMapId()) {
-			final int distance = getLocation().getTileLineDistance(_master.getLocation());
+    L1DollInstance(L1Npc template, L1PcInstance master, int itemlevel, CDoll def, int itemObjId, int bless) {
+        npcTemplate = java.util.Objects.requireNonNull(template);
+        this.master = java.util.Objects.requireNonNull(master);
+        sessionStamp = master.getSessionStamp();
+        final int base = template.get_level();
+        final int span = Math.max(0, template.get_randomlevel() - base);
+        level = base + (span == 0 ? 0 : GameRandom.nextInt(span + 1));
+        setId(IdFactory.getInstance().nextId());
+        activation = new DollActivationInfo(def, itemObjId, itemlevel, DOLL_TIME);
+        setDollBless(bless);
+        setMap(master.getMap());
+        int nx = master.getX() + GameRandom.nextInt(5) - 2;
+        int ny = master.getY() + GameRandom.nextInt(5) - 2;
+        if (!getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
+            nx = master.getX();
+            ny = master.getY();
+        }
+        setX(nx);
+        setY(ny);
+        setHeading(GameRandom.nextInt(8));
+        NpcSpeedData.install_doll(this);
+    }
 
-			if(distance >= 40) {
-				teleport(_master.getX(), _master.getY(), getHeading());
-				return false;
-			}
-			else if (distance > 2 && distance < 40) {
-				return dFollow.follow(this, _master);
-			}
-			return false;
-		}
-		deleteDoll(true);
-		return true;
-	}
-	
-	@Override
-	public boolean noTargetMaster() {
-		return noTarget();
-	}
+    void activateDoll() {
+        CWorld.getInstance().storeAndEnterWorld(this);
+        for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
+            if (!pc.knownsObject(this)) onPerceive(pc);
+        }
+        master.addDoll(this);
+        handleDollOption(1);
+        ItemBonusHooks.onDollSpawned(master, this);
+    }
 
-	private final AtomicBoolean _cleanupDone = new AtomicBoolean(false);
+    void startDollFollow() { arm(1000L); }
 
-	public L1DollInstance(L1Npc template, L1PcInstance master, int itemlevel, int dollType, int itemObjId, int bless) {
-		super(template);
-		setId(IdFactory.getInstance().nextId());
-		setDollType(dollType);
-		setDollLevel(itemlevel);
-		setItemObjId(itemObjId);
-		
-		_cleanupDone.set(false);
-		
-		setDollBless(bless);
-		setMaster(master);
+    // The single reusable wheel task belongs to the owning PC's existing
+    // controller. No CNPCServer registration, new worker, or separate queue.
+    void arm(long delay) {
+        if (!isActive() || !TIMER.compareAndSet(this, IDLE, WHEEL)) return;
+        if (!CIOThreadCallback.getInstance().scheduleCharacterEffectTick(master, this,
+                Math.max(1L, Math.min(delay, activation.remainingMillis())))) {
+            TIMER.compareAndSet(this, WHEEL, IDLE);
+        }
+    }
 
-		setMap(master.getMapId());
+    void repairTimer() { arm(1L); }
 
-		int nx = master.getX() + ThreadLocalRandom.current().nextInt(5) - 2;
-		int ny = master.getY() + ThreadLocalRandom.current().nextInt(5) - 2;
+    public boolean hasCurrentOwner(L1PcInstance pc) {
+        return pc == master && pc.getSessionStamp() == sessionStamp
+                && pc.getCreatureController().actor() == pc && !pc.isLogoutStarted();
+    }
 
-		if (!getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
-			nx = master.getX();
-			ny = master.getY();
-		}
-		setX(nx);
-		setY(ny);
-		
-		setHeading(ThreadLocalRandom.current().nextInt(8));
-		
-		setLightSize(template.getLightSize());
+    @Override public boolean isCancelled() { return !isActive(); }
 
-		L1World.getInstance().storeAndEnterWorld(this);
-		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) onPerceive(pc);
+    @Override public void run() {
+        if (!isActive() || !TIMER.compareAndSet(this, WHEEL, OWNER)) return;
+        if (!CIOThreadCallback.getInstance().postCharacterEffectOnOwner(master, this)) {
+            if (TIMER.compareAndSet(this, OWNER, IDLE)) arm(100L);
+        }
+    }
 
-		master.addDoll(this);
-		if (!isAiRunning()) startAI();
+    @Override public void runOnController(L1PcInstance pc) {
+        if (!TIMER.compareAndSet(this, OWNER, IDLE) || !isActive()) return;
+        if (!hasCurrentOwner(pc)) {
+            deleteDoll(true);
+            return;
+        }
+        long delay = 500L;
+        try {
+            delay = CDollHandler.followOnOwner(this);
+        } finally {
+            if (isActive()) arm(Math.max(100L, delay));
+        }
+    }
 
-		// 모든 옵션 로직 실행
-		handleDollOption(1);
+    // Retain the L1 two-tile follow goal, 40-tile catch-up and existing
+    // static route provider. This projection does not reserve NPC tiles.
+    long followStep() {
+        if (!isActive()) return 500L;
+        final L1Map map = getMap();
+        final int distance = getTileLineDistance(master);
+        if (distance >= 40) {
+            relocate(master.getX(), master.getY(), map, getHeading());
+            return 300L;
+        }
+        if (distance <= 2) {
+            clearGoal();
+            return 500L;
+        }
+        final var collision = l1j.server.server.model.ai.core.WorldCollisionHash.getInstance();
+        if (goal != NO_GOAL) {
+            final int gx = (int) (goal >> 32), gy = (int) goal;
+            if (Math.max(Math.abs(anchorX - master.getX()), Math.abs(anchorY - master.getY())) > 2
+                    || Math.max(Math.abs(gx - master.getX()), Math.abs(gy - master.getY())) > 3
+                    || !map.isPassable(gx, gy)
+                    || ((gx != getX() || gy != getY()) && collision.testStep(getMapId(), gx, gy, getId()) != 0)) {
+                clearGoal();
+            }
+        }
+        if (goal == NO_GOAL) {
+            goal = CMoveAction.GetFollowPosition(this, master);
+            anchorX = master.getX();
+            anchorY = master.getY();
+        }
+        if (goal == NO_GOAL) return 140L + (getId() & 31);
+        final int gx = (int) (goal >> 32), gy = (int) goal;
+        final PathFinder finder = AstarProvider.get();
+        final PathFinder.Node step = finder.searchTail(this, gx, gy, getMapId(), true);
+        if (step == null) {
+            clearGoal();
+            return 180L + (getId() & 31);
+        }
+        final int oldX = getX(), oldY = getY();
+        final int nx = step.x, ny = step.y;
+        if (Math.max(Math.abs(nx - oldX), Math.abs(ny - oldY)) != 1
+                || !map.isInMap(nx, ny)) {
+            clearGoal();
+            return 180L + (getId() & 31);
+        }
+        final int dir = finder.calcheading(oldX, oldY, nx, ny);
+        if (!activation.beginProjectionUpdate()) return 300L;
+        try {
+            if (!isActive() || getMap() != map || getX() != oldX || getY() != oldY) return 300L;
+            setHeading(dir);
+            final CWorld world = CWorld.getInstance();
+            if (!world.moveVisibleObject(this, nx, ny, map)) {
+                clearGoal();
+                return 180L + (getId() & 31);
+            }
+            // CWorld has released its structural locks. Retirement may
+            // suppress this send, but cannot remove the projection mid-send.
+            if (isActive() && isPublishedIn(map) && world.findObject(getId()) == this)
+                CSharedBroadcast.sendMove(this, getId(), oldX, oldY, dir);
+        } finally {
+            finishProjectionUpdate();
+        }
+        final CSpriteTiming timing = CSpriteTimingTable.getInstance().get(npcTemplate.get_gfxid());
+        return Math.max(100L, (long) timing.getDollWalkInterval(moveSpeed, braveSpeed));
+    }
 
-		CIOThreadCallback.getInstance().scheduleNpcTimer(
-				this,
-				TIMER_LIFETIME,
-				TIMER_LIFETIME_GENERATION,
-				DOLL_TIME);
-	}
+    private void clearGoal() {
+        if (goal != NO_GOAL) {
+            goal = NO_GOAL;
+            AstarProvider.get().invalidate(this, getMapId());
+        }
+    }
+
+    /** Same wire identity, new spatial position; called on the PC owner. */
+    public boolean relocate(int x, int y, L1Map destination, int direction) {
+        if (destination == null || !destination.isInMap(x, y)
+                || !activation.beginProjectionUpdate()) return false;
+        try {
+            if (!isActive()) return false;
+            final CWorld world = CWorld.getInstance();
+            final var viewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+            try {
+                if (!isActive()) return false;
+                clearGoal();
+                if (!world.relocateVisibleObject(this, x, y, destination)) return false;
+                setHeading(direction);
+                // Always retire the old sight after a successful relocation,
+                // even if a concurrent despawn has requested removal.
+                for (L1PcInstance viewer : viewers) viewer.outOfSight(this);
+                if (!isActive() || !isPublishedIn(destination)
+                        || world.findObject(getId()) != this) return true;
+                master.reconcileSight(this);
+                final var newViewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+                try {
+                    for (L1PcInstance viewer : newViewers) {
+                        if (!isActive()) break;
+                        viewer.reconcileSight(this);
+                    }
+                } finally {
+                    world.releaseVisiblePlayerFast(newViewers);
+                }
+                return true;
+            } finally {
+                world.releaseVisiblePlayerFast(viewers);
+            }
+        } finally {
+            finishProjectionUpdate();
+        }
+    }
+
+    public L1PcInstance getMaster() { return master; }
+    public int getNpcId() { return npcTemplate.get_npcId(); }
+    public int getCurrentSpriteId() {
+        return CSpriteTimingTable.getInstance().get(npcTemplate.get_gfxid()).getSpriteId();
+    }
+    public int getStatus() { return 0; }
+    public int getHeading() { return heading; }
+    public void setHeading(int value) { heading = value & 7; }
+    public int getMoveSpeed() { return moveSpeed; }
+    public void setMoveSpeed(int value) { moveSpeed = value; }
+    public void setBraveSpeed(int value) { braveSpeed = value; }
+    public int getLevel() { return level; }
+    public String getNameId() { return npcTemplate.get_nameid(); }
+    public String getTitle() { return ""; }
+    public int getLongLocationReverse() { return (getY() << 16) | (getX() & 0xffff); }
 
 	/**
 	 * 인형의 모든 스탯/잠재력 옵션을 통합 관리 (f가 1이면 추가, -1이면 삭제)
 	 */
-	private void handleDollOption(int f) {
-		L1PcInstance pc = (L1PcInstance) _master;
+	void handleDollOption(int f) {
+		L1PcInstance pc = master;
 		if (pc == null) return;
 
-		//  잠재력 옵션 (level 기반)
-		if (Config.잠재력활성화) {
-			int level = getDollLevel();
-			switch (level) {
-			case 1: pc.add_melee_critical_rate(1 * f); break;
-			case 2: pc.add_missile_critical_rate(1 * f); break;
-			case 3: pc.add_magic_critical_rate(1 * f); break;
-			case 4: pc.addDmgup(1 * f); break;
-			case 5: pc.addBowDmgup(1 * f); break;
-			case 6: pc.addHitup(1 * f); break;
-			case 7: pc.addBowHitup(1 * f); break;
-			case 8: pc.addDamageReductionByArmor(1 * f); break;
-			case 9: pc.getAC().addAc(-1 * f); break;
-			case 10: pc.getResistance().addMr(3 * f); break;
-			case 11: pc.addMaxHp(30 * f); break;
-			case 12: pc.addMaxMp(20 * f); break;
-			case 13: pc.getResistance().addPVPweaponTotalDamage(1 * f); break;
-			case 14: pc.getResistance().addcalcPcDefense(1 * f); break;
-			case 15: pc.getResistance().addFire(10 * f); break;
-			case 16: pc.getResistance().addEarth(10 * f); break;
-			case 17: pc.getResistance().addWater(10 * f); break;
-			case 18: pc.getResistance().addWind(10 * f); break;
-			case 19: pc.addWeightReduction(100 * f); break;
-			case 20: pc.add_melee_critical_rate(3 * f); break;
-			case 21: pc.add_missile_critical_rate(3 * f); break;
-			case 22: pc.add_magic_critical_rate(3 * f); break;
-			case 23: pc.addDmgup(2 * f); break;
-			case 24: pc.addBowDmgup(2 * f); break;
-			case 25: pc.addHitup(2 * f); break;
-			case 26: pc.addBowHitup(2 * f); break;
-			case 27: 
-				pc.addDamageReductionByArmor(2 * f);
-				break;
-			case 28: pc.getAC().addAc(-2 * f); break;
-			case 29: pc.getResistance().addMr(6 * f); break;
-			case 30: pc.addMaxHp(60 * f); break;
-			case 31: pc.addMaxMp(40 * f); break;
-			case 32: pc.addDg(3 * f); break;
-			case 35: pc.addEffectedER(3 * f); break;
-			case 36: pc.getResistance().addPVPweaponTotalDamage(2 * f); break;
-			case 37: pc.getResistance().addcalcPcDefense(2 * f); break;
-			case 38: handleSkillEffect(L1SkillId.잠재력pvp마법감소3, f); break;
-			case 39: pc.getResistance().addSpecialResistance(eKind.ABILITY, 3 * f); break;
-			case 40: pc.getResistance().addSpecialResistance(eKind.SPIRIT, 3 * f); break;
-			case 41: pc.getResistance().addSpecialResistance(eKind.DRAGON_SPELL, 3 * f); break;
-			case 42: pc.getResistance().addSpecialResistance(eKind.FEAR, 3 * f); break;
-			case 43: pc.getResistance().addFire(20 * f); break;
-			case 44: pc.getResistance().addEarth(20 * f); break;
-			case 45: pc.getResistance().addWater(20 * f); break;
-			case 46: pc.getResistance().addWind(20 * f); break;
-			case 47: pc.getAbility().addAddedStr((byte) (1 * f)); break;
-			case 48: pc.getAbility().addAddedDex((byte) (1 * f)); break;
-			case 49: pc.getAbility().addAddedCon((byte) (1 * f)); break;
-			case 50: pc.getAbility().addAddedWis((byte) (1 * f)); break;
-			case 51: pc.getAbility().addAddedInt((byte) (1 * f)); break;
-			case 52: pc.addWeightReduction(200 * f); break;
-			case 53: pc.add_melee_critical_rate(5 * f); break;
-			case 54: pc.add_missile_critical_rate(5 * f); break;
-			case 55: pc.add_magic_critical_rate(5 * f); break;
-			case 56: pc.addDmgup(3 * f); break;
-			case 57: pc.addBowDmgup(3 * f); break;
-			case 58: pc.addHitup(3 * f); break;
-			case 59: pc.addBowHitup(3 * f); break;
-			case 60: pc.getAbility().addSp(3 * f); break;
-			case 61: pc.addBaseMagicHitUp(3 * f); break;
-			case 62:
-				pc.addDamageReductionByArmor(3 * f);
-				break;
-			case 63: pc.getAC().addAc(-3 * f); break;
-			case 64: pc.getResistance().addMr(10 * f); break;
-			case 65: pc.addMaxHp(150 * f); break;
-			case 66: pc.addMaxMp(100 * f); break;
-			case 67: pc.addDg(5 * f); break;
-			case 70: pc.addEffectedER(5 * f); break;
-			case 71: 
-				pc.getResistance().addPVPweaponTotalDamage(3 * f);
-
-				break;
-			case 72: pc.getResistance().addcalcPcDefense(3 * f); break;
-			case 73: handleSkillEffect(L1SkillId.잠재력pvp마법감소2, f); break;
-			case 74: pc.getResistance().addSpecialResistance(eKind.ABILITY, 5 * f); break;
-			case 75: pc.getResistance().addSpecialResistance(eKind.SPIRIT, 5 * f); break;
-			case 76: pc.getResistance().addSpecialResistance(eKind.DRAGON_SPELL, 5 * f); break;
-			case 77: pc.getResistance().addSpecialResistance(eKind.FEAR, 5 * f); break;
-			case 78: pc.getResistance().addSpecialPierce(eKind.ABILITY, 3 * f); break;
-			case 79: pc.getResistance().addSpecialPierce(eKind.SPIRIT, 3 * f); break;
-			case 80: pc.getResistance().addSpecialPierce(eKind.DRAGON_SPELL, 3 * f); break;
-			case 81: pc.getResistance().addSpecialPierce(eKind.FEAR, 3 * f); break;
-			case 82: pc.getResistance().addFire(30 * f); break;
-			case 83: pc.getResistance().addEarth(30 * f); break;
-			case 84: pc.getResistance().addWater(30 * f); break;
-			case 85: pc.getResistance().addWind(30 * f); break;
-			case 86: pc.getResistance().addAllNaturalResistance(10 * f); break;
-			case 87: pc.getAbility().addAddedStr((byte) (2 * f)); break;
-			case 88: pc.getAbility().addAddedDex((byte) (2 * f)); break;
-			case 89: pc.getAbility().addAddedCon((byte) (2 * f)); break;
-			case 90: pc.getAbility().addAddedWis((byte) (2 * f)); break;
-			case 91: pc.getAbility().addAddedInt((byte) (2 * f)); break;
-			case 92: pc.addWeightReduction(300 * f); break;
-			case 93: pc.addDmgup(5 * f); break;
-			case 94: pc.addBowDmgup(5 * f); break;
-			case 95: pc.addHitup(5 * f); break;
-			case 96: pc.addBowHitup(5 * f); break;
-			case 97: pc.getAbility().addSp(5 * f); break;
-			case 98: pc.addBaseMagicHitUp(5 * f); break;
-			case 99: pc.addDamageReductionByArmor(5 * f); break;
-			case 100: pc.getAC().addAc(-5 * f); break;
-			case 101: pc.getResistance().addMr(15 * f); break;
-			case 102: pc.addMaxHp(300 * f); break;
-			case 103: pc.addMaxMp(200 * f); break;
-			case 104: pc.addDg(10 * f); break;
-			case 107: pc.addEffectedER(12 * f); break;
-			case 108: pc.getResistance().addPVPweaponTotalDamage(7 * f); break;
-			case 109: pc.getResistance().addcalcPcDefense(7 * f); break;
-			case 110: handleSkillEffect(L1SkillId.잠재력pvp마법감소1, f); break;
-			case 111: handleSkillEffect(L1SkillId.잠재력pvp감소무시, f); break;
-			case 112: pc.getResistance().addSpecialResistance(eKind.ABILITY, 8 * f); break;
-			case 113: pc.getResistance().addSpecialResistance(eKind.SPIRIT, 8 * f); break;
-			case 114: pc.getResistance().addSpecialResistance(eKind.DRAGON_SPELL, 8 * f); break;
-			case 115: pc.getResistance().addSpecialResistance(eKind.FEAR, 8 * f); break;
-			case 116: pc.getResistance().addSpecialResistance(eKind.ALL, 3 * f); break;
-			case 117: pc.getResistance().addSpecialPierce(eKind.ABILITY, 5 * f); break;
-			case 118: pc.getResistance().addSpecialPierce(eKind.SPIRIT, 5 * f); break;
-			case 119: pc.getResistance().addSpecialPierce(eKind.DRAGON_SPELL, 5 * f); break;
-			case 120: pc.getResistance().addSpecialPierce(eKind.FEAR, 5 * f); break;
-			case 121: pc.getResistance().addSpecialPierce(eKind.ALL, 3 * f); break;
-			case 122: pc.getResistance().addAllNaturalResistance(30 * f); break;
-			case 123: pc.getAbility().addAddedStr((byte) (3 * f)); break;
-			case 124: pc.getAbility().addAddedDex((byte) (3 * f)); break;
-			case 125: pc.getAbility().addAddedCon((byte) (3 * f)); break;
-			case 126: pc.getAbility().addAddedWis((byte) (3 * f)); break;
-			case 127: pc.getAbility().addAddedInt((byte) (3 * f)); break;
-			case 128:
-				pc.getAbility().addAddedStr((byte) (1 * f)); pc.getAbility().addAddedDex((byte) (1 * f));
-				pc.getAbility().addAddedCon((byte) (1 * f)); pc.getAbility().addAddedWis((byte) (1 * f));
-				pc.getAbility().addAddedInt((byte) (1 * f)); break;
-			case 129: handleSkillEffect(L1SkillId.잠재력영웅마나, f); break;
-			case 130: pc.addWeightReduction(500 * f); break;
-			case 131: handleSkillEffect(L1SkillId.잠재력디케이, f); break;
-			case 132: handleSkillEffect(L1SkillId.잠재력pvp감소무시1, f); break;
-			case 133:
-				pc.getAbility().addAddedStr((byte) (3 * f)); pc.getAbility().addAddedDex((byte) (3 * f));
-				pc.getAbility().addAddedCon((byte) (3 * f)); pc.getAbility().addAddedWis((byte) (3 * f));
-				pc.getAbility().addAddedInt((byte) (3 * f)); break;
-			case 134: handleSkillEffect(L1SkillId.잠재력전설피, f); break;
-			case 135: handleSkillEffect(L1SkillId.잠재력전설마나, f); break;
-			case 136: handleSkillEffect(L1SkillId.잠재력소울, f); break;
-			case 137: handleSkillEffect(L1SkillId.잠재력이뮨무시, f); break;
-			case 138: handleSkillEffect(L1SkillId.잠재력저지먼트, f); break;
-			case 139: // 진주 잠재력 (특수)
-				if (f > 0) { pc.setSkillEffect(L1SkillId.잠재력진주, 3600 * 1000); SC_SystemMessage.send(pc, "\\f4이미 3단 가속효과가 적용중입니다."); }
-				else { pc.removeSkillEffect(L1SkillId.잠재력진주); SC_SystemMessage.send(pc, "\\f4마법 인형의 효과가 사라졌습니다."); }
-				break;
-			}
-		}
-
-		// 인형 타입별 고유 옵션 - 단일 Registry
-		DollRegistry.applyDirect(pc, getDollType(), f);
-
-		// 기존 query/proc/회복 후처리 유지
-        ItemBonusHooks.onDollSpawned(pc, this);
+        if (f > 0) {
+            final int potential = Config.잠재력활성화 ? getDollLevel() : 0;
+            if (potential != 0) {
+                DollPotentialEffects.apply(pc, potential, f);
+                activation.appliedPotential = potential;
+            }
+            activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
+            activation.directOptionsApplied = true;
+        } else {
+            try {
+                final int potential = activation.appliedPotential;
+                activation.appliedPotential = 0;
+                if (potential != 0) DollPotentialEffects.apply(pc, potential, f);
+            } finally {
+                if (activation.directOptionsApplied) {
+                    activation.directOptionsApplied = false;
+                    activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
+                }
+            }
+        }
 
 		updateClientPackets(pc);
-	}
-
-	private void handleSkillEffect(int skillId, int f) {
-		if (f > 0) _master.setSkillEffect(skillId, 3600 * 1000);
-		else _master.removeSkillEffect(skillId);
 	}
 
 	private void updateClientPackets(L1PcInstance pc) {
@@ -432,59 +408,51 @@ public class L1DollInstance extends L1NpcInstance {
 		SC_REST_EXP_INFO_NOTI.send(pc);
 	}
 	
-	@Override
-	public void TimerExpired(int timerId, int generation) {
-		if (timerId != TIMER_LIFETIME
-				|| generation != TIMER_LIFETIME_GENERATION
-				|| _destroyed) {
-			return;
-		}
-		deleteDoll(true);
+	public boolean isDeleted() {
+		return activation.isRetired();
 	}
 
-	public boolean isDeleted() {
-		return _cleanupDone.get();
+	public boolean isActive() {
+		return activation.isActive();
 	}
 
 	public void deleteDoll(boolean flag) {
-		if (!_cleanupDone.compareAndSet(false, true)) {
-			return;
-		}
-		L1PcInstance pc = (L1PcInstance) _master;
-		if (pc != null) {
-	        ItemBonusHooks.onDollRemoved(pc, this);		
-			handleDollOption(-1); 
-			pc.removeDoll(this);
-			SC_DOLL_ON_OFF.sendCreate(pc, null, null, 0, false);
-			long ss = SC_SkillSound.pack(getId(), 5936);
-			SC_SkillSound.sendPacked(pc, ss);
-			SC_SkillSound.broadcastFastPacked(pc, ss);
-		}
-		deleteMe();
+		CDollHandler.despawn(this);
 	}
+
+	public void deleteMe() {
+		CDollHandler.despawn(this);
+	}
+
+    // Only the lifecycle cleanup owner or the final publisher can
+    // claim physical removal. Logical stat cleanup remains synchronous.
+    void removeWorldProjection() {
+        if (activation.claimProjectionRemoval()) removeWorldProjectionNow();
+    }
+
+    private void finishProjectionUpdate() {
+        if (activation.finishProjectionUpdate()) removeWorldProjectionNow();
+    }
+
+    private void removeWorldProjectionNow() {
+        final CWorld world = CWorld.getInstance();
+        final var viewers = world.borrowVisiblePlayerFast(this, Config.PC_RECOGNIZE_RANGE);
+        try {
+            world.leaveAndRemoveObject(this);
+            for (L1PcInstance viewer : viewers) viewer.outOfSight(this);
+            master.outOfSight(this);
+        } finally {
+            world.releaseVisiblePlayerFast(viewers);
+        }
+    }
+
 	@Override
 	public void onPerceive(L1PcInstance perceivedFrom) {
 		if (perceivedFrom == null) return;
 		if (isDeleted()) return;
-		perceivedFrom.addKnownObject(this);
-		SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this);
-	}
-
-	@Override
-	public void onItemUse() {
-		if (!isActived()) {
-			// 100%의 확률로 헤이 파업 일부 사용
-			useItem(NpcPotionPolicy.USEITEM_HASTE, 100);
-		}
-	}
-
-	@Override
-	public void onGetItem(L1ItemInstance item) {
-		if (getNpcTemplate().get_digestitem() > 0) {
-			setDigestItem(item);
-		}
-		if (Arrays.binarySearch(NpcPotionPolicy.haestPotions, item.getItem().getItemId()) >= 0) {
-			useItem(NpcPotionPolicy.USEITEM_HASTE, 100);
+		
+		if (SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this)) {
+			perceivedFrom.addKnownObject(this);
 		}
 	}
 
@@ -498,464 +466,20 @@ public class L1DollInstance extends L1NpcInstance {
 		_dollBless = i;
 	}
 
-	public int getDollType() {
-		return _dollType;
+	public CDoll getDollTemplate() {
+		return activation.template;
 	}
 
-	public void setDollType(int i) {
-		_dollType = i;
+	public int getDollType() {
+		return activation.template.getDollType();
 	}
 
 	public int getItemObjId() {
-		return _itemObjId;
-	}
-
-	public void setItemObjId(int i) {
-		_itemObjId = i;
+		return activation.itemObjectId;
 	}
 
 	public int getDollLevel() {
-		return _dollLevel;
-	}
-
-	public void setDollLevel(int i) {
-		_dollLevel = i;
-	}
-
-	public int getDamageByDoll() {// 근접무기 착용시에만 불려간다.
-		int damage = 0;
-		if (getDollType() == DOLLTYPE_WAREWOLF) { // 늑인
-			int chance = _random.nextInt(100) + 1;
-			if (chance <= 5) {
-				damage = 15;
-				if (_master instanceof L1PcInstance) {
-					L1PcInstance pc = (L1PcInstance) _master;
-					SC_SkillSound.send(pc, _master.getId(), 6319);
-				}
-				SC_SkillSound.broadcast(_master, _master.getId(), 6319);
-			}
-		}
-
-		if (getDollType() == DOLLTYPE_CRUSTACEA) { // 시안
-			int chance = _random.nextInt(100) + 1;
-			if (chance <= 10) {
-				damage = 15;
-				if (_master instanceof L1PcInstance) {
-					L1PcInstance pc = (L1PcInstance) _master;
-					SC_SkillSound.send(pc, _master.getId(), 6319);
-				}
-				SC_SkillSound.broadcast(_master, _master.getId(), 6319);
-			}
-		}
-		return damage;
-	}
-
-
-	public int fou_DamageUp() {
-		int fou = 0;
-		switch (getDollType()) {
-		case DOLL_Iris:
-		case DOLL_Kouts:
-		case DOLLTYPE_축커츠:
-		case DOLLTYPE_축아이리스:
-			fou = 10;
-			break;
-		}
-		return fou;
-	}
-
-	// 픽시 마법인형 [ 브레그, 레데그, 엘레그 ]
-	@SuppressWarnings("unused") // 추가 데스나이트 데미지
-	public double attackPixieDamage(L1PcInstance pc, L1Character cha) {
-		double dmg = 0;
-		int type = getDollType();
-		int effect = 0;
-		switch (type) {
-		case DOLLTYPE_흑장로:
-		case DOLLTYPE_축흑장로:
-			effect = 7004; // 콜라이트닝
-			break;
-		case DOLLTYPE_PIXIE_BLAG:
-			effect = 1809; // 콘 오브 콜드
-			break;
-		case DOLLTYPE_PIXIE_LESDAG:
-			effect = 1583; // 파이어 애로우
-			break;
-		case DOLLTYPE_PIXIE_ELREGEU:
-			effect = 7331; // 회오리
-			break;
-		case DOLLTYPE_DEATHNIGHT:
-			effect = 11660; // 헬파이어
-			break;
-		case DOLLTYPE_축데몬:
-		case DOLLTYPE_축바란카:
-		case DOLLTYPE_축타락:
-		case DOLLTYPE_축바포:
-		case DOLLTYPE_축얼녀:
-		case DOLLTYPE_축데스:
-			effect = 4179; 
-			break;
-		case desel:
-			effect = 15519; 
-			break;
-		case hal:
-			effect = 13987; 
-			break;
-		case au:
-			effect = 2953; 
-			break;
-		case behe:
-			effect = 12119; 
-			break;
-		case ruler1:
-		case ruler2:
-		case ruler3:
-		case ruler4:
-		case ruler5:
-		case ruler6:
-		case ruler7:
-		case ruler8:
-			effect = 13340; // 파이어 밤
-			break;
-		case Antaras:
-		case Papou:
-		case Lynd:
-		case Valakas:
-			effect = 21165; 
-			break;
-		default:
-			break;
-		}
-
-
-		if (type >= DOLLTYPE_PIXIE_BLAG && type <= DOLLTYPE_PIXIE_ELREGEU) {
-			int chance = _random.nextInt(100) + 1;
-			if (10 >= chance) {
-				dmg = 10;
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == DOLLTYPE_흑장로 || type == DOLLTYPE_축흑장로) {
-			int chance = _random.nextInt(100) + 1;
-			if (10 >= chance) {
-				dmg = 20;
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == DOLLTYPE_DEATHNIGHT) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= Config.데스나이트헬파이어) {
-				if (cha.hasSkillEffect(L1SkillId.ERASE_MAGIC)) {
-					cha.killSkillEffectTimer(L1SkillId.ERASE_MAGIC);
-				}
-				dmg = Config.DEDMG + chance2 + (TotalInt * 3); // 데미지 : 고정25 +
-				// 랜덤 35+ 케릭인트수치
-				// *2 = 35인트일경우
-				// 80~110데미지
-				// SC_UseAttackSkill direct path replaces S_UseAttackSkill(this,
-				// cha.getId(), effect, cha.getX(), cha.getY(),
-				// ActionCodes.ACTION_SkillAttack, false);
-
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false); 
-			}
-		}
-		if (type == hal) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= Config.신화인형hal) {
-
-				dmg = Config.halDMG + chance2 + (TotalInt * 3); // 데미지 : 고정25 +
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == behe) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= Config.신화인형behe) {
-
-				dmg = Config.beheDMG + chance2 + (TotalInt * 3); // 데미지 : 고정25 +
-
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == au) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= Config.신화인형au) {
-
-				dmg = Config.auDMG + chance2 + (TotalInt * 3); // 데미지 : 고정25 +
-
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == desel) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= Config.신화인형au) {
-
-				dmg = Config.auDMG + chance2 + (TotalInt * 3); // 데미지 : 고정25 +
-				// 랜덤 35+ 케릭인트수치
-				// *2 = 35인트일경우
-				// 80~110데미지
-				// SC_UseAttackSkill direct path replaces S_UseAttackSkill(this,
-				// cha.getId(), effect, cha.getX(), cha.getY(),
-				// ActionCodes.ACTION_SkillAttack, false);
-
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == ruler1) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= Config.지배자헌신마법확률) {
-				dmg = Config.DEDMG1 + chance2 + (TotalInt * 3); // 데미지 : 고정25 +
-				// 랜덤 35+ 케릭인트수치
-				// *2 = 35인트일경우
-				// 80~110데미지
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == ruler5) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= 20) {
-				dmg = 40 + chance2 + (TotalInt * 3); // 데미지 : 고정25 + 랜덤 35+
-				// 케릭인트수치 *2 = 35인트일경우
-				// 80~110데미지
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-
-		if (type == ruler2 || type == ruler6) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= 8) {
-				dmg = 12 + chance2 + (TotalInt * 2); // 데미지 : 고정25 + 랜덤 35+
-				// 케릭인트수치 *2 = 35인트일경우
-				// 80~110데미지
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == ruler3 || type == ruler7) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= 6) {
-				dmg = 9 + chance2 + (TotalInt * 2); // 데미지 : 고정25 + 랜덤 35+
-				// 케릭인트수치 *2 = 35인트일경우
-				// 80~110데미지
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == ruler4 || type == ruler8) {
-			int chance = _random.nextInt(100) + 1;
-			int chance2 = _random.nextInt(35) + 1;
-			int chance3 = _random.nextInt(10) + 1;
-			int TotalInt = cha.getAbility().getTotalInt();
-			if (chance <= 5) {
-				dmg = 7 + chance2 + (TotalInt * 2); // 데미지 : 고정25 + 랜덤 35+
-				// 케릭인트수치 *2 = 35인트일경우
-				// 80~110데미지
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-		if (type == DOLLTYPE_축데몬 || type == DOLLTYPE_축데스  || type == DOLLTYPE_축바란카  || type == DOLLTYPE_축타락 
-				|| type == DOLLTYPE_축바포   || type == DOLLTYPE_축얼녀  || type == DOLLTYPE_축커츠) {
-			int chancea = _random.nextInt(100) + 1;
-			if (chancea <= 5) {
-
-				pc.setDollskill(2);
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						3,
-						false);
-			}
-		}
-		if (type == Valakas || type == Antaras  || type == Papou  || type == Lynd) {
-			int chance = _random.nextInt(100) + 1;
-			if (chance <= 5) {
-
-				pc.setDollskill(1);
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						effect,
-						cha.getX(),
-						cha.getY(),
-						3,
-						false);
-			}
-		}
-		return dmg;
-	}
-
-	// 픽시 마법인형 [ 그레그 ]
-	public void getPixieGreg(L1PcInstance pc, L1Character cha) {
-		int type = getDollType();
-		if (type == DOLLTYPE_PIXIE_GREG) {
-			int chance = _random.nextInt(100) + 1;
-			if (10 >= chance) {
-				SC_UseAttackSkill.sendAndBroadcast(
-						pc.getNetConnection(),
-						this,
-						pc,
-						cha.getId(),
-						4022,
-						cha.getX(),
-						cha.getY(),
-						ActionCodes.ACTION_SkillAttack,
-						false);
-			}
-		}
-	}
-
-
-	/** 특수 마법인형 인챈트 시스템 **/
-
-	@Override
-	public boolean checkCondition() {
-		if (_master == null) {
-			return true;
-		}
-		if (_master instanceof L1PcInstance && (_master.getMapId() == 30000 || _master.getMapId() == 30001) ) {
-			deleteDoll(false);
-			return true;
-		}
-		return false;
+		return activation.itemLevel;
 	}
 
 	private int _invGfx;
@@ -968,10 +492,6 @@ public class L1DollInstance extends L1NpcInstance {
 		_invGfx = i;
 	}
 
-	private static int _instanceType = -1;
-
 	@Override
-	public int getL1Type() {
-		return _instanceType == -1 ? _instanceType = super.getL1Type() | MJL1Type.L1TYPE_DOLL : _instanceType;
-	}
+	public int getL1Type() { return L1Type.L1TYPE_OBJECT | L1Type.L1TYPE_DOLL; }
 }

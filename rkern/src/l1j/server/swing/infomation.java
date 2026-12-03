@@ -1,6 +1,7 @@
 
 package l1j.server.swing;
 
+import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,18 +10,13 @@ import java.util.ArrayList;
 import javax.swing.ImageIcon;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.datatables.PetTable;
-import l1j.server.server.datatables.SkillsTable;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Warehouse.ClanWarehouse;
-import l1j.server.server.model.Warehouse.PrivateWarehouse;
-import l1j.server.server.model.Warehouse.WarehouseManager;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1Pet;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.SQLUtil;
 
@@ -31,16 +27,140 @@ public class infomation extends javax.swing.JFrame {
 	private ImageIcon king_e;
 	
 	private L1PcInstance pc;
-	private ArrayList<L1ItemInstance> pet;
     /** Creates new form NewJFrame */
     public infomation(L1PcInstance pcc) {
-    	pet = new ArrayList<L1ItemInstance>();		
 		pc = pcc;
         initComponents();	
         this.setSize(274, this.getHeight()); // 274
         this.setLocation(300, 300);
 		this.setResizable(false);
 		this.setVisible(true);
+        requestPrivateWarehouseView();
+        requestClanWarehouseView();
+    }
+
+    // The administrator is a read-only observer, not a player warehouse view.
+    private void requestPrivateWarehouseView() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(this::requestPrivateWarehouseView);
+            return;
+        }
+        if (!isShowing()) return;
+        final javax.swing.table.TableModel model = jTable3.getModel();
+        final int tab = jTabbedPane1.indexOfComponent(jScrollPane3);
+        if (tab < 0) return;
+        final String owner = pc.getAccountName();
+        final int rowLimit = model.getRowCount();
+        jTabbedPane1.setTitleAt(tab, "창고(조회중)");
+        try {
+            // Same account FIFO as the warehouse SQL writes. No player session,
+            // warehouse lease, item registration or CIO callback is required.
+            CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey(owner), () -> {
+                try {
+                    completePrivateWarehouseView(model, readPrivateWarehouseRows(owner, rowLimit), null);
+                } catch (Exception failure) {
+                    completePrivateWarehouseView(model, null, failure);
+                }
+            });
+        } catch (RuntimeException failure) {
+            completePrivateWarehouseView(model, null, failure);
+        }
+    }
+
+    private static Object[][] readPrivateWarehouseRows(String owner, int rowLimit) throws java.sql.SQLException {
+        final Object[][] rows = new Object[rowLimit][4];
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+                PreparedStatement query = con.prepareStatement(
+                        "SELECT item_id,item_name,enchantlvl,count,bless FROM character_warehouse "
+                        + "WHERE account_name=? ORDER BY id LIMIT ?")) {
+            query.setString(1, owner);
+            query.setInt(2, rowLimit);
+            try (ResultSet result = query.executeQuery()) {
+                for (int row = 0; row < rowLimit && result.next(); row++) {
+                    final var template = CObjectDB.GetItem(result.getInt(1));
+                    rows[row][0] = template == null ? result.getString(2) : template.getName();
+                    rows[row][1] = result.getInt(3);
+                    rows[row][2] = (template == null ? result.getInt(5) : template.getBless()) == 0;
+                    rows[row][3] = result.getInt(4);
+                }
+            }
+        }
+        return rows;
+    }
+
+    private void completePrivateWarehouseView(javax.swing.table.TableModel model, Object[][] rows, Exception failure) {
+        if (failure != null) {
+            java.util.logging.Logger.getLogger(infomation.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Administrator warehouse inspection failed", failure);
+        }
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (!isShowing() || jTable3.getModel() != model) return;
+            final int tab = jTabbedPane1.indexOfComponent(jScrollPane3);
+            if (tab < 0) return;
+            if (rows == null) {
+                jTabbedPane1.setTitleAt(tab, "창고(실패)");
+                jTabbedPane1.setToolTipTextAt(tab, "창고 조회 실패. 창을 다시 열어 주세요.");
+                return;
+            }
+            for (int row = 0; row < Math.min(rows.length, model.getRowCount()); row++) {
+                for (int col = 0; col < 4; col++) model.setValueAt(rows[row][col], row, col);
+            }
+            jTabbedPane1.setTitleAt(tab, "창고");
+            jTabbedPane1.setToolTipTextAt(tab, null);
+        });
+    }
+
+    private void requestClanWarehouseView() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
+            javax.swing.SwingUtilities.invokeLater(this::requestClanWarehouseView);
+            return;
+        }
+        if (!isShowing()) return;
+        final L1Clan clan = pc.getClan();
+        if (clan == null) return;
+        final javax.swing.table.TableModel model = jTable5.getModel();
+        final int tab = jTabbedPane1.indexOfComponent(jLayeredPane2);
+        if (tab < 0) return;
+        final String owner = clan.getClanName();
+        final int limit = model.getRowCount();
+        jTabbedPane1.setTitleAt(tab, "혈맹(조회중)");
+        try {
+            CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey("clan:" + owner), () -> {
+                try (Connection con = DatabaseFactory.getInstance().getConnection();
+                        PreparedStatement query = con.prepareStatement(
+                                "SELECT item_id,item_name,enchantlvl,count FROM clan_warehouse WHERE clan_name=? ORDER BY id LIMIT ?")) {
+                    query.setString(1, owner);
+                    query.setInt(2, limit);
+                    final Object[][] rows = new Object[limit][4];
+                    try (ResultSet result = query.executeQuery()) {
+                        for (int row = 0; row < limit && result.next(); row++) {
+                            final var template = CObjectDB.GetItem(result.getInt(1));
+                            rows[row][0] = template == null ? result.getString(2) : template.getName();
+                            rows[row][1] = result.getInt(3);
+                            rows[row][2] = template != null && template.getBless() == 0;
+                            rows[row][3] = result.getInt(4);
+                        }
+                    }
+                    completeClanWarehouseView(model, rows, null);
+                } catch (Exception failure) {
+                    completeClanWarehouseView(model, null, failure);
+                }
+            });
+        } catch (RuntimeException failure) { completeClanWarehouseView(model, null, failure); }
+    }
+
+    private void completeClanWarehouseView(javax.swing.table.TableModel model, Object[][] rows, Exception failure) {
+        if (failure != null) java.util.logging.Logger.getLogger(infomation.class.getName()).log(
+                java.util.logging.Level.WARNING, "Administrator pledge warehouse inspection failed", failure);
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (!isShowing() || jTable5.getModel() != model) return;
+            final int tab = jTabbedPane1.indexOfComponent(jLayeredPane2);
+            if (tab < 0) return;
+            if (rows == null) { jTabbedPane1.setTitleAt(tab, "혈맹(조회 실패)"); return; }
+            for (int row = 0; row < Math.min(rows.length, model.getRowCount()); row++)
+                for (int col = 0; col < 4; col++) model.setValueAt(rows[row][col], row, col);
+            jTabbedPane1.setTitleAt(tab, "혈맹");
+        });
     }
 
     /** This method is called from within the constructor to
@@ -111,8 +231,6 @@ public class infomation extends javax.swing.JFrame {
         jTable2 = new javax.swing.JTable();
         jScrollPane3 = new javax.swing.JScrollPane();
         jTable3 = new javax.swing.JTable();
-        jScrollPane4 = new javax.swing.JScrollPane();
-        jTable4 = new javax.swing.JTable();
 
         jMenuItem1.setText("자세히보기");
         jMenuItem1.setToolTipText("정보창을 늘리고 줄일수 있습니다.");
@@ -226,9 +344,9 @@ public class infomation extends javax.swing.JFrame {
 
         mp2.setText(Integer.toString(pc.getMaxMp()));
 
-        ac2.setText(Integer.toString(pc.getAC().getAc()));
+        ac2.setText(Integer.toString(pc.getAc()));
 
-        jLabel16.setText(Integer.toString(pc.getResistance().getMr()));
+        jLabel16.setText(Integer.toString(pc.GetMDefend()));
 
         jLabel17.setFont(new java.awt.Font("굴림", 1, 12));
         jLabel17.setForeground(new java.awt.Color(0, 153, 51));
@@ -258,17 +376,17 @@ public class infomation extends javax.swing.JFrame {
         jLabel23.setForeground(new java.awt.Color(0, 0, 255));
         jLabel23.setText("카리스마 : ");
 
-        jLabel24.setText(Integer.toString(pc.getAbility().getStr()));
+        jLabel24.setText(Integer.toString(pc.GetStatStr()));
 
-        jLabel25.setText(Integer.toString(pc.getAbility().getDex()));
+        jLabel25.setText(Integer.toString(pc.GetStatDex()));
 
-        jLabel26.setText(Integer.toString(pc.getAbility().getCon()));
+        jLabel26.setText(Integer.toString(pc.GetStatCon()));
 
-        jLabel27.setText(Integer.toString(pc.getAbility().getWis()));
+        jLabel27.setText(Integer.toString(pc.GetStatWis()));
 
-        jLabel28.setText(Integer.toString(pc.getAbility().getInt()));
+        jLabel28.setText(Integer.toString(pc.GetStatInt()));
 
-        jLabel29.setText(Integer.toString(pc.getAbility().getCha()));
+        jLabel29.setText(Integer.toString(pc.GetStatCha()));
 
         jLabel2.setFont(new java.awt.Font("굴림", 1, 12)); // NOI18N
         jLabel2.setForeground(new java.awt.Color(255, 0, 0));		
@@ -466,7 +584,7 @@ public class infomation extends javax.swing.JFrame {
         jLayeredPane2.add(jLabel6, javax.swing.JLayeredPane.DEFAULT_LAYER);
         L1Clan clan = null;        
        if (pc.getClanname() != null){
-    	   clan = L1World.getInstance().getClan(pc.getClanid());
+            clan = CWorld.getInstance().getClan(pc.getClanid());
        }
 		String Castle = "";
 		String House = "";
@@ -514,20 +632,6 @@ public class infomation extends javax.swing.JFrame {
         jLayeredPane2.add(jLabel11, javax.swing.JLayeredPane.DEFAULT_LAYER);
         
 		Object[][] layta1 = new Object[180][4];
-		if(clan != null){
-		int pp0 = -1;
-		ClanWarehouse clanWarehouse = WarehouseManager.getInstance().getClanWarehouse(clan.getClanName());
-		for (Object itemObject1 : clanWarehouse.getItems()) {
-			L1ItemInstance itemm = (L1ItemInstance) itemObject1;						
-			layta1[++pp0][0] = itemm.getName();
-			layta1[pp0][1] = itemm.getEnchantLevel();
-			if(itemm.getItem().getBless() == 0){layta1[pp0][2] = true;
-		} else {
-			layta1[pp0][2] = false;
-		}			
-		layta1[pp0][3] = itemm.getCount();
-		}
-		}
         jTable5.setModel(new javax.swing.table.DefaultTableModel(layta1,          
             new String [] {
                 "이름", "인챈", "축복", "갯수"
@@ -599,9 +703,6 @@ public class infomation extends javax.swing.JFrame {
 		int p = -1;
 			for (Object itemObject : pc.getInventory().getItems()) {
 			L1ItemInstance itemf = (L1ItemInstance) itemObject;	
-			if(itemf.getItem().getItemId() == 40314 || itemf.getItem().getItemId() == 40316){
-				pet.add(itemf);
-			}
 		    layta[++p][0] = itemf.getName();			
 			layta[p][1] = itemf.getEnchantLevel();
 			if(itemf.getItem().getBless() == 0){layta[p][2] = true;
@@ -639,22 +740,7 @@ public class infomation extends javax.swing.JFrame {
         jTable2.getColumnModel().getColumn(3).setResizable(false);
 
         jTabbedPane1.addTab("아이템", jScrollPane2); 		
-		Object[][] layta2 = new 	Object[180][4];
-		int pp = -1;		
-		PrivateWarehouse warehouse = WarehouseManager.getInstance().getPrivateWarehouse(pc.getAccountName());
-		if(warehouse == null)	return;
-	
-		for (Object itemObjectr : warehouse.getItems()) {
-			L1ItemInstance itemm = (L1ItemInstance) itemObjectr;	
-			if(itemm.getItem().getItemId() == 40314 || itemm.getItem().getItemId() == 40316){
-				pet.add(itemm);
-			}
-		layta2[++pp][0] = itemm.getName();
-		layta2[pp][1] = itemm.getEnchantLevel();
-		if(itemm.getItem().getBless() == 0){layta2[pp][2] = true;
-		}else{layta2[pp][2] = false;}			
-		layta2[pp][3] = itemm.getCount();
-	}
+        Object[][] layta2 = new Object[180][4];
 
     jTable3.setModel(new javax.swing.table.DefaultTableModel(layta2,           
         new String [] {
@@ -685,53 +771,6 @@ public class infomation extends javax.swing.JFrame {
         jTable3.getColumnModel().getColumn(3).setResizable(false);
 
         jTabbedPane1.addTab("창고", jScrollPane3);
-        Object[][] layta4 = new 	Object[100][4];
-        int lj = -1;
-        for(int i =0; i< pet.size();i++){
-        	L1ItemInstance itemv = pet.get(i);
-        	L1Pet pett = PetTable.getInstance().getTemplate(itemv.getId());
-        	if(pett != null){
-        	layta4[++lj][0] = pett.get_name();
-        	L1Npc l1npc = NpcTable.getInstance().getTemplate(pett.get_npcid());
-        	layta4[lj][1] = l1npc.get_name();        	
-        	layta4[lj][2] = pett.get_level();
-        	layta4[lj][3] = pett.get_exp();
-        	}
-        }
-        
-        
-
-        jTable4.setModel(new javax.swing.table.DefaultTableModel(layta4,          
-            new String [] {
-                "이름", "종류", "레벨", "경험치"
-            }
-        ) {
-            Class[] types = new Class [] {
-                java.lang.String.class, java.lang.String.class, java.lang.Integer.class, java.lang.Long.class
-            };
-            boolean[] canEdit = new boolean [] {
-                false, false, false, false
-            };
-
-            public Class getColumnClass(int columnIndex) {
-                return types [columnIndex];
-            }
-
-            public boolean isCellEditable(int rowIndex, int columnIndex) {
-                return canEdit [columnIndex];
-            }
-        });
-        jTable4.getTableHeader().setReorderingAllowed(false);
-        jScrollPane4.setViewportView(jTable4);
-        jTable4.getColumnModel().getColumn(0).setResizable(false);
-		jTable4.getColumnModel().getColumn(0).setPreferredWidth(200);
-        jTable4.getColumnModel().getColumn(1).setResizable(false);
-		jTable4.getColumnModel().getColumn(1).setPreferredWidth(150);
-        jTable4.getColumnModel().getColumn(2).setResizable(false);
-        jTable4.getColumnModel().getColumn(3).setResizable(false);
-		jTable4.getColumnModel().getColumn(3).setPreferredWidth(120);
-
-        jTabbedPane1.addTab("펫", jScrollPane4);
 
         javax.swing.GroupLayout jInternalFrame1Layout = new javax.swing.GroupLayout(jInternalFrame1.getContentPane());
         jInternalFrame1.getContentPane().setLayout(jInternalFrame1Layout);
@@ -827,41 +866,25 @@ private String mesod(String id) {
 		return bong;
 	}
 
-	private String[][] skills(L1PcInstance pc) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		String[][] ttl = new String[100][2];
-		int i = -1;String leaf= "";
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM character_skills WHERE char_obj_id=? ");
-			pstm.setInt(1, pc.getId());
-			rs = pstm.executeQuery();			
-			while (rs.next()) {
-				int skillId = rs.getInt("skill_id");
-				L1Skills l1skills = SkillsTable.getInstance().getTemplate(skillId);
-				ttl[++i][0] = l1skills.getName();
-				if(l1skills.getSkillId() >= 1 && l1skills.getSkillId() <= 80){leaf = "일반마법";}
-				else if(l1skills.getSkillId() >= 87 && l1skills.getSkillId() <= 91){leaf = "기사마법";}
-				else if(l1skills.getSkillId() >= 97 && l1skills.getSkillId() <= 111){leaf = "흑정령마법";}
-				else if(l1skills.getSkillId() >= 113 && l1skills.getSkillId() <= 120){leaf = "군주마법";}
-				else if(l1skills.getSkillId() >= 129 && l1skills.getSkillId() <= 176){leaf = "정령마법";}
-				else if(l1skills.getSkillId() >= 177 && l1skills.getSkillId() <= 200){leaf = "용언마법";}
-				else if(l1skills.getSkillId() >= 201 && l1skills.getSkillId() <= 224){leaf = "환술마법";}
-				else{leaf = "잘못된정보";}
-					ttl[i][1] = leaf;				   
-			}
-				
-		} catch (Exception e) {
-			e.getLocalizedMessage();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-		return ttl;
-	}
+    private String[][] skills(L1PcInstance pc) {
+        int[] ids = pc.CopyAcquiredSkills();
+        String[][] result = new String[Math.max(100, ids.length)][2];
+        CSkillDB definitions = CSkillDB.getInstance();
+        for (int i = 0; i < ids.length; i++) {
+            int id = ids[i];
+            L1Skills skill = definitions.getTemplate(id);
+            result[i][0] = skill == null ? String.valueOf(id) : skill.getName();
+            if (id >= 1 && id <= 80) result[i][1] = "일반마법";
+            else if (id >= 87 && id <= 91) result[i][1] = "기사마법";
+            else if (id >= 97 && id <= 111) result[i][1] = "흑정령마법";
+            else if (id >= 113 && id <= 120) result[i][1] = "군주마법";
+            else if (id >= 129 && id <= 176) result[i][1] = "정령마법";
+            else if (id >= 177 && id <= 200) result[i][1] = "용언마법";
+            else if (id >= 201 && id <= 224) result[i][1] = "환술마법";
+            else result[i][1] = "잘못된정보";
+        }
+        return result;
+    }
 
 
     private javax.swing.JLabel ac;
@@ -908,13 +931,11 @@ private String mesod(String id) {
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JScrollPane jScrollPane3;
-    private javax.swing.JScrollPane jScrollPane4;
     private javax.swing.JScrollPane jScrollPane5;
     private javax.swing.JTabbedPane jTabbedPane1;
     private javax.swing.JTable jTable1;
     private javax.swing.JTable jTable2;
     private javax.swing.JTable jTable3;
-    private javax.swing.JTable jTable4;
     private javax.swing.JTable jTable5;
     private javax.swing.JLayeredPane layout1;
     private javax.swing.JLabel level;

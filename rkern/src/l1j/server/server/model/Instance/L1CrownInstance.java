@@ -1,13 +1,14 @@
 package l1j.server.server.model.Instance;
 
 
-import l1j.server.MJWarSystem.MJCastleWar;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.L1Npc;
 
 public class L1CrownInstance extends L1NpcInstance {
@@ -29,10 +30,6 @@ public class L1CrownInstance extends L1NpcInstance {
 				return;
 			}
 			
-//			if(ai != null && (ai.getBotType() == MJBotType.REDKNIGHT || ai.getBotType() == MJBotType.PROTECTOR)){
-//				clan.getCurrentWar().updateDefense(clan);
-//				deleteMe();
-//				return;
 //			}
 
 		
@@ -44,7 +41,7 @@ public class L1CrownInstance extends L1NpcInstance {
 				return;
 			} 
 			
-			clan = L1World.getInstance().getClan(player.getClanid());
+			clan = CWorld.getInstance().getClan(player.getClanid());
 			if(clan == null || clan.getLeaderId() != player.getId())
 				return;
 			else if(clan.getCastleId() != 0){
@@ -55,15 +52,16 @@ public class L1CrownInstance extends L1NpcInstance {
 				return;
 
 			// 크라운의 좌표로부터 castle_id를 취득
-			MJCastleWar war = (MJCastleWar)clan.getCurrentWar();
 			int castle_id = L1CastleLocation.getCastleId(getX(), getY(), getMapId());
-			if(war == null || war.getDefenseClan().getCastleId() != castle_id){
+			if (!(clan.getCurrentWar() instanceof CCastle siege)
+					|| siege.getCastleId() != castle_id) {
 				SC_SystemMessage.send(player, "선포되어 있지 않습니다.");
 				return;
 			}
 			
-			war.updateDefense(clan);
-			deleteMe();
+			if (!CCastleSiegeManager.getInstance().requestCapture(siege, clan, this)) {
+				SC_SystemMessage.send(player, "성 점령을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+			}
 		}catch(Exception e){
 			e.printStackTrace();
 		}
@@ -72,17 +70,16 @@ public class L1CrownInstance extends L1NpcInstance {
 	@Override
 	public void deleteMe() {
 		_destroyed = true;
-		if (getInventory() != null) {
-			getInventory().clearItems();
-		}
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
 		allTargetClear();
 		_master = null;
-		L1World.getInstance().removeVisibleObject(this);
-		L1World.getInstance().removeObject(this);
+		CWorld.getInstance().removeVisibleObject(this);
+		CWorld.getInstance().removeObject(this);
 		try {
 		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 		        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) {
+		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
 			if (pc == null) {
 				continue;
 			}
@@ -98,7 +95,8 @@ public class L1CrownInstance extends L1NpcInstance {
 	}
 
 	private boolean checkRange(L1PcInstance pc) {
-		return (getX() - 1 <= pc.getX() && pc.getX() <= getX() + 1 && getY() - 1 <= pc.getY()
+		return getMap() == pc.getMap()
+				&& (getX() - 1 <= pc.getX() && pc.getX() <= getX() + 1 && getY() - 1 <= pc.getY()
 				&& pc.getY() <= getY() + 1);
 	}
 }

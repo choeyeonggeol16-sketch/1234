@@ -1,14 +1,13 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
 
 public final class SC_ReturnedStat {
 
@@ -37,16 +36,25 @@ public final class SC_ReturnedStat {
     private SC_ReturnedStat() {}
 
     public static boolean sendPc(L1PcInstance pc, int type) {
+        return sendPc(pc, type, false);
+    }
+
+    /** END with zero remaining points dismisses the completed reset window. */
+    public static boolean sendResetComplete(L1PcInstance pc) {
+        return sendPc(pc, END, true);
+    }
+
+    private static boolean sendPc(L1PcInstance pc, int type, boolean resetComplete) {
         if (pc == null) return false;
-        final CIOClient socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(64);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_VOICE_CHAT);
             buffer.writeC(type);
             switch (type) {
@@ -55,32 +63,32 @@ short initHp = 0;
 			short initMp = 0;
 			if (pc.isCrown()) {
 				initHp = 14;
-				int wis = pc.getAbility() != null ? pc.getAbility().getBaseWis() : 12;
+				int wis = pc.GetOriginalStatWis();
 				if (wis == 11) initMp = 2;
 				else if (wis >= 12 && wis <= 15) initMp = 3;
 				else if (wis >= 16 && wis <= 18) initMp = 4;
 				else initMp = 2;
 			} else if (pc.isKnight()) {
 				initHp = 16;
-				int wis = pc.getAbility() != null ? pc.getAbility().getBaseWis() : 10;
+				int wis = pc.GetOriginalStatWis();
 				if (wis >= 9 && wis <= 11) initMp = 1;
 				else if (wis == 12 || wis == 13) initMp = 2;
 				else initMp = 1;
 			} else if (pc.isElf()) {
 				initHp = 15;
-				int wis = pc.getAbility() != null ? pc.getAbility().getBaseWis() : 12;
+				int wis = pc.GetOriginalStatWis();
 				if (wis >= 12 && wis <= 15) initMp = 4;
 				else if (wis >= 16 && wis <= 18) initMp = 6;
 				else initMp = 4;
 			} else if (pc.isWizard()) {
 				initHp = 12;
-				int wis = pc.getAbility() != null ? pc.getAbility().getBaseWis() : 12;
+				int wis = pc.GetOriginalStatWis();
 				if (wis >= 12 && wis <= 15) initMp = 6;
 				else if (wis >= 16 && wis <= 18) initMp = 8;
 				else initMp = 6;
 			} else if (pc.isDarkelf()) {
 				initHp = 12;
-				int wis = pc.getAbility() != null ? pc.getAbility().getBaseWis() : 10;
+				int wis = pc.GetOriginalStatWis();
 				if (wis == 10 || wis == 11) initMp = 3;
 				else if (wis >= 12 && wis <= 15) initMp = 4;
 				else if (wis >= 16 && wis <= 18) initMp = 6;
@@ -90,13 +98,13 @@ short initHp = 0;
 				initMp = 2;
 			} else if (pc.isBlackwizard()) {
 				initHp = 14;
-				int wis = pc.getAbility() != null ? pc.getAbility().getBaseWis() : 10;
+				int wis = pc.GetOriginalStatWis();
 				if (wis >= 10 && wis <= 15) initMp = 5;
 				else if (wis >= 16 && wis <= 18) initMp = 6;
 				else initMp = 5;
 			} else if (pc.isWarrior()) {
 				initHp = 16;
-				int wis = pc.getAbility() != null ? pc.getAbility().getBaseWis() : 10;
+				int wis = pc.GetOriginalStatWis();
 				if (wis >= 9 && wis <= 11) initMp = 1;
 				else if (wis == 12 || wis == 13) initMp = 2;
 				else initMp = 1;
@@ -104,13 +112,13 @@ short initHp = 0;
                     buffer.writeH(initHp);
                     buffer.writeH(initMp);
                     buffer.writeC(10);
-                    buffer.writeC(ExpTable.getLevelByExp(pc.getReturnStat()));
+                    buffer.writeC(pc.getReturnStat() == 0 ? 1 : pc.getLevel());
                     break;
                 }
                 case LEVELUP: {
                     if (pc.rst != null) {
                         buffer.writeC(pc.rst.level);
-                        buffer.writeC(ExpTable.getLevelByExp(pc.getReturnStat()));
+                        buffer.writeC(pc.rst.targetLevel);
                         buffer.writeH(pc.rst.baseHp + pc.rst.upHp);
                         buffer.writeH(pc.rst.baseMp + pc.rst.upMp);
                         buffer.writeH(pc.rst.ac);
@@ -126,12 +134,12 @@ short initHp = 0;
                     break;
                 }
                 case END:
-                    buffer.writeC(pc.getElixirStats());
+                    buffer.writeC(resetComplete ? 0 : pc.getElixirStats());
                     break;
                 case LOGIN: {
                     int first = 0, second = 0, third = 0;
-                    if (pc.getAbility() != null) {
-                        int[] stat = pc.getAbility().getMinStat(pc.getClassId());
+                    {
+                        int[] stat = pc.GetMinStat(pc.getClassId());
                         if (stat != null && stat.length >= 6) {
                             first = stat[0] + stat[5] * 16;
                             second = stat[3] + stat[1] * 16;
@@ -165,15 +173,15 @@ short initHp = 0;
 
     private static boolean sendSimple(L1PcInstance pc, int type, int a, int b, int c, boolean flag, int mode) {
         if (pc == null) return false;
-        final CIOClient socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(64);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_VOICE_CHAT);
             buffer.writeC(type);
             if (mode == 1) { // pet party
@@ -214,29 +222,10 @@ short initHp = 0;
         return sendSimple(pc, 0x3c, objId, emblemId, 0, false, 3);
     }
 
-    /** Same S_VOICE_CHAT/0x3c body as sendEmblem, framed exactly once.
-     * Native SEND still encrypts separately for each socket's rolling key.
-     */
-    private static byte[] emblemWire(int objectId, int emblemId) {
-        final byte[] wire = new byte[12];
-        wire[0] = 12;
-        wire[2] = (byte) Opcodes.S_VOICE_CHAT;
-        wire[3] = 0x3c;
-        wire[4] = (byte) objectId;
-        wire[5] = (byte) (objectId >>> 8);
-        wire[6] = (byte) (objectId >>> 16);
-        wire[7] = (byte) (objectId >>> 24);
-        wire[8] = (byte) emblemId;
-        wire[9] = (byte) (emblemId >>> 8);
-        wire[10] = (byte) (emblemId >>> 16);
-        wire[11] = (byte) (emblemId >>> 24);
-        return wire;
-    }
-
     public static void broadcastEmblem(L1Character source, int objId, int emblemId) {
         if (source == null) return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenRecipientsBestEffort(
-                L1World.getInstance().getVisiblePlayer(source), b -> { b.put((byte)Opcodes.S_VOICE_CHAT).put((byte)0x3c).putInt(objId).putInt(emblemId); });
+        CSharedBroadcast.sendWrittenRecipientsBestEffort(
+                CWorld.getInstance().getVisiblePlayer(source), b -> { b.put((byte)Opcodes.S_VOICE_CHAT).put((byte)0x3c).putInt(objId).putInt(emblemId); });
     }
 
 }

@@ -1,37 +1,40 @@
 package l1j.server.server.model.network.core.sc.packet;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
 import l1j.server.Config;
-import l1j.server.MJ3SEx.Loader.SpriteInformationLoader;
-import l1j.server.MJInstanceSystem.MJInstanceObject;
-import l1j.server.MJInstanceSystem.MJInstanceSpace;
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.MJWarSystem.MJWar;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.Opcodes;
-import l1j.server.server.datatables.MJNpcMarkTable;
-import l1j.server.server.datatables.NPCTalkDataTable;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1NpcTalkData;
-import l1j.server.server.model.L1World;
+import l1j.server.server.datatables.NpcMarkTable;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
 import l1j.server.server.model.Instance.L1MerchantInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SignboardInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
+import l1j.server.server.model.npc.CDoppelganger;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.world.siege.War;
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
 /**
  * Objectless direct serializer for S_WorldPutObject.
  *
- * No ServerPacket / Snapshot object is created. The producer shard captures the
+ * No CServerPacket / Snapshot object is created. The producer shard captures the
  * required state into local primitives/references and serializes the complete
  * plaintext wire frame directly into its shard-local ROutboundPipe.
  *
@@ -45,13 +48,13 @@ public final class SC_WorldPutObject {
 
     /*
      * Full PC/NPC/Builder messages are protobuf-like and variable sized.
-     * Every writeS2 field is capped at 255 encoded bytes by WriteBuffer.
+     * Every writeS2 field is capped at 255 encoded bytes by Assemble.
      * 4096 bytes covers all fixed fields + all S2 strings with ample headroom.
      * PC adds the current shop-chat byte length because that field is raw bytes.
      */
     /*
      * Variable WorldPut frames cannot use one guessed fixed reserve.
-     * WriteBuffer.writeS2() reserves up to 2 bytes per UTF-16 code unit before
+     * Assemble.writeS2() reserves up to 2 bytes per UTF-16 code unit before
      * MS949 encoding, so calculate a safe upper bound from the actual strings.
      * FIXED_COMPLEX_RESERVE covers headers, protobuf keys/varints/bools/trailer.
      */
@@ -67,7 +70,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.put(pc)); */
     public static boolean put(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc) {
 
         return sendPcFull(
@@ -79,7 +82,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(npc)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             L1NpcInstance npc) {
 
         return sendNpc(client, npc);
@@ -87,7 +90,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(builder)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             WorldPutBuilder builder) {
 
         return sendBuilder(client, builder);
@@ -95,7 +98,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.gets(target)); */
     public static boolean gets(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc) {
 
         return sendPcGets(client, pc);
@@ -103,7 +106,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(target)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc) {
 
         return sendPcFull(
@@ -115,7 +118,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, a)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc,
             int a) {
 
@@ -124,7 +127,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.getinvis(target, invis)); */
     public static boolean getinvis(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc,
             boolean invis) {
 
@@ -137,7 +140,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.getDetectedInvis(target)); */
     public static boolean getDetectedInvis(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc) {
 
         return sendPcFull(
@@ -149,7 +152,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, isClan)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc,
             boolean isClan) {
 
@@ -162,7 +165,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, name, isClan)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc,
             String name,
             boolean isClan) {
@@ -176,7 +179,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, name, isClan, a)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc,
             String name,
             boolean isClan,
@@ -187,7 +190,7 @@ public final class SC_WorldPutObject {
 
     /** Old: pc.sendPackets(S_WorldPutObject.get(body)); */
     public static boolean get(
-            CIOClient client,
+            CUserSocket client,
             byte[] body) {
 
         return sendRaw(client, body);
@@ -198,7 +201,7 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     public static boolean sendPcFull(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc) {
 
         return sendPcFull(
@@ -209,7 +212,7 @@ public final class SC_WorldPutObject {
     }
 
     public static boolean sendPcFull(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc,
             String requestedName,
             boolean revealInvisibleName) {
@@ -221,7 +224,7 @@ public final class SC_WorldPutObject {
         }
 
         final CUserSocket connection =
-                client.getConnection();
+                client;
 
         if (connection == null
                 || !connection.isClientConnected()) {
@@ -238,14 +241,12 @@ public final class SC_WorldPutObject {
         final int y = pc.getY();
         final int heading = pc.getHeading();
         final int spriteId = pc.getCurrentSpriteId();
-        final int action = computePcAction(pc);
+        final var store = pc.privateStoreState();
+        final int action = computePcAction(pc, store.open());
 
-        final int lightRadius = computePcLightRadius(pc);
+        final int lightRadius = pc.getOwnLightSize();
         final int lawful = pc.getLawful();
         final int level = pc.getLevel();
-        final int speedData = pc.isHaste() ? 1 : 0;
-        final int emotion = computePcEmotion(pc);
-
         final boolean isGhost = pc.isGhost();
         final boolean isParalyzed = pc.isParalyzed();
         final boolean isInvisible = pc.isInvisble();
@@ -261,7 +262,7 @@ public final class SC_WorldPutObject {
         final String clanName = safeString(pc.getClanname());
         final String masterName = "";
 
-        final byte[] shopChat = pc.getShopChat();
+        final byte[] shopChat = store.chat();
         final int shopChatLength =
                 shopChat != null ? shopChat.length : 0;
 
@@ -304,11 +305,14 @@ public final class SC_WorldPutObject {
             return false;
         }
 
-        final WriteBuffer b = frame.buffer();
+        final Assemble b = frame.buffer();
 
         boolean committed = false;
 
         try {
+            // A speed update already queued on this socket must not be overwritten by an older snapshot.
+            final int speedData = pc.isHaste() ? 1 : 0;
+            final int emotion = computePcEmotion(pc);
             writeHeader(b);
 
             writeBase(
@@ -380,7 +384,7 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     public static boolean sendNpc(
-            CIOClient client,
+            CUserSocket client,
             L1NpcInstance npc) {
 
         if (npc == null
@@ -390,7 +394,7 @@ public final class SC_WorldPutObject {
         }
 
         final CUserSocket connection =
-                client.getConnection();
+                client;
 
         if (connection == null
                 || !connection.isClientConnected()) {
@@ -405,18 +409,19 @@ public final class SC_WorldPutObject {
 
         final int x = npc.getX();
         final int y = npc.getY();
-        final int spriteId = npc.getCurrentSpriteId();
-        final int action = computeNpcAction(npc);
+        final CDoppelganger.Form form = npc instanceof CDoppelganger mimic ? mimic.appearanceForm() : null;
+        final int spriteId = form == null ? npc.getCurrentSpriteId() : form.spriteId();
+        final int action = computeNpcAction(npc, spriteId, form);
         final int heading = npc.getHeading();
 
         final int lightSize =
                 npc.getNpcTemplate().getLightSize();
 
-        final int lawful = npc.getTempLawful();
-        final String desc = computeNpcDesc(npc);
-        final String title = computeNpcTitle(npc);
-        final int moveSpeed = npc.getMoveSpeed();
-        final int braveSpeed = npc.getBraveSpeed();
+        final int lawful = form == null ? npc.getTempLawful() : form.lawful();
+        final String desc = form == null ? computeNpcDesc(npc) : form.name();
+        final String title = form == null ? computeNpcTitle(npc) : form.title();
+        final int moveSpeed = form == null ? npc.getMoveSpeed() : form.moveSpeed();
+        final int braveSpeed = form == null ? npc.getBraveSpeed() : form.braveSpeed();
         final int emblemId = computeNpcEmblem(npc);
         final String shopName = npc.getShopName();
         final int teamId = computeNpcTeamId(npc);
@@ -462,7 +467,7 @@ public final class SC_WorldPutObject {
             return false;
         }
 
-        final WriteBuffer b = frame.buffer();
+        final Assemble b = frame.buffer();
 
         boolean committed = false;
 
@@ -505,7 +510,7 @@ public final class SC_WorldPutObject {
                 writeString(b, 25, shopName);
             }
 
-            writeVarint(b, 26, 1);
+            writeVarint(b, 26, form != null && form.classType() >= 0 ? -1 : 1);
             writeBool(b, 27, false);
             writeVarint(b, 28, 0);
             writeVarint(b, 29, weakAttr);
@@ -548,7 +553,7 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     public static boolean sendPcGets(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc) {
 
         if (pc == null
@@ -565,7 +570,8 @@ public final class SC_WorldPutObject {
         final int x = pc.getX();
         final int y = pc.getY();
         final int spriteId = pc.getCurrentSpriteId();
-        final int action = computePcAction(pc);
+        final var store = pc.privateStoreState();
+        final int action = computePcAction(pc, store.open());
 
         return sendPcPartial(
                 client,
@@ -578,7 +584,7 @@ public final class SC_WorldPutObject {
     }
 
     public static boolean sendPcMinimal(
-            CIOClient client,
+            CUserSocket client,
             L1PcInstance pc) {
 
         if (pc == null
@@ -603,7 +609,7 @@ public final class SC_WorldPutObject {
     }
 
     private static boolean sendPcPartial(
-            CIOClient client,
+            CUserSocket client,
             int x,
             int y,
             int objectId,
@@ -612,7 +618,7 @@ public final class SC_WorldPutObject {
             boolean includeVisual) {
 
         final CUserSocket connection =
-                client.getConnection();
+                client;
 
         if (connection == null
                 || !connection.isClientConnected()) {
@@ -628,7 +634,7 @@ public final class SC_WorldPutObject {
             return false;
         }
 
-        final WriteBuffer b = frame.buffer();
+        final Assemble b = frame.buffer();
 
         boolean committed = false;
 
@@ -666,7 +672,7 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     public static boolean sendBuilder(
-            CIOClient client,
+            CUserSocket client,
             WorldPutBuilder s) {
 
         if (s == null
@@ -676,7 +682,7 @@ public final class SC_WorldPutObject {
         }
 
         final CUserSocket connection =
-                client.getConnection();
+                client;
 
         if (connection == null
                 || !connection.isClientConnected()) {
@@ -735,7 +741,7 @@ public final class SC_WorldPutObject {
             return false;
         }
 
-        final WriteBuffer b = frame.buffer();
+        final Assemble b = frame.buffer();
 
         boolean committed = false;
 
@@ -805,7 +811,7 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     public static boolean sendRaw(
-            CIOClient client,
+            CUserSocket client,
             byte[] body) {
 
         if (body == null
@@ -816,17 +822,17 @@ public final class SC_WorldPutObject {
         }
 
         final long reserveLong =
-                (long) ConnectionConfig.HEADER_SIZE
+                (long) CIOConfig.HEADER_SIZE
                         + 1L
                         + Short.BYTES
                         + body.length;
 
-        if (reserveLong > ConnectionConfig.MAX_WIRE_PACKET_SIZE) {
+        if (reserveLong > CIOConfig.MAX_WIRE_PACKET_SIZE) {
             return false;
         }
 
         final CUserSocket connection =
-                client.getConnection();
+                client;
 
         if (connection == null
                 || !connection.isClientConnected()) {
@@ -842,7 +848,7 @@ public final class SC_WorldPutObject {
             return false;
         }
 
-        final WriteBuffer b = frame.buffer();
+        final Assemble b = frame.buffer();
 
         boolean committed = false;
 
@@ -875,8 +881,9 @@ public final class SC_WorldPutObject {
             L1NpcInstance npc) {
         if(npc==null)return;
         if(npc.getId()==0)return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWritten(npc,
+        CSharedBroadcast.sendWritten(npc,
                 bytes -> writeNativeNpc(bytes,npc),true,-1,null);
+        if (npc instanceof L1MonsterInstance monster) PlaySupport2019.broadcastMonsterHuntState(monster);
     }
 
     /** Test version: direct only, no S_WorldPutObject fallback. */
@@ -895,7 +902,7 @@ public final class SC_WorldPutObject {
             boolean revealInvisibleName) {
         if(pc==null)return;
         if(pc.getId()==0)return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWritten(pc,
+        CSharedBroadcast.sendWritten(pc,
                 bytes -> writeNativePcFull(bytes,pc,requestedName,revealInvisibleName),
                 true,-1,null);
     }
@@ -905,7 +912,7 @@ public final class SC_WorldPutObject {
             WorldPutBuilder builder) {
         if(anchor==null)return;
         if(builder==null)return;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWritten(anchor,
+        CSharedBroadcast.sendWritten(anchor,
                 bytes -> writeNativeBuilder(bytes,builder),true,-1,null);
     }
 
@@ -925,7 +932,7 @@ public final class SC_WorldPutObject {
         reserve += maxMs949Bytes(c);
         reserve += maxMs949Bytes(d);
 
-        if (reserve > ConnectionConfig.MAX_WIRE_PACKET_SIZE) {
+        if (reserve > CIOConfig.MAX_WIRE_PACKET_SIZE) {
             return -1;
         }
 
@@ -943,14 +950,14 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     private static void writeHeader(
-            WriteBuffer b) {
+            Assemble b) {
 
         b.writeC(Opcodes.S_EXTENDED_PROTOBUF);
         b.writeH(SC_WORLD_PUT_OBJECT_NOTI);
     }
 
     private static void writeBase(
-            WriteBuffer b,
+            Assemble b,
             int x,
             int y,
             int objectId,
@@ -980,7 +987,7 @@ public final class SC_WorldPutObject {
     }
 
     private static void writePoint(
-            WriteBuffer b,
+            Assemble b,
             int field,
             int x,
             int y) {
@@ -990,7 +997,7 @@ public final class SC_WorldPutObject {
     }
 
     private static void writeVarint(
-            WriteBuffer b,
+            Assemble b,
             int field,
             long value) {
 
@@ -999,7 +1006,7 @@ public final class SC_WorldPutObject {
     }
 
     private static void writeBool(
-            WriteBuffer b,
+            Assemble b,
             int field,
             boolean value) {
 
@@ -1008,7 +1015,7 @@ public final class SC_WorldPutObject {
     }
 
     private static void writeString(
-            WriteBuffer b,
+            Assemble b,
             int field,
             String value) {
 
@@ -1017,7 +1024,7 @@ public final class SC_WorldPutObject {
     }
 
     private static void writeByteArray(
-            WriteBuffer b,
+            Assemble b,
             int field,
             byte[] value) {
 
@@ -1033,7 +1040,7 @@ public final class SC_WorldPutObject {
     }
 
     private static void writeTrailer(
-            WriteBuffer b) {
+            Assemble b) {
 
         b.writeH(0);
     }
@@ -1042,14 +1049,13 @@ public final class SC_WorldPutObject {
     // PC HELPERS
     // =====================================================================
 
-    private static int computePcAction(
-            L1PcInstance pc) {
+    private static int computePcAction(L1PcInstance pc, boolean storeOpen) {
 
         if (pc.isDead()) {
             return ActionCodes.ACTION_Die;
         }
 
-        if (pc.isPrivateShop()) {
+        if (storeOpen) {
             return 70;
         }
 
@@ -1083,7 +1089,7 @@ public final class SC_WorldPutObject {
             return 0x03;
         }
 
-        if (pc.isPassive(MJPassiveID.DARK_HORSE.toInt())
+        if (pc.isPassive(PassiveID.DARK_HORSE.toInt())
                 && pc.hasSkillEffect(L1SkillId.STATUS_FRUIT)) {
             return 0x03;
         }
@@ -1096,24 +1102,7 @@ public final class SC_WorldPutObject {
             return 0x09;
         }
 
-        if (pc.istest()) {
-            return pc.get_focus_wave_level() + 9;
-        }
-
-        return 0;
-    }
-
-    private static int computePcLightRadius(
-            L1PcInstance pc) {
-
-        try {
-            return pc.getLight() != null
-                    ? pc.getLight().getOwnLightSize()
-                    : 0;
-
-        } catch (RuntimeException e) {
-            return 0;
-        }
+        return pc.getFocusWaveBraveMode();
     }
 
     private static String computePcDesc(
@@ -1163,36 +1152,11 @@ public final class SC_WorldPutObject {
                 return 0;
             }
 
-            return computeTeamId(pc, mark);
+            return Config.영자마크 && pc.isGm() ? 29 : 0;
 
         } catch (RuntimeException e) {
             return 0;
         }
-    }
-
-    private static int computeTeamId(
-            L1PcInstance pc,
-            int mark) {
-
-        try {
-            final MJInstanceObject instance =
-                    MJInstanceSpace.getInstance()
-                            .getOpenObject(pc.getMapId());
-
-            if (instance != null) {
-                return mark;
-            }
-        } catch (RuntimeException ignored) {
-        }
-
-        try {
-            if (Config.영자마크 && pc.isGm()) {
-                return 29;
-            }
-        } catch (RuntimeException ignored) {
-        }
-
-        return 0;
     }
 
     private static L1Clan safeClan(
@@ -1232,7 +1196,7 @@ public final class SC_WorldPutObject {
 
         try {
             return clan != null
-                    && MJWar.isCastleOffenseClan(clan);
+                    && War.isCastleOffenseClan(clan);
         } catch (RuntimeException e) {
             return false;
         }
@@ -1253,7 +1217,7 @@ public final class SC_WorldPutObject {
             int spriteId) {
 
         try {
-            return SpriteInformationLoader
+            return CSpriteTimingTable
                     .levelToIndex(level, spriteId);
         } catch (RuntimeException e) {
             return 0;
@@ -1265,10 +1229,13 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     private static int computeNpcAction(
-            L1NpcInstance npc) {
+            L1NpcInstance npc, int spriteId, CDoppelganger.Form form) {
+
+        if (form != null && form.classType() >= 0) {
+            return npc.isDead() ? npc.getStatus() : form.weaponAction();
+        }
 
         final int npcId = npc.getNpcId();
-        final int spriteId = npc.getCurrentSpriteId();
 
         if (npc.getShopName() != null) {
             return 70;
@@ -1309,7 +1276,7 @@ public final class SC_WorldPutObject {
             return 20;
         }
 
-        return npc.getStatus();
+        return form == null ? npc.getStatus() : form.weaponAction();
     }
 
     private static String computeNpcDesc(
@@ -1371,14 +1338,8 @@ public final class SC_WorldPutObject {
         }
 
         try {
-            for (L1Clan clan
-                    : L1World.getInstance().getAllClans()) {
-
-                if (clan != null
-                        && clan.getCastleId() == 4) {
-                    return clan.getEmblemId();
-                }
-            }
+            final L1Clan owner = CWorld.getInstance().findCastleOwner(4);
+            if (owner != null) return owner.getEmblemId();
         } catch (RuntimeException ignored) {
         }
 
@@ -1389,7 +1350,7 @@ public final class SC_WorldPutObject {
             L1NpcInstance npc) {
 
         try {
-            return MJNpcMarkTable.getInstance()
+            return NpcMarkTable.getInstance()
                     .get(npc.getNpcId());
         } catch (RuntimeException e) {
             return 0;
@@ -1539,7 +1500,7 @@ public final class SC_WorldPutObject {
         }
 
         /** Direct replacement for old build()+sendPackets(). */
-        public boolean send(CIOClient client) {
+        public boolean send(CUserSocket client) {
             return SC_WorldPutObject.sendBuilder(
                     client,
                     this);
@@ -1558,7 +1519,7 @@ public final class SC_WorldPutObject {
      */
     
 
-    private static void writeNativeNpc(java.nio.ByteBuffer output, L1NpcInstance npc) {
+    private static void writeNativeNpc(ByteBuffer output, L1NpcInstance npc) {
         if(npc==null)throw new IllegalArgumentException("null WorldPut source");
         try {
             /* Capture once. No NpcSnapshot allocation. */
@@ -1569,18 +1530,19 @@ public final class SC_WorldPutObject {
 
         final int x = npc.getX();
         final int y = npc.getY();
-        final int spriteId = npc.getCurrentSpriteId();
-        final int action = computeNpcAction(npc);
+        final CDoppelganger.Form form = npc instanceof CDoppelganger mimic ? mimic.appearanceForm() : null;
+        final int spriteId = form == null ? npc.getCurrentSpriteId() : form.spriteId();
+        final int action = computeNpcAction(npc, spriteId, form);
         final int heading = npc.getHeading();
 
         final int lightSize =
                 npc.getNpcTemplate().getLightSize();
 
-        final int lawful = npc.getTempLawful();
-        final String desc = computeNpcDesc(npc);
-        final String title = computeNpcTitle(npc);
-        final int moveSpeed = npc.getMoveSpeed();
-        final int braveSpeed = npc.getBraveSpeed();
+        final int lawful = form == null ? npc.getTempLawful() : form.lawful();
+        final String desc = form == null ? computeNpcDesc(npc) : form.name();
+        final String title = form == null ? computeNpcTitle(npc) : form.title();
+        final int moveSpeed = form == null ? npc.getMoveSpeed() : form.moveSpeed();
+        final int braveSpeed = form == null ? npc.getBraveSpeed() : form.braveSpeed();
         final int emblemId = computeNpcEmblem(npc);
         final String shopName = npc.getShopName();
         final int teamId = computeNpcTeamId(npc);
@@ -1618,11 +1580,11 @@ public final class SC_WorldPutObject {
 
         
             final int capacity=output.capacity();
-            final java.nio.ByteBuffer bytes=output.order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            final WriteBuffer b=new WriteBuffer();
+            final ByteBuffer bytes=output.order(ByteOrder.LITTLE_ENDIAN);
+            final Assemble b=new Assemble();
             b.armExternal(bytes,0,capacity);
             b.beginDirect();
-            b.position(ConnectionConfig.HEADER_SIZE);
+            b.position(CIOConfig.HEADER_SIZE);
             try {
                 writeHeader(b);
 
@@ -1662,7 +1624,7 @@ public final class SC_WorldPutObject {
                 writeString(b, 25, shopName);
             }
 
-            writeVarint(b, 26, 1);
+            writeVarint(b, 26, form != null && form.classType() >= 0 ? -1 : 1);
             writeBool(b, 27, false);
             writeVarint(b, 28, 0);
             writeVarint(b, 29, weakAttr);
@@ -1697,7 +1659,7 @@ public final class SC_WorldPutObject {
     }
 
 
-    private static void writeNativePcFull(java.nio.ByteBuffer output, L1PcInstance pc, String requestedName, boolean revealInvisibleName) {
+    private static void writeNativePcFull(ByteBuffer output, L1PcInstance pc, String requestedName, boolean revealInvisibleName) {
         if(pc==null)throw new IllegalArgumentException("null WorldPut source");
         try {
             /* Capture once. No snapshot object. */
@@ -1710,9 +1672,10 @@ public final class SC_WorldPutObject {
         final int y = pc.getY();
         final int heading = pc.getHeading();
         final int spriteId = pc.getCurrentSpriteId();
-        final int action = computePcAction(pc);
+        final var store = pc.privateStoreState();
+        final int action = computePcAction(pc, store.open());
 
-        final int lightRadius = computePcLightRadius(pc);
+        final int lightRadius = pc.getOwnLightSize();
         final int lawful = pc.getLawful();
         final int level = pc.getLevel();
         final int speedData = pc.isHaste() ? 1 : 0;
@@ -1733,7 +1696,7 @@ public final class SC_WorldPutObject {
         final String clanName = safeString(pc.getClanname());
         final String masterName = "";
 
-        final byte[] shopChat = pc.getShopChat();
+        final byte[] shopChat = store.chat();
         final int shopChatLength =
                 shopChat != null ? shopChat.length : 0;
 
@@ -1768,11 +1731,11 @@ public final class SC_WorldPutObject {
 
         
             final int capacity=output.capacity();
-            final java.nio.ByteBuffer bytes=output.order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            final WriteBuffer b=new WriteBuffer();
+            final ByteBuffer bytes=output.order(ByteOrder.LITTLE_ENDIAN);
+            final Assemble b=new Assemble();
             b.armExternal(bytes,0,capacity);
             b.beginDirect();
-            b.position(ConnectionConfig.HEADER_SIZE);
+            b.position(CIOConfig.HEADER_SIZE);
             try {
                 writeHeader(b);
 
@@ -1837,7 +1800,7 @@ public final class SC_WorldPutObject {
     }
 
 
-    private static void writeNativeBuilder(java.nio.ByteBuffer output, WorldPutBuilder s) {
+    private static void writeNativeBuilder(ByteBuffer output, WorldPutBuilder s) {
         if(s==null)throw new IllegalArgumentException("null WorldPut source");
         try {
             final int x = s.x;
@@ -1884,11 +1847,11 @@ public final class SC_WorldPutObject {
 
         
             final int capacity=output.capacity();
-            final java.nio.ByteBuffer bytes=output.order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            final WriteBuffer b=new WriteBuffer();
+            final ByteBuffer bytes=output.order(ByteOrder.LITTLE_ENDIAN);
+            final Assemble b=new Assemble();
             b.armExternal(bytes,0,capacity);
             b.beginDirect();
-            b.position(ConnectionConfig.HEADER_SIZE);
+            b.position(CIOConfig.HEADER_SIZE);
             try {
                 writeHeader(b);
 

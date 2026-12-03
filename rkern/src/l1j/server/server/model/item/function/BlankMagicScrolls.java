@@ -5,8 +5,8 @@ import l1j.server.server.model.network.core.cs.packet.User;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.datatables.SkillsTable;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -33,8 +33,8 @@ public final class BlankMagicScrolls {
             SC_ServerMessage.send(pc, 591);
             return;
         }
-        if (pc.getInventory().getItem(scroll.getId()) != scroll || scroll.isEquipped()) return;
-        final L1Skills skill = SkillsTable.getInstance().getTemplate(skillIndex + 1);
+        if (pc.getInventory().GetByServerID(scroll.getId()) != scroll || scroll.isEquipped()) return;
+        final L1Skills skill = CSkillDB.getInstance().getTemplate(skillIndex + 1);
         if (skill == null) {
             SC_ServerMessage.send(pc, 79);
             return;
@@ -53,7 +53,7 @@ public final class BlankMagicScrolls {
             return;
         }
         if (materialId != 0 && materialCount > 0
-                && !pc.getInventory().checkItem(materialId, materialCount)) {
+                && !pc.getInventory().HaveItemByClassId(materialId, materialCount)) {
             SC_ServerMessage.send(pc, 299);
             return;
         }

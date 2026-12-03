@@ -1,14 +1,20 @@
 package l1j.server.server.model.npc.ai.action;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.shared.GameRandom;
+
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1MobGroupInfo;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.npc.ai.AstarProvider;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.utils.NpcAiUtil;
 
 /**
@@ -28,7 +34,7 @@ public final class CMoveAction {
     static final int DIR_HARD_BLOCK = -3;
     static final int DIR_SOFT_BLOCK = -4;
 
-    private static final int FOLLOW_RADIUS = 2;
+    static final int FOLLOW_RADIUS = 2;
     private static final int FOLLOW_ANCHOR_DRIFT = 2;
     private static final int FOLLOW_NO_PROGRESS_REPLAN = 4;
 
@@ -56,6 +62,8 @@ public final class CMoveAction {
         case CCreatureController.ACTION_FOLLOW_MASTER:
         case CCreatureController.ACTION_FOLLOW_GROUP:
         case CCreatureController.ACTION_MOVE:
+        case CCreatureController.ACTION_MOVE_TO_POINT:
+        case CCreatureController.ACTION_MOVE_TO_OBJECT:
             CCreatureController.set(creature, action);
             onStart(creature, action);
             return;
@@ -83,23 +91,46 @@ public final class CMoveAction {
 
         switch (action) {
         case CCreatureController.ACTION_FOLLOW_MASTER:
-            return ActionAccess.followMaster(creature)
+            return creature.noTargetMaster()
                     ? CCreatureController.RESULT_INVALID
                     : CCreatureController.RESULT_DONE;
 
         case CCreatureController.ACTION_FOLLOW_GROUP: {
+            if (!creature.isMovable() || creature.isRest()
+                    || !CWorld.getInstance().hasRecognizePlayerFast(creature)) {
+                dMoveFormation.clear(creature);
+                return CCreatureController.RESULT_DONE;
+            }
             final L1MobGroupInfo group = creature.getMobGroupInfo();
             final L1NpcInstance leader =
-                    group != null ? group.getLeader() : null;
-
-            if (leader == null) {
-                return CCreatureController.RESULT_INVALID;
+                    group != null ? group.getActiveLeader() : null;
+            if (group == null || group.isLeader(creature)) {
+                // A follower became its own new group leader, or its group
+                // was disbanded while the last CIO timer was pending.
+                dMoveFormation.clear(creature);
+                return CCreatureController.RESULT_DONE;
             }
 
-            return ActionAccess.followGroup(creature, leader)
+            // A leader may die, leave the group, switch maps or be
+            // replaced between selection and the CIO movement tick.
+            // This is a suspended FOLLOW_GROUP, not an invalid AI actor:
+            // never stop the whole NPC owner because its leader vanished.
+            if (!validGroupLeader(creature, group, leader)) {
+                dMoveFormation.clear(creature);
+                CCreatureController.sleep(creature, 500L);
+                return CCreatureController.RESULT_RUNNING;
+            }
+
+            return creature.noTargetGroup(leader)
                     ? CCreatureController.RESULT_INVALID
                     : CCreatureController.RESULT_DONE;
         }
+
+        case CCreatureController.ACTION_MOVE_TO_POINT:
+            return dMoveTo.onTick(creature);
+
+        case CCreatureController.ACTION_MOVE_TO_OBJECT:
+            return dMoveToTarget.onTick(creature);
 
         case CCreatureController.ACTION_MOVE:
             /*
@@ -107,7 +138,7 @@ public final class CMoveAction {
              * ACTION_MOVE_AROUND_NATIVE -> CMoveAroundAction.
              * ACTION_MOVE remains the legacy/generic no-target move hook.
              */
-            ActionAccess.moveRandom(creature);
+            creature.noTargetNormal();
             return CCreatureController.RESULT_DONE;
 
         default:
@@ -120,15 +151,60 @@ public final class CMoveAction {
             final byte action,
             final byte result) {
 
-        if (creature == null) {
+        if (creature == null
+                || CCreatureController.currentAction(creature) != action) {
             return;
         }
 
         switch (result) {
         case CCreatureController.RESULT_DONE:
+            // MoveToFinished(0x41). Run the virtual callback only after the
+            // prior action is fully retired: a callback that submits MoveTo B
+            // must not be overwritten by A's subsequent doPendingAction().
+            if (action == CCreatureController.ACTION_MOVE_TO_POINT) {
+                final long completedXY = creature._scriptMoveGoalXY;
+                final boolean returning = dMoveTo.isReturningHome(creature);
+                clearScriptMove(creature);
+                CCreatureController.doPendingAction(creature);
+                if (returning && creature instanceof L1MonsterInstance monster) {
+                    NpcEventFactory.onAggressiveMonsterReturned(monster);
+                    return;
+                }
+                creature.onMoveToFinished(
+                        SetMoving.unpackX(completedXY),
+                        SetMoving.unpackY(completedXY));
+                // guard_stand: after the exact return action completes, enter
+                // its timed idle action without a companion tick. Do not
+                // overwrite a new action submitted by the completion callback.
+                if (CStandAction.isGuard(creature)
+                        && CCreatureController.currentAction(creature) == CCreatureController.ACTION_THINK
+                        && creature.getTarget() == null && CStandAction.atHome(creature)
+                        && !creature.isDead() && !creature.isDestroyed()
+                        && creature.getCurrentHp() > 0) {
+                    CStandAction.set(creature);
+                    final byte idle = CStandAction.onTick(creature);
+                    if (idle != CCreatureController.RESULT_RUNNING) {
+                        CStandAction.onEnd(creature, idle);
+                    }
+                }
+                return;
+            }
+            if (action == CCreatureController.ACTION_MOVE_TO_OBJECT) {
+                clearScriptMove(creature);
+            }
             CCreatureController.doPendingAction(creature);
             return;
         case CCreatureController.RESULT_INVALID:
+            if (action == CCreatureController.ACTION_MOVE_TO_POINT
+                    || action == CCreatureController.ACTION_MOVE_TO_OBJECT) {
+                final boolean returning = dMoveTo.isReturningHome(creature);
+                clearScriptMove(creature);
+                CCreatureController.think(creature);
+                if (returning && creature instanceof L1MonsterInstance monster) {
+                    NpcEventFactory.onAggressiveMonsterReturned(monster);
+                }
+                return;
+            }
             CCreatureController.set(
                     creature,
                     CCreatureController.ACTION_NOTHING);
@@ -139,6 +215,17 @@ public final class CMoveAction {
         default:
             return;
         }
+    }
+
+    /** Retire native scripted MoveTo payload, never the combat _target. */
+    static void clearScriptMove(final L1NpcInstance creature) {
+        if (creature == null) return;
+        creature._scriptMoveGoalXY = 0L;
+        creature._scriptMoveTargetId = 0;
+        creature._scriptMoveStopDistance = 0;
+        creature._scriptMoveMapId = -1;
+        creature._pathFindFailCount = 0;
+        invalidatePath(creature);
     }
 
     /**
@@ -183,7 +270,7 @@ public final class CMoveAction {
             final int y,
             final double distance) {
 
-        if (creature.isSleeped() && distance >= 2D) {
+        if (CCreatureSkillMod.IsAsleep(creature) && distance >= 2D) {
             return DIR_RETRY;
         }
 
@@ -192,7 +279,7 @@ public final class CMoveAction {
          * 단 checkObject 실패를 INVALID로 뭉개지 않고 dynamic/static으로 분류한다.
          */
         if (distance > 40D) {
-            ActionAccess.clearPathFailureState(creature);
+            CMoveAction.clearPathFailureState(creature);
 
             final int wanted = creature.targetDirection(x, y);
             final int dir = NpcAiUtil.checkObject(
@@ -231,7 +318,7 @@ public final class CMoveAction {
         try {
             final long now = System.currentTimeMillis();
 
-            if (now < ActionAccess.pathRetryAfter(creature)) {
+            if (now < CMoveAction.pathRetryAfter(creature)) {
                 return DIR_RETRY;
             }
 
@@ -248,7 +335,7 @@ public final class CMoveAction {
                     && (next.x != creature.getX()
                             || next.y != creature.getY())) {
 
-                ActionAccess.clearPathFailureState(creature);
+                CMoveAction.clearPathFailureState(creature);
 
                 return pathFinder.calcheading(
                         creature.getX(),
@@ -259,16 +346,16 @@ public final class CMoveAction {
 
             switch (pathFinder.getLastResult()) {
             case PathFinder.RESULT_NONE:
-                ActionAccess.clearPathFailureState(creature);
+                CMoveAction.clearPathFailureState(creature);
                 return DIR_RETRY;
 
             case PathFinder.RESULT_SOFT_BLOCK:
-                ActionAccess.clearPathFailureState(creature);
+                CMoveAction.clearPathFailureState(creature);
                 return DIR_SOFT_BLOCK;
 
             case PathFinder.RESULT_NO_ROUTE:
             default:
-                ActionAccess.markPathFailed(
+                CMoveAction.markPathFailed(
                         creature,
                         now + hardRetryDelayMs(
                                 creature,
@@ -279,7 +366,7 @@ public final class CMoveAction {
             }
 
         } catch (Throwable e) {
-            ActionAccess.markPathFailed(
+            CMoveAction.markPathFailed(
                     creature,
                     System.currentTimeMillis()
                             + hardRetryDelayMs(
@@ -311,7 +398,7 @@ public final class CMoveAction {
         } catch (Throwable ignore) {
         }
 
-        ActionAccess.clearPathFailureState(creature);
+        CMoveAction.clearPathFailureState(creature);
     }
 
     static long hardRetryDelayMs(
@@ -327,139 +414,136 @@ public final class CMoveAction {
         return delay + (creature.getId() & 0x1f);
     }
 
-    /** master follow. */
-    public static boolean followMaster(
-            final L1NpcInstance creature) {
-
-        if (creature == null) {
-            return true;
-        }
-
-        final L1Character master = creature.getMaster();
-        if (master == null
-                || master.getMapId() != creature.getMapId()) {
-            return true;
-        }
-
-        if (creature.getLocation()
-                .getTileLineDistance(master.getLocation()) <= FOLLOW_RADIUS) {
-            return false;
-        }
-
-        return followPosition(creature, master);
+    public static boolean followMaster(final L1NpcInstance creature) {
+        return dFollow.follow(
+                creature, creature != null ? creature.getMaster() : null);
     }
 
-    /** group leader follow. */
-    public static boolean followGroup(
-            final L1NpcInstance creature,
+    /** A group membership transition never follows a dead/foreign leader. */
+    private static boolean validGroupLeader(
+            final L1NpcInstance creature, final L1MobGroupInfo group,
             final L1NpcInstance leader) {
-
-        if (creature == null
-                || leader == null
-                || leader.getMapId() != creature.getMapId()) {
-            return true;
-        }
-
-        if (creature.getLocation()
-                .getTileLineDistance(leader.getLocation()) <= FOLLOW_RADIUS) {
-            return false;
-        }
-
-        return followPosition(creature, leader);
+        return creature != null && group != null && leader != null
+                && creature != leader
+                && leader.getMobGroupInfo() == group
+                && creature.getMobGroupInfo() == group
+                && !leader.isDead() && !leader.isDestroyed()
+                && leader.getCurrentHp() > 0
+                && leader.getMapId() == creature.getMapId();
     }
 
-    /**
-     * CNPC::GetFollowPosition 계열.
-     * 선택한 slot을 anchor가 의미 있게 움직이기 전까지 유지한다.
-     */
-    private static boolean followPosition(
+    /** Group followers own a formation slot, separate from pet/master follow. */
+    public static boolean followGroup(
+            final L1NpcInstance creature, final L1NpcInstance leader) {
+        final L1MobGroupInfo group =
+                creature != null ? creature.getMobGroupInfo() : null;
+        final L1NpcInstance activeLeader =
+                group != null ? group.getActiveLeader() : null;
+        if (!validGroupLeader(creature, group, activeLeader)) {
+            dMoveFormation.clear(creature);
+            if (creature != null) {
+                CCreatureController.sleep(creature, 500L);
+            }
+            // Preserve CMoveAction's noTargetGroup contract (true means
+            // invalid AI). Lack of a leader only postpones this movement.
+            return false;
+        }
+        return dMoveFormation.follow(creature, group, activeLeader);
+    }
+
+    static boolean followPosition(
             final L1NpcInstance creature,
             final L1Character anchor) {
 
-        long packed = MoveIntentCache.getGoal(
+        long packed = CMoveAction.getGoal(
                 creature,
-                MoveIntentCache.KIND_FOLLOW,
+                SetMoving.KIND_FOLLOW,
                 anchor.getId(),
                 anchor.getX(),
                 anchor.getY(),
                 FOLLOW_ANCHOR_DRIFT);
 
         if (!validFollowGoal(creature, anchor, packed)) {
-            packed = findFollowPosition(creature, anchor);
+            packed = GetFollowPosition(creature, anchor);
 
-            if (packed != MoveIntentCache.NO_POS) {
-                MoveIntentCache.setGoal(
+            if (packed != SetMoving.NO_POS) {
+                CMoveAction.setGoal(
                         creature,
-                        MoveIntentCache.KIND_FOLLOW,
+                        SetMoving.KIND_FOLLOW,
                         anchor.getId(),
                         anchor.getX(),
                         anchor.getY(),
-                        MoveIntentCache.unpackX(packed),
-                        MoveIntentCache.unpackY(packed));
+                        SetMoving.unpackX(packed),
+                        SetMoving.unpackY(packed));
             }
         }
 
-        if (packed == MoveIntentCache.NO_POS) {
-            ActionAccess.sleep(creature, 140L + (creature.getId() & 0x1f));
-            return false;
+        return stepFollowGoal(creature, packed) == CCreatureController.RESULT_INVALID;
+    }
+
+    /** Shared path/occupancy step; formation may replan after BLOCKED. */
+    static byte stepFollowGoal(final L1NpcInstance creature, final long packed) {
+        if (packed == SetMoving.NO_POS) {
+            CCreatureController.sleep(creature, 140L + (creature.getId() & 0x1f));
+            return CCreatureController.RESULT_RUNNING;
         }
 
-        final int goalX = MoveIntentCache.unpackX(packed);
-        final int goalY = MoveIntentCache.unpackY(packed);
+        final int goalX = SetMoving.unpackX(packed);
+        final int goalY = SetMoving.unpackY(packed);
 
         if (creature.getX() == goalX
                 && creature.getY() == goalY) {
-            MoveIntentCache.clearProgress(creature);
-            return false;
+            SetMoving.clearProgress(creature);
+            return CCreatureController.RESULT_DONE;
         }
 
         final int dir = direction(creature, goalX, goalY);
 
         if (dir == DIR_SOFT_BLOCK) {
-            MoveIntentCache.clearGoal(creature);
-            ActionAccess.sleep(
+            CMoveAction.clearGoal(creature);
+            CCreatureController.sleep(
                     creature,
                     softDelayMs(creature, lastBlockType(), 1));
-            return false;
+            return CCreatureController.RESULT_BLOCKED;
         }
 
         if (dir == DIR_RETRY) {
-            return false;
+            return CCreatureController.RESULT_RUNNING;
         }
 
         if (dir == DIR_HARD_BLOCK) {
-            MoveIntentCache.clearGoal(creature);
+            CMoveAction.clearGoal(creature);
             invalidatePath(creature);
-            ActionAccess.sleep(
+            CCreatureController.sleep(
                     creature,
                     hardRetryDelayMs(
                             creature,
                             chebyshev(
                                     creature.getX(), creature.getY(),
                                     goalX, goalY)));
-            return false;
+            return CCreatureController.RESULT_BLOCKED;
         }
 
         if (dir == DIR_INVALID) {
-            return true;
+            return CCreatureController.RESULT_INVALID;
         }
 
         final int beforeX = creature.getX();
         final int beforeY = creature.getY();
-        final boolean moved = ActionAccess.moveOneStep(creature, dir);
+        final boolean moved = CMoveAction.moveOneStep(creature, dir);
 
         if (!moved) {
-            MoveIntentCache.clearGoal(creature);
-            ActionAccess.sleep(
+            CMoveAction.clearGoal(creature);
+            CCreatureController.sleep(
                     creature,
                     softDelayMs(
                             creature,
                             WorldCollisionHash.MOVE_RESERVED,
                             1));
-            return false;
+            return CCreatureController.RESULT_BLOCKED;
         }
 
-        final int noProgress = MoveIntentCache.reportMove(
+        final int noProgress = CMoveAction.reportMove(
                 creature,
                 beforeX,
                 beforeY,
@@ -469,13 +553,14 @@ public final class CMoveAction {
                 goalY);
 
         if (noProgress >= FOLLOW_NO_PROGRESS_REPLAN) {
-            MoveIntentCache.clearGoal(creature);
-            MoveIntentCache.clearProgress(creature);
+            CMoveAction.clearGoal(creature);
+            SetMoving.clearProgress(creature);
             invalidatePath(creature);
-            ActionAccess.sleep(creature, 180L + (creature.getId() & 0x1f));
+            CCreatureController.sleep(creature, 180L + (creature.getId() & 0x1f));
+            return CCreatureController.RESULT_BLOCKED;
         }
 
-        return false;
+        return CCreatureController.RESULT_RUNNING;
     }
 
     private static boolean validFollowGoal(
@@ -483,12 +568,12 @@ public final class CMoveAction {
             final L1Character anchor,
             final long packed) {
 
-        if (packed == MoveIntentCache.NO_POS) {
+        if (packed == SetMoving.NO_POS) {
             return false;
         }
 
-        final int x = MoveIntentCache.unpackX(packed);
-        final int y = MoveIntentCache.unpackY(packed);
+        final int x = SetMoving.unpackX(packed);
+        final int y = SetMoving.unpackY(packed);
         final L1Map map = creature.getMap();
 
         if (map == null || !map.isPassable(x, y)) {
@@ -510,13 +595,13 @@ public final class CMoveAction {
                 creature.getId()) == WorldCollisionHash.MOVE_CLEAR;
     }
 
-    private static long findFollowPosition(
-            final L1NpcInstance creature,
+    public static long GetFollowPosition(
+            final CWorldObject creature,
             final L1Character anchor) {
 
         final L1Map map = creature.getMap();
         if (map == null) {
-            return MoveIntentCache.NO_POS;
+            return SetMoving.NO_POS;
         }
 
         final int base = anchor.targetDirection(
@@ -528,6 +613,8 @@ public final class CMoveAction {
         final int actorId = creature.getId();
 
         for (int radius = FOLLOW_RADIUS; radius >= 1; radius--) {
+            long bestGoal = SetMoving.NO_POS;
+            long bestDistanceSq = Long.MAX_VALUE;
             for (int i = 0; i < order.length; i++) {
                 final int heading = (base + order[i]) & 7;
                 final int x = anchor.getX() + DX[heading] * radius;
@@ -536,43 +623,48 @@ public final class CMoveAction {
                 if (!map.isPassable(x, y)) {
                     continue;
                 }
-
-                if (x == creature.getX() && y == creature.getY()) {
-                    return MoveIntentCache.pack(x, y);
-                }
-
-                if (COLLISION.testStep(
-                        mapId,
-                        x,
-                        y,
-                        actorId) != WorldCollisionHash.MOVE_CLEAR) {
+                if ((x != creature.getX() || y != creature.getY())
+                        && COLLISION.testStep(
+                                mapId, x, y, actorId)
+                                != WorldCollisionHash.MOVE_CLEAR) {
                     continue;
                 }
 
-                return MoveIntentCache.pack(x, y);
+                final long dx = (long) x - creature.getX();
+                final long dy = (long) y - creature.getY();
+                final long distanceSq = dx * dx + dy * dy;
+                if (distanceSq < bestDistanceSq) {
+                    bestDistanceSq = distanceSq;
+                    bestGoal = SetMoving.pack(x, y);
+                }
+            }
+            if (bestGoal != SetMoving.NO_POS) {
+                return bestGoal;
             }
         }
 
-        return MoveIntentCache.NO_POS;
+        return SetMoving.NO_POS;
     }
 
     /** target이 없을 때의 기본 wander 구현. */
     public static void move(final L1NpcInstance creature) {
-        if (creature == null) {
+        // The idle action may have been selected before a dialog/rest or
+        // template change. Recheck the physical movement gate on its owner.
+        if (creature == null || !creature.isMovable() || creature.isRest()) {
             return;
         }
 
-        int distance = ActionAccess.randomMoveDistance(creature);
-        int direction = ActionAccess.randomMoveDirection(creature);
+        int distance = CMoveAction.randomMoveDistance(creature);
+        int direction = CMoveAction.randomMoveDirection(creature);
 
         if (distance == 0) {
-            distance = ThreadLocalRandom.current().nextInt(5) + 1;
-            direction = ThreadLocalRandom.current().nextInt(20);
+            distance = GameRandom.nextInt(5) + 1;
+            direction = GameRandom.nextInt(20);
 
             if (creature.getHomeX() != 0
                     && creature.getHomeY() != 0
                     && direction < 8
-                    && ThreadLocalRandom.current().nextInt(3) == 0) {
+                    && GameRandom.nextInt(3) == 0) {
 
                 final int homeDir = creature.moveDirection(
                         creature.getHomeX(),
@@ -586,7 +678,7 @@ public final class CMoveAction {
             distance--;
         }
 
-        ActionAccess.randomMoveState(creature, distance, direction);
+        CMoveAction.randomMoveState(creature, distance, direction);
 
         if (direction < 0 || direction >= 8) {
             return;
@@ -599,7 +691,7 @@ public final class CMoveAction {
                 direction);
 
         if (dir >= 0 && dir < 8) {
-            ActionAccess.directionMove(creature, dir);
+            CMoveAction.directionMove(creature, dir);
         }
     }
 
@@ -656,5 +748,198 @@ public final class CMoveAction {
             final int x1,
             final int y1) {
         return Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    }
+
+    public static boolean moveOneStep(
+            final L1NpcInstance npc,
+            final int dir) {
+
+        if (dir < 0 || dir > 7) {
+            return false;
+        }
+
+        final int beforeX = npc.getX();
+        final int beforeY = npc.getY();
+
+        npc.setSleepTime(npc.setDirectionMove(dir));
+
+        return beforeX != npc.getX()
+                || beforeY != npc.getY();
+    }
+
+    public static int incrementMoveStuck(final L1NpcInstance npc) {
+        return ++npc._stuckCount;
+    }
+
+    public static int moveStuck(final L1NpcInstance npc) {
+        return npc._stuckCount;
+    }
+
+    public static void moveStuck(
+            final L1NpcInstance npc,
+            final int value) {
+        npc._stuckCount = value;
+    }
+
+    public static void resetMoveBlockedState(final L1NpcInstance npc) {
+        npc._stuckCount = 0;
+        npc._pathRetryAfter = 0L;
+    }
+
+    public static long pathRetryAfter(final L1NpcInstance npc) {
+        return npc._pathRetryAfter;
+    }
+
+    public static void clearPathFailureState(final L1NpcInstance npc) {
+        npc._pathRetryAfter = 0L;
+    }
+
+    public static void markPathFailed(
+            final L1NpcInstance npc,
+            final long retryAt) {
+        npc._pathRetryAfter = retryAt;
+    }
+
+    public static int randomMoveDistance(final L1NpcInstance npc) {
+        return npc._randomMoveDistance;
+    }
+
+    public static int randomMoveDirection(final L1NpcInstance npc) {
+        return npc._randomMoveDirection;
+    }
+
+    public static void randomMoveState(
+            final L1NpcInstance npc,
+            final int distance,
+            final int direction) {
+        npc._randomMoveDistance = distance;
+        npc._randomMoveDirection = direction;
+    }
+
+    public static void directionMove(
+            final L1NpcInstance npc,
+            final int dir) {
+        npc.setSleepTime(npc.setDirectionMove(dir));
+    }
+
+    static long getGoal(
+            final L1NpcInstance npc,
+            final byte kind,
+            final int anchorId,
+            final int anchorX,
+            final int anchorY,
+            final int maxAnchorDrift) {
+
+        if (npc == null || npc.getId() == 0) {
+            return SetMoving.NO_POS;
+        }
+
+        if (!SetMoving.hasActionMoveState(npc)
+                || npc._actionMoveKind != kind
+                || npc._actionMoveAnchorId != anchorId) {
+            return SetMoving.NO_POS;
+        }
+
+        final long anchor = npc._actionMoveAnchorPos;
+        if (anchor == SetMoving.NO_POS
+                || chebyshev(
+                        anchorX,
+                        anchorY,
+                        SetMoving.unpackX(anchor),
+                        SetMoving.unpackY(anchor)) > maxAnchorDrift) {
+            SetMoving.clearActionMoveState(npc);
+            return SetMoving.NO_POS;
+        }
+
+        return npc._actionMoveGoalPos;
+    }
+
+    static void setGoal(
+            final L1NpcInstance npc,
+            final byte kind,
+            final int anchorId,
+            final int anchorX,
+            final int anchorY,
+            final int goalX,
+            final int goalY) {
+
+        if (npc == null || npc.getId() == 0) {
+            return;
+        }
+
+        SetMoving.initActionMoveState(npc);
+        npc._actionMoveKind = kind;
+        npc._actionMoveAnchorId = anchorId;
+        npc._actionMoveAnchorPos = SetMoving.pack(anchorX, anchorY);
+        npc._actionMoveGoalPos = SetMoving.pack(goalX, goalY);
+    }
+
+    static void clearGoal(final L1NpcInstance npc) {
+        clearGoalAndReport(npc);
+    }
+
+    static boolean clearGoalAndReport(final L1NpcInstance npc) {
+        if (npc == null || npc.getId() == 0) {
+            return false;
+        }
+
+        if (!SetMoving.hasActionMoveState(npc)) {
+            return false;
+        }
+        final boolean hadGoal =
+                npc._actionMoveKind != SetMoving.KIND_NONE
+                || npc._actionMoveGoalPos != SetMoving.NO_POS;
+        npc._actionMoveKind = SetMoving.KIND_NONE;
+        npc._actionMoveAnchorId = 0;
+        npc._actionMoveAnchorPos = SetMoving.NO_POS;
+        npc._actionMoveGoalPos = SetMoving.NO_POS;
+        return hadGoal;
+    }
+
+    static int reportMove(
+            final L1NpcInstance npc,
+            final int beforeX,
+            final int beforeY,
+            final int afterX,
+            final int afterY,
+            final int goalX,
+            final int goalY) {
+
+        if (npc == null || npc.getId() == 0) {
+            return 0;
+        }
+
+        SetMoving.initActionMoveState(npc);
+
+        final int beforeH = chebyshev(beforeX, beforeY, goalX, goalY);
+        final int afterH = chebyshev(afterX, afterY, goalX, goalY);
+        final long previousOrigin = npc._actionMovePreviousOrigin;
+        final long after = SetMoving.pack(afterX, afterY);
+
+        int count = npc._actionMoveNoProgress & 0xff;
+        final int beforeCount = count;
+
+        if (afterH < beforeH) {
+            count = 0;
+        } else if (previousOrigin != SetMoving.NO_POS && after == previousOrigin) {
+            count += 2;
+        } else {
+            count++;
+        }
+
+        /* threshold를 +2 cycle increment가 건너뛰지 않게 crossing을 정규화한다. */
+        if (beforeCount < 4 && count > 4) {
+            count = 4;
+        } else if (beforeCount < 8 && count > 8) {
+            count = 8;
+        }
+
+        if (count > 127) {
+            count = 127;
+        }
+
+        npc._actionMoveNoProgress = (byte) count;
+        npc._actionMovePreviousOrigin = SetMoving.pack(beforeX, beforeY);
+        return count;
     }
 }

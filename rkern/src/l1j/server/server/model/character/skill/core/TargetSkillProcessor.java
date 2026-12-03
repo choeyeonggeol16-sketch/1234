@@ -2,12 +2,12 @@ package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Magic;
-import l1j.server.server.model.Light;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.character.skill.SkillHandlers;
+import l1j.server.server.model.character.skill.CSkillEffectActivation;
 import l1j.server.server.model.character.skill.helper.SkillGfxHelper;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.templates.L1Skills;
@@ -77,7 +77,7 @@ public enum TargetSkillProcessor {
         // Magic
         // =====================================================
         final L1Magic magic = new L1Magic(user, target,
-                su.hdSkillUseType() != L1SkillUse.TYPE_GMBUFF);
+                su.hdSkillUseType() != L1SkillUse.TYPE_GMBUFF, su.skillSnapshot());
         magic.setLeverage(su.getLeverage());
 
         // =====================================================
@@ -89,8 +89,12 @@ public enum TargetSkillProcessor {
         // ATTACK Counter Magic
         // =====================================================
         if (isAttack && userId != targetId) {
-            if (CounterMagicService.INSTANCE.consumeIfPresent(su.exIsCounterMagicEnabled(), target)) {
-                return Outcome.REMOVE_AND_CONTINUE;
+            final boolean stackingAttack = magic.isMagicStackEligible(skillId)
+                    && SkillUseHelper.isMagicStackableAttack(skillId, skillType);
+            if (CounterMagicService.INSTANCE.consumeIfPresent(su.exIsCounterMagicEnabled(), target,
+                    stackingAttack ? user : null)) {
+                // Fireball needs its area target even when the shield prevents damage.
+                return skillId == L1SkillId.FIREBALL ? Outcome.CONTINUE : Outcome.REMOVE_AND_CONTINUE;
             }
         }
 
@@ -126,11 +130,11 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Skill Handler
         // =====================================================
-        final int hd = SkillHandlers.dispatch(su, target, magic, undeadType, null);
+        final int hd = CSkillEffectActivation.dispatch(su, target, magic, undeadType, null);
 
-        if (hd == SkillHandlers.HD_RETURN) return Outcome.RETURN_ALL;
-        if (hd == SkillHandlers.HD_CONTINUE) return Outcome.CONTINUE;
-        if (hd == SkillHandlers.HD_NOT_HANDLED) su.hdClearOverrides();
+        if (hd == CSkillEffectActivation.HD_RETURN) return Outcome.RETURN_ALL;
+        if (hd == CSkillEffectActivation.HD_CONTINUE) return Outcome.CONTINUE;
+        if (hd == CSkillEffectActivation.HD_NOT_HANDLED) su.hdClearOverrides();
 
         // =====================================================
         // HEAL undead 처리
@@ -146,7 +150,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Tower / Door 음수 damage 방지
         // =====================================================
-        if ((target instanceof L1TowerInstance || target instanceof L1DoorInstance) && dmg < 0) {
+        if ((target instanceof L1TowerInstance || target instanceof CDoor) && dmg < 0) {
             dmg = 0;
         }
 
@@ -164,18 +168,19 @@ public enum TargetSkillProcessor {
         // =====================================================
         // 단일 공격 hit/miss GFX
         // =====================================================
-        final boolean isSingleAttackHitGfx = isAttack && player != null && userId != targetId 
+        final boolean showDamageMotion = isAttack && userId != targetId;
+        final boolean isSingleAttackCast = showDamageMotion && player != null
                 && skill.getArea() == 0 && "attack".equals(skill.getTarget());
 
-        if (isSingleAttackHitGfx) {
-            SkillGfxHelper.sendAttackHitFromProcessor(su, target, finalDmg);
+        if (isSingleAttackCast) {
+            SkillGfxHelper.sendSingleAttackCast(su, target, finalDmg);
         }
 
         // =====================================================
         // Magic commit
         // =====================================================
         if ((finalDmg != 0 || finalDrain != 0) && !SkillUseHelper.isCommitSkipSkill(skillId)) {
-            magic.commit(finalDmg, finalDrain);
+            magic.commit(finalDmg, finalDrain, showDamageMotion);
         }
 
         // =====================================================
@@ -199,17 +204,12 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Magic effect
         // =====================================================
-        su.exAddMagicList(target, false);
+        if (hd != CSkillEffectActivation.HD_HANDLED_WITHOUT_TIMER) su.exAddMagicList(target, false);
 
         // =====================================================
         // Light refresh
         // =====================================================
-        if (targetIsPc) {
-            final Light light = ((L1PcInstance) target).getLight();
-            if (light != null) {
-                light.turnOnOffLight();
-            }
-        }
+        if (targetIsPc) target.refreshLight();
 
         return Outcome.CONTINUE;
     }

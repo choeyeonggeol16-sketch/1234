@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.Account;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_RetrieveList;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
@@ -12,7 +12,7 @@ public final class CS_WarehouseControl {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int type,
             int value1,
             int value2) {
@@ -49,6 +49,7 @@ public final class CS_WarehouseControl {
             if (gamePassword == 0
                     || gamePassword == value1) {
 
+                client.ClearWarehouseView();
                 Account.setGamePassword(
                         client,
                         value2);
@@ -73,11 +74,12 @@ public final class CS_WarehouseControl {
 
                 if (pc.getLevel() >= 5) {
 
-                    SC_RetrieveList.sendPrivate(pc, value2);
+                    SC_RetrieveList.sendPrivate(pc, value2, value1);
                 }
 
             } else {
 
+                client.ClearWarehouseView();
                 SC_ServerMessage.send(pc, 835);
             }
 

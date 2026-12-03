@@ -1,13 +1,13 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.concurrent.atomic.AtomicInteger;
+
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
 
 public final class SC_Attack {
     private static final AtomicInteger SEQ = new AtomicInteger();
@@ -21,7 +21,7 @@ public final class SC_Attack {
         final int y = pc.getY();
         final int seq = SEQ.incrementAndGet();
         send(pc, attackerId, targetId, damage, heading, seq, effect, x, y, endX, endY);
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(pc, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACK, Opcodes.S_ATTACK, attackerId, targetId, damage, heading, seq, effect, x, y, endX, endY, 0, true);
+        CSharedBroadcast.sendExtended(pc, CSharedBroadcast.FORMAT_ATTACK, Opcodes.S_ATTACK, attackerId, targetId, damage, heading, seq, effect, x, y, endX, endY, 0, true);
     }
 
     public static boolean send(L1PcInstance pc, int attackerId, int targetId,
@@ -31,17 +31,17 @@ public final class SC_Attack {
                                   seq, effect, x, y, endX, endY);
     }
 
-    public static boolean send(CIOClient client, int attackerId, int targetId,
+    public static boolean send(CUserSocket client, int attackerId, int targetId,
                                int damage, int heading, int seq, int effect,
                                int x, int y, int endX, int endY) {
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(39);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_ATTACK);
             buffer.writeC(1);
             buffer.writeD(attackerId);

@@ -1,11 +1,11 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.L1Party;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
+import l1j.server.server.model.CReplyChecker;
 
 /**
  * CS_PARTY_CONTROL (0x033C)
@@ -53,7 +53,7 @@ public final class CS_PARTY_CONTROL_REQ {
         }
     }
 
-    public static void handleRequest(CIOClient client,  ProtoReader r) {
+    public static void handleRequest(CUserSocket client,  ProtoReader r) {
         // ── 파싱 ──
         int controlTypeVal = -1;
         int targetObjectId = 0;
@@ -86,7 +86,7 @@ public final class CS_PARTY_CONTROL_REQ {
         if (pc == null) return;
 
         // 이름 필드 누락 대비 — getPlayer(null) 방지
-        L1PcInstance target = targetUserName == null ? null : L1World.getInstance().getPlayer(targetUserName);
+        L1PcInstance target = targetUserName == null ? null : CWorld.getInstance().getPlayer(targetUserName);
 
         try {
             switch (type) {
@@ -110,19 +110,17 @@ public final class CS_PARTY_CONTROL_REQ {
                     pc.sendPackets(415);
                     return;
                 }
-                L1Party party = pc.getParty();
+                CParty party = pc.getParty();
                 if (party != null) {
                     if (!party.isLeader(pc)) {
                         pc.sendPackets(416);	// 파티의 리더만을 초대할 수 있습니다.
                         return;
                     }
-                    target.setPartyID(pc.getId());
-                    SC_MessageYN.send(target, 953 + pc.getPartyType(), pc.getName());
-                } else {
-                    target.setPartyID(pc.getId());
-                    pc.setPartyType(type.getPartyServerType());
-                    SC_MessageYN.send(target, 953 + pc.getPartyType(), pc.getName());
                 }
+                final int kind = (party == null ? type.getPartyServerType() : pc.getPartyType()) == 1
+                        ? CReplyChecker.RANDOM_PARTY : CReplyChecker.PARTY;
+                if (!CReplyChecker.AttachReplyChecker(pc, target, kind))
+                    pc.sendPackets("이미 승인 대기 중이거나 초대할 수 없는 상태입니다.");
                 break;
             }
             case Command_InvateChatParty: {
@@ -143,21 +141,17 @@ public final class CS_PARTY_CONTROL_REQ {
                     pc.sendPackets(415);
                     return;
                 }
-                L1Party party = pc.getParty();
-                if (party != null) {
-                    if (!party.isLeader(pc)) {
-                        pc.sendPackets(416);
-                        return;
-                    }
-                    SC_MessageYN.send(target, 951, pc.getName());
-                } else {
-                    target.setPartyID(pc.getId());
-                    SC_MessageYN.send(target, 951, pc.getName());
+                final var chatParty = pc.getChatParty();
+                if (chatParty != null && !chatParty.isLeader(pc)) {
+                    pc.sendPackets(416);
+                    return;
                 }
+                if (!CReplyChecker.AttachReplyChecker(pc, target, CReplyChecker.CHAT_PARTY))
+                    pc.sendPackets("이미 승인 대기 중이거나 초대할 수 없는 상태입니다.");
                 break;
             }
             case Command_TransforLeader: {
-                L1Party party = pc.getParty();
+                CParty party = pc.getParty();
                 if (party == null) {
                     System.out.println(String.format("파티 없는 사용자가 파티장 위임 : %s", pc.getName()));
                     return;
@@ -170,11 +164,11 @@ public final class CS_PARTY_CONTROL_REQ {
                     pc.sendPackets("알 수 없는 대상입니다.");
                     return;
                 }
-                party.passLeader(target);
+                party.passLeader(pc, target);
                 break;
             }
             case Command_TransforMark: {
-                L1Party party = pc.getParty();
+                CParty party = pc.getParty();
                 if (party == null) {
                     System.out.println(String.format("파티 없는 사용자가 표식 설정 : %s", pc.getName()));
                     return;
@@ -187,11 +181,11 @@ public final class CS_PARTY_CONTROL_REQ {
                     pc.sendPackets("알 수 없는 대상입니다.");
                     return;
                 }
-                party.setPartyMark(target, targetMark);
+                party.setPartyMark(pc, target, targetMark);
                 break;
             }
             case Command_KickUser: {
-                L1Party party = pc.getParty();
+                CParty party = pc.getParty();
                 if (party == null) {
                     System.out.println(String.format("파티 없는 사용자가 파티원 추방 : %s", pc.getName()));
                     return;

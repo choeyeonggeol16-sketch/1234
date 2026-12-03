@@ -1,5 +1,19 @@
 package l1j.server.server.storage.cached;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.DatabaseFactory;
+import l1j.server.server.datatables.KeyTable;
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.L1PendingCredit;
+import l1j.server.server.storage.CacheD;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -88,12 +102,41 @@ public final class CWareHouse {
         }
     }
 
-    public void expeditePendingItems(int ownerId, Int2ObjectOpenHashMap<CItem> items) {
-        IntOpenHashSet ids = pendingItemIds.get(ownerId);
-        if (ids == null) return;
-        for (IntIterator it = ids.iterator(); it.hasNext();) {
-            CItem item = items.get(it.nextInt());
-            if (item != null) item.urgent = true;
+    private static final Logger _log = Logger.getLogger(CWareHouse.class.getName());
+
+    public static ArrayList<L1ItemInstance> LoadItems(int objId) throws Exception {
+        ArrayList<L1ItemInstance> items = loadItemSnapshot(objId);
+        CacheD.getInstance().registerLoadedItemOwners(objId, items);
+        return items;
+    }
+
+    /** Read the persistent inventory for a login that has yet to publish its session. */
+    public static ArrayList<L1ItemInstance> loadItemSnapshot(int objId) throws Exception {
+        if (!CacheD.getInstance().flushItemsByCharacter(objId, 30000L)) {
+            throw new SQLException("CacheD item flush timeout before loadItems: " + objId);
         }
+        L1PendingCredit.recoverBeforeLoad(objId);
+        final String sql = "SELECT * FROM character_items WHERE char_id = ?";
+        ArrayList<L1ItemInstance> items = new ArrayList<>();
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, objId);
+            HashMap<Integer, L1ItemInstance> bossKeys = null;
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    L1ItemInstance item = CItem.Load(rs);
+                    if (item.getItemId() == 80500) {
+                        if (bossKeys == null) bossKeys = new HashMap<>();
+                        bossKeys.put(item.getId(), item);
+                    }
+                    items.add(item);
+                }
+            }
+            if (bossKeys != null) KeyTable.loadInventoryKeys(con, objId, bossKeys);
+        } catch (SQLException e) {
+            _log.log(Level.SEVERE, "loadItems error for char_id: " + objId, e);
+            throw e;
+        }
+        return items;
     }
 }

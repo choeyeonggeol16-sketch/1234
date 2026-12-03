@@ -18,25 +18,25 @@
  */
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.action.CAttackAction;
-
-import l1j.server.MJWarSystem.MJCastleWar;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Object;
 import l1j.server.server.model.L1WarSpawn;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.L1Npc;
 
 public class L1TowerInstance extends L1NpcInstance {
 
 	private static final long serialVersionUID = 1L;
+	private static final int ADEN_SUB_TOWER_FIRST = 81190;
+	private static final int ADEN_SUB_TOWER_LAST = 81193;
 
 	public L1TowerInstance(L1Npc template) {
 		super(template);
@@ -51,11 +51,13 @@ public class L1TowerInstance extends L1NpcInstance {
 		if (perceivedFrom == null)
 			return;
 
-		perceivedFrom.addKnownObject(this);
+		
 
-		SC_WorldPutObject.get(
+		if (SC_WorldPutObject.get(
 				perceivedFrom.getNetConnection(),
-				this);
+				this)) {
+			perceivedFrom.addKnownObject(this);
+		}
 	}
 
 	@Override
@@ -68,20 +70,32 @@ public class L1TowerInstance extends L1NpcInstance {
 
 	@Override
 	public void receiveDamage(L1Character attacker, int damage) {
+        receiveDamage(attacker, damage, false);
+    }
+
+    @Override
+    public void receiveDamageWithMotion(L1Character attacker, int damage) {
+        receiveDamage(attacker, damage, true);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) {
 
 		if (getNpcId() == 65007) { // 클라우디아 수호탑
 
 			if (getCurrentHp() > 0 && !isDead()) {
 
-				int newHp = applyNpcHpDelta(-(long) damage);
+				int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion);
 
 				if (newHp == 0 && !isDead()) {
-					setCurrentHp(0);
-					setDead(true);
-					setStatus(36);
-
-					_lastattacker = attacker;
-					_crackStatus = 0;
+                    if (Die()) {
+                        try {
+                            setStatus(36);
+                            _lastattacker = attacker;
+                            _crackStatus = 0;
+                        } finally {
+                            DeathFinished(false);
+                        }
+                    }
 				}
 
 				if (newHp > 0) {
@@ -155,39 +169,8 @@ public class L1TowerInstance extends L1NpcInstance {
 			}
 		}
 
-		if (_castle_id > 0
-				&& MJCastleWarBusiness.getInstance()
-						.isNowWar(_castle_id)) {
-
-			if (_castle_id == L1CastleLocation.ADEN_CASTLE_ID
-					&& !isSubTower()) {
-
-				int subTowerDeadCount = 0;
-				L1TowerInstance tower = null;
-
-				for (L1Object l1object
-						: L1World.getInstance().getObject()) {
-
-					if (l1object instanceof L1TowerInstance) {
-
-						tower = (L1TowerInstance) l1object;
-
-						if (tower.isSubTower()
-								&& tower.isDead()) {
-
-							subTowerDeadCount++;
-
-							if (subTowerDeadCount == 4) {
-								break;
-							}
-						}
-					}
-				}
-
-				if (subTowerDeadCount < 3) {
-					return;
-				}
-			}
+		CCastle war = _castle_id > 0 ? CCastleSiegeManager.getInstance().get(_castle_id) : null;
+		if (war != null && war.IsUnderSiege()) {
 
 			L1PcInstance pc = null;
 
@@ -199,44 +182,26 @@ public class L1TowerInstance extends L1NpcInstance {
 
 				pc = ((L1CompanionInstance) attacker).get_master();
 
-			} else if (attacker instanceof L1PetInstance) {
-
-				pc = (L1PcInstance)
-						((L1PetInstance) attacker).getMaster();
-
-			} else if (attacker instanceof L1SummonInstance) {
-
-				pc = (L1PcInstance)
-						((L1SummonInstance) attacker).getMaster();
+			} else if (attacker instanceof L1SummonInstance summon
+					&& summon.getMaster() instanceof L1PcInstance player) {
+				pc = player;
 			}
 
 			if (pc == null) {
 				return;
 			}
 
-			MJCastleWar war =
-					MJCastleWarBusiness.getInstance()
-							.get(_castle_id);
-
-			L1Clan defense = war.getDefenseClan();
-			L1Clan offense = pc.getClan();
-
-			if (defense == null) {
-				System.out.println(
-						String.format(
-								"[공성타워]수성중인 클랜이 없습니다. 성 : %d",
-								_castle_id));
-				return;
-			}
-
 			if (!pc.isGm()) {
-
-				if (offense == null
-						|| war.getOffenseClan(
-								offense.getClanId()) == null) {
-
+				L1Clan offense = pc.getClan();
+				if (offense == null || offense.getCurrentWar() != war
+						|| war.getOffenseClan(offense.getClanId()) != offense) {
 					return;
 				}
+			}
+
+			if (_castle_id == L1CastleLocation.ADEN_CASTLE_ID
+					&& !isSubTower() && !hasDestroyedAdenSubTowers()) {
+				return;
 			}
 
 			if (getCurrentHp() > 0 && !isDead()) {
@@ -244,15 +209,6 @@ public class L1TowerInstance extends L1NpcInstance {
 				int newHp = applyNpcHpDelta(-(long) damage);
 
 				if (newHp == 0 && !isDead()) {
-
-					setCurrentHp(0);
-					setDead(true);
-
-					setStatus(ActionCodes.ACTION_TowerDie);
-					setStatus(ActionCodes.ACTION_TowerDie);
-
-					_lastattacker = attacker;
-					_crackStatus = 0;
 
 					onDeath(attacker);
 				}
@@ -325,44 +281,44 @@ public class L1TowerInstance extends L1NpcInstance {
 
 	@Override
 	protected void onDeath(L1Character lastAttacker) {
-		setCurrentHp(0);
-		setDead(true);
-
-		setStatus(ActionCodes.ACTION_TowerDie);
-		setStatus(ActionCodes.ACTION_TowerDie);
-
-		SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_TowerDie);
-
-		if (!isSubTower()) {
-			L1WarSpawn warspawn = new L1WarSpawn();
-			warspawn.SpawnCrown(_castle_id);
-		}
-	}
+        if (!Die()) return;
+        try {
+            setStatus(ActionCodes.ACTION_TowerDie);
+            _lastattacker = lastAttacker;
+            _crackStatus = 0;
+            SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_TowerDie);
+            if (!isSubTower()) {
+                L1WarSpawn warspawn = new L1WarSpawn();
+                warspawn.SpawnCrown(_castle_id);
+            }
+        } finally {
+            DeathFinished(false);
+        }
+    }
 
 	@Override
 	public void deleteMe() {
 
 		_destroyed = true;
 
-		if (getInventory() != null) {
-			getInventory().clearItems();
-		}
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
 
 		allTargetClear();
 
 		_master = null;
 
-		L1World.getInstance()
+		CWorld.getInstance()
 				.removeVisibleObject(this);
 
-		L1World.getInstance()
+		CWorld.getInstance()
 				.removeObject(this);
 
 		try {
 		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 		        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 		for (L1PcInstance pc
-				: L1World.getInstance()
+				: CWorld.getInstance()
 						.getRecognizePlayer(this)) {
 
 			pc.removeKnownObject(this);
@@ -375,10 +331,22 @@ public class L1TowerInstance extends L1NpcInstance {
 		}
 	}
 
+	private static boolean hasDestroyedAdenSubTowers() {
+		CWorld world = CWorld.getInstance();
+		int destroyed = 0;
+		for (int templateId = ADEN_SUB_TOWER_FIRST; templateId <= ADEN_SUB_TOWER_LAST; templateId++) {
+			for (L1NpcInstance npc : world.getNpcsByTemplateId(templateId)) {
+				if (npc instanceof L1TowerInstance tower && tower.isSubTower() && tower.isDead()
+						&& ++destroyed == 3) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	public boolean isSubTower() {
-		return getNpcTemplate().get_npcId() == 81190
-				|| getNpcTemplate().get_npcId() == 81191
-				|| getNpcTemplate().get_npcId() == 81192
-				|| getNpcTemplate().get_npcId() == 81193;
+		int templateId = getNpcTemplate().get_npcId();
+		return templateId >= ADEN_SUB_TOWER_FIRST && templateId <= ADEN_SUB_TOWER_LAST;
 	}
 }

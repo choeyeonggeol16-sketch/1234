@@ -2,24 +2,22 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
 
 public final class SC_AttackPacketForNpc {
 
 	private static final int WIRE_SIZE =
-			ConnectionConfig.HEADER_SIZE + 18;
+			CIOConfig.HEADER_SIZE + 18;
 
 	private SC_AttackPacketForNpc() {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1Character cha,
 			int npcObjectId,
 			int type) {
@@ -59,14 +57,23 @@ public final class SC_AttackPacketForNpc {
 			L1Character cha,
 			int npcObjectId,
 			int type) {
+        broadcast(anchor, cha, npcObjectId, type, false);
+    }
+
+    public static void broadcastSwing(L1Character anchor, L1Character target, int npcObjectId, int type) {
+        broadcast(anchor, target, npcObjectId, type, true);
+    }
+
+    private static void broadcast(L1Character anchor, L1Character cha, int npcObjectId, int type, boolean swingOnly) {
         if (anchor == null) return;
         final int chaId = cha != null ? cha.getId() : 0;
         final int heading = cha != null ? cha.getHeading() : 0;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendExtended(anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_ATTACKNPC, Opcodes.S_ATTACK, type, npcObjectId, chaId, heading, 0, 0, 0, 0, 0, 0, 0, true);
+        CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ATTACKNPC, Opcodes.S_ATTACK,
+                type, npcObjectId, chaId, heading, swingOnly ? 1 : 0, 0, 0, 0, 0, 0, 0, true);
     }
 
 	private static boolean send0(
-			CIOClient client,
+			CUserSocket client,
 			int type,
 			int npcObjectId,
 			int chaId,
@@ -77,7 +84,7 @@ public final class SC_AttackPacketForNpc {
 		}
 
 		final CUserSocket connection =
-				client.getConnection();
+				client;
 
 		if (connection == null
 				|| !connection.isClientConnected()) {
@@ -93,7 +100,7 @@ public final class SC_AttackPacketForNpc {
 			return false;
 		}
 
-		final WriteBuffer buffer =
+		final Assemble buffer =
 				frame.buffer();
 
 		boolean committed = false;

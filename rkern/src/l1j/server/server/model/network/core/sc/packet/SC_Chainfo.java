@@ -11,10 +11,9 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 import l1j.server.server.Account;
 
@@ -59,7 +58,7 @@ public final class SC_Chainfo {
 		long adenaCount = 0;
 		StringBuilder itemsSb = new StringBuilder();
 
-		String charSql = "SELECT objid, level, Exp, Hp, Mp, Ac, Type FROM characters WHERE char_name=?";
+		String charSql = "SELECT objid, level, Exp, CurHp, CurMp, Ac, Type FROM characters WHERE char_name=?";
 		String adenaSql = "SELECT COALESCE(SUM(count),0) AS count FROM character_items WHERE char_id=? AND item_id=40308";
 		String itemSql = "SELECT enchantlvl, item_name FROM character_items WHERE char_id=? ORDER BY enchantlvl DESC LIMIT 14";
 
@@ -74,8 +73,8 @@ public final class SC_Chainfo {
 						charObjId = rs.getString("objid");
 						level = rs.getInt("level");
 						exp = rs.getInt("Exp");
-						hp = rs.getInt("Hp");
-						mp = rs.getInt("Mp");
+						hp = rs.getInt("CurHp");
+						mp = rs.getInt("CurMp");
 						ac = rs.getInt("Ac");
 						classType = rs.getInt("Type");
 					} else {
@@ -137,19 +136,19 @@ public final class SC_Chainfo {
 
 	private static String getClassType(int classType) {
 		switch (classType) {
-		case 0: case 1: return "군주";
-		case 48: case 61: return "기사";
-		case 37: case 138: return "요정";
-		case 734: case 1186: return "마법사";
-		case 2786: case 2796: return "다크엘프";
-		case 6658: case 6661: return "용기사";
-		case 6671: case 6650: return "환술사";
-		case 12490: case 12494: return "전사";
+		case 0: return "군주";
+		case 1: return "기사";
+		case 2: return "요정";
+		case 3: return "마법사";
+		case 4: return "다크엘프";
+		case 5: return "용기사";
+		case 6: return "환술사";
+		case 7: return "전사";
 		default: return "미확인";
 		}
 	}
 
-	private static void writeImpl(WriteBuffer buffer, Data obj) {
+	private static void writeImpl(Assemble buffer, Data obj) {
 		if (!obj._hasData) {
 			return;
 		}
@@ -164,9 +163,9 @@ public final class SC_Chainfo {
 
     public static boolean send(L1PcInstance receiver, int number, String cha) {
         if (receiver == null) return false;
-        final CIOClient client = receiver.getNetConnection();
+        final CUserSocket client = receiver.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket conn = client.getConnection();
+        final CUserSocket conn = client;
         final Account account = client.getAccount();
         if (conn == null || !conn.isClientConnected() || account == null
                 || client.getActiveChar() != receiver) return false;
@@ -183,7 +182,7 @@ public final class SC_Chainfo {
                     return;
                 }
                 CIOThreadCallback.getInstance().completeSessionReply(client, () -> {
-                    if (client.isConnected() && client.getConnection() == conn
+                    if (client.isConnected() && client == conn
                             && conn.isClientConnected() && client.getAccount() == account
                             && client.getActiveChar() == receiver
                             && receiver.getNetConnection() == client) {
@@ -203,7 +202,7 @@ public final class SC_Chainfo {
         return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
     }
 
-    private static boolean sendPrepared(CIOClient client, CUserSocket conn, Data obj) {
+    private static boolean sendPrepared(CUserSocket client, CUserSocket conn, Data obj) {
         if (!(obj._hasData)) return false;
         final CIOFrame frame = conn.beginDirectFrame(2 + 1 + 4 + bytesOf("캐릭터 정보") + bytesOf("") + bytesOf(obj._chaName) + bytesOf(obj._contentText));
         if (frame == null) return false;

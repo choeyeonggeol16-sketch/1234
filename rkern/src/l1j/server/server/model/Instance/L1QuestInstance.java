@@ -18,13 +18,11 @@
  */
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.character.action.CAttackAction;
 
-import java.util.concurrent.atomic.AtomicInteger;
 
-import l1j.server.server.ThreadPool;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.model.L1Quest;
+import l1j.server.server.model.quest.CQuestSystem;
 
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.templates.L1Npc;
@@ -33,10 +31,20 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 public class L1QuestInstance extends L1NpcInstance {
 
 	private static final long serialVersionUID = 1L;
+    private boolean followerClaimed;
+
+    private synchronized boolean claimFollower() {
+        if (followerClaimed || isDestroyed() || isDead()) return false;
+        followerClaimed = true;
+        return true;
+    }
+
+    private synchronized void releaseFollowerClaim() {
+        if (!isDestroyed()) followerClaimed = false;
+    }
 
 	public L1QuestInstance(L1Npc template) {
 		super(template);
-		_restCallCount = new AtomicInteger(0);
 	}
 
 	@Override
@@ -98,77 +106,65 @@ public class L1QuestInstance extends L1NpcInstance {
 				SC_NPCTalkReturn.send(pc, getId(), "endiaq4");
 			}
 		} else if (npcId == 71062) {
-			if (pc.getQuest().get_step(L1Quest.QUEST_CADMUS) == 2) {
+			if (pc.getQuest().get_step(CQuestSystem.QUEST_CADMUS) == 2) {
 				SC_NPCTalkReturn.send(pc, getId(), "kamit1b");
 			} else {
 				SC_NPCTalkReturn.send(pc, getId(), "kamit1");
 			}
 		} else if (npcId == 71075) {
-			if (pc.getQuest().get_step(L1Quest.QUEST_LIZARD) == 1) {
+			if (pc.getQuest().get_step(CQuestSystem.QUEST_LIZARD) == 1) {
 				SC_NPCTalkReturn.send(pc, getId(), "llizard1b");
 			} else {
 				SC_NPCTalkReturn.send(pc, getId(), "llizard1a");
 			}
 		} else if (npcId == 70957 || npcId == 81209) {
-			if (pc.getQuest().get_step(L1Quest.QUEST_ROI) != 1) {
+			if (pc.getQuest().get_step(CQuestSystem.QUEST_ROI) != 1) {
 				SC_NPCTalkReturn.send(pc, getId(), "roi1");
 			} else {
 				SC_NPCTalkReturn.send(pc, getId(), "roi2");
 			}
 		}
 
-		// 얘 좀 구린듯. interlockedIncrement하는데 compare&Swap이라니. 어차피 intel 기준 lock
-		// xadd 한번만 콜해주면 되는데.-_-
-		if (_restCallCount.getAndIncrement() == 0) {
-			setRest(true);
-		}
-
-		ThreadPool.getInstance().scheduleRequired(new RestMonitor(), REST_MILLISEC);
+		pauseForDialog();
 	}
 
-	@Override
-	public void onFinalAction(L1PcInstance pc, String action) {
-		if (action.equalsIgnoreCase("start")) {
-			int npcId = getNpcTemplate().get_npcId();
-			L1FollowerInstance follow = null;
-			if ((npcId == 71092 || npcId == 71093) && pc.isKnight() && pc.getQuest().get_step(3) == 4) {
-				L1Npc l1npc = NpcTable.getInstance().getTemplate(71093);
-				follow = new L1FollowerInstance(l1npc, this, pc);
-				SC_NPCTalkReturn.send(pc, getId(), "");
-			} else if (npcId == 71094 && pc.isDarkelf() && pc.getQuest().get_step(4) == 1) {
-				L1Npc l1npc = NpcTable.getInstance().getTemplate(71094);
-				follow = new L1FollowerInstance(l1npc, this, pc);
-				SC_NPCTalkReturn.send(pc, getId(), "");
-			} else if (npcId == 71062 && pc.getQuest().get_step(L1Quest.QUEST_CADMUS) == 2) {
-				L1Npc l1npc = NpcTable.getInstance().getTemplate(71062);
+    @Override
+    public void onFinalAction(L1PcInstance pc, String action) {
+        if (!"start".equalsIgnoreCase(action) || pc == null || isDestroyed() || isDead()) return;
+        final int npcId = getNpcTemplate().get_npcId();
+        final int followerId;
+        if ((npcId == 71092 || npcId == 71093) && pc.isKnight() && pc.getQuest().get_step(3) == 4) {
+            followerId = 71093;
+        } else if (npcId == 71094 && pc.isDarkelf() && pc.getQuest().get_step(4) == 1) {
+            followerId = 71094;
+        } else if (npcId == 71062 && pc.getQuest().get_step(CQuestSystem.QUEST_CADMUS) == 2) {
+            if (!pc.getFollowerList().isEmpty()) {
+                SC_NPCTalkReturn.send(pc, getId(), "");
+                return;
+            }
+            followerId = 71062;
+        } else if (npcId == 71075 && pc.getQuest().get_step(CQuestSystem.QUEST_LIZARD) == 1) {
+            followerId = 71075;
+        } else if (npcId == 70957 || npcId == 81209) {
+            followerId = 70957;
+        } else return;
 
-				if (pc.getFollowerList().size() < 1) {
-					follow = new L1FollowerInstance(l1npc, this, pc);
-				}
+        // The PC owner serializes start commands. Do not replace a live
+        // escort with another copy of the same quest NPC.
+        for (L1FollowerInstance existing : pc.getFollowerList().values()) {
+            if (existing != null && !existing.isDestroyed() && existing.getNpcId() == followerId) {
+                SC_NPCTalkReturn.send(pc, getId(), "");
+                return;
+            }
+        }
+        final L1Npc template = CObjectDB.GetNPC(followerId);
+        if (template == null || !claimFollower()) return;
+        try {
+            new L1FollowerInstance(template, this, pc);
+            SC_NPCTalkReturn.send(pc, getId(), "");
+        } finally {
+            releaseFollowerClaim();
+        }
+    }
 
-				SC_NPCTalkReturn.send(pc, getId(), "");
-			} else if (npcId == 71075 && pc.getQuest().get_step(L1Quest.QUEST_LIZARD) == 1) {
-				L1Npc l1npc = NpcTable.getInstance().getTemplate(71075);
-				follow = new L1FollowerInstance(l1npc, this, pc);
-				SC_NPCTalkReturn.send(pc, getId(), "");
-			} else if (npcId == 70957 || npcId == 81209) {
-				L1Npc l1npc = NpcTable.getInstance().getTemplate(70957);
-				follow = new L1FollowerInstance(l1npc, this, pc);
-				SC_NPCTalkReturn.send(pc, getId(), "");
-			}
-		}
-	}
-
-	private static final long REST_MILLISEC = 10000;
-
-	private AtomicInteger _restCallCount;
-
-	public class RestMonitor implements Runnable {
-		@Override
-		public void run() {
-			if (_restCallCount.decrementAndGet() == 0) {
-				setRest(false);
-			}
-		}
-	}
 }

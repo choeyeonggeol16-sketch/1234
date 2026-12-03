@@ -1,6 +1,7 @@
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 
 /**
@@ -9,6 +10,7 @@ import l1j.server.server.model.Instance.L1NpcInstance;
  * - OnTick: while current owner-target Euclidean distance <= saved distance,
  *           schedule another 555ms and keep waiting.
  * - when target moves outside the saved distance, recreate CMoveToTargetAction.
+ * Monsters also resume when the target is already in a usable attack position.
  *
  * This is NOT the body-collision retry action. Body collision stays inside
  * SetMoving. OnStart does not clear SetMoving/PathFind state.
@@ -35,7 +37,7 @@ public final class CMoveToTargetWaitAction {
         // Preserve the original wait deadline when the same waiting action
         // is selected again; a genuine target/range/pending change starts a
         // fresh wait. Repeated SEE/ATTACKED events must not postpone chase.
-        if (ActionAccess.currentAction(creature)
+        if (CCreatureController.currentAction(creature)
                     == CCreatureController.ACTION_MOVE_TO_TARGET_WAIT
                 && creature.getTarget() == target
                 && creature._waitTargetId == target.getId()
@@ -64,7 +66,7 @@ public final class CMoveToTargetWaitAction {
         }
 
         /* Native OnStart only arms the initial wait timer. */
-        ActionAccess.sleep(
+        CCreatureController.sleep(
                 creature,
                 START_WAIT_MS);
     }
@@ -79,7 +81,7 @@ public final class CMoveToTargetWaitAction {
 
         // A queued tick must never resume a successor action. The owner may
         // have switched targets or retired this WAIT during a target read.
-        if (ActionAccess.currentAction(creature)
+        if (CCreatureController.currentAction(creature)
                 != CCreatureController.ACTION_MOVE_TO_TARGET_WAIT) {
             return CCreatureController.RESULT_RUNNING;
         }
@@ -96,12 +98,16 @@ public final class CMoveToTargetWaitAction {
                 (long) target.getY() - creature.getY();
         final long distance2 = dx * dx + dy * dy;
         final long saved = Math.max(0, creature._waitDistance);
+        final boolean withinSavedDistance = distance2 <= saved * saved;
+        final boolean attackPositionOpened = withinSavedDistance
+                && creature instanceof L1MonsterInstance
+                && creature.isAttackPosition(target, creature.getAttackRange());
 
         // The target getters above are not an atomic snapshot of the action.
         // Never arm a stale WAIT timer or promote its old target into a new
         // MOVE_TO_TARGET if another action took ownership in between.
         if (creature.npcActionGeneration() != generation
-                || ActionAccess.currentAction(creature)
+                || CCreatureController.currentAction(creature)
                     != CCreatureController.ACTION_MOVE_TO_TARGET_WAIT
                 || creature.getTarget() != target
                 || creature._waitTargetId != target.getId()
@@ -109,8 +115,8 @@ public final class CMoveToTargetWaitAction {
             return CCreatureController.RESULT_RUNNING;
         }
 
-        if (distance2 <= saved * saved) {
-            ActionAccess.sleep(
+        if (withinSavedDistance && !attackPositionOpened) {
+            CCreatureController.sleep(
                     creature,
                     HOLD_WAIT_MS);
             return CCreatureController.RESULT_RUNNING;
@@ -137,7 +143,7 @@ public final class CMoveToTargetWaitAction {
 
         if (creature == null
                 || result != CCreatureController.RESULT_INVALID
-                || ActionAccess.currentAction(creature)
+                || CCreatureController.currentAction(creature)
                         != CCreatureController.ACTION_MOVE_TO_TARGET_WAIT) {
             return;
         }
@@ -197,7 +203,6 @@ public final class CMoveToTargetWaitAction {
                 && !target.isDead()
                 && target.getCurrentHp() > 0
                 && target.getMapId() == creature.getMapId()
-                && (!target.isInvisble()
-                        || creature.getNpcTemplate().is_agrocoi());
+                && creature.canSeeCombatTarget(target);
     }
 }

@@ -1,0 +1,15 @@
+# Physical weapon damage only. This file has no weapon magic or activation probability.
+# weapon<TAB>item IDs<TAB>PLAYER or BOTH<TAB>lawful:damage,lawful:damage,...
+# Thresholds are inclusive. Unlisted weapons and alignment above the first threshold add zero.
+# Provisional 2018 restoration settings, not an exact NC formula. The table fits the
+# 2014 Powerbook Nightmare measurements at lawful 0, -8552 and -25538. The +6 cap
+# is a later player observation used as an initial value, and shares the report's proposed steps.
+# Nightmare targets players according to a 2017 test. The other profiles use the prior
+# model's unrestricted target eligibility provisionally. Their thresholds are independently editable.
+# 2014 measurements: https://www.inven.co.kr/board/lineage/348/1452
+# 2017 test: https://blog.livedoor.jp/juiz_aden/archives/18280425.html
+# Later cap observation: https://lineage1.games/article.php?story=20211203035956518
+weapon	1136,622	PLAYER	-5000:1,-10000:2,-15000:3,-20000:4,-26000:5,-30000:6
+weapon	1137	BOTH	-5000:1,-10000:2,-15000:3,-20000:4,-26000:5,-30000:6
+weapon	202002,203002	BOTH	-5000:1,-10000:2,-15000:3,-20000:4,-26000:5,-30000:6
+weapon	217	BOTH	-5000:1,-10000:2,-15000:3,-20000:4,-26000:5,-30000:6

@@ -1,10 +1,22 @@
 package l1j.server.server.model.ai.core;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.utils.GameUtils;
 
 public final class PathFinder {
+
+    private final long[] targetPassingPositions = new long[15];
+    private final long[] leaderPassingPositions = new long[15];
+
+    public long[] targetPassingPositions() {
+        return targetPassingPositions;
+    }
+
+    public long[] leaderPassingPositions() {
+        return leaderPassingPositions;
+    }
 
     /* Static route trace only. Disable after validation. */
     private static final boolean DEBUG_FLOW = false;
@@ -51,7 +63,7 @@ public final class PathFinder {
      * hand-off. Fixed primitive workspace belongs to the existing per-owner
      * AstarProvider PathFinder; no per-search nodes, queue or worker allocation.
      */
-    private static final int BODY_ROUTE_RADIUS = 32;
+    private static final int BODY_ROUTE_RADIUS = 20;
     private static final int BODY_ROUTE_LOCAL_RADIUS = 12;
     private static final int BODY_ROUTE_SIDE = BODY_ROUTE_RADIUS * 2 + 1;
     private static final int BODY_ROUTE_CELLS = BODY_ROUTE_SIDE * BODY_ROUTE_SIDE;
@@ -74,7 +86,7 @@ public final class PathFinder {
      * the ordinary atomic WorldCollisionHash reservation/commit.
      */
     public void scanBodyRoute(
-            final L1Object actor,
+            final CWorldObject actor,
             final int goalX,
             final int goalY,
             final boolean stopAtGoal) {
@@ -89,7 +101,7 @@ public final class PathFinder {
      * reserved by this scan: the caller must claim its chosen slot afterwards.
      */
     public void scanBodyRouteToMeleeRing(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int candidateMask) {
@@ -98,37 +110,60 @@ public final class PathFinder {
     }
 
     private void scanBodyRouteInternal(
-            final L1Object actor,
+            final CWorldObject actor,
             final int goalX,
             final int goalY,
             final boolean stopAtGoal,
             final int candidateMask) {
-        final int sx = actor == null ? 0 : actor.getX();
-        final int sy = actor == null ? 0 : actor.getY();
-        // Preserve the cheap local search for ordinary crowds. Failure within
-        // this window does not establish that another entrance is unreachable.
-        scanBodyRouteWindow(actor, goalX, goalY, stopAtGoal, candidateMask,
-                sx, sy, BODY_ROUTE_LOCAL_RADIUS);
-        if (actor == null) return;
-        if (stopAtGoal && bodyRouteDistanceTo(goalX, goalY) >= 0) return;
-        if (!stopAtGoal && candidateMask != 0) {
-            for (int h = 0; h < 8; h++) {
-                if ((candidateMask & (1 << h)) != 0
-                        && bodyRouteDistanceTo(goalX + DX[h], goalY + DY[h]) >= 0) {
+        if (actor == null) {
+            scanBodyRouteWindow(null, goalX, goalY, stopAtGoal, 0,
+                    0, 0, BODY_ROUTE_LOCAL_RADIUS);
+            return;
+        }
+
+        final int sx = actor.getX();
+        final int sy = actor.getY();
+        // A local search cannot reach a goal that lies outside its window.
+        final int localRing = stopAtGoal ? 0 : localBodyRouteRing(sx, sy, goalX, goalY, candidateMask);
+        if (stopAtGoal ? inBodyRouteWindow(sx, sy, goalX, goalY, BODY_ROUTE_LOCAL_RADIUS) : localRing != 0) {
+            scanBodyRouteWindow(actor, goalX, goalY, stopAtGoal, localRing,
+                    sx, sy, BODY_ROUTE_LOCAL_RADIUS);
+            if (stopAtGoal && bodyRouteDistanceTo(goalX, goalY) >= 0) return;
+            for (int heading = 0; heading < 8; heading++) {
+                if ((localRing & (1 << heading)) != 0
+                        && bodyRouteDistanceTo(goalX + DX[heading], goalY + DY[heading]) >= 0) {
                     return;
                 }
             }
         }
-        // Center the larger bounded window between actor and destination so
-        // BOTH ends and opposite-side melee slots remain inside the workspace.
-        // Reuse the same primitive buffers; no queue/nodes allocated per scan.
+        // Keep the original fallback window centered between actor and goal.
         scanBodyRouteWindow(actor, goalX, goalY, stopAtGoal, candidateMask,
                 (int) (((long) sx + goalX) / 2L),
                 (int) (((long) sy + goalY) / 2L), BODY_ROUTE_RADIUS);
     }
 
+    private static int localBodyRouteRing(
+            final int sx, final int sy, final int x, final int y, final int candidateMask) {
+        if (inBodyRouteWindow(sx, sy, x, y, BODY_ROUTE_LOCAL_RADIUS - 1)) return candidateMask;
+        if (!inBodyRouteWindow(sx, sy, x, y, BODY_ROUTE_LOCAL_RADIUS + 1)) return 0;
+        int local = 0;
+        for (int heading = 0; heading < 8; heading++) {
+            final int bit = 1 << heading;
+            if ((candidateMask & bit) != 0
+                    && inBodyRouteWindow(sx, sy, x + DX[heading], y + DY[heading], BODY_ROUTE_LOCAL_RADIUS)) {
+                local |= bit;
+            }
+        }
+        return local;
+    }
+
+    private static boolean inBodyRouteWindow(
+            final int sx, final int sy, final int x, final int y, final int radius) {
+        return Math.abs((long) x - sx) <= radius && Math.abs((long) y - sy) <= radius;
+    }
+
     private void scanBodyRouteWindow(
-            final L1Object actor,
+            final CWorldObject actor,
             final int goalX,
             final int goalY,
             final boolean stopAtGoal,
@@ -170,7 +205,7 @@ public final class PathFinder {
         int write = 1;
         bodyRouteQueue[0] = root;
 
-        final int favored = headingFromDelta(
+        final int favored = GameUtils.headingFromDelta(
                 Integer.compare(goalX, actor.getX()),
                 Integer.compare(goalY, actor.getY()));
         final int preferred = favored < 0 ? 0 : favored;
@@ -220,7 +255,7 @@ public final class PathFinder {
                     if (ox >= -1 && ox <= 1
                             && oy >= -1 && oy <= 1
                             && (ox | oy) != 0) {
-                        final int ringHeading = headingFromDelta(ox, oy);
+                        final int ringHeading = GameUtils.headingFromDelta(ox, oy);
                         if (ringHeading >= 0) {
                             remainingRingMask &= ~(1 << ringHeading);
                             if (remainingRingMask == 0) {
@@ -332,7 +367,7 @@ public final class PathFinder {
      * follow/group movement is not changed by this combat restoration.
      */
     public Node searchTail(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId,
@@ -405,7 +440,7 @@ public final class PathFinder {
      * Return the real target coordinate as the destination.
      */
     private Node searchNativeDirectDestination(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId,
@@ -473,7 +508,7 @@ public final class PathFinder {
      * persistent first destination used by the near chase.
      */
     private Node searchNativeMacroDestination(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId) {
@@ -506,7 +541,7 @@ public final class PathFinder {
      * - once reached, call PathFind again.
      */
     private Node searchNativeDestination(
-            final L1Object actor,
+            final CWorldObject actor,
             final int targetX,
             final int targetY,
             final int mapId,
@@ -618,7 +653,7 @@ public final class PathFinder {
         return nativeDestination;
     }
 
-    private Node searchLegacyStep(L1Object actor, int targetX, int targetY, int mapId, boolean useObjects) {
+    private Node searchLegacyStep(CWorldObject actor, int targetX, int targetY, int mapId, boolean useObjects) {
         lastResult = RESULT_NO_ROUTE;
         lastBlockType = WorldCollisionHash.MOVE_CLEAR;
 
@@ -796,13 +831,13 @@ public final class PathFinder {
     }
 
     public int calcheading(int myX, int myY, int targetX, int targetY) {
-        return headingFromDelta(
+        return GameUtils.headingFromDelta(
                 Integer.compare(targetX, myX),
                 Integer.compare(targetY, myY));
     }
 
     public void armInitialChaseAstarTransition(
-            final L1Object actor) {
+            final CWorldObject actor) {
 
         if (!lastNativeAstarBuilt
                 || actor == null
@@ -820,7 +855,7 @@ public final class PathFinder {
     }
 
     public boolean consumeInitialChaseAstarTransition(
-            final L1Object actor) {
+            final CWorldObject actor) {
 
         if (actor == null || actor.getId() == 0) {
             return false;
@@ -840,7 +875,7 @@ public final class PathFinder {
     }
 
     private void observeInitialChaseActor(
-            final L1Object actor) {
+            final CWorldObject actor) {
 
         if (actor == null || actor.getId() == 0) {
             return;
@@ -855,7 +890,7 @@ public final class PathFinder {
         }
     }
 
-    public void invalidate(L1Object actor, int mapId) {
+    public void invalidate(CWorldObject actor, int mapId) {
         if (actor == null || actor.getId() == 0) {
             return;
         }
@@ -877,7 +912,7 @@ public final class PathFinder {
     // ------------------------------------------------------------------
 
     private long getNativeWaypoint(
-            final L1Object actor,
+            final CWorldObject actor,
             final int mapId,
             final int sx,
             final int sy) {
@@ -911,7 +946,7 @@ public final class PathFinder {
     }
 
     private void cacheNativeWaypoint(
-            final L1Object actor,
+            final CWorldObject actor,
             final int mapId,
             final long waypoint) {
 
@@ -928,7 +963,7 @@ public final class PathFinder {
     }
 
     private void clearNativeWaypoint(
-            final L1Object actor,
+            final CWorldObject actor,
             final int mapId) {
 
         final int actorId = actor.getId();
@@ -948,7 +983,7 @@ public final class PathFinder {
     // ------------------------------------------------------------------
 
     private long getCachedWaypoint(
-            L1Object actor,
+            CWorldObject actor,
             int mapId,
             int sx,
             int sy,
@@ -1037,7 +1072,7 @@ public final class PathFinder {
         return waypoint;
     }
 
-    private void cacheWaypoint(L1Object actor, int mapId, int sx, int sy, int targetX, int targetY, long waypoint) {
+    private void cacheWaypoint(CWorldObject actor, int mapId, int sx, int sy, int targetX, int targetY, long waypoint) {
         final int actorId = actor.getId();
 
         if (actorId == 0) {
@@ -1054,7 +1089,7 @@ public final class PathFinder {
     }
 
 
-    private void clearCachedWaypoint(L1Object actor, int mapId) {
+    private void clearCachedWaypoint(CWorldObject actor, int mapId) {
         final int actorId = actor.getId();
 
         if (actorId == 0) {
@@ -1145,22 +1180,7 @@ public final class PathFinder {
             return sx > 0 ? 2 : 6;
         }
 
-        return headingFromDelta(sx, sy);
-    }
-
-    private static int headingFromDelta(
-            final int dx,
-            final int dy) {
-
-        if (dx == 0 && dy < 0) return 0;
-        if (dx > 0 && dy < 0) return 1;
-        if (dx > 0 && dy == 0) return 2;
-        if (dx > 0 && dy > 0) return 3;
-        if (dx == 0 && dy > 0) return 4;
-        if (dx < 0 && dy > 0) return 5;
-        if (dx < 0 && dy == 0) return 6;
-        if (dx < 0 && dy < 0) return 7;
-        return -1;
+        return GameUtils.headingFromDelta(sx, sy);
     }
 
     private static String traceModeName(final int mode) {

@@ -12,7 +12,7 @@ import gnu.trove.map.hash.TLongObjectHashMap;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.gametime.L1GameTimeClock;
+import l1j.server.server.model.gametime.CGameTime;
 
 public class Dungeon {
 
@@ -118,8 +118,7 @@ public class Dungeon {
 	}
 
 	public boolean dg(int locX, int locY, int mapId, L1PcInstance pc) {
-		int servertime = L1GameTimeClock.getInstance().getGameTime().getSeconds();
-		int nowtime = servertime % 86400;
+		int nowtime = CGameTime.getSecondOfDay();
 		
 		long key = makeKey(mapId, locX, locY);
 		if (_dungeonMap.containsKey(key)) {
@@ -144,24 +143,24 @@ public class Dungeon {
 						&& nowtime < 115 * 360 // 10.30~11. 30
 						|| nowtime >= 135 * 360 && nowtime < 145 * 360 || nowtime >= 165 * 360 && nowtime < 175 * 360 || nowtime >= 195 * 360 && nowtime < 205 * 360
 						|| nowtime >= 225 * 360 && nowtime < 235 * 360) {
-					if ((pc.getInventory().hasItemDirect(40299, 1) && dungeonType == DungeonType.SHIP_FOR_GLUDIN) // TalkingIslandShiptoAdenMainland
-							|| (pc.getInventory().hasItemDirect(40301, 1) && dungeonType == DungeonType.SHIP_FOR_HEINE) // AdenMainlandShiptoForgottenIsland
-							|| (pc.getInventory().hasItemDirect(40302, 1) && dungeonType == DungeonType.SHIP_FOR_PI)) { // ShipPirateislandtoHiddendock
+					if ((pc.getInventory().HaveItemAmount(40299, 1) && dungeonType == DungeonType.SHIP_FOR_GLUDIN) // TalkingIslandShiptoAdenMainland
+							|| (pc.getInventory().HaveItemAmount(40301, 1) && dungeonType == DungeonType.SHIP_FOR_HEINE) // AdenMainlandShiptoForgottenIsland
+							|| (pc.getInventory().HaveItemAmount(40302, 1) && dungeonType == DungeonType.SHIP_FOR_PI)) { // ShipPirateislandtoHiddendock
 						teleportable = true;
 					}
 				} else if (nowtime >= 0 && nowtime < 360 || nowtime >= 30 * 360 && nowtime < 40 * 360 || nowtime >= 60 * 360 && nowtime < 70 * 360 || nowtime >= 90 * 360
 						&& nowtime < 100 * 360 || nowtime >= 120 * 360 && nowtime < 130 * 360 || nowtime >= 150 * 360 && nowtime < 160 * 360 || nowtime >= 180 * 360
 						&& nowtime < 190 * 360 || nowtime >= 210 * 360 && nowtime < 220 * 360) {
-					if ((pc.getInventory().hasItemDirect(40298, 1) && dungeonType == DungeonType.SHIP_FOR_TI) // AdenMainlandShiptoTalkingIsland
-							|| (pc.getInventory().hasItemDirect(40300, 1) && dungeonType == DungeonType.SHIP_FOR_FI) // ForgottenIslandShiptoAdenMainland
-							|| (pc.getInventory().hasItemDirect(40303, 1) && dungeonType == DungeonType.SHIP_FOR_HIDDENDOCK)) { // ShipHiddendocktoPirateisland
+					if ((pc.getInventory().HaveItemAmount(40298, 1) && dungeonType == DungeonType.SHIP_FOR_TI) // AdenMainlandShiptoTalkingIsland
+							|| (pc.getInventory().HaveItemAmount(40300, 1) && dungeonType == DungeonType.SHIP_FOR_FI) // ForgottenIslandShiptoAdenMainland
+							|| (pc.getInventory().HaveItemAmount(40303, 1) && dungeonType == DungeonType.SHIP_FOR_HIDDENDOCK)) { // ShipHiddendocktoPirateisland
 						teleportable = true;
 					}
 				}
 			}
 
 			if (teleportable) {
-				pc.start_teleport(newX, newY, newMap, heading, 169, false, false);
+				pc.TeleportToLocation(newX, newY, newMap, heading, 169, false, false);
 				return true;
 			}
 		}

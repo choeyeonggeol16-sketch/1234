@@ -4,7 +4,7 @@ import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.User;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
@@ -20,7 +20,7 @@ final class LegacyEquipmentExchangeReceipt {
 
     public static void exchangeLegacyItem(L1PcInstance pc, L1ItemInstance source) {
         if (pc == null || source == null
-                || pc.getInventory().getItem(source.getId()) != source) return;
+                || pc.getInventory().GetByServerID(source.getId()) != source) return;
         final int id = source.getItemId();
         final int rewardId;
         if (id >= 40280 && id <= 40288) {

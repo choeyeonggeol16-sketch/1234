@@ -1,7 +1,6 @@
 package l1j.server.server.utils;
 
 import java.util.Arrays;
-import l1j.server.server.model.Ability;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 public class StatContext {
@@ -9,6 +8,7 @@ public class StatContext {
     private final int statValue;
     private int targetType;
     private final int[] stats = new int[6]; // [0]STR, [1]INT, [2]WIS, [3]DEX, [4]CON, [5]CHA
+    private final int[] pureStats = new int[6];
 
     public StatContext(int classType, int statValue) {
         this.classType = classType;
@@ -29,39 +29,33 @@ public class StatContext {
     public boolean resolve(L1PcInstance pc) {
         if (pc == null) return false;
         
-        Ability ability = pc.getAbility();
-        
-        int[] currentStats = {
-            ability.getStr() + ability.getAddedStr(),
-            ability.getInt() + ability.getAddedInt(),
-            ability.getWis() + ability.getAddedWis(),
-            ability.getDex() + ability.getAddedDex(),
-            ability.getCon() + ability.getAddedCon(),
-            ability.getCha() + ability.getAddedCha()
-        };
-
+        final boolean redistributing = pc.getReturnStat() != 0;
+        final var stage = redistributing ? pc.rst : null;
         this.targetType = 0;
-        for (int i = 0; i < stats.length; i++) {
-            if (this.stats[i] == -1) {
-                this.stats[i] = currentStats[i];
-            } else if (this.targetType == 0 && this.stats[i] != currentStats[i]) {
-                this.targetType = i + 1;
-            }
-        }
-
-        if (pc.getReturnStat() != 0) {
-            ability.setStr((byte) (this.stats[0] - ability.getAddedStr()));
-            ability.setInt((byte) (this.stats[1] - ability.getAddedInt()));
-            ability.setWis((byte) (this.stats[2] - ability.getAddedWis()));
-            ability.setDex((byte) (this.stats[3] - ability.getAddedDex()));
-            ability.setCon((byte) (this.stats[4] - ability.getAddedCon()));
-            ability.setCha((byte) (this.stats[5] - ability.getAddedCha()));
-            return true;
-        }
-
-        return this.targetType > 0;
+        resolveStat(0, stage == null ? pc.GetStatStr() : stage.basestr + stage.str, pc.GetAddedStatStr());
+        resolveStat(1, stage == null ? pc.GetStatInt() : stage.baseint + stage.Int, pc.GetAddedStatInt());
+        resolveStat(2, stage == null ? pc.GetStatWis() : stage.basewis + stage.wis, pc.GetAddedStatWis());
+        resolveStat(3, stage == null ? pc.GetStatDex() : stage.basedex + stage.dex, pc.GetAddedStatDex());
+        resolveStat(4, stage == null ? pc.GetStatCon() : stage.basecon + stage.con, pc.GetAddedStatCon());
+        resolveStat(5, stage == null ? pc.GetStatCha() : stage.basecha + stage.cha, pc.GetAddedStatCha());
+        return redistributing || targetType > 0;
     }
-    
+
+    private void resolveStat(int index, int pure, int added) {
+        final int currentTotal = effective(pure + added);
+        final int preview = stats[index] == -1 ? currentTotal : effective(stats[index]);
+        stats[index] = preview;
+        // The client requests a projected total. Apply that change to the staged
+        // allocation while keeping the character's current equipment and buffs.
+        pureStats[index] = effective(preview == currentTotal ? pure : preview - added);
+        if (targetType == 0 && preview != currentTotal) targetType = index + 1;
+    }
+
+    private static int effective(int stat) { return Math.clamp(stat, 0, 127); }
+
+    public int getTotalStat(int index) { return stats[index]; }
+    public int getPureStat(int index) { return pureStats[index]; }
+
     public int[] getStats() { 
         return stats.clone(); 
     }

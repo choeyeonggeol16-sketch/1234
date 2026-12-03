@@ -1,57 +1,49 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.CacheD;
-import l1j.server.IndunSystem.MiniGame.L1Gambling;
-import l1j.server.IndunSystem.MiniGame.L1Gambling3;
-import l1j.server.MJCaptchaSystem.Loader.MJCaptchaLoadManager;
-import l1j.server.MJSurveySystem.MJSurveyFactory;
-import l1j.server.MJSurveySystem.MJSurveySystemLoader;
-import l1j.server.MJTemplate.MJL1Type;
-import l1j.server.Stadium.StadiumManager;
-import l1j.server.server.DungeonTimeCommand;
-import l1j.server.server.GMCommands;
-import l1j.server.server.SkillMsgMute;
+import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
+import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
-import l1j.server.server.datatables.BuddyTable;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
-import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.datatables.SpamTable;
-import l1j.server.server.model.L1Buddy;
-import l1j.server.server.model.L1ChatParty;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1ClanRanking;
-import l1j.server.server.model.L1ClanRanking.RankData;
-import l1j.server.server.model.L1ExcludingList;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Party;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1ChatParty;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.rank.L1ClanRanking;
+import l1j.server.server.model.rank.L1ClanRanking.RankData;
+import l1j.server.server.model.L1ExcludingList;
+import l1j.server.server.model.character.post.PostUtil;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.monitor.Logger.ChatType;
-import l1j.server.server.monitor.LoggerInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SLOT_CHANGE;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_NewChat;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_Pledge;
 import l1j.server.server.model.network.core.sc.packet.SC_RankingClan;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.logd.CLogD.ChatType;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SLOT_CHANGE;
+import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1CharName;
 import l1j.server.server.utils.StatContext;
 
@@ -72,7 +64,7 @@ public final class CS_Craft {
 	private CS_Craft() {
 	}
 
-	public static void handle(CIOClient client, int type, int p1, int p2, int p3, long l0, long l1, String s0, String s1) {
+	public static void handle(CUserSocket client, int type, int p1, int p2, int p3, long l0, long l1, String s0, String s1) {
 		if (client == null) {
 			return;
 		}
@@ -144,7 +136,7 @@ public final class CS_Craft {
             after.first = ClanBuffTable.getRandomBuff(draft); draft.setBuffFirst(after.first);
             after.second = ClanBuffTable.getRandomBuff(draft); draft.setBuffSecond(after.second);
             after.third = ClanBuffTable.getRandomBuff(draft);
-            stageClanBuff(tx, clan, before, after);
+            stageClanBuff(tx, clan, before, after, false);
             tx.commit(() -> {
                 after.install(clan);
                 l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff.send(pc, pc);
@@ -174,12 +166,12 @@ public final class CS_Craft {
             int fee = buffCheck == 1 ? 0 : buffCheck == 2 ? 1000 : 500000;
             if (fee > 0 && !tx.debit(40308, fee)) return;
             if (buffCheck != 2) after.selection = buffNum;
-            stageClanBuff(tx, clan, before, after);
+            stageClanBuff(tx, clan, before, after, false);
             tx.commit(() -> {
                 after.install(clan);
                 if (buffCheck == 2) {
                     SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-                    pc.start_teleport(buff.teleportX, buff.teleportY, (short) buff.teleportM,
+                    pc.TeleportToLocation(buff.teleportX, buff.teleportY, (short) buff.teleportM,
                             pc.getHeading(), 169, true, false);
                 } else l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff.send(pc, pc);
             });
@@ -194,7 +186,7 @@ public final class CS_Craft {
 		if (pc == null || (slot != 0 && slot != 1)
                 || (equipType != 16 && equipType != 8)) return;
         if (pc.getTradeID() != 0 || pc.isTradeResolving()) return;
-        final L1PcInventory inventory = pc.getInventory();
+        final CUserInventory inventory = pc.getInventory();
         if (!inventory.tryBeginEquipmentChange()) {
             SC_SystemMessage.send(pc, "아이템 처리 중입니다. 잠시 후 다시 시도하세요.");
             return;
@@ -217,6 +209,7 @@ public final class CS_Craft {
         if (pc == null || pc.getClan() == null || buffId < 0 || buffId >= 4) return;
         final L1Clan clan = pc.getClan();
         synchronized (clan) {
+        if (clan.hasPendingBlessingExpiry() || pc.getClan() != clan) return;
         if (!pc.isGm() && !pc.isCrown() && pc.getClanRank() != 9 && pc.getClanRank() != 3) {
             SC_ServerMessage.send(pc, 4648); return;
         }
@@ -227,18 +220,19 @@ public final class CS_Craft {
             after.bless = buffId + 1;
             after.times[buffId] = before.times[buffId] > 0 ? before.times[buffId] : 172800;
             if (!pc.isGm()) after.points -= fee;
-            stageClanBuff(tx, clan, before, after);
+            stageClanBuff(tx, clan, before, after, true);
             tx.commit(() -> {
-                after.install(clan);
+                final long generation = after.installBlessing(clan);
                 for (L1PcInstance member : clan.getOnlineClanMember()) {
                     if (member == null) continue;
                     final int stamp = member.getSessionStamp();
                     l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
                             .completeWarehouseMove(member, stamp, () -> {
-                        if (member.getClanid() != clan.getClanId()) return;
-                        if (before.bless != 0 && member.hasSkillEffect(504 + before.bless)) {
-                            member.removeSkillEffect(504 + before.bless);
-                            SC_ActionUI2.send(member, 2723 + before.bless, 1, 0, 7231 + before.bless * 2, 0);
+                        if (member.getClan() != clan || !clan.matchesBlessing(after.bless, generation)) return;
+                        for (int previous = 1; previous <= 4; previous++) {
+                            if (!member.hasSkillEffect(504 + previous)) continue;
+                            member.removeSkillEffect(504 + previous);
+                            SC_ActionUI2.send(member, 2723 + previous, 1, 0, 7231 + previous * 2, 0);
                         }
                         SC_Pledge.sendBless(member, clan, after.bless);
                         L1SkillUse.cast(member, buffId + 505, member.getId(), member.getX(), member.getY(),
@@ -259,18 +253,27 @@ public final class CS_Craft {
         ClanBuffImage(L1Clan clan) {
             selection = clan.getEinhasadBlessBuff(); first = clan.getBuffFirst();
             second = clan.getBuffSecond(); third = clan.getBuffThird();
-            bless = clan.getBless(); points = clan.getBlessCount(); times = clan.getBuffTime().clone();
+            bless = clan.getBless(); points = clan.getBlessCount(); times = clan.getBuffTime();
         }
         void install(L1Clan clan) {
-            clan.setEinhasadBlessBuff(selection); clan.setBuffFirst(first);
-            clan.setBuffSecond(second); clan.setBuffThird(third);
-            clan.setBless(bless); clan.setBlessCount(points);
-            for (int i=0; i<4; i++) clan.setBuffTime(i, times[i]);
+            synchronized (clan) {
+                clan.setEinhasadBlessBuff(selection); clan.setBuffFirst(first);
+                clan.setBuffSecond(second); clan.setBuffThird(third);
+            }
+        }
+        long installBlessing(L1Clan clan) {
+            synchronized (clan) {
+                install(clan);
+                clan.setBuffTime(times[0], times[1], times[2], times[3]);
+                clan.setBlessCount(points);
+                clan.setBless(bless);
+                return clan.getBlessing().generation();
+            }
         }
     }
 
     private static void stageClanBuff(L1InventoryTransaction tx, L1Clan clan,
-            ClanBuffImage before, ClanBuffImage after) {
+            ClanBuffImage before, ClanBuffImage after, boolean blessing) {
         final int clanId = clan.getClanId();
         tx.requireTables("clan_data");
         tx.sql(con -> {
@@ -281,17 +284,21 @@ public final class CS_Craft {
                 try (java.sql.ResultSet rows = check.executeQuery()) {
                     if (!rows.next() || rows.getInt(1)!=before.selection || rows.getInt(2)!=before.first
                             || rows.getInt(3)!=before.second || rows.getInt(4)!=before.third
-                            || rows.getInt(5)!=before.bless || rows.getInt(6)!=before.points)
+                            || (blessing && (rows.getInt(5)!=before.bless || rows.getInt(6)!=before.points)))
                         throw new SQLException("Clan buff preimage changed");
                 }
             }
-            try (PreparedStatement ps = con.prepareStatement("UPDATE clan_data SET EinhasadBlessBuff=?,"
-                    + "Buff_List1=?,Buff_List2=?,Buff_List3=?,bless=?,bless_count=?,"
-                    + "attack=?,defence=?,pvpattack=?,pvpdefence=? WHERE clan_id=?")) {
+            String sql = "UPDATE clan_data SET EinhasadBlessBuff=?,Buff_List1=?,Buff_List2=?,Buff_List3=?"
+                    + (blessing ? ",bless=?,bless_count=?,attack=?,defence=?,pvpattack=?,pvpdefence=?" : "")
+                    + " WHERE clan_id=?";
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
                 ps.setInt(1,after.selection);ps.setInt(2,after.first);ps.setInt(3,after.second);
-                ps.setInt(4,after.third);ps.setInt(5,after.bless);ps.setInt(6,after.points);
-                for(int i=0;i<4;i++)ps.setInt(7+i,after.times[i]);
-                ps.setInt(11,clanId);
+                ps.setInt(4,after.third);
+                if (blessing) {
+                    ps.setInt(5,after.bless);ps.setInt(6,after.points);
+                    for (int i=0; i<4; i++) ps.setInt(7+i,after.times[i]);
+                }
+                ps.setInt(blessing ? 11 : 5,clanId);
                 if (ps.executeUpdate()>1) throw new SQLException("Duplicate clan identity");
             }
         });
@@ -302,7 +309,7 @@ public final class CS_Craft {
 			// Refuse before touching the target or charging the fee.  Inventory
 			// update/save gates run too late to undo a direct setBless call.
 			if (pc == null || pc.isItemTransferBusy() || pc.getTradeID() != 0) return;
-			final L1ItemInstance targetItem = pc.getInventory().getItem(sealItemObjId);
+			final L1ItemInstance targetItem = pc.getInventory().GetByServerID(sealItemObjId);
 
 			if (targetItem == null || targetItem.getItem().getType2() == 0) {
 				SC_ServerMessage.send(pc, 79);
@@ -320,7 +327,7 @@ public final class CS_Craft {
 			}
 
 			final int sealFee = 100000;
-			if (!pc.getInventory().checkItem(40308, sealFee)) {
+			if (!pc.getInventory().HaveItemByClassId(40308, sealFee)) {
 				pc.sendPackets("아데나 100,000원이 부족합니다.");
 				return;
 			}
@@ -357,56 +364,79 @@ public final class CS_Craft {
 		SC_RankingClan.send(pc, allDatas);
 	}
 
-	private static void handleNewStat(L1PcInstance pc, CIOClient client, StatContext ctx) {
-		/*
-		 * 원본 그대로.
-		 */
-		if (pc == null || !ctx.resolve(pc)) {
+	private static void handleNewStat(L1PcInstance pc, CUserSocket client, StatContext ctx) {
+		if (pc == null || ctx == null || !ctx.resolve(pc)) {
 			return;
 		}
 		SC_CHAR_STAT.sendCreate(client, client, ctx);
 	}
 
-	private static void handleExclude(L1PcInstance pc, int type, int subType, String charName) {
-		if (pc == null) {
-			return;
-		}
+    private static void handleExclude(L1PcInstance pc, int type, int subType, String charName) {
+        if (pc == null) return;
+        if (type == 0) {
+            final L1ExcludingList list = pc.getBlockList();
+            for (int category = L1ExcludingList.CHAT; category <= L1ExcludingList.LETTER; category++) {
+                SC_PacketBox.send(pc, SC_PacketBox.SHOW_LIST_EXCLUDE,
+                        list == null ? null : list.getExcludeList(category), category);
+            }
+            return;
+        }
+        if ((subType != L1ExcludingList.CHAT && subType != L1ExcludingList.LETTER)
+                || charName == null || charName.isEmpty()) return;
+        if (charName.equalsIgnoreCase(pc.getName())) {
+            SC_SystemMessage.send(pc, "자기 자신은 차단할 수 없습니다.");
+            return;
+        }
 
-		final L1ExcludingList exList = SpamTable.getInstance().getExcludeTable(pc.getId());
+        final CUserDb names = CUserDb.getInstance();
+        final L1CharName exact = names.GetCharName(charName);
+        final L1CharName target = exact == null ? names.getUniqueCharNameIgnoringCase(charName) : exact;
+        if (target == null && pc.getBlockList() == null) return;
+        final L1ExcludingList list = pc.blockListForUpdate();
+        synchronized (list) {
+            final var existing = list.find(subType, target == null ? 0 : target.getId(), charName);
+            if (existing == null && (target == null || target.getId() == pc.getId()
+                    || list.size(subType) >= L1ExcludingList.WIRE_LIMIT)) return;
+            if (!list.beginChange()) return;
+            final boolean add = existing == null;
+            final var entry = add ? new L1ExcludingList.Entry(subType, target.getId(), target.getName()) : existing;
+            final var legacy = !add && entry.id() > 0 ? list.findLegacy(subType, charName) : null;
+            final int stamp = pc.getSessionStamp(), ownerId = pc.getId();
+            final var actor = new java.lang.ref.WeakReference<>(pc);
+            final var socket = new java.lang.ref.WeakReference<>(pc.getNetConnection());
+            try {
+                CacheD.getInstance().submitDbJobRetryOrdered(ownerId, PostUtil.mailboxOrderKey(pc.getName()), () -> {
+                    writeExclude(ownerId, entry, legacy, add);
+                    synchronized (list) {
+                        final L1PcInstance owner = actor.get();
+                        if (owner != null) {
+                            if (add) owner.AddBlockList(list, entry);
+                            else owner.DeleteBlockList(list, entry, legacy);
+                        }
+                        list.finishChange();
+                    }
+                    final CUserSocket session = socket.get();
+                    if (session == null) return;
+                    try {
+                        l1j.server.server.model.network.thread.CIOThreadCallback.getInstance().completeSession(session, () -> {
+                            final L1PcInstance recipient = session.getActiveChar();
+                            if (recipient == null || recipient.getId() != ownerId
+                                    || recipient.getSessionStamp() != stamp || recipient.getBlockList() != list) return;
+                            SC_PacketBox.send(recipient, add ? SC_PacketBox.ADD_EXCLUDE : SC_PacketBox.REM_EXCLUDE,
+                                    subType, entry.displayName());
+                        });
+                    } catch (RuntimeException failure) {
+                        _log.log(java.util.logging.Level.FINE, "Exclude notification unavailable", failure);
+                    }
+                });
+            } catch (RuntimeException refused) {
+                list.finishChange();
+                _log.log(java.util.logging.Level.WARNING, "Character exclude save not admitted", refused);
+            }
+        }
+    }
 
-		if (type == 0) {
-			SC_PacketBox.send(pc, SC_PacketBox.SHOW_LIST_EXCLUDE, exList.getExcludeList(0), 0);
-			SC_PacketBox.send(pc, SC_PacketBox.SHOW_LIST_EXCLUDE, exList.getExcludeList(1), 1);
-			return;
-		}
-
-		if (charName == null || charName.isEmpty()) {
-			return;
-		}
-
-		if (charName.equalsIgnoreCase(pc.getName())) {
-			SC_SystemMessage.send(pc, "자기 자신은 차단할 수 없습니다.");
-			return;
-		}
-
-		if (exList.contains(subType, charName)) {
-			delExclude(pc, subType, charName);
-			exList.remove(subType, charName);
-			SC_PacketBox.send(pc, SC_PacketBox.REM_EXCLUDE, subType, charName);
-			return;
-		}
-
-		for (L1CharName cn : CharacterTable.getInstance().getCharNameList()) {
-			if (charName.equalsIgnoreCase(cn.getName())) {
-				exList.add(subType, cn.getName());
-				insertExclude(pc, subType, cn.getId(), cn.getName());
-				SC_PacketBox.send(pc, SC_PacketBox.ADD_EXCLUDE, subType, charName);
-				return;
-			}
-		}
-	}
-
-	private static void handleChat(L1PcInstance pc, CIOClient client, int chatType, String message, String targetName) {
+	private static void handleChat(L1PcInstance pc, CUserSocket client, int chatType, String message, String targetName) {
 		try {
 			if (pc == null) {
 				return;
@@ -430,7 +460,7 @@ public final class CS_Craft {
 	}
 
 	private static void chatWhisper(L1PcInstance whisperFrom, int chatType, String text, String targetName) {
-		if (!whisperFrom.isGm() && Config.보라채팅1 && whisperFrom.getPinkNameTime() > 0) {
+		if (!whisperFrom.isGm() && Config.보라채팅1 && whisperFrom.GetGuiltyRemainingTime() > 0) {
 			SC_SystemMessage.send(whisperFrom, "현재 상태에서는 귓속말을 할 수 없습니다.");
 			return;
 		}
@@ -449,7 +479,7 @@ public final class CS_Craft {
 			return;
 		}
 
-		final L1PcInstance whisperTo = L1World.getInstance().getPlayer(targetName);
+		final L1PcInstance whisperTo = CWorld.getInstance().getPlayer(targetName);
 
 		if (whisperTo == null) {
 			SC_ServerMessage.send(whisperFrom, 73, targetName);
@@ -460,9 +490,7 @@ public final class CS_Craft {
 			return;
 		}
 
-		final L1ExcludingList spamList2 = SpamTable.getInstance().getExcludeTable(whisperTo.getId());
-
-		if (spamList2.contains(0, whisperFrom.getName())) {
+		if (whisperTo.IsInBlockList(L1ExcludingList.CHAT, whisperFrom.getId(), whisperFrom.getName())) {
 			SC_ServerMessage.send(whisperFrom, 117, whisperTo.getName());
 			return;
 		}
@@ -475,7 +503,7 @@ public final class CS_Craft {
 		SC_NewChat.send(whisperFrom, whisperFrom, 3, chatType, text, whisperTo.getName());
 		SC_NewChat.send(whisperTo, whisperFrom, 4, chatType, text, whisperFrom.getName());
 
-		LoggerInstance.getInstance().addWhisper(whisperFrom, whisperTo, text);
+		CLogD.getInstance().addWhisper(whisperFrom, whisperTo, text);
 	}
 
 	private static void processChatMessage(L1PcInstance pc, int chatType, String chatText) {
@@ -483,9 +511,9 @@ public final class CS_Craft {
 			return;
 		}
 
-		MJCaptchaLoadManager.getInstance().do_auth_captcha(pc, chatText);
+		CaptchaLoadManager.getInstance().do_auth_captcha(pc, chatText);
 
-		if (pc.hasSkillEffect(L1SkillId.SILENCE) || pc.hasSkillEffect(L1SkillId.AREA_OF_SILENCE) || pc.hasSkillEffect(L1SkillId.CONFUSION) || pc.hasSkillEffect(L1SkillId.STATUS_POISON_SILENCE) || pc.hasSkillEffect(1005)) {
+		if (!CCreatureSkillMod.CanChat(pc)) {
 			SC_ServerMessage.send(pc, 242);
 			return;
 		}
@@ -495,10 +523,6 @@ public final class CS_Craft {
 			return;
 		}
 
-		if (pc.isDeathMatch() && !pc.isGm() && !pc.isGhost()) {
-			SC_SystemMessage.send(pc, "데스매치 경기 중에는 채팅이 금지됩니다.");
-			return;
-		}
 
 		if (!pc.isGm() && pc.getMapId() == 5153 && chatType != 0) {
 			SC_SystemMessage.send(pc, "프리미엄 배틀존 진행 중에는 일반채팅만 가능합니다.");
@@ -507,7 +531,7 @@ public final class CS_Craft {
 
 		switch (chatType) {
 		case 0: {
-			if (!GMCommands.일반채팅 && !pc.isGm() && pc.getAccessLevel() != Config.SUB_GMCODE) {
+			if (!BuilderCmdHandler.일반채팅 && !pc.isGm() && pc.getAccessLevel() != Config.SUB_GMCODE) {
 				if (!chatText.startsWith(".")) {
 					SC_SystemMessage.send(pc, "운영자에 의해 현재 채팅이 비활성화되었습니다.");
 					return;
@@ -520,14 +544,6 @@ public final class CS_Craft {
 				}
 			}
 
-			if (handleMegaphone(pc, chatText)) {
-				return;
-			}
-
-			if (handleGambling(pc, chatText)) {
-				return;
-			}
-
 			if (pc.is_combat_field()) {
 				return;
 			}
@@ -535,47 +551,35 @@ public final class CS_Craft {
 			SC_NewChat.send(pc, pc, 3, chatType, chatText, "");
 			final SC_NewChat.ChatData sChatPacket = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
 
-			final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter chatBytes=SC_NewChat.nativeWriter(sChatPacket);
-try(var chatShared=chatBytes==null?null:new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-chatBytes,Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-final L1ExcludingList spamList = SpamTable.getInstance().getExcludeTable(pc.getId());
-			if (!spamList.contains(0, pc.getName())) {
-				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,pc);
-			}
-
-			for (L1PcInstance listener : L1World.getInstance().getVisiblePlayerFast(pc)) {
-				if (listener.getMapId() == 5554 && !listener.isGm() && !pc.isGm()) {
-					continue;
+			final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(sChatPacket);
+			try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
+			        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+				if (!pc.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+					CSharedBroadcast.sendRecipientBestEffort(chatShared, pc);
 				}
 
-				if (!listener.isOutsideChat() && !pc.isGm()) {
-					final L1Buddy buddyList = BuddyTable.getInstance().getBuddyTable(listener.getId());
-					final L1Party party = listener.getParty();
-					final L1ChatParty cParty = listener.getChatParty();
-
-					if (!(buddyList.containsId(pc.getId()) || (listener.getClanid() > 0 && listener.getClanid() == pc.getClanid()) || (party != null && party.isMember(pc)) || (cParty != null && cParty.isMember(pc)))) {
+				for (L1PcInstance listener : CWorld.getInstance().getVisiblePlayerFast(pc)) {
+					if (listener.getMapId() == 5554 && !listener.isGm() && !pc.isGm()) {
 						continue;
 					}
-				}
 
-				final L1ExcludingList spamList3 = SpamTable.getInstance().getExcludeTable(listener.getId());
-				if (!spamList3.contains(0, pc.getName())) {
-					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
+					if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+						CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
+					}
 				}
 			}
-}
 
-			LoggerInstance.getInstance().addChat(ChatType.Normal, pc, chatText);
+			CLogD.getInstance().addChat(ChatType.Normal, pc, chatText);
 			break;
 		}
 
 		case 3:
-			if (!GMCommands.일반채팅 && !pc.isGm() && pc.getAccessLevel() != Config.SUB_GMCODE && !chatText.startsWith(".")) {
+			if (!BuilderCmdHandler.일반채팅 && !pc.isGm() && pc.getAccessLevel() != Config.SUB_GMCODE && !chatText.startsWith(".")) {
 				SC_SystemMessage.send(pc, "운영자에 의해 현재 채팅이 비활성화되었습니다.");
 				return;
 			}
 
-			if (!GMCommands.전체채팅 && !pc.isGm()) {
+			if (!BuilderCmdHandler.전체채팅 && !pc.isGm()) {
 				SC_SystemMessage.send(pc, "운영자에 의해 현재 전체채팅이 비활성화되었습니다.");
 				return;
 			}
@@ -585,42 +589,43 @@ final L1ExcludingList spamList = SpamTable.getInstance().getExcludeTable(pc.getI
 
 		case 4: {
 			if (pc.getClanid() != 0) {
-				final L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+				final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 				if (clan != null) {
 					final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
-					LoggerInstance.getInstance().addChat(ChatType.Clan, pc, chatText);
+					CLogD.getInstance().addChat(ChatType.Clan, pc, chatText);
 
-					final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter chatBytes=SC_NewChat.nativeWriter(packet);
-try(var chatShared=chatBytes==null?null:new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-chatBytes,Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance listener : clan.getOnlineClanMember()) {
-						final L1ExcludingList spam = SpamTable.getInstance().getExcludeTable(listener.getId());
-						if (!spam.contains(0, pc.getName())) {
-							l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
+					final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
+					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
+					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+						for (L1PcInstance listener : clan.getOnlineClanMember()) {
+							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
+							}
 						}
 					}
-}
 				}
 			}
 			break;
 		}
 
-		case 11:
-			if (pc.isInParty()) {
+		case 11: {
+			final CParty party = pc.getParty();
+			if (party != null) {
 				final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
-				LoggerInstance.getInstance().addChat(ChatType.Party, pc, chatText);
+				CLogD.getInstance().addChat(ChatType.Party, pc, chatText);
 
-				final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter chatBytes=SC_NewChat.nativeWriter(packet);
-try(var chatShared=chatBytes==null?null:new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-chatBytes,Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance listener : pc.getParty().getMembers()) {
-					if (!SpamTable.getInstance().getExcludeTable(listener.getId()).contains(0, pc.getName())) {
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
+				final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
+				try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
+				        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+					for (L1PcInstance listener : party.getList()) {
+						if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
+						}
 					}
 				}
-}
 			}
 			break;
+		}
 
 		case 12:
 			chatWorld(pc, 12, chatText);
@@ -628,61 +633,63 @@ for (L1PcInstance listener : pc.getParty().getMembers()) {
 
 		case 13: {
 			if (pc.getClanid() != 0) {
-				final L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+				final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 				final int rank = pc.getClanRank();
 
 				if (clan != null && (rank == L1Clan.군주 || rank == L1Clan.수호)) {
 					final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
-					LoggerInstance.getInstance().addChat(ChatType.Alliance, pc, chatText);
+					CLogD.getInstance().addChat(ChatType.Alliance, pc, chatText);
 
-					final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter chatBytes=SC_NewChat.nativeWriter(packet);
-try(var chatShared=chatBytes==null?null:new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-chatBytes,Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance listener : clan.getOnlineClanMember()) {
-						final int listenerRank = listener.getClanRank();
-						if (!SpamTable.getInstance().getExcludeTable(listener.getId()).contains(0, pc.getName()) && (listenerRank == L1Clan.군주 || listenerRank == L1Clan.수호)) {
-							l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
+					final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
+					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
+					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+						for (L1PcInstance listener : clan.getOnlineClanMember()) {
+							final int listenerRank = listener.getClanRank();
+							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName()) && (listenerRank == L1Clan.군주 || listenerRank == L1Clan.수호)) {
+								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
+							}
 						}
 					}
-}
 				}
 			}
 			break;
 		}
 
-		case 14:
-			if (pc.isInChatParty()) {
+		case 14: {
+			final L1ChatParty party = pc.getChatParty();
+			if (party != null) {
 				final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
-				LoggerInstance.getInstance().addChat(ChatType.Party, pc, chatText);
+				CLogD.getInstance().addChat(ChatType.Party, pc, chatText);
 
-				final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter chatBytes=SC_NewChat.nativeWriter(packet);
-try(var chatShared=chatBytes==null?null:new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-chatBytes,Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance listener : pc.getChatParty().getMembers()) {
-					if (!SpamTable.getInstance().getExcludeTable(listener.getId()).contains(0, pc.getName())) {
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
+				final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
+				try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
+				        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+					for (L1PcInstance listener : party.getMembers()) {
+						if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
+						}
 					}
 				}
-}
 			}
 			break;
+		}
 
 		case 17:
 			if (pc.getClanid() != 0) {
-				final L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+				final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 				if (clan != null && pc.isCrown() && pc.getId() == clan.getLeaderId()) {
 					final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
-					LoggerInstance.getInstance().addChat(ChatType.Guardian, pc, chatText);
+					CLogD.getInstance().addChat(ChatType.Guardian, pc, chatText);
 
-					final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter chatBytes=SC_NewChat.nativeWriter(packet);
-try(var chatShared=chatBytes==null?null:new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-chatBytes,Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance listener : clan.getOnlineClanMember()) {
-						if (!SpamTable.getInstance().getExcludeTable(listener.getId()).contains(0, pc.getName())) {
-							l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
+					final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
+					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
+					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+						for (L1PcInstance listener : clan.getOnlineClanMember()) {
+							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
+							}
 						}
 					}
-}
 				}
 			}
 			break;
@@ -694,116 +701,22 @@ for (L1PcInstance listener : clan.getOnlineClanMember()) {
 	}
 
 	private static boolean handleClientCommand(L1PcInstance pc, String tcmd) {
+        if ("무인상점".equals(tcmd)) {
+            CS_CharSelect.RequestOfflinePrivateStore(pc);
+            return true;
+        }
 		if (tcmd.equals("탐") || tcmd.equals("탐포인트")) {
 			SC_SystemMessage.send(pc, "보유 탐 포인트: " + pc.getNetConnection().getAccount().getTamPoint() + " 개");
 			return true;
 		}
 
-		if (tcmd.equals("던전")) {
-			DungeonTimeCommand.showDungeonTime(pc);
-			return true;
-		}
-
-		if (tcmd.equals("마법멘트")) {
-			final boolean muted = SkillMsgMute.toggle(pc.getId());
-			SC_SystemMessage.send(pc, muted ? "마법 사용불가 알림을 껐습니다." : "마법 사용불가 알림을 켰습니다.");
-			return true;
-		}
-
-		if (pc.getAccessLevel() == Config.GMCODE || pc.isMonitor()) {
-			GMCommands.getInstance().handleCommands(pc, tcmd);
+		if (pc.getAccessLevel() == Config.GMCODE || pc.getAccessLevel() == Config.SUB_GMCODE) {
+			BuilderCmdHandler.getInstance().BuilderCmd2Handler(pc, tcmd);
 			return true;
 		}
 
 		UserCommands.getInstance().handleCommands(pc, tcmd);
 		return true;
-	}
-
-	private static boolean handleMegaphone(L1PcInstance pc, String chatText) {
-		final int temporaryItemObjectId = pc.getTemporaryItemObjectId();
-
-		if (temporaryItemObjectId <= 0) {
-			return false;
-		}
-
-		final L1Object obj = L1World.getInstance().findObject(temporaryItemObjectId);
-
-		if (obj != null && obj.instanceOf(MJL1Type.L1TYPE_ITEMINSTANCE)) {
-			final L1ItemInstance item = (L1ItemInstance) obj;
-			final int itemId = item.getItemId();
-
-			if (itemId == 700085 || itemId == 700086) {
-				if (MJSurveyFactory.isMegaphoneSpeaking) {
-					pc.sendPackets("이미 확성기 메시지가 재생되고 있습니다. 잠시 후 다시 이용해주세요.");
-					pc.clearTemporaryItemObjectId();
-					return true;
-				}
-
-				MJSurveySystemLoader.getInstance().registerSurvey(pc,
-						String.format("입력하신 문자가 : \"%s\"입니다. 이대로 전송하시겠습니까?", chatText),
-						temporaryItemObjectId,
-						MJSurveyFactory.createMegaphoneSurvey(temporaryItemObjectId, chatText, itemId == 700085 ? 20 : 40),
-						10000L);
-
-				pc.clearTemporaryItemObjectId();
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	private static boolean handleGambling(L1PcInstance pc, String chatText) {
-		if (pc.isGambling() && pc.getGamblingMoney() == 0) {
-			new L1Gambling().placeBet(pc, chatText);
-			return true;
-		}
-
-		if (pc.isGambling3() && pc.getGamblingMoney3() == 0) {
-			new L1Gambling3().placeBet(pc, chatText);
-			return true;
-		}
-
-		if (pc.isGambling()) {
-            // No gambling object is needed for an ordinary chat message.
-            final L1Gambling gam = new L1Gambling();
-			int type = -1;
-			if (chatText.startsWith("홀")) type = 1;
-			else if (chatText.startsWith("짝")) type = 2;
-			else if (chatText.startsWith("1")) type = 3;
-			else if (chatText.startsWith("2")) type = 4;
-			else if (chatText.startsWith("3")) type = 5;
-			else if (chatText.startsWith("4")) type = 6;
-			else if (chatText.startsWith("5")) type = 7;
-			else if (chatText.startsWith("6")) type = 8;
-
-			if (type != -1) {
-				gam.Gambling2(pc, chatText, type);
-				return true;
-			}
-		}
-
-		if (pc.isGambling3()) {
-			final L1Gambling3 gam3 = new L1Gambling3();
-			int type3 = -1;
-
-			if (chatText.startsWith("오크전사")) type3 = 1;
-			else if (chatText.startsWith("스파토이")) type3 = 2;
-			else if (chatText.startsWith("멧돼지")) type3 = 3;
-			else if (chatText.startsWith("슬라임")) type3 = 4;
-			else if (chatText.startsWith("해골")) type3 = 5;
-			else if (chatText.startsWith("늑대인간")) type3 = 6;
-			else if (chatText.startsWith("버그베어")) type3 = 7;
-			else if (chatText.startsWith("장로")) type3 = 8;
-			else if (chatText.startsWith("괴물눈")) type3 = 9;
-
-			if (type3 != -1) {
-				gam3.Gambling3(pc, chatText, type3);
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	private static void chatWorld(L1PcInstance pc, int chatType, String text) {
@@ -818,7 +731,7 @@ for (L1PcInstance listener : clan.getOnlineClanMember()) {
 				return;
 			}
 
-			if (!L1World.getInstance().isWorldChatElabled()) {
+			if (!CWorld.getInstance().isWorldChatElabled()) {
 				SC_ServerMessage.send(pc, 510);
 				return;
 			}
@@ -830,31 +743,22 @@ for (L1PcInstance listener : clan.getOnlineClanMember()) {
 
 			SC_PacketBox.send(pc, SC_PacketBox.FOOD, pc.get_food());
 
-			final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter chatWire=(chatType==3 || chatType==12)
-         ? SC_NewChat.nativeWriter(SC_NewChat.prepare(pc,4,chatType,text,""))
-         : null;
-         try(var chatShared=chatWire==null ? null : new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-               chatWire,Integer.MIN_VALUE,Integer.MAX_VALUE)){
-         for (L1PcInstance listener : L1World.getInstance().getAllPlayers()) {
-				final L1ExcludingList spam = SpamTable.getInstance().getExcludeTable(listener.getId());
-				if (spam.contains(0, pc.getName())) {
-					continue;
-				}
+			final CSharedBroadcast.NativeWireWriter chatWire = (chatType == 3 || chatType == 12)
+			        ? SC_NewChat.nativeWriter(SC_NewChat.prepare(pc, 4, chatType, text, "")) : null;
+			if (chatWire != null) {
 
-				if (chatType == 12) {
-					if (listener.isShowTradeChat()) {
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
-					}
-				} else if (chatType == 3) {
-					if (listener.isShowWorldChat()) {
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(chatShared,listener);
+				final String senderName = pc.getName();
+				try (var chatShared = new CAsyncSendConstBuffer(chatWire, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+					for (L1PcInstance listener : CWorld.getInstance().getAllPlayers()) {
+						if (listener == null || listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), senderName)) continue;
+						if (chatType == 12 ? listener.isShowTradeChat() : listener.isShowWorldChat())
+							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 					}
 				}
 			}
-         }
 
 			if (chatType == 3) {
-				LoggerInstance.getInstance().addChat(ChatType.Global, pc, text);
+				CLogD.getInstance().addChat(ChatType.Global, pc, text);
 			}
 
 		} catch (Exception e) {
@@ -865,7 +769,7 @@ for (L1PcInstance listener : clan.getOnlineClanMember()) {
 		if (chatType == 3) {
 			SC_SystemMessage.broadcast(text);
 			SC_PacketBox.broadcastGreen("\\f= " + text);
-			LoggerInstance.getInstance().addChat(ChatType.Global, pc, text);
+			CLogD.getInstance().addChat(ChatType.Global, pc, text);
 			return;
 		}
 
@@ -876,37 +780,23 @@ for (L1PcInstance listener : clan.getOnlineClanMember()) {
 		}
 	}
 
-	private static void insertExclude(L1PcInstance pc, int subType, int objId, String name) {
-        final int ownerId = pc.getId();
-        CacheD.getInstance().submitDbJobOrdered(ownerId, () -> {
-            try (Connection con = DatabaseFactory.getInstance().getConnection();
-                 PreparedStatement ps = con.prepareStatement(
-                     "INSERT INTO character_exclude SET char_id=?, type=?, exclude_id=?, exclude_name=?")) {
-                ps.setInt(1, ownerId);
-                ps.setInt(2, subType);
-                ps.setInt(3, objId);
-                ps.setString(4, name);
-                ps.executeUpdate();
-            } catch (SQLException ex) {
-                throw new IllegalStateException("Character exclude insert failed: " + ownerId, ex);
-            }
-        });
+    private static void writeExclude(int ownerId, L1ExcludingList.Entry entry, L1ExcludingList.Entry legacy,
+            boolean add) {
+        String sql = add
+                ? "INSERT INTO character_exclude (char_id,type,exclude_id,exclude_name) VALUES (?,?,?,?) "
+                        + "ON DUPLICATE KEY UPDATE exclude_name=VALUES(exclude_name)"
+                : "DELETE FROM character_exclude WHERE char_id=? AND type=? AND "
+                        + (legacy == null ? "exclude_id=?" : "(exclude_id=? OR (exclude_id=0 AND BINARY exclude_name=?))");
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, ownerId);
+            ps.setInt(2, entry.type());
+            ps.setInt(3, entry.id());
+            if (add) ps.setString(4, entry.name());
+            else if (legacy != null) ps.setString(4, legacy.name());
+            ps.executeUpdate();
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Character exclude save failed: " + ownerId, failure);
+        }
     }
-
-    private static void delExclude(L1PcInstance pc, int subType, String name) {
-        final int ownerId = pc.getId();
-        CacheD.getInstance().submitDbJobOrdered(ownerId, () -> {
-            try (Connection con = DatabaseFactory.getInstance().getConnection();
-                 PreparedStatement ps = con.prepareStatement(
-                     "DELETE FROM character_exclude WHERE char_id=? AND type=? AND exclude_name=?")) {
-                ps.setInt(1, ownerId);
-                ps.setInt(2, subType);
-                ps.setString(3, name);
-                ps.executeUpdate();
-            } catch (SQLException ex) {
-                throw new IllegalStateException("Character exclude delete failed: " + ownerId, ex);
-            }
-        });
-    }
-
 }

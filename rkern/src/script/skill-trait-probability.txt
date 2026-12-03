@@ -1,0 +1,27 @@
+# skillId = same-level base %, chance points per level difference, minimum %, maximum %, trait
+# Final chance is multiplied by the skill trait and ALL pierce/resistance before applying the bounds.
+# 87 and 230 use the new operating seed. Other active rows use the previous live balance values.
+# 30081 is reserved for its separate NPC skill. Its initial value is provisional.
+
+87=50,5,0,90,ABILITY       # Shock Stun
+123=53,2,10,90,ABILITY      # Empire
+30081=50,2,0,90,ABILITY    # NPC Shock Stun, action 30
+
+228=70,2,10,90,FEAR        # Power Grip
+230=50,5,0,90,FEAR         # Desperado
+
+183=70,2,10,90,DRAGON_SPELL  # Guard Break
+188=5,2,15,80,DRAGON_SPELL    # Fear
+192=70,2,10,90,DRAGON_SPELL   # Thunder Grab
+193=5,5,15,80,DRAGON_SPELL    # Horror of Death
+202=30,1,10,90,DRAGON_SPELL   # Confusion
+208=20,1,20,90,DRAGON_SPELL   # Bone Break
+212=30,1,10,90,DRAGON_SPELL   # Phantasm
+
+112=50,2,10,90,SPIRIT      # Armor Break
+133=70,2,10,90,SPIRIT      # Elemental Fall Down
+153=70,2,10,90,SPIRIT      # Erase Magic
+157=70,2,10,90,SPIRIT      # Earth Bind
+161=70,2,10,90,SPIRIT      # Area of Silence
+173=70,2,10,90,SPIRIT      # Pollute Water
+174=70,2,10,90,SPIRIT      # Striker Gale

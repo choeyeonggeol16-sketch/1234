@@ -38,6 +38,7 @@ public class CachedMapReader extends MapReader {
     private static final int CACHE_MAGIC = 0x4C314D50; // "L1MP"
     private static final int CACHE_VER   = 1;
     private static final int IO_BUF = 256 * 1024;
+    private static final int RETIRED_CLAN_PASSAGE_MAP = 12014;
 
     private static final TextMapReader TEXT = new TextMapReader();
 
@@ -88,7 +89,7 @@ public class CachedMapReader extends MapReader {
             try {
                 final String idStr = FileUtil.getNameWithoutExtension(mapFile);
                 final int id = Integer.parseInt(idStr);
-                ids.add(id);
+                if (id != RETIRED_CLAN_PASSAGE_MAP) ids.add(id);
             } catch (NumberFormatException ignore) {
                 // skip
             }
@@ -186,6 +187,9 @@ public class CachedMapReader extends MapReader {
 
     @Override
     public L1Map read(final int mapId) throws IOException {
+        if (mapId == RETIRED_CLAN_PASSAGE_MAP) {
+            throw new FileNotFoundException("Retired clan passage map: " + mapId);
+        }
         final File file = cacheFile(mapId);
         if (!file.exists()) return cacheMap(mapId);
 

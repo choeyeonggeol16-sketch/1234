@@ -2,7 +2,6 @@ package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Magic;
-import l1j.server.server.model.L1PinkName;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -33,7 +32,8 @@ public enum SkillCalc {
         // ATTACK
         // =====================================================
         if (skillType == L1Skills.TYPE_ATTACK && user.getId() != target.getId()) {
-            final int dmg = magic.calcMagicDamage(skillId);
+            final int dmg = skillId == L1SkillId.HOWL && user instanceof L1PcInstance
+                    ? 50 : magic.calcMagicDamage(skillId);
             su.exSetCriticalDamage(magic.isCriticalDamage());
 
             if (SkillUseHelper.shouldRemoveEraseOnAttack(skillId)) {
@@ -94,7 +94,7 @@ public enum SkillCalc {
         // PinkName
         // =====================================================
         if (target instanceof L1PcInstance && user instanceof L1PcInstance) {
-            L1PinkName.onAction((L1PcInstance) target, user);
+            L1PcInstance.OnVioletAction((L1PcInstance) target, user);
         }
 
         // =====================================================

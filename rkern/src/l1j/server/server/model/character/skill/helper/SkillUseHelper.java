@@ -3,18 +3,20 @@ package l1j.server.server.model.character.skill.helper;
 import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 import java.util.BitSet;
-import java.util.concurrent.ThreadLocalRandom;
 
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.character.skill.L1BuffUtil;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.trap.L1WorldTraps;
+import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.world.trap.CWorldTrapDB;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 
 public final class SkillUseHelper {
@@ -25,7 +27,6 @@ public final class SkillUseHelper {
 	// =========================
 	// Hybrid Skill Sets
 	// =========================
-	private static final SkillIdSet S_CAST_WITH_INVIS = new SkillIdSet(LOW_MAX);
 	private static final SkillIdSet S_EXCEPT_COUNTER_MAGIC = new SkillIdSet(LOW_MAX);
 
 	private static final SkillIdSet S_ICE_LANCE_BLOCK = new SkillIdSet(LOW_MAX);
@@ -95,23 +96,6 @@ public final class SkillUseHelper {
 	};
 
 	static {
-		// =========================
-		// (1) 인비 상태에서 스크롤/스킬 사용 가능 목록
-		// =========================
-		int[] castWithInvis = {
-				L1SkillId.HEAL, L1SkillId.LIGHT, L1SkillId.SHIELD, L1SkillId.TELEPORT, 
-				L1SkillId.HOLY_WEAPON, L1SkillId.CURE_POISON, L1SkillId.ENCHANT_WEAPON,
-				L1SkillId.DETECTION, L1SkillId.DECREASE_WEIGHT, L1SkillId.EXTRA_HEAL, 
-				L1SkillId.BLESSED_ARMOR, L1SkillId.PHYSICAL_ENCHANT_STR,
-				L1SkillId.COUNTER_MAGIC, L1SkillId.MEDITATION, L1SkillId.GREATER_HEAL,
-				L1SkillId.HASTE, L1SkillId.IMMUNE_TO_HARM, L1SkillId.MOVING_ACCELERATION,
-				L1SkillId.PHYSICAL_ENCHANT_DEX, L1SkillId.HEAL_ALL, L1SkillId.HOLY_WALK, 
-				L1SkillId.GREATER_HASTE, L1SkillId.BERSERKERS, L1SkillId.CANCELLATION,
-				L1SkillId.FULL_HEAL, L1SkillId.LIFE_STREAM, L1SkillId.MASS_TELEPORT,
-				L1SkillId.COUNTER_DETECTION, L1SkillId.ABSOLUTE_BARRIER, L1SkillId.ADVANCE_SPIRIT
-		};
-		S_CAST_WITH_INVIS.addAll(castWithInvis);
-
 		// =========================
 		// (2) 카운터매직 예외
 		// =========================
@@ -413,17 +397,17 @@ public final class SkillUseHelper {
 			return;
 		}
 
-		final L1PcInventory inv = pc.getInventory();
+		final CUserInventory inv = pc.getInventory();
 		if (inv == null) {
 			return;
 		}
 
 		for (int i = 0; i < INVIS_EQUIP_ITEM_IDS.length; i++) {
 			final L1ItemInstance item =
-					inv.getEquippedItem(INVIS_EQUIP_ITEM_IDS[i]);
+					inv.GetFirstEquippedItemByClassID(INVIS_EQUIP_ITEM_IDS[i]);
 
 			if (item != null) {
-				inv.setEquipped(item, false);
+				pc.UnequipItem(item);
 			}
 		}
 	}
@@ -455,7 +439,7 @@ public final class SkillUseHelper {
 	public static void detectionAround(L1PcInstance pc) {
 		if (pc == null) return;
 
-		final L1World world = L1World.getInstance();
+		final CWorld world = CWorld.getInstance();
 
 		for (L1PcInstance tgt : world.getVisiblePlayer(pc)) {
 			if (tgt == null) continue;
@@ -472,7 +456,7 @@ public final class SkillUseHelper {
 			}
 		}
 
-		L1WorldTraps.getInstance().onDetection(pc);
+		CWorldTrapDB.getInstance().OnDetected(pc);
 	}
 	public static void detection(L1PcInstance pc, boolean detectAll) {
 		if (pc == null) return;
@@ -487,7 +471,25 @@ public final class SkillUseHelper {
 	// =========================
 	// exposed queries
 	// =========================
-	public static boolean canCastWithInvis(int skillId) { return S_CAST_WITH_INVIS.contains(skillId); }
+    public static boolean isInvisibilityRevealSkill(int skillId) {
+        return skillId == DETECTION || skillId == IZE_BREAK || skillId == EYE_OF_DRAGON;
+    }
+
+    public static boolean isInvisibilityBlockingSpell(L1PcInstance pc, int skillId) {
+        if (pc.isInvisble()) return !isInvisibilityRevealSkill(skillId);
+        if (!pc.isInvisDelay()) return false;
+        return isHostileDuringInvisibilityRecovery(CSkillDB.getInstance().getTemplate(skillId));
+    }
+
+    public static boolean isHostileDuringInvisibilityRecovery(L1Skills skill) {
+        if (skill == null) return true;
+        final int id = skill.getSkillId();
+        if (id == FREEZEENG_ARMOR || id == ENCHANT_ACURUCY) return false;
+        final int type = skill.getType();
+        return id == COUNTER_DETECTION || "attack".equals(skill.getTarget())
+                || type == L1Skills.TYPE_ATTACK || type == L1Skills.TYPE_CURSE
+                || type == L1Skills.TYPE_PROBABILITY || type == L1Skills.TYPE_DEATH;
+    }
 	public static boolean isExceptCounterMagic(int skillId) { return S_EXCEPT_COUNTER_MAGIC.contains(skillId); }
 
 	public static boolean isIceLanceBlockedDebuff(int skillId) { return S_ICE_LANCE_BLOCK.contains(skillId); }
@@ -505,10 +507,7 @@ public final class SkillUseHelper {
 	// actions
 	// =========================
 	public static void removeEraseMagicIfPresent(L1Character cha) {
-		if (cha == null) return;
-		if (!cha.hasSkillEffect(ERASE_MAGIC)) return;
-
-		cha.killSkillEffectTimer(ERASE_MAGIC);
+		if (cha == null || !cha.claimEraseMagicWard(false)) return;
 		if (cha instanceof L1PcInstance targetPc) {
 			SC_PacketBox.send(targetPc, SC_PacketBox.ICON_AURA);
 		}
@@ -544,7 +543,7 @@ public final class SkillUseHelper {
 	    if (cha == null) return false;
 	    if (!isScaleSkill(applyingSkillId)) return false;
 
-	    final boolean aurakia = cha.isPassive(MJPassiveID.AURAKIA.toInt());
+	    final boolean aurakia = cha.isPassive(PassiveID.AURAKIA.toInt());
 
 	    if (!aurakia) {
 	        // 다른 스케일은 전부 제거
@@ -660,9 +659,7 @@ public final class SkillUseHelper {
 	}
 	
 	public static void cancelAbsoluteBarrier(L1PcInstance pc) {
-		if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
-			pc.removeSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
-		}
+		L1BuffUtil.cancelBarrier(pc);
 	}
 
 	public static void cancelMoebius(L1PcInstance pc) {
@@ -738,7 +735,7 @@ public final class SkillUseHelper {
 	
 	public static int pickMillis(int[] arr) {
         if (arr == null || arr.length == 0) return 0;
-        return arr[ThreadLocalRandom.current().nextInt(arr.length)];
+        return arr[GameRandom.nextInt(arr.length)];
     }
 	
     // =========================================================
@@ -779,7 +776,7 @@ public final class SkillUseHelper {
 	public static int pickRandomPolyId() {
 	    final int[] arr = POLY_ARRAY;
 	    if (arr == null || arr.length == 0) return 0;
-	    return arr[ThreadLocalRandom.current().nextInt(arr.length)];
+	    return arr[GameRandom.nextInt(arr.length)];
 	}
 
 	// =========================================================

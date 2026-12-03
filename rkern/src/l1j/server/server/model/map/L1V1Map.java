@@ -1,12 +1,12 @@
 package l1j.server.server.model.map;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.util.List;
-import l1j.server.server.ActionCodes;
-import l1j.server.server.datatables.DoorSpawnTable;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
+import gnu.trove.map.hash.TLongIntHashMap;
 import l1j.server.server.types.Point;
 
 @SuppressWarnings("preview")
@@ -19,14 +19,16 @@ public class L1V1Map extends L1Map {
 	private int _worldBottomRightX;
 	private int _worldBottomRightY;
 
-	// 타일 데이터: [x][y] 순서를 그대로 1차원 native memory로 평탄화한다.
-	// Arena.ofAuto()는 여러 스레드에서 접근 가능하며 맵 객체가 GC되면 native memory도 회수된다.
-	private final Arena _mapArena = Arena.ofAuto();
-	private MemorySegment _map;
+	private final CGeoData _terrain;
+	private volatile Passability _passability;
 	private int _mapWidth;
 	private int _mapHeight;
 
+	// Publish tile changes directly to movement readers without a lock or a slice allocation.
+	private static final VarHandle DOOR_TILE = MemoryLayout.sequenceLayout(Integer.MAX_VALUE, ValueLayout.JAVA_BYTE)
+			.varHandle(MemoryLayout.PathElement.sequenceElement());
 	private volatile MemorySegment _closedDoorCache;
+	private TLongIntHashMap closedDoorCounts;
 
 	private boolean _isUnderwater;
 	private boolean _isMarkable;
@@ -42,7 +44,7 @@ public class L1V1Map extends L1Map {
 	private boolean _is_ruler;
 	private static final byte BITFLAG_IS_IMPASSABLE = (byte) 128; // 1000 0000
 
-	protected L1V1Map() {  }
+	protected L1V1Map() { _terrain = null; }
 
 	public L1V1Map(int mapId, byte map[][], int worldTopLeftX,
 			int worldTopLeftY, boolean underwater, boolean markable,
@@ -52,25 +54,11 @@ public class L1V1Map extends L1Map {
 		_mapId = mapId;
 		_baseMapId = mapId;
 
-		if (map == null || map.length == 0 || map[0] == null || map[0].length == 0) {
-			throw new IllegalArgumentException("map is null or empty");
-		}
-
-		_mapWidth = map.length;
-		_mapHeight = map[0].length;
-		_map = _mapArena.allocate((long) _mapWidth * _mapHeight, 1);
-
-		for (int ix = 0; ix < _mapWidth; ix++) {
-			final byte[] column = map[ix];
-			if (column == null || column.length != _mapHeight) {
-				throw new IllegalArgumentException("map is not rectangular: x=" + ix);
-			}
-			MemorySegment.copy(column, 0, _map, ValueLayout.JAVA_BYTE,
-					(long) ix * _mapHeight, _mapHeight);
-		}
-
-		_worldTopLeftX = worldTopLeftX;
-		_worldTopLeftY = worldTopLeftY;
+		_terrain = new CGeoData(map, worldTopLeftX, worldTopLeftY);
+		_mapWidth = _terrain.width;
+		_mapHeight = _terrain.height;
+		_worldTopLeftX = _terrain.x;
+		_worldTopLeftY = _terrain.y;
 
 		_worldBottomRightX = worldTopLeftX + _mapWidth - 1;
 		_worldBottomRightY = worldTopLeftY + _mapHeight - 1;
@@ -87,7 +75,6 @@ public class L1V1Map extends L1Map {
 		_isUsableItem = usableItem;
 		_isUsableSkill = usableSkill;
 		_is_ruler = isRuler;
-		initDoorCache();
 	}
 
 	/**
@@ -101,25 +88,14 @@ public class L1V1Map extends L1Map {
 			boolean usePainwand, boolean enabledDeathPenalty, boolean takePets,
 			boolean recallPets, boolean usableItem, boolean usableSkill, boolean isRuler) {
 
-		if (flatMap == null || mapWidth <= 0 || mapHeight <= 0) {
-			throw new IllegalArgumentException("flatMap/size invalid");
-		}
-
-		final long total = (long) mapWidth * mapHeight;
-		if (total != flatMap.length) {
-			throw new IllegalArgumentException(
-					"flatMap size mismatch: expected=" + total + ", actual=" + flatMap.length);
-		}
-
 		_mapId = mapId;
 		_baseMapId = mapId;
-		_mapWidth = mapWidth;
-		_mapHeight = mapHeight;
-		_map = _mapArena.allocate(total, 1);
-		MemorySegment.copy(flatMap, 0, _map, ValueLayout.JAVA_BYTE, 0, flatMap.length);
+		_terrain = new CGeoData(flatMap, mapWidth, mapHeight, worldTopLeftX, worldTopLeftY);
+		_mapWidth = _terrain.width;
+		_mapHeight = _terrain.height;
+		_worldTopLeftX = _terrain.x;
+		_worldTopLeftY = _terrain.y;
 
-		_worldTopLeftX = worldTopLeftX;
-		_worldTopLeftY = worldTopLeftY;
 		_worldBottomRightX = worldTopLeftX + _mapWidth - 1;
 		_worldBottomRightY = worldTopLeftY + _mapHeight - 1;
 
@@ -135,7 +111,6 @@ public class L1V1Map extends L1Map {
 		_isUsableItem = usableItem;
 		_isUsableSkill = usableSkill;
 		_is_ruler = isRuler;
-		initDoorCache();
 	}
 
 	public L1V1Map(L1V1Map map) {
@@ -144,15 +119,13 @@ public class L1V1Map extends L1Map {
 
 		_mapWidth = map._mapWidth;
 		_mapHeight = map._mapHeight;
-		_map = _mapArena.allocate((long) _mapWidth * _mapHeight, 1);
-		_map.copyFrom(map._map);
+		_terrain = map._terrain;
+		_passability = map.forkPassability();
 
 		_worldTopLeftX = map._worldTopLeftX;
 		_worldTopLeftY = map._worldTopLeftY;
 		_worldBottomRightX = map._worldBottomRightX;
 		_worldBottomRightY = map._worldBottomRightY;
-		initDoorCache();
-
 	}
 
 	public L1V1Map clone(int id){//레이드
@@ -178,11 +151,22 @@ public class L1V1Map extends L1Map {
 	}
 
 	private int rawTileLocal(int ix, int iy) {
-		return _map.get(ValueLayout.JAVA_BYTE, tileOffset(ix, iy));
+		return effectiveTile(_terrain.tiles, _passability, tileOffset(ix, iy));
 	}
 
-	private void rawTileLocal(int ix, int iy, byte value) {
-		_map.set(ValueLayout.JAVA_BYTE, tileOffset(ix, iy), value);
+	private static byte effectiveTile(MemorySegment tiles, Passability passability, long offset) {
+		final byte base = tiles.get(ValueLayout.JAVA_BYTE, offset);
+		return passability != null && passability.flips(offset) ? (byte) (base ^ BIT_IMPASSABLE) : base;
+	}
+
+	private Passability forkPassability() {
+		// A pristine fork linearizes at the first read; it needs no lock.
+		if (_passability == null) return null;
+		synchronized (this) {
+			final Passability snapshot = _passability;
+			if (snapshot != null) snapshot.shared = true;
+			return snapshot;
+		}
 	}
 
 	public int accessTile(int x, int y) {
@@ -193,39 +177,38 @@ public class L1V1Map extends L1Map {
 		return rawTileLocal(x - _worldTopLeftX, y - _worldTopLeftY);
 	}
 
+	private int accessEdgeTile(int x, int y) {
+		// Preserve virtual tile access for custom map subclasses.
+		if (getClass() != L1V1Map.class) return accessTile(x, y);
+		if (!isInMap(x, y)) return 0;
+		return _terrain.tiles.get(ValueLayout.JAVA_BYTE, tileOffset(x - _worldTopLeftX, y - _worldTopLeftY));
+	}
+
 	private int accessOriginalTile(int x, int y) {
-		return accessTile(x, y) & (~BITFLAG_IS_IMPASSABLE);
+		return accessEdgeTile(x, y) & (~BITFLAG_IS_IMPASSABLE);
 	}
 
-	private void setTile(int x, int y, int tile) {
-		if (!isInMap(x, y)) {
-			return;
-		}
-		rawTileLocal(x - _worldTopLeftX, y - _worldTopLeftY, (byte) tile);
-	}
-
-	/**
-	 * 기존 외부 호출부 호환용 스냅샷.
-	 * 실제 backing storage는 MemorySegment이며, 이 메서드는 새 byte[][]를 만들어 반환한다.
-	 */
-	public byte[][] getRawTiles() {
+	/** Returns an independent x-major copy of the effective map. */
+	public synchronized byte[][] getRawTiles() {
 		final byte[][] raw = new byte[_mapWidth][_mapHeight];
 		for (int ix = 0; ix < _mapWidth; ix++) {
-			MemorySegment.copy(_map, ValueLayout.JAVA_BYTE,
+			MemorySegment.copy(_terrain.tiles, ValueLayout.JAVA_BYTE,
 					(long) ix * _mapHeight, raw[ix], 0, _mapHeight);
 		}
+		final Passability passability = _passability;
+		if (passability != null) passability.applyTo(null, raw, _mapHeight);
 		return raw;
 	}
 
-	/**
-	 * 캐시 저장용: 2차원 배열을 만들지 않고 평탄 타일 데이터를 바로 복사한다.
-	 */
-	public void copyRawTilesTo(byte[] dst) {
+	/** Writes the same effective bytes in the cache's x-major layout. */
+	public synchronized void copyRawTilesTo(byte[] dst) {
 		final int total = Math.multiplyExact(_mapWidth, _mapHeight);
 		if (dst == null || dst.length < total) {
 			throw new IllegalArgumentException("destination too small: required=" + total);
 		}
-		MemorySegment.copy(_map, ValueLayout.JAVA_BYTE, 0, dst, 0, total);
+		MemorySegment.copy(_terrain.tiles, ValueLayout.JAVA_BYTE, 0, dst, 0, total);
+		final Passability passability = _passability;
+		if (passability != null) passability.applyTo(dst, null, _mapHeight);
 	}
 
 	@Override
@@ -261,11 +244,10 @@ public class L1V1Map extends L1Map {
 
 	@Override
 	public int getTile(int x, int y) {
-		short tile = (short) rawTileLocal(x - _worldTopLeftX, y - _worldTopLeftY);
-		if (0 != (tile & BITFLAG_IS_IMPASSABLE)) {
-			return 300;
-		}
-		return accessOriginalTile(x, y);
+		final int tile = rawTileLocal(x - _worldTopLeftX, y - _worldTopLeftY);
+		if ((tile & BIT_IMPASSABLE) != 0) return 300;
+		if (getClass() != L1V1Map.class) return accessOriginalTile(x, y);
+		return isInMap(x, y) ? tile & 0x7F : 0;
 	}
 
 	@Override
@@ -307,40 +289,40 @@ public class L1V1Map extends L1Map {
 	@Override
 	public boolean isUserPassable(int x, int y, int heading)
 	{
-		int tile1 = accessTile(x, y);
+		int tile1 = accessEdgeTile(x, y);
 		int tile2;
 
 		switch(heading){
-		case 0: tile2 = accessTile(x, y - 1); break;
-		case 1: tile2 = accessTile(x + 1, y - 1); break;
-		case 2: tile2 = accessTile(x + 1, y); break;
-		case 3: tile2 = accessTile(x + 1, y + 1); break;
-		case 4: tile2 = accessTile(x, y + 1); break;
-		case 5: tile2 = accessTile(x - 1, y + 1); break;
-		case 6: tile2 = accessTile(x - 1, y); break;
-		case 7: tile2 = accessTile(x - 1, y - 1); 	break;
+		case 0: tile2 = accessEdgeTile(x, y - 1); break;
+		case 1: tile2 = accessEdgeTile(x + 1, y - 1); break;
+		case 2: tile2 = accessEdgeTile(x + 1, y); break;
+		case 3: tile2 = accessEdgeTile(x + 1, y + 1); break;
+		case 4: tile2 = accessEdgeTile(x, y + 1); break;
+		case 5: tile2 = accessEdgeTile(x - 1, y + 1); break;
+		case 6: tile2 = accessEdgeTile(x - 1, y); break;
+		case 7: tile2 = accessEdgeTile(x - 1, y - 1); 	break;
 		default: return false;
 		}
 
 		switch(heading){
 		case 0:{ return (tile1 & 0x02) == 0x02; }
 		case 1:{
-			int tile3 = accessTile(x, y - 1);
-			int tile4 = accessTile(x + 1, y);
+			int tile3 = accessEdgeTile(x, y - 1);
+			int tile4 = accessEdgeTile(x + 1, y);
 			return (tile1 & 0x02) == 0x02 && (tile3 & 0x01) == 0x01 || (tile1 & 0x01) == 0x01 && (tile4 & 0x02) == 0x02; }
 		case 2:{ return (tile1 & 0x01) == 0x01; }
 		case 3:{
-			int tile3 = accessTile(x, y + 1);
+			int tile3 = accessEdgeTile(x, y + 1);
 			return (tile3 & 0x03) == 0x03 || (tile1 & 0x01) == 0x01 && (tile2 & 0x02) == 0x02;
 		}
 		case 4:{ return (tile2 & 0x02) == 0x02; }
 		case 5:{
-			int tile3 = accessTile(x, y + 1);
-			int tile4 = accessTile(x - 1, y);
+			int tile3 = accessEdgeTile(x, y + 1);
+			int tile4 = accessEdgeTile(x - 1, y);
 			return (tile2 & 0x01) == 0x01 && ( tile3 & 0x02 ) == 0x02 || (tile2 & 0x02) == 0x02 && (tile4 & 0x01) == 0x01; }
 		case 6:{ return (tile2 & 0x01) == 0x01; }
 		case 7:{
-			int tile3 = accessTile(x - 1, y);
+			int tile3 = accessEdgeTile(x - 1, y);
 			return (tile3 & 0x03) == 0x03 || (tile1 & 0x02) == 0x02 && (tile2 & 0x01) == 0x01;
 		}
 		default:break;
@@ -351,7 +333,7 @@ public class L1V1Map extends L1Map {
 
 	@Override
 	public boolean isPassable(int x, int y, int heading) {
-		int tile1 = accessTile(x, y);
+		int tile1 = accessEdgeTile(x, y);
 		int tile2;
 
 		switch(heading){
@@ -373,22 +355,22 @@ public class L1V1Map extends L1Map {
 		switch(heading){
 		case 0:{ return (tile1 & 0x02) == 0x02; }
 		case 1:{
-			int tile3 = accessTile(x, y - 1);
-			int tile4 = accessTile(x + 1, y);
+			int tile3 = accessEdgeTile(x, y - 1);
+			int tile4 = accessEdgeTile(x + 1, y);
 			return (tile1 & 0x02) == 0x02 && (tile3 & 0x01) == 0x01 || (tile1 & 0x01) == 0x01 && (tile4 & 0x02) == 0x02; }
 		case 2:{ return (tile1 & 0x01) == 0x01; }
 		case 3:{
-			int tile3 = accessTile(x, y + 1);
+			int tile3 = accessEdgeTile(x, y + 1);
 			return (tile3 & 0x03) == 0x03 || (tile1 & 0x01) == 0x01 && (tile2 & 0x02) == 0x02;
 		}
 		case 4:{ return (tile2 & 0x02) == 0x02; }
 		case 5:{
-			int tile3 = accessTile(x, y + 1);
-			int tile4 = accessTile(x - 1, y);
+			int tile3 = accessEdgeTile(x, y + 1);
+			int tile4 = accessEdgeTile(x - 1, y);
 			return (tile2 & 0x01) == 0x01 && ( tile3 & 0x02 ) == 0x02 || (tile2 & 0x02) == 0x02 && (tile4 & 0x01) == 0x01; }
 		case 6:{ return (tile2 & 0x01) == 0x01; }
 		case 7:{
-			int tile3 = accessTile(x - 1, y);
+			int tile3 = accessEdgeTile(x - 1, y);
 			return (tile3 & 0x03) == 0x03 || (tile1 & 0x02) == 0x02 && (tile2 & 0x01) == 0x01;
 		}
 		default:break;
@@ -403,13 +385,26 @@ public class L1V1Map extends L1Map {
 	}
 
 	@Override
-	public void setPassable(int x, int y, boolean isPassable) {
-		if (isPassable) {
-			setTile(x, y, (short) (accessTile(x, y) & (~BITFLAG_IS_IMPASSABLE)));
-		} else {
-			setTile(x, y, (short) (accessTile(x, y) | BITFLAG_IS_IMPASSABLE));
+	public synchronized void setPassable(int x, int y, boolean isPassable) {
+		if (!isInMap(x, y)) return;
+		final long offset = tileOffset(x - _worldTopLeftX, y - _worldTopLeftY);
+		final boolean baseBlocked = (_terrain.tiles.get(ValueLayout.JAVA_BYTE, offset) & BIT_IMPASSABLE) != 0;
+		// XOR represents both blocking an open tile and opening a blocked tile.
+		final boolean flip = baseBlocked == isPassable;
+		Passability state = _passability;
+		if (state == null) {
+			if (flip) {
+				final long size = _terrain.tiles.byteSize();
+				final long wordCount = ((size - 1) >>> 6) + 1;
+				final int pageCount = Math.toIntExact(((size - 1) >>> SparsePassability.PAGE_SHIFT) + 1);
+				_passability = new SparsePassability(new PassabilityPage[pageCount], wordCount)
+						.withFlip(offset, true);
+			}
+			return;
 		}
+		_passability = state.withFlip(offset, flip);
 	}
+
 
 	@Override
 	public boolean isSafetyZone(Point pt) {
@@ -463,20 +458,20 @@ public class L1V1Map extends L1Map {
 
 	@Override
 	public boolean isArrowPassable(int x, int y, int heading) {
-		int tile1 = accessTile(x, y);
+		int tile1 = accessEdgeTile(x, y);
 		int tile2;
 		int newX;
 		int newY;
 
 		switch(heading){
-		case 0: tile2 = accessTile(x, y - 1); newX = x; newY = y - 1; break;
-		case 1: tile2 = accessTile(x + 1, y - 1); newX = x + 1; newY = y - 1; break;
-		case 2: tile2 = accessTile(x + 1, y); newX = x + 1; newY = y; break;
-		case 3: tile2 = accessTile(x + 1, y + 1); newX = x + 1; newY = y + 1; break;
-		case 4: tile2 = accessTile(x, y + 1); newX = x; newY = y + 1; break;
-		case 5: tile2 = accessTile(x - 1, y + 1); newX = x - 1; newY = y + 1; break;
-		case 6: tile2 = accessTile(x - 1, y); newX = x - 1; newY = y; break;
-		case 7: tile2 = accessTile(x - 1, y - 1); newX = x - 1; newY = y - 1; break;
+		case 0: tile2 = accessEdgeTile(x, y - 1); newX = x; newY = y - 1; break;
+		case 1: tile2 = accessEdgeTile(x + 1, y - 1); newX = x + 1; newY = y - 1; break;
+		case 2: tile2 = accessEdgeTile(x + 1, y); newX = x + 1; newY = y; break;
+		case 3: tile2 = accessEdgeTile(x + 1, y + 1); newX = x + 1; newY = y + 1; break;
+		case 4: tile2 = accessEdgeTile(x, y + 1); newX = x; newY = y + 1; break;
+		case 5: tile2 = accessEdgeTile(x - 1, y + 1); newX = x - 1; newY = y + 1; break;
+		case 6: tile2 = accessEdgeTile(x - 1, y); newX = x - 1; newY = y; break;
+		case 7: tile2 = accessEdgeTile(x - 1, y - 1); newX = x - 1; newY = y - 1; break;
 		default: return false;
 		}
 
@@ -486,13 +481,13 @@ public class L1V1Map extends L1Map {
 
 		switch(heading){
 		case 0:{ return (tile1 & 0x08) == 0x08; }
-		case 1:{ int tile3 = accessTile(x, y - 1); int tile4 = accessTile(x + 1, y); return (tile3 & 0x04) == 0x04 || (tile4 & 0x08) == 0x08; }
+		case 1:{ int tile3 = accessEdgeTile(x, y - 1); int tile4 = accessEdgeTile(x + 1, y); return (tile3 & 0x04) == 0x04 || (tile4 & 0x08) == 0x08; }
 		case 2:{ return (tile1 & 0x04) == 0x04; }
-		case 3:{ int tile3 = accessTile(x, y + 1); return (tile3 & 0x04) == 0x04; }
+		case 3:{ int tile3 = accessEdgeTile(x, y + 1); return (tile3 & 0x04) == 0x04; }
 		case 4:{ return (tile2 & 0x08) == 0x08; }
 		case 5:{ return (tile2 & 0x04) == 0x04 || (tile2 & 0x08) == 0x08; }
 		case 6:{ return (tile2 & 0x04) == 0x04; }
-		case 7:{ int tile3 = accessTile(x - 1, y); return (tile3 & 0x08) == 0x08; }
+		case 7:{ int tile3 = accessEdgeTile(x - 1, y); return (tile3 & 0x08) == 0x08; }
 		default: break;
 		}
 		return false;
@@ -565,44 +560,7 @@ public class L1V1Map extends L1Map {
 
 	@Override
 	public boolean isExistDoor(int x, int y) {
-		List<L1DoorInstance> doors = DoorSpawnTable.getInstance().getDoorList();
-		for (L1DoorInstance door : doors) {
-			if (_mapId != door.getMapId()) {
-				continue;
-			}
-			if (door.getOpenStatus() == ActionCodes.ACTION_Open) {
-				continue;
-			}
-			if (door.isDead()) {
-				continue;
-			}
-			int leftEdgeLocation = door.getLeftEdgeLocation();
-			int rightEdgeLocation = door.getRightEdgeLocation();
-			int size = rightEdgeLocation - leftEdgeLocation;
-			if (size == 0) {
-				if (x == door.getX() && y == door.getY()) {
-					return true;
-				}
-			} else {
-				if (door.getDirection() == 0) { 
-					for (int doorX = leftEdgeLocation;
-							doorX <= rightEdgeLocation; doorX++) {
-						if (x == doorX && y == door.getY()) {
-							return true;
-						}
-					}
-				} else {
-					for (int doorY = leftEdgeLocation;
-							doorY <= rightEdgeLocation; doorY++) {
-						if (x == door.getX() && y == doorY) {
-							return true;
-						}
-					}
-				}
-			}
-		}
-		doors = null;
-		return false;
+		return isClosedDoorCached(x, y);
 	}
 
 	@Override
@@ -690,18 +648,17 @@ public class L1V1Map extends L1Map {
 		return this;
 	}
 
-	private void initDoorCache() {
-		// boolean[][] 대신 타일 수만큼 1 byte native memory를 평탄하게 확보한다.
-		// Arena.ofAuto()를 _map과 공유하므로 별도 Arena/해제 관리가 필요 없다.
-		_closedDoorCache = _mapArena.allocate((long) _mapWidth * _mapHeight, 1);
-	}
-
 	private boolean rawDoorLocal(MemorySegment door, int ix, int iy) {
-		return door.get(ValueLayout.JAVA_BYTE, (long) ix * _mapHeight + iy) != 0;
+		return (byte) DOOR_TILE.getAcquire(door, tileOffset(ix, iy)) != 0;
 	}
 
-	private void rawDoorLocal(MemorySegment door, int ix, int iy, boolean closed) {
-		door.set(ValueLayout.JAVA_BYTE, (long) ix * _mapHeight + iy, (byte) (closed ? 1 : 0));
+	private void rawDoorLocal(MemorySegment door, long tile, boolean closed) {
+		DOOR_TILE.setRelease(door, tile, (byte) (closed ? 1 : 0));
+	}
+
+	@Override
+	public boolean isTileBlocked(int x, int y) {
+		return !isInMap(x, y) || (accessTile(x, y) & BITFLAG_IS_IMPASSABLE) != 0;
 	}
 
 	@Override
@@ -717,17 +674,33 @@ public class L1V1Map extends L1Map {
 	}
 
 	@Override
-	public void setClosedDoorCached(int x, int y, boolean closed) {
-		final MemorySegment door = _closedDoorCache;
-		if (door == null || !isInMap(x, y)) return;
+	public synchronized void AdjustClosedDoor(int x, int y, int delta) {
+		if (!isInMap(x, y)) return;
 
 		final int ix = x - _worldTopLeftX;
 		final int iy = y - _worldTopLeftY;
 		if ((ix | iy) < 0 || ix >= _mapWidth || iy >= _mapHeight) return;
 
-		// 값이 실제로 변할 때만 bump (기존 동작 유지)
-		if (rawDoorLocal(door, ix, iy) != closed) {
-			rawDoorLocal(door, ix, iy, closed);
+		final long tile = tileOffset(ix, iy);
+		if (closedDoorCounts == null) {
+			if (delta <= 0) return;
+			final TLongIntHashMap counts = new TLongIntHashMap();
+			counts.put(tile, delta);
+			final MemorySegment door = Arena.ofAuto().allocate((long) _mapWidth * _mapHeight, 1);
+			rawDoorLocal(door, tile, true);
+			// Publish only after the count and the first blocked tile are ready.
+			closedDoorCounts = counts;
+			_closedDoorCache = door;
+			bumpDoorVersion();
+			return;
+		}
+		final int previous = closedDoorCounts.get(tile);
+		final int count = previous + delta;
+		if (count < 0) throw new IllegalStateException("Unbalanced door collision at " + x + "," + y);
+		if (count == 0) closedDoorCounts.remove(tile);
+		else closedDoorCounts.put(tile, count);
+		if ((previous == 0) != (count == 0)) {
+			rawDoorLocal(_closedDoorCache, tile, count != 0);
 			bumpDoorVersion();
 		}
 	}
@@ -741,16 +714,11 @@ public class L1V1Map extends L1Map {
 	        final int targetX,
 	        final int targetY) {
 
-	    if (startX == targetX && startY == targetY) {
-	        return true;
-	    }
+	    if (!isInMap(startX, startY)) return false;
+	    if (startX == targetX && startY == targetY) return true;
+	    if (!isInMap(targetX, targetY)) return false;
 
-	    if (!isInMap(startX, startY)
-	            || !isInMap(targetX, targetY)) {
-	        return false;
-	    }
-
-	    final MemorySegment raw = _map;
+	    final MemorySegment raw = _terrain.tiles;
 	    final MemorySegment door = _closedDoorCache;
 
 	    final int offX = _worldTopLeftX;
@@ -976,7 +944,7 @@ public class L1V1Map extends L1Map {
 		if (!isInMap(nx, ny)) return false;
 
 		// 로컬 캐시
-		final MemorySegment raw = _map;
+		final MemorySegment raw = _terrain.tiles;
 		final int w = _mapWidth;
 		final int h = _mapHeight;
 		final int offX = _worldTopLeftX;
@@ -996,7 +964,7 @@ public class L1V1Map extends L1Map {
 		if (door != null && rawDoorLocal(door, ix2, iy2)) return false;
 
 		// 2) 목적지 벽 차단
-		final int tile2 = raw.get(ValueLayout.JAVA_BYTE, (long) ix2 * h + iy2) & 0xFF;
+		final int tile2 = effectiveTile(raw, _passability, (long) ix2 * h + iy2) & 0xFF;
 		if ((tile2 & 0x80) != 0) return false;
 
 		// 3) 방향 비트 로직
@@ -1069,7 +1037,8 @@ public class L1V1Map extends L1Map {
 		final int ny = y + DY8[heading];
 		if (!isInMap(nx, ny)) return false;
 
-		final MemorySegment raw = _map;
+		final MemorySegment raw = _terrain.tiles;
+		final Passability passability = _passability;
 		final MemorySegment door = _closedDoorCache;
 		final int offX = _worldTopLeftX;
 		final int offY = _worldTopLeftY;
@@ -1087,7 +1056,7 @@ public class L1V1Map extends L1Map {
 		// 목적지 문/벽 차단
 		if (door != null && rawDoorLocal(door, ix2, iy2)) return false;
 
-		final int tile2 = raw.get(ValueLayout.JAVA_BYTE, (long) ix2 * h + iy2) & 0xFF;
+		final int tile2 = effectiveTile(raw, passability, (long) ix2 * h + iy2) & 0xFF;
 		if ((tile2 & BIT_IMPASSABLE) != 0) return false;
 
 		final int tile1 = raw.get(ValueLayout.JAVA_BYTE, (long) ix1 * h + iy1) & 0xFF;
@@ -1108,7 +1077,7 @@ public class L1V1Map extends L1Map {
 			boolean a = false;
 			if ((tile1 & 0x02) != 0) { // 북 이동 비트
 				if (door == null || !rawDoorLocal(door, ixN, iyN)) {
-					final int tileN = raw.get(ValueLayout.JAVA_BYTE, (long) ixN * h + iyN) & 0xFF;
+					final int tileN = effectiveTile(raw, passability, (long) ixN * h + iyN) & 0xFF;
 					if ((tileN & BIT_IMPASSABLE) == 0 && (tileN & 0x01) != 0) { // N타일에서 E 가능
 						a = true;
 					}
@@ -1119,7 +1088,7 @@ public class L1V1Map extends L1Map {
 			boolean b = false;
 			if ((tile1 & 0x01) != 0) { // 동 이동 비트
 				if (door == null || !rawDoorLocal(door, ixE, iyE)) {
-					final int tileE = raw.get(ValueLayout.JAVA_BYTE, (long) ixE * h + iyE) & 0xFF;
+					final int tileE = effectiveTile(raw, passability, (long) ixE * h + iyE) & 0xFF;
 					if ((tileE & BIT_IMPASSABLE) == 0 && (tileE & 0x02) != 0) { // E타일에서 N 가능(=0x02)
 						b = true;
 					}
@@ -1138,7 +1107,7 @@ public class L1V1Map extends L1Map {
 			boolean a = false;
 			// S는 1스텝에서 목적지 타일이 (x,y+1)라서 tileS의 0x02가 필요
 			if (door == null || !rawDoorLocal(door, ixS, iyS)) {
-				final int tileS = raw.get(ValueLayout.JAVA_BYTE, (long) ixS * h + iyS) & 0xFF;
+				final int tileS = effectiveTile(raw, passability, (long) ixS * h + iyS) & 0xFF;
 				if ((tileS & BIT_IMPASSABLE) == 0 && (tileS & 0x02) != 0 && (tileS & 0x01) != 0) {
 					// tileS가 S(0x02)도 되고, 그 자리에서 E(0x01)도 되어야 함
 					a = true;
@@ -1149,7 +1118,7 @@ public class L1V1Map extends L1Map {
 			boolean b = false;
 			if ((tile1 & 0x01) != 0) {
 				if (door == null || !rawDoorLocal(door, ixE, iyE)) {
-					final int tileE = raw.get(ValueLayout.JAVA_BYTE, (long) ixE * h + iyE) & 0xFF;
+					final int tileE = effectiveTile(raw, passability, (long) ixE * h + iyE) & 0xFF;
 					if ((tileE & BIT_IMPASSABLE) == 0 && (tile2 & 0x02) != 0) {
 						// E타일은 벽/문만 확인(중간 스텝), S는 최종 목적지 tile2의 0x02
 						b = true;
@@ -1169,7 +1138,7 @@ public class L1V1Map extends L1Map {
 			boolean a = false;
 			if ((tile2 & 0x01) != 0) { // W는 목적지(tile2) 0x01
 				if (door == null || !rawDoorLocal(door, ixS, iyS)) {
-					final int tileS = raw.get(ValueLayout.JAVA_BYTE, (long) ixS * h + iyS) & 0xFF;
+					final int tileS = effectiveTile(raw, passability, (long) ixS * h + iyS) & 0xFF;
 					if ((tileS & BIT_IMPASSABLE) == 0 && (tileS & 0x02) != 0) {
 						a = true;
 					}
@@ -1179,7 +1148,7 @@ public class L1V1Map extends L1Map {
 			// 후보 B: W -> S (중간: tileW, 마지막: tile2)
 			boolean b = false;
 			if (door == null || !rawDoorLocal(door, ixW, iyW)) {
-				final int tileW = raw.get(ValueLayout.JAVA_BYTE, (long) ixW * h + iyW) & 0xFF;
+				final int tileW = effectiveTile(raw, passability, (long) ixW * h + iyW) & 0xFF;
 				if ((tileW & BIT_IMPASSABLE) == 0 && (tileW & 0x01) != 0 && (tile2 & 0x02) != 0) {
 					b = true;
 				}
@@ -1197,7 +1166,7 @@ public class L1V1Map extends L1Map {
 			boolean a = false;
 			if ((tile1 & 0x02) != 0 && (tile2 & 0x01) != 0) {
 				if (door == null || !rawDoorLocal(door, ixN, iyN)) {
-					final int tileN = raw.get(ValueLayout.JAVA_BYTE, (long) ixN * h + iyN) & 0xFF;
+					final int tileN = effectiveTile(raw, passability, (long) ixN * h + iyN) & 0xFF;
 					if ((tileN & BIT_IMPASSABLE) == 0) {
 						a = true;
 					}
@@ -1207,7 +1176,7 @@ public class L1V1Map extends L1Map {
 			// 후보 B: W -> N (중간: tileW가 0x03, 마지막: tile2는 문/벽 이미 통과)
 			boolean b = false;
 			if (door == null || !rawDoorLocal(door, ixW, iyW)) {
-				final int tileW = raw.get(ValueLayout.JAVA_BYTE, (long) ixW * h + iyW) & 0xFF;
+				final int tileW = effectiveTile(raw, passability, (long) ixW * h + iyW) & 0xFF;
 				if ((tileW & BIT_IMPASSABLE) == 0 && (tileW & 0x03) == 0x03) {
 					b = true;
 				}
@@ -1226,5 +1195,175 @@ public class L1V1Map extends L1Map {
 	public L1Map set_isRuler(boolean isRuler) {
 		_is_ruler = isRuler;
 		return this;
+	}
+	/** Map writers own the mutable state until a fork freezes it. */
+	private abstract static class Passability {
+		static final VarHandle WORD = MethodHandles.arrayElementVarHandle(long[].class);
+		volatile boolean shared;
+
+		abstract boolean flips(long offset);
+		abstract Passability withFlip(long offset, boolean flip);
+		abstract void applyTo(byte[] flat, byte[][] columns, int height);
+
+		static void applyWord(long bits, long firstTile, byte[] flat, byte[][] columns, int height) {
+			while (bits != 0) {
+				long offset = firstTile + Long.numberOfTrailingZeros(bits);
+				if (flat != null) flat[(int) offset] ^= BITFLAG_IS_IMPASSABLE;
+				else columns[(int) (offset / height)][(int) (offset % height)] ^= BITFLAG_IS_IMPASSABLE;
+				bits &= bits - 1;
+			}
+		}
+	}
+
+	/** A direct directory of dirty pages keeps sparse reads constant-time. */
+	private static final class SparsePassability extends Passability {
+		static final int PAGE_SHIFT = 10;
+		private static final VarHandle PAGE = MethodHandles.arrayElementVarHandle(PassabilityPage[].class);
+		final PassabilityPage[] pages;
+		final long wordCount;
+		private int usedPages;
+
+		SparsePassability(PassabilityPage[] pages, long wordCount) {
+			this.pages = pages;
+			this.wordCount = wordCount;
+		}
+
+		@Override
+		boolean flips(long offset) {
+			PassabilityPage page = (PassabilityPage) PAGE.getAcquire(pages, (int) (offset >>> PAGE_SHIFT));
+			return page != null && page.flips(offset);
+		}
+
+		@Override
+		Passability withFlip(long offset, boolean flip) {
+			int index = (int) (offset >>> PAGE_SHIFT);
+			PassabilityPage page = pages[index];
+			if ((page != null && page.flips(offset)) == flip) return this;
+
+			SparsePassability working = shared ? copy() : this;
+			page = working.pages[index];
+			if (page == null) {
+				page = new PassabilityPage();
+				page.set(offset, true);
+				++working.usedPages;
+				PAGE.setRelease(working.pages, index, page);
+				// Dense edits no longer benefit from a separate lookup per page.
+				if (wordCount <= Integer.MAX_VALUE - 8L && working.usedPages >= (pages.length + 1) / 2)
+					return working.toDense();
+			} else {
+				page.set(offset, flip);
+				if (page.usedWords == 0) {
+					PAGE.setRelease(working.pages, index, null);
+					if (--working.usedPages == 0) return null;
+				}
+			}
+			return working;
+		}
+
+		private SparsePassability copy() {
+			PassabilityPage[] detached = new PassabilityPage[pages.length];
+			for (int i = 0; i < pages.length; i++) {
+				if (pages[i] != null) detached[i] = new PassabilityPage(pages[i]);
+			}
+			SparsePassability copy = new SparsePassability(detached, wordCount);
+			copy.usedPages = usedPages;
+			return copy;
+		}
+
+		private DensePassability toDense() {
+			long[] words = new long[(int) wordCount];
+			long used = 0;
+			for (int i = 0; i < pages.length; i++) {
+				PassabilityPage page = pages[i];
+				if (page == null) continue;
+				int first = i << (PAGE_SHIFT - 6);
+				int count = Math.min(page.words.length, words.length - first);
+				System.arraycopy(page.words, 0, words, first, count);
+				for (int word = 0; word < count; word++) used += Long.bitCount(page.words[word]);
+			}
+			return new DensePassability(words, used);
+		}
+
+		@Override
+		void applyTo(byte[] flat, byte[][] columns, int height) {
+			for (int i = 0; i < pages.length; i++) {
+				PassabilityPage page = pages[i];
+				if (page == null) continue;
+				long pageStart = (long) i << PAGE_SHIFT;
+				for (int word = 0; word < page.words.length; word++)
+					applyWord(page.words[word], pageStart + ((long) word << 6), flat, columns, height);
+			}
+		}
+	}
+
+	private static final class DensePassability extends Passability {
+		final long[] words;
+		private long used;
+
+		DensePassability(long[] words, long used) {
+			this.words = words;
+			this.used = used;
+		}
+
+		@Override
+		boolean flips(long offset) {
+			long word = (long) WORD.getAcquire(words, (int) (offset >>> 6));
+			return (word & (1L << (int) offset)) != 0;
+		}
+
+		@Override
+		Passability withFlip(long offset, boolean flip) {
+			int index = (int) (offset >>> 6);
+			long before = words[index];
+			long mask = 1L << (int) offset;
+			long after = flip ? before | mask : before & ~mask;
+			if (before == after) return this;
+			long count = used + (flip ? 1 : -1);
+			if (count == 0) return null;
+			DensePassability working = shared ? new DensePassability(words.clone(), count) : this;
+			working.used = count;
+			WORD.setRelease(working.words, index, after);
+			return working;
+		}
+
+		@Override
+		void applyTo(byte[] flat, byte[][] columns, int height) {
+			for (int i = 0; i < words.length; i++)
+				applyWord(words[i], (long) i << 6, flat, columns, height);
+		}
+	}
+
+	private static final class PassabilityPage {
+		private static final int WORD_COUNT = 1 << (SparsePassability.PAGE_SHIFT - 6);
+		final long[] words;
+		int usedWords;
+
+		PassabilityPage() {
+			words = new long[WORD_COUNT];
+		}
+
+		PassabilityPage(PassabilityPage source) {
+			words = source.words.clone();
+			usedWords = source.usedWords;
+		}
+
+		boolean flips(long offset) {
+			long word = (long) Passability.WORD.getAcquire(words, wordIndex(offset));
+			return (word & (1L << (int) offset)) != 0;
+		}
+
+		void set(long offset, boolean flip) {
+			int index = wordIndex(offset);
+			long before = words[index];
+			long mask = 1L << (int) offset;
+			long after = flip ? before | mask : before & ~mask;
+			if (before == 0) usedWords++;
+			else if (after == 0) usedWords--;
+			Passability.WORD.setRelease(words, index, after);
+		}
+
+		private static int wordIndex(long offset) {
+			return (int) (offset >>> 6) & (WORD_COUNT - 1);
+		}
 	}
 }

@@ -1,12 +1,12 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.utils.MJCommons;
+import l1j.server.server.utils.GameUtils;
 
 /**
  * SC_COMPANION_NAME_CHANGE_ACK (0x07D2) — 컴패니언 이름 변경 결과
@@ -43,9 +43,9 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
     }
 
     /** 구 시그니처 동일 — (String → MS949 bytes 변환 후 bytes 경로) */
-    public static void send(CIOClient clnt, eResult result, String newName) {
+    public static void send(CUserSocket clnt, eResult result, String newName) {
         byte[] buff = null;
-        if (!MJCommons.isNullOrEmpty(newName)) {
+        if (!GameUtils.isNullOrEmpty(newName)) {
             try {
                 buff = newName.getBytes("MS949");
             } catch (Exception e) {
@@ -56,7 +56,7 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
     }
 
     /** 구 시그니처 동일 — 핸들러가 원본 바이트 패스스루할 때 사용 */
-    public static void send_bytes(CIOClient clnt, eResult result, byte[] newName) {
+    public static void send_bytes(CUserSocket clnt, eResult result, byte[] newName) {
         if (clnt == null || result == null) return;
         eResult ackWire_result = null;
         byte[] ackWire_newName = null;
@@ -104,7 +104,7 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _result, _newName);
     }
 
-    public static boolean sendFields(CIOClient recipient, eResult _result, byte[] _newName) {
+    public static boolean sendFields(CUserSocket recipient, eResult _result, byte[] _newName) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_COMPANION_NAME_CHANGE_ACK, Proto.capacityBound(1024L + (_newName == null ? 0L : _newName.length)));
         if (writer == null) return false;
         try {
@@ -121,7 +121,7 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_COMPANION_NAME_CHANGE_ACK);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         eResult proto22_result = null;
         byte[] proto22_newName = null;
 
@@ -129,14 +129,14 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
         return sendFields(protoRecipient, proto22_result, proto22_newName);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient) {
         return sendCtor(protoRecipient);
     }
 
     public static boolean sendNewInstance(L1PcInstance protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 

@@ -2,6 +2,8 @@ package l1j.server.server.types;
 
 public class Point {
 
+	public static final int SCREEN_RADIUS = 22;
+
 	protected int _x = 0;	
 	protected int _y = 0;
 
@@ -46,59 +48,76 @@ public class Point {
 	private static final int HEADING_TABLE_X[] = { 0, 1, 1, 1, 0, -1, -1, -1 };
 	private static final int HEADING_TABLE_Y[] = { -1, -1, 0, 1, 1, 1, 0, -1 };
 
+	public static int headingDeltaX(int heading) {
+		return HEADING_TABLE_X[heading];
+	}
+
+	public static int headingDeltaY(int heading) {
+		return HEADING_TABLE_Y[heading];
+	}
+
 	public void forward(int heading) {
-		_x += HEADING_TABLE_X[heading];
-		_y += HEADING_TABLE_Y[heading];
+		_x += headingDeltaX(heading);
+		_y += headingDeltaY(heading);
 	}
 
 	public void backward(int heading) {
-		_x -= HEADING_TABLE_X[heading];
-		_y -= HEADING_TABLE_Y[heading];
+		_x -= headingDeltaX(heading);
+		_y -= headingDeltaY(heading);
 	}
 
 	public double getLineDistance(Point pt) {
-		long diffX = pt.getX() - this.getX();
-		long diffY = pt.getY() - this.getY();
-		return Math.sqrt((diffX * diffX) + (diffY * diffY));
+		return getLineDistance(pt.getX(), pt.getY());
 	}
-	
+
 	public double getLineDistance(int x, int y) {
-		long diffX = x - getX();
-		long diffY = y - getY();
-		return Math.sqrt((diffX * diffX) + (diffY * diffY));
+		return lineDistance(getX(), getY(), x, y);
+	}
+
+	public static double lineDistance(int fromX, int fromY, int toX, int toY) {
+		long dx = toX - fromX;
+		long dy = toY - fromY;
+		return Math.sqrt(dx * dx + dy * dy);
 	}
 
 	public int getTileLineDistance(Point pt) {
-		return Math.max(Math.abs(pt.getX() - getX()), Math.abs(pt.getY() - getY()));
+		return getTileLineDistance(pt.getX(), pt.getY());
 	}
-	
+
 	public int getTileLineDistance(int x, int y) {
-		return Math.max(Math.abs(x - getX()), Math.abs(y - getY()));
+		return tileLineDistance(getX(), getY(), x, y);
+	}
+
+	public static int tileLineDistance(int fromX, int fromY, int toX, int toY) {
+		return Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
 	}
 
 	public int getTileDistance(Point pt) {
-		return Math.abs(pt.getX() - getX()) + Math.abs(pt.getY() - getY());
+		return getTileDistance(pt.getX(), pt.getY());
 	}
-	
-	public int getTileDistance(int x, int y){
-		return Math.abs(x - getX()) + Math.abs(y - getY());		
-	}
-	
-	public boolean isInScreen(Point pt) {
-		int dist = this.getTileDistance(pt);
 
-		if (dist > 22) { // 22
-			return false;
-		} else if (dist <= 19) { // 19
-			return true;
-		} else {
-			int dist2 = Math.abs(pt.getX() - (this.getX() - 20))//20
-					+ Math.abs(pt.getY() - (this.getY() - 20));//20
-			if (23 <= dist2 && dist2 <= 56) { // 23 , 56
-				return true;
-			}
+	public int getTileDistance(int x, int y) {
+		return tileDistance(getX(), getY(), x, y);
+	}
+
+	public static int tileDistance(int fromX, int fromY, int toX, int toY) {
+		return Math.abs(toX - fromX) + Math.abs(toY - fromY);
+	}
+
+	public boolean isInScreen(Point pt) {
+		return isInScreen(getX(), getY(), pt.getX(), pt.getY());
+	}
+
+	public static boolean isInScreen(int fromX, int fromY, int toX, int toY) {
+		int distance = tileDistance(fromX, fromY, toX, toY);
+		if (distance > SCREEN_RADIUS) {
 			return false;
 		}
+		if (distance <= 19) {
+			return true;
+		}
+		int shiftedDistance = tileDistance(fromX - 20, fromY - 20, toX, toY);
+		return 23 <= shiftedDistance && shiftedDistance <= 56;
 	}
 
 	public boolean isSamePoint(Point pt) {

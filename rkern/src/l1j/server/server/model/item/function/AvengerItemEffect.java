@@ -1,28 +1,24 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_TrueTargetNew;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.L1SkillId.COUNTER_MAGIC;
-import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
+import static l1j.server.server.model.item.function.CreatureItemActions.*;
+
+
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Party;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.item.teleport.L1Teleport;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.MJCommons;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
+import l1j.server.server.shared.GameRandom;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class AvengerItemEffect {
@@ -30,20 +26,19 @@ final class AvengerItemEffect {
 
     public static boolean 어벤저(L1PcInstance pc, int targetId, L1ItemInstance item) {
         if (pc == null || item == null || item.getItemId() != 707779
-                || pc.getInventory().getItem(item.getId()) != item
+                || pc.getInventory().GetByServerID(item.getId()) != item
                 || pc.isDead() || pc.get_teleport()) return false;
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-        L1Object target = L1World.getInstance().findObject(targetId);
-        Random random = ThreadLocalRandom.current();
-        int rnd = random.nextInt(100) + 1;
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
+        int rnd = GameRandom.nextInt(100) + 1;
         if ((pc.getType() == 4 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
                 if (target instanceof L1PcInstance) {
                     L1PcInstance member = (L1PcInstance)target;
                     if (member.getMapId() != pc.getMapId() || member.isDead() || member.get_teleport()) return false;
-                    int aa1 = random.nextInt(100) + 1;
-                    int aa = member.getAC().getAc() / 2;
+                    int aa1 = GameRandom.nextInt(100) + 1;
+                    int aa = member.getAc() / 2;
                     int dmg = (pc.getLevel() / 3 * Config.어벤저배율) + aa1;
                     if (pc.getId() == member.getId()) {
                         SC_SystemMessage.send(pc, "\\aH자기 자신에게는 사용할 수 없습니다");
@@ -65,7 +60,7 @@ final class AvengerItemEffect {
                         SC_SystemMessage.send(pc, "사용조건(다크엘프): 이도류, 크로우 중 착용");
                         return false;
                     }
-                    if (MJCommons.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return false;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -76,7 +71,7 @@ final class AvengerItemEffect {
                         SC_SystemMessage.send(pc, "어벤저는 투명상태로 시전이 불가능합니다.");
                         return false;
                     }
-                    if (!pc.getInventory().checkItem(40321, 2)) {
+                    if (!pc.getInventory().HaveItemByClassId(40321, 2)) {
                         SC_SystemMessage.send(pc, "마법 재료가 부족합니다.");
                         return false;
                     }

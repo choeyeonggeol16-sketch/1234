@@ -7,13 +7,13 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1PcInventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 /** Quest-bookmark capacity extension, committed with the input token. */
 final class QuestProgressItems {
@@ -24,7 +24,7 @@ final class QuestProgressItems {
         L1PcInstance pc = use.player();
         L1ItemInstance item = use.item();
         if (pc == null || item == null || item.getItemId() != 700022
-                || pc.getInventory().getItem(item.getId()) != item) return ItemActionResult.COMPLETE;
+                || pc.getInventory().GetByServerID(item.getId()) != item) return ItemActionResult.COMPLETE;
         final int before = pc.getMark_count();
         if (before >= 100) {
             SC_ServerMessage.send(pc, 2930);
@@ -37,7 +37,7 @@ final class QuestProgressItems {
             // preimage-checked receipt. No JDBC executes on the CIO owner.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
             if (item.getRecordingColumns() != 0)
-                pc.getInventory().saveItem(item, L1PcInventory.COL_SAVE_ALL);
+                pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
             try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
                 if (!tx.debit(item, 1)) return ItemActionResult.COMPLETE;
                 tx.requireTables("characters");

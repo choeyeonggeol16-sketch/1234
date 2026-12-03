@@ -1,23 +1,21 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.Stadium.StadiumManager;
+import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
 import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.CreatureItemActions._random;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.TransformationItems.polyAction;
@@ -44,7 +42,7 @@ final class TargetPolymorphWands {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
             }
-            L1Object target = L1World.getInstance().findObject(spellTargetId);
+            CWorldObject target = CWorld.getInstance().findObject(spellTargetId);
             if (spellTargetId == pc.getId() || (target != null && target instanceof L1Character)) {
                 L1Character cha = spellTargetId == pc.getId() ? pc : (L1Character) target;
                 if (itemId == 40008 || itemId == 140008) {
@@ -57,8 +55,8 @@ final class TargetPolymorphWands {
                     }
                     try {
                         if (item.getRecordingColumns() != 0)
-                            pc.getInventory().saveItem(item, L1PcInventory.COL_SAVE_ALL);
-                        try (l1j.server.server.model.L1InventoryTransaction tx =
+                            pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
+                        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                                 l1j.server.server.model.network.core.cs.packet.User.CheckAndSetPendingUseETCItem(pc,
                                 l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
                             if (oldCharge == 1) {

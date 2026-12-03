@@ -7,14 +7,23 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
+import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.skill.CNpcDeathExplosion;
+import l1j.server.server.model.character.skill.CSkillInfo;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.npc.CDoppelganger;
+import l1j.server.Config;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 
 /**
  * - PC당 controller 1개.
@@ -43,7 +52,6 @@ public final class CCreatureController {
     private static final long MIN_ACTION_TIMER_MS = 80L;
     private static final int MAX_PENDING_RECURSION = 8;
 
-    // CCreatureController-local serialized execution (NC 32-slot policy).
     // Controller is the sole executor for PC actions and PC timer mutations.
     // The CIO wheel only schedules expirations. No new queue or worker.
     private static final Logger EXECUTION_LOG = Logger.getLogger(CCreatureController.class.getName());
@@ -56,10 +64,11 @@ public final class CCreatureController {
     private static final int EXEC_RESET = 3;
     private static final int EXEC_HEADING = 4;
     private static final int EXEC_SKILL_EFFECT = 5;
+    private static final int SKILL_EFFECT_BEST_EFFORT = 1;
     private static final int EXEC_SKILL_HEARTBEAT = 6;
     private static final int EXEC_TELEPORT = 7;
-    private static final int EXEC_ITEM_DELAY = 8;
     private static final int EXEC_SIGHT = 9;
+    private static final int SIGHT_REFRESH_DOPPELGANGER = 1;
     private static final int EXEC_WHEEL_PC = 10;
     private static final int EXEC_REGEN_RESET = 11;
     private static final int EXEC_STOP_PSS_AUTO = 12;
@@ -67,7 +76,20 @@ public final class CCreatureController {
     private static final int EXEC_COUNTER_DAMAGE = 14;
     private static final int EXEC_MAGIC_DAMAGE = 15;
     private static final int EXEC_UNARMED_DAMAGE = 16;
+    private static final int EXEC_CAST_BUFF = 17;
+    private static final int EXEC_PRIVATE_STORE = 18;
+    private static final int EXEC_BUILDER_PARAMETER = 19;
+    private static final int EXEC_GUILTY = 20;
+    private static final int EXEC_VIOLET_TIMER = 21;
+    private static final int EXEC_OBSERVER_TIMER = 22;
+    private static final int EXEC_WEAPON_PROC_HIT = 23;
+    private static final int EXEC_NPC_DEATH_EXPLOSION = 24;
     private static final int EXEC_CANCELLED = 0;
+    private static final int DAMAGE_DIRECT = 1;
+    private static final int DAMAGE_PERIODIC = 2;
+    private static final int DAMAGE_BLEED_MOTION = 4;
+    private static final int DAMAGE_MOTION = 8;
+    private static final int DAMAGE_COUNTERED_SPELL = 16;
 
     private static final VarHandle EXEC_TAIL;
     private static final VarHandle EXEC_WORK;
@@ -100,30 +122,132 @@ public final class CCreatureController {
     private volatile Thread executionThread;
     private volatile Thread executionWaiter;
 
-    /**
-     * NC CSerializedDamageMessage-inspired overflow storage. A full 24-job controller ring must
-     * never discard a hit or block another character's controller. The normal
-     * path uses the ring's preallocated primitive slots; only overflow allocates
-     * an event. afterTicket preserves its place behind all already reserved
-     * controller commands when the ring is saturated.
-     */
-    private static final class DamageOverflow {
-        final L1Character attacker;
-        final int damage, kind, session, epoch;
+    private abstract static class OverflowEvent {
+        final int session, epoch;
         final long afterTicket;
 
-        DamageOverflow(L1Character attacker, int damage, int kind,
-                       int session, int epoch, long afterTicket) {
-            this.attacker = attacker;
-            this.damage = damage;
-            this.kind = kind;
+        OverflowEvent(int session, int epoch, long afterTicket) {
             this.session = session;
             this.epoch = epoch;
             this.afterTicket = afterTicket;
         }
+
+        abstract void apply(CCreatureController owner, L1PcInstance pc);
     }
 
-    private final ConcurrentLinkedQueue<DamageOverflow> damageOverflow =
+    private static final class DamageOverflow extends OverflowEvent {
+        final L1Character attacker;
+        final int damage, kind;
+        final long damagePayload;
+        final int flags;
+
+        DamageOverflow(L1Character attacker, int damage, int kind, long damagePayload,
+                       int flags, int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.attacker = attacker;
+            this.damage = damage;
+            this.kind = kind;
+            this.damagePayload = damagePayload;
+            this.flags = flags;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            owner.OnDamagedMessage(pc, kind, attacker, damage, flags, damagePayload);
+        }
+    }
+
+    private static final class DeathExplosionOverflow extends OverflowEvent {
+        private final CNpcDeathExplosion explosion;
+        private final long victimLife;
+
+        DeathExplosionOverflow(CNpcDeathExplosion explosion, long victimLife,
+                int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.explosion = explosion;
+            this.victimLife = victimLife;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            explosion.applyTo(pc, victimLife);
+        }
+    }
+
+    private static final class DoppelgangerAppearanceOverflow extends OverflowEvent {
+        private final CDoppelganger monster;
+
+        DoppelgangerAppearanceOverflow(CDoppelganger monster, int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.monster = monster;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            monster.refreshAppearanceFor(pc);
+        }
+    }
+
+    private static final class WeaponProcOverflow extends OverflowEvent {
+        private final L1PcInstance attacker;
+        private final Definition definition;
+        private final int damage, enchant, attackerSession, weaponObjectId, events;
+        private final long sounds, victimLife, attackerLife;
+
+        WeaponProcOverflow(L1PcInstance attacker, Definition definition, int damage, int enchant,
+                int attackerSession, long attackerLife, long sounds, long victimLife, int weaponObjectId, int events,
+                int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.attacker = attacker;
+            this.definition = definition;
+            this.damage = damage;
+            this.enchant = enchant;
+            this.attackerSession = attackerSession;
+            this.attackerLife = attackerLife;
+            this.weaponObjectId = weaponObjectId;
+            this.events = events;
+            this.sounds = sounds;
+            this.victimLife = victimLife;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            CWeaponProcHit.settlePc(attacker, pc, definition, enchant, damage,
+                    sounds, attackerSession, attackerLife, victimLife, weaponObjectId, events);
+        }
+    }
+
+    private static final class BuffOverflow extends OverflowEvent {
+        final int skillId, duration, option, gfx;
+        final CParty party;
+
+        BuffOverflow(int skillId, int duration, int option, int gfx, CParty party,
+                     int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.skillId = skillId;
+            this.duration = duration;
+            this.option = option;
+            this.gfx = gfx;
+            this.party = party;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            applyCastBuff(pc, skillId, duration, option, gfx, party);
+        }
+    }
+
+    private static final class GuiltyOverflow extends OverflowEvent {
+        final boolean refresh;
+        final boolean visible;
+
+        GuiltyOverflow(boolean refresh, boolean visible, int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.refresh = refresh;
+            this.visible = visible;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            pc.ChangeGuiltyFromController(session, refresh, visible);
+        }
+    }
+
+    private final ConcurrentLinkedQueue<OverflowEvent> executionOverflow =
             new ConcurrentLinkedQueue<>();
 
     public boolean AddExecutable(byte type, int a0, int a1, int a2, int a3,
@@ -143,11 +267,6 @@ public final class CCreatureController {
                 pc.getSessionStamp(), epoch);
     }
 
-    /**
-     * NC CCreatureController::OnDamaged entry: serialize victim-side HP
-     * damage and death/skill side effects (via OnDamagedMessage). No attack-side HP mutation or new worker.
-     * A session/actor epoch snapshot prevents queued hits reaching a relogged PC.
-     */
     public boolean OnDamaged(L1Character attacker, int damage, boolean counter) {
         return OnDamaged(attacker, damage, counter, false);
     }
@@ -159,13 +278,61 @@ public final class CCreatureController {
 
     public boolean OnDamaged(L1Character attacker, int damage, boolean counter,
                              boolean applyMagicStack, boolean unarmedPhysical) {
+        return publishDamage(attacker, damage, counter, applyMagicStack, unarmedPhysical, 0, 0L);
+    }
+
+    public boolean OnItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
+                                    long itemTriggerSounds) {
+        return publishDamage(attacker, damage, false, applyMagicStack, false, DAMAGE_DIRECT, itemTriggerSounds);
+    }
+
+    public boolean OnDamageWithMotion(L1Character attacker, int damage, boolean counter,
+            boolean applyMagicStack, boolean unarmedPhysical, boolean directHit, long itemTriggerSounds) {
+        return publishDamage(attacker, damage, counter, applyMagicStack, unarmedPhysical,
+                DAMAGE_MOTION | (directHit ? DAMAGE_DIRECT : 0), itemTriggerSounds);
+    }
+
+    public boolean OnWeaponProcHit(L1PcInstance attacker, Definition definition, int enchant,
+                                   int damage, long sounds, long victimLife, int weaponObjectId, int events) {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_WEAPON_PROC_HIT, events, damage, enchant, attacker.getSessionStamp(),
+                L1PcInstance.focusWaveLifeOf(attacker), sounds, victimLife, weaponObjectId, attacker, definition,
+                pc.getSessionStamp(), epoch);
+    }
+
+    public boolean OnPeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
+        final int flags = DAMAGE_PERIODIC | (showBleedMotion ? DAMAGE_BLEED_MOTION : 0);
+        return publishDamage(attacker, damage, false, false, false, flags, 0L);
+    }
+
+    public boolean OnNpcDeathExplosion(CNpcDeathExplosion explosion) {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_NPC_DEATH_EXPLOSION, 0, 0, 0, 0, 0,
+                L1PcInstance.focusWaveLifeOf(pc), 0L, 0, explosion, null, pc.getSessionStamp(), epoch);
+    }
+
+    public boolean OnCounteredSpell(L1Character attacker, long victimLife, int victimSession) {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (pc == null || pc.getSessionStamp() != victimSession || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        // An absorbed spell shares the damage FIFO, including its full-ring overflow.
+        return executeOrPublish(EXEC_MAGIC_DAMAGE, 0, 0, 0, 0, 0,
+                victimLife, 0L, DAMAGE_COUNTERED_SPELL, attacker, null, victimSession, epoch);
+    }
+
+    private boolean publishDamage(L1Character attacker, int damage, boolean counter,
+            boolean applyMagicStack, boolean unarmedPhysical, int flags, long itemTriggerSounds) {
         final int epoch = actorEpoch;
         final L1PcInstance pc = actor;
         if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
         return executeOrPublish(counter ? EXEC_COUNTER_DAMAGE
                 : applyMagicStack ? EXEC_MAGIC_DAMAGE
                 : unarmedPhysical ? EXEC_UNARMED_DAMAGE : EXEC_DAMAGE,
-                0, damage, 0, 0, 0, 0L, 0L, 0, attacker, null,
+                0, damage, 0, 0, 0, itemTriggerSounds, 0L, flags, attacker, null,
                 pc.getSessionStamp(), epoch);
     }
 
@@ -183,20 +350,40 @@ public final class CCreatureController {
 
     /** Skill state mutations use the same per-PC FIFO as movement and attack. */
     public boolean AddExecutableSkillEffect(byte op, int skillId, int timeMillis) {
+        return publishSkillEffect(op, skillId, timeMillis, 0);
+    }
+
+    public boolean TryFinishWardClaim(byte op, int skillId, int generation) {
+        return publishSkillEffect(op, skillId, generation, SKILL_EFFECT_BEST_EFFORT);
+    }
+
+    private boolean publishSkillEffect(byte op, int skillId, int timeMillis, int action) {
         final int epoch = actorEpoch;
         final L1PcInstance pc = actor;
         if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        return executeOrPublish(EXEC_SKILL_EFFECT, 0, op, skillId, timeMillis, 0,
+        return executeOrPublish(EXEC_SKILL_EFFECT, action, op, skillId, timeMillis, 0,
                 0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
     }
 
-    /** A wheel expiration may only mutate a PC on its controller FIFO. */
-    public boolean AddExecutableSkillHeartbeat(int generation) {
+    public boolean addExecutableCastBuff(L1PcInstance recipient, int skillId, int duration, int option, int gfx, CParty party) {
         final int epoch = actorEpoch;
-        final L1PcInstance pc = actor;
-        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        if (actor != recipient || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_CAST_BUFF, 0, skillId, duration, option, gfx,
+                0L, 0L, 0, party, null, recipient.getSessionStamp(), epoch);
+    }
+
+    private static void applyCastBuff(L1PcInstance pc, int id, int duration, int option, int gfx, CParty party) {
+        if (party != null && pc.getParty() != party) return;
+        CSkillInfo.contextStartFromOwner(pc, id, duration, option, gfx, party != null);
+    }
+
+    /** A wheel expiration may only mutate a PC on its controller FIFO. */
+    public boolean AddExecutableSkillHeartbeat(L1PcInstance pc, int session, int generation) {
+        final int epoch = actorEpoch;
+        if (actor != pc || (epoch & 1) != 0 || actorEpoch != epoch
+                || pc.getSessionStamp() != session) return false;
         return executeOrPublish(EXEC_SKILL_HEARTBEAT, 0, generation, 0, 0, 0,
-                0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
+                0L, 0L, 0, null, null, session, epoch);
     }
 
     /** CIO wheel only provides the due-time signal; PC state runs on this FIFO. */
@@ -206,6 +393,40 @@ public final class CCreatureController {
         if (task == null || pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
         return executeOrPublish(EXEC_WHEEL_PC, 0, 0, 0, 0, 0,
                 0L, 0L, 0, task, null, pc.getSessionStamp(), epoch);
+    }
+
+    public boolean SetBuilderParameter(L1PcInstance recipient, L1PcInstance gm, int parameter, int value) {
+        final int epoch = actorEpoch;
+        if (recipient == null || gm == null || actor != recipient || (epoch & 1) != 0
+                || actorEpoch != epoch || !hasParameterAccess(gm)) return false;
+        final CUserSocket gmSession = gm.getNetConnection();
+        final int gmStamp = gm.getSessionStamp();
+        if (gmSession == null || !gmSession.ownsReadyGameSession()
+                || gmSession.getActiveChar() != gm || gm.isLogoutStarted()) return false;
+        return executeOrPublish(EXEC_BUILDER_PARAMETER, 0, parameter, value, gmStamp, 0,
+                0L, 0L, 0, gm, gmSession, recipient.getSessionStamp(), epoch);
+    }
+
+    private static boolean hasParameterAccess(L1PcInstance gm) {
+        return gm.getAccessLevel() > 0 && gm.getAccessLevel() == Config.GMCODE
+                && gm.getAccessLevel() != Config.SUB_GMCODE;
+    }
+
+    public boolean StartPrivateStore(CUserSocket session, int stamp, Runnable transition) {
+        return submitPrivateStore(session, stamp, true, transition);
+    }
+
+    public boolean ClosePrivateStore(CUserSocket session, int stamp, Runnable transition) {
+        return submitPrivateStore(session, stamp, false, transition);
+    }
+
+    private boolean submitPrivateStore(CUserSocket session, int stamp, boolean opening, Runnable transition) {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (session == null || transition == null || pc == null || (epoch & 1) != 0 || actorEpoch != epoch
+                || !session.ownsReadyGameSession() || !pc.isItemTransferSession(session, stamp)) return false;
+        return executeOrPublish(EXEC_PRIVATE_STORE, 0, stamp, opening ? 1 : 0, 0, 0,
+                0L, 0L, 0, session, transition, stamp, epoch);
     }
 
     /** Stop PSS-owned repeating combat without resetting unrelated PC actions. */
@@ -225,22 +446,13 @@ public final class CCreatureController {
                 0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
     }
 
-    /** Item cooldown expiration changes controller-local state in FIFO order. */
-    public boolean AddExecutableItemDelay(int delayId, int generation) {
-        final int epoch = actorEpoch;
-        final L1PcInstance pc = actor;
-        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        return executeOrPublish(EXEC_ITEM_DELAY, 0, delayId, generation, 0, 0,
-                0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
-    }
-
     /** Teleport completion is ordered with the PC's in-flight game actions. */
-    public boolean AddExecutableTeleport(int teleportEpoch) {
+    public boolean AddExecutableTeleport(L1PcInstance pc, int session, int teleportEpoch) {
         final int epoch = actorEpoch;
-        final L1PcInstance pc = actor;
-        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        return executeOrPublish(EXEC_TELEPORT, 0, teleportEpoch, 0, 0, 0,
-                0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
+        if (actor != pc || (epoch & 1) != 0 || actorEpoch != epoch
+                || pc.getSessionStamp() != session) return false;
+        return executeOrPublish(EXEC_TELEPORT, 0, teleportEpoch, session, 0, 0,
+                0L, 0L, 0, null, null, session, epoch);
     }
 
     public boolean ChangeHeading(int heading) {
@@ -260,7 +472,7 @@ public final class CCreatureController {
      * controller serializer as movement, skills, and action timers.
      * No extra worker, Runnable, or command queue is allocated.
      */
-    public boolean ReconcileSight(L1Object observed, boolean leaving) {
+    public boolean ReconcileSight(CWorldObject observed, boolean leaving) {
         if (observed == null) return false;
         final int epoch = actorEpoch;
         final L1PcInstance pc = actor;
@@ -271,9 +483,56 @@ public final class CCreatureController {
                 pc.getSessionStamp(), epoch);
     }
 
+    public boolean RefreshDoppelganger(CDoppelganger monster) {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_SIGHT, SIGHT_REFRESH_DOPPELGANGER,
+                0, 0, 0, 0, 0L, 0L, 0, monster, null, pc.getSessionStamp(), epoch);
+    }
+
+    /** The next ReconcileSight would run inline for this same serialized actor. */
+    public boolean IsExecutingActor(L1PcInstance pc) {
+        if (Thread.currentThread() != executionThread) return false;
+        final int epoch = actorEpoch;
+        return (epoch & 1) == 0 && actor == pc && actorEpoch == epoch;
+    }
+
+    /** Existing generic sight refresh; no item-specific controller ticket. */
+    public boolean RefreshSight() {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        return pc != null && (epoch & 1) == 0 && actorEpoch == epoch
+                && requestSightRefresh(pc.getSessionStamp(), epoch);
+    }
+
     public int ExecutableBacklog() {
         final long count = executionTail - executionHead;
         return (int) Math.max(0L, Math.min(EXECUTION_LIMIT, count));
+    }
+
+    public boolean AddExecutableGuilty(L1PcInstance pc, boolean refresh, boolean visible) {
+        final int epoch = actorEpoch;
+        final int session = pc.getSessionStamp();
+        if ((epoch & 1) != 0 || actor != pc || actorEpoch != epoch) return false;
+        return executeOrPublish(EXEC_GUILTY, refresh ? 1 : 0, visible ? 1 : 0,
+                session, 0, 0, 0L, 0L, 0, null, null, session, epoch);
+    }
+
+    public boolean AddExecutableVioletBoy(L1PcInstance pc, int session, int shard, long phaseDeadlineMs) {
+        final int epoch = actorEpoch;
+        if ((epoch & 1) != 0 || actor != pc || actorEpoch != epoch || pc.getSessionStamp() != session)
+            return false;
+        return executeOrPublish(EXEC_VIOLET_TIMER, 0, session, shard, 0, 0,
+                phaseDeadlineMs, 0L, 0, null, null, session, epoch);
+    }
+
+    public boolean AddExecutableObserver(L1PcInstance pc, int session, int generation, long smartId) {
+        final int epoch = actorEpoch;
+        if ((epoch & 1) != 0 || actor != pc || actorEpoch != epoch || pc.getSessionStamp() != session)
+            return false;
+        return executeOrPublish(EXEC_OBSERVER_TIMER, 0, session, generation, 0, 0,
+                smartId, 0L, 0, null, null, session, epoch);
     }
 
     /**
@@ -284,17 +543,12 @@ public final class CCreatureController {
      */
     private boolean requestSightRefresh(int session, int epoch) {
         final L1PcInstance pc = actor;
-        if (pc == null || actorEpoch != epoch || pc.getSessionStamp() != session) {
-            return false;
-        }
+        if (pc == null || actorEpoch != epoch || pc.getSessionStamp() != session) return false;
         final long identity = ((long) epoch << 32) | (session & 0xFFFF_FFFFL);
         for (;;) {
             final long pending = (long) EXEC_SIGHT_REFRESH.getVolatile(this);
             if (pending == identity) return true;
             if (EXEC_SIGHT_REFRESH.compareAndSet(this, pending, identity)) {
-                // Only the first pending refresh needs a synthetic work signal.
-                // If a different session replaces it, the same signal will
-                // reconcile the newer actor instead of replaying stale sight.
                 if (pending == 0L) signalAndDrain();
                 return true;
             }
@@ -302,8 +556,8 @@ public final class CCreatureController {
     }
 
     private boolean executeOrPublish(int kind, int action,
-            int a0, int a1, int a2, int a3,
-            long l0, long d0Bits, int flags, Object o0, String s0,
+            int a0, int a1, int a2, long a3,
+            long l0, long d0Bits, int flags, Object o0, Object o1,
             int expectedSession, int expectedEpoch) {
         // Reentry is immediate, but never execute a stale actor or session.
         if (Thread.currentThread() == executionThread) {
@@ -311,31 +565,60 @@ public final class CCreatureController {
             if (actorEpoch != expectedEpoch || (pc == null
                     ? kind != EXEC_RESET || expectedSession != 0
                     : pc.getSessionStamp() != expectedSession)) return false;
-            executeDirect(kind, action, a0, a1, a2, a3, l0, d0Bits, flags, o0, s0);
+            executeDirect(kind, action, a0, a1, a2, a3, l0, d0Bits, flags, o0, o1);
             return true;
         }
 
         final long ticket;
         for (;;) {
             final long tail = executionTail;
-            final boolean mustComplete = kind == EXEC_RESET || kind == EXEC_SKILL_EFFECT
-                    || kind == EXEC_SKILL_HEARTBEAT || kind == EXEC_TELEPORT
-                    || kind == EXEC_ITEM_DELAY || kind == EXEC_SIGHT
+            // Timer-wheel producers retry with their existing node if the ring is full.
+            final boolean mustComplete = kind == EXEC_RESET || (kind == EXEC_SKILL_EFFECT && action != SKILL_EFFECT_BEST_EFFORT)
+                    || kind == EXEC_SIGHT
                     || kind == EXEC_REGEN_RESET || kind == EXEC_STOP_PSS_AUTO;
             if (tail - executionHead >= EXECUTION_LIMIT) {
                 if (kind == EXEC_SIGHT) {
+                    if (action == SIGHT_REFRESH_DOPPELGANGER) {
+                        final L1PcInstance current = actor;
+                        if (current == null || actorEpoch != expectedEpoch
+                                || current.getSessionStamp() != expectedSession) return false;
+                        executionOverflow.offer(new DoppelgangerAppearanceOverflow((CDoppelganger) o0,
+                                expectedSession, expectedEpoch, tail));
+                        signalAndDrain();
+                        return true;
+                    }
                     return requestSightRefresh(expectedSession, expectedEpoch);
                 }
-                if (kind == EXEC_DAMAGE || kind == EXEC_COUNTER_DAMAGE
-                        || kind == EXEC_MAGIC_DAMAGE || kind == EXEC_UNARMED_DAMAGE) {
-                    // Do not block another PC controller while its victim's
-                    // ring is full: two PCs hitting each other could deadlock.
-                    // Reserve a guaranteed overflow event instead of dropping HP.
+                if (kind == EXEC_GUILTY) {
+                    // A combat producer may own another PC's controller.
+                    // Preserve every refresh without waiting for a full ring.
                     final L1PcInstance current = actor;
                     if (actorEpoch != expectedEpoch || current == null
                             || current.getSessionStamp() != expectedSession) return false;
-                    damageOverflow.offer(new DamageOverflow((L1Character) o0,
-                            a0, kind, expectedSession, expectedEpoch, tail));
+                    executionOverflow.offer(new GuiltyOverflow(action != 0, a0 != 0,
+                            expectedSession, expectedEpoch, tail));
+                    signalAndDrain();
+                    return true;
+                }
+                if (kind == EXEC_DAMAGE || kind == EXEC_COUNTER_DAMAGE
+                        || kind == EXEC_MAGIC_DAMAGE || kind == EXEC_UNARMED_DAMAGE || kind == EXEC_CAST_BUFF
+                        || kind == EXEC_WEAPON_PROC_HIT || kind == EXEC_NPC_DEATH_EXPLOSION) {
+                    // Cross-controller producers must not wait for a full ring. Drain
+                    // their work after the tickets already reserved on this controller.
+                    final L1PcInstance current = actor;
+                    if (actorEpoch != expectedEpoch || current == null
+                            || current.getSessionStamp() != expectedSession) return false;
+                    final OverflowEvent overflow = switch (kind) {
+                        case EXEC_CAST_BUFF -> new BuffOverflow(a0, a1, a2, (int) a3, (CParty) o0,
+                                expectedSession, expectedEpoch, tail);
+                        case EXEC_WEAPON_PROC_HIT -> new WeaponProcOverflow((L1PcInstance) o0,
+                                (Definition) o1, a0, a1, a2, a3, l0, d0Bits, flags, action, expectedSession, expectedEpoch, tail);
+                        case EXEC_NPC_DEATH_EXPLOSION -> new DeathExplosionOverflow((CNpcDeathExplosion) o0, l0,
+                                expectedSession, expectedEpoch, tail);
+                        default -> new DamageOverflow((L1Character) o0, a0, kind, l0, flags,
+                                expectedSession, expectedEpoch, tail);
+                    };
+                    executionOverflow.offer(overflow);
                     signalAndDrain();
                     return true;
                 }
@@ -375,7 +658,7 @@ public final class CCreatureController {
             // Encode flags in the otherwise unused upper 32 bits of action word.
             executionWords[offset + 1] |= (long) flags << 32;
             executionRefs[slot << 1] = o0;
-            executionRefs[(slot << 1) + 1] = s0;
+            executionRefs[(slot << 1) + 1] = o1;
         } catch (Throwable failure) {
             // A reserved ticket must always become consumable.
             executionWords[offset] = EXEC_CANCELLED;
@@ -403,22 +686,21 @@ public final class CCreatureController {
         executionThread = runner;
         for (;;) {
             final long ticket = executionHead;
-            final DamageOverflow overflow = damageOverflow.peek();
+            final OverflowEvent overflow = executionOverflow.peek();
             if (overflow != null && overflow.afterTicket <= ticket) {
                 // Events overflow only after older ring tickets are reserved.
-                // Before consuming a newer ticket, honor the damage boundary.
-                final DamageOverflow event = damageOverflow.poll();
+                // Honor the overflow boundary before consuming a newer ticket.
+                final OverflowEvent event = executionOverflow.poll();
                 if (event != null) {
                     try {
                         final L1PcInstance victim = actor;
                         if (victim != null && actorEpoch == event.epoch
                                 && victim.getSessionStamp() == event.session) {
-                            OnDamagedMessage(victim, event.kind,
-                                    event.attacker, event.damage);
+                            event.apply(this, victim);
                         }
                     } catch (Throwable failure) {
                         EXECUTION_LOG.log(Level.SEVERE,
-                                "CCreatureController overflow damage failed", failure);
+                                "CCreatureController overflow execution failed", failure);
                     }
                 }
             } else if (ticket == executionTail) {
@@ -429,7 +711,8 @@ public final class CCreatureController {
                 if (identity != 0L) {
                     try {
                         final L1PcInstance pc = actor;
-                        if (pc != null && actorEpoch == (int) (identity >>> 32)
+                        if (pc != null && pc.getClusterMapId() >= 0 && !pc.isLogoutStarted()
+                                && actorEpoch == (int) (identity >>> 32)
                                 && pc.getSessionStamp() == (int) identity) {
                             pc.refreshSight();
                         }
@@ -468,11 +751,11 @@ public final class CCreatureController {
                                 (int) executionWords[offset + 2],
                                 (int) executionWords[offset + 3],
                                 (int) executionWords[offset + 4],
-                                (int) executionWords[offset + 5],
+                                executionWords[offset + 5],
                                 executionWords[offset + 6],
                                 executionWords[offset + 7], (int) (packed >>> 32),
                                 executionRefs[slot << 1],
-                                (String) executionRefs[(slot << 1) + 1]);
+                                executionRefs[(slot << 1) + 1]);
                     }
                 } catch (Throwable failure) {
                     EXECUTION_LOG.log(Level.SEVERE, "CCreatureController executable failed", failure);
@@ -493,24 +776,32 @@ public final class CCreatureController {
         }
     }
 
-    private void OnDamagedMessage(L1PcInstance victim, int kind,
-                                               L1Character attacker, int damage) {
-        if (kind == EXEC_COUNTER_DAMAGE) {
-            victim.GotCounterBarrierDamage(attacker, damage);
+    private void OnDamagedMessage(L1PcInstance victim, int kind, L1Character attacker, int damage,
+                                  int flags, long damagePayload) {
+        final boolean showDamageMotion = (flags & DAMAGE_MOTION) != 0;
+        if ((flags & DAMAGE_COUNTERED_SPELL) != 0) {
+            victim.GotCounteredSpell(attacker, damagePayload);
+        } else if (kind == EXEC_COUNTER_DAMAGE) {
+            victim.GotCounterBarrierDamage(attacker, damage, showDamageMotion);
         } else if (kind == EXEC_UNARMED_DAMAGE) {
-            victim.GotUnarmedPhysicalDamage(attacker, damage);
+            victim.GotUnarmedPhysicalDamage(attacker, damage, showDamageMotion);
+        } else if ((flags & DAMAGE_PERIODIC) != 0) {
+            victim.GotPeriodicDamage(attacker, damage, (flags & DAMAGE_BLEED_MOTION) != 0);
+        } else if ((flags & DAMAGE_DIRECT) != 0) {
+            victim.GotItemTriggerHit(attacker, damage, kind == EXEC_MAGIC_DAMAGE, damagePayload, showDamageMotion);
         } else {
-            victim.GotDamage(attacker, damage, kind == EXEC_MAGIC_DAMAGE);
+            victim.GotDamage(attacker, damage, kind == EXEC_MAGIC_DAMAGE, showDamageMotion);
         }
     }
 
     private void executeDirect(int kind, int action,
-            int a0, int a1, int a2, int a3,
-            long l0, long d0Bits, int flags, Object o0, String s0) {
+            int a0, int a1, int a2, long a3Payload,
+            long l0, long d0Bits, int flags, Object o0, Object o1) {
+        final int a3 = (int) a3Payload;
         switch (kind) {
         case EXEC_ACTION:
             Submit((byte) action, a0, a1, a2, a3, l0,
-                    Double.longBitsToDouble(d0Bits), o0, s0, flags);
+                    Double.longBitsToDouble(d0Bits), o0, (String) o1, flags);
             break;
         case EXEC_DAMAGE:
         case EXEC_MAGIC_DAMAGE:
@@ -518,7 +809,41 @@ public final class CCreatureController {
         case EXEC_COUNTER_DAMAGE: {
             final L1PcInstance victim = actor;
             if (victim != null) {
-                OnDamagedMessage(victim, kind, (L1Character) o0, a0);
+                OnDamagedMessage(victim, kind, (L1Character) o0, a0, flags, l0);
+            }
+            break;
+        }
+        case EXEC_WEAPON_PROC_HIT: {
+            final L1PcInstance victim = actor;
+            if (victim != null) {
+                CWeaponProcHit.settlePc((L1PcInstance) o0, victim, (Definition) o1, a1, a0,
+                        l0, a2, a3Payload, d0Bits, flags, action);
+            }
+            break;
+        }
+        case EXEC_NPC_DEATH_EXPLOSION: {
+            final L1PcInstance victim = actor;
+            if (victim != null) ((CNpcDeathExplosion) o0).applyTo(victim, l0);
+            break;
+        }
+        case EXEC_BUILDER_PARAMETER: {
+            final L1PcInstance pc = actor;
+            final L1PcInstance gm = (L1PcInstance) o0;
+            final CUserSocket gmSession = (CUserSocket) o1;
+            if (pc == null || gm.getSessionStamp() != a2 || gm.getNetConnection() != gmSession
+                    || gmSession.getActiveChar() != gm || !gmSession.ownsReadyGameSession()
+                    || gm.isLogoutStarted() || !hasParameterAccess(gm)) break;
+            final boolean applied = pc.ApplyBuilderParameter(a0, a1);
+            SC_SystemMessage.send(gm, applied
+                    ? pc.getName() + "의 능력치가 변경되었습니다."
+                    : pc.getName() + " 능력치 변경 불가: 범위 또는 진행 중인 거래/저장을 확인하세요.");
+            break;
+        }
+        case EXEC_PRIVATE_STORE: {
+            final L1PcInstance pc = actor;
+            if (pc != null) {
+                if (privateStoreAction == null) privateStoreAction = new CPrivateStoreAction(this);
+                privateStoreAction.execute(pc, (CUserSocket) o0, a0, a1 != 0, (Runnable) o1);
             }
             break;
         }
@@ -539,6 +864,11 @@ public final class CCreatureController {
             }
             break;
         }
+        case EXEC_CAST_BUFF: {
+            final L1PcInstance pc = actor;
+            if (pc != null) applyCastBuff(pc, a0, a1, a2, a3, (CParty) o0);
+            break;
+        }
         case EXEC_SKILL_HEARTBEAT: {
             final L1PcInstance pc = actor;
             if (pc != null) {
@@ -546,16 +876,9 @@ public final class CCreatureController {
             }
             break;
         }
-        case EXEC_ITEM_DELAY:
-            ItemDelayExpired(a0, a1);
-            break;
         case EXEC_TELEPORT: {
             final L1PcInstance pc = actor;
-            if (pc != null && pc.teleportTimerEpoch() == a0) {
-                final CIOClient client = pc.getNetConnection();
-                if (client == null || !client.isConnected()) pc.tpEndFinish();
-                else pc.tpCommitTeleport();
-            }
+            if (pc != null) pc.OnTeleport(a1, a0);
             break;
         }
         case EXEC_REGEN_RESET: {
@@ -572,11 +895,35 @@ public final class CCreatureController {
         }
         case EXEC_SIGHT: {
             final L1PcInstance pc = actor;
-            final L1Object observed = (L1Object) o0;
+            final CWorldObject observed = (CWorldObject) o0;
             if (pc != null && observed != null && pc != observed) {
-                if (observed.getClusterMapId() < 0) pc.outOfSight(observed);
-                else pc.reconcileSight(observed);
+                try {
+                    if (action == SIGHT_REFRESH_DOPPELGANGER)
+                        ((CDoppelganger) observed).refreshAppearanceFor(pc);
+                    else if (observed.getClusterMapId() < 0 || pc.getClusterMapId() < 0 || pc.isLogoutStarted())
+                        pc.outOfSight(observed);
+                    else pc.reconcileSight(observed);
+                } catch (RuntimeException failure) {
+                    EXECUTION_LOG.log(Level.WARNING,
+                            "Sight update failed for viewer " + pc.getId() + " and object " + observed.getId(),
+                            failure);
+                }
             }
+            break;
+        }
+        case EXEC_GUILTY: {
+            final L1PcInstance pc = actor;
+            if (pc != null) pc.ChangeGuiltyFromController(a1, action != 0, a0 != 0);
+            break;
+        }
+        case EXEC_VIOLET_TIMER: {
+            final L1PcInstance pc = actor;
+            if (pc != null) pc.ProcessVioletBoy(a0, a1, l0);
+            break;
+        }
+        case EXEC_OBSERVER_TIMER: {
+            final L1PcInstance pc = actor;
+            if (pc != null) pc.OnObserverDeadline(a0, a1, l0);
             break;
         }
         case EXEC_HEADING: {
@@ -627,19 +974,6 @@ public final class CCreatureController {
     private int resumeAutoX;
     private int resumeAutoY;
 
-    /*
-     * PC-owned item reuse delay.
-     *
-     * Normal cardinality is tiny, so keep primitive flat arrays rather than
-     * Map<Integer, Timer>. No boxing, no Node, no per-use Runnable object.
-     */
-    private static final int[] EMPTY_INT_ARRAY = new int[0];
-
-    private int[] itemDelayIds = EMPTY_INT_ARRAY;
-    private int[] itemDelayGenerations = EMPTY_INT_ARRAY;
-    private int itemDelayCount;
-    private int itemDelayGenerationSeed;
-
     private final CMoveAction moveAction;
     private final CAttackAction attackAction;
     private final CAttackWaitAction attackWaitAction;
@@ -650,6 +984,8 @@ public final class CCreatureController {
     private final CGetItemAction getItemAction;
     
     private final CGeneralAction generalAction;
+    // Only the serializer creates and uses this action. Slots retain the request data.
+    private CPrivateStoreAction privateStoreAction;
 
     public CCreatureController(L1PcInstance actor) {
         this.actor = actor;
@@ -722,7 +1058,23 @@ public final class CCreatureController {
     }
 
     public void Move(int x, int y, int heading) {
-        SubmitEntry(ACTION_MOVE, x, y, heading & 7, 0, 0L, 0D, null, null, 0);
+        final long receivedNanos = System.nanoTime();
+        final L1PcInstance pc = actor;
+        final int epoch = actorEpoch;
+        if (pc == null || (epoch & 1) != 0 || ownerShardIndex() < 0) return;
+        final int stamp = pc.getSessionStamp();
+        final int teleportEpoch = pc.teleportTimerEpoch();
+        final int mapId = pc.getMapId();
+        if (actor != pc || actorEpoch != epoch || pc.getSessionStamp() != stamp
+                || pc.teleportTimerEpoch() != teleportEpoch) return;
+        // MOVE's unused flags word carries the map; l0 carries the complete
+        // monotonic receive timestamp. No boxing or extra ring storage.
+        if (!executeOrPublish(EXEC_ACTION, ACTION_MOVE, x, y, heading & 7,
+                teleportEpoch, receivedNanos, 0L, mapId, null, null, stamp, epoch)
+                && actor == pc && actorEpoch == epoch && pc.getSessionStamp() == stamp
+                && pc.getMapId() == mapId && pc.teleportTimerEpoch() == teleportEpoch
+                && !pc.get_teleport() && !pc.isLogoutStarted())
+            SC_PacketBox.send(pc, SC_PacketBox.유저빽스탭, pc);
     }
 
     public void Attack(int targetId, int x, int y) {
@@ -736,10 +1088,10 @@ public final class CCreatureController {
 
     /**
      * Combat execution now crosses the world-level attack boundary first.
-     * The underlying target onAction semantics are still preserved by L1World.attack().
+     * The underlying target onAction semantics are still preserved by CWorld.attack().
      */
     void DoAttack(L1PcInstance attacker, L1Character target) {
-        L1World.getInstance().attack(attacker, target);
+        CWorld.getInstance().attack(attacker, target);
     }
 
     public void MoveToTarget(int targetId, boolean forceAttack) {
@@ -748,7 +1100,13 @@ public final class CCreatureController {
     }
 
     public void Skill(int skillId, int targetId, int targetX, int targetY, String message) {
-        SubmitEntry(ACTION_SKILL, skillId, targetId, targetX, targetY, 0L, 0D, null, message, 0);
+        final L1PcInstance pc = actor;
+        if (pc == null || pc.get_teleport()) return;
+        final int teleportEpoch = pc.teleportTimerEpoch();
+        final var map = pc.getMap();
+        if (map == null || pc.get_teleport() || pc.teleportTimerEpoch() != teleportEpoch) return;
+        SubmitEntry(ACTION_SKILL, skillId, targetId, targetX, targetY,
+                teleportEpoch, 0D, map, message, 0);
     }
 
     public void GetItem(int x, int y, int objectId, long amount) {
@@ -791,7 +1149,17 @@ public final class CCreatureController {
             String s0,
             int flags) {
 
-        if (actor == null) {
+        final L1PcInstance pc = actor;
+        if (pc == null) return;
+        // An open store occupies the actor, including ground-item pickup.
+        if (pc.isPrivateShop() && switch (type) {
+            case ACTION_MOVE, ACTION_MOVE_TO_TARGET, ACTION_MOVE_TO_TARGET_WAIT,
+                    ACTION_ATTACK, ACTION_ATTACK_WAIT, ACTION_SKILL, ACTION_GET_ITEM -> true;
+            case ACTION_GENERAL -> flags == CGeneralAction.TYPE_WAND;
+            default -> false;
+        }) {
+            if (type == ACTION_MOVE && !pc.get_teleport())
+                SC_PacketBox.send(pc, SC_PacketBox.유저빽스탭, pc);
             return;
         }
 
@@ -854,6 +1222,23 @@ public final class CCreatureController {
         SetPending(type, a0, a1, a2, a3, l0, d0, o0, s0, flags);
     }
 
+    /** Runs only after a store start published on this character's serializer. */
+    void OnPrivateStoreOpened() {
+        stopActions();
+    }
+
+    private void stopActions() {
+        ClearAutoResume();
+        ClearPending();
+        if (currentType != ACTION_NONE) EndCurrent(false, false);
+    }
+
+    /** Stop actions admitted on the previous map after its movement is committed. */
+    public void Disappear() {
+        final int owner = ownerShardIndex();
+        if (owner >= 0 && owner == CIOThreadCallback.currentShardIndex()) stopActions();
+    }
+
     private void ClearAutoResume() {
         resumeAutoTargetId = 0;
         resumeAutoX = 0;
@@ -861,6 +1246,10 @@ public final class CCreatureController {
     }
 
     private boolean isInterruptibleAutoCurrent(byte incomingType, int incomingFlags) {
+        // A manual tile input takes over an automatic server chase/wait.
+        // Keeping it in the replaceable pending slot would lose its origin.
+        if (incomingType == ACTION_MOVE && (currentType == ACTION_MOVE_TO_TARGET
+                || currentType == ACTION_MOVE_TO_TARGET_WAIT)) return true;
         if (currentType != ACTION_ATTACK && currentType != ACTION_ATTACK_WAIT) {
             return false;
         }
@@ -982,142 +1371,6 @@ public final class CCreatureController {
         }
     }
 
-    public boolean AddItemDelay(int delayId, long delayMs) {
-        if (actor == null || delayId <= 0 || delayMs <= 0L) {
-            return false;
-        }
-
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                return false;
-            }
-        }
-
-        ensureItemDelayCapacity(count + 1);
-
-        int generation = ++itemDelayGenerationSeed;
-        if (generation == 0) {
-            generation = ++itemDelayGenerationSeed;
-        }
-
-        itemDelayIds[count] = delayId;
-        itemDelayGenerations[count] = generation;
-        itemDelayCount = count + 1;
-
-        if (!CIOThreadCallback.getInstance().schedulePcItemDelay(
-                actor,
-                delayId,
-                generation,
-                delayMs)) {
-
-            removeItemDelayAt(count);
-            return false;
-        }
-
-        return true;
-    }
-
-    public boolean HasItemDelay(int delayId) {
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public void RemoveItemDelay(int delayId) {
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                removeItemDelayAt(i);
-                return;
-            }
-        }
-    }
-
-    public void ItemDelayExpired(int delayId, int generation) {
-        final int count = itemDelayCount;
-        final int[] ids = itemDelayIds;
-        final int[] generations = itemDelayGenerations;
-
-        for (int i = 0; i < count; i++) {
-            if (ids[i] == delayId) {
-                if (generations[i] == generation) {
-                    removeItemDelayAt(i);
-                }
-                return;
-            }
-        }
-    }
-
-    public void ClearItemDelays() {
-        final int count = itemDelayCount;
-
-        for (int i = 0; i < count; i++) {
-            itemDelayIds[i] = 0;
-            itemDelayGenerations[i] = 0;
-        }
-
-        itemDelayCount = 0;
-
-        ++itemDelayGenerationSeed;
-        if (itemDelayGenerationSeed == 0) {
-            ++itemDelayGenerationSeed;
-        }
-
-        if (itemDelayIds.length > 8) {
-            itemDelayIds = EMPTY_INT_ARRAY;
-            itemDelayGenerations = EMPTY_INT_ARRAY;
-        }
-    }
-
-    private void ensureItemDelayCapacity(int needed) {
-        final int current = itemDelayIds.length;
-        if (needed <= current) {
-            return;
-        }
-
-        int next = current == 0 ? 2 : current << 1;
-        if (next < needed) {
-            next = needed;
-        }
-
-        final int[] nextIds = new int[next];
-        final int[] nextGenerations = new int[next];
-
-        System.arraycopy(itemDelayIds, 0, nextIds, 0, itemDelayCount);
-        System.arraycopy(itemDelayGenerations, 0, nextGenerations, 0, itemDelayCount);
-
-        itemDelayIds = nextIds;
-        itemDelayGenerations = nextGenerations;
-    }
-
-    private void removeItemDelayAt(int index) {
-        final int last = itemDelayCount - 1;
-        if (last < 0 || index < 0 || index > last) {
-            return;
-        }
-
-        if (index != last) {
-            itemDelayIds[index] = itemDelayIds[last];
-            itemDelayGenerations[index] = itemDelayGenerations[last];
-        }
-
-        itemDelayIds[last] = 0;
-        itemDelayGenerations[last] = 0;
-        itemDelayCount = last;
-    }
-
     public void TimerExpired(int id, int generation) {
         if (id != TIMER_ACTION || generation != timerGeneration) {
             return;
@@ -1237,7 +1490,8 @@ public final class CCreatureController {
     private void resetDirect() {
         ++timerGeneration;
         timerArmed = false;
-        ClearItemDelays();
+        final L1PcInstance pc = actor;
+        if (pc != null) pc.getSharedReuseDelaysOfItems().RemoveReuseDelayAll();
         ClearAutoResume();
 
         final CNewAction current = actionOf(currentType);
@@ -1443,8 +1697,8 @@ public final class CCreatureController {
         return (cflags & FLAG_FORCE_ATTACK) != 0;
     }
 
-    boolean MoveStepDirect(int sx, int sy, int heading, long nowMs) {
-        return moveAction.MoveStep(actor, sx, sy, heading, nowMs);
+    long MoveStepDirect(int sx, int sy, int heading, long nowMs) {
+        return moveAction.moveStep(actor, sx, sy, heading, nowMs, System.nanoTime(), false);
     }
 }
 

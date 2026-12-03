@@ -1,24 +1,16 @@
 package l1j.server.server.utils;
 
-import static l1j.server.server.model.character.skill.L1SkillId.BONE_BREAK;
-import static l1j.server.server.model.character.skill.L1SkillId.DESPERADO;
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
-
 import java.sql.Timestamp;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.Locale;
-import java.util.Random;
 
-import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Attack;
+import l1j.server.server.shared.GameRandom;
 
 public class CommonUtil {
 	/**
@@ -42,8 +34,7 @@ public class CommonUtil {
 	 * @return
 	 */
 	public static int random(int number) {
-		Random rnd = new Random();
-		return rnd.nextInt(number);
+		return GameRandom.nextInt(number);
 	}
 
 	/**
@@ -53,7 +44,7 @@ public class CommonUtil {
 	 * @return
 	 */
 	public static int random(int lbound, int ubound) {
-		return (int) ((Math.random() * (ubound - lbound + 1)) + lbound);
+		return GameRandom.next(lbound, ubound);
 	}
 
 	/**
@@ -89,9 +80,7 @@ public class CommonUtil {
 	 * @param minute
 	 */
 	public static void SetTodayDeleteTime(L1ItemInstance item, int minute) {
-		Timestamp deleteTime = null;
-		deleteTime = new Timestamp(System.currentTimeMillis() + (60000 * minute));
-		item.setEndTime(deleteTime);
+		item.SetEndTimeMillis(System.currentTimeMillis() + (60000 * minute));
 	}	
 	
 	/**
@@ -118,10 +107,7 @@ public class CommonUtil {
 			time = (23 - hour) * 60 + (60 - minute) - 60 + (24 * 60);
 		}
 
-		Timestamp deleteTime = null;
-
-		deleteTime = new Timestamp(System.currentTimeMillis() + (60000 * time));
-		item.setEndTime(deleteTime);
+		item.SetEndTimeMillis(System.currentTimeMillis() + (60000 * time));
 	}	
 
 	/**
@@ -154,102 +140,6 @@ public class CommonUtil {
 		}
 		return current;
 	} 
-	/**
-	 * 텔레포터 상태 이상 체크 
-	 * @param pc
-	 * @param item
-	 * @return
-	 */
-	public static boolean teleport_check(L1PcInstance pc, L1ItemInstance item) {
-		if (pc.isDead()) {
-			return true;
-		} else if (pc.isParalyzed() || pc.isSleeped()) {
-			return true;
-		} else if ((pc.hasSkillEffect(L1SkillId.EMPIRE) || pc.hasSkillEffect(SHOCK_STUN) || pc.hasSkillEffect(ICE_LANCE) || pc.hasSkillEffect(BONE_BREAK) /*|| pc.hasSkillEffect(THUNDER_GRAB)*/ || pc.hasSkillEffect(EARTH_BIND) || pc.hasSkillEffect(DESPERADO)) && item.getItem().getType() == 17) {
-			return true;
-		} else if (pc.isGm()) {
-			return false;
-		} /*else if (!(pc.getInventory().checkItem(900111) && pc.getMap().isRuler()) && !pc.getMap().isEscapable() && item.getItem().getType() == 17) {
-			return true;
-		} */
-		return false;
-	}
-	
-	public static boolean isNonActionSkill(L1Character pc) { 
-		return (pc.hasSkillEffect(L1SkillId.SHOCK_STUN)
-				|| pc.hasSkillEffect(L1SkillId.EMPIRE)
-				|| pc.hasSkillEffect(L1SkillId.BONE_BREAK)
-				|| pc.hasSkillEffect(L1SkillId.EARTH_BIND)
-				|| pc.hasSkillEffect(L1SkillId.ICE_LANCE) 
-				|| pc.hasSkillEffect(L1SkillId.DESERT_SKILL2)
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_19)
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_18)
-				|| pc.hasSkillEffect(L1SkillId.MOB_SHOCKSTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.Mob_RANGESTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.MOB_BASILL)
-				|| pc.hasSkillEffect(L1SkillId.MOB_COCA)
-				|| pc.hasSkillEffect(L1SkillId.OMAN_STUN));
-	}
-	
-	public static boolean isNonAction(L1Character pc) { 
-		return (pc.hasSkillEffect(L1SkillId.SHOCK_STUN)
-				|| pc.hasSkillEffect(L1SkillId.EMPIRE)
-				|| pc.hasSkillEffect(L1SkillId.BONE_BREAK)
-				|| pc.hasSkillEffect(L1SkillId.EARTH_BIND)
-				|| pc.hasSkillEffect(L1SkillId.ICE_LANCE) 
-				|| pc.hasSkillEffect(L1SkillId.DESERT_SKILL2)
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_19)
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_18)
-				|| pc.hasSkillEffect(L1SkillId.MOB_SHOCKSTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.Mob_RANGESTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.MOB_BASILL)
-				|| pc.hasSkillEffect(L1SkillId.MOB_COCA)
-				|| pc.hasSkillEffect(L1SkillId.OMAN_STUN)
-				|| pc.isParalyzed() || pc.isSleeped());
-	}
-	
-	public static boolean isAutoNonActionSkill(L1Character pc) { 
-		return (pc.hasSkillEffect(L1SkillId.SHOCK_STUN)
-				|| pc.hasSkillEffect(L1SkillId.EMPIRE)
-				|| pc.hasSkillEffect(L1SkillId.BONE_BREAK)
-				|| pc.hasSkillEffect(L1SkillId.EARTH_BIND)
-				|| pc.hasSkillEffect(L1SkillId.ICE_LANCE) 
-				|| pc.hasSkillEffect(L1SkillId.DESERT_SKILL2)
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_19)
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_18)
-				|| pc.hasSkillEffect(L1SkillId.MOB_SHOCKSTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.Mob_RANGESTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.MOB_BASILL)
-				|| pc.hasSkillEffect(L1SkillId.MOB_COCA)
-				|| pc.hasSkillEffect(L1SkillId.THUNDER_GRAB)
-				|| pc.hasSkillEffect(L1SkillId.PHANTASM)
-				|| pc.hasSkillEffect(L1SkillId.OMAN_STUN)
-				|| pc.hasSkillEffect(L1SkillId.FOG_OF_SLEEPING)
-				|| pc.hasSkillEffect(L1SkillId.POWERRIP)
-				|| pc.hasSkillEffect(L1SkillId.DESPERADO)
-				|| pc.isParalyzed() || pc.isSleeped());
-	}
-	
-	
-	public static boolean isnonMoveSkill(L1Character pc) { 
-		return (pc.hasSkillEffect(L1SkillId.SHOCK_STUN)
-				|| pc.hasSkillEffect(L1SkillId.EMPIRE)
-				|| pc.hasSkillEffect(L1SkillId.BONE_BREAK)
-				|| pc.hasSkillEffect(L1SkillId.EARTH_BIND)
-				|| pc.hasSkillEffect(L1SkillId.ICE_LANCE) 
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_19)
-				|| pc.hasSkillEffect(L1SkillId.MOB_RANGESTUN_18)
-				|| pc.hasSkillEffect(L1SkillId.MOB_SHOCKSTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.Mob_RANGESTUN_30)
-				|| pc.hasSkillEffect(L1SkillId.MOB_BASILL)
-				|| pc.hasSkillEffect(L1SkillId.MOB_COCA)
-				|| pc.hasSkillEffect(L1SkillId.THUNDER_GRAB)
-				|| pc.hasSkillEffect(L1SkillId.OMAN_STUN)
-				|| pc.hasSkillEffect(L1SkillId.FOG_OF_SLEEPING)
-				|| pc.hasSkillEffect(L1SkillId.POWERRIP)
-				|| pc.hasSkillEffect(L1SkillId.DESPERADO));
-	}
-	
 	public static int calcheading(int sx, int sy, int nx, int ny) {
 		int dx = nx - sx;
 		int dy = ny - sy;

@@ -1,0 +1,7 @@
+# NPC skill ID, special resistance family. These rows preserve the existing NPC
+# probability dice, leverage and magic resistance before applying the trait.
+20167	ABILITY
+30082	ABILITY
+40007	ABILITY
+707041	ABILITY
+707056	ABILITY

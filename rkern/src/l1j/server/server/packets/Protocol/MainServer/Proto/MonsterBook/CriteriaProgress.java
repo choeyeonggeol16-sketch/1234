@@ -6,7 +6,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 /**
  * CriteriaProgress — 도감 기준 진행도 (구 generated 대체: 도메인 + 서브메시지 코덱)
  * wire: [1]=criteria_id uint32, [2]=quantity uint64
- * 사용처: SC_CRITERIA_UPDATE_NOTI, SC_ADD_CRITERIA_PROGRESS_BATCH, BQSCharacterCriteriaProgress(DB blob)
+ * 사용처: SC_CRITERIA_UPDATE_NOTI, SC_ADD_CRITERIA_PROGRESS_BATCH, UserCard(DB blob)
  */
 public final class CriteriaProgress {
     public static CriteriaProgress newInstance(int criteriaId){

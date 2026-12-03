@@ -1,10 +1,10 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
 public final class CS_Tax {
 
@@ -12,7 +12,7 @@ public final class CS_Tax {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int taxRate) {
 
         if (client == null) {
@@ -45,7 +45,7 @@ public final class CS_Tax {
         }
 
         final L1Clan clan =
-                L1World
+                CWorld
                         .getInstance()
                         .getClan(clanId);
 
@@ -70,8 +70,8 @@ public final class CS_Tax {
             return;
         }
 
-        final MJCastleWarBusiness business =
-                MJCastleWarBusiness
+        final CCastleSiegeManager business =
+                CCastleSiegeManager
                         .getInstance();
 
         business.setTaxRate(

@@ -1,27 +1,28 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.io.UnsupportedEncodingException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
 
 public final class SC_Pledge {
     private SC_Pledge() {}
 
     public static boolean sendAnnounce(L1PcInstance pc, int clanId) {
         if (pc == null) return false;
-        final CIOClient client = pc.getNetConnection();
+        final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final L1Clan clan = ClanTable.getInstance().getTemplate(clanId);
         final String clanName = clan == null || clan.getClanName() == null ? "" : clan.getClanName();
@@ -37,7 +38,7 @@ public final class SC_Pledge {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(167);
             buffer.writeS(clanName);
@@ -58,9 +59,9 @@ public final class SC_Pledge {
 
     public static boolean sendMembers(L1PcInstance pc, int page, int currentPage, ArrayList<String> list) {
         if (pc == null) return false;
-        final CIOClient client = pc.getNetConnection();
+        final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final int limit = list == null ? 0 : list.size();
         final String[] names = new String[limit];
@@ -72,7 +73,7 @@ public final class SC_Pledge {
             final String name = list.get(i);
             if (name == null) continue;
             final L1PcInstance member;
-            try { member = CharacterTable.getInstance().restoreCharacter(name); }
+            try { member = CUserDb.getInstance().GetUser(name); }
             catch (Exception ignored) { continue; }
             if (member == null) continue;
             final String memberName = member.getName() == null ? "" : member.getName();
@@ -93,7 +94,7 @@ public final class SC_Pledge {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(170);
             buffer.writeC(page);
@@ -119,9 +120,9 @@ public final class SC_Pledge {
 
     public static boolean sendWriteNotes(L1PcInstance pc, String name, String notes) {
         if (pc == null) return false;
-        final CIOClient client = pc.getNetConnection();
+        final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final String targetName = name == null ? "" : name;
         final byte[] noteBytes = encodeNotes(notes);
@@ -129,7 +130,7 @@ public final class SC_Pledge {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(169);
             buffer.writeS(targetName);
@@ -147,11 +148,10 @@ public final class SC_Pledge {
      * tick. Snapshot the source fields once; retain the individual sendBless
      * method for asynchronous, recipient-timed updates (e.g. CS_Craft).
      */
-    public static l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter
+    public static CSharedBroadcast.NativeWireWriter
             nativeBlessWriter(L1Clan clan, int bless) {
         final long blessCount = clan == null ? 0L : clan.getBlessCount();
-        final int[] times = clan == null || clan.getBuffTime() == null
-                ? new int[4] : clan.getBuffTime().clone();
+        final int[] times = clan == null ? new int[4] : clan.getBuffTime();
         return out -> {
             out.put((byte) Opcodes.S_EXTENDED_PROTOBUF).putShort((short) 0x8a);
             out.put((byte) 0x08);
@@ -176,9 +176,9 @@ public final class SC_Pledge {
                 out.put((byte) 0x18);
                 out.put((byte) (value == 0 ? 1 : bless == i + 1 ? 2 : 3));
                 out.put((byte) 0x12);
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.writeMS949S2(out, "$" + (22503 + i));
+                CSharedBroadcast.writeMS949S2(out, "$" + (22503 + i));
                 out.put((byte) 0x1a);
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.writeMS949S2(out, "$" + (22508 + i));
+                CSharedBroadcast.writeMS949S2(out, "$" + (22508 + i));
                 out.put((byte) 0x20);
                 writeNativeVarint(out, 7233 + i * 2);
             }
@@ -195,7 +195,7 @@ public final class SC_Pledge {
         return 5;
     }
 
-    private static void writeNativeVarint(java.nio.ByteBuffer out, long n) {
+    private static void writeNativeVarint(ByteBuffer out, long n) {
         while ((n & ~0x7fL) != 0L) {
             out.put((byte) ((n & 0x7fL) | 0x80L));
             n >>>= 7;
@@ -205,17 +205,17 @@ public final class SC_Pledge {
 
     public static boolean sendBless(L1PcInstance pc, L1Clan clan, int bless) {
         if (pc == null) return false;
-        final CIOClient client = pc.getNetConnection();
+        final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final long blessCount = clan == null ? 0L : clan.getBlessCount();
-        final int[] times = clan == null || clan.getBuffTime() == null ? new int[4] : clan.getBuffTime().clone();
+        final int[] times = clan == null ? new int[4] : clan.getBuffTime();
         final CIOFrame frame = connection.beginDirectFrame(512);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
             buffer.writeH(0x8a);
             buffer.writeC(0x08);

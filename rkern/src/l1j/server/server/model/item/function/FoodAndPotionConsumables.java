@@ -13,7 +13,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.poison.L1DamagePoison;
+import l1j.server.server.model.character.effect.poison.DamagePoison;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FLOATING_EYE;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_MITHRIL_POWDER;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER;
@@ -140,11 +140,11 @@ final class FoodAndPotionConsumables {
     static ItemActionResult handleKarmaPotion(ItemActionContext use) {
         L1PcInstance pc = use.player();
         L1ItemInstance item = use.item();
-        if (pc.getKarma() >= -10000000) {
+        if (pc.GetKarma() >= -10000000) {
             final int karmaDelta = (int) (-15000 * Config.RATE_KARMA);
             UseDurableConsume(pc, item, () -> {
                 try {
-                    pc.addKarma(karmaDelta);
+                    pc.ChangeKarmaByDelta(karmaDelta);
                     sendKarmaNotices(pc);
                 } finally {
                     ItemActionCompletion.finishCommittedConsumable(pc, item);

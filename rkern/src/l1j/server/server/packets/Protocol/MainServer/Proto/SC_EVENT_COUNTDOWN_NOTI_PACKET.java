@@ -1,11 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
  * SC_EVENT_COUNTDOWN_NOTI_PACKET (0x021C) — 이벤트 카운트다운
@@ -21,12 +17,12 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
         _eventDesc = eventDesc;
     }
 
-    /** MJ send() 이관  */
+    /** server send() 이관  */
     public static void send(L1PcInstance pc, int remainSeconds, String desc){
         SC_EVENT_COUNTDOWN_NOTI_PACKET.sendCreate(pc, remainSeconds, desc);
     }
 
-    /** MJ create() 이관 */
+    /** server create() 이관 */
     public static SC_EVENT_COUNTDOWN_NOTI_PACKET create(int remainSeconds, String desc){
         byte[] descBytes = null;
         if (desc != null) {
@@ -60,7 +56,7 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _remainTime, _eventDesc);
     }
 
-    public static boolean sendFields(CIOClient recipient, int _remainTime, byte[] _eventDesc) {
+    public static boolean sendFields(CUserSocket recipient, int _remainTime, byte[] _eventDesc) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_EVENT_COUNTDOWN_NOTI_PACKET, Proto.capacityBound(1024L + (_eventDesc == null ? 0L : _eventDesc.length)));
         if (writer == null) return false;
         try {
@@ -77,7 +73,7 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_EVENT_COUNTDOWN_NOTI_PACKET);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient, int remainTime, byte[] eventDesc) {
+    private static boolean sendCtor(CUserSocket protoRecipient, int remainTime, byte[] eventDesc) {
         int proto31_remainTime = 0;
         byte[] proto31_eventDesc = null;
 
@@ -87,7 +83,7 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
         return sendFields(protoRecipient, proto31_remainTime, proto31_eventDesc);
     }
 
-    public static boolean sendCreate(CIOClient protoRecipient, int remainSeconds, String desc) {
+    public static boolean sendCreate(CUserSocket protoRecipient, int remainSeconds, String desc) {
         byte[] descBytes = null;
                 if (desc != null) {
                     try {
@@ -103,7 +99,7 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), remainSeconds, desc);
     }
     public static boolean sendConstructed(
-            CIOClient protoRecipient, int remainTime, byte[] eventDesc) { return sendCtor(protoRecipient, remainTime, eventDesc); }
+            CUserSocket protoRecipient, int remainTime, byte[] eventDesc) { return sendCtor(protoRecipient, remainTime, eventDesc); }
 
     public static boolean sendConstructed(
             L1PcInstance protoRecipient, int remainTime, byte[] eventDesc) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), remainTime, eventDesc); }

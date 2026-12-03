@@ -1,12 +1,13 @@
 package l1j.server.server.model;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.shared.GameRandom;
 
-import l1j.server.MJWarSystem.MJCastleWar;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.model.gametime.L1GameTime;
-import l1j.server.server.model.gametime.L1GameTimeAdapter;
-import l1j.server.server.model.gametime.L1GameTimeClock;
+
+import l1j.server.server.model.gametime.CDateTime;
+import l1j.server.server.model.gametime.CTimeListener;
+import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
 
 public class L1CastleLocation {
@@ -101,9 +102,9 @@ public class L1CastleLocation {
 	private static final L1Location[] SUB_TOWERS = new L1Location[5];
 
 	// shop tax rate [1..8]
-	private static final int[] CASTLE_TAX_RATE = new int[9];
+	private static volatile int[] CASTLE_TAX_RATE = new int[9];
 
-	private static L1CastleTaxRateListener _listener;
+	private static final CTimeListener CASTLE_TAX_CLOCK = new CResidenceTaxListener();
 
 	static {
 		// towers
@@ -158,6 +159,18 @@ public class L1CastleLocation {
 		return (a != null) ? a.getMapId() : 0;
 	}
 
+	public static int getCastleInnerMapId(int castleId) {
+		return switch (castleId) {
+			case KENT_CASTLE_ID -> KENT_INNER_CASTLE_MAP;
+			case WW_CASTLE_ID -> WW_INNER_CASTLE_MAP;
+			case GIRAN_CASTLE_ID -> GIRAN_INNER_CASTLE_MAP;
+			case HEINE_CASTLE_ID -> HEINE_INNER_CASTLE_MAP;
+			case ADEN_CASTLE_ID -> ADEN_INNER_CASTLE_MAP;
+			case DIAD_CASTLE_ID -> DIAD_INNER_CASTLE_MAP;
+			default -> 0;
+		};
+	}
+
 	public static int getCastleIdByArea(L1Location loc) {
 		if (loc == null) return 0;
 		return getCastleIdByArea(loc.getX(), loc.getY(), (short) loc.getMapId());
@@ -165,8 +178,7 @@ public class L1CastleLocation {
 
 	public static int getCastleIdByArea(L1Character cha) {
 		if (cha == null) return 0;
-		L1Location loc = cha.getLocation();
-		return (loc != null) ? getCastleIdByArea(loc) : 0;
+		return getCastleIdByArea(cha.getX(), cha.getY(), cha.getMapId());
 	}
 
 	public static int getCastleIdByArea(int x, int y, short mapId) {
@@ -191,8 +203,7 @@ public class L1CastleLocation {
 	}
 
 	public static boolean checkInWarArea(int castleId, L1Character cha) {
-		if (cha == null) return false;
-		return checkInWarArea(castleId, cha.getLocation());
+		return cha != null && castleId == getCastleIdByArea(cha);
 	}
 
 	public static boolean checkInAllWarArea(L1Location loc) {
@@ -230,20 +241,18 @@ public class L1CastleLocation {
 		return loc;
 	}
 
-	public static int[] getCastleLoc(int castleId) {
-		int[] loc = new int[3];
-		switch (castleId) {
-		case KENT_CASTLE_ID:  loc[0] = 32731; loc[1] = 32810; loc[2] = 15;  break;
-		case OT_CASTLE_ID:    loc[0] = 32800; loc[1] = 32277; loc[2] = 4;   break;
-		case WW_CASTLE_ID:    loc[0] = 32730; loc[1] = 32814; loc[2] = 29;  break;
-		case GIRAN_CASTLE_ID: loc[0] = 32724; loc[1] = 32827; loc[2] = 52;  break;
-		case HEINE_CASTLE_ID: loc[0] = 32568; loc[1] = 32855; loc[2] = 64;  break;
-		case DOWA_CASTLE_ID:  loc[0] = 32853; loc[1] = 32810; loc[2] = 66;  break;
-		case ADEN_CASTLE_ID:  loc[0] = 32892; loc[1] = 32572; loc[2] = 300; break;
-		case DIAD_CASTLE_ID:  loc[0] = 32733; loc[1] = 32985; loc[2] = 330; break;
-		default: break;
-		}
-		return loc;
+	public static long getCastleRestartPoint(int castleId) {
+		return switch (castleId) {
+		case KENT_CASTLE_ID -> CSetting.PackRestartPoint(32731, 32810, 15);
+		case OT_CASTLE_ID -> CSetting.PackRestartPoint(32800, 32277, 4);
+		case WW_CASTLE_ID -> CSetting.PackRestartPoint(32730, 32814, 29);
+		case GIRAN_CASTLE_ID -> CSetting.PackRestartPoint(32724, 32827, 52);
+		case HEINE_CASTLE_ID -> CSetting.PackRestartPoint(32568, 32855, 64);
+		case DOWA_CASTLE_ID -> CSetting.PackRestartPoint(32853, 32810, 66);
+		case ADEN_CASTLE_ID -> CSetting.PackRestartPoint(32892, 32572, 300);
+		case DIAD_CASTLE_ID -> CSetting.PackRestartPoint(32733, 32985, 330);
+		default -> 0L;
+		};
 	}
 
 	public static int[] getGetBackLoc(int castleId) {
@@ -263,7 +272,7 @@ public class L1CastleLocation {
 		case ADEN_CASTLE_ID:
 			return L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_ADEN);
 		case DIAD_CASTLE_ID: {
-			int rnd = ThreadLocalRandom.current().nextInt(3);
+			int rnd = GameRandom.nextInt(3);
 			int[] loc = new int[3];
 			if (rnd == 0) {
 				loc[0] = 32792; loc[1] = 32807; loc[2] = 310;
@@ -323,24 +332,25 @@ public class L1CastleLocation {
 		return (castleId != 0) ? CASTLE_TAX_RATE[castleId] : 0;
 	}
 
-	// GameServer#initialize 에서 호출될 것
-	public static void setCastleTaxRate() {
-		for (int i = 1; i <= 8; i++) {
-			MJCastleWar war = MJCastleWarBusiness.getInstance().get(i);
-			CASTLE_TAX_RATE[i] = (war != null) ? war.getTaxRate() : 0;
-		}
-		if (_listener == null) {
-			_listener = new L1CastleTaxRateListener();
-			L1GameTimeClock.getInstance().addListener(_listener);
-		}
-	}
+    public static void setCastleTaxRate() {
+        refreshCastleTaxRates();
+        CGameTime.getInstance().addGameListener(CASTLE_TAX_CLOCK, java.util.Calendar.DAY_OF_MONTH);
+    }
 
-	private static class L1CastleTaxRateListener extends L1GameTimeAdapter {
-		@Override
-		public void onDayChanged(L1GameTime time) {
-			L1CastleLocation.setCastleTaxRate();
-		}
-	}
+    private static void refreshCastleTaxRates() {
+        int[] rates = new int[9];
+        for (int i = 1; i < rates.length; i++) {
+            CCastle war = CCastleSiegeManager.getInstance().get(i);
+            rates[i] = war == null ? 0 : war.getTaxRate();
+        }
+        CASTLE_TAX_RATE = rates;
+    }
+
+    private static final class CResidenceTaxListener implements CTimeListener {
+        @Override public void onDayChanged(CDateTime time) {
+            refreshCastleTaxRates();
+        }
+    }
 
 	public static int[] getSubTowerLoc(int no) {
 		int[] result = new int[3];

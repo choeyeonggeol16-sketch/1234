@@ -151,7 +151,7 @@ public abstract class L1Map {
 	/**
 	 * 닫힌 문 캐시 갱신 (기본값: 작동 안함)
 	 */
-	public void setClosedDoorCached(int x, int y, boolean closed) {
+	public void AdjustClosedDoor(int x, int y, int delta) {
 		// 기본 맵에서는 아무 동작도 안 함
 	}
 
@@ -161,7 +161,7 @@ public abstract class L1Map {
 	public boolean isRayTraceable(int startX, int startY, int targetX, int targetY) {
 		return false; 
 	}
-	
+
 	private final AtomicInteger _doorVersion = new AtomicInteger(0);
 
 	public int getDoorVersion() {

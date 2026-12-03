@@ -1,4 +1,6 @@
 package l1j.server.server.model.item.function;
+
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_MITHRIL_POWDER;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER;
@@ -6,14 +8,12 @@ import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATE
 import l1j.server.Config;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_AuctionSystemBoard;
 import l1j.server.server.model.network.core.sc.packet.SC_Board;
-import l1j.server.server.model.network.core.sc.packet.SC_Boarditem;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -73,10 +73,10 @@ final class ClanRewardScrollItems {
 				pc.sendPackets("혈맹포인트 상자 설정 오류입니다.");
 				return;
 			}
-			final int points = java.util.concurrent.ThreadLocalRandom.current().nextInt(pointRange) + Config.혈맹포인트최소;
+			final int points = GameRandom.nextInt(pointRange) + Config.혈맹포인트최소;
 			if (points <= 0) return;
-			try (l1j.server.server.model.L1InventoryTransaction tx =
-					l1j.server.server.model.L1InventoryTransaction.begin(pc,
+			try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
+					l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc,
 						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
 				if (!tx.debit(l1iteminstance, 1)) return;
 				ClanTable.stageWarPointDelta(tx, pointsClan, points);

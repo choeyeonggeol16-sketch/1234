@@ -1,11 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceState;
 
 /**
@@ -13,7 +9,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendance
  *  1 attendance_id int32
  *  2 group_id int32
  *  3 status enum
- *  ⚠ 필드번호는 MJ 원본 SC_ATTENDANCE_REWARD_ACK의 writeTo 대조 (오류잡을 때 같이)
+ *  ⚠ 필드번호는 server 원본 SC_ATTENDANCE_REWARD_ACK의 writeTo 대조 (오류잡을 때 같이)
  */
 public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
 
@@ -51,8 +47,8 @@ public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _attendanceId, _groupId, _status);
     }
 
-    public static boolean sendFields(CIOClient recipient, int _attendanceId, int _groupId, UserAttendanceState _status) {
-        final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ATTENDANCE_REWARD_ACK, Proto.capacityBound(65535L));
+    public static boolean sendFields(CUserSocket recipient, int _attendanceId, int _groupId, UserAttendanceState _status) {
+        final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ATTENDANCE_REWARD_ACK, 32);
         if (writer == null) return false;
         try {
             writeFields(writer, _attendanceId, _groupId, _status);
@@ -68,7 +64,7 @@ public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_ATTENDANCE_REWARD_ACK);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient, int attendanceId, int groupId, UserAttendanceState status) {
+    private static boolean sendCtor(CUserSocket protoRecipient, int attendanceId, int groupId, UserAttendanceState status) {
         int proto16_attendanceId = 0;
         int proto16_groupId = 0;
         UserAttendanceState proto16_status = null;
@@ -80,7 +76,7 @@ public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
         return sendFields(protoRecipient, proto16_attendanceId, proto16_groupId, proto16_status);
     }
     public static boolean sendConstructed(
-            CIOClient protoRecipient, int attendanceId, int groupId, UserAttendanceState status) { return sendCtor(protoRecipient, attendanceId, groupId, status); }
+            CUserSocket protoRecipient, int attendanceId, int groupId, UserAttendanceState status) { return sendCtor(protoRecipient, attendanceId, groupId, status); }
 
     public static boolean sendConstructed(
             L1PcInstance protoRecipient, int attendanceId, int groupId, UserAttendanceState status) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), attendanceId, groupId, status); }

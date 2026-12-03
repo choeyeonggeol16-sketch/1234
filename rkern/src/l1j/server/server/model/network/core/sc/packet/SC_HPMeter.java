@@ -1,26 +1,25 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
 
 public final class SC_HPMeter {
     private SC_HPMeter() {}
 
-public static boolean send(CIOClient client, int objId, int hpRatio, int mpRatio) {
+public static boolean send(CUserSocket client, int objId, int hpRatio, int mpRatio) {
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(11);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_HIT_RATIO);
             buffer.writeD(objId);
             buffer.writeC(hpRatio);
@@ -65,8 +64,8 @@ public static boolean send(CIOClient client, int objId, int hpRatio, int mpRatio
             } catch (Exception ignored) {}
         }
         final int frozenId = objectId, frozenHp = hpRatio, frozenMp = mpRatio;
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendFormatted(
-                anchor, l1j.server.server.model.network.core.broadcast.CSharedBroadcast.FORMAT_HP_METER,
+        CSharedBroadcast.sendFormatted(
+                anchor, CSharedBroadcast.FORMAT_HP_METER,
                 Opcodes.S_HIT_RATIO, frozenId, frozenHp, frozenMp, 0, false, -1, null);
     }
 

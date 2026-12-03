@@ -1,0 +1,50 @@
+# Armor and accessory triggers. Enchant-gated weapon magic is in weapon-enchant-magic.txt.
+# Columns are tab-separated. chance=baseBasisPoints[:aboveEnchant:bonusBasisPoints].
+# amounts=*:min:max[,fromEnchant:min:max]. The default maximum is inclusive.
+# Damage reduction resolves one largest winner. Priority breaks equal results in slot order.
+# Valakas
+active	22208	MELEE_CRITICAL	chance=200:6:100	fx=15841	visibility=SELF_AND_BROADCAST
+active	22209	MELEE_CRITICAL	chance=200:6:100	fx=15841	visibility=SELF_AND_BROADCAST
+active	22210	RANGED_CRITICAL	chance=200:6:100	fx=15841	visibility=SELF_AND_BROADCAST
+active	22211	MELEE_CRITICAL	chance=200:6:100	fx=15841	visibility=SELF_AND_BROADCAST
+active	22211	MAGIC_CRITICAL	chance=200:6:100	fx=15841	visibility=SELF_AND_BROADCAST
+# Fafurion
+active	22200	HP_RECOVERY	chance=500	amounts=*:75:82,7:84:91,8:93:100,9:102:109	fx=2187	visibility=SELF_AND_BROADCAST
+active	22201	HP_RECOVERY	chance=500	amounts=*:75:82,7:84:91,8:93:100,9:102:109	fx=2187	visibility=SELF_AND_BROADCAST
+active	22202	HP_RECOVERY	chance=500	amounts=*:75:82,7:84:91,8:93:100,9:102:109	fx=2187	visibility=SELF_AND_BROADCAST
+active	22203	HP_RECOVERY	chance=500	amounts=*:75:82,7:84:91,8:93:100,9:102:109	fx=2187	visibility=SELF_AND_BROADCAST
+# Lindvior
+active	22204	MP_RECOVERY	chance=500:4:100	amounts=*:9:14	reuse=5000	fx=2188	visibility=SELF_AND_BROADCAST
+active	22205	MP_RECOVERY	chance=500:4:100	amounts=*:10:15	reuse=5000	fx=2188	visibility=SELF_AND_BROADCAST
+active	22206	MP_RECOVERY	chance=500:4:100	amounts=*:17:24	reuse=5000	fx=2188	visibility=SELF_AND_BROADCAST
+active	22207	MP_RECOVERY	chance=500:4:100	amounts=*:21:30	reuse=5000	fx=2188	visibility=SELF_AND_BROADCAST
+# Shields and helmet
+active	22263	DAMAGE_REDUCTION	chance=0:0:200	amounts=*:50:50	fx=6320	visibility=BROADCAST	priority=100
+active	900090	DAMAGE_REDUCTION	chance=0:0:100	amounts=*:20:20	fx=6320	visibility=BROADCAST	priority=200
+active	900046	DAMAGE_REDUCTION	chance=0:0:100	amounts=*:10:10	fx=14543	visibility=SELF_AND_BROADCAST	priority=100
+active	900071	DAMAGE_REDUCTION	chance=0:0:100	amounts=*:10:10	fx=14543	visibility=SELF_AND_BROADCAST	priority=100
+# Fairy healing
+active	900045	HP_RECOVERY	chance=500	amounts=*:32:42	fx=13431	visibility=SELF_AND_BROADCAST
+active	900070	HP_RECOVERY	chance=500	amounts=*:32:42	fx=13431	visibility=SELF_AND_BROADCAST
+# Earrings and Snapper health rings
+# Roomtis starts at 2% at +5 for normal and +4 for blessed. Beyond +8, keep the previous RKern progression.
+active	222340	BONUS_PHYSICAL_DAMAGE	minimum_enchant=5	chance=0:3:100	amounts=*:20:20	fx=13931	visibility=SELF
+active	222341	BONUS_PHYSICAL_DAMAGE	minimum_enchant=4	chance=0:2:100	amounts=*:20:20	fx=13931	visibility=SELF
+active	22229	DAMAGE_REDUCTION	minimum_enchant=5	chance=0:3:100	amounts=*:20:20	fx=12118	visibility=SELF	priority=300
+active	222337	DAMAGE_REDUCTION	minimum_enchant=4	chance=0:2:100	amounts=*:20:20	fx=12118	visibility=SELF	priority=300
+active	22226	DAMAGE_REDUCTION	chance=0:6:100	amounts=*:20:20	fx=12118	visibility=SELF	priority=400
+active	222332	DAMAGE_REDUCTION	chance=0:5:100	amounts=*:20:20	fx=12118	visibility=SELF	priority=400
+# Pumpkin's DB-backed Def_HpRegen used an exclusive maximum and scaled the drawn amount before GameUtils.calcHealing.
+active	900029	HP_RECOVERY	profile=PUMPKIN_LEGACY	minimum_enchant=0	chance=600	amounts=*:15:30	maximum=exclusive	amount_scale=8:300	reuse=500	fx=2183	visibility=SELF_AND_BROADCAST
+# Divine restores full HP. Reuse has a two-hour floor for out-of-range enchant levels.
+# GFX 14446 is the older RKern Divine effect for the wearer and party.
+# Halphas Blessing uses the RKern values selected for this server.
+# The original Korean PC effect IDs remain unverified.
+# Active Blessing syntax: chance=baseBp:perEnchantBp:maxBp, hp=min:max:perEnchant, mp=min:max:perEnchant.
+# reuse is milliseconds. fx=low:middle:high uses enchant 0-2, 3-4, and 5+. Zero disables that tier's sound.
+active	123111	HALPHAS_BLESSING	chance=400:100:900	hp=98:98:10	mp=9:13:1	reuse=0	fx=0:0:0	visibility=NONE
+active	123111	HALPHAS_DIVINITY	hp_threshold=10	duration=12000	reuse=79200000	reuse_per_enchant=7200000	minimum_reuse=7200000	pvp_reduction=50	pvp_per_enchant=5	fx=14446	visibility=SELF_AND_PARTY
+active	123112	HALPHAS_BLESSING	chance=400:100:900	hp=98:98:10	mp=9:13:1	reuse=0	fx=0:0:0	visibility=NONE
+active	123112	HALPHAS_DIVINITY	hp_threshold=10	duration=12000	reuse=79200000	reuse_per_enchant=7200000	minimum_reuse=7200000	pvp_reduction=50	pvp_per_enchant=5	fx=14446	visibility=SELF_AND_PARTY
+active	123113	HALPHAS_BLESSING	chance=400:100:900	hp=98:98:10	mp=9:13:1	reuse=0	fx=0:0:0	visibility=NONE
+active	123113	HALPHAS_DIVINITY	hp_threshold=10	duration=12000	reuse=79200000	reuse_per_enchant=7200000	minimum_reuse=7200000	pvp_reduction=50	pvp_per_enchant=5	fx=14446	visibility=SELF_AND_PARTY

@@ -14,13 +14,13 @@
  */
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.datatables.CObjectDB;
 import java.io.File;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -32,13 +32,14 @@ import javax.xml.bind.annotation.XmlAttribute;
 import javax.xml.bind.annotation.XmlElement;
 import javax.xml.bind.annotation.XmlRootElement;
 import l1j.server.Config;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1PcInventory;
+import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.utils.CPCParamDB;
 
 @XmlAccessorType(XmlAccessType.FIELD)
 public class L1HealingPotion {
@@ -119,7 +120,6 @@ public class L1HealingPotion {
 	}
 
 	private static boolean loadXml(Int2ObjectMap<L1HealingPotion> dataMap) {
-		// PerformanceTimer timer = new PerformanceTimer();
 		// System.out.print("■ 물약회복량 데이터 .......................... ");
 		try {
 			JAXBContext context = JAXBContext.newInstance(L1HealingPotion.ItemEffectList.class);
@@ -130,7 +130,7 @@ public class L1HealingPotion {
 			ItemEffectList list = (ItemEffectList) um.unmarshal(file);
 
 			for (L1HealingPotion each : list) {
-				if (ItemTable.getInstance().getTemplate(each.getItemId()) == null) {
+				if (CObjectDB.GetItem(each.getItemId()) == null) {
 					System.out.print("아이템 ID " + each.getItemId() + " 의 템플릿이 발견되지 않았습니다.");
 				} else {
 					dataMap.put(each.getItemId(), each);
@@ -156,7 +156,7 @@ public class L1HealingPotion {
 
 	public boolean use(L1PcInstance pc, L1ItemInstance item) {
 		if (pc == null || item == null || pc.isItemTransferBusy()
-				|| pc.getInventory().getItem(item.getId()) != item
+				|| pc.getInventory().GetByServerID(item.getId()) != item
 				|| item.getCount() <= 0) return false;
 		if (pc.hasSkillEffect(L1SkillId.DECAY_POTION)) { 
 			SC_ServerMessage.send(pc, 698); // 마력에 의해 아무것도 마실 수가 없습니다.
@@ -198,14 +198,14 @@ public class L1HealingPotion {
 		int chance = effect.getMax() - effect.getMin();
 		double healHp = effect.getMin();
 		if (chance > 0) {
-			healHp += ThreadLocalRandom.current().nextInt(chance) + 1;	
+			healHp += GameRandom.nextInt(chance) + 1;
 		}
 
 		//  물약 회복률(%)
-		int addHealHpPer = pc.getResistance().getPotionRecRate();
+		int addHealHpPer = pc.GetPotionRecRate() + CPCParamDB.hpPotionRecoveryBonus(pc.GetTotalStatCon(), pc.GetStatCon());
 
 		// 추가 물약 회복량
-		int addHealHp = pc.getResistance().getPotionRecAmt(); 
+		int addHealHp = pc.GetPotionRecAmt(); 
 		
 		addHealHpPer = Math.min(100, addHealHpPer);
 
@@ -216,7 +216,7 @@ public class L1HealingPotion {
 			
 			int 데페공격자레벨 = pc.Desperadolevel;
 			
-			int 회복악화방어 = pc.getResistance().getHealDefence(); 
+			int 회복악화방어 = pc.GetHealDefence(); 
 
 			double 저하율 = ((100.0 - 데페공격자레벨) + 회복악화방어) / 100.0;
 
@@ -251,9 +251,9 @@ public class L1HealingPotion {
 		if (getRemove() > 0) {
 			if (chargeCount > 0) {
 				item.setChargeCount(chargeCount - getRemove());
-				pc.getInventory().updateItem(item, L1PcInventory.COL_CHARGE_COUNT);
+				pc.getInventory().updateItem(item, CUserInventory.COL_CHARGE_COUNT);
 			} else {
-				pc.getInventory().removeItem(item, getRemove());
+				pc.getInventory().DeleteItemAmount(item, getRemove());
 			}
 		}
 		return true;

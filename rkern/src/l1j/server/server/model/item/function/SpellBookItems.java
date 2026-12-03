@@ -1,20 +1,26 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.character.skill.acquire.CSkillBook;
+import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
+import l1j.server.server.model.character.skill.L1SkillId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-import l1j.server.server.datatables.SkillsTable;
+import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.character.skill.passive.PassiveLoader;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.templates.L1Item;
 import l1j.server.server.templates.L1Skills;
+import l1j.server.server.utils.ItemPresentOutStream;
 
 
 
@@ -23,10 +29,6 @@ import static l1j.server.server.model.item.function.EnchantmentItems.*;
 import static l1j.server.server.model.item.function.PotionEffects.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.*;
-import static l1j.server.server.model.item.function.NearbyItemTargetQueries.*;
-import static l1j.server.server.model.item.function.ResolventItemFacade.*;
-import static l1j.server.server.model.item.function.SupportSummonItems.*;
 import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
@@ -50,7 +52,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -58,6 +59,111 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class SpellBookItems {
     private SpellBookItems() {}
+
+    public static boolean writeRestoredTooltip(int itemId, int templateMinLevel,
+            ItemPresentOutStream out) {
+        return writeRestoredTooltip(itemId, templateMinLevel, 0, out);
+    }
+
+    private static boolean writeRestoredTooltip(int itemId, int templateMinLevel, int scripted,
+            ItemPresentOutStream out) {
+        final int skillId = AdvancedAbilityItems.restoredSpellBookSkill(itemId);
+        if (skillId == 0) return false;
+        final int classType = L1SkillId.restoredActiveSkillClass(skillId);
+        final int minimumLevel = Math.max(templateMinLevel, CSkillBook.minimumLearningLevel(skillId));
+        writeRequirements(1 << classType, minimumLevel > 1 ? minimumLevel : 0, scripted, out);
+        return true;
+    }
+
+    public static final int DISPLAY_CLASS = 1;
+    public static final int DISPLAY_STEP = 2;
+    public static final int DISPLAY_USE_LEVEL = 4;
+
+    /** Adds the missing native metadata using the rules for this item's ordinary use path. */
+    public static boolean writeLearningTooltip(L1Item template, int scripted, ItemPresentOutStream out) {
+        final int itemId = template.getItemId();
+        // ExtendedItemActions checks mapped passive books before it enters general item dispatch.
+        final var passive = PassiveLoader.findLoadedBook(itemId);
+        if (passive != null) {
+            writeRequirements(1 << passive.getClassType(), PassiveLoader.requiredLearningLevel(passive), scripted, out);
+            return true;
+        }
+
+        if (writeRestoredTooltip(itemId, template.getMinLevel(), scripted, out)) return true;
+
+        ItemLearningRule special = PassiveSkillLearningRules.ruleFor(itemId);
+        if (special == null) special = SkillLearningItems.ruleFor(itemId);
+        if (special != null) {
+            // Supplemental items dispatch before the generic ETC template level checks.
+            writeRequirements(special.tooltipClassMask(), special.tooltipMinimumLevel(), scripted, out);
+            return true;
+        }
+
+        if (template.getType() != 10) return false;
+        final Book family = UnlistedItemRouter.spellbookFamily(itemId);
+        if (family == null && !UnlistedItemRouter.isWarriorBook(itemId)) return false;
+        final var catalog = CSkillDB.getInstance().acquireDB();
+        if (family == null) {
+            final L1Skills skill = catalog.findWarriorBook(itemId);
+            if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) return false;
+            writeRequirements(1 << 7, Math.max(template.getMinLevel(),
+                    CSkillBook.minimumLearningLevel(skill.getSkillId())), scripted, out);
+            return true;
+        }
+
+        final var matches = catalog.findBook(family, template);
+        if (matches.isEmpty()) return false;
+        final L1Skills skill = matches.getLast();
+        final int minimum = Math.max(template.getMinLevel(), CSkillBook.minimumLearningLevel(skill.getSkillId()));
+        writeRequirements(classMask(family, itemId), minimum, scripted, out);
+        if (family == Book.GENERAL && (scripted & DISPLAY_STEP) == 0) {
+            final int step = skill.getSkillLevel();
+            if (step >= 1 && step <= 10) out.writeStep(step == 1 ? 0 : step);
+        }
+        return true;
+    }
+
+    private static int classMask(Book family, int itemId) {
+        return switch (family) {
+            case GENERAL -> itemId >= 45000 && itemId <= 45007 ? 159
+                    : itemId >= 45008 && itemId <= 45015 ? 29
+                    : itemId >= 45016 && itemId <= 45022 || itemId >= 40170 && itemId <= 40193 ? 12 : 8;
+            case PRINCE -> 1;
+            case KNIGHT -> 2;
+            case ELF -> 4;
+            case DARK_ELF -> 16;
+            case DRAGON_KNIGHT -> 32;
+            case ILLUSIONIST -> 64;
+        };
+    }
+
+    private static void writeRequirements(int classes, int minimum, int scripted, ItemPresentOutStream out) {
+        if (classes != 0 && (scripted & DISPLAY_CLASS) == 0) out.writeClass(classes);
+        if (minimum > 0 && (scripted & DISPLAY_USE_LEVEL) == 0) {
+            if (minimum <= 255) out.writeUseLevel(minimum);
+            else out.writeRequiredText("사용 레벨 " + minimum);
+        }
+    }
+
+    static void learnRestored(L1PcInstance pc, L1ItemInstance item, int skillId) {
+        if (pc.HaveSkill(skillId)) {
+            SC_SystemMessage.send(pc, "이미 배운 마법입니다.");
+            return;
+        }
+        if (pc.getType() != L1SkillId.restoredActiveSkillClass(skillId) || pc.getLevel() < 1) {
+            SC_SystemMessage.send(pc, "이 스킬을 배울 수 없는 직업 또는 레벨입니다.");
+            return;
+        }
+        final L1Skills skill = CSkillDB.getInstance().getTemplate(skillId);
+        if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) {
+            SC_SystemMessage.send(pc, "습득할 수 있는 스킬을 찾지 못했습니다.");
+            return;
+        }
+        final int[] levels = new int[30];
+        levels[skill.getSkillLevel() - 1] = skill.getId();
+        CSkillBook.commitLearning(pc, item, skill, levels, 224);
+    }
+
 	public static void useSpellBook(L1PcInstance pc, L1ItemInstance item, int itemId) {
         GeneralSpellbookConsumable.useSpellBook(pc, item, itemId);
     }
@@ -71,28 +177,28 @@ public final class SpellBookItems {
         GeneralSpellbookLearning.SpellBook(pc, item, isLawful);
     }
 
-	public static void SpellBook1(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.DARK_ELF);
+	public static void SpellBook1(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.DARK_ELF);
     }
 
 	public static void SpellBook2(L1PcInstance pc, L1ItemInstance l1iteminstance) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.ELF);
+        CSkillBook.learn(pc, l1iteminstance, Book.ELF);
     }
 
-	public static void SpellBook3(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.KNIGHT);
+	public static void SpellBook3(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.KNIGHT);
     }
 
-	public static void SpellBook4(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.PRINCE);
+	public static void SpellBook4(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.PRINCE);
     }
 
-	public static void SpellBook5(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.DRAGON_KNIGHT);
+	public static void SpellBook5(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.DRAGON_KNIGHT);
     }
 
-	public static void SpellBook6(L1PcInstance pc, L1ItemInstance l1iteminstance, CIOClient clientthread) {
-        SkillBookLearning.learn(pc, l1iteminstance, SkillBookLearning.Kind.ILLUSIONIST);
+	public static void SpellBook6(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, l1iteminstance, Book.ILLUSIONIST);
     }
 
 }

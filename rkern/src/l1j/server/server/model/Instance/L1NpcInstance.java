@@ -1,64 +1,96 @@
 package l1j.server.server.model.Instance;
 
+import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
+
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.List;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
-import org.jctools.queues.MpscLinkedQueue;
+
 import l1j.server.Config;
-import l1j.server.MJ3SEx.EActionCodes;
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.MJTemplate.MJL1Type;
-import l1j.server.MJTemplate.MJRnd;
-import l1j.server.server.ActionCodes;
-import l1j.server.server.ThreadPool;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.datatables.NpcChatTable;
-import l1j.server.server.datatables.NpcTable;
+import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.drop.DropItemTable;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.templates.L1Npc.DropDefinition;
+import l1j.server.server.datatables.AutoLoot;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.L1Location;
+import l1j.server.server.model.item.drop.CContributeData;
+import l1j.server.server.model.npc.chat.NpcChatTable;
+import l1j.server.server.model.npc.chat.NpcChatSchedule;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1GroundInventory;
-import l1j.server.server.model.L1HateList;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1MobGroupInfo;
-import l1j.server.server.model.L1MobSkillUse;
-import l1j.server.server.model.L1NpcChatTimer;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Spawn;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.HateInfoList;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
+import l1j.server.server.model.npc.ai.action.CSkillAction2;
+import l1j.server.server.model.npc.ai.TimerData;
+import l1j.server.server.model.CNpcMaker;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
+import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
+import l1j.server.server.model.character.animation.EActionCodes;
+import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.sc.packet.SC_ExplosionNoti;
+import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
+import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.ActionSpriteMapper;
+import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.npc.ai.CNPCEvent;
+import l1j.server.server.model.npc.ai.CItemDigest;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.ai.CNpcItemUse;
+import l1j.server.server.model.npc.ai.CItemRefine;
+import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.npc.teleport.CTeleporter;
+import l1j.server.server.model.npc.ai.CNpcSpecialAction;
+import l1j.server.server.model.npc.ai.action.CNpcAI;
 import l1j.server.server.model.npc.ai.action.CCreatureController;
 import l1j.server.server.model.npc.ai.action.CGetItemAction;
 import l1j.server.server.model.npc.ai.action.CMoveAction;
-import l1j.server.server.model.npc.ai.action.AiRuntime;
-import l1j.server.server.model.npc.ai.NpcServer;
-import l1j.server.server.model.npc.ai.HateEvent;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.npc.ai.NpcDigestItems;
-import l1j.server.server.model.npc.ai.CDesirePQ;
-import l1j.server.server.model.npc.ai.NpcPotionPolicy;
-import l1j.server.server.model.npc.ai.NpcRefineRecipes;
-import l1j.server.server.model.npc.ai.NpcSpecials;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.core.sc.packet.SC_ExplosionNoti;
-
+import l1j.server.server.model.npc.ai.action.SetMoving;
+import l1j.server.server.model.npc.ai.action.dMoveTo;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1NpcChat;
-import l1j.server.server.types.Point;
-import l1j.server.server.utils.CommonUtil;
+import l1j.server.server.model.npc.chat.L1NpcChat;
 
 public class L1NpcInstance extends L1Character { 
 	
 	private static final long serialVersionUID = 1L;
+
+    // NPC AI uses stateless action executors. Keep the attack data on the
+    // creature, rather than allocating a PC-style controller for every NPC.
+    private static final AtomicReferenceFieldUpdater<L1NpcInstance, AttackTargetDataType> NPC_TARGET_DATA =
+            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, AttackTargetDataType.class, "m_TargetData");
+    private transient volatile AttackTargetDataType m_TargetData;
+
+    public final AttackTargetDataType GetAttackTargetData() {
+        AttackTargetDataType data = m_TargetData;
+        if (data == null) {
+            // Allocate combat scratch on first attack, including after deserialization.
+            data = new AttackTargetDataType();
+            if (!NPC_TARGET_DATA.compareAndSet(this, null, data)) data = m_TargetData;
+        }
+        return data;
+    }
 
     public static final int HIDDEN_STATUS_NONE = 0;
     public static final int HIDDEN_STATUS_SINK = 1;
@@ -69,12 +101,20 @@ public class L1NpcInstance extends L1Character {
     public static final int CHAT_TIMING_HIDE = 2;
     public static final int CHAT_TIMING_GAME_TIME = 3;
 
-    /** HateEvent 내부 SeeCreature sentinel. 실제 hate 값으로 사용하지 않는다. */
+    /** CNPCEvent 내부 SeeCreature sentinel. 실제 hate 값으로 사용하지 않는다. */
     public static final int HATE_EVENT_SIGHT = Integer.MIN_VALUE;
     public static final int HATE_EVENT_INVISIBILITY = Integer.MIN_VALUE + 1;
+    public static final int HATE_EVENT_GROUP_LINK = Integer.MIN_VALUE + 2;
+    public static final int HATE_EVENT_AIR_FOOD = Integer.MIN_VALUE + 3;
+    public static final int HATE_EVENT_AIR_LAND = Integer.MIN_VALUE + 4;
+    public static final int HATE_EVENT_HIDE_SINK = Integer.MIN_VALUE + 5;
+    public static final int HATE_EVENT_HIDE_ANTHARAS = Integer.MIN_VALUE + 6;
+    public static final int HATE_EVENT_HIDE_FLY = Integer.MIN_VALUE + 7;
+    public static final int HATE_EVENT_HIDE_DRAGON_FLY = Integer.MIN_VALUE + 8;
+    public static final int HATE_EVENT_CLOAK_FOCUS = Integer.MIN_VALUE + 9;
 
     /*
-     * ATTACKED / CLAN_ATTACKED도 기존 pooled HateEvent를 그대로 사용한다.
+     * ATTACKED / CLAN_ATTACKED도 pooled CNPCEvent를 그대로 사용한다.
      * 0x7D = direct ATTACKED, 0x7E = CLAN_ATTACKED, 하위 24bit = damage.
      * 일반 hate 값과 이벤트 입력을 섞지 않는다.
      */
@@ -102,7 +142,9 @@ public class L1NpcInstance extends L1Character {
     private static final int[] DIR_DY = {-1, -1, 0, 1, 1, 1, 0, -1};
 
     private L1Npc _npcTemplate;
-    private L1Spawn _spawn;
+    private int m_nTemplateAttackBonus;
+    private volatile CNpcMaker _spawn;
+    private long _spawnEpoch;
 
     private int _spawnNumber;
     private int _petcost;
@@ -115,7 +157,11 @@ public class L1NpcInstance extends L1Character {
 
     private int _drainedMana = 0;
 
-    private boolean _rest = false;
+    private static final long REST_INDEFINITELY = Long.MIN_VALUE;
+    private static final long DIALOG_REST_NANOS = 10_000_000_000L;
+    private static final AtomicLongFieldUpdater<L1NpcInstance> REST_UNTIL =
+            AtomicLongFieldUpdater.newUpdater(L1NpcInstance.class, "_restUntilNanos");
+    private volatile long _restUntilNanos;
     private boolean _isResurrect;
 
     public int _randomMoveDistance = 0;
@@ -129,21 +175,36 @@ public class L1NpcInstance extends L1Character {
     private boolean _actived = false;
     private boolean _firstAttack = false;
     private long _sleep_time;
-    public L1HateList _hateList = new L1HateList();
-    public L1HateList _dropHateList = new L1HateList();
+    private static final AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> HATE_LIST =
+            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, HateInfoList.class, "hateList");
+    private static final AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> DROP_HATE_LIST =
+            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, HateInfoList.class, "dropHateList");
+    private volatile HateInfoList hateList;
+    private volatile HateInfoList dropHateList;
     
-	protected L1Inventory _inventory = new L1Inventory();
+    private volatile CInventory _inventory;
+    // A transferred or disposed inventory must never be recreated by a late reader.
+    private volatile boolean inventoryRetired;
 	
 	public volatile L1Character _target = null;
-    public L1PcInstance _master = null;
+    public volatile L1PcInstance _master = null;
     private volatile boolean _deathProcessing = false;
+    // Only reward-bearing deaths publish their existing worker task here.
+    // The existing coalesced NPC wake delivers it after the final hate batch.
+    private volatile Runnable _deathSettlement;
+    // Allocated lazily for dialogue. The NPC monitor protects schedule changes.
+    private volatile NpcChatSchedule _npcChats;
     private static final int TIMER_CORPSE_DELETE = 0x434F5250;
+    private static final int TIMER_EXPLOSION_NOTICE = 0x4558504C;
     public static final int TIMER_TIMED_DELETE = 0x54444C54;
     private int _corpseTimerGeneration;
     private int _corpseQueuedGeneration;
     private volatile boolean _corpseDeleteStarted;
-    private L1MobGroupInfo _mobGroupInfo = null;
-    private int _mobGroupId = 0;
+    // Group leader succession/deletion can publish from a different owner.
+    // Existing packet/AI readers must observe both metadata updates.
+    private volatile L1MobGroupInfo _mobGroupInfo = null;
+    private volatile int _mobGroupId = 0;
+    private int _formationIndex = -1;
     private int num; /* 버경 관련 */
 
 
@@ -175,6 +236,20 @@ public class L1NpcInstance extends L1Character {
     public int _moveSegmentX = 0;
     public int _moveSegmentY = 0;
 
+    // Flat movement Action payload. One actor owns its current movement
+    // intent; no shared direct-map slot or per-actor helper allocation.
+    public long _actionMoveKey;
+    public long _actionMoveAnchorPos;
+    public long _actionMoveGoalPos;
+    public long _actionMovePassingUntil;
+    public long _actionMovePreviousOrigin;
+    public long _actionMoveWaitUntil;
+    public int _actionMoveAnchorId;
+    public byte _actionMoveKind;
+    public byte _actionMoveNoProgress;
+    public byte _actionMoveRejectedMeleeMask;
+    public byte _actionMoveWaitReason;
+
     // L1 2-D container identity and target identity for native relative chase.
     public int _relativeTargetId = 0;
     public int _relativeMapId = -1;
@@ -183,12 +258,18 @@ public class L1NpcInstance extends L1Character {
     public int _waitDistance = 0;
     public byte _waitPendingAction = CCreatureController.ACTION_NONE;
 
+    public long _scriptMoveGoalXY;
+    public volatile int _scriptMoveTargetId;
+    public int _scriptMoveStopDistance;
+    public int _scriptMoveMapId = -1;
+
     /*
      * Native dPAttack() consecutive path-find failure counter.
      * Shared path-fail flag false => reset to 0.
      * Shared path-fail flag true => ++; fail when count > 30.
      */
     public int _pathFindFailCount = 0;
+    public int _ncAttackLeaderTargetId;
 
     private static final AtomicIntegerFieldUpdater<L1NpcInstance> AI_WAKE_QUEUED =
             AtomicIntegerFieldUpdater.newUpdater(L1NpcInstance.class, "_aiWakeQueued");
@@ -255,8 +336,8 @@ public class L1NpcInstance extends L1Character {
     private static final AtomicIntegerFieldUpdater<L1NpcInstance> NPC_ACTION_DEFERRED_CANCEL =
             AtomicIntegerFieldUpdater.newUpdater(L1NpcInstance.class, "_npcActionDeferredCancel");
     private long _npcActionDeferredDue;
-    private int _npcActionDeferredGeneration;
-    // Action cadence belongs to NpcServer's existing per-NPC owner wheel.
+    private volatile int _npcActionDeferredGeneration;
+    // Action cadence belongs to CNPCServer's existing per-NPC owner wheel.
     // Only the NPC owner thread writes these two primitive fields.
     private long _npcControllerDueMs;
     private int _npcControllerDueGeneration;
@@ -295,15 +376,12 @@ public class L1NpcInstance extends L1Character {
     private int _aiEngineWheelBucket = -1;
     private L1NpcInstance _aiEngineWheelPrev;
     private L1NpcInstance _aiEngineWheelNext;
-    public final NpcSpecials.Special _special;
+    private final byte _specialAction;
 
-    private final int _hprInterval;  
-    private final int _hprPoint;
-    private final int _mprInterval; 
-    private final int _mprPoint;
-
-    private long _nextHprAt = 0L;
-    private long _nextMprAt = 0L;
+    // NPC-local recovery deadlines share the existing intrusive owner wheel.
+    private volatile long _regenSmartId;
+    private volatile long _nextHprAt;
+    private volatile long _nextMprAt;
 
     public L1NpcInstance(L1Npc template) {
         setStatus(0);
@@ -312,27 +390,16 @@ public class L1NpcInstance extends L1Character {
         setRespawn(false);
 
         if (template != null) {
-            _special = NpcSpecials.get(template.get_npcId());
-            _hprInterval = template.get_hprinterval() != 0 ? template.get_hprinterval() : 0;
-            _hprPoint    = Math.max(0, template.get_hpr());
-            _mprInterval = template.get_mprinterval() != 0 ? template.get_mprinterval() : 0;
-            _mprPoint    = Math.max(0, template.get_mpr());
-            setting_template(template);
+            _specialAction = CNpcSpecialAction.GetActionId(template.get_npcId());
+            CopyFrom(template);
         } else {
-            _special = null;
-            _hprInterval = 0;
-            _hprPoint = 0;
-            _mprInterval = 0;
-            _mprPoint = 0;
+            _specialAction = CNpcSpecialAction.NONE;
         }
     }
 
-    private boolean _발묶임상태 = false;
-    public boolean 발묶임상태() {
-        return _발묶임상태;
-    }
-    public void set발묶임상태(boolean flag) {
-        _발묶임상태 = flag;
+    @Override
+    public boolean isParalyzed() {
+        return super.isParalyzed() || CCreatureSkillMod.HasNpcControl(this);
     }
 
     private String Spawn_Location;
@@ -349,40 +416,34 @@ public class L1NpcInstance extends L1Character {
         return rate * (ranval - seed);
     }
 
-    protected void setting_template(L1Npc template) {
+    // NPC prototype data is shared; only per-creature values are copied.
+    // Also used for morphs and the deferred pet/summon/companion construction.
+    protected final void CopyFrom(L1Npc template) {
+        if (template == null) throw new IllegalArgumentException("Missing NPC template");
+        final L1Npc previous = _npcTemplate;
         _npcTemplate = template;
-        double rate = 0;
-        double diff = 0;
 
         setName(template.get_name());
         setNameId(template.get_nameid());
-        int randomlevel = 0;
-        int level = template.get_level();
-        if (template.get_randomlevel() != 0) {
-            randomlevel = ThreadLocalRandom.current().nextInt(template.get_randomlevel() - level + 1);
-            int span = template.get_randomlevel() - level;
-            diff = span;
-            rate = span > 0 ? (double) randomlevel / span : 0D; 
-            randomlevel += template.get_level();
-            level = randomlevel;
-        }
+        final int baseLevel = template.get_level();
+        final int configuredRandomLevel = template.get_randomlevel();
+        // Some legacy rows store a nonzero upper bound below their base level.
+        final int span = configuredRandomLevel > 0 && configuredRandomLevel > baseLevel
+                ? configuredRandomLevel - baseLevel : 0;
+        final int rolled = span > 0 ? GameRandom.nextInt(span + 1) : 0;
+        final double rate = span > 0 ? (double) rolled / span : 0D;
+        final int level = baseLevel + rolled;
         setLevel(level);
         int ac = template.get_ac();
         if (template.get_randomac() != 0) {
             ac = (int) (ac + calcRandomVal(ac, template.get_randomac(), rate));
         }
-        this.ac.setAc(ac);
-        int bonus = template.get_randomlevel() == 0 ? 0 : (int) diff;
-        ability.setStr(cap127(template.get_str() + bonus));
-        ability.setCon(cap127(template.get_con() + bonus));
-        ability.setDex(cap127(template.get_dex() + bonus));
-        ability.setInt(cap127(template.get_int() + bonus));
-        ability.setWis(cap127(template.get_wis() + bonus));
-        resistance.setBaseMr(cap127(template.get_mr() + bonus));
-        if (bonus != 0) {
-            addHitup(bonus * 2);
-            addDmgup(bonus * 2);
-        }
+        int bonus = span;
+        CopyBaseParameters(ac, cap127(template.get_str() + bonus),
+                cap127(template.get_con() + bonus), cap127(template.get_dex() + bonus),
+                cap127(template.get_int() + bonus), cap127(template.get_wis() + bonus),
+                cap127(template.get_mr() + bonus));
+        SetTemplateAttackBonus(bonus * 2);
         int hp = template.get_hp();
         if (template.get_randomhp() != 0) {
             hp = (int) (hp + calcRandomVal(hp, template.get_randomhp(), rate));
@@ -396,6 +457,12 @@ public class L1NpcInstance extends L1Character {
         }
         setMaxMp(mp);
         setCurrentMp(mp);
+        SetDefaultParameters(template, configuredRandomLevel == 0 ? 0 : level, rate);
+        if (previous != null && previous.get_npcId() != template.get_npcId()) requestTimedChatRefresh();
+    }
+
+    // Initialize the NPC-specific defaults after the common creature parameters.
+    private void SetDefaultParameters(L1Npc template, int randomlevel, double rate) {
         setAgro(template.is_agro());
         setAgrocoi(template.is_agrocoi());
         setAgrososc(template.is_agrososc());
@@ -415,24 +482,47 @@ public class L1NpcInstance extends L1Character {
         setKarma(template.getKarma());
         setLightSize(template.getLightSize());
 
-        L1MobSkillUse.resetRuntime(this);
+        CSkillAction2.resetRuntime(this);
+    }
+
+    // Replace only the template's own contribution; other modifiers survive.
+    private void SetTemplateAttackBonus(int value) {
+        final int delta = value - m_nTemplateAttackBonus;
+        if (delta == 0) return;
+        m_nTemplateAttackBonus = value;
+        addHitup(delta);
+        addDmgup(delta);
     }
 
     private static byte cap127(int v) {
         return (byte) Math.min(v, 127);
     }
 
-    public final AtomicBoolean _castingSkill = new AtomicBoolean(false);
+    private static final VarHandle CASTING_SKILL;
+    static {
+        try {
+            CASTING_SKILL = MethodHandles.lookup().findVarHandle(L1NpcInstance.class, "castingSkill", boolean.class);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+    private volatile boolean castingSkill;
+
+    public final boolean isCastingSkill() {
+        return castingSkill;
+    }
 
     public boolean tryBeginCast() {
-        return _castingSkill.compareAndSet(false, true);
-    }
-    public void endCast() {
-        _castingSkill.set(false);
-        NpcServer.getInstance().wake(this);
+        return CASTING_SKILL.compareAndSet(this, false, true);
     }
 
-    protected void startAI() {
+    public void endCast() {
+        castingSkill = false;
+        CNPCServer.getInstance().wake(this);
+    }
+
+    protected synchronized void startAI() {
+        if (_destroyed || isDead() || getCurrentHp() <= 0 || _aiRunning) return;
         final long now = System.currentTimeMillis();
 
         setAiRunning(true);
@@ -443,18 +533,18 @@ public class L1NpcInstance extends L1Character {
         _aiBlockedType = 0;
         _nextAllowedTickMs = now + 1000L;
         _aiEngineDeadlineMs = _nextAllowedTickMs;
-        NpcServer.getInstance().register(this);
+        CNPCServer.getInstance().register(this);
     }
 
-    public void mobTeleport() {
-        if (!(this instanceof L1MonsterInstance)) return;
-        final int threshold = (getMaxHp() >= 100000) ? Config.Boss_Location : Config.Npc_Location;
-        if (getLocation().getTileLineDistance(new Point(getHomeX(), getHomeY())) > threshold) {
-            teleport(getHomeX(), getHomeY(), getHeading());
-        }
+    public boolean mobTeleport() {
+        return dMoveTo.ReturnStartPoint(this);
     }
 
     public void TimerExpired(int timerId, int generation) {
+        if (timerId == TIMER_EXPLOSION_NOTICE) {
+            tickExplosionTime(generation);
+            return;
+        }
         if (timerId != TIMER_TIMED_DELETE || _destroyed || _timedDeleteGeneration != generation) {
             return;
         }
@@ -463,8 +553,8 @@ public class L1NpcInstance extends L1Character {
             return;
         }
         _timedDeleteDeadlineMs = 0L;
-        final long smartId = L1World.getInstance().smartIdOf(this);
-        if (smartId != 0L && L1World.getInstance().findObjectBySmartId(smartId) == this) {
+        final long smartId = CWorld.getInstance().smartIdOf(this);
+        if (smartId != 0L && CWorld.getInstance().findObjectBySmartId(smartId) == this) {
             deleteMe();
         }
     }
@@ -483,13 +573,13 @@ public class L1NpcInstance extends L1Character {
                 return true;
             }
 
-            final long smartId = L1World.getInstance().smartIdOf(this);
+            final long smartId = CWorld.getInstance().smartIdOf(this);
             if (smartId == 0L) {
                 return true;
             }
 
             _corpseQueuedGeneration = generation;
-            if (NpcServer.getInstance().enqueueCorpse(this, generation, smartId)) {
+            if (CNPCServer.getInstance().enqueueCorpse(this, generation, smartId)) {
                 return true;
             }
             _corpseQueuedGeneration = 0;
@@ -506,7 +596,7 @@ public class L1NpcInstance extends L1Character {
                     || generation != _corpseTimerGeneration
                     || (generation & 1) == 0 || !isDead()
                     || _destroyed || _corpseDeleteStarted
-                    || L1World.getInstance().findObjectBySmartId(smartId) != this) {
+                    || CWorld.getInstance().findObjectBySmartId(smartId) != this) {
                 return;
             }
 
@@ -522,22 +612,28 @@ public class L1NpcInstance extends L1Character {
         }
     }
 
+    public final boolean HasSpecialAction() {
+        return _specialAction != CNpcSpecialAction.NONE;
+    }
+
+    public final void ExecuteSpecialAction() {
+        if (_specialAction != CNpcSpecialAction.NONE) {
+            CNpcSpecialAction.Execute(this, _specialAction);
+        }
+    }
+
     public void onItemUse() {}
 
  //   public void searchTarget() {}
 
+    /** Scripted AI gate; companion/servant types retain their own override. */
     public boolean checkCondition() {
-        if (getNpcId() == 707026) {
-            int p = (int) (((double) getCurrentHp() / (double) getMaxHp()) * 100D);
-            if (p > 90) {
-                setSleepTime(200);
-                return true; 
-            }
-        }
-        return false;
+        return CNpcSpecialAction.CheckCondition(this);
     }
 
     public void checkTarget() {
+        if (this instanceof L1MonsterInstance monster && CDesirePQ.refreshCloakFocus(monster)
+                && _target != null) return;
         while (true) {
             if (isValidTarget(_target)) {
                 return;
@@ -557,18 +653,19 @@ public class L1NpcInstance extends L1Character {
                 if (_aiAction == CCreatureController.ACTION_MOVE_AROUND_NATIVE
                         && this instanceof L1MonsterInstance) {
                     CDesirePQ.removeAttack((L1MonsterInstance) this, _target);
-                    _hateList.remove(_target);
+                    GetHateInfoListOrEmpty().RemoveByCreature(_target);
                     _target = null;
                 } else {
                     tagertClear();
+                    if (_target != null) return; // A temporary cloak action restored its original.
                 }
             }
 
-            if (_hateList.isEmpty()) {
+            if (GetHateInfoListOrEmpty().IsEmpty()) {
                 return;
             }
 
-            _target = _hateList.getMaxHateCharacter();
+            _target = GetHateInfoListOrEmpty().GetMaxElement();
         }
     }
 
@@ -588,11 +685,8 @@ public class L1NpcInstance extends L1Character {
                 && target.getMapId() == getMapId()
                 && !target.isDead()
                 && target.getCurrentHp() > 0
-                && _hateList.containsKey(target)
-                && _hateList.getHate(target) <= 0
-                && !getLocation()
-                        .isInScreen(
-                                target.getLocation());
+                && GetHateInfoListOrEmpty().ContainsNonPositiveHate(target)
+                && !isInScreen(target);
     }
 
     private void clearTargetReferenceOnly() {
@@ -620,17 +714,13 @@ public class L1NpcInstance extends L1Character {
                 && CDesirePQ.isActive(
                         (L1MonsterInstance) this))
                 && NpcEventFactory.usesEventTargeting(this)
-                && _hateList.containsKey(t)
-                && _hateList.getHate(t) <= 0
-                && !getLocation()
-                        .isInScreen(
-                                t.getLocation())) {
+                && GetHateInfoListOrEmpty().ContainsNonPositiveHate(t)
+                && !isInScreen(t)) {
 
             return false;
         }
 
-        if (t.isInvisble()
-                && !getNpcTemplate().is_agrocoi()) {
+        if (!canSeeCombatTarget(t)) {
             return false;
         }
 
@@ -639,10 +729,6 @@ public class L1NpcInstance extends L1Character {
             return false;
         }
 
-        if (t instanceof L1PetInstance
-                && ((L1PetInstance) t).isDestroyed()) {
-            return false;
-        }
 
         if (t instanceof L1CompanionInstance
                 && ((L1CompanionInstance) t).isDestroyed()) {
@@ -650,6 +736,12 @@ public class L1NpcInstance extends L1Character {
         }
 
         return true;
+    }
+
+    public final boolean canSeeCombatTarget(L1Character target) {
+        if (this instanceof L1MonsterInstance monster && target instanceof L1PcInstance pc
+                && CDesirePQ.hasCloakFocus(monster, pc)) return CDesirePQ.isCloakFocus(monster, pc);
+        return !target.isInvisble() || getNpcTemplate().is_agrocoi();
     }
 
     /**
@@ -666,8 +758,8 @@ public class L1NpcInstance extends L1Character {
             return;
         }
 
-        if (isSleeped()
-                && getLocation().getTileLineDistance(target.getLocation()) > 1) {
+        if (CCreatureSkillMod.IsAsleep(this)
+                && getTileLineDistance(target) > 1) {
             if (_target == target) {
                 tagertClear();
             }
@@ -692,7 +784,159 @@ public class L1NpcInstance extends L1Character {
     protected void onDeath(L1Character lastAttacker) {
     }
 
-    public final MpscLinkedQueue<HateEvent> _hateQueue = new MpscLinkedQueue<>();
+    /** Common once-per-life death transition. Subtypes retain their own
+     * animation, tile, inventory, reward and corpse policies.
+     */
+    protected final synchronized boolean Die() {
+        if (_destroyed || _corpseDeleteStarted || isDead() || _deathProcessing) return false;
+        setDeathProcessing(true);
+        setCurrentHp(0);
+        setDead(true);
+        cancelDigestItems();
+        return true;
+    }
+
+    /**
+     * Normal monster death: caller owns the NPC monitor. Publish the terminal
+     * state and invalidate the old action immediately, without entering chat,
+     * digest or scheduler cleanup before the death animation.
+     * Other NPC subclasses and scripted removal keep Die().
+     */
+    protected final boolean BeginMonsterDeathTransition() {
+        assert Thread.holdsLock(this);
+        if (_destroyed || _corpseDeleteStarted || isDead() || _deathProcessing) return false;
+        _deathProcessing = true;
+        setCurrentHp(0);
+        // L1MonsterInstance.setDead(true) delegates directly to this base state.
+        // Its pending-party-drop guard applies only to resurrection.
+        super.setDead(true);
+        setAiRunning(false);
+        return true;
+    }
+
+    /** Finish normal monster cleanup on the settlement worker before rewards. */
+    protected final void CompleteMonsterDeathTransition() {
+        synchronized (this) {
+            if (_destroyed || !isDead() || !_deathProcessing) return;
+            CleanupDeadNpc(true, false);
+        }
+        // Digest owns another monitor. Do not nest it inside the NPC monitor;
+        // deathProcessing and zero HP already prohibit new digest mutations.
+        cancelDigestItems();
+    }
+
+    /** Publish completion before admitting a corpse deadline. */
+    protected final synchronized void DeathFinished(boolean deleteCorpse) {
+        setDeathProcessing(false);
+        if ((deleteCorpse || isSpawnRetired()) && isDead() && !_destroyed) startDeleteTimer();
+    }
+
+    public final synchronized boolean PublishDeathSettlement(Runnable task) {
+        if (task == null || _destroyed || !isDead() || !_deathProcessing
+                || _deathSettlement != null) return false;
+        _deathSettlement = task;
+        return true;
+    }
+
+    protected final void SubmitDeathSettlement(Runnable task) {
+        if (!CNPCServer.getInstance().postNpcDeath(this, task)) {
+            // Existing mandatory worker fallback when the NPC engine is closed.
+            ExecuteDeathSettlement(task);
+        }
+    }
+
+    /** Called only by the existing NPC shard (including its final drain). */
+    public final void DispatchDeathSettlement() {
+        // Normal wake path: no monitor acquisition or task allocation.
+        if (_deathSettlement == null) return;
+        final Runnable task;
+        synchronized (this) {
+            task = _deathSettlement;
+            _deathSettlement = null;
+        }
+        if (task == null) return;
+        try {
+            if (isDead() && !_destroyed && _deathProcessing) {
+                CNpcAI.DrainDeathContribution(this);
+            }
+        } finally {
+            ExecuteDeathSettlement(task);
+        }
+    }
+
+    private static void ExecuteDeathSettlement(Runnable task) {
+        try {
+            CWorldWork.execute(task);
+        } catch (RejectedExecutionException rejected) {
+            // A confirmed death may not lose its mandatory settlement.
+            task.run();
+        }
+    }
+
+    /** Close the inbox without discarding accepted contribution events. */
+    public final CNPCEvent TakeDeathEvents() {
+        return CNPCEvent.Reverse(NPC_EVENT_INBOX.getAndSet(this, CNPCEvent.CLOSED));
+    }
+
+    /** Used by the companion's existing delayed removal, before DB work. */
+    protected final synchronized boolean ClaimDeathRemoval(int lifeEpoch, long smartId) {
+        if (_destroyed || _corpseDeleteStarted || _deathProcessing || !isDead()
+                || getCurrentHp() > 0 || npcEventEpoch() != lifeEpoch
+                || smartId == 0L || CWorld.getInstance().findObjectBySmartId(smartId) != this) return false;
+        _corpseDeleteStarted = true;
+        return true;
+    }
+
+    // No eager queue object or per-event queue node. MPSC producers publish
+    // their own lease with CAS; only the existing NPC owner consumes a batch.
+    private volatile CNPCEvent _npcEventInbox;
+    private volatile int _npcEventEpoch = 1;
+    private static final AtomicReferenceFieldUpdater<L1NpcInstance, CNPCEvent> NPC_EVENT_INBOX =
+            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, CNPCEvent.class, "_npcEventInbox");
+
+    public final int npcEventEpoch() {
+        return _npcEventEpoch;
+    }
+
+    public final boolean PostNpcEvent(CNPCEvent event) {
+        for (;;) {
+            final CNPCEvent head = _npcEventInbox;
+            if (head == CNPCEvent.CLOSED || _destroyed || isDead()
+                    || event.epoch != _npcEventEpoch || dMoveTo.isReturningHome(this)
+                    || (getHiddenStatus() != HIDDEN_STATUS_NONE
+                            && event.value != HATE_EVENT_AIR_FOOD
+                            && event.value != HATE_EVENT_AIR_LAND)) {
+                CNPCEvent.Release(event);
+                return false;
+            }
+            event.next = head;
+            if (NPC_EVENT_INBOX.compareAndSet(this, head, event)) return true;
+        }
+    }
+
+    /** Owner takes a finite FIFO snapshot; arrivals during handling form the next batch. */
+    public final CNPCEvent TakeNpcEvents() {
+        for (;;) {
+            final CNPCEvent head = _npcEventInbox;
+            if (head == null || head == CNPCEvent.CLOSED) return null;
+            if (NPC_EVENT_INBOX.compareAndSet(this, head, null)) {
+                return CNPCEvent.Reverse(head);
+            }
+        }
+    }
+
+    private void CloseNpcEvents() {
+        CNPCEvent.ReleaseChain(NPC_EVENT_INBOX.getAndSet(this, CNPCEvent.CLOSED));
+    }
+
+    // Called before a successful corpse resurrection while the existing
+    // resurrection monitor is held. Old in-flight producer leases cannot
+    // be applied to the new life, even if their CAS races with reopening.
+    private void ReopenNpcEvents() {
+        CloseNpcEvents();
+        ++_npcEventEpoch;
+        NPC_EVENT_INBOX.set(this, null);
+    }
 
     /**
      * SeeCreature event. 외부/world thread는 candidate만 queue에 싣고 실제 target 변경은 AI owner가 수행한다.
@@ -710,17 +954,16 @@ public class L1NpcInstance extends L1Character {
             onNpcAI();
         }
 
-        _hateQueue.offer(HateEvent.obtain(cha, HATE_EVENT_SIGHT));
-        NpcServer.getInstance().wake(this);
+        CNPCServer.getInstance().HandleEvent(this,
+                NpcEventFactory.CreateSeeCreatureEvent(this, cha));
     }
 
     public void setHate(L1Character cha, int hate) {
         if (cha == null || cha.getId() == getId()) {
             return;
         }
-        _hateQueue.offer(HateEvent.obtain(cha, hate));
-        
-        NpcServer.getInstance().wake(this);
+        CNPCServer.getInstance().HandleEvent(this,
+                NpcEventFactory.CreateHateEvent(this, cha, hate));
     }
 
     /**
@@ -737,20 +980,13 @@ public class L1NpcInstance extends L1Character {
             return;
         }
 
-        final int encoded =
-                HATE_EVENT_ATTACKED_TAG
-                        | (Math.min(
-                                damage,
-                                HATE_EVENT_DAMAGE_VALUE_MASK)
-                                & HATE_EVENT_DAMAGE_VALUE_MASK);
-
-        _hateQueue.offer(HateEvent.obtain(cha, encoded));
-        NpcServer.getInstance().wake(this);
+        CNPCServer.getInstance().HandleEvent(this,
+                NpcEventFactory.CreateAttackedEvent(this, cha, damage));
     }
 
     /**
      * Retail CLAN_ATTACKED event.
-     * damage를 pooled HateEvent의 tagged int에 싣고 AI owner에서 해석한다.
+     * damage를 pooled CNPCEvent의 tagged int에 싣고 AI owner에서 해석한다.
      */
     public final void setClanHate(
             L1Character cha,
@@ -762,15 +998,8 @@ public class L1NpcInstance extends L1Character {
             return;
         }
 
-        final int encoded =
-                HATE_EVENT_CLAN_TAG
-                        | (Math.min(
-                                damage,
-                                HATE_EVENT_DAMAGE_VALUE_MASK)
-                                & HATE_EVENT_DAMAGE_VALUE_MASK);
-
-        _hateQueue.offer(HateEvent.obtain(cha, encoded));
-        NpcServer.getInstance().wake(this);
+        CNPCServer.getInstance().HandleEvent(this,
+                NpcEventFactory.CreateClanAttackedEvent(this, cha, damage));
     }
 
     public static boolean isAttackHateEvent(final int value) {
@@ -788,90 +1017,8 @@ public class L1NpcInstance extends L1Character {
     }
 
     public boolean hasPendingHate() {
-        return !_hateQueue.isEmpty();
-    }
-
-    public void setLink(L1Character cha) {
-    }
-
-    /**
-     * damage-aware clan/group link entry.
-     * Base NPC keeps the legacy no-op contract; monsters override it.
-     */
-    public void setLink(
-            L1Character cha,
-            int damage) {
-        setLink(cha);
-    }
-
-    public void serchLink(
-            L1PcInstance targetPlayer,
-            int family) {
-
-        if (targetPlayer == null) {
-            return;
-        }
-
-        final int myGroupId =
-                getMobGroupId();
-
-        for (L1Object knownObject :
-                targetPlayer.getKnownObjects()) {
-
-            if (!(knownObject instanceof L1NpcInstance)) {
-                continue;
-            }
-
-            final L1NpcInstance npc =
-                    (L1NpcInstance) knownObject;
-
-            if (npc == this
-                    || npc.isDead()
-                    || npc.getCurrentHp() <= 0
-                    || npc.getMapId() != getMapId()) {
-                continue;
-            }
-
-            final L1Npc template =
-                    npc.getNpcTemplate();
-
-            if (template == null) {
-                continue;
-            }
-            
-            boolean linked =
-                    family > 0
-                    && template.get_family() == family
-                    && template.get_agrofamily() > 0
-                    && getLocation()
-                            .getTileLineDistance(
-                                    npc.getLocation()) <= 12;
-
-            if (!linked
-                    && myGroupId != 0
-                    && myGroupId == npc.getMobGroupId()) {
-
-                linked = true;
-            }
-
-            if (linked) {
-                npc.setLink(targetPlayer);
-            }
-        }
-    }
-
-    /**
-     * Compatibility overload kept for external callers.
-     * Generic link no longer transports CLAN_ATTACKED damage.
-     */
-    public void serchLink(
-            L1PcInstance targetPlayer,
-            int family,
-            int damage) {
-
-        serchLink(
-                targetPlayer,
-                family);
+        final CNPCEvent head = _npcEventInbox;
+        return head != null && head != CNPCEvent.CLOSED;
     }
 
     public void attackTarget(L1Character target) {
@@ -902,9 +1049,7 @@ public class L1NpcInstance extends L1Character {
         }
         //  펫, 소환수, 컴패니언, 서포트인 경우 마스터 확인
         L1Character master = null;
-        if (cha instanceof L1PetInstance) {
-            master = ((L1PetInstance) cha).getMaster();
-        } else if (cha instanceof L1SummonInstance) {
+        if (cha instanceof L1SummonInstance) {
             master = ((L1SummonInstance) cha).getMaster();
         } else if (cha instanceof L1CompanionInstance) {
             master = ((L1CompanionInstance) cha).get_master();
@@ -913,7 +1058,7 @@ public class L1NpcInstance extends L1Character {
         }
 
         if (master instanceof L1PcInstance) {
-            return ((L1PcInstance) master).get_teleport();
+            return ((L1PcInstance) master).isFollowerTeleporting();
         }
 
         return false;
@@ -921,7 +1066,8 @@ public class L1NpcInstance extends L1Character {
 
 
     public volatile L1ItemInstance _targetItem = null;
-    public  int _itemSearchCooldown = 0;
+    // Command-side reset can race with the existing CIO owner search tick.
+    public volatile int _itemSearchCooldown = 0;
 
     /** GetItemAction용 기존 public API/virtual hook 보존. */
     public void tickItemSearchCooldown() {
@@ -939,34 +1085,7 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void searchItemFromAir() {
-        L1ItemInstance found = null;
-        for (L1Object obj : L1World.getInstance().getClusterGrid().queryNearby(this, 4)) {
-            if (obj instanceof L1GroundInventory) {
-                final L1GroundInventory gi = (L1GroundInventory) obj;
-                if (gi.getSize() <= 0) continue;
-                for (L1ItemInstance item : gi.getItems()) {
-                    if (item == null) continue;
-                    final int type = item.getItem().getType();
-                    if (type == 6 || type == 7) { 
-                        found = item;
-                        break;
-                    }
-                }
-            }
-            if (found != null) break;
-        }
-        if (found == null) {
-            return; 
-        }
-        if (getHiddenStatus() == HIDDEN_STATUS_FLY) {
-            setHiddenStatus(HIDDEN_STATUS_NONE);
-            SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Movedown);
-            setStatus(0);
-            SC_WorldPutObject.broadcastNpc(this);
-            onNpcAI();
-            startChat(CHAT_TIMING_HIDE);
-        }
-        _targetItem = found;
+        NpcEventFactory.requestAirFood(this);
     }
 
     /**
@@ -986,21 +1105,7 @@ public class L1NpcInstance extends L1Character {
     }
 
     public boolean noTarget() {
-        if (_master != null && _master.getMapId() == getMapId() && getLocation().getTileLineDistance(_master.getLocation()) > 2) {
-            return noTargetMaster();
-        }    
-        if (!L1World.getInstance().hasRecognizePlayerFast(this)) {
-            return true;
-        }   
-        if (_master == null && isMovable() && !isRest()) {
-            L1MobGroupInfo mobGroupInfo = getMobGroupInfo();
-            if (mobGroupInfo == null || mobGroupInfo.isLeader(this)) {
-                noTargetNormal();
-            } else {
-                return noTargetGroup(mobGroupInfo.getLeader());
-            }
-        }
-        return false;
+        return CNpcAI.noTarget(this);
     }
 
     /**
@@ -1031,6 +1136,7 @@ public class L1NpcInstance extends L1Character {
     }
 
     public final void clearNativeMoveState() {
+        SetMoving.clearActionMoveState(this);
         _moveCollision = 0;
         _moveSide = -1;
         _moveHeading = -1;
@@ -1047,6 +1153,11 @@ public class L1NpcInstance extends L1Character {
         _waitDistance = 0;
         _waitPendingAction = CCreatureController.ACTION_NONE;
 
+        _scriptMoveGoalXY = 0L;
+        _scriptMoveTargetId = 0;
+        _scriptMoveStopDistance = 0;
+        _scriptMoveMapId = -1;
+
         _pathFindFailCount = 0;
 
         _desireMoveAroundTargetX = 0;
@@ -1054,15 +1165,17 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void tagertClear() {
-        if (_target != null) {
+        final boolean wasCloak = this instanceof L1MonsterInstance monster
+                && CDesirePQ.releaseCloakFocus(monster);
+        if (!wasCloak && _target != null) {
             if (this instanceof L1MonsterInstance) {
                 CDesirePQ.removeAttack(
                         (L1MonsterInstance) this,
                         _target);
             }
-            _hateList.remove(_target);
+            GetHateInfoListOrEmpty().RemoveByCreature(_target);
         }
-        _target = null;
+        if (!wasCloak) _target = null;
         clearNativeMoveState();
         _aiEventFlags = 0;
         _aiBlockedTargetId = 0;
@@ -1077,7 +1190,7 @@ public class L1NpcInstance extends L1Character {
                     (L1MonsterInstance) this,
                     target);
         }
-        _hateList.remove(target);
+        GetHateInfoListOrEmpty().RemoveByCreature(target);
         if (_target != null && _target.equals(target)) {
             _target = null;
             _aiEventFlags = 0;
@@ -1096,12 +1209,16 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void allTargetClear() {
+        if (_destroyed || isDead()) {
+            cancelDigestItems();
+            CloseNpcEvents();
+        }
         if (this instanceof L1MonsterInstance) {
             CDesirePQ.clear(
                     (L1MonsterInstance) this);
         }
-        _hateList.clear();
-        _dropHateList.clear();
+        GetHateInfoListOrEmpty().RemoveAllHateInfo();
+        GetDropHateInfoListOrEmpty().RemoveAllHateInfo();
         _target = null;
         _targetItem = null;
         clearNativeMoveState();
@@ -1115,7 +1232,7 @@ public class L1NpcInstance extends L1Character {
     public void setMaster(L1PcInstance cha) {
         _master = cha;
         if (_aiRunning) {
-            NpcServer.getInstance().wake(this);
+            CNPCServer.getInstance().wake(this);
         }
     }
 
@@ -1126,21 +1243,34 @@ public class L1NpcInstance extends L1Character {
     public void onNpcAI() {
     }
 
-    public void refineItem() {
-        if (getExp() == 0) {
-            return;
-        }
-        final NpcRefineRecipes.Recipe[] recipes = NpcRefineRecipes.get(_npcTemplate.get_npcId());
-        if (recipes == null) {
-            return;
-        }
-        for (NpcRefineRecipes.Recipe r : recipes) {
-            NpcRefineRecipes.tryRefine(this, getInventory(), r);
-        }
+    public void RefineItem() {
+        CItemRefine.RefineItem(this);
     }
 
-    public L1HateList getHateList() {
-        return _hateList;
+    /** Writable list. Queries and removals can use the shared empty view. */
+    public HateInfoList GetHateInfoList() {
+        final HateInfoList list = hateList;
+        return list != null ? list : createHateInfoList(HATE_LIST);
+    }
+
+    public final HateInfoList GetHateInfoListOrEmpty() {
+        return HateInfoList.orEmpty(hateList);
+    }
+
+    public final HateInfoList GetDropHateInfoList() {
+        final HateInfoList list = dropHateList;
+        return list != null ? list : createHateInfoList(DROP_HATE_LIST);
+    }
+
+    protected final HateInfoList GetDropHateInfoListOrEmpty() {
+        return HateInfoList.orEmpty(dropHateList);
+    }
+
+    // Keep the published holder stable so an in-flight writer can never lose
+    // its update to a detached list when a target is cleared.
+    private HateInfoList createHateInfoList(AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> slot) {
+        final HateInfoList list = new HateInfoList();
+        return slot.compareAndSet(this, null, list) ? list : slot.get(this);
     }
 
     private int _paralysisTime = 0;
@@ -1153,7 +1283,8 @@ public class L1NpcInstance extends L1Character {
         return _paralysisTime;
     }
 
-    private boolean _pickupItem;
+    // Packet command publishers and the CIO NPC owner may differ.
+    private volatile boolean _pickupItem;
 
     public boolean isPickupItem() {
         return _pickupItem;
@@ -1164,16 +1295,192 @@ public class L1NpcInstance extends L1Character {
     }
 
     @Override
-	public L1Inventory getInventory() {
-		return _inventory;
-	}
+    public CInventory getInventory() {
+        CInventory inventory = _inventory;
+        if (inventory != null || isInventoryRetired()) return inventory;
+        synchronized (this) {
+            inventory = _inventory;
+            if (inventory == null && !isInventoryRetired()) {
+                inventory = new CInventory();
+                if (isInventoryRetired()) return null;
+                _inventory = inventory;
+            }
+            return inventory;
+        }
+    }
 
-    public void setInventory(L1Inventory inventory) {
-		_inventory = inventory;
+    /** Read-only lookup: an unused NPC must not acquire an empty inventory. */
+    public final CInventory getInventoryIfPresent() { return _inventory; }
+
+    public final boolean isInventoryRetired() { return inventoryRetired || _destroyed; }
+
+
+    private static final java.util.logging.Logger DROP_LOG =
+            java.util.logging.Logger.getLogger(L1NpcInstance.class.getName());
+    private static final long MAX_DROP_STACKABLE = 2_000_000_000L;
+
+    /** CNPC-style generation: read the captured class definition and populate the owned inventory. */
+    public final void DropItemAdenaToInventory(CInventory inventory, DropDefinition definition) {
+        if (Config.STANDBY_SERVER || inventory == null || definition == null
+                || definition.GetAdenaDrop() == null || isResurrect()) return;
+        if (Config.RATE_DROP_ADENA <= 0 || Config.RATE_DROP_ITEMS <= 0) return;
+        final ItemDropStruct drop = definition.GetAdenaDrop();
+        final double amount = DropItemTable.getInstance().getDropAmount(L1ItemId.ADENA);
+        final long min = (long) (drop.dropMin() * amount * Config.RATE_DROP_ADENA);
+        final long max = (long) (drop.dropMax() * amount * Config.RATE_DROP_ADENA);
+        final long count = RollAmount(min, max);
+        if (count > 0) StoreGeneratedItem(inventory, L1ItemId.ADENA, count);
+    }
+
+    public final void DropItemToInventory(CInventory inventory, DropDefinition definition) {
+        if (Config.STANDBY_SERVER || inventory == null || definition == null
+                || definition.GetItemDropCount() == 0) return;
+        double droprate = Config.RATE_DROP_ITEMS;
+        double adenarate = Config.RATE_DROP_ADENA;
+        if (droprate < 0) droprate = 0;
+        if (adenarate < 0) adenarate = 0;
+        if (droprate <= 0 && adenarate <= 0) return;
+        final double mapRate = MapsTable.getInstance().getDropRate(getMap().getBaseMapId());
+        final int dropCount = definition.GetItemDropCount();
+        for (int i = 0; i < dropCount; i++) {
+            final ItemDropStruct drop = definition.GetItemDrop(i);
+            final int itemId = drop.itemClassId();
+            if (adenarate == 0 && itemId == L1ItemId.ADENA) continue;
+            final int randomChance = GameRandom.nextInt(0x0f4240) + 1;
+            final double rateOfItem = DropItemTable.getInstance().getDropRate(itemId);
+            final double chance = drop.dropProb() * droprate * mapRate * rateOfItem;
+            if (droprate == 0 || chance < randomChance) continue;
+            final double amount = DropItemTable.getInstance().getDropAmount(itemId);
+            long min = (long) (drop.dropMin() * amount);
+            long max = (long) (drop.dropMax() * amount);
+            if (itemId == L1ItemId.ADENA) {
+                min = (long) (min * adenarate);
+                max = (long) (max * adenarate);
+            }
+            final long count = RollAmount(min, max);
+            if (count <= 0) continue;
+            if (CObjectDB.GetItem(itemId) == null) {
+                DROP_LOG.info("[NPC drop] unknown itemId=" + itemId);
+                continue;
+            }
+            StoreGeneratedItem(inventory, itemId, count);
+        }
+    }
+
+    private static long RollAmount(long min, long max) {
+        long count = min;
+        final long add = max - min + 1;
+        if (add > 1) count += GameRandom.nextInt((int) Math.min(Integer.MAX_VALUE, add));
+        return Math.min(count, MAX_DROP_STACKABLE);
+    }
+
+    /** Retain the existing CreateOrAddItem path and roll semantics. A merged
+     * or rejected newly registered object must not remain in CWorld. */
+    private static void StoreGeneratedItem(CInventory inventory, int itemId, long count) {
+        final L1ItemInstance item = CObjectDB.CreateItem(itemId, false);
+        if (item == null) return;
+        item.setCount((int) count);
+        try {
+            inventory.CreateOrAddItem(item);
+        } catch (RuntimeException failure) {
+            DROP_LOG.log(java.util.logging.Level.WARNING, "NPC drop insertion failed: " + itemId, failure);
+        } finally {
+            if (!inventory.HasItemInstance(item)) CWorld.getInstance().removeObject(item);
+        }
+    }
+
+    public final void DropItemOnDying(CContributeData contribute, L1PcInstance lastAttacker,
+            CParty admittedParty, L1PcInstance[] admittedMembers, L1Location origin) {
+        if (Config.STANDBY_SERVER || lastAttacker == null || origin == null) return;
+        final CInventory source = this instanceof L1MonsterInstance
+                ? getInventoryIfPresent() : getInventory();
+        if (source == null) return;
+        final CWorld world = CWorld.getInstance();
+        final var log = java.util.logging.Logger.getLogger(L1NpcInstance.class.getName());
+        try {
+            // Monster death preparation owns both reward lanes. Other NPC types
+            // retain the original adena entry point.
+            if (!(this instanceof L1MonsterInstance))
+                DropItemAdenaToInventory(source, getNpcTemplate().GetDropDefinition());
+            final List<L1ItemInstance> items = source.getItemSnapshot();
+            if (items.isEmpty()) return;
+            final boolean protectedDrop = contribute != null && contribute.HasGroundPriority();
+            if (protectedDrop) {
+                contribute.StartDropPeriod();
+                for (L1ItemInstance item : items) {
+                    if (item != null) item.SetContributeData(contribute);
+                }
+            }
+            final boolean forceGround = Config.BOSS_DROP_GROUND_ENABLE
+                    && CBossNpcMakerDB.isBossTemplate(getNpcId());
+            final L1PcInstance primary = contribute == null ? lastAttacker : contribute.GetPrimaryOwner(lastAttacker);
+            final boolean hasRoute = contribute != null && contribute.HasRouteCandidates();
+            for (L1ItemInstance item : items) {
+                if (item == null) continue;
+                try {
+                    if (item.getItem().getType2() == 0 && item.getItem().getType() == 2)
+                        item.setNowLighting(false);
+                    if (forceGround || !IsAutoLootItem(item.getItemId())) {
+                        item.setDropMobId(getNpcId());
+                        if (primary != null && !protectedDrop) item.startItemOwnerTimer(primary);
+                        world.PutNpcDrop(origin, source, item);
+                    } else if (!hasRoute) {
+                        world.PickNpcDrop(origin, source, item, null);
+                    } else {
+                        DropItemToUser(world, origin, source, item, contribute, primary,
+                                admittedParty, admittedMembers);
+                    }
+                } catch (RuntimeException failure) {
+                    log.log(java.util.logging.Level.WARNING, "NPC drop routing failed: " + item.getId(), failure);
+                }
+                if (source.GetByServerID(item.getId()) == item && item.getCount() > 0) {
+                    try {
+                        if (!world.RecoverNpcDrop(origin, source, item))
+                            log.warning("NPC drop remains in source: " + item.getId() + ", count=" + item.getCount());
+                    } catch (RuntimeException failure) {
+                        log.log(java.util.logging.Level.SEVERE, "NPC drop recovery failed: " + item.getId(), failure);
+                    }
+                }
+            }
+            refreshLight();
+        } finally {
+            if (contribute != null) contribute.FinishRouting();
+        }
+    }
+
+    private static boolean IsAutoLootItem(int itemId) {
+        if (itemId == 810008 || Config.AUTO_LOOT != 0) return true;
+        try { return AutoLoot.getInstance().isAutoLoot(itemId); }
+        catch (RuntimeException failure) { return false; }
+    }
+
+    private static void DropItemToUser(CWorld world, L1Location origin, CInventory source,
+            L1ItemInstance item, CContributeData contribute, L1PcInstance primary,
+            CParty admittedParty, L1PcInstance[] admittedMembers) {
+        if (admittedParty != null) {
+            if (admittedParty.Route(origin, source, item, contribute, primary, admittedMembers)) return;
+        } else if (Config.PARTY_LOOT_ENABLE && primary != null) {
+            final CParty party = primary.getParty();
+            if (party != null && party.Route(origin, source, item, contribute, primary, null)) return;
+        }
+        world.PickNpcDrop(origin, source, item, primary);
+    }
+
+    public synchronized void setInventory(CInventory inventory) {
+        inventoryRetired = inventory == null;
+        _inventory = inventory;
     }
 
     public L1Npc getNpcTemplate() {
         return _npcTemplate;
+    }
+
+    public int getAttackRange() {
+        return getNpcTemplate().get_ranged();
+    }
+
+    public int getArrowGfxId() {
+        return getNpcTemplate().getBowActId();
     }
 
     public int getNpcId() {
@@ -1188,12 +1495,24 @@ public class L1NpcInstance extends L1Character {
         return _petcost;
     }
 
-    public void setSpawn(L1Spawn spawn) {
+    public void setSpawn(CNpcMaker spawn) {
         _spawn = spawn;
     }
 
-    public L1Spawn getSpawn() {
+    public CNpcMaker getSpawn() {
         return _spawn;
+    }
+
+    /** All actors in one spawned group carry the same Maker slot epoch. */
+    public final void assignSpawn(CNpcMaker maker, int slot, long epoch) {
+        _spawnNumber = slot;
+        _spawnEpoch = epoch;
+        _reSpawn = maker != null;
+        _spawn = maker;
+    }
+
+    public final long getSpawnEpoch() {
+        return _spawnEpoch;
     }
 
     public void setSpawnNumber(int number) {
@@ -1205,8 +1524,25 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void onDecay(boolean isReuseId) {
-        int id = isReuseId ? getId() : 0;
-        _spawn.executeSpawnTask(_spawnNumber, id);
+        final CNpcMaker maker = _spawn;
+        if (maker != null && _reSpawn && _spawnEpoch != 0L) {
+            maker.executeSpawnTask(_spawnNumber, _spawnEpoch, isReuseId ? getId() : 0);
+        }
+    }
+
+    private boolean isSpawnRetired() {
+        final CNpcMaker maker = _spawn;
+        return maker != null && maker.isRetired();
+    }
+
+    /** A reload removes settled actors. Death completion retires pending settlements. */
+    public final void retireSpawnActor() {
+        synchronized (this) {
+            if (!isSpawnRetired() || _destroyed || _corpseDeleteStarted || _deathProcessing
+                    || CWorld.getInstance().findObject(getId()) != this) return;
+            _corpseDeleteStarted = true;
+        }
+        deleteMe();
     }
 
     public int PASS = 1;
@@ -1220,17 +1556,25 @@ public class L1NpcInstance extends L1Character {
             perceivedFrom.addKnownObject(this);
         }
         onNpcAI();
-        NpcServer.getInstance().wake(this);
+        CNPCServer.getInstance().wake(this);
     }
 
     @Override
     public void dispose() {
-        l1j.server.MJEffectSystem.Realize.OnEffectThread.cancelNpc(this);
+        clearNpcChats();
+        StopRegeneration();
+        cancelDigestItems();
+        _itemDigest = null;
+        CloseNpcEvents();
+        OnEffectThread.cancelNpc(this);
         _mobGroupInfo = null;
-        _inventory = null;
+        synchronized (this) {
+            inventoryRetired = true;
+            _inventory = null;
+        }
 
         if (getNpcTemplate().get_npcId() != 8500138) {
-            L1MobSkillUse.dispose(this);
+            CSkillAction2.dispose(this);
         }
 
         _spawn = null;
@@ -1238,36 +1582,39 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void deleteMe() {
-        l1j.server.MJEffectSystem.Realize.OnEffectThread.cancelNpc(this);
+        OnEffectThread.cancelNpc(this);
         synchronized (this) {
             if (_destroyed) {
                 return;
             }
             _destroyed = true;
+            clearNpcChats();
             _corpseDeleteStarted = true;
             _corpseQueuedGeneration = 0;
             if ((_corpseTimerGeneration & 1) != 0) {
                 ++_corpseTimerGeneration;
             }
         }
-        L1Inventory inv = _inventory;
+        cancelDigestItems();
+        CInventory inv = _inventory;
         if (inv != null) {
             inv.clearItems();
         }
         allTargetClear();
         
-        final List<L1PcInstance> players = L1World.getInstance().getVisiblePlayerFast(this);
+        final List<L1PcInstance> players = CWorld.getInstance().getVisiblePlayerFast(this);
 
-        L1World.getInstance().leaveAndRemoveObject(this);
+        CWorld.getInstance().leaveAndRemoveObject(this);
 
         if (!players.isEmpty()) {
-        	try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
+            try (var shared = new CAsyncSendConstBuffer(
+                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                 for(L1PcInstance pc:players) {
                     if(pc!=null) {
                         pc.removeKnownObject(this);
                         final var client=pc.getNetConnection();
                     if(client!=null && client.isConnected()) {
-                        final var socket=client.getConnection();
+                        final var socket=client;
                         if(socket!=null && socket.isClientConnected())
                             shared.send(socket,pc.getId());
                     }
@@ -1276,32 +1623,22 @@ public class L1NpcInstance extends L1Character {
             }
         }
         removeAllKnownObjects();
-        L1MobGroupInfo mobGroupInfo = getMobGroupInfo();
-        if (mobGroupInfo == null) {
-            if (isReSpawn()) {
-                onDecay(true);
-            }
-        } else {
-            if (mobGroupInfo.removeMember(this) == 0) {
-                setMobGroupInfo(null);
-                if (isReSpawn()) {
-                    onDecay(false);
-                }
-            }
-        }
+        L1MobGroupInfo.onDelete(this);
         dispose();
     }
 
     public void NpcDie() {
         try {
-            setDeathProcessing(true);
-            setCurrentHp(0);
-            setDead(true);
-            setDeathProcessing(false);
-            setExp(0);
-            setKarma(0);
-            setLawful(0);
-            allTargetClear();
+            synchronized (this) {
+                if (_destroyed) return;
+                // Explicit scripted removal retains its original force semantics.
+                if (!isDead() && !Die()) return;
+                setExp(0);
+                setKarma(0);
+                setLawful(0);
+                allTargetClear();
+                DeathFinished(false);
+            }
             deleteMe();
         } catch (Exception e) {
         }
@@ -1311,17 +1648,27 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void receiveCounterBarrierDamage(L1Character attacker, int damage) {
-        receiveDamage(attacker, damage);
+        receiveDamageWithMotion(attacker, damage);
     }
 
     public void receiveDamage(L1Character attacker, int damage) {
     }
+    public void onMoveToFinished(final int x, final int y) {
+    }
+
     public void onGetItem(L1ItemInstance item) {
-        refineItem();
-        getInventory().shuffle();
+        RefineItem();
+        final CInventory inventory = getInventoryIfPresent();
+        if (inventory == null) return;
+        inventory.shuffle();
         if (getNpcTemplate().get_digestitem() > 0) {
             setDigestItem(item);
         }
+    }
+
+    /** Preserve the existing virtual callback for pet/summon/companion. */
+    public void onGetItem(L1ItemInstance item, int acquiredCount) {
+        onGetItem(item);
     }
     
     public void approachPlayer(L1PcInstance pc) {
@@ -1332,13 +1679,13 @@ public class L1NpcInstance extends L1Character {
         }
         if (getHiddenStatus() == HIDDEN_STATUS_SINK) {
             if (getCurrentHp() == getMaxHp()) {
-                if (pc.getLocation().getTileLineDistance(this.getLocation()) <= 2) {
+                if (pc.getTileLineDistance(this) <= 2) {
                     appearOnGround(pc);
                 }
             }
         } else if (getHiddenStatus() == HIDDEN_STATUS_FLY) {
             if (getCurrentHp() == getMaxHp()) {
-                if (pc.getLocation().getTileLineDistance(this.getLocation()) <= 1) {
+                if (pc.getTileLineDistance(this) <= 1) {
                     appearOnGround(pc);
                 }
             } else {
@@ -1349,30 +1696,7 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void appearOnGround(L1PcInstance pc) {
-        if (pc == null)
-            return;
-        if (getHiddenStatus() == HIDDEN_STATUS_SINK) {
-            setHiddenStatus(HIDDEN_STATUS_NONE);
-            SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Appear);
-            setStatus(0);
-            SC_WorldPutObject.broadcastNpc(this);
-            if (!pc.hasSkillEffect(60) && !pc.hasSkillEffect(97) && !pc.isGm()) {
-                _hateList.add(pc, 0);
-                _target = pc;
-            }
-            onNpcAI();
-        } else if (getHiddenStatus() == HIDDEN_STATUS_FLY) {
-            setHiddenStatus(HIDDEN_STATUS_NONE);
-            SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Movedown);
-            setStatus(0);
-            SC_WorldPutObject.broadcastNpc(this);
-            if (!pc.hasSkillEffect(60) && !pc.hasSkillEffect(97) && !pc.isGm()) {
-                _hateList.add(pc, 0);
-                _target = pc;
-            }
-            onNpcAI();
-            startChat(CHAT_TIMING_HIDE);
-        }
+        NpcEventFactory.requestAirLanding(this, pc);
     }
 
     protected void on_moved(){}
@@ -1389,7 +1713,9 @@ public class L1NpcInstance extends L1Character {
 
         final long walkInterval = getCurrentSpriteInterval(EActionCodes.walk);
 
-        final int fromMap = getMapId();
+        final L1Map terrain = getMap();
+        if (terrain == null) return walkInterval;
+        final int fromMap = terrain.getId();
         final int fromX = getX();
         final int fromY = getY();
         final int toX = fromX + DIR_DX[dir];
@@ -1397,30 +1723,22 @@ public class L1NpcInstance extends L1Character {
 
         setHeading(dir);
 
-        if (!reserveNpcDest(toX, toY)) {
+        if (!reserveNpcDest(terrain, toX, toY)) {
             return walkInterval;
         }
 
         boolean moved = false;
         try {
-            synchronized (this) {
-                if (isDead() || _destroyed
-                        || getMapId() != fromMap || getX() != fromX || getY() != fromY) {
-                    return walkInterval;
-                }
-                setX(toX);
-                setY(toY);
-
-                if (!commitNpcMove(fromX, fromY, toX, toY)) {
-                    setX(fromX);
-                    setY(fromY);
-                    return walkInterval;
-                }
-                moved = true;
-                L1World.getInstance().moveTo(this, fromMap, fromX, fromY);
-            }
+            moved = CWorld.getInstance().commitNpcWalk(this, terrain, fromX, fromY, toX, toY);
+            if (!moved) return walkInterval;
+            // A death/teleport may win while the post-commit AOI is running.
+            if (isDead() || _destroyed || getMap() != terrain || getX() != toX || getY() != toY)
+                return walkInterval;
             NpcEventFactory.onNpcWorldEvent(this);
             SC_MoveChar.broadcast(this);
+            if (this instanceof L1MonsterInstance monster && fromMap != 5153
+                    && terrain.isSafetyZone(fromX, fromY) != terrain.isSafetyZone(toX, toY))
+                PlaySupport2019.broadcastMonsterHuntState(monster);
             if (handleSeadunShipIfArrived()) {
                 return dir;
             }
@@ -1428,7 +1746,7 @@ public class L1NpcInstance extends L1Character {
             teleportHomeIfEscapedZone();
         } finally {
             if (!moved) {
-                cancelNpcDestReserve(toX, toY);
+                cancelNpcDestReserve(terrain, toX, toY);
             }
         }
         return walkInterval;
@@ -1456,11 +1774,10 @@ public class L1NpcInstance extends L1Character {
         }
         if (!(this instanceof L1GuardInstance)
                 && !(this instanceof L1CastleGuardInstance)
-                && !(this instanceof L1MerchantInstance)
-                && !(this instanceof L1MonsterInstance)) {
+                && !(this instanceof L1MerchantInstance)) {
             return;
         }
-        if (getLocation().getLineDistance(new Point(getHomeX(), getHomeY())) > getMovementDistance()) {
+        if (getLineDistance(getHomeX(), getHomeY()) > getMovementDistance()) {
             teleport(getHomeX(), getHomeY(), getHeading());
         }
     }
@@ -1499,61 +1816,96 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void useItem(int type, int chance) {
-        NpcPotionPolicy.tryUseItem(this, type, chance);
+        CNpcItemUse.UseItem(this, type, chance);
     }
 
     public boolean nearTeleport(int nx, int ny) {
-        final int ox = nx;        
-        final int oy = ny;
-
-        final int rdir = ThreadLocalRandom.current().nextInt(8);
-        final TileOccupancyNpc occNpc = TileOccupancyNpc.getInstance();
-        final TileOccupancy occPc = TileOccupancy.getInstance();
-
+        if (getCurrentMp() < 10 || isDestroyed() || isDead()
+                || getCurrentHp() <= 0 || getHiddenStatus() != HIDDEN_STATUS_NONE) {
+            return false;
+        }
+        final int rdir = GameRandom.nextInt(8);
         for (int i = 0; i < 8; i++) {
             final int dir = (rdir + i) & 7;
-            final int tx = ox + DIR_DX[dir];
-            final int ty = oy + DIR_DY[dir];
-
-            if (!getMap().isPassable(tx, ty)) continue;
-            if (occNpc.getOccupier(getMapId(), tx, ty) != 0) continue;
-            if (occPc.getOccupier(getMapId(), tx, ty) != 0) continue;
-
-            int face = dir + 4;
-            if (face > 7) face -= 8;
-
-            teleport(tx, ty, face);
-            setCurrentMp(getCurrentMp() - 10);
-            return true;
+            if (TeleportToLocation(nx + DIR_DX[dir], ny + DIR_DY[dir], (dir + 4) & 7, 10)) {
+                return true;
+            }
         }
         return false;
     }
 
-    public void teleport(int nx, int ny, int dir) {
-    	try(var effectShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(SC_SkillSound.nativeWriter(getId(),169),Integer.MIN_VALUE,Integer.MAX_VALUE);
-            var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-            for(L1PcInstance pc:L1World.getInstance().getVisiblePlayerFast(this)) {
-                if(pc==null)continue;
-                
-                final var client=pc.getNetConnection();
-                    if(client!=null && client.isConnected()) {
-                        final var socket=client.getConnection();
-                        if(socket!=null && socket.isClientConnected())
-                            effectShared.send(socket,pc.getId());
-                            shared.send(socket,pc.getId());
-                    }
+    public final boolean TeleportToLocation(int nx, int ny, int dir, int mpCost) {
+        if (!CNPCServer.getInstance().isOwnerThread(this)) return false;
+        final List<L1PcInstance> previousViewers;
+        synchronized (this) {
+            if (_destroyed
+                    || isDead() || getCurrentHp() <= 0
+                    || getHiddenStatus() != HIDDEN_STATUS_NONE
+                    || mpCost < 0 || getCurrentMp() < mpCost
+                    || getMap() == null || !getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
+                return false;
+            }
+            final int oldX = getX(), oldY = getY(), mapId = getMapId();
+            if (oldX == nx && oldY == ny) return false;
+            if (WorldCollisionHash.getInstance().testStep((short) mapId, nx, ny, getId())
+                    != WorldCollisionHash.MOVE_CLEAR) return false;
+
+            final CWorld world = CWorld.getInstance();
+            previousViewers = world.getVisiblePlayerFast(this);
+            if (!world.teleportVisibleObject(this, nx, ny, getMap())) return false;
+            ResetPassingPos(nx, ny, mapId);
+            setHeading(dir);
+            if (mpCost != 0) setCurrentMp(getCurrentMp() - mpCost);
+        }
+        // Notify the old audience only after a successful move. A packet
+        // failure must not repeat the teleport or charge MP a second time.
+        try {
+            broadcastTeleportDeparture(previousViewers);
+        } catch (RuntimeException failure) {
+            java.util.logging.Logger.getLogger(L1NpcInstance.class.getName())
+                    .log(java.util.logging.Level.WARNING, "NPC teleport broadcast failed", failure);
+        }
+        try {
+            NpcEventFactory.onNpcWorldEvent(this);
+        } catch (RuntimeException failure) {
+            java.util.logging.Logger.getLogger(L1NpcInstance.class.getName())
+                    .log(java.util.logging.Level.WARNING, "NPC teleport visibility event failed", failure);
+        }
+        return true;
+    }
+
+    private void broadcastTeleportDeparture(List<L1PcInstance> previousViewers) {
+        try (var effectShared = new CAsyncSendConstBuffer(
+                    SC_SkillSound.nativeWriter(getId(), 169), Integer.MIN_VALUE, Integer.MAX_VALUE);
+             var shared = new CAsyncSendConstBuffer(
+                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+            for (L1PcInstance pc : previousViewers) {
+                if (pc == null) continue;
+                final var socket = pc.getNetConnection();
+                if (socket != null && socket.isConnected() && socket.isClientConnected()) {
+                    CSharedBroadcast.sendRecipientBestEffort(effectShared, pc);
+                    shared.send(socket, pc.getId());
+                }
                 pc.removeKnownObject(this);
             }
         }
+    }
 
-        final int oldX = getX();
-        final int oldY = getY();
-        final int oldMapId = getMapId();
-
-        L1World.getInstance().relocateVisibleObject(this, nx, ny, oldMapId);
-        setHeading(dir);
-        NpcEventFactory.onNpcWorldEvent(this);
-        teleportNpcOcc(oldMapId, oldX, oldY, oldMapId, nx, ny);
+    public void teleport(int nx, int ny, int dir) {
+        final CWorld world = CWorld.getInstance();
+        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(this);
+        try {
+            synchronized (this) {
+                if (_destroyed || !getMap().isInMap(nx, ny)
+                        || !world.teleportVisibleObject(this, nx, ny, getMap())) return;
+                ResetPassingPos(nx, ny, getMapId());
+                setHeading(dir);
+            }
+            broadcastTeleportDeparture(oldViewers);
+            NpcEventFactory.onNpcWorldEvent(this);
+        } finally {
+            world.releaseVisiblePlayerFast(oldViewers);
+        }
     }
 
     // ----------From L1Character-------------
@@ -1563,13 +1915,21 @@ public class L1NpcInstance extends L1Character {
     private boolean _Agrososc;
     private int _homeX;
     private int _homeY;
-    private int _homeRnd;
-    private boolean _reSpawn;
+    private volatile boolean _reSpawn;
     private int _lightSize;
     private boolean _weaponBreaked;
-    private int _hiddenStatus;
+    private volatile int _hiddenStatus;
+    private static final AtomicIntegerFieldUpdater<L1NpcInstance> HIDDEN_STATUS =
+            AtomicIntegerFieldUpdater.newUpdater(L1NpcInstance.class, "_hiddenStatus");
     private int _movementDistance = 0;
     private int _tempLawful = 0;
+
+    @Override
+    public void setName(String name) {
+        super.setName(name);
+        // CopyFrom also calls this after assigning a new prototype.
+        CWorld.npcIdentityChanged(this);
+    }
 
     public String getNameId() {
         return _nameId;
@@ -1648,7 +2008,26 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void setHiddenStatus(int i) {
-        _hiddenStatus = i;
+        final int previous = HIDDEN_STATUS.getAndSet(this, i);
+        if (previous != i) requestTimedChatRefresh();
+    }
+
+    /** A live NPC changes runtime hide state only on its existing AI owner. */
+    public final boolean tryChangeHiddenStatus(int expected, int next) {
+        if (!CNPCServer.getInstance().isOwnerThread(this)
+                || isDestroyed() || isDead() || isDeathProcessing()
+                || getCurrentHp() <= 0
+                || !HIDDEN_STATUS.compareAndSet(this, expected, next)) {
+            return false;
+        }
+        // Retire commands admitted for the preceding visible/hidden state.
+        NPC_ACTION_ADMISSION_EPOCH.incrementAndGet(this);
+        requestTimedChatRefresh();
+        return true;
+    }
+
+    public final boolean tryLandFromAir() {
+        return tryChangeHiddenStatus(HIDDEN_STATUS_FLY, HIDDEN_STATUS_NONE);
     }
 
     public int getMovementDistance() {
@@ -1736,7 +2115,7 @@ public class L1NpcInstance extends L1Character {
 
     public final void startTimedDelete(int delayMs) {
         if (delayMs > 0) {
-            NpcServer.getInstance().scheduleDelete(this, delayMs);
+            CNPCServer.getInstance().scheduleDelete(this, delayMs);
         }
     }
 
@@ -1824,6 +2203,10 @@ public class L1NpcInstance extends L1Character {
         _npcActionDeferredCancel = 1;
     }
 
+    public final boolean npcActionHasDeferredCancel() {
+        return _npcActionDeferredCancel != 0;
+    }
+
     public final boolean npcActionConsumeDeferredCancel() {
         return NPC_ACTION_DEFERRED_CANCEL.getAndSet(this, 0) != 0;
     }
@@ -1832,19 +2215,22 @@ public class L1NpcInstance extends L1Character {
         // An older producer must not overwrite a newer timer that already
         // reached the owner fallback while the event pool was saturated.
         if (generation == 0 || generation != npcActionGeneration()) return;
-        _npcActionDeferredGeneration = generation;
         _npcActionDeferredDue = deadlineMs;
+        _npcActionDeferredGeneration = generation;
     }
 
     // Called by the NPC owner in the coalesced wake drain.
-    public final synchronized void npcActionApplyDeferredArm() {
-        final int generation = _npcActionDeferredGeneration;
-        if (generation == 0) return;
-        final long deadline = _npcActionDeferredDue;
-        _npcActionDeferredGeneration = 0;
-        _npcActionDeferredDue = 0L;
-        if (generation == npcActionGeneration() && aiEngineIsRunning()) {
-            npcControllerArm(deadline, generation);
+    public final void npcActionApplyDeferredArm() {
+        if (_npcActionDeferredGeneration == 0) return;
+        synchronized (this) {
+            final int generation = _npcActionDeferredGeneration;
+            if (generation == 0) return;
+            final long deadline = _npcActionDeferredDue;
+            _npcActionDeferredGeneration = 0;
+            _npcActionDeferredDue = 0L;
+            if (generation == npcActionGeneration() && aiEngineIsRunning()) {
+                npcControllerArm(deadline, generation);
+            }
         }
     }
 
@@ -1879,10 +2265,17 @@ public class L1NpcInstance extends L1Character {
             return -1L;
         }
 
+        if (waitingForOwnerTeleport()) return nowMs + 40L;
+
         if (_aiThinkRequested != 0) {
             _aiThinkRequested = 0;
         }
-        return AiRuntime.tick(this, nowMs);
+        return CNpcAI.tick(this, nowMs);
+    }
+
+    public final boolean waitingForOwnerTeleport() {
+        final L1Character master = this instanceof L1CompanionInstance follower ? follower.get_master() : _master;
+        return master instanceof L1PcInstance owner && owner.isFollowerTeleporting();
     }
 
     public final long aiEngineDeadlineMs() {
@@ -1923,24 +2316,86 @@ public class L1NpcInstance extends L1Character {
     }
 
     public final int applyNpcHpDelta(long delta) {
-        if (_destroyed || isDead()) return -1;
-        final int hp = changeHpAtomic(delta);
-        if (hp >= 0) onNpcAtomicHpChanged(hp);
+        return applyNpcHpDelta(delta, false);
+    }
+
+    protected final int applyNpcHpDelta(long delta, boolean showDamageMotion) {
+        // A miss/zero delta has no mutation to serialize. Keep the existing
+        // clamp path if a concurrent max-HP change has not yet converged.
+        if (delta == 0L) {
+            if (_destroyed || isDead()) return -1;
+            final int current = getCurrentHp();
+            if (current <= 0) return -1;
+            if (current <= getMaxHp()) {
+                onNpcAtomicHpChanged(current);
+                return current;
+            }
+        }
+        final int hp;
+        // A companion's lethal HP change shares its regeneration monitor.
+        final boolean monster = this instanceof L1MonsterInstance;
+        if (monster || this instanceof L1CompanionInstance) {
+            synchronized (this) {
+                if (_destroyed || isDead() || (monster && delta < 0 && dMoveTo.isReturningHome(this))) return -1;
+                hp = changeHpAtomic(delta);
+            }
+        } else {
+            if (_destroyed || isDead()) return -1;
+            hp = changeHpAtomic(delta);
+        }
+        if (hp >= 0) {
+            onNpcAtomicHpChanged(hp);
+            if (showDamageMotion && delta < 0L) showAcceptedDamageMotion();
+        }
         return hp;
+    }
+
+    @Override
+    public synchronized void setCurrentMp(int mp) {
+        super.setCurrentMp(mp);
+    }
+
+    @Override
+    public synchronized void setMaxMp(int mp) {
+        super.setMaxMp(mp);
+    }
+
+    @Override
+    public synchronized void addMaxMp(int delta) {
+        super.addMaxMp(delta);
+    }
+
+    public final synchronized void changeNpcMp(long delta) {
+        if (_destroyed || isDead() || (delta < 0 && dMoveTo.isReturningHome(this))) return;
+        final long next = (long) getCurrentMp() + delta;
+        setCurrentMp((int) Math.max(0L, Math.min((long) getMaxMp(), next)));
     }
 
     protected void onNpcAtomicHpChanged(int hp) {
     }
 
-    public void setDeathProcessing(boolean deathProcessing) {
+    public synchronized void setDeathProcessing(boolean deathProcessing) {
+        final boolean wasProcessing = _deathProcessing;
         _deathProcessing = deathProcessing;
+        if (wasProcessing && !deathProcessing && isDead() && !_destroyed) {
+            // Explicit completion, not a repeated wait for the reward worker.
+            // The existing owner cancellation path also works with AI stopped.
+            CIOThreadCallback.getInstance().cancelNpcAction(this);
+        }
     }
 
     public boolean isDeathProcessing() {
         return _deathProcessing;
     }
 
-    public int drainMana(int drain) {
+    @Override
+    public synchronized int drainWeaponProcMp(int amount) {
+        if (amount <= 0 || _destroyed || isDead() || getCurrentHp() <= 0) return 0;
+        return super.drainWeaponProcMp(drainMana(amount));
+    }
+
+    public synchronized int drainMana(int drain) {
+        if (dMoveTo.isReturningHome(this)) return 0;
         if (_drainedMana >= Config.MANA_DRAIN_LIMIT_PER_NPC) {
             return 0;
         }
@@ -1958,27 +2413,79 @@ public class L1NpcInstance extends L1Character {
         return _destroyed;
     }
 
-    protected void transform(int transformId) {
+    @Override
+    public synchronized void setDead(boolean dead) {
+        final boolean wasDead = isDead();
+        super.setDead(dead);
+        if (dead) {
+            CleanupDeadNpc(!wasDead, true);
+        } else if (wasDead) {
+            // Retire old death commands before the next life starts.
+            NPC_ACTION_ADMISSION_EPOCH.incrementAndGet(this);
+            npcActionClearDeferredCommands();
+            npcActionInvalidateGeneration();
+            // Death cancellation may not have reached the owner yet. Preserve
+            // the previous life's skill and movement cleanup before reopening.
+            CSkillAction2.resetAllSkillUseCount(this);
+            CMoveAction.resetMoveBlockedState(this);
+            firstFound = true;
+            ReopenNpcEvents();
+            clearNpcChats();
+            StartRegeneration();
+            requestTimedChatRefresh();
+        }
+    }
+
+    /** Caller owns the NPC monitor. The fast monster path already stopped AI. */
+    private void CleanupDeadNpc(boolean firstDeath, boolean stopAi) {
+        StopRegeneration();
+        if (!firstDeath) return;
+        if (_npcChats != null) _npcChats.prune(this);
+        requestTimedChatRefresh();
+        // A dead NPC is excluded from ordinary wheel ticks. Invalidate its
+        // action before the animation; normal setDead keeps its original order.
+        if (stopAi) setAiRunning(false);
+        CIOThreadCallback.getInstance().cancelNpcAction(this);
+        CNPCServer.getInstance().unregister(this);
+    }
+
+    protected void transform(L1Npc npcTemplate) {
         int transformGfxId = getNpcTemplate().getTransformGfxId();
         if (transformGfxId != 0) {
             SC_SkillSound.broadcast(this, getId(), transformGfxId);
         }
-        L1Npc npcTemplate = NpcTable.getInstance().getTemplate(transformId);
-        setting_template(npcTemplate);
+        StopRegeneration();
+        CopyFrom(npcTemplate);
+        StartRegeneration();
         sendShape(getCurrentSpriteId());
-        for (L1PcInstance pc : L1World.getInstance().getVisiblePlayerFast(this)) {
+        for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayerFast(this)) {
             if (pc != null) {
                 onPerceive(pc);
             }
         }
     }
 
-    public void setRest(boolean _rest) {
-        this._rest = _rest;
+    public void setRest(boolean resting) {
+        _restUntilNanos = resting ? REST_INDEFINITELY : 0L;
+    }
+
+    protected final void pauseForDialog() {
+        long previous;
+        long deadline;
+        do {
+            previous = _restUntilNanos;
+            deadline = System.nanoTime() + DIALOG_REST_NANOS;
+            if (deadline == 0L || deadline == REST_INDEFINITELY) ++deadline;
+        } while (!REST_UNTIL.compareAndSet(this, previous, deadline));
     }
 
     public boolean isRest() {
-        return _rest;
+        for (;;) {
+            final long deadline = _restUntilNanos;
+            if (deadline == 0L) return false;
+            if (deadline == REST_INDEFINITELY || System.nanoTime() - deadline < 0L) return true;
+            if (REST_UNTIL.compareAndSet(this, deadline, 0L)) return false;
+        }
     }
 
     public boolean isResurrect() {
@@ -1991,13 +2498,29 @@ public class L1NpcInstance extends L1Character {
 
     @Override
     public synchronized void resurrect(int hp) {
-        if (_destroyed || _corpseDeleteStarted) {
+        // Do not reopen a life while its XP/drop/inventory settlement owns it.
+        if (_destroyed || _corpseDeleteStarted || _deathProcessing || isSpawnRetired()) {
             return;
         }
+        if (isDead() && CDominanceSpawn.IsConfiguredBoss(this)) {
+            CDominanceSpawn.Resurrect(this, () -> resurrectNpc(hp));
+        } else {
+            resurrectNpc(hp);
+        }
+    }
+
+    private void resurrectNpc(int hp) {
         if ((_corpseTimerGeneration & 1) != 0) {
             ++_corpseTimerGeneration;
         }
         _corpseQueuedGeneration = 0;
+        if (isDead()) {
+            // Retire the previous life's targets before reopening its inbox.
+            // A delayed owner cancellation must not clear a resurrected NPC.
+            allTargetClear();
+            _deathProcessing = false;
+            clearNpcChats();
+        }
         super.resurrect(hp);        
         L1SkillUse.cast(
                 null,
@@ -2011,35 +2534,67 @@ public class L1NpcInstance extends L1Character {
     protected void startDeleteTimer() {
         final int generation;
         synchronized (this) {
-            if (_destroyed || _corpseDeleteStarted || !isDead()
+            if (_destroyed || _corpseDeleteStarted || !isDead() || _deathProcessing
                     || (_corpseTimerGeneration & 1) != 0) {
                 return;
             }
             generation = ++_corpseTimerGeneration;
         }
 
-        final long delayMs = Math.max(1L, (long) MapsTable.getInstance().get_monster_respawn_seconds(getMapId()));
+        final long delayMs = isSpawnRetired() ? 1L
+                : Math.max(1L, (long) MapsTable.getInstance().get_monster_respawn_seconds(getMapId()));
         CIOThreadCallback.getInstance().scheduleNpcTimer(this, TIMER_CORPSE_DELETE, generation, delayMs);
     }
 
-    private volatile NpcDigestItems _digestItems;
+    private volatile CItemDigest _itemDigest;
+
+    private CItemDigest GetItemDigest() {
+        if (_destroyed || isDead() || isDeathProcessing() || getCurrentHp() <= 0
+                || getInventoryIfPresent() == null) return null;
+        CItemDigest d = _itemDigest;
+        if (d == null) {
+            synchronized (this) {
+                if (_destroyed || isDead() || isDeathProcessing() || getCurrentHp() <= 0
+                        || getInventoryIfPresent() == null) return null;
+                d = _itemDigest;
+                if (d == null) _itemDigest = d = new CItemDigest(this);
+            }
+        }
+        return d;
+    }
 
     public void setDigestItem(L1ItemInstance item) {
-        if (item == null || getNpcTemplate().get_digestitem() <= 0) return;
+        if (item == null) return;
+        final int seconds = getNpcTemplate().get_digestitem();
+        if (seconds <= 0) return;
+        final CItemDigest d = GetItemDigest();
+        if (d != null) d.Add(item, seconds);
+    }
 
-        NpcDigestItems d = _digestItems;
-        if (d == null) {
-            d = new NpcDigestItems(this);
-            _digestItems = d;
-        }
-        d.add(item, getNpcTemplate().get_digestitem());
+    public void setDigestItem(L1ItemInstance item, int acquiredCount) {
+        if (item == null || acquiredCount <= 0) return;
+        final int seconds = getNpcTemplate().get_digestitem();
+        if (seconds <= 0) return;
+        final CItemDigest d = GetItemDigest();
+        if (d != null) d.Add(item, acquiredCount, seconds);
+    }
+
+    /** NPC owner dispatch also covers subclasses with their own TimerExpired. */
+    public final boolean handleDigestTimer(int timerId, int generation) {
+        if (timerId != CItemDigest.TIMER_DIGEST) return false;
+        final CItemDigest d = _itemDigest;
+        if (d != null) d.TimerExpired(generation);
+        return true;
+    }
+
+    public final void cancelDigestItems() {
+        final CItemDigest d = _itemDigest;
+        if (d != null) d.Clear();
     }
 
     public void checkDigestExpiry() {
-        final NpcDigestItems d = _digestItems;
-        if (d != null) {
-            d.checkExpired();
-        }
+        final CItemDigest d = _itemDigest;
+        if (d != null) d.CheckExpired();
     }
 
     public boolean isInMobGroup() {
@@ -2054,8 +2609,19 @@ public class L1NpcInstance extends L1Character {
         _mobGroupInfo = m;
     }
 
+    // Published before the volatile group reference by L1MobGroupInfo.
+    // Slots do not change while a member is attached.
+    public int getFormationIndex() {
+        return _formationIndex;
+    }
+
+    public void setFormationIndex(int index) {
+        _formationIndex = index;
+    }
+
     public int getMobGroupId() {
-        return _mobGroupId;
+        final L1MobGroupInfo group = _mobGroupInfo;
+        return group != null ? group.getGroupId() : _mobGroupId;
     }
 
     public void setMobGroupId(int i) {
@@ -2063,24 +2629,105 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void startChat(int chatTiming) {
-        int npcId = this.getNpcTemplate().get_npcId();
-        final NpcChatTable table = NpcChatTable.getInstance();
-
-        L1NpcChat npcChat;
-        switch (chatTiming) {
-        case CHAT_TIMING_APPEARANCE: npcChat = table.getTemplateAppearance(npcId); break;
-        case CHAT_TIMING_DEAD:       npcChat = table.getTemplateDead(npcId); break;
-        case CHAT_TIMING_HIDE:       npcChat = table.getTemplateHide(npcId); break;
-        case CHAT_TIMING_GAME_TIME:  npcChat = table.getTemplateGameTime(npcId); break;
-        default: return; 
+        if (chatTiming == CHAT_TIMING_GAME_TIME) {
+            requestTimedChatRefresh();
+            return;
         }
-        if (npcChat == null) return;
+        final L1NpcChat definition = NpcChatTable.getInstance().find(getNpcTemplate().get_npcId(), chatTiming);
+        if (definition == null) return;
 
-        final L1NpcChatTimer timer = npcChat.isRepeat()
-                ? new L1NpcChatTimer(this, npcChat, npcChat.getRepeatInterval())
-                        : new L1NpcChatTimer(this, npcChat);
+        synchronized (this) {
+            final long smartId = CWorld.getInstance().smartIdOf(this);
+            if (_destroyed || getHiddenStatus() != HIDDEN_STATUS_NONE || smartId == 0L) return;
+            if ((chatTiming == CHAT_TIMING_APPEARANCE || chatTiming == CHAT_TIMING_HIDE) && isDead()) return;
+            if (chatTiming == CHAT_TIMING_DEAD && !isDead()) return;
+            if (_npcChats == null) _npcChats = new NpcChatSchedule();
+            _npcChats.AddTimerEx(new TimerData(definition, npcEventEpoch(), System.currentTimeMillis(), smartId));
+        }
+        CNPCServer.getInstance().register(this);
+    }
 
-                timer.startChat(npcChat.getStartDelayTime());
+    /** Publish through the existing coalesced NPC register command. No work for ordinary NPCs. */
+    public final void requestTimedChatRefresh() {
+        final var table = NpcChatTable.current();
+        final L1Npc template = getNpcTemplate();
+        final boolean configured = getId() > 0 && table != null && template != null
+                && table.getTemplateGameTime(template.get_npcId()) != null;
+        requestTimedChatRefresh(configured);
+    }
+
+    /** Invalidate the prior SmartID without allocating state when an NPC is removed. */
+    public final void retireTimedChatRegistration() {
+        requestTimedChatRefresh(false);
+    }
+
+    private void requestTimedChatRefresh(boolean configured) {
+        if (!configured && _npcChats == null) return;
+        synchronized (this) {
+            if (_destroyed) return;
+            if (_npcChats == null) {
+                if (!configured) return;
+                _npcChats = new NpcChatSchedule();
+            } else if (!configured && !_npcChats.hasTimedState()) {
+                return;
+            }
+            _npcChats.requestRefresh();
+        }
+        CNPCServer.getInstance().register(this);
+    }
+
+    /** Called by the owner when draining its existing register queue. */
+    public final void refreshTimedChatFromOwner(long nowMs) {
+        final NpcChatSchedule pending = _npcChats;
+        if (pending == null || !pending.needsRefresh()) return;
+        synchronized (this) {
+            final NpcChatSchedule current = _npcChats;
+            if (current == null || !current.needsRefresh()) return;
+            current.refresh(this, nowMs);
+            if (current.isEmpty()) _npcChats = null;
+        }
+    }
+
+    private synchronized void clearNpcChats() {
+        final NpcChatSchedule previous = _npcChats;
+        _npcChats = null;
+        if (previous != null && previous.hasTimedState()) CNPCServer.getInstance().register(this);
+    }
+
+    public final long npcChatDeadlineMs() {
+        final NpcChatSchedule schedule = _npcChats;
+        return schedule == null || _destroyed ? 0L : schedule.deadline();
+    }
+
+    /** The daily trigger and one due line share the NPC's existing wheel visit. */
+    public final void tickNpcChat(long nowMs) {
+        if (!CNPCServer.getInstance().isOwnerThread(this)) return;
+        final NpcChatSchedule schedule;
+        final TimerData timer;
+        final long smartId;
+        synchronized (this) {
+            schedule = _npcChats;
+            if (schedule == null || _destroyed) return;
+            smartId = CWorld.getInstance().smartIdOf(this);
+            if (smartId == 0L) {
+                _npcChats = null;
+                return;
+            }
+            timer = schedule.takeDue(this, nowMs);
+            if (timer == null) {
+                if (schedule.isEmpty()) _npcChats = null;
+                return;
+            }
+        }
+        final long delay = timer.TimerExpired(this);
+        synchronized (this) {
+            if (_npcChats != schedule) return;
+            if (delay > 0L && timer.isValid(this) && CWorld.getInstance().smartIdOf(this) == smartId) {
+                timer.deadlineMs = System.currentTimeMillis() + delay;
+                schedule.AddTimerEx(timer);
+            }
+            if (schedule.isEmpty()) _npcChats = null;
+        }
     }
 
     public void set_num(int num) {
@@ -2091,140 +2738,13 @@ public class L1NpcInstance extends L1Character {
         return num;
     }
 
-    private long boss_time;
-
-    public long get_boss_time() {
-        return boss_time;
-    }
-
-    private int boss_yn;
-    private String yn_msg;
-
-    private int boss_onoff;
-    private String subnpc;
-    private int boss_effect;
-    private String subtitle;
-
-    public String getSubTitle() {
-        return subtitle;
-    }
-
-    public void setSubTitle(String s) {
-        subtitle = s;
-    }
-
-    public String getSubNpc() {
-        return subnpc;
-    }
-
-    public void setSubNpc(String s) {
-        subnpc = s;
-    }
-
-    public int get_boss_onoff() {
-        return boss_onoff;
-    }
-
-    public void set_boss_onoff(int i) {
-        boss_onoff = i;
-    }
-
-    public String get_yn_msg() {
-        return yn_msg;
-    }
-
-    public void set_yn_msg(String s) {
-        yn_msg = s;
-    }
-
-
-
-    public int getHomeRnd() {
-        return _homeRnd;
-    }
-
-    public int get_boss_yn() {
-        return boss_yn;
-    }
-
-    public int get_boss_effect() {
-        return boss_effect;
-    }
-
-    public void set_boss_effect(int i)
-    {
-        boss_effect = i;
-    }
-    public void set_boss_yn(int i)
-    {
-        this.boss_yn = i;
-    }
-
-    public void setHomeRnd(int i)
-    {
-        this._homeRnd = i;
-    }
-
-    public void set_boss_time(long l) {
-        this.boss_time = l;
-    }
-    private String boss_name;
-    public String get_boss_name()
-    {
-        return boss_name;
-    }
-
-    public void set_boss_name(String s)
-    {
-        boss_name = s;
-    }
-
-    private int boss_type;
-
-    public int get_boss_type() {
-        return boss_type;
-    }
-
-    public void set_boss_type(int i) {
-        this.boss_type = i;
-    }
-
-    private int boss_hour;
-
-    public int get_boss_hour() {
-        return boss_hour;
-    }
-
-    public void set_boss_hour(int i) {
-        this.boss_hour = CommonUtil.get_current(i, 0, 24);
-    }
-
-    private int boss_minute;
-
-    public int get_boss_minute() {
-        return boss_minute;
-    }
-
-    public void set_boss_minute(int i) {
-        this.boss_minute = CommonUtil.get_current(i, 0, 60);
-    }
-
-    private String boss_msg;
-
-    public String get_boss_msg() {
-        return boss_msg;
-    }
-
-    public void set_boss_msg(String s) {
-        this.boss_msg = s;
-    }
-
     public void deleteRe() {
         synchronized (this) {
             if (_destroyed) {
                 return;
             }
             _destroyed = true;
+            clearNpcChats();
             _corpseDeleteStarted = true;
             _corpseQueuedGeneration = 0;
             if ((_corpseTimerGeneration & 1) != 0) {
@@ -2232,25 +2752,27 @@ public class L1NpcInstance extends L1Character {
             }
         }
 
-        L1Inventory inv = _inventory;
+        cancelDigestItems();
+        CInventory inv = _inventory;
         if (inv != null) {
             inv.clearItems();
         }
         allTargetClear();
         _master = null;
 
-        L1World.getInstance().leaveAndRemoveObject(this);
+        CWorld.getInstance().leaveAndRemoveObject(this);
         List<L1PcInstance> players =
-        		L1World.getInstance().getRecognizePlayer(this);
+                CWorld.getInstance().getRecognizePlayer(this);
 
         if (players.size() > 0) {
-        	try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(SC_RemoveObject.nativeWriter(getId()),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
+            try (var shared = new CAsyncSendConstBuffer(
+                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                 for(L1PcInstance pc:players) {
                     if(pc!=null) {
                         pc.removeKnownObject(this);
                         final var client=pc.getNetConnection();
                     if(client!=null && client.isConnected()) {
-                        final var socket=client.getConnection();
+                        final var socket=client;
                         if(socket!=null && socket.isClientConnected())
                             shared.send(socket,pc.getId());
                     }
@@ -2263,12 +2785,6 @@ public class L1NpcInstance extends L1Character {
 
     }
 
-    public L1NpcInstance CastleTarget = null;
-
-    public long skillDelayTime = 0;
-    public int castgfx = 0;
-    public long isMentTime = 0;
-
     private boolean _isPassObject = true;
 
     public boolean isPassObject() {
@@ -2279,7 +2795,9 @@ public class L1NpcInstance extends L1Character {
         _isPassObject = b;
     }
 
-    private long _explosion_remain_time;
+    private volatile long _explosion_remain_time;
+    private int explosionTimerGeneration;
+    private boolean explosionNoticeSent;
 
     public long getExplosionTime() {
         return _explosion_remain_time;
@@ -2289,45 +2807,38 @@ public class L1NpcInstance extends L1Character {
         _explosion_remain_time = l;
     }
 
-    public void startExplosionTime(long l) {
+    public synchronized void startExplosionTime(long l) {
+        int generation = explosionTimerGeneration + 1;
+        if (generation == 0) generation = 1;
+        if (!CIOThreadCallback.getInstance().tryScheduleNpcTimer(
+                this, TIMER_EXPLOSION_NOTICE, generation, 1000L)) {
+            throw new RejectedExecutionException("Explosion timer unavailable: " + getId());
+        }
+        explosionTimerGeneration = generation;
+        explosionNoticeSent = false;
         setExplosionTime(l);
-        ThreadPool.getInstance().scheduleRequired(new ExplosionCounter(this), 1000);
     }
 
-    public class ExplosionCounter implements Runnable {
-        private L1NpcInstance _npc;
-        private boolean _isSending;
-
-        public ExplosionCounter(L1NpcInstance npc) {
-            _npc = npc;
-            _isSending = false;
-        }
-
-        @Override
-        public void run() {
-            try {
-                _explosion_remain_time -= 1000;
-                if (!_isSending && _explosion_remain_time <= 30000) {
-                    _isSending = true;
-                    SC_ExplosionNoti.broadcast(_npc, _npc.getId(), _explosion_remain_time);
-                }
-            } catch (Exception e) {
-
-            } finally {
-                if (_explosion_remain_time <= 0 || isDead())
-                    _explosion_remain_time = 0;
-                else
-                    ThreadPool.getInstance().scheduleRequired(this, 1000);
+    private void tickExplosionTime(int generation) {
+        final long remaining;
+        final boolean sendNotice;
+        synchronized (this) {
+            if (_destroyed || explosionTimerGeneration != generation) return;
+            remaining = _explosion_remain_time - 1000L;
+            sendNotice = !explosionNoticeSent && remaining <= 30_000L;
+            explosionNoticeSent |= sendNotice;
+            if (remaining > 0L && !isDead() && CIOThreadCallback.getInstance()
+                    .tryScheduleNpcTimer(this, TIMER_EXPLOSION_NOTICE, generation, 1000L)) {
+                setExplosionTime(remaining);
+            } else {
+                setExplosionTime(0L);
             }
         }
+        if (sendNotice) SC_ExplosionNoti.broadcast(this, getId(), remaining);
     }
 
-    private String _shopName;
     public String getShopName() {
-        return _shopName;
-    }
-    public void setShopName(String name) {
-        _shopName = name;
+        return null;
     }
 
     public boolean isMovable() {
@@ -2348,31 +2859,33 @@ public class L1NpcInstance extends L1Character {
         if (!shouldUseNpcOccupancy()) {
             return;
         }
-        TileOccupancyNpc.getInstance().tryOccupyNow(occMapId(), getX(), getY(), getId());
+        TileOccupancyNpc.getInstance().tryOccupyNow(getMap(), getX(), getY(), getId());
     }
 
     public void releaseNpcTileNow() {
         if (!shouldUseNpcOccupancy()) {
             return;
         }
-        TileOccupancyNpc.getInstance().releaseNow(occMapId(), getX(), getY(), getId());
+        TileOccupancyNpc.getInstance().releaseNow(getMap(), getX(), getY(), getId());
     }
 
-    private boolean reserveNpcDest(int x, int y) {
+    private boolean reserveNpcDest(L1Map terrain, int x, int y) {
         if (isPassableNpc() || isDead() || _destroyed) {
             return true;
         }
-        return TileOccupancyNpc.getInstance().canMoveTo(occMapId(), x, y, getId(), 140L);
+        return TileOccupancyNpc.getInstance().canMoveTo((short) terrain.getId(), x, y, getId(), 140L);
     }
 
-    private void cancelNpcDestReserve(int x, int y) {
+    private void cancelNpcDestReserve(L1Map terrain, int x, int y) {
         if (isPassableNpc()) {
             return;
         }
-        TileOccupancyNpc.getInstance().cancelMove(occMapId(), x, y, getId());
+        TileOccupancyNpc.getInstance().cancelMove(terrain, x, y, getId());
     }
 
-    private boolean commitNpcMove(int sx, int sy, int dx, int dy) {
+    /** Called by CWorld under the NPC/identity locks, after all move admission checks. */
+    public final boolean commitNpcMove(int sx, int sy, int dx, int dy) {
+        assert Thread.holdsLock(this);
         if (isPassableNpc()) {
             return true;
         }
@@ -2388,8 +2901,8 @@ public class L1NpcInstance extends L1Character {
     }
 
     public static final Class<?>[] OCCUPANCY_CLASSES = {
-            L1MonsterInstance.class, L1PetInstance.class, L1SummonInstance.class,  L1CastleGuardInstance.class, L1GuardianInstance.class, L1GuardInstance.class,
-            L1MerchantInstance.class, L1TeleporterInstance.class, L1DwarfInstance.class, L1CompanionInstance.class, L1PeopleInstance.class
+            L1MonsterInstance.class, L1SummonInstance.class,  L1CastleGuardInstance.class, L1GuardianInstance.class, L1GuardInstance.class,
+            L1MerchantInstance.class, CTeleporter.class, L1DwarfInstance.class, L1CompanionInstance.class, L1PeopleInstance.class
     };
     
     public boolean shouldUseNpcOccupancy() {
@@ -2405,26 +2918,100 @@ public class L1NpcInstance extends L1Character {
     }
 
     public boolean isPassableNpc() {
-        return this instanceof L1DollInstance;
+        return false;
     }
 
-    public void tickRegeneration(long nowMs) {
-        if (_destroyed || isDead()) return;
+    /** Register only after the NPC has a canonical world identity. */
+    public final synchronized void StartRegeneration() {
+        if (_destroyed || isDead() || getId() <= 0) return;
+        final L1Npc template = getNpcTemplate();
+        if (template == null) return;
+        final long smartId = CWorld.getInstance().smartIdOf(this);
+        if (smartId == 0L || _regenSmartId == smartId) return;
 
-        if (_hprInterval > 0 && nowMs >= _nextHprAt) {
-            _nextHprAt = nowMs + _hprInterval;
-            final int hp = getCurrentHp();
-            if (hp > 0 && hp < getMaxHp()) {
-                applyNpcHpDelta(_hprPoint);
+        final long now = System.currentTimeMillis();
+        final int hpInterval = template.get_hprinterval();
+        final int mpInterval = template.get_mprinterval();
+        _nextHprAt = hpInterval > 0 && template.get_hpr() > 0 ? now + hpInterval : 0L;
+        _nextMprAt = mpInterval > 0 && template.get_mpr() > 0 ? now + mpInterval : 0L;
+        final long extra = this instanceof L1CompanionInstance companion
+                ? companion.startCompanionRegeneration(now) : 0L;
+        _regenSmartId = (_nextHprAt != 0L || _nextMprAt != 0L || extra != 0L) ? smartId : 0L;
+        if (_regenSmartId != 0L) CNPCServer.getInstance().register(this);
+    }
+
+    public final synchronized void StopRegeneration() {
+        if (_regenSmartId == 0L) return;
+        _regenSmartId = 0L;
+        _nextHprAt = 0L;
+        _nextMprAt = 0L;
+        if (this instanceof L1CompanionInstance companion) companion.stopCompanionRegeneration();
+        // Recompute the existing wheel link, even when AI is asleep.
+        CNPCServer.getInstance().register(this);
+    }
+
+    /** World removal/replacement can race a fresh registration. */
+    public final synchronized void StopRegenerationIfUnregistered() {
+        if (_regenSmartId != 0L && CWorld.getInstance().smartIdOf(this) != _regenSmartId) {
+            StopRegeneration();
+        }
+    }
+
+    public final long npcRegenerationDeadlineMs() {
+        if (_regenSmartId == 0L || _destroyed || isDead()) return 0L;
+        final long hp = _nextHprAt;
+        final long mp = _nextMprAt;
+        final long templateDeadline = hp == 0L ? mp : mp == 0L ? hp : Math.min(hp, mp);
+        if (this instanceof L1CompanionInstance companion) {
+            final long extra = companion.companionRegenerationDeadlineMs();
+            if (extra != 0L && (templateDeadline == 0L || extra < templateDeadline)) return extra;
+        }
+        return templateDeadline;
+    }
+
+    /** Only the NPC owner may advance recovery deadlines or mutate resources. */
+    public final synchronized void tickRegeneration(long nowMs) {
+        if (!CNPCServer.getInstance().isOwnerThread(this) || _regenSmartId == 0L) return;
+        if (_destroyed || isDead()
+                || CWorld.getInstance().smartIdOf(this) != _regenSmartId) {
+            StopRegeneration();
+            return;
+        }
+        final L1Npc template = getNpcTemplate();
+        if (template == null) {
+            StopRegeneration();
+            return;
+        }
+        final long smartId = _regenSmartId;
+        final L1CompanionInstance companion = this instanceof L1CompanionInstance companionNpc ? companionNpc : null;
+        final int companionGeneration = companion == null ? 0 : companion.companionRegenerationGeneration();
+
+        if (_nextHprAt != 0L && nowMs >= _nextHprAt) {
+            final int interval = template.get_hprinterval();
+            final int amount = template.get_hpr();
+            _nextHprAt = interval > 0 && amount > 0 ? nowMs + interval : 0L;
+            if (_nextHprAt != 0L && !isDeathProcessing()
+                    && getCurrentHp() > 0 && getCurrentHp() < getMaxHp()) {
+                applyNpcHpDelta(amount);
             }
         }
 
-        if (_mprInterval > 0 && nowMs >= _nextMprAt) {
-            _nextMprAt = nowMs + _mprInterval;
-            final int mp = getCurrentMp();
-            if (mp < getMaxMp()) {
-                setCurrentMp(mp + _mprPoint);
+        // HP callbacks may change the NPC's incarnation or template.
+        if (_regenSmartId != smartId || getNpcTemplate() != template || _destroyed || isDead()) return;
+        if (companion != null && !companion.hasCompanionRegeneration(smartId, template, companionGeneration)) return;
+        if (_nextMprAt != 0L && nowMs >= _nextMprAt) {
+            final int interval = template.get_mprinterval();
+            final int amount = template.get_mpr();
+            _nextMprAt = interval > 0 && amount > 0 ? nowMs + interval : 0L;
+            if (_nextMprAt != 0L && !isDeathProcessing() && getCurrentHp() > 0
+                    && getCurrentMp() < getMaxMp()) {
+                changeNpcMp(amount);
             }
+        }
+        if (companion != null) {
+            companion.tickCompanionRegeneration(nowMs, smartId, template, companionGeneration);
+        } else if (_nextHprAt == 0L && _nextMprAt == 0L) {
+            StopRegeneration();
         }
     }
     
@@ -2438,7 +3025,7 @@ public class L1NpcInstance extends L1Character {
 
     @Override
     public int getL1Type() {
-        return _instanceType == -1 ? _instanceType = super.getL1Type() | MJL1Type.L1TYPE_NPC : _instanceType;
+        return _instanceType == -1 ? _instanceType = super.getL1Type() | L1Type.L1TYPE_NPC : _instanceType;
     }
 
 }

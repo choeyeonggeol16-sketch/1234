@@ -1,16 +1,19 @@
 package l1j.server.server.model.character.action;
 
-import l1j.server.MJTemplate.MJL1Type;
-import l1j.server.server.datatables.SkillsTable;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.core.SkillUseInitializer;
+import l1j.server.server.model.character.skill.helper.SkillUseHelper;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Skills;
-import l1j.server.server.utils.MJCommons;
 
 public final class CSkillAction extends CNewAction {
 
@@ -27,11 +30,15 @@ public final class CSkillAction extends CNewAction {
     @Override
     public boolean OnTick(long nowMs) {
         final L1PcInstance pc = controller.actor();
-        if (pc == null
-                || pc.isDead()
+        if (pc == null) return true;
+        final CUserSocket session = pc.getNetConnection();
+        if (pc.isDead()
                 || pc.isGhost()
-                || pc.getNetConnection() == null
-                || !pc.getNetConnection().isConnected()) {
+                || pc.get_teleport()
+                || pc.teleportTimerEpoch() != controller.l0()
+                || pc.getMap() != controller.o0()
+                || session == null || session.getActiveChar() != pc || !session.ownsReadyGameSession()
+                || CWorld.getInstance().findObject(pc.getId()) != pc) {
             return true;
         }
 
@@ -41,7 +48,8 @@ public final class CSkillAction extends CNewAction {
         final int tY = controller.i3();
         final String message = controller.s0();
 
-        if (!validateSpellValidation(pc, skillId, tId)) {
+        if (SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)
+                || !validateSpellValidation(pc, skillId, tId, tX, tY)) {
             return true;
         }
 
@@ -88,7 +96,9 @@ public final class CSkillAction extends CNewAction {
     private boolean validateSpellValidation(
             L1PcInstance owner,
             int skillId,
-            int tId) {
+            int tId,
+            int targetX,
+            int targetY) {
 
         final L1Map map = owner.getMap();
         if (map == null || !map.isUsableSkill()) {
@@ -102,11 +112,11 @@ public final class CSkillAction extends CNewAction {
         }
         
         // 스킬을 배우지 않았는데 사용하는 경우
-        if(!owner.isSkillMastery(skillId)) {
+        if (!owner.HaveSkill(skillId) && !owner.getEquipment().HasGrantedSkill(skillId)) {
         	return false;
         }
  
-        if (MJCommons.isNonAction(owner)) {
+        if (!CCreatureSkillMod.CanAct(owner)) {
             return false;
         }
 
@@ -114,12 +124,14 @@ public final class CSkillAction extends CNewAction {
             return false;
         }
 
-        final L1Skills skill = SkillsTable.getInstance().getTemplate(skillId);
+        final L1Skills skill = CSkillDB.getInstance().getTemplate(skillId);
         if (skill == null) {
             return false;
         }
-
-        owner.offFishing();
+        if ((skillId == L1SkillId.FIRE_WALL || skillId == L1SkillId.LIFE_STREAM)
+                && !SkillUseInitializer.canPlaceGroundSkill(owner, skillId, skill, targetX, targetY)) {
+            return false;
+        }
 
         double range = skill.getRanged();
         if (range < 0D) {
@@ -127,10 +139,10 @@ public final class CSkillAction extends CNewAction {
         }
         range += 4.5D;
 
-        final L1Object target = L1World.getInstance().findObject(tId);
+        final CWorldObject target = CWorld.getInstance().findObject(tId);
         if (target != null) {
-            if (target.instanceOf(MJL1Type.L1TYPE_CHARACTER)) {
-                if (owner.getMapId() != target.getMapId() || owner.getLocation().getLineDistance(target.getLocation()) > range) {
+            if (target.instanceOf(L1Type.L1TYPE_CHARACTER)) {
+                if (owner.getMapId() != target.getMapId() || owner.getLineDistance(target) > range) {
                     return false;
                 }
             }
@@ -146,6 +158,7 @@ public final class CSkillAction extends CNewAction {
             }
         }
 
+        owner.offFishing();
         return true;
     }
     
@@ -164,7 +177,7 @@ public final class CSkillAction extends CNewAction {
             return true;
         }
 
-        final L1Object target = L1World.getInstance().findObject(tId);
+        final CWorldObject target = CWorld.getInstance().findObject(tId);
         return target == null || !(target instanceof L1PcInstance);
     }
 }

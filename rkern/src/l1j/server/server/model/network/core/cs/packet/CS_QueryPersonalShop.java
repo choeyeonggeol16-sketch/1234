@@ -1,12 +1,12 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.MJTemplate.MJL1Type;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1NpcShopInstance;
+import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_PERSONAL_SHOP_ITEM_LIST_NOTI;
+import l1j.server.server.shared.L1Type;
 
 public final class CS_QueryPersonalShop {
 
@@ -14,14 +14,16 @@ public final class CS_QueryPersonalShop {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int type,
             int objectId) {
 
-        if (client == null) {
+        if (client == null || !client.ownsReadyGameSession()) {
             return;
         }
 
+        client.clearPlayerShopView(client.getPlayerShopView());
+        client.clearNpcShopView(client.getNpcShopView());
         final L1PcInstance pc =
                 client.getActiveChar();
 
@@ -31,8 +33,8 @@ public final class CS_QueryPersonalShop {
             return;
         }
 
-        final L1Object shopObject =
-                L1World
+        final CWorldObject shopObject =
+                CWorld
                         .getInstance()
                         .findObject(objectId);
 
@@ -44,6 +46,7 @@ public final class CS_QueryPersonalShop {
             final L1PcInstance shopPc =
                     (L1PcInstance) shopObject;
 
+            if (!PlayerShopTransactions.canReach(pc, shopPc)) return;
             if (pc.getAccountName()
                     .equalsIgnoreCase(
                             shopPc.getAccountName())) {
@@ -67,7 +70,10 @@ public final class CS_QueryPersonalShop {
         /*
          * NPC 개인상점
          */
-        if (shopObject instanceof L1NpcShopInstance) {
+        if (shopObject instanceof CMerchant) {
+            if (pc.isDead() || pc.getMapId() != shopObject.getMapId()
+                    || Math.abs((long) pc.getX() - shopObject.getX()) > 12
+                    || Math.abs((long) pc.getY() - shopObject.getY()) > 12) return;
 
             SC_PERSONAL_SHOP_ITEM_LIST_NOTI
                     .do_send_for_npc(
@@ -85,7 +91,7 @@ public final class CS_QueryPersonalShop {
          */
         if (shopObject != null
                 && shopObject.instanceOf(
-                        MJL1Type.L1TYPE_CLANJOIN)) {
+                        L1Type.L1TYPE_CLANJOIN)) {
 
             pc.sendPackets(
                     "혈맹 가입을 원하면 칼질해주세요.");

@@ -2,13 +2,12 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.network.core.sc.packet.SC_WhoAmount;
 import l1j.server.Config;
-import l1j.server.server.command.executor.L1UserCalc;
 import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class CS_Who {
 
@@ -25,7 +24,7 @@ public final class CS_Who {
 
     private CS_Who() {}
 
-    public static void handle(CIOClient client, String targetName) {
+    public static void handle(CUserSocket client, String targetName) {
 
         if (client == null) {
             return;
@@ -37,7 +36,7 @@ public final class CS_Who {
             return;
         }
 
-        final L1World world = L1World.getInstance();
+        final CWorld world = CWorld.getInstance();
 
         if (targetName != null && !targetName.isEmpty()) {
             final L1PcInstance target = world.getPlayer(targetName);
@@ -47,11 +46,11 @@ public final class CS_Who {
             }
         }
 
-        int addUser = (int) (world.getAllPlayers().size() * Config.Number_Count + Config.Neige_Count);
-        addUser += L1UserCalc.getClacUser();
 
+        // The optional /who count reports actual connected characters.
+        // No configured multipliers or manually injected player counts.
         if (Config.Neige_Count_Pass == 2) {
-            SC_WhoAmount.send(pc, String.valueOf(addUser));
+            SC_WhoAmount.send(pc, Integer.toString(world.getConnectedPlayerCount()));
         }
     }
 
@@ -68,9 +67,10 @@ public final class CS_Who {
         float win = 0;
         float lose = 0;
 
-        if (target.getKDA() != null) {
-            win = target.getKDA().kill;
-            lose = target.getKDA().death;
+        final var killDeathInfo = target.getKillDeathInfo();
+        if (killDeathInfo != null) {
+            win = killDeathInfo.getKillCount();
+            lose = killDeathInfo.getDeathCount();
         }
 
         final int type = target.getType();

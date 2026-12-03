@@ -1,28 +1,26 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.MJINNSystem.MJINNHelper;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.world.instance.inn.InnHelper;
 
 final class SupplementalItemActions {
     private SupplementalItemActions() {}
 
-    static void use(CIOClient client, L1PcInstance pc, L1ItemInstance l1iteminstance, int I) {
+    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int I) {
         // A request must only use the instance validated by the packet entrypoint.
         // Do not accept a separately supplied itemId or look up a different item.
         if (pc == null || client == null || client.getActiveChar() != pc
                 || l1iteminstance == null || l1iteminstance.getItem() == null
-                || pc.getInventory().getItem(l1iteminstance.getId()) != l1iteminstance) {
+                || pc.getInventory().GetByServerID(l1iteminstance.getId()) != l1iteminstance) {
             return;
         }
         final int itemId = l1iteminstance.getItem().getItemId();
 
         final int l = SupplementalTargetId.select(itemId, I);
         if (!SupplementalElixirEligibility.allow(pc, itemId)) return;
-        L1ItemInstance l1iteminstance1 = l == 0 ? null : pc.getInventory().getItem(l);
+        L1ItemInstance l1iteminstance1 = l == 0 ? null : pc.getInventory().GetByServerID(l);
         if (!SupplementalEarringTargetRules.allow(pc, l1iteminstance, l1iteminstance1, itemId)) return;
 
 		switch (itemId) {
@@ -45,7 +43,6 @@ final class SupplementalItemActions {
 		case 31119:
 		case 31120:
 		case 210083:
-		case 474747:
 		case 60035:
 		case 410094:
 		case 210082:
@@ -210,7 +207,6 @@ final class SupplementalItemActions {
 			AdvancedAbilityItems.use(pc, l1iteminstance, itemId);
 			break;
 		case 3000195:
-		case 474748:
 		case 474750:
 		case 474751:
 		case 145001:
@@ -223,7 +219,6 @@ final class SupplementalItemActions {
 		case 145008:
 		case 145009:
 		case 145010:
-		case 474752:
 		case 4100203:
 		case 4100140:
 		case 4100141:
@@ -304,7 +299,7 @@ final class SupplementalItemActions {
 		case 3000123:
 		case 40124:
 		case 30086:
-		case MJINNHelper.INN_KEYID:
+		case InnHelper.INN_KEYID:
 		case 60256:
 		case 89136:
 		case 875640417:

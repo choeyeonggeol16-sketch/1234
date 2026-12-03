@@ -1,11 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
  * SC_PARTY_MEMBER_LIST_CHANGE (0x0338)
@@ -41,14 +37,7 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        if (_leaderName != null)          w.string(1, _leaderName);
-        if (_outUser != null)             w.string(2, _outUser);
-        if (_gotoInterServerUser != null) w.string(3, _gotoInterServerUser);
-        if (_newUser != null) {
-            w.msg(4);
-            _newUser.body(w);
-            w.end();
-        }
+        writeFields(w, _leaderName, _outUser, _gotoInterServerUser, _newUser);
     }
 
 
@@ -71,7 +60,7 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            CIOClient recipient, String _leaderName, String _outUser, String _gotoInterServerUser,
+            CUserSocket recipient, String _leaderName, String _outUser, String _gotoInterServerUser,
             SC_PARTY_MEMBER_LIST.Member _newUser) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_PARTY_MEMBER_LIST_CHANGE, Proto.capacityBound(512L + (_leaderName == null ? 0L : 2L * _leaderName.length()) + (_outUser == null ? 0L : 2L * _outUser.length()) + (_gotoInterServerUser == null ? 0L : 2L * _gotoInterServerUser.length()) + (_newUser == null || _newUser.name == null ? 0L : 2L * _newUser.name.length())));
         if (writer == null) return false;
@@ -84,13 +73,31 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
     }
 
     public static byte[] encodeFields(String _leaderName, String _outUser, String _gotoInterServerUser, SC_PARTY_MEMBER_LIST.Member _newUser) {
-        final ProtoWriter writer = ProtoWriter.tl();
-        writeFields(writer, _leaderName, _outUser, _gotoInterServerUser, _newUser);
-        return writer.finishWithTrailer(ProtoMsg.SC_PARTY_MEMBER_LIST_CHANGE);
+        try (ProtoWriter writer = ProtoWriter.borrow()) {
+            writeFields(writer, _leaderName, _outUser, _gotoInterServerUser, _newUser);
+            return writer.finishWithTrailer(ProtoMsg.SC_PARTY_MEMBER_LIST_CHANGE);
+        }
+    }
+
+    public static byte[] encodeNewMember(L1PcInstance member, int mark) {
+        try (ProtoWriter writer = ProtoWriter.borrow()) {
+            writer.msg(4);
+            SC_PARTY_MEMBER_LIST.writeMemberFrom(writer, member, mark);
+            writer.end();
+            return writer.finishWithTrailer(ProtoMsg.SC_PARTY_MEMBER_LIST_CHANGE);
+        }
+    }
+
+    public static byte[] encodeOutUser(String name) {
+        return encodeFields(null, name, null, null);
+    }
+
+    public static byte[] encodeLeaderChange(String name) {
+        return encodeFields(name, null, null, null);
     }
 
     private static boolean sendCtor(
-            CIOClient protoRecipient, String leaderName, String outUser, String gotoInterServerUser,
+            CUserSocket protoRecipient, String leaderName, String outUser, String gotoInterServerUser,
             SC_PARTY_MEMBER_LIST.Member newUser) {
         String proto50_leaderName = null;
         String proto50_outUser = null;
@@ -105,7 +112,7 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
         return sendFields(protoRecipient, proto50_leaderName, proto50_outUser, proto50_gotoInterServerUser, proto50_newUser);
     }
 
-    public static boolean sendOfNewMember(CIOClient protoRecipient, SC_PARTY_MEMBER_LIST.Member m) {
+    public static boolean sendOfNewMember(CUserSocket protoRecipient, SC_PARTY_MEMBER_LIST.Member m) {
         return sendCtor(protoRecipient, null, null, null, m);
     }
 
@@ -113,7 +120,7 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
         return sendOfNewMember(protoRecipient == null ? null : protoRecipient.getNetConnection(), m);
     }
 
-    public static boolean sendOfOutUser(CIOClient protoRecipient, String name) {
+    public static boolean sendOfOutUser(CUserSocket protoRecipient, String name) {
         return sendCtor(protoRecipient, null, name, null, null);
     }
 
@@ -121,7 +128,7 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
         return sendOfOutUser(protoRecipient == null ? null : protoRecipient.getNetConnection(), name);
     }
 
-    public static boolean sendOfLeaderChange(CIOClient protoRecipient, String newLeaderName) {
+    public static boolean sendOfLeaderChange(CUserSocket protoRecipient, String newLeaderName) {
         return sendCtor(protoRecipient, newLeaderName, null, null, null);
     }
 
@@ -129,7 +136,7 @@ public final class SC_PARTY_MEMBER_LIST_CHANGE extends ProtoPacket {
         return sendOfLeaderChange(protoRecipient == null ? null : protoRecipient.getNetConnection(), newLeaderName);
     }
     public static boolean sendConstructed(
-            CIOClient protoRecipient, String leaderName, String outUser, String gotoInterServerUser,
+            CUserSocket protoRecipient, String leaderName, String outUser, String gotoInterServerUser,
             SC_PARTY_MEMBER_LIST.Member newUser) { return sendCtor(protoRecipient, leaderName, outUser, gotoInterServerUser, newUser); }
 
     public static boolean sendConstructed(

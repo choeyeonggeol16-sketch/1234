@@ -2,10 +2,10 @@ package l1j.server.server.model.rank.business;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import l1j.server.server.model.L1InventoryTransaction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import java.util.logging.Level;
@@ -16,13 +16,13 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import l1j.server.Config;
-import l1j.server.server.ThreadPool;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.gametime.BaseTime;
-import l1j.server.server.model.gametime.RealTimeClock;
-import l1j.server.server.model.gametime.TimeListener;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.gametime.CDateTime;
+import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.gametime.CTimeListener;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.loader.RankLoadManager;
 import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
@@ -34,7 +34,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
 /**
  * 랭킹 비즈니스 로직.
  */
-public class RankBusiness implements TimeListener{
+public class RankBusiness implements CTimeListener{
     private static RankBusiness _instance;
     public static RankBusiness getInstance(){
         if(_instance == null)
@@ -78,7 +78,7 @@ public class RankBusiness implements TimeListener{
         _accumulate_second = 0;
         _refreshGeneration++;
         _isrun = true;
-        RealTimeClock.getInstance().addListener(this, Calendar.SECOND);
+        CGameTime.addRealListener(this, Calendar.SECOND);
         requestRefresh();
     }
 
@@ -87,22 +87,18 @@ public class RankBusiness implements TimeListener{
         _isrun = false;
         _refreshPending = false;
         _refreshGeneration++;
-        RealTimeClock.getInstance().removeListener(this, Calendar.SECOND);
+        CGameTime.removeRealListener(this, Calendar.SECOND);
     }
 
-    @Override public void onMonthChanged(BaseTime time) { }
-    @Override public void onDayChanged(BaseTime time) { }
-    @Override public void onHourChanged(BaseTime time) { }
-    @Override public void onMinuteChanged(BaseTime time) { }
 
     @Override
-    public void onSecondChanged(BaseTime time) {
+    public void onSecondChanged(CDateTime time) {
         if (!_isrun) return;
         if (++_accumulate_second >= RankLoadManager.MRK_SYS_UPDATE_CLOCK) {
             _accumulate_second = 0;
             requestRefresh();
             if (Config.멘트온오프) {
-                L1World.getInstance().broadcastServerMessage(Config.랭킹멘트);
+                CWorld.getInstance().broadcastServerMessage(Config.랭킹멘트);
             }
         } else if (_refreshPending) {
             // A rejected admission is retried by the existing clock, not inline.
@@ -125,7 +121,7 @@ public class RankBusiness implements TimeListener{
         if (!_isrun || !_refreshPending || !_refreshRunning.compareAndSet(false, true)) return;
         final long generation = _refreshGeneration;
         try {
-            ThreadPool.getInstance().execute(() -> {
+            CWorldWork.execute(() -> {
                 try {
                     if (!_isrun || _refreshGeneration != generation || !_refreshPending) return;
                     _refreshPending = false;
@@ -238,7 +234,7 @@ public class RankBusiness implements TimeListener{
     /** The rank reward and its consumable must survive or roll back together. */
     public void onExpendiantItem(L1PcInstance pc, L1ItemInstance input) {
         if (pc == null || input == null || input.getItemId() != 5990
-                || pc.getInventory().getItem(input.getId()) != input) return;
+                || pc.getInventory().GetByServerID(input.getId()) != input) return;
         if (_expendiant <= 0 || !RankLoadManager.MRK_SYS_ISON) {
             pc.sendPackets("운영자에 의해 랭킹 시스템이 중단되어 있는 상태입니다.");
             return;
@@ -325,7 +321,7 @@ public class RankBusiness implements TimeListener{
         }
     }
     
-    public void noti(CIOClient clnt, int objid){
+    public void noti(CUserSocket clnt, int objid){
         SC_TOP_RANKER_NOTI noti = RankUserLoader.getInstance().get(objid);
         if(noti != null) {
             clnt.sendPacket(noti);

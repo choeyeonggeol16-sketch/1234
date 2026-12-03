@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1EffectSpawn;
+import l1j.server.server.model.world.effect.L1EffectSpawn;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
@@ -61,13 +61,18 @@ public enum SkillExecutor {
 
         su.exSetCounterMagicEnabled(!SkillUseHelper.isExceptCounterMagic(skillId));
 
+        final L1Character primary = su.hdTarget();
         if ((skillId == L1SkillId.SHOCK_STUN
                 || skillId == L1SkillId.BONE_BREAK
                 || skillId == L1SkillId.EMPIRE
                 || skillId == L1SkillId.DESPERADO)
                 && user instanceof L1PcInstance) {
-
-            final L1Character primary = su.hdTarget();
+            if (su.hdSkillUseType() == L1SkillUse.TYPE_NORMAL && player != null
+                    && primary instanceof L1PcInstance target
+                    && (player.getZoneType() == 1 || target.getZoneType() == 1)) {
+                su.exResolveSafeZoneMeleeSkill(target);
+                return;
+            }
             if (primary != null) {
                 primary.onAction(player);
             }

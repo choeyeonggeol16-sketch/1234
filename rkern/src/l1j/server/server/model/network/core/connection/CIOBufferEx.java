@@ -1,10 +1,9 @@
 package l1j.server.server.model.network.core.connection;
 
-import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 /** L1 Java view of a pooled CIOBufferEx; JVM object layout is not the original C++ ABI. */
 public final class CIOBufferEx {
     private static final AtomicIntegerFieldUpdater<CIOBufferEx> ACTIVE =
@@ -15,16 +14,12 @@ public final class CIOBufferEx {
     private volatile int _active;
     private int _generation;
     boolean _writePrepared;
-    int _nativeSendFlags;
     boolean _packedFrames;
     // Only the internal fixed 8-byte action encoder sets this metadata.
     boolean _actionOnly;
     volatile boolean _ioPending;
     private ByteBuffer _bytes;
-    CAsyncSendConstBuffer.Source _sharedSource;
-    private ByteBuffer _sharedView;
-    boolean shared() { return _sharedView != null; }
-    private WriteBuffer _writer;
+    private Assemble _writer;
     private CIOFrame _directFrame;
     int _wireLength;
     int _frameCount;
@@ -37,11 +32,11 @@ public final class CIOBufferEx {
 
     public ByteBuffer buffer() {
         if (_active == 0) throw new IllegalStateException("lease already released");
-        return shared() ? _sharedView : _bytes;
+        return _bytes;
     }
 
-    public WriteBuffer writer() {
-        if (_active == 0 || _writer == null || shared())
+    public Assemble writer() {
+        if (_active == 0 || _writer == null)
             throw new IllegalStateException("not an active SEND lease");
         return _writer;
     }
@@ -57,8 +52,8 @@ public final class CIOBufferEx {
         return _directFrame;
     }
 
-    /** Re-arm the same pooled buffer for an existing WritablePacket.writeData(). */
-    WriteBuffer beginPacket(Class<?> packetClass) {
+    /** Re-arm the same pooled buffer for an existing IPacketWriter.writeData(). */
+    Assemble beginPacket(Class<?> packetClass) {
         if (_active != 1 || _writer == null || _writePrepared)
             throw new IllegalStateException("not a reserved SEND packet slot");
         _writer.releaseResources();
@@ -84,12 +79,11 @@ public final class CIOBufferEx {
             _frameCount = 0;
             _reservedWireBytes = send ? capacity : 0;
             _writePrepared = false;
-            _nativeSendFlags = 0;
             _packedFrames = false;
             _actionOnly = false;
             _ioPending = false;
             if (send) {
-                if (_writer == null) _writer = new WriteBuffer();
+                if (_writer == null) _writer = new Assemble();
                 _writer.armExternal(_bytes, 0, capacity);
                 _writer.beginDirect();
                 _writer.position(CIOBufferPool.HEADER_BYTES);
@@ -104,24 +98,6 @@ public final class CIOBufferEx {
             throw failure;
         }
     }
-    void startShared(CAsyncSendConstBuffer.Source source) {
-        if (_active != 0) throw new IllegalStateException("lease acquired twice");
-        _active = 1;
-        try {
-            _generation = _bucket._slots.generation(_slot);
-            _sharedView = source.wire.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN);
-            _sharedSource = source.retain();
-            _wireLength = _reservedWireBytes = _sharedView.remaining();
-            _frameCount = 1;
-            _writePrepared = _packedFrames = _actionOnly = _ioPending = false;
-            _nativeSendFlags = 0;
-        } catch (RuntimeException | Error failure) {
-            _sharedView = null;
-            ACTIVE.set(this, 0);
-            throw failure;
-        }
-    }
-
     void publish() {
         if (!ACTIVE.compareAndSet(this, 1, 2))
             throw new IllegalStateException("frame already published or released");
@@ -150,17 +126,8 @@ public final class CIOBufferEx {
             _reservedWireBytes = 0;
             if (_bytes != null) _bytes.clear();
         } catch (RuntimeException | Error failed) { failure = failed; }
-        final CAsyncSendConstBuffer.Source shared = _sharedSource;
-        _sharedSource = null;
-        _sharedView = null;
-        try { if (shared != null) shared.release(); }
-        catch (RuntimeException | Error failed) {
-            if (failure == null) failure = failed;
-            else if (failure != failed) failure.addSuppressed(failed);
-        }
         try {
             _bucket._slots.releaseOwnedLease(_slot, _generation);
-            _bucket._returns.increment();
         } catch (RuntimeException | Error failed) {
             if (failure == null) failure = failed;
             else if (failure != failed) failure.addSuppressed(failed);
@@ -169,4 +136,51 @@ public final class CIOBufferEx {
         if (failure instanceof Error error) throw error;
     }
 
+    /** Reusable direct SEND lease handle; owned by CIOBufferPool. */
+    public static final class CIOFrame {
+        private CUserSocket owner;
+        private CIOBufferEx lease;
+        private Assemble buffer;
+        private boolean active;
+        private boolean optional;
+        private int reservedBytes;
+        private int reservedTicket = -1;
+        private long reservedTicketId = -1L;
+
+        CIOFrame() {}
+        public Assemble buffer() { return buffer; }
+        void beginIO(CUserSocket owner, CIOBufferEx lease) {
+            if (active) throw new IllegalStateException("outbound frame still reserved");
+            this.owner = owner;
+            this.lease = lease;
+            this.buffer = lease.writer();
+            optional = false;
+            active = true;
+        }
+        void setReservation(int bytes, int ticket, long ticketId) {
+            if (!active) throw new IllegalStateException("frame not active");
+            reservedBytes = bytes;
+            reservedTicket = ticket;
+            reservedTicketId = ticketId;
+        }
+        int reservedBytes() { return reservedBytes; }
+        int reservedTicket() { return reservedTicket; }
+        long reservedTicketId() { return reservedTicketId; }
+        void setOptional(boolean value) { optional = value; }
+        boolean optional() { return optional; }
+        CIOBufferEx ioLease(CUserSocket owner) {
+            if (!active || this.owner != owner) throw new IllegalArgumentException("foreign frame");
+            return lease;
+        }
+        void finishIO() {
+            active = false;
+            optional = false;
+            reservedBytes = 0;
+            reservedTicket = -1;
+            reservedTicketId = -1L;
+            owner = null;
+            lease = null;
+            buffer = null;
+        }
+    }
 }

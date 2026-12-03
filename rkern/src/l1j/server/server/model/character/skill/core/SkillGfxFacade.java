@@ -28,6 +28,7 @@ public enum SkillGfxFacade {
                 su.exTargetY(),
                 su.hdGetBuffIconDuration(),
                 su.exSkillTimeSec(),
-                su.hdCalcType());
+                su.hdCalcType(),
+                su.exFailReason());
     }
 }

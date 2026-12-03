@@ -1,12 +1,10 @@
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.ActionCodes;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -49,28 +47,22 @@ public final class TomahawkBleedService {
         // 2 ~ 6틱 랜덤. 6초 고정 아님.
         final int ticks = 2 + su.hdRandom().nextInt(5);
 
-        final int totalBleed = Math.max(1, casterLv * 2);
+        startResolvedFromOwner(target, caster.getId(), casterLv, ticks);
+    }
+
+    /** Already on the recipient controller; no extra worker or per-tick allocation. */
+    void startResolvedFromOwner(final L1Character target, final int attackerId,
+            final int attackerLevel, final int ticks) {
+        if (target == null || attackerLevel <= 0 || ticks < 2 || ticks > 6) return;
+        final int totalBleed = Math.max(1, attackerLevel * 2);
         final int baseDamage = totalBleed / ticks;
         final int remainder = totalBleed % ticks;
-
-        /*
-         * 새 generation 발급.
-         * 같은 대상에 재시전하면 이전 wheel node는 stale 처리된다.
-         */
+        // The generation must be started by the victim's execution owner.
         final long token = target.beginTomahawkState();
-
-        if (target instanceof L1PcInstance) {
-            sendIconOn((L1PcInstance) target);
-        }
-
+        if (target instanceof L1PcInstance pc) sendIconOn(pc);
         CIOThreadCallback.getInstance().markTomahawkActive(
-                target,
-                caster.getId(),
-                target.getMapId(),
-                ticks,
-                baseDamage,
-                remainder,
-                token);
+                target, attackerId, target.getMapId(), ticks,
+                baseDamage, remainder, token);
     }
 
     /**
@@ -81,8 +73,8 @@ public final class TomahawkBleedService {
             return;
         }
 
-        final L1Object obj =
-                L1World.getInstance().findObject(targetId);
+        final CWorldObject obj =
+                CWorld.getInstance().findObject(targetId);
 
         if (obj instanceof L1Character) {
             cancel((L1Character) obj);
@@ -134,8 +126,8 @@ public final class TomahawkBleedService {
          * 월드에서 사라졌거나 objectId가 다른 객체로 바뀐 경우 종료.
          * node가 target 참조를 가지고 있으므로 identity까지 확인한다.
          */
-        final L1Object live =
-                L1World.getInstance().findObject(target.getId());
+        final CWorldObject live =
+                CWorld.getInstance().findObject(target.getId());
 
         if (live != target) {
             finish(target, token);
@@ -155,8 +147,8 @@ public final class TomahawkBleedService {
 
         L1PcInstance attacker = null;
         if (attackerId != 0) {
-            final L1Object ao =
-                    L1World.getInstance().findObject(attackerId);
+            final CWorldObject ao =
+                    CWorld.getInstance().findObject(attackerId);
 
             if (ao instanceof L1PcInstance) {
                 attacker = (L1PcInstance) ao;
@@ -227,25 +219,6 @@ public final class TomahawkBleedService {
             return;
         }
 
-        // 기존 동작: 2틱부터 데미지 모션.
-        if (showMotion) {
-            final int targetId = target.getId();
-
-            if (target instanceof L1PcInstance) {
-                final L1PcInstance targetPc =
-                        (L1PcInstance) target;
-
-                SC_DoActionGFX.send(
-                        targetPc.getNetConnection(),
-                        targetId,
-                        ActionCodes.ACTION_Damage);
-            }
-
-            SC_DoActionGFX.broadcast(
-                    target,
-                    ActionCodes.ACTION_Damage);
-        }
-
         if (target instanceof L1PcInstance) {
             final L1PcInstance targetPc =
                     (L1PcInstance) target;
@@ -267,17 +240,19 @@ public final class TomahawkBleedService {
                 dmg = 0;
             }
 
-            targetPc.receiveDamage(caster, dmg);
+            targetPc.receivePeriodicDamage(caster, dmg, showMotion);
             return;
         }
 
-        if (target instanceof L1NpcInstance) {
-            ((L1NpcInstance) target).receiveDamage(caster, dmg);
+        if (target instanceof L1NpcInstance npc) {
+            if (showMotion) npc.receiveDamageWithMotion(caster, dmg);
+            else npc.receiveDamage(caster, dmg);
             return;
         }
 
         try {
-            target.receiveDamage(caster, dmg);
+            if (showMotion) target.receiveDamageWithMotion(caster, dmg);
+            else target.receiveDamage(caster, dmg);
         } catch (Throwable ignore) {
         }
     }

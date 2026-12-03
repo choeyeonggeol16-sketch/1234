@@ -1,17 +1,13 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2RewardGrade;
 
 /**
  * SC_MONSTER_BOOK_V2_REWARD_ACK (0x032C)
  * 와이어: deck_index(f1,varint) grade(f2,enum) result(f3,enum) reward_exp_amount(f4,varint,옵션)
- * eResultCode는 공용이라 MJ enum 재사용 (BQS 이관 시 이동).
+ * eResultCode는 공용이라 server enum 재사용 (BQS 이관 시 이동).
  */
 public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
 
@@ -23,7 +19,6 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
 
     private SC_MONSTER_BOOK_V2_REWARD_ACK() {}
 
-    // ── MJ와 동일 시그니처 (호출부 import 교체만으로 호환) ──
     public static SC_MONSTER_BOOK_V2_REWARD_ACK newInstance() {
         return new SC_MONSTER_BOOK_V2_REWARD_ACK();
     }
@@ -115,7 +110,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            CIOClient recipient, int _deckIndex, eMonsterBookV2RewardGrade _grade, eResultCode _result,
+            CUserSocket recipient, int _deckIndex, eMonsterBookV2RewardGrade _grade, eResultCode _result,
             int _rewardExpAmount, boolean _hasRewardExp) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_MONSTER_BOOK_V2_REWARD_ACK, Proto.capacityBound(1024L));
         if (writer == null) return false;
@@ -133,7 +128,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_MONSTER_BOOK_V2_REWARD_ACK);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         int proto36_deckIndex = 0;
         eMonsterBookV2RewardGrade proto36_grade = null;
         eResultCode proto36_result = null;
@@ -144,7 +139,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
         return sendFields(protoRecipient, proto36_deckIndex, proto36_grade, proto36_result, proto36_rewardExpAmount, proto36_hasRewardExp);
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient) {
         return sendCtor(protoRecipient);
     }
 
@@ -152,7 +147,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
 
-    public static boolean sendNewInstance(CIOClient protoRecipient, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
         int pWire_deckIndex = 0;
                 eMonsterBookV2RewardGrade pWire_grade = null;
                 eResultCode pWire_result = null;
@@ -171,7 +166,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
     public static boolean sendNewInstance(L1PcInstance protoRecipient, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), deckIndex, grade, result);
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 

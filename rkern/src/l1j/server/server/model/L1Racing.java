@@ -6,6 +6,9 @@
  */
 
 package l1j.server.server.model;
+
+import l1j.server.server.model.character.transform.TransformType;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_GameList;
 
 import l1j.server.server.model.network.core.sc.packet.SC_GameRap;
@@ -15,8 +18,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_GameOver;
 import l1j.server.server.model.network.core.sc.packet.SC_GameStart;
 import java.util.ArrayList;
 
-import l1j.server.server.ThreadPool;
-import l1j.server.server.model.Instance.L1DoorInstance;
+import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_EtcPacket;
@@ -125,7 +129,7 @@ public class L1Racing implements Runnable
 	 * Thread abstract Method 
 	*/
 	private int Rnd(int rnd){
-		return (int)(Math.random() * rnd);
+		return (int)(GameRandom.nextDouble() * rnd);
 	}
 
 	@Override
@@ -141,11 +145,11 @@ public class L1Racing implements Runnable
 
 						npcBroadcast("잠시후 펫 레이싱을 진행하겠습니다.");
 
-						ThreadPool.getInstance().scheduleRequired(this, 60000L);
+						CInstanceWork.scheduleRequired(this, 60000L);
 					}
 					else
 					{
-						ThreadPool.getInstance().scheduleRequired(this, 1000L);
+						CInstanceWork.scheduleRequired(this, 1000L);
 					}
 				}
 				break;
@@ -165,7 +169,7 @@ public class L1Racing implements Runnable
 						_executeStatus = EXECUTE_STATUS_NONE;					
 					}
 
-					ThreadPool.getInstance().scheduleRequired(this, 1000L);
+					CInstanceWork.scheduleRequired(this, 1000L);
 				}
 				break;
 
@@ -181,7 +185,7 @@ public class L1Racing implements Runnable
 						_executeStatus = EXECUTE_STATUS_PROGRESS;
 					}
 
-					ThreadPool.getInstance().scheduleRequired(this, 1000L);
+					CInstanceWork.scheduleRequired(this, 1000L);
 				}
 				break;
 
@@ -193,11 +197,11 @@ public class L1Racing implements Runnable
 						if( endCountDown() )
 						{
 							_executeStatus = EXECUTE_STATUS_FINALIZE;
-							ThreadPool.getInstance().scheduleRequired(this, 5 * 60 * 000L);
+							CInstanceWork.scheduleRequired(this, 5 * 60 * 000L);
 						}
 						else
 						{
-							ThreadPool.getInstance().scheduleRequired(this, 1000L);
+							CInstanceWork.scheduleRequired(this, 1000L);
 						}
 					}
 					else
@@ -212,7 +216,7 @@ public class L1Racing implements Runnable
 							endGame();
 
 						}
-						ThreadPool.getInstance().scheduleRequired(this, 1000L);
+						CInstanceWork.scheduleRequired(this, 1000L);
 					}
 				}
 				break;
@@ -222,7 +226,7 @@ public class L1Racing implements Runnable
 					_executeStatus = EXECUTE_STATUS_NONE;
 					setGameStatus(STATUS_NONE);
 
-					ThreadPool.getInstance().scheduleRequired(this, 1000L);
+					CInstanceWork.scheduleRequired(this, 1000L);
 				}
 				break;
 			}
@@ -240,11 +244,11 @@ public class L1Racing implements Runnable
 			}
 		}
 
-		for (L1PcInstance pc : L1World.getInstance().getAllPlayers3())
+		for (L1PcInstance pc : CWorld.getInstance().getAllPlayers3())
 		{
 			if( pc.getMapId() == getMapId() && !isMember(pc))
 			{
-				pc.start_teleport(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
+				pc.TeleportToLocation(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
 			}
 		}
 	}
@@ -306,10 +310,9 @@ public class L1Racing implements Runnable
 					if(pc.getMapId() == getMapId()){
 					// 경기 최소 인원이 2명이 만족하지 않아 경기를 강제 종료 합니다. 1000 아데나를 돌려 드렸습니다.
 						sendGameNotice(shared,pc);
-						pc.getInventory().storeItem(40308, 1000); // 1000 아데나 지급
+						pc.getInventory().CreateOrAddItem(40308, 1000); // 1000 아데나 지급
 
-//						L1Teleport.teleport(pc, 32616 + Rnd(4), 32774 + Rnd(4), (short)4, 5, true);
-						pc.start_teleport(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
+						pc.TeleportToLocation(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
 					}
 					removeMember(pc);
 
@@ -332,7 +335,7 @@ public class L1Racing implements Runnable
             final var etcShared = openGameBroadcast(SC_EtcPacket.nativeWriter());
             try {
 for(L1PcInstance pc : toArray(일반)){
-			L1PolyMorph.doPoly(pc, 5065, 1000,L1PolyMorph.MORPH_BY_NPC, false); //아기 진돗
+			pc.Transform(5065, 1000,TransformType.NPC, false); //아기 진돗
 			sendGameNotice(startShared,pc);
 			sendGameNotice(rapShared,pc);
             try {
@@ -358,29 +361,20 @@ for(L1PcInstance pc : toArray(일반)){
 	
 	private void openDoor()
 	{
-		L1DoorInstance door = null;
-		for (L1Object object : L1World.getInstance().getObject()) {
-			if (object instanceof L1DoorInstance) {
-				door = (L1DoorInstance) object;
-
-				if (door.getCurrentSpriteId() == 6677){
-					door.open();
-				}
-			}
-		}
+		setDoorsOpen(true);
 	}
 	
 	private void closeDoor()
 	{
-		L1DoorInstance door = null;
-		for (L1Object object : L1World.getInstance().getObject()) {
-			if (object instanceof L1DoorInstance) {
-				door = (L1DoorInstance) object;
+		setDoorsOpen(false);
+	}
 
-				if (door.equalsCurrentSprite(6677)){
-					door.close();
-				}
-			}
+	private void setDoorsOpen(boolean open) {
+		final CWorld world = CWorld.getInstance();
+		for (CDoor door : CDoorDB.getInstance().GetSpriteDoors(6677)) {
+			if (!door.equalsCurrentSprite(6677) || world.findObject(door.getId()) != door) continue;
+			if (open) door.Open();
+			else door.Close();
 		}
 	}
 
@@ -399,16 +393,11 @@ for(L1PcInstance pc : toArray(일반)){
 	
 	private void npcBroadcast(String msg)
 	{
-		for(L1Object obj : L1World.getInstance().getObject2()){
-			if(obj instanceof L1NpcInstance){
-				L1NpcInstance npc = (L1NpcInstance)obj;
-				if(npc.getNpcTemplate().get_npcId() == 300000){
-					try { SC_NpcChatPacket.broadcastNpc(npc, npc, "잠시후 펫 레이싱을 진행하겠습니다.", 2); }
-                    catch (RuntimeException failure) {
-                        GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
-                                "Racing NPC notice failed", failure);
-                    }
-				}			
+		for (L1NpcInstance npc : CWorld.getInstance().getNpcsByTemplateId(300000)) {
+			try {
+				SC_NpcChatPacket.broadcastNpc(npc, npc, "잠시후 펫 레이싱을 진행하겠습니다.", 2);
+			} catch (RuntimeException failure) {
+				GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING, "Racing NPC notice failed", failure);
 			}
 		}
 	}
@@ -434,7 +423,7 @@ for(int i = 0; i < 18; i++)
 			for (L1PcInstance pc : toArray(i)) {
 				if (pc.getMapId() == getMapId()) {
 					sendGameNotice(shared,pc);
-					pc.start_teleport(32624, 32813, 4, 5, 169, true, false);
+					pc.TeleportToLocation(32624, 32813, 4, 5, 169, true, false);
 				}
 			}
 		}
@@ -470,7 +459,7 @@ for(int i = 0; i < 18; i++)
 
 		final var shared = openGameBroadcast(SC_GameOver.nativeWriter());
 		try {
-for(L1PcInstance c : L1World.getInstance().getAllPlayers()){
+for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 			if(c.getMapId() == getMapId()){
 				sendGameNotice(shared,c);
 			}

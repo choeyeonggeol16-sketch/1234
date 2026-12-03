@@ -1,11 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
  * SC_CRAFT_BATCH_ACK (0x005D) — 배치 제작 결과. 
@@ -37,7 +33,7 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _eResult);              // enum == int32 (varint) — MJ writeEnum과 동일 wire
+        w.int32(1, _eResult);              // enum == int32 (varint) — server writeEnum과 동일 wire
         w.int32(2, _batchTransactionId);
     }
 
@@ -52,7 +48,7 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _eResult, _batchTransactionId);
     }
 
-    public static boolean sendFields(CIOClient recipient, int _eResult, int _batchTransactionId) {
+    public static boolean sendFields(CUserSocket recipient, int _eResult, int _batchTransactionId) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_CRAFT_BATCH_ACK, Proto.capacityBound(1024L));
         if (writer == null) return false;
         try {
@@ -69,7 +65,7 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_CRAFT_BATCH_ACK);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient, int eResult, int batchTransactionId) {
+    private static boolean sendCtor(CUserSocket protoRecipient, int eResult, int batchTransactionId) {
         int proto27_eResult = 0;
         int proto27_batchTransactionId = 0;
 
@@ -79,7 +75,7 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
         return sendFields(protoRecipient, proto27_eResult, proto27_batchTransactionId);
     }
     public static boolean sendConstructed(
-            CIOClient protoRecipient, int eResult, int batchTransactionId) { return sendCtor(protoRecipient, eResult, batchTransactionId); }
+            CUserSocket protoRecipient, int eResult, int batchTransactionId) { return sendCtor(protoRecipient, eResult, batchTransactionId); }
 
     public static boolean sendConstructed(
             L1PcInstance protoRecipient, int eResult, int batchTransactionId) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), eResult, batchTransactionId); }

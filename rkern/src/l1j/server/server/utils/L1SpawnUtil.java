@@ -1,48 +1,58 @@
 package l1j.server.server.utils;
 
+import l1j.server.server.datatables.CObjectDB;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.IndunSystem.Orim.OrimController;
+import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.NpcTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
 import l1j.server.server.model.Instance.L1MerchantInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.shared.GameRandom;
 
 public class L1SpawnUtil {
 	private static Logger _log = Logger.getLogger(L1SpawnUtil.class.getName());
 
+	private static boolean isPassableSpawnTile(L1NpcInstance npc) {
+		final L1Map map = npc.getMap();
+		final int x = npc.getX();
+		final int y = npc.getY();
+		return map.isInMap(x, y) && map.isPassable(x, y);
+	}
+
 	public static L1NpcInstance spawnAndGet(L1PcInstance pc, int npcId, int randomRange, int timeMillisToDelete) {
 		L1NpcInstance npc = null;
 		try {
-			npc = NpcTable.getInstance().newNpcInstance(npcId);
+			npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 			if (randomRange == 0) {
-				npc.getLocation(). set(pc.getLocation());
-				npc.getLocation(). forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(pc.getX() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(pc.getY() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
+					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation(). set(pc.getLocation());
-					npc.getLocation(). forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 
@@ -50,7 +60,10 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return null;
+            }
 			
 			if (npcId == 181164) { //기르타스 큰화염
 			    SC_WorldPutObject.broadcastNpc(npc);
@@ -64,7 +77,7 @@ public class L1SpawnUtil {
 			    npc.setStatus(8);
 			}
 			npc.getNpcTemplate().doBornNpc(npc);
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			if (0 < timeMillisToDelete) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -77,26 +90,26 @@ public class L1SpawnUtil {
 	
 	public static L1NpcInstance spawn(L1PcInstance pc, int npcId, int randomRange, int timeMillisToDelete, int d) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 			if (randomRange == 0) {
-				npc.getLocation().set(pc.getLocation());
-				npc.getLocation().forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(pc.getX() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(pc.getY() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
+					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(pc.getLocation());
-					npc.getLocation().forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 
@@ -104,7 +117,7 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			CWorld.getInstance().storeAndEnterWorld(npc);
 
 			if (npcId == 181164) { // 기르타스 큰화염
 				SC_WorldPutObject.broadcastNpc(npc);
@@ -118,7 +131,7 @@ public class L1SpawnUtil {
 				npc.setStatus(8);
 			}
 			npc.getNpcTemplate().doBornNpc(npc);
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			if (0 < timeMillisToDelete) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -132,26 +145,26 @@ public class L1SpawnUtil {
 
 	public static void spawn(L1PcInstance pc, int npcId, int randomRange, int timeMillisToDelete) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance(). newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 			if (randomRange == 0) {
-				npc.getLocation(). set(pc.getLocation());
-				npc.getLocation(). forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(pc.getX() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(pc.getY() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
+					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation(). set(pc.getLocation());
-					npc.getLocation(). forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 
@@ -159,7 +172,10 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return;
+            }
 			
 			if (npcId == 181164) { //기르타스 큰화염
 			    SC_WorldPutObject.broadcastNpc(npc);
@@ -173,7 +189,7 @@ public class L1SpawnUtil {
 			    npc.setStatus(8);
 			}
 			npc.getNpcTemplate().doBornNpc(npc);
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			if (0 < timeMillisToDelete) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -185,21 +201,23 @@ public class L1SpawnUtil {
 	
 	public static void spawngmcmd(L1PcInstance pc, int npcId) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance(). newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
-			npc.getLocation(). set(pc.getLocation());
-			//npc.getLocation(). forward(pc.getHeading());
+			npc.CopyPositionFrom(pc);
 			
 			npc.setHomeX(pc.getX());
 			npc.setHomeY(pc.getY());
 			npc.setHeading(pc.getHeading());
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return;
+            }
 			
 			
 
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			
 		} catch (Exception e) {
@@ -212,34 +230,34 @@ public class L1SpawnUtil {
 	 * @param timeMillisToDelete @param movemap (이동시킬 맵을 설정한다 - 안타레이드) */
 	public static void spawn2(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int movemap) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(map);
 			if (randomRange == 0) {
-				npc.getLocation().set(x,y,map);
-				npc.getLocation().forward(5);
+				npc.setLocation(x, y, map);
+				npc.forwardPosition(5);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(x + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(y + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					npc.setX(x + GameRandom.spawnOffset(randomRange));
+					npc.setY(y + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(x,y,map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				}
 			}
 
 			if (npc.getNpcId() == 900007 || npc.getNpcId() == 900015 || npc.getNpcId() == 900036 || npc.getNpcId() == 900219) {
 				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 				        SC_DoActionGFX.nativeWriter(npc.getId(), ActionCodes.ACTION_AxeWalk), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				    for (L1PcInstance _pc : L1World.getInstance().getVisiblePlayer(npc)) {
+				    for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
 				        npc.onPerceive(_pc);
 				        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, _pc);
 				    }
@@ -250,7 +268,7 @@ public class L1SpawnUtil {
 			}
 			/*
 			if (npc.getNpcId() == 460000365) {
-				for (L1PcInstance _pc : L1World.getInstance().getVisiblePlayer(npc)) {
+				for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
 					npc.onPerceive(_pc);
 					SC_DoActionGFX.send(_pc.getNetConnection(), npc.getId(), 95);
 				}
@@ -266,11 +284,11 @@ public class L1SpawnUtil {
 				fobj.setMoveMapId(movemap);
 			}
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			CWorld.getInstance().storeAndEnterWorld(npc);
 			if (npc.getNpcId() == 460000365) {
 			npc.getNpcTemplate().doBornNpc(npc);
 			}
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			if (0 < timeMillisToDelete) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -283,34 +301,34 @@ public class L1SpawnUtil {
 	public static void spawn3(int x, int y, short MapId, int Heading, int npcId, int randomRange, boolean isUsePainwand,
 			int timeMillisToDelete) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(MapId);
 			if (randomRange == 0) {
-				npc.getLocation().forward(Heading);
+				npc.forwardPosition(Heading);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(x + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(y + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if ((npc.getMap().isInMap(npc.getLocation())) && (npc.getMap().isPassable(npc.getLocation()))) {
+					npc.setX(x + GameRandom.spawnOffset(randomRange));
+					npc.setY(y + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1L);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().forward(Heading);
+					npc.forwardPosition(Heading);
 				}
 			}
 
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(Heading);
-			L1World.getInstance().storeAndEnterWorld(npc);
+			CWorld.getInstance().storeAndEnterWorld(npc);
 
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(0);
 			if (timeMillisToDelete > 0) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -323,34 +341,34 @@ public class L1SpawnUtil {
 	public static L1MonsterInstance spawnfieldboss(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int movemap) {
 		L1NpcInstance npc = null;
 		try {
-			npc = NpcTable.getInstance().newNpcInstance(npcId);
+			npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(map);
 			if (randomRange == 0) {
-				npc.getLocation().set(x,y,map);
-				npc.getLocation().forward(5);
+				npc.setLocation(x, y, map);
+				npc.forwardPosition(5);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(x + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(y + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					npc.setX(x + GameRandom.spawnOffset(randomRange));
+					npc.setY(y + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(x,y,map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				}
 			}
 
 			if (npc.getNpcId() == 900007 || npc.getNpcId() == 900015 || npc.getNpcId() == 900036 || npc.getNpcId() == 900219) {
 				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 				        SC_DoActionGFX.nativeWriter(npc.getId(), ActionCodes.ACTION_AxeWalk), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				    for (L1PcInstance _pc : L1World.getInstance().getVisiblePlayer(npc)) {
+				    for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
 				        npc.onPerceive(_pc);
 				        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, _pc);
 				    }
@@ -362,7 +380,7 @@ public class L1SpawnUtil {
 			if (npc.getNpcId() == 460000365) {
 				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 				        SC_DoActionGFX.nativeWriter(npc.getId(), 95), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				    for (L1PcInstance _pc : L1World.getInstance().getVisiblePlayer(npc)) {
+				    for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
 				        npc.onPerceive(_pc);
 				        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, _pc);
 				    }
@@ -380,8 +398,8 @@ public class L1SpawnUtil {
 				fobj.setMoveMapId(movemap);
 			}
 
-			L1World.getInstance().storeAndEnterWorld(npc);
-			npc.getLight().turnOnOffLight();
+			CWorld.getInstance().storeAndEnterWorld(npc);
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			if (0 < timeMillisToDelete) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -398,7 +416,7 @@ public class L1SpawnUtil {
 			int heading, int timeMinToDelete) {
 		L1NpcInstance npc = null;
 		try {
-			npc = NpcTable.getInstance().newNpcInstance(npcId);
+			npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(mapid);
 			npc.setX(x);
@@ -407,7 +425,10 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(heading);
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
+                npc.dispose();
+                return null;
+            }
 
 			if (0 < timeMinToDelete) {
 				npc.startTimedDelete(timeMinToDelete);  
@@ -421,11 +442,11 @@ public class L1SpawnUtil {
 	public static void spawn10(int x, int y, short map, int heading,
 			int npcId, int timeMillisToDelete, L1Clan clan) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());					
 			npc.setMap(map);
-			npc.getLocation().set(x, y, map);
-			npc.getLocation().forward(heading);
+			npc.setLocation(x, y, map);
+			npc.forwardPosition(heading);
 			
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
@@ -437,9 +458,9 @@ public class L1SpawnUtil {
 				mer.setClanname(clan.getClanName());
 			}
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			CWorld.getInstance().storeAndEnterWorld(npc);
 
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			if (0 < timeMillisToDelete) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -452,34 +473,34 @@ public class L1SpawnUtil {
 	
 	public static void spawn5(int x, int y, short MapId, int Heading, int npcId, int randomRange, boolean isUsePainwand) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(MapId);
 			if (randomRange == 0) {
-				npc.getLocation().forward(Heading);
+				npc.forwardPosition(Heading);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(x + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(y + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					npc.setX(x + GameRandom.spawnOffset(randomRange));
+					npc.setY(y + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().forward(Heading);
+					npc.forwardPosition(Heading);
 				}
 			}
 
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(npc.getHeading());
-			L1World.getInstance().storeAndEnterWorld(npc);
+			CWorld.getInstance().storeAndEnterWorld(npc);
 
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 
 			if (npc.getMapId() == 9101) {
@@ -500,36 +521,36 @@ public class L1SpawnUtil {
 	
 	public static void spawn(L1NpcInstance pc, int npcId, int randomRange) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 
 			if (randomRange == 0) {
-				npc.getLocation().set(pc.getLocation());
-				npc.getLocation().forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(pc.getX() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(pc.getY() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
+					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(pc.getLocation());
-					npc.getLocation().forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
 			
-			L1World.getInstance().storeAndEnterWorld(npc);
-			npc.getLight().turnOnOffLight();
+			CWorld.getInstance().storeAndEnterWorld(npc);
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -539,27 +560,27 @@ public class L1SpawnUtil {
 	//타임밀리
 	public static void spawn6(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int movemap) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(map);
 			if (randomRange == 0) {
-				npc.getLocation().set(x, y, map);
-				npc.getLocation().forward(5);
+				npc.setLocation(x, y, map);
+				npc.forwardPosition(5);
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(x + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(y + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+					npc.setX(x + GameRandom.spawnOffset(randomRange));
+					npc.setY(y + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(x, y, map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				}
 			}
 
@@ -567,9 +588,9 @@ public class L1SpawnUtil {
 			npc.setHomeY(npc.getY());
 			npc.setHeading(4);
 
-			L1World.getInstance().storeAndEnterWorld(npc);
+			CWorld.getInstance().storeAndEnterWorld(npc);
 
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			if (0 < timeMillisToDelete) {
 				npc.startTimedDelete(timeMillisToDelete);  
@@ -584,27 +605,27 @@ public class L1SpawnUtil {
 		L1NpcInstance npc = null;
 		try {
 			for (int i = 0; i < count; i++) {
-				npc = NpcTable.getInstance().newNpcInstance(npcId);
+				npc = CObjectDB.CreateNPC(npcId);
 				npc.setId(IdFactory.getInstance().nextId());
 				npc.setMap(map);
 				if (randomRange == 0) {
-					npc.getLocation().set(x, y, map);
-					npc.getLocation().forward(5);
+					npc.setLocation(x, y, map);
+					npc.forwardPosition(5);
 				} else {
 					int tryCount = 0;
 					do {
 						tryCount++;
-						npc.setX(x + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-						npc.setY(y + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-						if (npc.getMap().isInMap(npc.getLocation()) && npc.getMap().isPassable(npc.getLocation())) {
+						npc.setX(x + GameRandom.spawnOffset(randomRange));
+						npc.setY(y + GameRandom.spawnOffset(randomRange));
+						if (isPassableSpawnTile(npc)) {
 							break;
 						}
 						Thread.sleep(1);
 					} while (tryCount < 50);
 
 					if (tryCount >= 50) {
-						npc.getLocation().set(x, y, map);
-						npc.getLocation().forward(5);
+						npc.setLocation(x, y, map);
+						npc.forwardPosition(5);
 					}
 				}
 
@@ -617,9 +638,9 @@ public class L1SpawnUtil {
 					mon.setMovementDistance(15);
 				}
 
-				L1World.getInstance().storeAndEnterWorld(npc);
+				CWorld.getInstance().storeAndEnterWorld(npc);
 
-				npc.getLight().turnOnOffLight();
+				npc.refreshLight();
 				npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 				if (0 < timeMillisToDelete) {
 					npc.startTimedDelete(timeMillisToDelete);  
@@ -634,37 +655,37 @@ public class L1SpawnUtil {
 	
 	public static void spawn(L1NpcInstance pc, int npcId, int randomRange, int timeMillisToDelete) {
 		try {
-			L1NpcInstance npc = NpcTable.getInstance().newNpcInstance(npcId);
+			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(pc.getMapId());
 
 			if (randomRange == 0) {
-				npc.getLocation().set(pc.getLocation());
-				npc.getLocation().forward(pc.getHeading());
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
 			} else {
 				int tryCount = 0;
 				do {
 					tryCount++;
-					npc.setX(pc.getX() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					npc.setY(pc.getY() + (int) (Math.random() * randomRange) - (int) (Math.random() * randomRange));
-					if (npc.getMap(). isInMap(npc.getLocation()) && npc.getMap(). isPassable(npc.getLocation())) {
+					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
+					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
+					if (isPassableSpawnTile(npc)) {
 						break;
 					}
 					Thread.sleep(1);
 				} while (tryCount < 50);
 
 				if (tryCount >= 50) {
-					npc.getLocation().set(pc.getLocation());
-					npc.getLocation().forward(pc.getHeading());
+					npc.CopyPositionFrom(pc);
+					npc.forwardPosition(pc.getHeading());
 				}
 			}
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(pc.getHeading());
 			
-			L1World.getInstance().storeAndEnterWorld(npc);
+			CWorld.getInstance().storeAndEnterWorld(npc);
 			
-			npc.getLight().turnOnOffLight();
+			npc.refreshLight();
 			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
 			
 			if (0 < timeMillisToDelete) {

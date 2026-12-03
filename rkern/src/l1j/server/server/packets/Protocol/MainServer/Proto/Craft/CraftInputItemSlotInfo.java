@@ -2,8 +2,8 @@ package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.util.LinkedList;
 
-import l1j.server.server.model.L1Inventory;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.inventory.CInventory;
 
 /**
  * 유저가 제작 요청 시 보낸 재료 슬롯 정보 (CS_CRAFT_MAKE_REQ repeated slotInfo 항목).
@@ -17,6 +17,7 @@ public class CraftInputItemSlotInfo {
     private int _elemental_enchant_type;
     private int _elemental_enchant_value;
     private int _bless;
+    private L1ItemInstance consumedItem;
 
     private LinkedList<TemporaryRemovedItemInstance> _temporaryRemovedItems;
     private int _temporaryRemovedCount;
@@ -43,7 +44,7 @@ public class CraftInputItemSlotInfo {
                 || itemId == 222340 || itemId == 222341;  // 검은빛(일반/축복)
     }
 
-    /** 인벤 아이템이 이 슬롯의 요구사항과 일치하는지 — MJ 원본 그대로 */
+    /** 인벤 아이템이 이 슬롯의 요구사항과 일치하는지 — server 원본 그대로 */
     public boolean isInput(L1ItemInstance item){
         if(_item_name_id != item.getItem().getItemDescId())
             return false;
@@ -54,11 +55,6 @@ public class CraftInputItemSlotInfo {
 
         if(_enchant != item.getEnchantLevel())
             return false;
-
-        if(item.isStackable()){
-            if(_count > item.getCount())
-                return false;
-        }
 
         if(_elemental_enchant_type >= 1 && _elemental_enchant_type <= 4)
             return L1ItemInstance.equalsElement(item, _elemental_enchant_type, _elemental_enchant_value);
@@ -76,7 +72,7 @@ public class CraftInputItemSlotInfo {
         return _temporaryRemovedCount >= _count;
     }
 
-    public void doRemoved(L1Inventory inv){
+    public void doRemoved(CInventory inv){
         for(TemporaryRemovedItemInstance removed : _temporaryRemovedItems){
             if(_temporaryRemovedCount <= 0)
                 break;
@@ -86,7 +82,7 @@ public class CraftInputItemSlotInfo {
                 if(cnt > removed.count)
                     cnt = removed.count;
             }
-            inv.removeItem(removed.item, cnt);
+            inv.DeleteItemAmount(removed.item, cnt);
             _temporaryRemovedCount -= cnt;
         }
         clearRemoved();
@@ -98,26 +94,33 @@ public class CraftInputItemSlotInfo {
         _temporaryRemovedCount = 0;
     }
 
-    /** 서버 정의 재료(craftinfo)와 유저 슬롯 검증 — 신규 CraftInputItem 기준 */
-    public boolean validation(CraftInputItem input){
-        if(input.get_nameId() != _item_name_id)
-            return false;
-
-        int bless = input.get_bless();
-        if(bless != 3 && bless != _bless)
-            return false;
-        _bless = bless; 
-
-        if(!input.get_allEnchantsAllowed() && input.get_enchant() != _enchant)
-            return false;
-
-        int elementalType = input.get_elementalEnchantType();
-        if(elementalType >= 1 && elementalType <= 4){
-            if(elementalType != _elemental_enchant_type || input.get_elementalEnchantValue() != _elemental_enchant_value)
-                return false;
-        }
-        return true;
+    boolean validAttributes() {
+        return _elemental_enchant_type == 0 && _elemental_enchant_value == 0
+                || L1ItemInstance.calculateElementalEnchant(_elemental_enchant_type, _elemental_enchant_value) != 0;
     }
+
+    /** Match submitted selection fields without altering them while trying alternatives. */
+    public boolean validation(CraftInputItem input) {
+        if (input.get_nameId() != _item_name_id
+                || input.get_bless() != 3 && input.get_bless() != _bless
+                || !input.get_allEnchantsAllowed() && input.get_enchant() != _enchant) return false;
+        final int type = input.get_elementalEnchantType();
+        return type < 1 || type > 4
+                || type == _elemental_enchant_type && input.get_elementalEnchantValue() == _elemental_enchant_value;
+    }
+
+    void applyDefinition(CraftInputItem input) {
+        _count = input.get_count();
+        _bless = input.get_bless();
+    }
+
+    public void resetConsumedItem() { consumedItem = null; }
+
+    public void recordConsumption(L1ItemInstance item) {
+        if (consumedItem == null) consumedItem = item;
+    }
+
+    public L1ItemInstance consumedItem() { return consumedItem; }
 
     public static class TemporaryRemovedItemInstance {
         public final L1ItemInstance item;

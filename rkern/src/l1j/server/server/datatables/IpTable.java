@@ -27,8 +27,6 @@ import java.util.StringTokenizer;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Updator;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.BatchHandler;
 import l1j.server.server.utils.SQLUtil;
 import l1j.server.swing.chocco;
 
@@ -128,12 +126,13 @@ public class IpTable {
 		return ret;
 	}
 	public void rangeBanIp(Integer[] octet){
-		Updator.batch("insert ignore into ban_ip SET ip=?", new BatchHandler(){
-			@Override
-			public void handle(PreparedStatement pstm, int callNumber) throws Exception {
+		try {
+			DatabaseFactory.executeBatch("insert ignore into ban_ip SET ip=?", 255, (pstm, callNumber) -> {
 				pstm.setString(1, String.format("%d.%d.%d.%d", octet[0], octet[1], octet[2], callNumber + 1));
-			}			
-		}, 255);
+			});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(IpTable.class, "rangeBanIp", failure);
+		}
 	}
 	
 	public void rangeBanIp(String ip) {

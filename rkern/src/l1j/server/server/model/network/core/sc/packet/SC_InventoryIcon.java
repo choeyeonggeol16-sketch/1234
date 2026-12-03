@@ -2,16 +2,14 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.HashMap;
 
-import l1j.server.MJCTSystem.MJCTSpell;
-import l1j.server.MJCTSystem.Loader.MJCTSpellLoader;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.item.collection.CollectionSpell;
+import l1j.server.server.model.item.collection.loader.CollectionSpellLoader;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
 
 public final class SC_InventoryIcon {
 
@@ -33,7 +31,7 @@ public final class SC_InventoryIcon {
 
 	/*
 	 * iconId:
-	 *   0이면 MJCTSpell.xicon 사용
+	 *   0이면 CollectionSpell.xicon 사용
 	 *   0보다 크면 여기 등록된 아이콘 번호를 우선 사용
 	 *
 	 * tooltipId / newId / endId:
@@ -94,7 +92,7 @@ public final class SC_InventoryIcon {
 
 		/*
 		 * 기존 등록 코드 호환용.
-		 * 아이콘은 MJCTSpell.xicon을 사용한다.
+		 * 아이콘은 CollectionSpell.xicon을 사용한다.
 		 */
 		public StrMessageId(int tooltipId, int newId, int endId) {
 			this(0, tooltipId, newId, endId);
@@ -127,8 +125,8 @@ public final class SC_InventoryIcon {
 			return sid.iconId;
 		}
 
-		final MJCTSpell sp =
-				MJCTSpellLoader.getInstance().get(skillId);
+		final CollectionSpell sp =
+				CollectionSpellLoader.getInstance().get(skillId);
 
 		return sp != null ? sp.xicon : 0;
 	}
@@ -216,9 +214,9 @@ public final class SC_InventoryIcon {
                                    int skillId, int showType, long time, boolean good,
                                    int gfx, int tooltip, int startId, int endId) {
         if (pc == null) return false;
-        final CIOClient socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(packetType == 1 ? 128 : 64);
         if (frame == null) return false;
@@ -233,7 +231,7 @@ public final class SC_InventoryIcon {
         }
     }
 
-    private static void writePayload(WriteBuffer buffer, int packetType, int priority, int type,
+    private static void writePayload(Assemble buffer, int packetType, int priority, int type,
                                      int skillId, int showType, long time, boolean good,
                                      int gfx, int tooltip, int startId, int endId) {
         buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);

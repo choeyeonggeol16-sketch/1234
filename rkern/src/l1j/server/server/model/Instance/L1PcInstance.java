@@ -1,206 +1,203 @@
 package l1j.server.server.model.Instance;
-import l1j.server.server.model.character.effect.PcPassiveEffects;
-import l1j.server.server.model.character.effect.PcPotentialEffects;
-import l1j.server.server.model.character.effect.PcClanBuffEffects;
-import l1j.server.server.model.character.effect.PcWantedEffects;
-import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_ClanName;
-import l1j.server.server.model.network.core.sc.packet.SC_CastleMaster;
-
-import l1j.server.server.model.network.core.sc.packet.SC_Fishing;
-
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_Weight;
-import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
-import l1j.server.server.model.network.core.sc.packet.SC_CharSpeedUpdate;
+import l1j.server.server.model.network.core.cs.packet.CDB;
+import l1j.server.server.datatables.CObjectDB;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.sql.PreparedStatement;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Random;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicBoolean;
+import l1j.server.server.model.Attendance.AttendanceScheduler;
+import l1j.server.server.model.network.thread.CServerTimer;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import java.util.concurrent.atomic.AtomicLongFieldUpdater;
+import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.SwingUtilities;
-import javolution.util.FastMap;
-import l1j.server.Config;
-import l1j.server.MJ3SEx.EActionCodes;
-import l1j.server.MJ3SEx.Loader.SpriteInformationLoader;
-import l1j.server.MJCaptchaSystem.MJCaptcha;
-import l1j.server.MJCombatSystem.MJCombatObserver;
-import l1j.server.MJCombatSystem.Loader.MJCombatLoadManager;
-import l1j.server.MJDungeonTimer.DungeonTimeInformation;
-import l1j.server.MJDungeonTimer.DungeonTimeUserInformation;
-import l1j.server.MJDungeonTimer.Loader.DungeonTimeProgressLoader;
-import l1j.server.MJDungeonTimer.Progress.AccountTimeProgress;
-import l1j.server.MJDungeonTimer.Progress.CharacterTimeProgress;
-import l1j.server.MJDungeonTimer.Progress.DungeonTimeProgress;
-import l1j.server.MJExpAmpSystem.MJExpAmplifier;
-import l1j.server.MJInstanceSystem.MJInstanceEnums.InstStatus;
-import l1j.server.MJInstanceSystem.MJInstanceSpace;
 
-import l1j.server.MJItemSkillSystem.MJItemSkillModelLoader;
-import l1j.server.MJItemSkillSystem.Model.MJItemSkillModel;
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.MJPassiveSkill.MJPassiveInfo;
-import l1j.server.MJRaidSystem.MJRaidSpace;
-import l1j.server.MJTemplate.MJEPcStatus;
-import l1j.server.MJTemplate.MJL1Type;
-import l1j.server.MJTemplate.MJRnd;
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Selector;
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Updator;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.Handler;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.SelectorHandler;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.MJWarSystem.MJWar;
-import l1j.server.MJWarSystem.MJWarFactory.WAR_TYPE;
+
+import l1j.server.Config;
+import l1j.server.server.model.world.town.CTownMembership;
 import l1j.server.server.Account;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.GMCommands;
-import l1j.server.server.ThreadPool;
-import l1j.server.server.Opcodes;
-import l1j.server.server.RepeatTask;
-import l1j.server.server.SkillCheck;
-import l1j.server.server.Controller.FishingTimeController;
-import l1j.server.server.Controller.PremiumTimeController;
-import l1j.server.server.command.executor.L1HpBar;
+import l1j.server.server.model.character.fishing.CFishingController;
+import l1j.server.server.model.L1ExcludingList;
+import l1j.server.server.BuilderCmdHandler;
+import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.auth.captcha.Captcha;
 import l1j.server.server.datatables.CharBuffTable;
-import l1j.server.server.datatables.CharacterSlotItemTable;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.datatables.PolyTable;
-import l1j.server.server.model.Ability;
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.character.post.CPostInfoForUser;
+import l1j.server.server.model.world.community.CCommunity;
+import l1j.server.server.model.character.transform.CTransformDB;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.L1ChatParty;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1DeathMatch;
-import l1j.server.server.model.L1DwarfForPackageInventory;
-import l1j.server.server.model.L1EquipmentSlot;
-import l1j.server.server.model.L1HateList;
+import l1j.server.server.model.inventory.CUserEquipment;
+import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.L1HauntedHouse;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1Karma;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Party;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1PinkName;
-import l1j.server.server.model.L1PolyMorph;
-import l1j.server.server.model.L1Quest;
+import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.LocalWorldMap;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.character.transform.CTransform;
+import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.L1Racing;
 import l1j.server.server.model.L1ReturnStatTemp;
 import l1j.server.server.model.L1SmallIntMap;
-import l1j.server.server.model.L1StatReset;
 import l1j.server.server.model.L1TownLocation;
-import l1j.server.server.model.L1Trade;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.ReportDeley;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.inventory.CTradeManager;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.world.instance.CInstantZone;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
+import l1j.server.server.model.character.CYieldLock;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.action.CCreatureController;
-import l1j.server.server.model.character.Utill.PcBaseAbilityCache;
-import l1j.server.server.model.character.scheduler.AutoSaveChaQuitCheckScheduler;
+import l1j.server.server.model.character.animation.EActionCodes;
+import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
+import l1j.server.server.model.character.combat.arena.CombatObserver;
+import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
+import l1j.server.server.model.character.effect.PcClanBuffEffects;
+import l1j.server.server.model.character.effect.PcPassiveEffects;
+import l1j.server.server.model.character.effect.PcPotentialEffects;
+import l1j.server.server.model.character.effect.PcWantedEffects;
+import l1j.server.server.model.character.experience.amplifier.ExpAmplifier;
+import l1j.server.server.model.character.itemreuse.SharedReuseDelaysOfItems;
 import l1j.server.server.model.character.scheduler.CRegenController;
-import l1j.server.server.model.character.scheduler.CharTamScheduler;
-import l1j.server.server.model.character.scheduler.PcInventoryExpiryScheduler;
+import l1j.server.server.model.character.scheduler.CInventoryExpiry;
+import l1j.server.server.model.character.skill.L1BuffUtil;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.character.slot.SlotChangeManager;
-import l1j.server.server.model.classes.L1ClassFeature;
-import l1j.server.server.model.gametime.L1GameTimeCarrier;
+import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.character.skill.passive.PassiveInfo;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.character.slot.SwapSlotItems;
+import l1j.server.server.model.character.classinfo.EClassesType;
 import l1j.server.server.model.item.Card.L1CardCollection;
 import l1j.server.server.model.item.Exp.ExpBonusState;
-import l1j.server.server.model.item.teleport.L1Teleport;
-import l1j.server.server.model.network.packet.ServerPacket;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.item.proc.CItemTriggerSkill;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
+import l1j.server.server.model.character.combat.CHalphasDivine;
+import l1j.server.server.model.character.teleport.CCharacterTeleport;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
+import l1j.server.server.model.network.core.sc.packet.SC_CastleMaster;
+import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
+import l1j.server.server.model.network.core.sc.packet.SC_CharSpeedUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
+import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_ClanName;
+import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
+import l1j.server.server.model.network.core.sc.packet.SC_Fishing;
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.network.core.sc.packet.SC_Teleport;
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.rank.loader.RankUserLoader;
-import l1j.server.server.monitor.Logger.ItemActionType;
-import l1j.server.server.monitor.LoggerInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
-import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoOutputStream;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceUserFlag;
-import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
-import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
-import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_Invis;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
-import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
-
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1BookMark;
-import l1j.server.server.templates.L1QuestInfo;
-import l1j.server.server.utils.CalcStat;
-import l1j.server.server.utils.CommonUtil;
-import l1j.server.server.utils.MJCommons;
-import l1j.server.server.utils.ServerMessage;
-import l1j.server.server.utils.eKind;
-import l1j.server.swing.chocco;
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Lawful;
+import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
+import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_PinkName;
 import l1j.server.server.model.network.core.sc.packet.SC_Poison;
-import l1j.server.server.model.character.CYieldLock;
+import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
+import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_Teleport;
+import l1j.server.server.model.network.core.sc.packet.SC_Weight;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.network.packet.CServerPacket;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.model.npc.spawn.boss.BossTeleportInvites.Invitation;
+import l1j.server.server.model.rank.loader.RankUserLoader;
+import l1j.server.server.model.shop.PlayerPrivateStore;
+import l1j.server.server.model.shop.dynamic.DynamicShopItem;
+import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
+import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
+import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeUserInformation;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
+import l1j.server.server.model.world.instance.dungeon.time.progress.AccountTimeProgress;
+import l1j.server.server.model.world.instance.dungeon.time.progress.CharacterTimeProgress;
+import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.model.world.siege.War;
+import l1j.server.server.model.world.siege.WarFactory.WAR_TYPE;
+import l1j.server.server.logd.CLogD.ItemActionType;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
+import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALL_SPELL_PASSIVE_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceUserFlag;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
+import l1j.server.server.shared.EPcStatus;
+import l1j.server.server.shared.GameRandom;
+import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
+import l1j.server.server.shared.L1Type;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.mysql.CharacterStatReceipt;
+import l1j.server.server.model.character.bookmark.CUserBookmark;
+import l1j.server.server.templates.BookmarkSlot;
+import l1j.server.server.utils.CPCParamDB;
+import l1j.server.swing.chocco;
 public class L1PcInstance extends L1Character {
     private volatile long cacheDSessionEpoch;
+    private volatile long warehouseCacheLease;
+
+    public synchronized long beginWarehouseCacheLease() {
+        if (isLogoutStarted()) throw new IllegalStateException("Warehouse restore after logout");
+        if (warehouseCacheLease == 0L) {
+            warehouseCacheLease = l1j.server.server.model.inventory.warehouse.WarehouseManager.nextSessionLease();
+        }
+        return warehouseCacheLease;
+    }
+
+    public long getWarehouseCacheLease() { return warehouseCacheLease; }
 
     public void setCacheDSessionEpoch(long epoch) { cacheDSessionEpoch = epoch; }
     public long getCacheDSessionEpoch() { return cacheDSessionEpoch; }
 
 
     private final CYieldLock userStateLock = new CYieldLock();
-    private final CYieldLock masteryLock = new CYieldLock();
 
     public final void lockUserState() {
         userStateLock.lock();
@@ -208,14 +205,6 @@ public class L1PcInstance extends L1Character {
 
     public final void unlockUserState() {
         userStateLock.unlock();
-    }
-
-    private void lockMastery() {
-        masteryLock.lock();
-    }
-
-    private void unlockMastery() {
-        masteryLock.unlock();
     }
 
 	private long FishingShopBuyTime_1;
@@ -229,26 +218,8 @@ public class L1PcInstance extends L1Character {
 	public boolean _ErzabeBox = false;
 	public boolean _SandwormBox = false;
 
-	public int 상인찾기Objid = 0;
-	public boolean war_zone = false;
+	public volatile int siegeZoneWarId;
 
-	public boolean isTaitanM = false;
-	private boolean _isMonsterHpBar = false;
-
-	public boolean isMonsterHpBar() {
-		return _isMonsterHpBar;
-	}
-
-	public void setMonsterHpBar(boolean flag) {
-		this._isMonsterHpBar = flag;
-	}
-
-	public int getNcoin() {
-		if (getAccount() != null) {
-			return getNetConnection().getAccount().Ncoin_point;
-		}
-		return 0;
-	}
 
 	private boolean _isSM;
 
@@ -260,120 +231,83 @@ public class L1PcInstance extends L1Character {
 		this._isSM = flag;
 	}
 
-	/**디스 중첩 by Neige**/
-	private int _disNum = 0;
-
-	public synchronized int getDisNum() {
-		return _disNum;
-	}
-
-	public synchronized void setDisNum(int i) {
-		_disNum = i;
-	}
-	/**성향 고정 by Neige**/
-	private int _lawfulStop = 0;
-
-	public synchronized int getLawfulStop() {
-		return _lawfulStop;
-	}
-
-	public synchronized void setLawfulStop(int i) {
-		_lawfulStop = i;
-	}
-	
-	private L1StatReset _statReset;
-
-	public void setStatReset(L1StatReset sr) {
-		_statReset = sr;
-	}
-
-	public L1StatReset getStatReset() {
-		return _statReset;
-	}
-
 	public L1ReturnStatTemp rst = null;
 
-	public void addNcoin(int coin) {
-		if (getNetConnection() != null) {
-			if (getNetConnection().getAccount() != null) {
-				getNetConnection().getAccount().Ncoin_point += coin;
-				getNetConnection().getAccount().updateNcoin();
-				// System.out.println(getNetConnection().getAccount().Ncoin_point);
-			}
-		} else {
-			// System.out.println("무인에 걸린다.");
-		}
-	}
 
-	public void addNcoin1(int coin) {
-		if (getNetConnection() != null) {
-			if (getNetConnection().getAccount() != null) {
-				getNetConnection().getAccount().Ncoin_point -= coin;
-				getNetConnection().getAccount().updateNcoin();
-				// System.out.println(getNetConnection().getAccount().Ncoin_point);
-			}
-		}
-	}
 
-	private int boss_spawn_yn;
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, Invitation> BOSS_TELEPORT_INVITATION =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, Invitation.class, "bossTeleportInvitation");
+    private transient volatile Invitation bossTeleportInvitation;
 
-	public int getBossYN() {
-		return boss_spawn_yn;
-	}
+    public Invitation bossTeleportInvitation() {
+        return bossTeleportInvitation;
+    }
 
-	public void setBossYN(int i) {
-		boss_spawn_yn = i;
-	}
+    public boolean replaceBossTeleportInvitation(Invitation expected, Invitation replacement) {
+        return BOSS_TELEPORT_INVITATION.compareAndSet(this, expected, replacement);
+    }
 
-	private boolean specialBuff = false;
+    private void retireBossTeleportInvitation() {
+        final Invitation invitation = bossTeleportInvitation;
+        if (invitation != null && !invitation.isFor(getNetConnection(), getSessionStamp())) {
+            replaceBossTeleportInvitation(invitation, null);
+        }
+    }
 
-	public void setSpecialBuff(boolean flag) {
-		this.specialBuff = flag;
-	}
+	private static final long REPORT_REUSE_MS = 100_000L;
+	private volatile long m_tReportedTime;
+	private int reportOwnerShard;
+	private volatile boolean _isReport = true;
 
-	public boolean isSpecialBuff() {
-		return this.specialBuff;
-	}
-
-	private ReportDeley _reportdeley;
-	private ScheduledFuture<?> _reportDelayFuture;
-
-	public synchronized void startReportDeley() {
+	public synchronized void SetStopBotReport() {
 		if (isLogoutStarted()) return;
-		final ReportDeley next = new ReportDeley(this);
-		final ScheduledFuture<?> future = ThreadPool.getInstance().schedule(next, 100000L);
-		// Never leave report permanently disabled if scheduler admission fails.
-		if (future == null) return;
-		final ScheduledFuture<?> previous = _reportDelayFuture;
-		_reportdeley = next;
-		_reportDelayFuture = future;
-		setReport(false);
-		if (previous != null) previous.cancel(false);
+		final CIOThreadCallback io = CIOThreadCallback.getInstance();
+		final int shard = io.ownerShardIndex(this);
+		if (!io.canStartReportReuse(shard)) return;
+		// Match the millisecond granularity used when the owner wheel admitted the old timer.
+		final long deadline = (System.nanoTime() / 1_000_000L + REPORT_REUSE_MS) * 1_000_000L;
+		reportOwnerShard = shard;
+		_isReport = false;
+		m_tReportedTime = deadline == 0L ? 1L : deadline;
 	}
 
-	public synchronized void completeReportDeley(ReportDeley task) {
-		if (_reportdeley != task) return;
-		_reportdeley = null;
-		_reportDelayFuture = null;
-		if (!isLogoutStarted() && !isDead()) setReport(true);
+	private boolean reportDeadlineReached(long deadline) {
+		return CIOThreadCallback.getInstance().reportReuseReady(reportOwnerShard, deadline);
 	}
 
-	private synchronized void stopReportDeley() {
-		final ScheduledFuture<?> future = _reportDelayFuture;
-		_reportDelayFuture = null;
-		_reportdeley = null;
-		if (future != null) future.cancel(false);
+	/** Called under the PC monitor before changing the state observed at expiry. */
+	private void settleReportReuse() {
+		final long deadline = m_tReportedTime;
+		if (deadline == 0L || !reportDeadlineReached(deadline)) return;
+		if (!isLogoutStarted() && !isDead()) _isReport = true;
+		m_tReportedTime = 0L;
 	}
 
-	// /신고 추가
-	private boolean _isReport = true;
-
-	public void setReport(boolean _isreport) {
-		_isReport = _isreport;
+	private synchronized void stopReportReuse() {
+		settleReportReuse();
+		m_tReportedTime = 0L;
 	}
 
 	public boolean isReport() {
+		final long deadline = m_tReportedTime;
+		if (deadline != 0L && reportDeadlineReached(deadline)) {
+			synchronized (this) {
+				settleReportReuse();
+			}
+		}
 		return _isReport;
+	}
+
+	@Override
+	public void setDead(boolean dead) {
+		if (m_tReportedTime == 0L) {
+			super.setDead(dead);
+			return;
+		}
+		synchronized (this) {
+			settleReportReuse();
+			super.setDead(dead);
+		}
 	}
 
 	private static final long serialVersionUID = 1L;
@@ -395,31 +329,26 @@ public class L1PcInstance extends L1Character {
 	public static final int CLASSID_전사_MALE = 12490;
 	public static final int CLASSID_전사_FEMALE = 12494;
 	
-	private int boss_get_x;
-	private int boss_get_y;
 	
 	
-// 콤보시스템
-	public int getComboCount() {
-		return this.comboCount;
-	}
-
-	public void setComboCount(int comboCount) {
-		this.comboCount = comboCount;
-	}
-
 	public boolean PC방_버프 = false;
 	public boolean PC방_버프삭제중 = false;
 
 	public void setPC방_버프(boolean b) {
-		PC방_버프 = b;
 		SC_ATTENDANCE_USER_DATA_EXTEND userData = getAttendanceData();
 		if (userData != null) {
 			AttendanceUserFlag flag = b ? AttendanceUserFlag.USER_FLAG_PC_CAFE : AttendanceUserFlag.USER_FLAG_NORMAL;
-			if (!userData.get_userFlag().equals(flag)) {
-				userData.set_userFlag(flag);
-				SC_ATTENDANCE_USER_DATA_EXTEND.send(this);
+			final boolean changed;
+			synchronized (userData) {
+				AttendanceScheduler.getInstance().settle(this);
+				PC방_버프 = b;
+				changed = userData.get_userFlag() != flag;
+				if (changed) userData.set_userFlag(flag);
+				AttendanceScheduler.getInstance().settle(this);
 			}
+			if (changed) SC_ATTENDANCE_USER_DATA_EXTEND.send(this);
+		} else {
+			PC방_버프 = b;
 		}
 		SC_REST_EXP_INFO_NOTI.send(this);
 	}
@@ -446,129 +375,8 @@ public class L1PcInstance extends L1Character {
 		}
 	}
 
-	private int noDelayTime = 0;
-
-	public int getNoDelayTime() {
-		return noDelayTime;
-	}
-
-	public void setNoDelayTime(int noDelayTime) {
-		this.noDelayTime = noDelayTime;
-	}
-
 
 	/**린엠 이펙트 켜고 끄기 Neige**/
-	private int _linMeff = 0;
-
-	public int getLinMeff() {
-		return _linMeff;
-	}
-
-	public void setLinMeff(int ii) {
-		_linMeff = ii;
-	}
-
-	/** 레이드 Y_N **/
-	private boolean _raid = false;
-
-	public void setRaidGame(boolean flag) {
-		this._raid = flag;
-	}
-
-	public boolean getRaidGame() {
-		return _raid;
-	}
-
-	private boolean _Mayo = false;
-
-	public void setMayo(boolean flag) {
-		this._Mayo = flag;
-	}
-
-	public boolean getMayo() {
-		return _Mayo;
-	}
-
-	private boolean _Necross = false;
-
-	public void setNecross(boolean flag) {
-		this._Necross = flag;
-	}
-
-	public boolean getNecross() {
-		return _Necross;
-	}
-
-	private boolean _Tebeboss = false;
-
-	public void setTebeboss(boolean flag) {
-		this._Tebeboss = flag;
-	}
-
-	public boolean getTebeboss() {
-		return _Tebeboss;
-	}
-
-	private boolean _Curch = false;
-
-	public void setCurch(boolean flag) {
-		this._Curch = flag;
-	}
-
-	public boolean getCurch() {
-		return _Curch;
-	}
-
-	private boolean _dtah = false;
-
-	public void setDeat(boolean flag) {
-		this._dtah = flag;
-	}
-
-	public boolean getDeat() {
-		return _dtah;
-	}
-
-	private boolean _trac = false;
-
-	public void setTrac(boolean flag) {
-		this._trac = flag;
-	}
-
-	public boolean getTrac() {
-		return _trac;
-	}
-
-	private boolean _girtas = false;
-
-	public void setGirtas(boolean flag) {
-		this._girtas = flag;
-	}
-
-	public boolean getGirtas() {
-		return _girtas;
-	}
-
-	public int getBossx() {
-		return boss_get_x;
-	}
-
-	public boolean isDesperado() {
-		return hasSkillEffect(L1SkillId.DESPERADO);
-	}
-
-	public void setBossx(final int i) {
-		boss_get_x = i;
-	}
-
-	public int getBossy() {
-		return boss_get_y;
-	}
-
-	public void setBossy(final int i) {
-		boss_get_y = i;
-	}
-
 	// 계정 정로 로드시 필요..
 	public Account getAccount() {
 		if (_netConnection == null){
@@ -582,21 +390,6 @@ public class L1PcInstance extends L1Character {
 
 	public int _x;
 
-	// 성장의 낚시관련
-	private L1ItemInstance _fishingitem;
-
-	public L1ItemInstance getFishingItem() {
-		return _fishingitem;
-	}
-
-	public void setFishingItem(L1ItemInstance item) {
-		_fishingitem = item;
-	}
-
-	public int dx = 0;
-	public int dy = 0;
-	public short dm = 0;
-	public int dh = 0;
 	public int 상점변신 = 0;
 
 	public static final String WANTED_TITLE = Config.수배멘트;
@@ -607,9 +400,6 @@ public class L1PcInstance extends L1Character {
     public void 램페이지(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.램페이지); }
     public void 래스트(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.래스트); }
     public void 엠파이어오버로드(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.엠파이어오버로드); }
-    public void 기간틱(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.기간틱); }
-    public void 샤이닝아머(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.샤이닝아머); }
-    public void 마제스티(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.마제스티); }
     public void 포스스턴(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.포스스턴); }
     public void 네메시스(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.네메시스); }
     public void 가드피어(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.가드피어); }
@@ -645,11 +435,6 @@ public class L1PcInstance extends L1Character {
     public void 기술적중5(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.기술적중5); }
     public void 모든적중3(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.모든적중3); }
     public void 경험치보너스20(boolean isOn) { PcPotentialEffects.apply(this, PcPotentialEffects.Kind.경험치보너스20); }
-    public void 일루션리치(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.일루션리치); }
-    public void 일루션골렘(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.일루션골렘); }
-    public void 솔리드캐리지(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.솔리드캐리지); }
-    public void 버닝(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.버닝); }
-    public void 이베이젼(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.이베이젼); } 
     public void 에테리얼(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.에테리얼); } 
     public void 비욘드(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.비욘드); }
     public void 혈맹버프AC(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프AC); }
@@ -662,48 +447,8 @@ public class L1PcInstance extends L1Character {
     public void 혈맹버프올스텟(boolean isOn) { PcClanBuffEffects.apply(this, PcClanBuffEffects.Kind.혈맹버프올스텟); }
     public void 어드밴스(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.어드밴스); }
     public void 게일샷(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.게일샷); }
-    public void 프라이드(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.프라이드); }
     public void 세인트(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.세인트); }
     public void 레이징포스(boolean isOn) { PcPassiveEffects.apply(this, PcPassiveEffects.Kind.레이징포스); }
-	/** 캐릭별 추가데미지, 추가리덕션, 확률 **/
-	private int _AddDamage = 0;
-	private int _AddDamageRate = 0;
-	private int _AddReduction = 0;
-	private int _AddReductionRate = 0;
-
-	public int getAddDamage() {
-		return _AddDamage;
-	}
-
-	public void setAddDamage(int addDamage) {
-		_AddDamage = addDamage;
-	}
-
-	public int getAddDamageRate() {
-		return _AddDamageRate;
-	}
-
-	public void setAddDamageRate(int addDamageRate) {
-		_AddDamageRate = addDamageRate;
-	}
-
-	public int getAddReduction() {
-		return _AddReduction;
-	}
-
-	public void setAddReduction(int addReduction) {
-		_AddReduction = addReduction;
-	}
-
-	public int getAddReductionRate() {
-		return _AddReductionRate;
-	}
-
-	public void setAddReductionRate(int addReductionRate) {
-		_AddReductionRate = addReductionRate;
-	}
-
-	/** 캐릭별 추가데미지, 추가리덕션, 확률 **/
 
 	private int _ubscore;
 
@@ -714,223 +459,252 @@ public class L1PcInstance extends L1Character {
 	public void setUbScore(int i) {
 		_ubscore = i;
 	}
-	/** 브레이브 아바타 **/
-	private boolean _Pbavatar = false;
-
-	public boolean getPbavatar() {
-		return _Pbavatar;
-	}
-
-	public void setPbavatar(boolean Pbavatar) {
-		_Pbavatar = Pbavatar;
-	}
-
-	private boolean _Pbavataron = false;
-
-	public boolean getPbavataron() {
-		return _Pbavataron;
-	}
-
-	public void setPbavataron(boolean Pbavataron) {
-		_Pbavataron = Pbavataron;
-	}
-
-	private int _Pbacount = 0;
-
-	public int getPbacount() {
-		return _Pbacount;
-	}
-
-	public void setPbacount(int i) {
-		_Pbacount = i;
-	}
-
-	/** 브레이브아바타 **/
-
 	public L1ItemInstance _fishingRod = null;
-	private L1ClassFeature _classFeature = null;
-	private L1EquipmentSlot _equipSlot;
-	private String _accountName;
+	private final CUserEquipment _equipment;
+	private volatile int wisdomExcludedFromMaxMp;
+	private volatile String _accountName;
 	private int _classId;
 	private int _type;
 	private int _exp;
 	private int _age;
 	/** 나이설정 **/
 	private short _accessLevel;
-	/**인형**/
-	private int _dollskill;
-	/**마법 치명**/
-	private int _magicadd;
 
-	
-	private short _baseMaxHp = 0;
-	private int _baseMaxMp = 0;
-	private int _baseAc = 0;
-	private int _originalMagicHit = 0;
-	private int _baseBowDmgup = 0;
-	private int _baseDmgup = 0;
-	private int _baseHitup = 0;
-	private int _baseBowHitup = 0;
 
-    // Level/class snapshot; STR/DEX/INT table values remain in CalcStat.
-    private final PcBaseAbilityCache _pcBaseAbilityCache = new PcBaseAbilityCache();
-
-    public PcBaseAbilityCache.BaseAbility getBaseAbility() {
-        _pcBaseAbilityCache.refresh(this);
-        return _pcBaseAbilityCache.get();
-    }
-
-	private int _baseMagicHitup = 0; // 베이스 스탯에 의한 마법 명중
-	private int _baseMagicCritical = 0; // 베이스 스탯에 의한 마법 치명타(%)
-	private int _baseMagicDmg = 0; // 베이스 스탯에 의한 마법 대미지
-	private int _baseMagicDecreaseMp = 0; // 베이스 스탯에 의한 마법 대미지
-
-	private int _DmgupByArmor = 0; // 방어용 기구에 의한 근접무기 추타율
-	private int _bowDmgupByArmor = 0; // 방어용 기구에 의한 활의 추타율
 
 	private int _PKcount;
 	public int _fishingX = 0;
 	public int _fishingY = 0;
 	private int _clanid;
 	private int _redKnightClanId;
-	private int _redKnightDamage;
-	private int _redKnightKill;
 	private String clanname;
 	private int _clanRank;
 	private byte _sex;
 	private int _returnstat;
-	private short _hpr = 0;
-	private short _trueHpr = 0;
-	private short _mpr = 0;
-	private short _trueMpr = 0;
 
-	private int _advenHp;
-	private int _advenMp;
-	private int _magicBuffHp;
-	private int _magicBuffMp;
-	private int _magicBuffMR;
-	private int _magicBuffSP;
-	private int _magicBuffDG;
-	private int _magicBuffER;
 	private int _highLevel;
 	private int _bonusStats;
 	public boolean isInFantasy = false; // 몽섬리뉴얼
-	public boolean _is특정보스 = false;
-	public boolean _is특정보스투 = false;
 	/** 화룡의 안식처 **/
-	public boolean isInValakasBoss = false;
-	public boolean isInValakas = false;
-	private boolean _ghost = false;
-	private boolean _ghostCanTalk = true;
-	private boolean _isReserveGhost = false;
+	public volatile boolean isInValakasBoss = false;
+    private volatile boolean m_bIsObserving;
 	private boolean _isShowTradeChat = true;
 	private boolean _isCanWhisper = true;
-	private boolean _isFishing = false;
+	private volatile boolean _isFishing;
 	private boolean _isFishingReady = false;
-	private boolean isDeathMatch = false; // 데스매치
-	private boolean _isSupporting = false;
 	private boolean _isShowWorldChat = true;
-	private boolean _gm;
-	private boolean _monitor;
+	private volatile boolean _gm;
 	private boolean _gmInvis;
-	// private boolean _isTeleport = false;
-	private boolean _isDrink = false;
 	private boolean _isGres = false;
-	private boolean _isPinkName = false;
-	private boolean _isAutofish = false;
 	private boolean _banned;
-	private boolean _isAutoClanjoin = false;
 	private boolean _gresValid;
-	private volatile boolean _tradeOk;
     // Covers the short interval between a durable item transfer's prepare
     // and the CIO owner's post-COMMIT replay. Does NOT wait for JDBC.
     private volatile int itemTransferBusy;
     private static final AtomicIntegerFieldUpdater<L1PcInstance> ITEM_TRANSFER_BUSY =
             AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "itemTransferBusy");
+    private record ItemTransferContinuation(int token, Thread runner) { }
+    private volatile ItemTransferContinuation itemTransferContinuation;
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, ItemTransferContinuation> ITEM_TRANSFER_CONTINUATION =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, ItemTransferContinuation.class,
+                    "itemTransferContinuation");
+    private volatile boolean forcedItemTransferRetirement;
+
+    /** Low bit is the existing busy gate; high bits identify its acquisition.
+     * Zero is the failed-admission token. No extra per-PC field or lock.
+     */
+    public int tryReserveItemTransfer() {
+        final int state = itemTransferBusy;
+        if ((state & 1) != 0 || !acceptsItemTransfer()) return 0;
+        final int token = state | 1;
+        if (!ITEM_TRANSFER_BUSY.compareAndSet(this, state, token)) return 0;
+        if (acceptsItemTransfer()) return token;
+        endItemTransfer(token);
+        return 0;
+    }
+
+    private boolean acceptsItemTransfer() {
+        final Object logout = logoutOwner;
+        if (logout != null) return logout == Thread.currentThread();
+        if (hasBlockingItemTransferContinuation()) return false;
+        return !hasItemTransferRetirementFence();
+    }
+
+    private boolean hasItemTransferRetirementFence() {
+        final CUserSocket session = getNetConnection();
+        return forcedItemTransferRetirement || (session != null && session.isRetiringItemTransfers());
+    }
+
+    private boolean hasBlockingItemTransferContinuation() {
+        final ItemTransferContinuation continuation = itemTransferContinuation;
+        return continuation != null && continuation.runner() != Thread.currentThread();
+    }
+
+    /** Prevent a concurrent passive private-shop detach from reopening admission. */
+    public void fenceForcedItemTransferRetirement() {
+        forcedItemTransferRetirement = true;
+    }
+
+    /** Durable online transfer admission captures both socket and character epoch. */
+    public boolean isItemTransferSession(CUserSocket session, int stamp) {
+        return isOriginalItemTransferActor(session, stamp) && session.isConnected()
+                && !session.isRetiringItemTransfers() && !forcedItemTransferRetirement;
+    }
+
+    private boolean isOriginalItemTransferActor(CUserSocket session, int stamp) {
+        return session != null && !isLogoutStarted() && getSessionStamp() == stamp
+                && getNetConnection() == session && session.getActiveChar() == this;
+    }
+
+    public boolean ownsItemTransferToken(int token) {
+        return (token & 1) != 0 && itemTransferBusy == token;
+    }
+
+    private boolean isCurrentReplayActor(CUserSocket session, int stamp) {
+        return isOriginalItemTransferActor(session, stamp) && CWorld.getInstance().findObject(getId()) == this;
+    }
+
+    /** A receipt already reserved by this exact actor may replay while its socket drains. */
+    public boolean isItemTransferReplaySession(CUserSocket session, int stamp, int token) {
+        return ownsItemTransferToken(token) && isCurrentReplayActor(session, stamp);
+    }
+
+    /** Hold teardown across a terminal game effect that runs after releasing the gate. */
+    public boolean tryBeginItemTransferContinuation(CUserSocket session, int stamp, int token) {
+        if (!isItemTransferReplaySession(session, stamp, token)
+                || !ITEM_TRANSFER_CONTINUATION.compareAndSet(this, null, new ItemTransferContinuation(token, null)))
+            return false;
+        if (isItemTransferReplaySession(session, stamp, token)) return true;
+        endItemTransferContinuation(token);
+        return false;
+    }
+
+    public boolean isItemTransferContinuationSession(CUserSocket session, int stamp, int token) {
+        final ItemTransferContinuation continuation = itemTransferContinuation;
+        return continuation != null && continuation.token() == token && isCurrentReplayActor(session, stamp);
+    }
+
+    /** Only the active terminal-effect runner can admit a nested transfer. */
+    public boolean beginRunningItemTransferContinuation(CUserSocket session, int stamp, int token) {
+        final ItemTransferContinuation continuation = itemTransferContinuation;
+        return continuation != null && continuation.token() == token && continuation.runner() == null
+                && isCurrentReplayActor(session, stamp)
+                && ITEM_TRANSFER_CONTINUATION.compareAndSet(this, continuation,
+                        new ItemTransferContinuation(token, Thread.currentThread()));
+    }
+
+    public boolean hasItemTransferContinuation() {
+        return itemTransferContinuation != null;
+    }
+
+    public void endItemTransferContinuation(int token) {
+        ItemTransferContinuation continuation;
+        do {
+            continuation = itemTransferContinuation;
+            if (continuation == null || continuation.token() != token) return;
+        } while (!ITEM_TRANSFER_CONTINUATION.compareAndSet(this, continuation, null));
+        signalItemTransferFinished();
+    }
+
+    public int tryReserveItemTransfer(CUserSocket session, int stamp) {
+        if (!isItemTransferSession(session, stamp)) return 0;
+        final int token = tryReserveItemTransfer();
+        if (token != 0 && !isItemTransferSession(session, stamp)) {
+            endItemTransfer(token);
+            return 0;
+        }
+        return token;
+    }
+
+    /** Failure callback for an old receipt must never kick a replacement character. */
+    public void quarantineItemTransferSession(CUserSocket session, int stamp) {
+        if (!isOriginalItemTransferActor(session, stamp)) return;
+        session.onItemTransferFinished(this);
+        if (!isItemTransferSession(session, stamp)) return;
+        try {
+            CIOThreadCallback.getInstance().completeSession(session, () -> {
+                if (isItemTransferSession(session, stamp)) session.kick();
+            }, failure -> {
+                if (failure != null) session.closeIfCurrentCharacter(this, stamp);
+            });
+        } catch (RuntimeException rejected) {
+            session.closeIfCurrentCharacter(this, stamp);
+        }
+    }
 
     public boolean tryBeginItemTransfer() {
-        return ITEM_TRANSFER_BUSY.compareAndSet(this, 0, 1);
+        return tryReserveItemTransfer() != 0;
+    }
+
+    /** Release only the exact asynchronous reservation, even across a session change. */
+    public void endItemTransfer(int token) {
+        if ((token & 1) != 0 && ITEM_TRANSFER_BUSY.compareAndSet(this, token, token + 1))
+            signalItemTransferFinished();
+    }
+
+    private void signalItemTransferFinished() {
+        final CEquipmentTimer timer = equipmentTimer;
+        if (timer != null) timer.retireAfterAdmissionFailure();
+        final CUserSocket session = getNetConnection();
+        if (session != null) session.onItemTransferFinished(this);
     }
 
     public void endItemTransfer() {
-        ITEM_TRANSFER_BUSY.set(this, 0);
+        final int token = itemTransferBusy;
+        endItemTransfer(token);
     }
 
     public boolean isItemTransferBusy() {
-        return itemTransferBusy != 0;
+        if (hasReservedItemTransfer()) return true;
+        final ItemTransferContinuation continuation = itemTransferContinuation;
+        if (continuation != null) return continuation.runner() != Thread.currentThread();
+        final Object logout = logoutOwner;
+        return logout != null ? logout != Thread.currentThread() : hasItemTransferRetirementFence();
     }
 
-    // One selected warehouse list at a time. CacheD still owns each durable
-    // item transfer; this gate only prevents a second list from interleaving
-    // between the asynchronous COMMIT callbacks of the first list.
-    private volatile Object warehouseBatchOwner;
-    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<L1PcInstance, Object>
-            WAREHOUSE_BATCH_OWNER = java.util.concurrent.atomic.AtomicReferenceFieldUpdater
-                    .newUpdater(L1PcInstance.class, Object.class, "warehouseBatchOwner");
-
-    public boolean tryBeginWarehouseBatch(Object owner) {
-        return owner != null && WAREHOUSE_BATCH_OWNER.compareAndSet(this, null, owner);
+    public boolean hasReservedItemTransfer() {
+        return (itemTransferBusy & 1) != 0;
     }
-
-    public boolean isWarehouseBatchActive() {
-        return warehouseBatchOwner != null;
-    }
-
-    public boolean isWarehouseBatchOwner(Object owner) {
-        return owner != null && warehouseBatchOwner == owner;
-    }
-
-    public void endWarehouseBatch(Object owner) {
-        if (owner != null) WAREHOUSE_BATCH_OWNER.compareAndSet(this, owner, null);
-    }
-
-	private volatile int tradeResolutionBusy;
-	private static final AtomicIntegerFieldUpdater<L1PcInstance> TRADE_RESOLUTION =
-			AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "tradeResolutionBusy");
-
-	public boolean tryBeginTradeResolution() {
-		return TRADE_RESOLUTION.compareAndSet(this, 0, 1);
-	}
-
-	public void endTradeResolution() {
-		TRADE_RESOLUTION.set(this, 0);
-	}
 
     public boolean isTradeResolving() {
-        return tradeResolutionBusy != 0;
+        CTrade trade = _trade;
+        return trade != null && trade.IsResolving();
     }
-	public int tt_clanid = -1;
-	public int tt_partyid = -1;
-	public int tt_level = 0;
-	public boolean 물품멘트 = false;
-	public boolean 퀘스트멘트 = false;
-	public boolean RootMent = true;// 루팅 멘트]
 	public boolean RootMent1 = true;// 루팅 멘트]
-	public boolean noPlayerck2 = false;
-	public boolean noPlayerCK = false;
-	public boolean noPlayerRobot = false;
+	private volatile boolean noPlayerck2;
+	private volatile boolean noPlayerCK;
 
-	private int _ghostSaveLocX = 0;
-	private int _ghostSaveLocY = 0;
-	private short _ghostSaveMapId = 0;
-	 private int _ghostSaveHeading = 0;
+	public boolean isNoPlayerck2() { return noPlayerck2; }
+	public boolean isNoPlayerCK() { return noPlayerCK; }
+
+	public void setNoPlayerck2(boolean value) {
+		noPlayerck2 = value;
+		CWorld.playerDirectoryStateChanged(this);
+	}
+
+	public void setNoPlayerCK(boolean value) {
+		noPlayerCK = value;
+		CWorld.playerDirectoryStateChanged(this);
+	}
+
+    private int observingOriginX;
+    private int observingOriginY;
+    // Borrowed instance IDs can retain the same terrain across separate leases.
+    private Object observingOrigin;
+    private volatile int observingGeneration;
 
 	private Timestamp _lastPk;
 	private Timestamp _deleteTime;
-	private Timestamp _lastLoginTime;
 	
 	private int _weightReduction = 0;
 	private int _hasteItemEquipped = 0;
-	private int _damageReductionByArmor = 0;
-	private int _damageReductionIgnore = 0;
-	private int _DamageReduction = 0;
-	private int _DmgRate = 0; // 방어용 기구에 의한 근접무기 추타율
-	private int _HitRate = 0; // 방어용 기구에 의한 근접무기 명중율
-	private int _bowHitRate = 0; // 방어용 기구에 의한 활의 명중율
-	private int _bowDmgRate = 0; // 방어용 기구에 의한 활의 추타율
+	private int m_nMeleePAttackBonus;
+	private int m_nRangedPAttackBonus;
+	private int m_nMeleePHitBonus;
+	private int m_nRangedPHitBonus;
 	
 	private int _tempCharGfxAtDead;
-	private int _fightId;
+	private volatile int _fightId;
 	private byte _chatCount = 0;
 	private long _oldChatTimeInMillis = 0L;
 
@@ -939,123 +713,54 @@ public class L1PcInstance extends L1Character {
 	private int _expRes;
 
 	private int _onlineStatus;
-	private int _homeTownId;
-	private int _contribution;
+	private final CTownMembership townMembership = new CTownMembership();
 	private int _food;
 	private int _partnerId;
-	private long _fishingTime = 0;
+	private long _fishingTime;
+	private long fishingGeneration;
 	private int _dessertId = 0;
-	private int _callClanId;
-	private int _callClanHeading;
-	public int changeNpcId5;
-	private boolean isChangeItem5;
-	private L1ItemInstance defaultItem5;
-	public int changeNpcId1;
-	private boolean isChangeItem1;
-	private L1ItemInstance defaultItem1;
-	public int changeNpcId2;
-	private boolean isChangeItem2;
-	private L1ItemInstance defaultItem2;
-	public int changeNpcId3;
-	private boolean isChangeItem3;
-	private L1ItemInstance defaultItem3;
-	public int changeNpcId4;
-	private boolean isChangeItem4;
-	private L1ItemInstance defaultItem4;
-	public int changeNpcId6;
-	private boolean isChangeItem6;
-	private L1ItemInstance defaultItem6;
-	public int changeNpcId7;
-	private boolean isChangeItem7;
-	private L1ItemInstance defaultItem7;
-	public int changeNpcId8;
-	private boolean isChangeItem8;
-	private L1ItemInstance defaultItem8;
-	public int changeNpcId9;
-	private boolean isChangeItem9;
-	private L1ItemInstance defaultItem9;
-	public int changeNpcId10;
-	private boolean isChangeItem10;
-	private L1ItemInstance defaultItem10;
-	public int changeNpcId11;
-	private boolean isChangeItem11;
-	private L1ItemInstance defaultItem11;
-	public int changeNpcId12;
-	private boolean isChangeItem12;
-	private L1ItemInstance defaultItem12;
-	public int changeNpcId13;
-	private boolean isChangeItem13;
-	private L1ItemInstance defaultItem13;
-	public int changeNpcId14;
-	private boolean isChangeItem14;
-	private L1ItemInstance defaultItem14;
-	public int changeNpcId15;
-	private boolean isChangeItem15;
-	private L1ItemInstance defaultItem15;
-	public int changeNpcId16;
-	private boolean isChangeItem16;
-	private L1ItemInstance defaultItem16;
-	public int changeNpcId17;
-	private boolean isChangeItem17;
-	private L1ItemInstance defaultItem17;
-	public int changeNpcId18;
-	private boolean isChangeItem18;
-	private L1ItemInstance defaultItem18;
-	public int changeNpcId19;
-	private boolean isChangeItem19;
-	private L1ItemInstance defaultItem19;
-	public int changeNpcId20;
-	private boolean isChangeItem20;
-	private L1ItemInstance defaultItem20;
-	private boolean isChangeItem;
-	public int changeNpcId;
-	private L1ItemInstance defaultItem;
 	private int _currentWeapon; // 로봇 관련
-	private final L1Karma _karma = new L1Karma();
-	private final L1PcInventory _inventory;
-	private final L1DwarfForPackageInventory _dwarfForPackage;
-	private final L1Inventory _tradewindow;
+	private static final int[] KARMA_POINTS = {10_000, 20_000, 100_000, 500_000,
+			1_500_000, 3_000_000, 5_000_000, 10_000_000, 15_500_000};
+	private static final int MAX_KARMA = KARMA_POINTS[KARMA_POINTS.length - 1];
+	private static final AtomicLongFieldUpdater<L1PcInstance> KARMA_STATE =
+			AtomicLongFieldUpdater.newUpdater(L1PcInstance.class, "karmaAndReceiptRevision");
+	// The CacheD image uses the revision in the high word and signed karma in the low word.
+	private volatile long karmaAndReceiptRevision;
+	private final CUserInventory _inventory;
 
-	private L1ItemInstance _weapon;
+	private volatile L1ItemInstance _weapon;
+    private volatile int weaponGeneration;
 	private L1ItemInstance _secondweapon;
-	private L1ItemInstance _armor;
-	private L1Party _party;
-	private L1ChatParty _chatParty;
+	private volatile CParty _party;
+	private volatile L1ChatParty _chatParty;
 
 	private int _cookingId = 0;
-	private int _partyID;
-	private int _partyType;
-	private volatile int _tradeID;
+	private volatile int _partyType;
+	private volatile CTrade _trade;
 	private int _tempID;
 
-	private L1Quest _quest;
+	private CQuestSystem _quest;
 
 
-	private boolean _isPrivateShop = false;
-	private boolean _isPrivateReady = false;
-	private int _partnersPrivateShopItemCount = 0;
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, PlayerPrivateStore> PRIVATE_STORE =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, PlayerPrivateStore.class, "privateStore");
+    private volatile PlayerPrivateStore privateStore;
 
 	private long _lastPasswordChangeTime;
-	private long _lastLocalTellTime;
 
-	private boolean 무인상점 = false;
+	private volatile boolean 무인상점 = false;
 
-	boolean isExpDrop;
-	boolean isItemDrop;
 
-	public final ArrayList<L1BookMark> _speedbookmarks;
-
-	public L1BookMark[] getBookMarkArray() {
-		return _bookmarks.toArray(new L1BookMark[_bookmarks.size()]);
+	public BookmarkSlot[] getBookMarkArray() {
+		return userBookmark.snapshotSlots();
 	}
 
-	public L1BookMark[] getSpeedBookMarkArray() {
-		return _speedbookmarks.toArray(new L1BookMark[_speedbookmarks.size()]);
+	public BookmarkSlot[] getSpeedBookMarkArray() {
+		return userBookmark.snapshotShortcuts();
 	}
 
 	private int _markcount;
-	private int bug_check;
-	private int kir_time;
 	private int level_q;
 	
 	//컬렉션
@@ -1064,20 +769,11 @@ public class L1PcInstance extends L1Character {
 	private int col_l;
 	private int col_h;
 	
-	public void setBug_check(int check) {
-		bug_check = check;
-	}
 	public int getLevel_q() {
 		return level_q;
 	}
 	public void setLevel_q(int leq) {
 		level_q = leq;
-	}
-	public int getKir_time() {
-		return kir_time;
-	}
-	public void setKir_time(int kir) {
-		kir_time = kir;
 	}
 	//컬렉션
 	public int getBcol_y() {
@@ -1105,10 +801,6 @@ public class L1PcInstance extends L1Character {
 		col_h = colh;
 	}
 	
-	//
-	public int getBug_check() {
-		return bug_check;
-	}
 	public void setMark_count(int i) {
 		_markcount = i;
 	}
@@ -1122,7 +814,9 @@ public class L1PcInstance extends L1Character {
 	}
 
 	public void set무인상점(boolean c) {
+		AttendanceScheduler.getInstance().settle(this);
 		무인상점 = c;
+		AttendanceScheduler.getInstance().settle(this);
 	}
 
 	/** 혈맹버프 **/
@@ -1139,62 +833,38 @@ public class L1PcInstance extends L1Character {
 	/** 혈맹버프 **/
 
 	// 생존의외침
-	public int _getLive = 0;
 
-	public int getLive() {
-		return _getLive;
-	}
-
-	public void addLive(int Live) {
-		_getLive += Live;
-	}
-
-	public void setLive(int Live) {
-		_getLive = Live;
-	}
-
-	// 조우의 불골렘
-	public int[] FireGolem = new int[18];
-	public int[] FireEnchant = new int[18];
 
 	// 피어스
 	public int[] PiersItemId = new int[19];
 	public int[] PiersEnchant = new int[19];
 
-	private boolean _텔대기 = false;
-	private boolean _isHomnam = false;
-	private boolean _isBosMon = false;
-	private boolean _isBosMon1 = false;
-	private boolean _isElrzabe = false;
-	private boolean _isSandWarm = false;
-	private boolean _is드레이크 = false;
-	private boolean _is제로스 = false;
-	private boolean _is기르타스 = false;
-	private boolean _is발라카스 = false;
-	private boolean _is파푸리온 = false;
-	private boolean _is린드비오르 = false;
-	private boolean _is안타라스 = false;
-	private boolean _isNCoinMon = false;
-
 	private boolean _magicitem = false;
 	private int _magicitemid;
 
-	// 3.63아이템패킷추가
-	public boolean isDanteasBuff = false;
 
-	public boolean isGotobokBuff = false;
 
 	public boolean 서버다운중 = false;
-	public boolean 바포방 = false;
-	// 젠도르 제작 관련
-	public int _getCount;
 
 	private long _npcaction;
 
-	public final ArrayList<L1BookMark> _bookmarks;
-	private byte[] _shopChat;
-	private AtomicInteger _pinkNameTime;
-	private CIOClient _netConnection;
+	private final CUserBookmark userBookmark;
+	public final CUserBookmark getUserBookmark() { return userBookmark; }
+    private static final int GUILTY_SECONDS = 30;
+    private static final int GUILTY_REMAINING_MASK = 31;
+    private static final int GUILTY_VISIBLE = 1 << 5;
+    private static final int GUILTY_PHASE_SHIFT = 6;
+    private static final long GUILTY_TICK_MS = 1000L;
+
+    // A scheduled phase in monotonic milliseconds and the legacy wire countdown
+    // share one published word. Only the creature controller writes these values.
+    private volatile long m_nPKTimeStamp;
+    private volatile int guiltySessionStamp;
+    private long guiltyResendGameTime;
+	private volatile CUserSocket _netConnection;
+	// Odd: current client world can accept ground sprites. Even: map/world reset.
+	private volatile int groundSightEpoch;
+	private volatile boolean groundSightRetry;
 	private static Logger _log = Logger.getLogger(L1PcInstance.class.getName());
 
 	public L1PcInstance() {
@@ -1202,409 +872,18 @@ public class L1PcInstance extends L1Character {
 		_regenController = new CRegenController(this);
 		_accessLevel = 0;
 		_currentWeapon = 0;
-		_inventory = new L1PcInventory(this);
-		_dwarfForPackage = new L1DwarfForPackageInventory(this);
-		_tradewindow = new L1Inventory();
-		_bookmarks = new ArrayList<L1BookMark>();
-		_speedbookmarks = new ArrayList<L1BookMark>();
-		_quest = new L1Quest(this);
-		_equipSlot = new L1EquipmentSlot(this);
-		_pinkNameTime = new AtomicInteger(0);
-		changeNpcId5 = 88001;
-		isChangeItem5 = false;
-		changeNpcId1 = 88002;
-		isChangeItem1 = false;
-		changeNpcId2 = 88003;
-		isChangeItem2 = false;
-		changeNpcId3 = 88004;
-		isChangeItem3 = false;
-		changeNpcId4 = 88005;
-		isChangeItem4 = false;
-		changeNpcId6 = 88006;
-		isChangeItem6 = false;
-		changeNpcId7 = 88007;
-		isChangeItem7 = false;
-		changeNpcId8 = 88008;
-		isChangeItem8 = false;
-		changeNpcId9 = 88009;
-		isChangeItem9 = false;
-		changeNpcId10 = 88010;
-		isChangeItem10 = false;
-		changeNpcId11 = 88011;
-		isChangeItem11 = false;
-		changeNpcId12 = 88012;
-		isChangeItem12 = false;
-		changeNpcId13 = 88013;
-		isChangeItem13 = false;
-		changeNpcId14 = 88014;
-		isChangeItem14 = false;
-		changeNpcId15 = 88015;
-		isChangeItem15 = false;
-		changeNpcId16 = 88016;
-		isChangeItem16 = false;
-		changeNpcId17 = 88017;
-		isChangeItem17 = false;
-		changeNpcId18 = 88018;
-		isChangeItem18 = false;
-		changeNpcId19 = 88019;
-		isChangeItem19 = false;
-		changeNpcId20 = 88020;
-		isChangeItem20 = false;
-		isChangeItem = false;
-		changeNpcId = 88021;
-	}
-
-	public boolean getIsChangeItem5() {
-		return isChangeItem5;
-	}
-
-	public void setIsChangeItem5(boolean a) {
-		isChangeItem5 = a;
-	}
-
-	public void setDefaultItem5(L1ItemInstance i) {
-		defaultItem5 = i;
-	}
-
-	public L1ItemInstance getDefaultItem5() {
-		return defaultItem5;
-
-	}
-
-	public boolean getIsChangeItem1() {
-		return isChangeItem1;
-	}
-
-	public void setIsChangeItem1(boolean a) {
-		isChangeItem1 = a;
-	}
-
-	public void setDefaultItem1(L1ItemInstance i) {
-		defaultItem1 = i;
-	}
-
-	public L1ItemInstance getDefaultItem1() {
-		return defaultItem1;
-	}
-
-	public boolean getIsChangeItem2() {
-		return isChangeItem2;
-	}
-
-	public void setIsChangeItem2(boolean a) {
-		isChangeItem2 = a;
-	}
-
-	public void setDefaultItem2(L1ItemInstance i) {
-		defaultItem2 = i;
-	}
-
-	public L1ItemInstance getDefaultItem2() {
-		return defaultItem2;
-	}
-
-	public boolean getIsChangeItem3() {
-		return isChangeItem3;
-	}
-
-	public void setIsChangeItem3(boolean a) {
-		isChangeItem3 = a;
-	}
-
-	public void setDefaultItem3(L1ItemInstance i) {
-		defaultItem3 = i;
-	}
-
-	public L1ItemInstance getDefaultItem3() {
-		return defaultItem3;
-	}
-
-	public boolean getIsChangeItem4() {
-		return isChangeItem4;
-	}
-
-	public void setIsChangeItem4(boolean a) {
-		isChangeItem4 = a;
-	}
-
-	public void setDefaultItem4(L1ItemInstance i) {
-		defaultItem4 = i;
-	}
-
-	public L1ItemInstance getDefaultItem4() {
-		return defaultItem4;
-	}
-
-	public boolean getIsChangeItem6() {
-		return isChangeItem6;
-	}
-
-	public void setIsChangeItem6(boolean a) {
-		isChangeItem6 = a;
-	}
-
-	public void setDefaultItem6(L1ItemInstance i) {
-		defaultItem6 = i;
-	}
-
-	public L1ItemInstance getDefaultItem6() {
-		return defaultItem6;
-	}
-
-	public boolean getIsChangeItem7() {
-		return isChangeItem7;
-	}
-
-	public void setIsChangeItem7(boolean a) {
-		isChangeItem7 = a;
-	}
-
-	public void setDefaultItem7(L1ItemInstance i) {
-		defaultItem7 = i;
-	}
-
-	public L1ItemInstance getDefaultItem7() {
-		return defaultItem7;
-	}
-
-	public boolean getIsChangeItem8() {
-		return isChangeItem8;
-	}
-
-	public void setIsChangeItem8(boolean a) {
-		isChangeItem8 = a;
-	}
-
-	public void setDefaultItem8(L1ItemInstance i) {
-		defaultItem8 = i;
-	}
-
-	public L1ItemInstance getDefaultItem8() {
-		return defaultItem8;
-	}
-
-	public boolean getIsChangeItem9() {
-		return isChangeItem9;
-	}
-
-	public void setIsChangeItem9(boolean a) {
-		isChangeItem9 = a;
-	}
-
-	public void setDefaultItem9(L1ItemInstance i) {
-		defaultItem9 = i;
-	}
-
-	public L1ItemInstance getDefaultItem9() {
-		return defaultItem9;
-	}
-
-	public boolean getIsChangeItem10() {
-		return isChangeItem10;
-	}
-
-	public void setIsChangeItem10(boolean a) {
-		isChangeItem10 = a;
-	}
-
-	public void setDefaultItem10(L1ItemInstance i) {
-		defaultItem10 = i;
-	}
-
-	public L1ItemInstance getDefaultItem10() {
-		return defaultItem10;
-	}
-
-	public boolean getIsChangeItem11() {
-		return isChangeItem11;
-	}
-
-	public void setIsChangeItem11(boolean a) {
-		isChangeItem11 = a;
-	}
-
-	public void setDefaultItem11(L1ItemInstance i) {
-		defaultItem11 = i;
-	}
-
-	public L1ItemInstance getDefaultItem11() {
-		return defaultItem11;
-	}
-
-	public boolean getIsChangeItem12() {
-		return isChangeItem12;
-	}
-
-	public void setIsChangeItem12(boolean a) {
-		isChangeItem12 = a;
-	}
-
-	public void setDefaultItem12(L1ItemInstance i) {
-		defaultItem12 = i;
-	}
-
-	public L1ItemInstance getDefaultItem12() {
-		return defaultItem12;
-	}
-
-	public boolean getIsChangeItem13() {
-		return isChangeItem13;
-	}
-
-	public void setIsChangeItem13(boolean a) {
-		isChangeItem13 = a;
-	}
-
-	public void setDefaultItem13(L1ItemInstance i) {
-		defaultItem13 = i;
-	}
-
-	public L1ItemInstance getDefaultItem13() {
-		return defaultItem13;
-	}
-
-	public boolean getIsChangeItem14() {
-		return isChangeItem14;
-	}
-
-	public void setIsChangeItem14(boolean a) {
-		isChangeItem14 = a;
-	}
-
-	public void setDefaultItem14(L1ItemInstance i) {
-		defaultItem14 = i;
-	}
-
-	public L1ItemInstance getDefaultItem14() {
-		return defaultItem14;
-	}
-
-	public boolean getIsChangeItem15() {
-		return isChangeItem15;
-	}
-
-	public void setIsChangeItem15(boolean a) {
-		isChangeItem15 = a;
-	}
-
-	public void setDefaultItem15(L1ItemInstance i) {
-		defaultItem15 = i;
-	}
-
-	public L1ItemInstance getDefaultItem15() {
-		return defaultItem15;
-	}
-
-	public boolean getIsChangeItem16() {
-		return isChangeItem16;
-	}
-
-	public void setIsChangeItem16(boolean a) {
-		isChangeItem16 = a;
-	}
-
-	public void setDefaultItem16(L1ItemInstance i) {
-		defaultItem16 = i;
-	}
-
-	public L1ItemInstance getDefaultItem16() {
-		return defaultItem16;
-	}
-
-	public boolean getIsChangeItem17() {
-		return isChangeItem17;
-	}
-
-	public void setIsChangeItem17(boolean a) {
-		isChangeItem17 = a;
-	}
-
-	public void setDefaultItem17(L1ItemInstance i) {
-		defaultItem17 = i;
-	}
-
-	public L1ItemInstance getDefaultItem17() {
-		return defaultItem17;
-	}
-
-	public boolean getIsChangeItem18() {
-		return isChangeItem18;
-	}
-
-	public void setIsChangeItem18(boolean a) {
-		isChangeItem18 = a;
-	}
-
-	public void setDefaultItem18(L1ItemInstance i) {
-		defaultItem18 = i;
-	}
-
-	public L1ItemInstance getDefaultItem18() {
-		return defaultItem18;
-	}
-
-	public boolean getIsChangeItem19() {
-		return isChangeItem19;
-	}
-
-	public void setIsChangeItem19(boolean a) {
-		isChangeItem19 = a;
-	}
-
-	public void setDefaultItem19(L1ItemInstance i) {
-		defaultItem19 = i;
-	}
-
-	public L1ItemInstance getDefaultItem19() {
-		return defaultItem19;
-	}
-
-	public boolean getIsChangeItem20() {
-		return isChangeItem20;
-	}
-
-	public void setIsChangeItem20(boolean a) {
-		isChangeItem20 = a;
-	}
-
-	public void setDefaultItem20(L1ItemInstance i) {
-		defaultItem20 = i;
-	}
-
-	public L1ItemInstance getDefaultItem20() {
-		return defaultItem20;
-	}
-
-	public boolean getIsChangeItem() {
-		return isChangeItem;
-	}
-
-	public void setIsChangeItem(boolean a) {
-		isChangeItem = a;
-	}
-
-	public void setDefaultItem(L1ItemInstance i) {
-		defaultItem3 = i;
-	}
-
-	public L1ItemInstance getDefaultItem() {
-		return defaultItem;
+		_inventory = new CUserInventory(this);
+		userBookmark = new CUserBookmark();
+		_quest = new CQuestSystem(this);
+		_equipment = new CUserEquipment(this);
 	}
 
 	public long get_lastPasswordChangeTime() {
 		return _lastPasswordChangeTime;
 	}
 
-	public long get_lastLocalTellTime() {
-		return _lastLocalTellTime;
-	}
-
 	public void update_lastPasswordChangeTime() {
 		_lastPasswordChangeTime = System.currentTimeMillis();
-	}
-
-	public void update_lastLocalTellTime() {
-		_lastLocalTellTime = System.currentTimeMillis();
 	}
 
 	private long _lastShellUseTime;
@@ -1617,212 +896,142 @@ public class L1PcInstance extends L1Character {
 		_lastShellUseTime = System.currentTimeMillis();
 	}
 	
-	private transient ScheduledFuture<?> _pinkNameFuture;
-	public ScheduledFuture<?> getPinkNameFuture() {
-	    return _pinkNameFuture;
-	}
-	public void setPinkNameFuture(ScheduledFuture<?> f) {
-	    _pinkNameFuture = f;
-	}
+    private long guiltyState() {
+        final int session = getSessionStamp();
+        if (guiltySessionStamp != session) return 0L;
+        final long state = m_nPKTimeStamp;
+        return getSessionStamp() == session && !isLogoutStarted() ? state : 0L;
+    }
 
-	public int getPinkNameTime() {
-		return _pinkNameTime.get();
-	}
+    public boolean IsGuilty() {
+        return (guiltyState() & GUILTY_VISIBLE) != 0;
+    }
 
-	public int DecrementPinkNameTime() {
-		return _pinkNameTime.decrementAndGet();
-	}
+    public int GetGuiltyRemainingTime() {
+        return (int) guiltyState() & GUILTY_REMAINING_MASK;
+    }
 
-	public int SetPinkNameTime(int timeValue) {
-		return _pinkNameTime.getAndSet(timeValue);
-	}
+    /** KDA clears the display flag without retiring the active countdown. */
+    public void SetGuilty(boolean visible) {
+        _creatureController.AddExecutableGuilty(this, false, visible);
+    }
 
-	public void setSkillMastery(int skillid) {
-        lockUserState();
+    private static void refreshGuilty(L1PcInstance actor) {
+        actor._creatureController.AddExecutableGuilty(actor, true, false);
+    }
+
+    public void ChangeGuiltyFromController(int session, boolean refresh, boolean visible) {
+        if (getSessionStamp() != session || isLogoutStarted()) return;
+        if (guiltySessionStamp != session) {
+            m_nPKTimeStamp = 0L;
+            guiltySessionStamp = session;
+            guiltyResendGameTime = 0L;
+        }
+        final long previous = m_nPKTimeStamp;
+        if (!refresh) {
+            m_nPKTimeStamp = visible ? previous | GUILTY_VISIBLE : previous & ~((long) GUILTY_VISIBLE);
+            return;
+        }
+        if ((previous & GUILTY_REMAINING_MASK) != 0) {
+            m_nPKTimeStamp = (previous & ~((long) GUILTY_REMAINING_MASK)) | GUILTY_SECONDS;
+            send_pink_name(GUILTY_SECONDS);
+            return;
+        }
+
+        m_nPKTimeStamp = GUILTY_VISIBLE | GUILTY_SECONDS;
         try {
-            lockMastery();
-            try {
-                if (!skillList.contains(skillid)) skillList.add(skillid);
-            } finally {
-                unlockMastery();
+            if ((previous & GUILTY_VISIBLE) == 0) send_pink_name(GUILTY_SECONDS);
+        } finally {
+            if (getSessionStamp() == session && !isLogoutStarted()) {
+                guiltyResendGameTime = CGameTime.getTime() + GUILTY_SECONDS + 1L;
+                final CIOThreadCallback io = CIOThreadCallback.getInstance();
+                final int shard = Math.max(0, io.ownerShardIndex(this));
+                scheduleVioletBoy(session, shard, System.nanoTime() / 1_000_000L, GUILTY_TICK_MS);
+            }
+        }
+    }
+
+    public boolean VioletBoyTimerCurrent(int session, long phaseDeadlineMs) {
+        if (getSessionStamp() != session || guiltySessionStamp != session || isLogoutStarted()) return false;
+        final long state = m_nPKTimeStamp;
+        return (state & GUILTY_REMAINING_MASK) != 0 && state >> GUILTY_PHASE_SHIFT == phaseDeadlineMs;
+    }
+
+    /** Existing wheel deadline, serialized with all changes and wire notices. */
+    public void ProcessVioletBoy(int session, int shard, long phaseDeadlineMs) {
+        if (!CServerTimer.ownerSignalsOpen() || !VioletBoyTimerCurrent(session, phaseDeadlineMs)) return;
+        final CWorldObject worldActor = CWorld.getInstance().findObject(getId());
+        if (worldActor != null && worldActor != this) return;
+        final long state = m_nPKTimeStamp;
+        final int left = ((int) state & GUILTY_REMAINING_MASK) - 1;
+        if (isDead() || left <= 0) {
+            clearGuiltyFromController(session);
+            return;
+        }
+
+        final boolean restoreDisplay = (state & GUILTY_VISIBLE) == 0;
+        m_nPKTimeStamp = (state & ~((long) GUILTY_REMAINING_MASK)) | GUILTY_VISIBLE | left;
+        try {
+            if (restoreDisplay) send_pink_name(left);
+            if (guiltyResendGameTime > 0L && CGameTime.getTime() >= guiltyResendGameTime
+                    && VioletBoyTimerCurrent(session, phaseDeadlineMs)) {
+                guiltyResendGameTime = 0L;
+                send_pink_name(left);
             }
         } finally {
-            unlockUserState();
-        }
-	}
-
-	public void removeSkillMastery(int skillid) {
-        lockUserState();
-        try {
-            lockMastery();
-            try {
-                skillList.remove((Object) skillid);
-            } finally {
-                unlockMastery();
+            if (VioletBoyTimerCurrent(session, phaseDeadlineMs)) {
+                final long now = System.nanoTime() / 1_000_000L;
+                // Legacy fixed-rate scheduling decremented once per delivered tick.
+                final long delay = GUILTY_TICK_MS - Math.max(0L, now - phaseDeadlineMs) % GUILTY_TICK_MS;
+                scheduleVioletBoy(session, shard, now, delay);
             }
-        } finally {
-            unlockUserState();
         }
-	}
+    }
 
-	public boolean isSkillMastery(int skillid) {
-        lockMastery();
+    private void scheduleVioletBoy(int session, int shard, long now, long delay) {
+        final long phaseDeadlineMs = now + delay;
+        m_nPKTimeStamp = (phaseDeadlineMs << GUILTY_PHASE_SHIFT)
+                | (m_nPKTimeStamp & (GUILTY_VISIBLE | GUILTY_REMAINING_MASK));
+        boolean scheduled = false;
         try {
-            return skillList.contains(skillid);
+            scheduled = CIOThreadCallback.getInstance().scheduleVioletBoy(this, session, shard, delay, phaseDeadlineMs);
         } finally {
-            unlockMastery();
+            if (!scheduled && VioletBoyTimerCurrent(session, phaseDeadlineMs)) clearGuiltyFromController(session);
         }
-	}
+    }
 
-	public short getHpr() {
-		return _hpr;
-	}
+    private void clearGuiltyFromController(int session) {
+        m_nPKTimeStamp = 0L;
+        guiltyResendGameTime = 0L;
+        if (getSessionStamp() != session || isLogoutStarted()) return;
+        SC_PinkName.send(this, getId(), 0);
+        if (getSessionStamp() == session && !isLogoutStarted() && m_nPKTimeStamp == 0L)
+            SC_PinkName.broadcast(this, getId(), 0);
+    }
 
-	public void addHpr(int i) {
-		_trueHpr += i;
-		_hpr = (short) Math.max(0, _trueHpr);
-	}
+    public static void OnVioletAction(L1PcInstance target, L1PcInstance attacker) {
+        if (target == null || attacker == null || target.getId() == attacker.getId()) return;
+        if (attacker.getFightId() == target.getId() || target.getLawful() < 0) return;
+        if (target.getZoneType() != 0 || attacker.getZoneType() != 0 || target.isInWarArea()) return;
+        refreshGuilty(attacker);
+    }
 
-	public short getMpr() {
-		return _mpr;
-	}
+    public static void OnVioletAction(L1PcInstance target, L1Character attacker) {
+        if (attacker.instanceOf(L1Type.L1TYPE_PC))
+            OnVioletAction(target, (L1PcInstance) attacker);
+    }
 
-	public void addMpr(int i) {
-		_trueMpr += i;
-		_mpr = (short) Math.max(0, _trueMpr);
-	}
+    public static void OnVioletAction(L1Character target, L1PcInstance attacker) {
+        if (target.instanceOf(L1Type.L1TYPE_PC))
+            OnVioletAction((L1PcInstance) target, attacker);
+    }
 
-	public void setHomnam(boolean flag) {
-		_isHomnam = flag;
-	}
-
-	public boolean isHomnam() {
-		return _isHomnam;
-	}
-
-	public void set특정보스(boolean flag) {
-		_is특정보스 = flag;
-	}
-
-	public boolean is특정보스() {
-		return _is특정보스;
-	}
-
-	public void set특정보스투(boolean flag) {
-		_is특정보스투 = flag;
-	}
-
-	public boolean is특정보스투() {
-		return _is특정보스투;
-	}
-	
-	public boolean _is공성보상 = false; {
-	}
-
-	public void set공성보상(boolean flag) {
-		_is공성보상 = flag;
-	}
-
-	public boolean is공성보상() {
-		return _is공성보상;
-	}
-
-	public void setBosMon(boolean flag) {
-		_isBosMon = flag;
-	}
-
-	public boolean isBosMon() {
-		return _isBosMon;
-	}
-
-	public void setBosMon1(boolean flag) {
-		_isBosMon1 = flag;
-	}
-
-	public boolean isBosMon1() {
-		return _isBosMon1;
-	}
-
-	public void setElrzabe(boolean flag) {
-		_isElrzabe = flag;
-	}
-
-	public boolean isElrzabe() {
-		return _isElrzabe;
-	}
-
-	public void setSandWarm(boolean flag) {
-		_isSandWarm = flag;
-	}
-
-	public boolean isSandWarm() {
-		return _isSandWarm;
-	}
-
-	public void set드레이크(boolean flag) {
-		_is드레이크 = flag;
-	}
-
-	public boolean is드레이크() {
-		return _is드레이크;
-	}
-
-	public void set제로스(boolean flag) {
-		_is제로스 = flag;
-	}
-
-	public boolean is제로스() {
-		return _is제로스;
-	}
-
-
-	public boolean isNCoinMon() {
-		return _isNCoinMon;
-	}
-
-	public void setNCoinMon(boolean flag) {
-		_isNCoinMon = flag;
-	}
-
-	public void set기르타스(boolean flag) {
-		_is기르타스 = flag;
-	}
-
-	public boolean is기르타스() {
-		return _is기르타스;
-	}
-
-	public void set발라카스(boolean flag) {
-		_is발라카스 = flag;
-	}
-
-	public boolean is발라카스() {
-		return _is발라카스;
-	}
-
-	public void set파푸리온(boolean flag) {
-		_is파푸리온 = flag;
-	}
-
-	public boolean is파푸리온() {
-		return _is파푸리온;
-	}
-
-	public void set린드비오르(boolean flag) {
-		_is린드비오르 = flag;
-	}
-
-	public boolean is린드비오르() {
-		return _is린드비오르;
-	}
-
-	public void set안타라스(boolean flag) {
-		_is안타라스 = flag;
-	}
-
-	public boolean is안타라스() {
-		return _is안타라스;
-	}
+    public static void OnVioletHelp(L1Character target, L1Character helper) {
+        if (!(helper instanceof L1PcInstance helperPc) || !(target instanceof L1PcInstance targetPc)) return;
+        if (!targetPc.IsGuilty() || helperPc.getId() == targetPc.getId()) return;
+        if (targetPc.getZoneType() != 0 || helperPc.getZoneType() != 0 || helperPc.isInWarArea()) return;
+        refreshGuilty(helperPc);
+    }
 
 	public long getNpcActionTime() {
 		return _npcaction;
@@ -1848,108 +1057,48 @@ public class L1PcInstance extends L1Character {
 		_magicitemid = itemid;
 	}
 
-	/** 피엠틱 컨트롤러 **/
-
-	public void 포커스3단() {	
-		if (hasSkillEffect(L1SkillId.포커스3단)){
-		inc_focus_wave_level();
-		SC_SkillSound.send(this, getId(), 16533);
-		SC_SkillSound.broadcast(this, getId(), 16533);
-		SC_SkillBrave.send(this, getId(), 12, getSkillEffectTimeSec(L1SkillId.FOCUS_WAVE));
-		SC_SkillBrave.broadcast(this, getId(), 12, 0);
-		
-		}
-}
-	public void 레벨버프() {
-		if (this.getLevel() == 90) {
-			this.addMaxHp(100);
-			this.getResistance().addPVPweaponTotalDamage(1);
-			SC_SystemMessage.send(this, "\\aH[90레벨버프] : HP+100, PVP데미지+1");
-			SC_InventoryIcon.iconNewUnLimit(this, L1SkillId.lv90, 2242, true);
-		} else if (this.getLevel() == 91) { 
-			SC_InventoryIcon.icoEnd(this, L1SkillId.lv90);
-			this.addMaxHp(150);
-			this.getResistance().addPVPweaponTotalDamage(2);
-			SC_SystemMessage.send(this, "\\aH[91레벨버프] : HP+150, PVP데미지+2");
-			SC_InventoryIcon.iconNewUnLimit(this, L1SkillId.lv91, 2243, true);
-		} else if (this.getLevel() == 92) {
-			SC_InventoryIcon.icoEnd(this, L1SkillId.lv91);
-			this.addMaxHp(200);
-			this.getResistance().addPVPweaponTotalDamage(3);
-			SC_SystemMessage.send(this, "\\aH[92레벨버프] : HP+200, PVP데미지+3");		
-			SC_InventoryIcon.iconNewUnLimit(this, L1SkillId.lv92, 2244, true);
-		} else if (this.getLevel() >= 93) {
-			SC_InventoryIcon.icoEnd(this, L1SkillId.lv92);
-			this.addMaxHp(300);
-			this.getResistance().addPVPweaponTotalDamage(5);
-			SC_SystemMessage.send(this, "\\aH[93레벨버프] : HP+300, PVP데미지+5");
-			SC_InventoryIcon.iconNewUnLimit(this, L1SkillId.lv93, 2245, true);
-		}
-
-		SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
-		SC_SPMR.send(this);
-		SC_OwnCharAttrDef.send(this);
-	
-	}
-	
-	public void 저지먼트1() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트1)){
-			getResistance().addSpecialResistance(eKind.ABILITY, -15);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3881, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트2() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트2)){
-			getResistance().addSpecialResistance(eKind.SPIRIT, -15);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3882, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트3() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트3)){
-			getResistance().addSpecialResistance(eKind.DRAGON_SPELL, -15);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3883, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트4() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트4)){
-			getResistance().addSpecialResistance(eKind.FEAR, -15);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3887, 8, true);
-			SC_OwnCharAttrDef.send(this);
-		}
-	}
-	public void 저지먼트5() {
-		if (hasSkillEffect(L1SkillId.잠재력저지먼트5)){
-			getResistance().addMr(-15);
-			SC_InventoryIcon.icoNew(this, L1SkillId.저지먼트, 3884, 8, true);
-			SC_SPMR.send(this);
-			
-		}
-	}
-
 	public void startObjectAutoUpdate() { 
-		PremiumTimeController.getInstance().register(this);
-		CharTamScheduler.getInstance().onEnterWorld(this);
-		PcInventoryExpiryScheduler.getInstance().register(this);
-		AutoSaveChaQuitCheckScheduler.getInstance().register(this);
 		nextSessionStamp();
+		CInventoryExpiry.getInstance().register(this);
 		CIOThreadCallback.getInstance().clearPcState(this);
 		CIOThreadCallback.getInstance().registerPc(this);
 	}
 
-	public void stopEquipmentTimer() {
-		List<L1ItemInstance> allItems = this.getInventory().getItems();
-		for (L1ItemInstance item : allItems) {
-			if (item == null)
-				continue;
-			if (item.isEquipped() && item.getRemainingTime() > 0) {
-				item.stopEquipmentTimer(this);
-			}
-		}
-	}
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, CEquipmentTimer> EQUIPMENT_TIMER =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, CEquipmentTimer.class, "equipmentTimer");
+    private transient volatile CEquipmentTimer equipmentTimer;
+
+    public boolean startEquipmentTimer(L1ItemInstance item) {
+        if (item.getRemainingTime() <= 0) return item.getItem().getMaxUseTime() <= 0;
+        if (isLogoutStarted() || getInventory().GetByServerID(item.getId()) != item) return false;
+        while (!isLogoutStarted()) {
+            final int stamp = _sessionStamp;
+            final CEquipmentTimer timer = equipmentTimer;
+            if (timer != null) {
+                if (timer.isForSession(stamp)) return timer.register(item);
+                if (_sessionStamp != stamp) continue;
+                timer.cancel();
+            } else {
+                final CEquipmentTimer created = new CEquipmentTimer(this, stamp);
+                if (EQUIPMENT_TIMER.compareAndSet(this, null, created)) return created.register(item);
+            }
+        }
+        return false;
+    }
+
+    public void stopEquipmentTimer(L1ItemInstance item) {
+        final CEquipmentTimer timer = equipmentTimer;
+        if (timer != null) timer.unregister(item);
+    }
+
+    public void clearEquipmentTimer(CEquipmentTimer expected) {
+        EQUIPMENT_TIMER.compareAndSet(this, expected, null);
+    }
+
+    public void stopEquipmentTimer() {
+        final CEquipmentTimer timer = EQUIPMENT_TIMER.getAndSet(this, null);
+        if (timer != null) timer.cancel();
+    }
 
 	public void onChangeExp() {
 		int level = ExpTable.getLevelByExp(getExp());
@@ -1978,23 +1127,24 @@ public class L1PcInstance extends L1Character {
 			RenewStat();
 		} else if (gap < 0) {
 			levelDown(gap);
+            RenewStat();
 			removeSkillEffect(L1SkillId.레벨업보너스);
 		}
 	}
 	
 	@Override
 	public void onPerceive(L1PcInstance pc) {
-	    if (isGmInvis() /* || isGhost() || isInvisble() */) {
+	    if (pc == null || pc == this || isGmInvis() /* || isGhost() || isInvisble() */) {
 	        return;
 	    }
 
-	    pc.addKnownObject(this);
+	    boolean admitted;
 
 	    if (pc.is_combat_field()) {
 
 	        if (isGm() || pc.isGm()) {
 
-	            SC_WorldPutObject.get(
+	            admitted = SC_WorldPutObject.get(
 	                    pc.getNetConnection(),
 	                    this);
 
@@ -2003,7 +1153,7 @@ public class L1PcInstance extends L1Character {
 	            if (get_current_combat_team_id()
 	                    == pc.get_current_combat_team_id()) {
 
-	                SC_WorldPutObject.get(
+	                admitted = SC_WorldPutObject.get(
 	                        pc.getNetConnection(),
 	                        this,
 	                        "   \\aJ아군",
@@ -2011,7 +1161,7 @@ public class L1PcInstance extends L1Character {
 
 	            } else {
 
-	                SC_WorldPutObject.get(
+	                admitted = SC_WorldPutObject.get(
 	                        pc.getNetConnection(),
 	                        this,
 	                        "   \\f3적군",
@@ -2023,13 +1173,13 @@ public class L1PcInstance extends L1Character {
 
 	        if (isGm() || pc.isGm()) {
 
-	            SC_WorldPutObject.get(
+	            admitted = SC_WorldPutObject.get(
 	                    pc.getNetConnection(),
 	                    this);
 
 	        } else {
 
-	            SC_WorldPutObject.get(
+	            admitted = SC_WorldPutObject.get(
 	                    pc.getNetConnection(),
 	                    this,
 	                    "ID비공개",
@@ -2051,14 +1201,14 @@ public class L1PcInstance extends L1Character {
 	                    && getClan() != null
 	                    && pc.getClan() == getClan()) {
 
-	                SC_WorldPutObject.get(
+	                admitted = SC_WorldPutObject.get(
 	                        pc.getNetConnection(),
 	                        this,
 	                        true);
 
 	            } else {
 
-	                SC_WorldPutObject.get(
+	                admitted = SC_WorldPutObject.get(
 	                        pc.getNetConnection(),
 	                        this,
 	                        false);
@@ -2066,22 +1216,26 @@ public class L1PcInstance extends L1Character {
 
 	        } else {
 
-	            SC_WorldPutObject.get(
+	            admitted = SC_WorldPutObject.get(
 	                    pc.getNetConnection(),
 	                    this);
 	        }
 	    }
 
-	    if (pc.isPinkName()) {
-	        SC_PinkName.send(pc, pc.getId(), pc.getPinkNameTime());
+	    if (!admitted) return;
+	    pc.addKnownObject(this);
+
+	    if (pc.IsGuilty()) {
+	        SC_PinkName.send(pc, pc.getId(), pc.GetGuiltyRemainingTime());
 	    }
 
-	    if (isPinkName()) {
-	        SC_PinkName.send(pc, getId(), getPinkNameTime());
+	    if (IsGuilty()) {
+	        SC_PinkName.send(pc, getId(), GetGuiltyRemainingTime());
 	    }
 
-	    if (isPrivateShop()) {
-	        SC_DoActionShop.send(pc, getId(), ActionCodes.ACTION_Shop, getShopChat());
+        final var shop = privateStoreState();
+	    if (shop.open()) {
+	        SC_DoActionShop.send(pc, getId(), ActionCodes.ACTION_Shop, shop.chat());
 	    }
 
 	    if (isFishing()) {
@@ -2090,7 +1244,7 @@ public class L1PcInstance extends L1Character {
 
 	    if (isCrown()) {
 	        L1Clan clan =
-	                L1World.getInstance()
+	                CWorld.getInstance()
 	                        .getClan(getClanid());
 
 	        if (clan != null) {
@@ -2102,7 +1256,7 @@ public class L1PcInstance extends L1Character {
 	        }
 	    }
 
-	    L1Party party = getParty();
+	    CParty party = getParty();
 
 	    if (party != null
 	            && party.isMember(pc)) {
@@ -2113,16 +1267,6 @@ public class L1PcInstance extends L1Character {
 	    }
 	}
 
-	public void broadcastRemoveAllKnownObjects() {
-		for (L1Object known : getKnownObjects()) {
-			if (known == null) {
-				continue;
-			}
-			SC_RemoveObject.send(
-					getNetConnection(),
-					known);
-		}
-	}
 	
 	private void sendVisualEffect() {
 		int poisonId = 0;
@@ -2140,7 +1284,7 @@ public class L1PcInstance extends L1Character {
 
 	public void sendClanMarks() {
 		if (getClanid() != 0) {
-			L1Clan clan = L1World.getInstance().getClan(getClanid());
+			L1Clan clan = CWorld.getInstance().getClan(getClanid());
 			if (clan != null) {
 				if (isCrown() && getId() == clan.getLeaderId() && clan.getCastleId() != 0) {
 					SC_CastleMaster.send(this, clan.getCastleId(), getId());
@@ -2154,10 +1298,6 @@ public class L1PcInstance extends L1Character {
 	}
 
 	public void sendVisualEffectAtTeleport() {
-		if (isDrink()) {
-			// sendPackets(new S_Liquor(getId()));
-		}
-
 		sendVisualEffect();
 	}
 
@@ -2166,18 +1306,85 @@ public class L1PcInstance extends L1Character {
 		if (getCurrentHp() == i)
 			return;
 
-		/** 2016.11.26 MJ 앱센터 LFC **/
-		/* lfc중이고 hp가 깎였으면, */
-		if ((getInstStatus() == InstStatus.INST_USERSTATUS_LFC) && i > getCurrentHp())
-			addDamageFromLfc(i - getCurrentHp());
-
 		super.setCurrentHp(i);
-		SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
+		sendVitalUpdate(VITAL_HP);
 		if (isInParty()) {
 			// TODO 파티 프로토
 			getParty().refreshPartyMemberStatus(this);
 		}
 	}
+
+    private static final int VITAL_HP = 1, VITAL_MP = 2;
+    private volatile int pendingVitalPublication;
+    private static final AtomicIntegerFieldUpdater<L1PcInstance> PENDING_VITAL_PUBLICATION =
+            AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "pendingVitalPublication");
+
+    private void sendVitalUpdate(int mask) {
+        sendVitalUpdate(getNetConnection(), mask);
+    }
+
+    private void sendVitalUpdate(CUserSocket session, int mask) {
+        if (session == null || mask == 0) return;
+        int failed = 0;
+        if ((mask & VITAL_HP) != 0) {
+            try {
+                if (!SC_HpUpdate.send(session, getCurrentHp(), getMaxHp())) failed |= VITAL_HP;
+            } catch (RuntimeException failure) {
+                failed |= VITAL_HP;
+                _log.log(Level.WARNING, "HP status publication failed: " + getId(), failure);
+            }
+        }
+        if ((mask & VITAL_MP) != 0) {
+            try {
+                if (!SC_MpUpdate.send(session, getCurrentMp(), getMaxMp())) failed |= VITAL_MP;
+            } catch (RuntimeException failure) {
+                failed |= VITAL_MP;
+                _log.log(Level.WARNING, "MP status publication failed: " + getId(), failure);
+            }
+        }
+        if (failed != 0 && getNetConnection() == session && session.ownsReadyGameSession()
+                && session.getActiveChar() == this && !isLogoutStarted()) {
+            int before;
+            do {
+                before = pendingVitalPublication;
+                if ((before & failed) == failed) break;
+            } while (!PENDING_VITAL_PUBLICATION.compareAndSet(this, before, before | failed));
+        }
+    }
+
+    /** Existing User timer retries only failed vital frames, using the newest values. */
+    public final void RetryVitalPublication() {
+        if (pendingVitalPublication == 0 || isLogoutStarted()) return;
+        final CUserSocket session = getNetConnection();
+        if (session == null || !session.ownsReadyGameSession() || session.getActiveChar() != this) return;
+        sendVitalUpdate(session, PENDING_VITAL_PUBLICATION.getAndSet(this, 0));
+    }
+
+    /** Publish changed limits after validation; never write current HP/MP back. */
+    public final void PublishVitalChanges(boolean hp, boolean mp) {
+        if (!hp && !mp) return;
+        final CUserSocket session = getNetConnection();
+        if (session == null || !session.ownsReadyGameSession() || session.getActiveChar() != this) return;
+        sendVitalUpdate(session, (hp ? VITAL_HP : 0) | (mp ? VITAL_MP : 0));
+        try {
+            final CParty party = getParty();
+            if (party != null) party.refreshPartyMemberStatus(this);
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "Party vital publication failed: " + getId(), failure);
+        }
+    }
+
+    /** Add only the previously clipped part; retain any damage or cost during world entry. */
+    public void restoreLoginVitalOverflow(int hp, int mp) {
+        if (isDead() || getCurrentHp() <= 0 || (hp == 0 && mp == 0)) return;
+        if (hp > 0 && changeHpAtomic(hp) >= 0)
+            sendVitalUpdate(VITAL_HP);
+        if (mp > 0) {
+            restoreLoginMpOverflow(mp);
+            sendVitalUpdate(VITAL_MP);
+        }
+        if (isInParty()) getParty().refreshPartyMemberStatus(this);
+    }
 
 	@Override
 	public void setCurrentMp(int i) {
@@ -2186,28 +1393,32 @@ public class L1PcInstance extends L1Character {
 		if (isGm())// 원본
 			i = getMaxMp();
 
-		// i = getMaxMp();//MP소비안댐 테스트용삭제요망
 
 		super.setCurrentMp(i);
-		SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
+		sendVitalUpdate(VITAL_MP);
 		if (isInParty()) {
 			// TODO 파티 프로토
 			getParty().refreshPartyMemberStatus(this);
 		}
 	}
 
+    @Override
+    public int drainWeaponProcMp(int amount) {
+        if (isGm() || isLogoutStarted() || get_teleport()) return 0;
+        final int drained = super.drainWeaponProcMp(amount);
+        if (drained > 0) {
+            sendVitalUpdate(VITAL_MP);
+            if (isInParty()) getParty().refreshPartyMemberStatus(this);
+        }
+        return drained;
+    }
+
 	@Override
-	public L1PcInventory getInventory() {
+	public CUserInventory getInventory() {
 		return _inventory;
 	}
 
-	public L1DwarfForPackageInventory getDwarfForPackageInventory() {
-		return _dwarfForPackage;
-	}
 
-	public L1Inventory getTradeWindowInventory() {
-		return _tradewindow;
-	}
 
 	public boolean isGmInvis() {
 		return _gmInvis;
@@ -2217,7 +1428,6 @@ public class L1PcInstance extends L1Character {
 		_gmInvis = flag;
 	}
 
-	public int CubeMr;
 
 	public int getCurrentWeapon() {
 		return _currentWeapon;
@@ -2227,7 +1437,6 @@ public class L1PcInstance extends L1Character {
 		_currentWeapon = i;
 	}
 
-	private Ability pc;
 
 	public int getType() {
 		return _type;
@@ -2235,7 +1444,7 @@ public class L1PcInstance extends L1Character {
 
 	public void setType(int i) {
 		_type = i;
-        _pcBaseAbilityCache.invalidate();
+        ValidateParameters(VB_MDEFEND);
 	}
 
 	public short getAccessLevel() {
@@ -2252,11 +1461,9 @@ public class L1PcInstance extends L1Character {
 
 	public void setClassId(int i) {
 		_classId = i;
-		_classFeature = L1ClassFeature.newClassFeature(i);
-	}
-
-	public L1ClassFeature getClassFeature() {
-		return _classFeature;
+		if (!EClassesType.isKnownGfx(i)) throw new IllegalArgumentException();
+		if (focusWaveLevel != 0 && !isElf()) removeSkillEffect(L1SkillId.FOCUS_WAVE);
+		ValidateParameters(VB_PDEFEND);
 	}
 
 	@Override
@@ -2269,20 +1476,92 @@ public class L1PcInstance extends L1Character {
 		_exp = i;
 	}
 
+    public static final int BUILDER_EXP = -1, BUILDER_HP = -2, BUILDER_MP = -3;
+    public static final int BUILDER_AC = -4, BUILDER_MR = -5, BUILDER_HIT = -6, BUILDER_DAMAGE = -7;
+
+    /** Live GM edits use the same controller and user-state lock as normal growth. */
+    public boolean ApplyBuilderParameter(int parameter, int value) {
+        final CUserSocket session = getNetConnection();
+        final int stamp = getSessionStamp();
+        if (!isItemTransferSession(session, stamp) || !session.ownsReadyGameSession()) return false;
+        lockUserState();
+        try {
+            if (!isItemTransferSession(session, stamp) || !session.ownsReadyGameSession()
+                    || statInvestmentBlocked() || CacheD.getInstance().hasPendingOwnerApply(getId())
+                    || CacheD.getInstance().isOwnerPersistenceBlocked(getId())) return false;
+            if (parameter == BUILDER_EXP) {
+                if (value < 0 || value > ExpTable.MAX_EXP) return false;
+                _exp = value;
+                onChangeExp();
+            } else if (parameter == BUILDER_HP || parameter == BUILDER_MP) {
+                if (value < (parameter == BUILDER_HP ? 1 : 0) || value > 32767) return false;
+                if (parameter == BUILDER_HP) {
+                    addBaseMaxHp((short) (value - getBaseMaxHp()), false);
+                    setCurrentHp(getMaxHp());
+                } else {
+                    addBaseMaxMp(value - getBaseMaxMp(), false);
+                    setCurrentMp(getMaxMp());
+                }
+                PublishVitalChanges(parameter == BUILDER_HP, parameter == BUILDER_MP);
+            } else if (parameter >= BUILDER_DAMAGE && parameter <= BUILDER_AC) {
+                switch (parameter) {
+                    case BUILDER_AC -> addAc(value - getAc());
+                    case BUILDER_MR -> AddMDefend(value - GetMDefend());
+                    case BUILDER_HIT -> addHitup((short) (value - getHitup()));
+                    case BUILDER_DAMAGE -> addDmgup((short) (value - getDmgup()));
+                }
+                SC_OwnCharAttrDef.send(this);
+                SC_SPMR.send(this);
+                SC_OwnCharStatus.send(this);
+                RenewStat();
+                return true; // As before, temporary combat overrides are not saved.
+            } else {
+                if (value < 0 || value > 127) return false;
+                switch (parameter) {
+                    case SC_CHAR_STAT.Stat_Str -> SetStatStr(value);
+                    case SC_CHAR_STAT.Stat_Con -> SetStatCon(value);
+                    case SC_CHAR_STAT.Stat_Dex -> SetStatDex(value);
+                    case SC_CHAR_STAT.Stat_Int -> SetStatInt(value);
+                    case SC_CHAR_STAT.Stat_Wis -> SetStatWis(value);
+                    case SC_CHAR_STAT.Stat_Cha -> SetStatCha(value);
+                    default -> { return false; }
+                }
+                NotifyPermanentStat(parameter);
+            }
+            SC_OwnCharStatus.send(this);
+            RenewStat();
+            // Existing save admission; do not claim DB completion when a receipt is pending.
+            builderParameterSavePending = true;
+            try {
+                if (saveIfReady()) builderParameterSavePending = false;
+            } catch (RuntimeException failure) {
+                _log.log(Level.WARNING, "GM parameter save deferred: " + getId(), failure);
+            }
+            return true;
+        } finally {
+            unlockUserState();
+        }
+    }
+
+    private volatile boolean builderParameterSavePending;
+
+    public void RetryBuilderParameterSave() {
+        if (!builderParameterSavePending || isLogoutStarted()) return;
+        if (CacheD.getInstance().hasPendingOwnerApply(getId())
+                || CacheD.getInstance().isOwnerPersistenceBlocked(getId())) return;
+        try {
+            if (saveIfReady()) builderParameterSavePending = false;
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "Deferred GM parameter save failed: " + getId(), failure);
+        }
+    }
+
 	public synchronized int getReturnStat() {
 		return _returnstat;
 	}
 
 	public synchronized void setReturnStat(int i) {
 		_returnstat = i;
-	}
-
-	private L1PcInstance getStat() {
-		return null;
-	}
-
-	public void reduceCurrentHp(double d, L1Character l1character) {
-		getStat().reduceCurrentHp(d, l1character);
 	}
 
 	private void notifyPlayersLogout(Collection<L1PcInstance> playersArray) {
@@ -2310,7 +1589,7 @@ public class L1PcInstance extends L1Character {
 			remove_companion();
 		} catch (Exception e) {
 		}
-		if (!(noPlayerCK || noPlayerck2 || pc != null)) {
+		if (!(noPlayerCK || noPlayerck2)) {
 
 			SwingUtilities.invokeLater(() -> {
 				try {
@@ -2324,7 +1603,7 @@ public class L1PcInstance extends L1Character {
 
 		try {
 			if (isFishing()) {
-				FishingTimeController.getInstance().endFishing(this);
+				CFishingController.getInstance().EndFishing(this);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -2355,10 +1634,10 @@ public class L1PcInstance extends L1Character {
 		try {
 			// 사망하고 있으면(자) 거리에 되돌려, 공복 상태로 한다
 			if (isDead()) {
-				int[] loc = Getback.GetBack_Location(this, true);
-				setX(loc[0]);
-				setY(loc[1]);
-				setMap((short) loc[2]);
+				final CSetting settings = CSetting.getInstance();
+				final long point = settings.GetEscapePoint(this);
+				CWorld.setPlayerExitPosition(this, settings.GetRestartX(point), settings.GetRestartY(point),
+						settings.GetRestartMap(point));
 				setCurrentHp(getLevel());
 				set_food(39); // 10%
 			}
@@ -2368,8 +1647,7 @@ public class L1PcInstance extends L1Character {
 		// 트레이드를 중지한다
 		try {
 			if (getTradeID() != 0) { // 트레이드중
-				L1Trade trade = new L1Trade();
-				trade.TradeCancel(this);
+				CTradeManager.getInstance().CancelTrade(this);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -2377,7 +1655,7 @@ public class L1PcInstance extends L1Character {
 		// 결투중
 		try {
 			if (getFightId() != 0) {
-				L1PcInstance fightPc = (L1PcInstance) L1World.getInstance().findObject(getFightId());
+				L1PcInstance fightPc = (L1PcInstance) CWorld.getInstance().findObject(getFightId());
 				if (fightPc != null) {
 					fightPc.setFightId(0);
 					SC_PacketBox.send(fightPc, SC_PacketBox.MSG_DUEL, 0, 0);
@@ -2389,24 +1667,23 @@ public class L1PcInstance extends L1Character {
 		}
 		// 파티를 빠진다
 		try {
-			if (isInParty() || getParty() != null) { // 파티중
-				getParty().leaveMember(this);
+			final CParty party = getParty();
+			if (party != null) {
+				party.leaveMember(this);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		// 채팅파티를 빠진다
 		try {
-			if (isInChatParty()) { // 채팅파티중
-				getChatParty().leaveMember(this);
+			final L1ChatParty chatParty = getChatParty();
+			if (chatParty != null) {
+				chatParty.leaveMember(this);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		try {
-			if (L1DeathMatch.getInstance().isMember(this)) {
-				L1DeathMatch.getInstance().removeMember(this);
-			}
 			if (L1HauntedHouse.getInstance().isMember(this)) {
 				L1HauntedHouse.getInstance().removeMember(this);
 			}
@@ -2417,13 +1694,7 @@ public class L1PcInstance extends L1Character {
 
 		try {
 			Object[] petList = getPetList().values().toArray();
-			L1PetInstance pet = null;
-			// L1SummonInstance summon = null;
 			for (Object petObject : petList) {
-				if (petObject instanceof L1PetInstance) {
-					pet = (L1PetInstance) petObject;
-					pet.unloadMaster();
-				}
 				// 서먼
 				if (petObject instanceof L1SummonInstance) {
 					L1SummonInstance summon = (L1SummonInstance) petObject;
@@ -2444,33 +1715,19 @@ public class L1PcInstance extends L1Character {
 			e.printStackTrace();
 		}
 		try {
-			L1SupportInstance support = null;
-			for (Object supportObject : getSupportList().values()) {
-				if (supportObject == null)
-					continue;
-				support = (L1SupportInstance) supportObject;
-				support.deleteSupport();
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		try {
 			L1FollowerInstance follower = null;
 			for (Object followerObject : getFollowerList().values()) {
 				if (followerObject == null)
 					continue;
 				follower = (L1FollowerInstance) followerObject;
-				follower.setParalyzed(true);
-				follower.spawn(follower.getNpcTemplate().get_npcId(), follower.getX(), follower.getY(),
-						follower.getHeading(), follower.getMapId());
-				follower.deleteMe();
+				follower.onOwnerLogout();
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 
 		try {
-			BQSCharacterDataLoader.out(this);
+			UserMonsterBookDB.out(this);
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -2480,29 +1737,26 @@ public class L1PcInstance extends L1Character {
 		catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout buff persistence failed: " + getId(), e); }
 		try { clearSkillEffectTimer(); }
 		catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout skill timer cleanup failed: " + getId(), e); }
-		try { SkillCheck.getInstance().QuitDelSkill(this); }
-		catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout skill effect cleanup failed: " + getId(), e); }
 		try {
 			for (L1ItemInstance item : getInventory().getItems()) {
 				if (item == null)
 					continue;
 				if (item.getCount() <= 0) {
-					getInventory().deleteItem(item);
+					getInventory().Pop(item);
 				}
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		try{
-		L1ItemInstance invisItem = this.getInventory().getEquippedItem(20077);
-		L1ItemInstance invisItem2 = this.getInventory().getEquippedItem(120077);
+		L1ItemInstance invisItem = this.getInventory().GetFirstEquippedItemByClassID(20077);
+		L1ItemInstance invisItem2 = this.getInventory().GetFirstEquippedItemByClassID(120077);
 		if(invisItem != null){
 			this.setGmInvis(false);
-			this.getInventory().setEquipped(invisItem, false);
-			//this.delInvis();
+			UnequipItem(invisItem);
 		}else if(invisItem2 != null){
 			this.setGmInvis(false);
-			this.getInventory().setEquipped(invisItem2, false);
+			UnequipItem(invisItem2);
 		}
 		}  catch (Exception e) {
 			e.printStackTrace();
@@ -2517,31 +1771,63 @@ public class L1PcInstance extends L1Character {
 		setOnlineStatus(0);
 
 
-        try { save(); }
-        catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout character save admission failed: " + getId(), e); }
-        try { saveInventory(); }
-        catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout item save admission failed: " + getId(), e); }
-        try { L1BookMark.WriteBookmark(this); }
-        catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout bookmark save failed: " + getId(), e); }
+        synchronized (_autoSaveLifecycleLock) {
+            if (!CacheD.getInstance().isOwnerPersistenceBlocked(getId())) {
+                try {
+                    if (!saveIfReady()) _log.severe("Logout character save deferred: " + getId());
+                }
+                catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout character save admission failed: " + getId(), e); }
+                try { saveInventory(); }
+                catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout item save admission failed: " + getId(), e); }
+            }
+        }
+        // Bookmark mutations are durable receipts at request time; never overwrite them on logout.
 	}
 
-	private final AtomicBoolean _destroyed = new AtomicBoolean(false);
-    private volatile boolean _logoutComplete;
-
+    private static final Object LOGOUT_COMPLETE = new Object();
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, Object> LOGOUT_OWNER =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, Object.class, "logoutOwner");
+    private volatile Object logoutOwner;
+	// Serializes in-flight periodic snapshots with logout's final persistence.
+	private final Object _autoSaveLifecycleLock = new Object();
+	public final Object autoSaveLifecycleLock() { return _autoSaveLifecycleLock; }
 	public boolean isLogoutStarted() {
-		return _destroyed.get();
+		return logoutOwner != null;
 	}
 
     /** True only after all PC logout finally/teardown steps have finished. */
-    public boolean isLogoutComplete() { return _logoutComplete; }
+    public boolean isLogoutComplete() { return logoutOwner == LOGOUT_COMPLETE; }
+
+	private boolean claimLogout() {
+		if (m_tReportedTime != 0L) {
+			synchronized (this) {
+				settleReportReuse();
+				return LOGOUT_OWNER.compareAndSet(this, null, Thread.currentThread());
+			}
+		}
+		return LOGOUT_OWNER.compareAndSet(this, null, Thread.currentThread());
+	}
 
 	public void logout() {
-        if (!_destroyed.compareAndSet(false, true)) return;
+        final CUserSocket session = getNetConnection();
+        if (session != null && session.requiresTransportLogout(this)) {
+            session.kickAndLogout(this, getSessionStamp());
+            return;
+        }
+        if (!claimLogout()) return;
+        CWorld.playerDirectoryStateChanged(this);
+        abandonTeleport();
         try {
-            try { PcInventoryExpiryScheduler.getInstance().unregister(this); }
+            AttendanceScheduler.getInstance().settleBeforeSave(this);
+            try { l1j.server.server.model.CReplyChecker.FinishWaitingReplyByRequester(this); }
+            catch (RuntimeException e) { _log.log(Level.WARNING, "Logout waiting reply cleanup failed: " + getId(), e); }
+            suspendGroundSight();
+            try {
+                final CUserSocket warehouseSession = getNetConnection();
+                if (warehouseSession != null) warehouseSession.ClearWarehouseViewFor(this);
+            } catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout warehouse view release failed: " + getId(), e); }
+            try { CInventoryExpiry.getInstance().unregister(this); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout expiry unregister failed: " + getId(), e); }
-            try { l1j.server.server.model.character.Item.Drop.PartyLootCursor.clearSolo(this); }
-            catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout party loot release failed: " + getId(), e); }
             // Optional teardown/persistence steps must not suppress each other.
             try { remove_companion(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout companion release failed: " + getId(), e); }
@@ -2557,25 +1843,27 @@ public class L1PcInstance extends L1Character {
                 if (!is무인상점()) {
                     SC_ATTENDANCE_USER_DATA_EXTEND userData = getAttendanceData();
                     if (userData != null) {
-                        SC_ATTENDANCE_USER_DATA_EXTEND.update(getAccountName(), userData);
-                        setAttendanceData(null);
+                        AttendanceScheduler.getInstance().settleBeforeSave(this);
+                        try { SC_ATTENDANCE_USER_DATA_EXTEND.update(getAccountName(), userData); }
+                        finally { setAttendanceData(null); }
                     }
                 }
             } catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout attendance save failed: " + getId(), e); }
             try {
                 if (is_combat_field()) {
-                    MJCombatObserver observer = MJCombatLoadManager.getInstance()
+                    CombatObserver observer = CombatLoadManager.getInstance()
                             .get_current_observer(get_current_combat_id());
                     if (observer != null) observer.remove(this);
                 }
             } catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout combat observer failed: " + getId(), e); }
             try { RankUserLoader.getInstance().offUser(this); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout rank index failed: " + getId(), e); }
-            try { MJRaidSpace.getInstance().getBackPc(this); }
+            try { RaidSpace.getInstance().getBackPc(this); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout raid space failed: " + getId(), e); }
-            try { MJInstanceSpace.getInstance().getBackPc(this); }
-            catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout instance space failed: " + getId(), e); }
-            try { CharacterSlotItemTable.getInstance().updateCharSlotItems(this); }
+            try {
+                if (!CacheD.getInstance().isOwnerPersistenceBlocked(getId()) && !CDB.SaveCharacterSlotInfo(this))
+                    _log.warning("Logout slot item save deferred: " + getId());
+            }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout slot item save rejected: " + getId(), e); }
         } finally {
             // Session/world ownership must not depend on the DB submit capacity.
@@ -2585,9 +1873,16 @@ public class L1PcInstance extends L1Character {
                 try { stopAllRegenerations(); }
                 catch (RuntimeException cleanup) { _log.log(Level.SEVERE, "Logout regeneration cleanup failed: " + getId(), cleanup); }
             }
+            // A clan outlives individual sessions; release only this exact PC.
+            try {
+                final L1Clan clan = getClan();
+                if (clan != null) clan.releaseClanMemberReference(this);
+            } catch (RuntimeException e) {
+                _log.log(Level.SEVERE, "Logout clan reference cleanup failed: " + getId(), e);
+            }
             try { CacheD.getInstance().requestCharacterItemOwnerRelease(getId(), getCacheDSessionEpoch()); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout CacheD owner release failed: " + getId(), e); }
-            final L1World world = L1World.getInstance();
+            final CWorld world = CWorld.getInstance();
             try { notifyPlayersLogout(getKnownPlayers()); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout known players notify failed: " + getId(), e); }
             try { world.leaveAndRemoveObject(this); }
@@ -2598,11 +1893,19 @@ public class L1PcInstance extends L1Character {
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout slot cleanup failed: " + getId(), e); }
             try { _inventory.clearItems(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout inventory cleanup failed: " + getId(), e); }
-            try { _dwarfForPackage.clearItems(); }
-            catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout package cleanup failed: " + getId(), e); }
+            // Retire only warehouses leased by this restored session.
+            final long warehouseLease = warehouseCacheLease;
+            if (warehouseLease != 0L) {
+                try {
+                    l1j.server.server.model.inventory.warehouse.WarehouseManager.getInstance()
+                            .releaseSessionWarehouses(getAccountName(), getName(), warehouseLease);
+                } catch (RuntimeException e) {
+                    _log.log(Level.SEVERE, "Logout warehouse cache release failed: " + getId(), e);
+                }
+            }
             try { removeAllKnownObjects(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout known objects cleanup failed: " + getId(), e); }
-            try { stopReportDeley(); }
+            try { stopReportReuse(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout report timer failed: " + getId(), e); }
             try { stopEquipmentTimer(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout equipment timer failed: " + getId(), e); }
@@ -2612,11 +1915,12 @@ public class L1PcInstance extends L1Character {
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout dead state failed: " + getId(), e); }
             try { setNetConnection(null); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout client reference failed: " + getId(), e); }
-            try { getAC().addAc(1); }
+            try { addAc(1); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout AC cleanup failed: " + getId(), e); }
             try { dispose(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout dispose failed: " + getId(), e); }
-            _logoutComplete = true;
+            logoutOwner = LOGOUT_COMPLETE;
+            if (session != null) session.onItemTransferFinished(this);
         }
 	}
 
@@ -2624,11 +1928,7 @@ public class L1PcInstance extends L1Character {
 	 * 중복 코드를 줄이기 위해 Regen 정지 함수들을 묶어주는 예시
 	 */
 	public void stopAllRegenerations() {
-		try { AutoSaveChaQuitCheckScheduler.getInstance().unregister(this);  } catch (Throwable ignore) {}
-		try { PremiumTimeController.getInstance().unregister(this);  } catch (Throwable ignore) {}
-		try { CharTamScheduler.getInstance().onLeaveWorld(this); } catch (Throwable ignore) {}
 		try { CIOThreadCallback.getInstance().unregisterPc(this);  } catch (Throwable ignore) {}
-		try { stopGameTimeCarrier(); } catch (Throwable ignore) {}
 		if (this.getNetConnection() != null) {
 			Account acc = this.getNetConnection().getAccount();
 			if (acc != null) {
@@ -2637,26 +1937,120 @@ public class L1PcInstance extends L1Character {
 			}
 		}
 
-		//try { disposeActionExecutor();} catch (Throwable ignore) {}
         
 	}
-	public CIOClient getNetConnection() {
+    /** Persist the attendance snapshot before handing the account to another PC. */
+    public void savePrivateStoreAttendance() {
+        AttendanceScheduler.getInstance().settleBeforeSave(this);
+        final SC_ATTENDANCE_USER_DATA_EXTEND data = getAttendanceData();
+        if (data != null) SC_ATTENDANCE_USER_DATA_EXTEND.update(getAccountName(), data);
+    }
+
+    /** Only session-owned resources are retired. Never clear sale items, world
+     * identity, CacheD owner epoch, equipment effects or the merchant's listings.
+     */
+    public void releasePrivateStoreSessionResources() {
+        stopAllRegenerations();
+        stopReportReuse();
+        stopEinhasadTimer();
+        try { l1j.server.server.model.CReplyChecker.FinishWaitingReplyByRequester(this); }
+        catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop reply cleanup failed", e); }
+        try { CInventoryExpiry.getInstance().unregister(this); }
+        catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop expiry cleanup failed", e); }
+        try { InvalidateWarehouseAccess(); }
+        catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop warehouse view cleanup failed", e); }
+        final long lease = warehouseCacheLease;
+        if (lease != 0L) {
+            try {
+                l1j.server.server.model.inventory.warehouse.WarehouseManager.getInstance()
+                        .releaseSessionWarehouses(getAccountName(), getName(), lease);
+            } catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop warehouse cache cleanup failed", e); }
+        }
+        suspendGroundSight();
+        try { removeAllKnownObjects(); }
+        catch (RuntimeException e) { _log.log(Level.WARNING, "Offline shop known-object cleanup failed", e); }
+        setAttendanceData(null);
+    }
+
+	public CUserSocket getNetConnection() {
 		return _netConnection;
 	}
 
-	public void setNetConnection(CIOClient clientthread) {
+	public void setNetConnection(CUserSocket clientthread) {
+        final CUserSocket previous = _netConnection;
+		if (previous != clientthread) suspendGroundSight();
 		_netConnection = clientthread;
+        if (previous != clientthread) {
+            CWorld.playerDirectoryStateChanged(this);
+            retireBossTeleportInvitation();
+        }
+		if (previous != null && previous != clientthread) {
+            previous.onItemTransferFinished(this);
+            previous.clearNpcShopViewFor(this);
+            previous.ClearWarehouseViewFor(this);
+        }
+	}
+
+    public void InvalidateWarehouseAccess() {
+        final CUserSocket session = getNetConnection();
+        if (session != null) {
+            session.clearNpcShopViewFor(this);
+            session.ClearWarehouseViewFor(this);
+        }
+    }
+
+    public void CheckWarehouseRange() {
+        final CUserSocket session = getNetConnection();
+        if (session != null) {
+            session.checkNpcShopRange(this);
+            session.CheckWarehouseRange(this);
+        }
+    }
+
+	public int groundSightEpoch() { return groundSightEpoch; }
+
+	public void markGroundSightRetry() { groundSightRetry = true; }
+
+	public boolean needsGroundSightRepair() {
+		return (groundSightEpoch & 1) != 0 && groundSightRetry && !isLogoutStarted();
+	}
+
+	public boolean suspendGroundSight() {
+		final int epoch = groundSightEpoch;
+		if ((epoch & 1) == 0) return false;
+		groundSightEpoch = epoch + 1;
+		return true;
+	}
+
+	public void resumeGroundSight() {
+		if (isLogoutStarted() || getNetConnection() == null) return;
+		final int epoch = groundSightEpoch;
+		if ((epoch & 1) == 0) {
+			// Old session/world entries must not suppress the new client's sprites.
+			final List<CWorldObject> groundScan = borrowKnownObjects();
+			try {
+				for (int i = 0, n = groundScan.size(); i < n; i++) {
+					final CWorldObject known = groundScan.get(i);
+					if (known instanceof L1ItemInstance) removeKnownObject(known);
+				}
+			} finally {
+				releaseKnownObjects(groundScan);
+			}
+			groundSightRetry = false;
+			groundSightEpoch = epoch + 1;
+		}
+		getCreatureController().RefreshSight();
 	}
 
 	public boolean isInParty() {
 		return getParty() != null;
 	}
 
-	public L1Party getParty() {
+	public CParty getParty() {
 		return _party;
 	}
 
-	public void setParty(L1Party p) {
+	public void setParty(CParty p) {
 		_party = p;
 	}
 
@@ -2672,14 +2066,6 @@ public class L1PcInstance extends L1Character {
 		_chatParty = cp;
 	}
 
-	public int getPartyID() {
-		return _partyID;
-	}
-
-	public void setPartyID(int partyID) {
-		_partyID = partyID;
-	}
-
 	public int getPartyType() {
 		return _partyType;
 	}
@@ -2688,21 +2074,15 @@ public class L1PcInstance extends L1Character {
 		_partyType = partyType;
 	}
 
-	public int getTradeID() {
-		return _tradeID;
-	}
+    public CTrade GetTrade() { return _trade; }
 
-	public void setTradeID(int tradeID) {
-		_tradeID = tradeID;
-	}
+    /** Set only by CTradeManager under its registry monitor. */
+    public void SetTrade(CTrade trade) { _trade = trade; }
 
-	public void setTradeOk(boolean tradeOk) {
-		_tradeOk = tradeOk;
-	}
-
-	public boolean getTradeOk() {
-		return _tradeOk;
-	}
+    public int getTradeID() {
+        CTrade trade = _trade;
+        return trade == null ? 0 : trade.GetID();
+    }
 
 	public int getTempID() {
 		return _tempID;
@@ -2710,22 +2090,6 @@ public class L1PcInstance extends L1Character {
 
 	public void setTempID(int tempID) {
 		_tempID = tempID;
-	}
-
-	public boolean 텔대기() {
-		return _텔대기;
-	}
-
-	public void 텔대기(boolean flag) {
-		_텔대기 = flag;
-	}
-
-	public boolean isDrink() {
-		return _isDrink;
-	}
-
-	public void setDrink(boolean flag) {
-		_isDrink = flag;
 	}
 
 	public boolean isGres() {
@@ -2736,50 +2100,92 @@ public class L1PcInstance extends L1Character {
 		_isGres = flag;
 	}
 
-	public boolean isPinkName() {
-		return _isPinkName;
-	}
-
-	public void setPinkName(boolean flag) {
-		_isPinkName = flag;
-	}
 	public boolean isAutoClanjoin() {
-		return _isAutoClanjoin;
+		return false;
 	}
 
-	public void setAutoClanjoin(boolean flag) {
-		_isAutoClanjoin = flag;
-	}
-	public boolean isAutoFish() {
-		return _isAutofish;
-	}
+    public PlayerPrivateStore.State privateStoreState() {
+        final PlayerPrivateStore store = privateStore;
+        return store == null ? PlayerPrivateStore.initialState() : store.snapshot();
+    }
 
-	public void setAutoFish(boolean flag) {
-		_isAutofish = flag;
-	}
-	public void setShopChat(byte[] chat) {
-		_shopChat = chat;
-	}
+    public void openPrivateStore(ArrayList<DynamicShopItem> sells, ArrayList<DynamicShopItem> buys, byte[] chat) {
+        privateStoreForOpen().open(sells, buys, chat, false,
+                () -> DynamicShopStorage.replacePlayerListings(this, sells, buys));
+    }
 
-	public byte[] getShopChat() {
-		return _shopChat;
-	}
+    public void openDisplayPrivateStore(byte[] chat) {
+        privateStoreForOpen().open(null, null, chat, true, null);
+    }
 
-	public boolean isPrivateShop() {
-		return _isPrivateShop;
-	}
+    private PlayerPrivateStore privateStoreForOpen() {
+        PlayerPrivateStore store = privateStore;
+        if (store == null) {
+            store = new PlayerPrivateStore();
+            if (!PRIVATE_STORE.compareAndSet(this, null, store)) store = privateStore;
+        }
+        return store;
+    }
 
-	public void setPrivateShop(boolean flag) {
-		_isPrivateShop = flag;
-	}
+    public boolean closePrivateStore() {
+        final PlayerPrivateStore store = privateStore;
+        return store != null && store.snapshot().open()
+                && store.close(() -> DynamicShopStorage.enqueuePlayerListingRemoval(getId()));
+    }
 
-	public boolean isPrivateReady() {
-		return _isPrivateReady;
-	}
+    public boolean closePrivateStore(int generation) {
+        final PlayerPrivateStore store = privateStore;
+        return store != null && store.close(generation, () -> DynamicShopStorage.enqueuePlayerListingRemoval(getId()));
+    }
 
-	public void setPrivateReady(boolean b) {
-		_isPrivateReady = b;
-	}
+    @Override public void disposeShopInfo() {
+        final PlayerPrivateStore store = privateStore;
+        if (store != null) store.close(null);
+    }
+
+    @Override public ArrayList<DynamicShopItem> getSellings() { return privateStoreState().sellings(); }
+
+    @Override public ArrayList<DynamicShopItem> getPurchasings() { return privateStoreState().purchasings(); }
+
+    public byte[] getShopChat() { return privateStoreState().chat(); }
+
+    public boolean isPrivateShop() { return privateStoreState().open(); }
+
+    public boolean isDisplayOnlyPrivateStore() { return privateStoreState().displayOnly(); }
+
+    public int getPrivateShopVersion() { return privateStoreState().generation(); }
+
+    public boolean isPrivateReady() {
+        final PlayerPrivateStore store = privateStore;
+        return store != null && store.isReady();
+    }
+
+    public void setPrivateReady(boolean value) {
+        final PlayerPrivateStore store = privateStore;
+        if (store != null) store.setReady(value);
+    }
+
+    public boolean setPrivateReady(int generation, boolean value) {
+        final PlayerPrivateStore store = privateStore;
+        return store != null && store.setReady(generation, value);
+    }
+
+    /** Memory half of a receipt-committed private-shop operation. SQL listing
+     * quantities were checked and changed on the same connection as payment.
+     */
+    public void applyCommittedShopQuantity(boolean purchase, DynamicShopItem expected,
+            int expectedCount, int amount) {
+        final var state = privateStoreState();
+        final ArrayList<DynamicShopItem> list = purchase ? state.purchasings() : state.sellings();
+        if (list == null || expected == null || amount <= 0 || amount > expectedCount)
+            throw new IllegalStateException("Invalid committed private shop quantity");
+        synchronized (list) {
+            if (state != privateStoreState() || !list.contains(expected) || expected.count != expectedCount)
+                throw new IllegalStateException("Private shop preimage changed after commit");
+            if (amount == expectedCount) list.remove(expected);
+            else expected.count = expectedCount - amount;
+        }
+    }
 
 	private int _special_size;
 
@@ -2789,14 +2195,6 @@ public class L1PcInstance extends L1Character {
 
 	public void set_SpecialSize(int special_size) {
 		_special_size = special_size;
-	}
-
-	public int getPartnersPrivateShopItemCount() {
-		return _partnersPrivateShopItemCount;
-	}
-
-	public void setPartnersPrivateShopItemCount(int i) {
-		_partnersPrivateShopItemCount = i;
 	}
 
 	private int birthday;// 생일
@@ -2809,16 +2207,6 @@ public class L1PcInstance extends L1Character {
 		birthday = t;
 	}
 
-	private int _TelType = 0;
-
-	public int getTelType() {
-		return _TelType;
-	}
-
-	public void setTelType(int i) {
-		_TelType = i;
-	}
-
 	private int AinState = 0;
 
 	public int getAinState() {
@@ -2829,7 +2217,6 @@ public class L1PcInstance extends L1Character {
 		this.AinState = AinState;
 	}
 
-	public boolean SurvivalState; // 생존의 외침 상태
 	private int SurvivalGauge; // 생존의 외침 게이지
 
 	public int getSurvivalGauge() {
@@ -2840,22 +2227,9 @@ public class L1PcInstance extends L1Character {
 		this.SurvivalGauge = SurvivalGauge;
 	}
 
-	public int[] DragonPortalLoc = new int[3];// 드래곤 포탈
 
 
-	public void sendPackets(ProtoOutputStream stream, boolean isClear) {
-		if (getNetConnection() != null)
-			getNetConnection().sendPacket(stream, isClear);
-	}
-
-	public void sendPackets(ServerPacket[] sp, boolean clear) {
-		if (getNetConnection() != null) {
-			for (ServerPacket pck : sp)
-				getNetConnection().sendPacket(pck);
-		}
-	}
-
-	public void sendPackets(ServerPacket sp, boolean clear) {
+	public void sendPackets(CServerPacket sp, boolean clear) {
 		try {
 			if (getNetConnection() != null) {
 				getNetConnection().sendPacket(sp);
@@ -2863,49 +2237,6 @@ public class L1PcInstance extends L1Character {
 		} catch (Exception e) {
 		}
 	}
-	public void sendPackets(ServerPacket sp, boolean clear, int clanid) {
-		try {
-			if (getNetConnection() != null) {
-				if(this.getClanid() == clanid && this.getClanid() != 0){
-				getNetConnection().sendPacket(sp);
-				
-				}
-			}
-		} catch (Exception e) {
-		}
-	}
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    public void sendPackets(l1j.server.server.model.network.packet.WritablePacket<CIOClient>[] packets, boolean clear) {
-        if (packets == null) return;
-        for (int i = 0; i < packets.length; i++) {
-            sendPackets(packets[i], clear);
-        }
-    }
-
-    public void sendPackets(l1j.server.server.model.network.packet.WritablePacket<CIOClient> packet, boolean clear) {
-        if (packet == null) return;
-        final CIOClient socket = getNetConnection();
-        if (socket == null || !socket.isConnected()) return;
-        socket.getConnection().enqueuePacket(packet);
-    }
 
     public void sendPackets(String s) {
         SC_SystemMessage.send(this, s);
@@ -2921,7 +2252,7 @@ public class L1PcInstance extends L1Character {
 
     
 
-    public void sendPackets(ServerPacket sp) {
+    public void sendPackets(CServerPacket sp) {
         if (getNetConnection() == null)
             return;
         try {
@@ -2946,39 +2277,18 @@ public class L1PcInstance extends L1Character {
 	        return;
 	    }
 
-	    // 서포트 시스템(도우미 등) 해제
-	    if (attacker.isSupporting()) {
-	        clearAttackerSupport(attacker);
-	    }
-
 	    // 체력이 있을 때만 실제 공격 처리
 	    if (getCurrentHp() > 0) {
 	        l1j.server.server.model.character.action.CAttackAction.attackPcTarget(attacker, this);
 	    }
 	}
 	
-	/**
-	 * 실제 공격 및 카운터/일반 대미지 로직 처리
-	 */
-	private void clearAttackerSupport(L1PcInstance attacker) {
-	    Object[] supportList = attacker.getSupportList().values().toArray();
-	    for (Object supportObject : supportList) {
-	        if (supportObject instanceof L1SupportInstance) {
-	            ((L1SupportInstance) supportObject).deleteSupport();
-	        }
-	    }
-	    SC_OwnCharStatus.send(attacker);
-	    attacker.setSupporting(false);
-	}
-
 	public boolean checkNonPvP(L1PcInstance pc, L1Character target) {
 		L1PcInstance targetpc = null;
 		if (target instanceof L1PcInstance) {
 			targetpc = (L1PcInstance) target;
 		} else if (target instanceof L1CompanionInstance) {
 			targetpc = ((L1CompanionInstance) target).get_master();
-		} else if (target instanceof L1PetInstance) {
-			targetpc = (L1PcInstance) ((L1PetInstance) target).getMaster();
 		} else if (target instanceof L1SummonInstance) {
 			targetpc = (L1PcInstance) ((L1SummonInstance) target).getMaster();
 		}
@@ -2986,15 +2296,15 @@ public class L1PcInstance extends L1Character {
 			return false;
 		}
 		if (!Config.ALT_NONPVP) {
-			if (getMap().isCombatZone(getLocation())) {
+			if (getMap().isCombatZone(getX(), getY())) {
 				return false;
 			}
 
 			L1Clan clan = pc.getClan();
 			L1Clan enemyclan = targetpc.getClan();
 			if (clan != null && enemyclan != null) {
-				MJWar war = clan.getCurrentWar();
-				MJWar enemyWar = enemyclan.getCurrentWar();
+				War war = clan.getCurrentWar();
+				War enemyWar = enemyclan.getCurrentWar();
 				if (war != null && enemyWar != null && war.equals(enemyWar))
 					return false;
 			}
@@ -3015,7 +2325,7 @@ public class L1PcInstance extends L1Character {
 		int castleId = L1CastleLocation.getCastleIdByArea(pc);
 		int targetCastleId = L1CastleLocation.getCastleIdByArea(target);
 		if (castleId != 0 && targetCastleId != 0 && castleId == targetCastleId) {
-			if (MJCastleWarBusiness.getInstance().isNowWar(castleId)) {
+			if (CCastleSiegeManager.getInstance().isNowWar(castleId)) {
 				return true;
 			}
 		}
@@ -3024,15 +2334,11 @@ public class L1PcInstance extends L1Character {
 
 	public void setPetTarget(L1Character target) {
 		Object[] petList = getPetList().values().toArray();
-		L1PetInstance pets = null;
 		L1SummonInstance summon = null;
 		for (Object pet : petList) {
 			if (pet == null)
 				continue;
-			if (pet instanceof L1PetInstance) {
-				pets = (L1PetInstance) pet;
-				pets.setMasterTarget(target);
-			} else if (pet instanceof L1SummonInstance) {
+			if (pet instanceof L1SummonInstance) {
 				summon = (L1SummonInstance) pet;
 				summon.setMasterTarget(target);
 			}
@@ -3045,13 +2351,6 @@ public class L1PcInstance extends L1Character {
 			m_companion.set_target(target);
 	}
 
-	public boolean isstop() {
-		return (hasSkillEffect(L1SkillId.SHOCK_STUN)) ||hasSkillEffect(L1SkillId.EMPIRE) || (hasSkillEffect(L1SkillId.ICE_LANCE))
-				|| (hasSkillEffect(L1SkillId.BONE_BREAK)) || (hasSkillEffect(L1SkillId.EARTH_BIND)) || (hasSkillEffect(L1SkillId.MOB_RANGESTUN_19))
-				|| (hasSkillEffect(L1SkillId.MOB_SHOCKSTUN_30)) || (hasSkillEffect(L1SkillId.OMAN_STUN)) || (hasSkillEffect(L1SkillId.Maeno_STUN))
-				|| (hasSkillEffect(L1SkillId.ANTA_MESSAGE_6)) || (hasSkillEffect(L1SkillId.ANTA_MESSAGE_7))
-				|| (hasSkillEffect(L1SkillId.ANTA_MESSAGE_8)) || (hasSkillEffect(L1SkillId.ANTA_SHOCKSTUN));
-	}
 	
     public boolean isFloatingEye() {
 		return hasSkillEffect(L1SkillId.STATUS_FLOATING_EYE) && isBlind();
@@ -3064,9 +2363,8 @@ public class L1PcInstance extends L1Character {
 	public void receiveDamage(L1Character attacker, int damage, int attr) {
 		if (damage == 0)
 			return;
-		Random random = new Random(System.nanoTime());
-		int player_mr = getResistance().getEffectedMrBySkill();
-		int rnd = random.nextInt(100) + 1;
+		int player_mr = GetMDefendBySkill();
+		int rnd = GameRandom.nextInt(100) + 1;
 		if (player_mr >= rnd) {
 			damage /= 2;
 		}
@@ -3078,7 +2376,7 @@ public class L1PcInstance extends L1Character {
 		if (mpDamage > 0 && !isDead()) {
 			delInvis();
 			if (attacker instanceof L1PcInstance) {
-				L1PinkName.onAction(this, attacker);
+				OnVioletAction(this, attacker);
 			}
 			int newMp = getCurrentMp() - mpDamage;
 			this.setCurrentMp(newMp);
@@ -3090,18 +2388,22 @@ public class L1PcInstance extends L1Character {
 		int castleId = L1CastleLocation.getCastleIdByArea(this);
 
 		if (castleId != 0) {
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(castleId);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(castleId);
 		}
 		return isNowWar;
 	}
 
 	public void receiveCounterBarrierDamage(L1Character attacker, int damage) {
 		// The PC is no longer a valid damage target after controller detachment.
-		_creatureController.OnDamaged(attacker, damage, true);
+        _creatureController.OnDamageWithMotion(attacker, damage, true, false, false, false, 0L);
 	}
 
-	/** NC-style victim damage application; invoked only by CCreatureController.OnDamagedMessage. */
-	public void GotCounterBarrierDamage(L1Character attacker, int damage) {
+    public void GotCounterBarrierDamage(L1Character attacker, int damage) {
+        GotCounterBarrierDamage(attacker, damage, false);
+    }
+
+	/** reference design victim damage application; invoked only by CCreatureController.OnDamagedMessage. */
+	public void GotCounterBarrierDamage(L1Character attacker, int damage, boolean showDamageMotion) {
 		try {
 			if (getCurrentHp() > 0 && !isDead()) {
 				if (attacker != null && attacker != this && !knownsObject(attacker)
@@ -3116,137 +2418,39 @@ public class L1PcInstance extends L1Character {
 					} else if (hasSkillEffect(L1SkillId.PHANTASM)) {
 						removeSkillEffect(L1SkillId.PHANTASM);
 					}
-					if (attacker.instanceOf(MJL1Type.L1TYPE_PC)) {
+					if (attacker.instanceOf(L1Type.L1TYPE_PC)) {
 						if (is_combat_field()) {
-							MJCombatObserver observer = MJCombatLoadManager.getInstance()
+							CombatObserver observer = CombatLoadManager.getInstance()
 									.get_current_observer(get_current_combat_id());
 							if (observer != null) {
 								observer.on_damage((L1PcInstance) attacker, this, damage);
 							} else {
-								set_instance_status(MJEPcStatus.WORLD);
+								set_instance_status(EPcStatus.WORLD);
 							}
 						}
 					}
 				} else if (damage < 0) {
 					return;
 				}
-				if (getInventory().checkEquipped(145) || getInventory().checkEquipped(149)) {
+				if (getInventory().IsEquippedByClassID(145) || getInventory().IsEquippedByClassID(149)) {
 					damage *= 1.5;
 				}
 
-				final long hpChange = changeHpAtomicPair(-(long) damage);
-				if (hpChange < 0L) return;
-				final int oldHp = (int) (hpChange >>> 32);
-				final int newHp = (int) hpChange;
-				if (newHp > 0) {
-					if (newHp != oldHp) {
-						if (getInstStatus() == InstStatus.INST_USERSTATUS_LFC && newHp > oldHp)
-							addDamageFromLfc(newHp - oldHp);
-						SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-						if (isInParty()) getParty().refreshPartyMemberStatus(this);
-					}
-				} else {
-					try {
-					if ((getInventory().checkEquipped(123111) || getInventory().checkEquipped(123112)
-							|| getInventory().checkEquipped(123113))) {
-						if (!hasSkillEffect(L1SkillId.할파스의신의)) {
-
-							for (L1ItemInstance item : getInventory().getItems()) {
-								if (item.isEquipped()) {
-									if (item.getEnchantLevel() >= 0 && (item.getItemId() == 123111
-											|| item.getItemId() == 123112 || item.getItemId() == 123113)) {
-										int gg = ((Config.할파스쿨타임 * 60 * 1000) * item.getEnchantLevel());
-										int hh = Config.할파스가호 * 60 * 1000;
-										int gh = hh - gg;
-										int aa = (12 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel());
-
-										this.setCurrentHp(getMaxHp());
-										setSkillEffect(L1SkillId.할파스의신의, gh);
-										setSkillEffect(L1SkillId.할파스의신의PVP,
-												(Config.할파스신의 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel()));
-										 SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
-										 SC_InventoryIcon.icoNew(this, L1SkillId.할파스의신의, 3942, getSkillEffectTimeSec(L1SkillId.할파스의신의), true);
-										SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE,
-												"\\f3할파스의 신의: PVP대미지리덕션 대폭상승 (" + aa / 1000 + "초)");
-										sendPackets("\\fY할파스의 신의가 발동되었습니다.");
-
-										if (this.isInParty()) {
-											var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-SC_SkillSound.nativeWriter(getId(),14446),Integer.MIN_VALUE,Integer.MAX_VALUE);
-try {
-for (L1PcInstance partymember : this.getParty().getMembers()) {
-												//partymember.sendPackets(new S_SkillSound(getId(), 12444), true);
-												l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,partymember);
-											}
-} finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
-}
-										} else {
-											//this.sendPackets(new S_SkillSound(getId(), 12444), true);
-											SC_SkillSound.send(this, getId(), 14446);
-										}
-									}
-
-								}
-							}
-						} else {
-							if (isGm()) {
-								setCurrentHp(getMaxHp());
-							} else {
-								if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-									int newMp = getCurrentMp() - damage;
-									this.setCurrentHp(10);
-									SC_SkillSound.send(this, getId(), 14541);
-									SC_SkillSound.broadcast(this, getId(), 14541);
-									if (newMp <= 0) {
-										death(attacker, true);
-										this.setCurrentHp(0);
-									}
-									this.setCurrentMp(newMp);
-								} else { 
-									death(attacker, true);
-								}
-									
-							}	
-						}
-					} else if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-						int newMp = getCurrentMp() - damage;
-						this.setCurrentHp(10);
-						SC_SkillSound.send(this, getId(), 14541);
-						SC_SkillSound.broadcast(this, getId(), 14541);
-						if (newMp <= 0) {
-							death(attacker, true);
-							this.setCurrentHp(0);
-						}
-						this.setCurrentMp(newMp);
-					} else {
-						if (isGm()) {
-							this.setCurrentHp(getMaxHp());
-						} else {
-							//카운터배리어, 타이탄데미지처리
-							if (isDeathMatch()) {
-								if (getMapId() == 5153) {
-									try {
-										save();
-										beginGhost(getX(), getY(), (short) getMapId(), true);
-										SC_ServerMessage.send(this, 1271);
-									} catch (Exception e) {
-										e.printStackTrace();
-									}
-									return;
-								}
-							} else {
-								death(attacker, false);
-							}
-						}
-					}
-					} finally {
-						if (getCurrentHp() == 0) {
-							SC_HpUpdate.send(this, 0, getMaxHp());
-							if (isInParty()) getParty().refreshPartyMemberStatus(this);
-						}
-					}
-				}
+                damage = applyHalphasDivinePvpDefense(attacker, damage);
+                final long hpChange = changeCombatHp(attacker, damage, true);
+                if (hpChange < 0L) return;
+                final int oldHp = (int) (hpChange >>> 32);
+                final int newHp = (int) (hpChange & HP_DIVINE_HP_MASK);
+                if (showDamageMotion && damage > 0 && (newHp < oldHp || (hpChange & HP_DIVINE_RECOVERED) != 0L))
+                    showAcceptedDamageMotion();
+                if (newHp > 0) {
+                    if (newHp != oldHp) {
+                        sendVitalUpdate(VITAL_HP);
+                        if (isInParty()) getParty().refreshPartyMemberStatus(this);
+                    }
+                } else {
+                    finishLethalDamage(attacker, damage, false);
+                }
 			} else if (!isDead()) {
 				// A successful lethal HP CAS has already claimed the transition.
 				// It may be resolving a shield/item before setting the dead flag.
@@ -3315,6 +2519,48 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
         receiveDamage(attacker, damage, false);
     }
 
+    public void receiveItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
+                                      long attackerProcSounds) {
+        if (applyMagicStack && damage <= 0) return;
+        if (attackerProcSounds == 0L && _equipment.getItemTriggerSkills() == null) {
+            if (applyMagicStack) receiveDamage(attacker, damage, true);
+            else receiveDamage(attacker, damage);
+        } else {
+            _creatureController.OnItemTriggerHit(attacker, damage, applyMagicStack, attackerProcSounds);
+        }
+    }
+
+    public void receiveItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
+            long attackerProcSounds, boolean showDamageMotion) {
+        if (!showDamageMotion) {
+            receiveItemTriggerHit(attacker, damage, applyMagicStack, attackerProcSounds);
+            return;
+        }
+        if (applyMagicStack && damage <= 0) return;
+        final boolean direct = attackerProcSounds != 0L || _equipment.getItemTriggerSkills() != null;
+        _creatureController.OnDamageWithMotion(attacker, damage, false, applyMagicStack, false, direct, attackerProcSounds);
+    }
+
+    @Override
+    public void receiveDamageWithMotion(L1Character attacker, int damage) {
+        receiveDamageWithMotion(attacker, damage, false);
+    }
+
+    public void receiveDamageWithMotion(L1Character attacker, int damage, boolean applyMagicStack) {
+        if (applyMagicStack && damage <= 0) return;
+        _creatureController.OnDamageWithMotion(attacker, damage, false, applyMagicStack, false, false, 0L);
+    }
+
+    public void receivePhysicalAttackWithMotion(L1Character attacker, int damage,
+            boolean unarmedPhysical, long itemTriggerSounds) {
+        final boolean direct = unarmedPhysical || itemTriggerSounds != 0L || _equipment.getItemTriggerSkills() != null;
+        _creatureController.OnDamageWithMotion(attacker, damage, false, false, unarmedPhysical, direct, itemTriggerSounds);
+    }
+
+    public void receivePeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
+        _creatureController.OnPeriodicDamage(attacker, damage, showBleedMotion);
+    }
+
     /** Bare-hand provenance is captured at the attack, never inferred from a
      * later weapon swap or from an ordinary spell's caster equipment. */
     public void receiveUnarmedPhysicalDamage(L1Character attacker, int damage) {
@@ -3323,6 +2569,11 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 
     private int applyMagicStackToDamage(int damage, long now) {
         if (damage <= 0 || getCurrentHp() <= 0 || isDead()) return damage;
+        advanceMagicStack(now);
+        return magicStackCount == 0 ? damage : (int) Math.floor(damage * Math.pow(2.0 / 3.0, magicStackCount));
+    }
+
+    private void advanceMagicStack(long now) {
         final long elapsed = now - magicStackStartNs;
         if (magicStackCount < 0 || magicStackSession != getSessionStamp()
                 || magicStackLife != _deathTaskGeneration || elapsed < 0L
@@ -3331,40 +2582,93 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
             magicStackCount = 0;
             magicStackSession = getSessionStamp();
             magicStackLife = _deathTaskGeneration;
-            return damage;
+        } else if (magicStackCount < Integer.MAX_VALUE) {
+            ++magicStackCount;
         }
-        if (magicStackCount < Integer.MAX_VALUE) ++magicStackCount;
-        return (int) Math.floor(damage * Math.pow(2.0 / 3.0, magicStackCount));
+    }
+
+    public void GotCounteredSpell(L1Character attacker, long victimLife) {
+        if (attacker == null || attacker == this || victimLife != focusWaveLifeOf(this)
+                || getCurrentHp() <= 0 || isDead() || isGhost() || isLogoutStarted() || get_teleport()
+                || hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER) || !CCreatureSkillMod.CanGetDamageHP(this)
+                || (attacker instanceof L1PcInstance pc && isCombatTeammate(pc))) return;
+        advanceMagicStack(System.nanoTime());
     }
 
 
-	/**
-	 * CCreature::GotDamage-inspired victim-side application. All legacy armor, barrier,
-	 * combat-status, atomic HP, resurrection item and death side effects remain
-	 * here, executed by the target controller rather than the attacker thread.
-	 */
-    public void GotDamage(L1Character attacker, int damage) {
-        GotDamage(attacker, damage, false);
+    public void GotDamage(L1Character attacker, int damage, boolean applyMagicStack) {
+        GotDamage(attacker, damage, applyMagicStack, false);
     }
 
-	public void GotDamage(L1Character attacker, int damage, boolean applyMagicStack) {
-        applyReceivedDamage(attacker, damage, applyMagicStack, false);
+    public void GotDamage(L1Character attacker, int damage, boolean applyMagicStack, boolean showDamageMotion) {
+        applyReceivedDamage(attacker, damage, applyMagicStack, false, false, false, 0L, -1, showDamageMotion);
+    }
+
+    public boolean GotItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack, long attackerProcSounds) {
+        return GotItemTriggerHit(attacker, damage, applyMagicStack, attackerProcSounds, false);
+    }
+
+    public boolean GotItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
+            long attackerProcSounds, boolean showDamageMotion) {
+        return applyReceivedDamage(attacker, damage, applyMagicStack, false, true, false,
+                attackerProcSounds, -1, showDamageMotion) >= 0L;
+    }
+
+    public long GotDirectSpellHit(L1PcInstance attacker, int damage, long sounds) {
+        return GotDirectSpellHit(attacker, damage, sounds, false);
+    }
+
+    public long GotDirectSpellHit(L1PcInstance attacker, int damage, long sounds, boolean showDamageMotion) {
+        return applyReceivedDamage(attacker, damage, true, false, true, false, sounds, 0, showDamageMotion);
+    }
+
+    /** High word is total HP loss, low word is the attributable proc loss. */
+    public long GotWeaponDrainHit(L1PcInstance attacker, int damage, long sounds, int weaponProcDamage) {
+        return GotWeaponDrainHit(attacker, damage, sounds, weaponProcDamage, false);
+    }
+
+    public long GotWeaponDrainHit(L1PcInstance attacker, int damage, long sounds, int weaponProcDamage,
+            boolean showDamageMotion) {
+        return applyReceivedDamage(attacker, damage, false, false, true, false, sounds, weaponProcDamage, showDamageMotion);
     }
 
     public void GotUnarmedPhysicalDamage(L1Character attacker, int damage) {
-        applyReceivedDamage(attacker, damage, false, true);
+        GotUnarmedPhysicalDamage(attacker, damage, false);
     }
 
-    private void applyReceivedDamage(L1Character attacker, int damage,
-                                     boolean applyMagicStack, boolean unarmedPhysical) {
+    public void GotUnarmedPhysicalDamage(L1Character attacker, int damage, boolean showDamageMotion) {
+        applyReceivedDamage(attacker, damage, false, true, true, false, 0L, -1, showDamageMotion);
+    }
+
+    public void GotPeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
+        applyReceivedDamage(attacker, damage, false, false, false, true, 0L, -1, showBleedMotion);
+    }
+
+    /** Use for PvP magic routes outside the physical attack's full PvP DR calculation. */
+    public int applyTopRankerBlessingDefense(L1Character attacker, int damage) {
+        if (damage <= 0 || attacker == this || !(attacker instanceof L1PcInstance)
+                || !hasSkillEffect(L1SkillId.정상의가호)) return damage;
+        return Math.max(0, damage - CSkillInfo.TOP_RANKER_BLESSING_PVP_REDUCTION);
+    }
+
+    private long applyReceivedDamage(L1Character attacker, int damage,
+            boolean applyMagicStack, boolean unarmedPhysical, boolean directHit,
+            boolean periodicDamage, long attackerProcSounds, int weaponProcDamage, boolean showDamageMotion) {
+        int baseWithoutProc = weaponProcDamage > 0 ? Math.max(0, damage - weaponProcDamage) : 0;
+        final boolean triggerHit = directHit && damage > 0 && attacker != null && attacker != this;
+        CItemTriggerSkills armorTriggers = null;
+        CItemTriggerSkill.Snapshot triggerCatalog = null;
+        int reductionSound = 0;
+        int pumpkinSound = 0;
         if ((applyMagicStack || unarmedPhysical) && (hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
-                || MJCommons.isUnbeatable(this))) return;
+                || !CCreatureSkillMod.CanGetDamageHP(this))) return -1L;
 		if(get_teleport()) {
-			return;
+			return -1L;
 		}
 	
 		if (!unarmedPhysical && hasSkillEffect(L1SkillId.LUCIFER) && damage > 0) {
 			damage -= (damage * 0.10);
+            if (weaponProcDamage > 0) baseWithoutProc -= (baseWithoutProc * 0.10);
 		}
 
 		if (hasSkillEffect(L1SkillId.DARK_BLIND)) {
@@ -3372,18 +2676,19 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 		}
 
 		if (attacker instanceof L1PcInstance) {
-            if (!unarmedPhysical)
-                damage += calculate_sprite_pvp_damage(attacker.getCurrentSpriteId());
-			if (is_combat_field()) {
-				L1PcInstance attacker_pc = (L1PcInstance) attacker;
-				if (get_current_combat_id() == attacker_pc.get_current_combat_id()
-						&& get_current_combat_team_id() == attacker_pc.get_current_combat_team_id()) {
-					return;
-				}
-			}
+            if (!unarmedPhysical) {
+                final int spriteDamage = calculate_sprite_pvp_damage(attacker.getCurrentSpriteId());
+                damage = Math.clamp((long) damage + spriteDamage, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                if (weaponProcDamage > 0) {
+                    baseWithoutProc = Math.clamp((long) baseWithoutProc + spriteDamage, 0, Integer.MAX_VALUE);
+                }
+            }
+            if (isCombatTeammate((L1PcInstance) attacker)) return -1L;
             // Victim-owned PVP base reduction, exactly once for physical and magic hits.
             if (!unarmedPhysical && damage > 0) {
-                damage = Math.max(0, damage - getBaseAbility().getPVP대미지리덕션());
+                final int basePvpDr = getBasePvpDrByLevelClass();
+                damage = Math.max(0, damage - basePvpDr);
+                if (weaponProcDamage > 0) baseWithoutProc = Math.max(0, baseWithoutProc - basePvpDr);
             }
 		}
 
@@ -3394,17 +2699,17 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 			}
 
 			if (damage > 0) {
-				delInvis();
+				if (!periodicDamage) delInvis();
 				if (attacker instanceof L1PcInstance) {
 					L1PcInstance attacker_pc = (L1PcInstance) attacker;
-					L1PinkName.onAction(this, attacker);
+					OnVioletAction(this, attacker);
 					if (is_combat_field()) {
-						MJCombatObserver observer = MJCombatLoadManager.getInstance()
+						CombatObserver observer = CombatLoadManager.getInstance()
 								.get_current_observer(get_current_combat_id());
 						if (observer != null) {
 							observer.on_damage(attacker_pc, this, damage);
 						} else {
-							set_instance_status(MJEPcStatus.WORLD);
+							set_instance_status(EPcStatus.WORLD);
 						}
 					}
 					L1CompanionInstance companion = attacker_pc.get_companion();
@@ -3418,29 +2723,24 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 						companion.do_pink_name();
 				}
 
-				for (L1ItemInstance item : _equipSlot.getArmors()) {
-					MJItemSkillModel model = MJItemSkillModelLoader.getInstance().getDef(item.getItemId());
-                    if (model != null) {
-                        final double reduction = model.get(attacker, this, item, damage);
-                        // Keep defense proc side effects; its DR cannot change
-                        // the confirmed bare-hand 1/2 damage component.
-                        if (!unarmedPhysical) damage -= reduction;
+                final CItemTriggerSkills equippedTriggers = triggerHit
+                        ? CCreatureSkillMod.GetItemTriggerSkills(this) : null;
+                if (equippedTriggers != null && !isGhost() && !isLogoutStarted()
+                        && getCurrentHp() > 0 && !isDead()
+                        && CCreatureSkillMod.CanGetDamageHP(this)
+                        && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
+                    armorTriggers = equippedTriggers;
+                    triggerCatalog = CItemTriggerSkill.current();
+                    // Bare-hand retains its existing 1/2 damage component.
+                    if (!unarmedPhysical) {
+                        final long reduction = armorTriggers.damageReduction(triggerCatalog);
+                        damage = Math.max(0, damage - (int) reduction);
+                        if (weaponProcDamage > 0) baseWithoutProc = Math.max(0, baseWithoutProc - (int) reduction);
+                        reductionSound = (int) (reduction >>> 32);
                     }
-				}
-
-//				for (L1ItemInstance item : getInventory().getItems()) {
-//					CharmSkillModel model = CharmModelLoader.getInstance().getDef(item.getItemId());
-//					if (model != null)
-//						damage -= model.get(attacker, this, item, damage);
-//				}
-
-                if (damage <= 0) {
-                    damage = 10; // Preserve the existing armor-proc minimum.
-                    applyMagicStack = false; // A blocked hit must not advance the window.
+                    if (damage > 0)
+                        pumpkinSound = armorTriggers.triggerLegacyPumpkin(triggerCatalog, this, attacker);
                 }
-//				if (getAI() != null && getAI().getBotType() == MJBotType.REDKNIGHT) {
-//					damage += (getMaxHp() / Config.RedKnight_dieCount);
-//				}
 
 				if (hasSkillEffect(L1SkillId.FOG_OF_SLEEPING)) {
 					removeSkillEffect(L1SkillId.FOG_OF_SLEEPING);
@@ -3449,11 +2749,19 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 				}
 			} else if (damage < 0) {
 				if (attacker instanceof L1PcInstance) {
-					L1PinkName.onHelp(this, attacker);
+					OnVioletHelp(this, attacker);
 				}
 			}
             if (applyMagicStack && damage > 0) {
                 damage = applyMagicStackToDamage(damage, System.nanoTime());
+                damage = applyTopRankerBlessingDefense(attacker, damage);
+            }
+            final int divinePvpReduction = halphasDivinePvpReduction(attacker);
+            if (divinePvpReduction != 0) {
+                if (damage > 0) damage = Math.max(0, damage - divinePvpReduction);
+                if (weaponProcDamage > 0) baseWithoutProc = Math.max(0, baseWithoutProc - divinePvpReduction);
+            }
+            if (applyMagicStack && damage > 0) {
                 // Attacker-side capping would reduce an overkill spell before
                 // stacking. Cap after attenuation on the victim owner instead.
                 int limit = getCurrentHp();
@@ -3461,145 +2769,187 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
                     limit += getCurrentMp();
                 damage = Math.min(damage, Math.max(0, limit));
             }
-			// The attacker's controller is serialized, but two attackers can
-			// damage the same target on different completion threads. Reuse
-			// L1Character's existing primitive HP CAS instead of a volatile
-			// read followed by a blind set that loses one attack.
-			final long hpChange = changeHpAtomicPair(-(long) damage);
+            final long hpChange = changeCombatHp(attacker, damage, triggerHit);
 			if (hpChange < 0L) {
 				// Another attacker already claimed the lethal transition.
 				if (isGm()) setCurrentHp(getMaxHp());
-				return;
+				return -1L;
 			}
 			final int oldHp = (int) (hpChange >>> 32);
-			final int newHp = (int) hpChange;
-			if (newHp > 0) {
-				// The atomic update already changed HP, so calling setCurrentHp
-				// here would overwrite another attack. Keep its original LFC,
-				// packet and party-status side effects without a second store.
-				if (newHp != oldHp) {
-					if (getInstStatus() == InstStatus.INST_USERSTATUS_LFC && newHp > oldHp)
-						addDamageFromLfc(newHp - oldHp);
-					SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-					if (isInParty()) getParty().refreshPartyMemberStatus(this);
-				}
+			final int newHp = (int) (hpChange & HP_DIVINE_HP_MASK);
+            final boolean divine = (hpChange & HP_DIVINE_RECOVERED) != 0L;
+            if (showDamageMotion && damage > 0 && (newHp < oldHp || divine)) showAcceptedDamageMotion();
+            final int hpLoss = divine || weaponProcDamage < 0 ? 0 : Math.max(0, oldHp - newHp);
+            final int procHpLoss = weaponProcDamage > 0
+                    ? Math.clamp(hpLoss - Math.max(0, baseWithoutProc), 0, weaponProcDamage) : 0;
+            final long receipt = ((long) hpLoss << 32) | procHpLoss;
+            if (reductionSound != 0) CItemTriggerSkills.playSound(this, reductionSound);
+            if (pumpkinSound != 0) CItemTriggerSkills.playSound(this, pumpkinSound);
+            if ((newHp < oldHp || divine) && attackerProcSounds != 0L && attacker instanceof L1PcInstance player
+                    && !isGhost() && !isLogoutStarted() && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
+                    && CCreatureSkillMod.CanGetDamageHP(this)) {
+                CItemTriggerSkills.playAttackSounds(player, attackerProcSounds);
+            }
+            if (newHp > 0) {
+                final boolean tookDamage = newHp < oldHp && armorTriggers != null;
+                final long blessing = tookDamage && !divine
+                        ? armorTriggers.recoverHalphasBlessing(triggerCatalog, this, attacker) : 0L;
+                final int blessingVitals = (int) blessing;
+                if (blessingVitals < 0) return receipt; // Reversed recovery already resolved a lethal transition.
+                if (newHp != oldHp) {
+                    sendVitalUpdate(VITAL_HP | blessingVitals);
+                    if (isInParty()) getParty().refreshPartyMemberStatus(this);
+                }
+                if (blessing != 0L) CItemTriggerSkills.playSound(this, (int) (blessing >>> 32));
+                if (tookDamage) armorTriggers.recover(triggerCatalog, this, attacker);
 			} else {
-				try {
-				if ((getInventory().checkEquipped(123111) || getInventory().checkEquipped(123112)
-						|| getInventory().checkEquipped(123113))) {
-					if (!hasSkillEffect(L1SkillId.할파스의신의)) {
-
-						for (L1ItemInstance item : getInventory().getItems()) {
-							if (item.isEquipped()) {
-								if (item.getEnchantLevel() >= 0 && (item.getItemId() == 123111
-										|| item.getItemId() == 123112 || item.getItemId() == 123113)) {
-									int gg = ((Config.할파스쿨타임 * 60 * 1000) * item.getEnchantLevel());
-									int hh = Config.할파스가호 * 60 * 1000;
-									int gh = hh - gg;
-									int aa = (12 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel());
-
-									this.setCurrentHp(getMaxHp());
-									setSkillEffect(L1SkillId.할파스의신의, gh);
-									setSkillEffect(L1SkillId.할파스의신의PVP,
-											(Config.할파스신의 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel()));
-									 SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
-									 SC_InventoryIcon.icoNew(this, L1SkillId.할파스의신의, 3942, getSkillEffectTimeSec(L1SkillId.할파스의신의), true);
-									SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE,
-											"\\f3할파스의 신의: PVP대미지리덕션 대폭상승 (" + aa / 1000 + "초)");
-									sendPackets("\\fY할파스의 신의가 발동되었습니다.");
-
-									if (this.isInParty()) {
-										var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-SC_SkillSound.nativeWriter(getId(),14446),Integer.MIN_VALUE,Integer.MAX_VALUE);
-try {
-for (L1PcInstance partymember : this.getParty().getMembers()) {
-											//partymember.sendPackets(new S_SkillSound(getId(), 12444), true);
-											l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,partymember);
-										}
-} finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
-}
-									} else {
-										//this.sendPackets(new S_SkillSound(getId(), 12444), true);
-										SC_SkillSound.send(this, getId(), 14446);
-									}
-								}
-
-							}
-						}
-					} else {
-						if (isGm()) {
-							setCurrentHp(getMaxHp());
-						} else {
-							if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-								int newMp = getCurrentMp() - damage;
-								this.setCurrentHp(10);
-								SC_SkillSound.send(this, getId(), 14541);
-								SC_SkillSound.broadcast(this, getId(), 14541);
-								if (newMp <= 0) {
-									death(attacker, true);
-									this.setCurrentHp(0);
-								}
-								this.setCurrentMp(newMp);
-							} else { 
-								death(attacker, true);
-							}
-								
-						}	
-					}
-				} else if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-					int newMp = getCurrentMp() - damage;
-					this.setCurrentHp(10);
-					SC_SkillSound.send(this, getId(), 14541);
-					SC_SkillSound.broadcast(this, getId(), 14541);
-					if (newMp <= 0) {
-						death(attacker, true);
-						this.setCurrentHp(0);
-					}
-					this.setCurrentMp(newMp);
-				} else { 
-					if (isGm()) {
-						setCurrentHp(getMaxHp());
-					} else {
-						if (attacker instanceof L1PcInstance) {
-
-							death(attacker, true);
-						}
-
-						if (isDeathMatch()) {
-							if (getMapId() == 5153) {
-								try {
-									save();
-									beginGhost(getX(), getY(), (short) getMapId(), true);
-									SC_ServerMessage.send(this, 1271);
-								} catch (Exception e) {
-									e.printStackTrace();
-								}
-								return;
-							}
-
-						} else {
-							
-							death(attacker, true);
-						}
-					}
-				}
-				} finally {
-					// death() calls setCurrentHp(0), which now sees HP already
-					// zero. Publish that terminal value once, unless an item
-					// or skill has already restored positive HP.
-					if (getCurrentHp() == 0) {
-						SC_HpUpdate.send(this, 0, getMaxHp());
-						if (isInParty()) getParty().refreshPartyMemberStatus(this);
-					}
-				}
+                finishLethalDamage(attacker, damage, true);
 			}
 			
-		} else if (!isDead()) {
-			// Another attacker may be resolving the winning lethal transition.
-			return;
-		}
-	}
+            return receipt;
+        }
+        return -1L;
+    }
+
+    private void finishLethalDamage(L1Character attacker, int damage, boolean deathPenalty) {
+        try {
+            if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
+                final int mp = getCurrentMp() - damage;
+                setCurrentHp(10);
+                SC_SkillSound.send(this, getId(), 14541);
+                SC_SkillSound.broadcast(this, getId(), 14541);
+                if (mp <= 0) {
+                    death(attacker, true);
+                    setCurrentHp(0);
+                }
+                setCurrentMp(mp);
+            } else if (isGm()) {
+                setCurrentHp(getMaxHp());
+            } else {
+                death(attacker, deathPenalty);
+            }
+        } finally {
+            if (getCurrentHp() == 0) {
+                sendVitalUpdate(VITAL_HP);
+                if (isInParty()) getParty().refreshPartyMemberStatus(this);
+            }
+        }
+    }
+
+    private volatile CHalphasDivine halphasDivine;
+
+    /** Called while the character is being restored, before its equipment is applied. */
+    public void restoreHalphasDivineDeadline(long deadline) {
+        if (deadline != 0L) halphasDivine = new CHalphasDivine(deadline);
+    }
+
+    public int getHalphasDivineRemainingSec() {
+        final CHalphasDivine divine = halphasDivine;
+        if (divine == null) return 0;
+        return divine.isAvailable() ? divine.remainingSeconds(System.currentTimeMillis()) : -1;
+    }
+
+    public void refreshHalphasDivineIcon() {
+        final CItemTriggerSkills worn = _equipment.getItemTriggerSkills();
+        final var trigger = worn == null ? null : worn.divineDefinition(CItemTriggerSkill.current());
+        if (trigger != null && halphasDivine == null) {
+            halphasDivine = new CHalphasDivine(0L);
+        }
+        if (trigger == null && halphasDivine == null) return;
+
+        try {
+            final int remaining = getHalphasDivineRemainingSec();
+            if (trigger == null || remaining <= 0) {
+                killSkillEffectTimer(L1SkillId.할파스의신의);
+                SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의);
+                if (trigger != null && remaining == 0) {
+                    SC_InventoryIcon.iconNewUnLimit(this, L1SkillId.할파스의신의1, 3943, true);
+                } else {
+                    SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
+                }
+            } else {
+                final int duration = (int) Math.min(Integer.MAX_VALUE, remaining * 1000L);
+                setSkillEffect(L1SkillId.할파스의신의, duration);
+                SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
+                SC_InventoryIcon.icoNew(this, L1SkillId.할파스의신의, 3942, remaining, true);
+            }
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "Halphas Divine icon update failed for " + getId(), failure);
+        }
+    }
+
+    public void onHalphasDivineReuseTimerEnd() {
+        refreshHalphasDivineIcon();
+    }
+
+    public void clearHalphasDivinePvpReduction() {
+        final CHalphasDivine divine = halphasDivine;
+        if (divine != null) divine.clearPvpDefense();
+    }
+
+    private int applyHalphasDivinePvpDefense(L1Character attacker, int damage) {
+        if (damage <= 0) return damage;
+        return Math.max(0, damage - halphasDivinePvpReduction(attacker));
+    }
+
+    private int halphasDivinePvpReduction(L1Character attacker) {
+        final CHalphasDivine divine = halphasDivine;
+        return divine != null && attacker instanceof L1PcInstance && attacker != this ? divine.pvpDefense() : 0;
+    }
+
+    private boolean canUseHalphasDivine() {
+        return !isDead() && !isLogoutStarted() && !isGhost() && !get_teleport()
+                && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER) && CCreatureSkillMod.CanGetDamageHP(this);
+    }
+
+    /** Called on the victim controller for a confirmed incoming damage event. */
+    private long changeCombatHp(L1Character attacker, int damage, boolean directHit) {
+        final CHalphasDivine state = halphasDivine;
+        if (state == null || !directHit || damage <= 0 || attacker == null || attacker == this)
+            return changeHpAtomicPair(-(long) damage);
+        final CItemTriggerSkills worn = _equipment.getItemTriggerSkills();
+        if (worn == null) return changeHpAtomicPair(-(long) damage);
+        final long now = System.currentTimeMillis();
+        if (!state.isReady(now)) return changeHpAtomicPair(-(long) damage);
+        final var trigger = worn.divineDefinition(CItemTriggerSkill.current());
+        if (trigger == null || !canUseHalphasDivine()) return changeHpAtomicPair(-(long) damage);
+        final var divine = trigger.divine();
+        final int session = getSessionStamp();
+        final int life = _deathTaskGeneration;
+        final int teleportEpoch = teleportTimerEpoch;
+        final long probe = changeHpAtomicPairForDivine(damage, divine.hpThreshold(), false);
+        if (probe != HP_DIVINE_THRESHOLD) return probe;
+
+        final int ownerId = getId();
+        final int enchant = worn.divineEnchant();
+        final long reserved = state.claim(ownerId, now, divine.reuseMillis(enchant));
+        final long change;
+        // Use the existing death monitor only for the final live-state check and HP CAS.
+        // Persistence and notification are outside the monitor.
+        synchronized (this) {
+            final CItemTriggerSkills current = _equipment.getItemTriggerSkills();
+            if (ownerId != getId() || session != getSessionStamp() || life != _deathTaskGeneration
+                    || teleportEpoch != teleportTimerEpoch || !canUseHalphasDivine()) {
+                change = -1L;
+            } else if (reserved == 0L || current == null
+                    || current.divineItemObjectId() != worn.divineItemObjectId()
+                    || current.divineEnchant() != enchant) {
+                change = changeHpAtomicPair(-(long) damage);
+            } else {
+                change = changeHpAtomicPairForDivine(damage, divine.hpThreshold(), true);
+                if (change >= 0L && (change & HP_DIVINE_RECOVERED) != 0L)
+                    state.startPvpDefense(trigger, enchant);
+            }
+        }
+        if (reserved == 0L) {
+            if (getHalphasDivineRemainingSec() > 0 && !isLogoutStarted()) refreshHalphasDivineIcon();
+        } else if (change >= 0L && (change & HP_DIVINE_RECOVERED) != 0L) {
+            if (!isDead() && !isLogoutStarted()) state.publishActivation(this, trigger);
+        } else {
+            state.releaseUnused(ownerId, reserved);
+        }
+        return change;
+    }
 
 	// Reused PC objects can have an old Death runnable queued behind a restart.
 	// A primitive generation prevents that runnable from altering a newer life.
@@ -3613,15 +2963,14 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 	            return;
 	        }
 	        setDead(true);
+            clearHalphasDivinePvpReduction();
 	        deathGeneration = ++_deathTaskGeneration;
 	        deathSession = getSessionStamp();
+            if (teleport && !RaidSpace.getInstance().isInInstance(this)) finishTeleport(teleportTimerEpoch);
 	    }
 
-	    // 3. 혈맹 및 동반자/봇 정리
-	    L1Clan clan = getClan();
-	    if (clan != null) {
-	        clan.deleteClanRetrieveUser(getId());
-	    }
+	    // 3. 창고 및 동반자/봇 정리
+        InvalidateWarehouseAccess();
 	    
 	    remove_companion();
 	    // 스킬 효과 제거
@@ -3635,58 +2984,43 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 	    setCurrentHp(0);
 	    setStatus(ActionCodes.ACTION_Die);
 
+        if (lastAttacker != null && lastAttacker != this) {
+            SC_SystemMessage.broadcast("\\aL" + lastAttacker.getName() + "의 공격으로 "
+                    + getName() + "(이)가 사망하였습니다.");
+        }
+
 	    //  가해자(LastAttacker) 및 PvP / 쟁 콘텐츠 처리
 	    if (lastAttacker instanceof L1PcInstance) {
 	        L1PcInstance player = (L1PcInstance) lastAttacker;
 	        
-	        // 붉은 기사단 킬 처리
-//	        if (getRedKnightClanId() != 0 && player.getRedKnightClanId() != 0) {
-//	            player.addRedKnightKill(1);
-//	            if (player.getRedKnightKill() >= 5) {
-//	                player.setRedKnightKill(0);
-//	                player.setRedKnightDamage(0);
-//	                player.setRedKnightClanId(0);
-//	                player.sendPackets(new SC_SystemMessage("붉은 기사단 혈원을 5회 이상 죽여 강제로 탈퇴됩니다."));
-//	            }
-//	        }
-
-	        // AI / 봇 처리
-//	        if (getAI() != null) {
-//	            MJBotType type = getAI().getBotType();
-//	            if (type == MJBotType.REDKNIGHT || type == MJBotType.PROTECTOR) {
-//	                broadcastPacket(new S_SkillSound(getId(), 2236));
-//	                return;
-//	            }
-//	        }
-
 	        // 전투 필드(컴뱃) / 일반 KDA 처리
 	        if (is_combat_field()) {
-	            MJCombatObserver observer = MJCombatLoadManager.getInstance()
+	            CombatObserver observer = CombatLoadManager.getInstance()
 	                    .get_current_observer(get_current_combat_id());
 	            if (observer == null) {
-	                set_instance_status(MJEPcStatus.WORLD);
-	                if (getKDA() != null) {
-	                    getKDA().onKill(player, this);
+	                set_instance_status(EPcStatus.WORLD);
+	                final var killDeathInfo = getKillDeathInfo();
+	                if (killDeathInfo != null) {
+	                    killDeathInfo.onKill(player, this);
 	                }
 	            } else {
 	                try {
 	                    observer.on_kill(player, this);
-	                    SC_ChatPacket.broadcastOpcode(String.format("\\aG승리[%s] \\aA=> \\aL패배[%s]", player.getName(), getName()), Opcodes.S_MESSAGE);
-                    SC_SystemMessage.broadcast("==========================");
 	                } catch (Exception e) {
 	                    e.printStackTrace();
 	                }
 	            }
 	        } else {
-	            if (getKDA() != null) {
-	                getKDA().onKill(player, this);
+	            final var killDeathInfo = getKillDeathInfo();
+	            if (killDeathInfo != null) {
+	                killDeathInfo.onKill(player, this);
 	            }
 	        }
 	    }
         final Death mandatoryDeath = new Death(lastAttacker, deathPenalty,
                 deathGeneration, deathSession);
         try {
-            ThreadPool.getInstance().execute(mandatoryDeath);
+            CWorldWork.execute(mandatoryDeath);
         } catch (RejectedExecutionException rejected) {
             // Death has already been published; dropping this continuation
             // strands corpse/penalty processing. Explicit overload fallback.
@@ -3728,6 +3062,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 				setTempCharGfxAtDead(getClassId());
 			}
 
+			CancelTransform();
 			setCurrentSprite(getClassId());
 			
 
@@ -3795,9 +3130,10 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 				return;
 			}
 
-			if (GMCommands.IS_PROTECTION) {
-				if (getKDA() != null) {
-					getKDA().onProtection(L1PcInstance.this);
+			if (BuilderCmdHandler.IS_PROTECTION) {
+				final var killDeathInfo = getKillDeathInfo();
+				if (killDeathInfo != null) {
+					killDeathInfo.onProtection(L1PcInstance.this);
 				}
 				return;
 			}
@@ -3813,23 +3149,23 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 			}
 
 			// [불멸의 가호 / 고급 가호 / 고대 가호 체크 압축
-			if (getInventory().hasItemDirect(4100122)) {
+			if (getInventory().HaveItemAmount(4100122)) {
 				gahodrop(lastAttacker);
 				return;
 			}
-			if (getInventory().hasItemDirect(4100121)) {
+			if (getInventory().HaveItemAmount(4100121)) {
 				specialgahodrop(lastAttacker);
 				return;
 			}
-			if ((getMapId() >= 1708 && getMapId() <= 1709) && getInventory().isEquippedDirect(900022)) {
+			if ((getMapId() >= 1708 && getMapId() <= 1709) && getInventory().IsEquippedByClassIDCached(900022)) {
 				drop1();
 				return;
 			}
-			if (getInventory().isEquippedDirect(10000)) {
+			if (getInventory().IsEquippedByClassIDCached(10000)) {
 				drop2();
 				return;
 			}
-			if (getInventory().isEquippedDirect(10001)) {
+			if (getInventory().IsEquippedByClassIDCached(10001)) {
 				drop3();
 				return;
 			}
@@ -3856,7 +3192,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 			}
 
 			// 카오틱 성향치에 따른 아이템 드랍/소멸 처리
-			if (!getInventory().isEquippedDirect(10001) && !getInventory().hasItemDirect(4100121)) {
+			if (!getInventory().IsEquippedByClassIDCached(10001) && !getInventory().HaveItemAmount(4100121)) {
 				int dropCount = calculateChaosDropCount(getLawful());
 				caoPenaltyResult(dropCount);
 			}
@@ -3869,20 +3205,20 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 		private L1PcInstance getAttackerPlayer(L1Character attacker) {
 			if (attacker instanceof L1PcInstance) return (L1PcInstance) attacker;
 			if (attacker instanceof L1CompanionInstance) return ((L1CompanionInstance) attacker).get_master();
-			if (attacker instanceof L1PetInstance) return (L1PcInstance) ((L1PetInstance) attacker).getMaster();
+
 			if (attacker instanceof L1SummonInstance) return (L1PcInstance) ((L1SummonInstance) attacker).getMaster();
 			return null;
 		}
 		/** 라우풀 수치에 따른 아이템 드랍 개수 산출 로직 깔끔하게 압축 **/
 		private int calculateChaosDropCount(int lawful) {
-			if (lawful < -30000) return MJRnd.next(Config.라우풀1) + 1;
-			if (lawful < -20000) return MJRnd.next(Config.라우풀2) + 1;
-			if (lawful < -10000) return MJRnd.next(Config.라우풀3) + 1;
-			if (lawful < 0) return MJRnd.next(Config.라우풀4) + 1;
-			if (lawful < 10000) return MJRnd.next(Config.라우풀5) + 1;
-			if (lawful < 20000) return MJRnd.next(Config.라우풀6) + 1;
-			if (lawful <= 32766) return MJRnd.next(Config.라우풀7) + 1;
-			return MJRnd.next(Config.라우풀8) + 1;
+			if (lawful < -30000) return GameRandom.next(Config.라우풀1) + 1;
+			if (lawful < -20000) return GameRandom.next(Config.라우풀2) + 1;
+			if (lawful < -10000) return GameRandom.next(Config.라우풀3) + 1;
+			if (lawful < 0) return GameRandom.next(Config.라우풀4) + 1;
+			if (lawful < 10000) return GameRandom.next(Config.라우풀5) + 1;
+			if (lawful < 20000) return GameRandom.next(Config.라우풀6) + 1;
+			if (lawful <= 32766) return GameRandom.next(Config.라우풀7) + 1;
+			return GameRandom.next(Config.라우풀8) + 1;
 		}
 	}
 	
@@ -3903,12 +3239,12 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 
 	            if (item != null) {
 	                if (item.getBless() > 3) {
-	                    getInventory().removeItem(item, item.isStackable() ? item.getCount() : 1);
+	                    getInventory().DeleteItemAmount(item, item.isStackable() ? item.getCount() : 1);
 	                    SC_ServerMessage.send(this, 158, item.getLogName());// 증발
 	                    var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\fY[GM] " + getName() + "님의 [" + item.getLogName() + "] 증발"),Integer.MIN_VALUE,Integer.MAX_VALUE);
 try {
-for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
+for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 							if (pc.isGm()) {
 								l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,pc);
 							}
@@ -3917,18 +3253,15 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
     l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
 }
 	                    /** 파일로그저장 **/ 
-	                    LoggerInstance.getInstance().addItemAction(ItemActionType.del, this, item, count);
+	                    CLogD.getInstance().addItemAction(ItemActionType.del, this, item, count);
 	                } else {
 	                    getInventory().tradeItem(item, item.isStackable() ? item.getCount() : 1,
-	                            L1World.getInstance().getInventory(getX(), getY(), getMapId()));
+	                            CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
 	                    SC_SystemMessage.send(this, "사망 패널티(드랍): [" + item.getLogName() + "] ");
-
-	                   // sendPackets(new SC_ServerMessage(638, item.getLogName()));// 증발
-
 
 	                    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenAllGmsBestEffort(SC_SystemMessage.nativeWriter("\\fY[GM] " + getName() + "님의 [" + item.getLogName() + "] 드랍"));
 	                    /** 파일로그저장 **/
-	                    LoggerInstance.getInstance().addItemAction(ItemActionType.del, this, item, count);
+	                    CLogD.getInstance().addItemAction(ItemActionType.del, this, item, count);
 	                }
 	            }
 	        }
@@ -3941,7 +3274,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public boolean castleWarResult() {
 		L1Clan clan = getClan();
 		if (clan != null && isCrown() && getId() == clan.getLeaderId()) {
-			MJWar war = clan.getCurrentWar();
+			War war = clan.getCurrentWar();
 			if (war != null) {
 				WAR_TYPE type = war.getWarType();
 				if (type.equals(WAR_TYPE.CASTLE) && war.getOffenseClan(clan.getClanId()) != null) {
@@ -3956,7 +3289,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		boolean isNowWar = false;
 		castleId = L1CastleLocation.getCastleIdByArea(this);
 		if (castleId != 0) {
-			isNowWar = MJCastleWarBusiness.getInstance().isNowWar(castleId);
+			isNowWar = CCastleSiegeManager.getInstance().isNowWar(castleId);
 		}
 		return isNowWar;
 	}
@@ -3975,8 +3308,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 			attacker = (L1PcInstance) lastAttacker;
 		} else if (lastAttacker instanceof L1CompanionInstance) {
 			attacker = ((L1CompanionInstance) lastAttacker).get_master();
-		} else if (lastAttacker instanceof L1PetInstance) {
-			attacker = (L1PcInstance) ((L1PetInstance) lastAttacker).getMaster();
 		} else if (lastAttacker instanceof L1SummonInstance) {
 			attacker = (L1PcInstance) ((L1SummonInstance) lastAttacker).getMaster();
 		} else {
@@ -3987,8 +3318,8 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		if (clan == null || enemy == null || clan.getLeaderId() != getId())
 			return false;
 
-		MJWar war = clan.getCurrentWar();
-		MJWar enemyWar = enemy.getCurrentWar();
+		War war = clan.getCurrentWar();
+		War enemyWar = enemy.getCurrentWar();
 		if (war == null || enemyWar == null || !war.equals(enemyWar))
 			return false;
 
@@ -4023,20 +3354,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		addExp(exp);
 	}
 
-	public void resExpToTemple() {
-		int oldLevel = getLevel();
-		int needExp = ExpTable.getNeedExpNextLevel(oldLevel);
-		int exp = 0;
-		double ratio;
-        ratio = 0.025;
-
-		exp = (int) (needExp * ratio);
-		if (exp == 0)
-			return;
-
-		addExp(exp);
-	}
-
 	public void deathPenalty() {
 		int oldLevel = getLevel();
 		int needExp = ExpTable.getNeedExpNextLevel(oldLevel);
@@ -4063,64 +3380,26 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 
-	public L1BookMark getBookMark(String name) {
-		L1BookMark element = null;
-		int size = _bookmarks.size();
-		for (int i = 0; i < size; i++) {
-			element = _bookmarks.get(i);
-			if (element == null)
-				continue;
-			if (element.getName().equalsIgnoreCase(name)) {
-				return element;
-			}
-		}
-		return null;
-	}
-
-	public L1BookMark getBookMark(int id) {
-		L1BookMark element = null;
-		int size = _bookmarks.size();
-		for (int i = 0; i < size; i++) {
-			element = _bookmarks.get(i);
-			if (element == null)
-				continue;
-			if (element.getId() == id) {
-				return element;
-			}
-		}
-		return null;
-	}
-
-	public int getBookMarkSize() {
-		return _bookmarks.size();
-	}
-
-	public void addBookMark(L1BookMark book) {
-		_bookmarks.add(book);
-	}
-
-	public void removeBookMark(L1BookMark book) {
-		_bookmarks.remove(book);
-	}
+	public int getBookMarkSize() { return userBookmark.size(); }
+	public void addBookMark(BookmarkSlot book) { userBookmark.AppendCommittedSlot(book); }
 
 	public L1ItemInstance getWeapon() {
 		return _weapon;
 	}
 
 	public void setWeapon(L1ItemInstance weapon) {
-		_weapon = weapon;
+        if (_weapon != weapon) {
+            _weapon = weapon;
+            weaponGeneration++;
+        }
 	}
+
+    public int getWeaponGeneration() {
+        return weaponGeneration;
+    }
 
 	public L1ItemInstance getWeaponSwap() {
-		return getEquipSlot().getWeaponSwap();
-	}
-
-	public L1ItemInstance getArmor() {
-		return _armor;
-	}
-
-	public void setArmor(L1ItemInstance armor) {
-		_armor = armor;
+		return getEquipment().getWeaponSwap();
 	}
 
 	public L1ItemInstance getSecondWeapon() {
@@ -4131,30 +3410,8 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_secondweapon = weapon;
 	}
 
-	public L1Quest getQuest() {
+	public CQuestSystem getQuest() {
 		return _quest;
-	}
-
-	public String getClassName() {
-		if (isCrown()) {
-			return "군주";
-		} else if (isKnight()) {
-			return "기사";
-		} else if (isElf()) {
-			return "엘프";
-		} else if (isWizard()) {
-			return "마법사";
-		} else if (isDarkelf()) {
-			return "다크엘프";
-		} else if (isDragonknight()) {
-			return "용기사";
-		} else if (isBlackwizard()) {
-			return "환술사";
-		} else if (isWarrior()) {
-			return "전사";
-		}
-
-		return "직업명";
 	}
 
 	public int getClassNumber() {
@@ -4213,181 +3470,29 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		return _accountName;
 	}
 
+	@Override
+	public void setName(String name) {
+		super.setName(name);
+		CWorld.playerKeysChanged(this);
+	}
+
 	public void setAccountName(String s) {
 		_accountName = s;
-	}
-
-	public short getBaseMaxHp() {
-		return _baseMaxHp;
-	}
-
-	public void addBaseMaxHp(short i) {
-        final int next = Math.max(1, Math.min(32767, (int) _baseMaxHp + i));
-        addMaxHp(next - _baseMaxHp);
-        _baseMaxHp = (short) next;
-    }
-
-	public int getBaseMaxMp() {
-		return _baseMaxMp;
-	}
-
-	public void addBaseMaxMp(int i) {
-		i += _baseMaxMp;
-		if (i >= 32767) {
-			i = 32767;
-		} else if (i < 0) {
-			i = 0;
-		}
-		addMaxMp(i - _baseMaxMp);
-		_baseMaxMp = i;
-	}
-
-	public int getOriginalMagicHit() {
-		return _originalMagicHit;
-	}
-
-	public int getBaseAc() {
-		return _baseAc;
-	}
-
-	public int getBaseDmgup() {
-		return _baseDmgup;
-	}
-
-	public int getBaseBowDmgup() {
-		return _baseBowDmgup;
-	}
-
-	public int getBaseHitup() {
-		return _baseHitup;
-	}
-
-	public int getBaseBowHitup() {
-		return _baseBowHitup;
-	}
-
-	public void setBaseMagicHitUp(int i) {
-		_baseMagicHitup = i;
-	}
-
-	public void addBaseMagicHitUp(int i) {
-		_baseMagicHitup += i;
-	}
-
-	public int getBaseMagicHitUp() {
-		return _baseMagicHitup;
-	}
-
-	public int getTotalMagicHitup() {
-		return getBaseAbility().get마법적중() + getBaseMagicHitUp() + getOriginalMagicHit();
-	}
-
-	public void setBaseMagicCritical(int i) {
-		_baseMagicCritical = i;
-	}
-
-	public int getBaseMagicCritical() {
-		return getBaseAbility().get마법치명타() + _baseMagicCritical;
-	}
-
-	public void addBaseMagicCritical(int i) {
-		_baseMagicCritical += i;
-	}
-
-	public void setBaseMagicDmg(int i) {
-		_baseMagicDmg = i;
+		CWorld.playerKeysChanged(this);
 	}
 
 	public int getBaseMagicDmg() {
-		return getBaseAbility().get마법대미지() + _baseMagicDmg;
+		return getBaseMagicDmgByLevelClass() + CPCParamDB.마법대미지(GetTotalStatInt(), GetStatInt());
 	}
 
-	public void setBaseMagicDecreaseMp(int i) {
-		_baseMagicDecreaseMp = i;
+	public final int getMagicHitByInt() {
+		return CPCParamDB.마법적중(GetTotalStatInt(), GetStatInt());
 	}
 
-	public int getBaseMagicDecreaseMp() {
-		return _baseMagicDecreaseMp;
+	public boolean submitSkillPumpStart(int skillId, int duration) {
+		return CIOThreadCallback.getInstance().submitSkillPumpStart(this, skillId, duration);
 	}
 
-	public int getAdvenHp() {
-		return _advenHp;
-	}
-
-	public void setAdvenHp(int i) {
-		_advenHp = i;
-	}
-
-	public int getAdvenMp() {
-		return _advenMp;
-	}
-
-	public void setAdvenMp(int i) {
-		_advenMp = i;
-	}
-
-	public int getMagicBuffHp() {
-		return _magicBuffHp;
-	}
-
-	public void setMagicBuffHp(int i) {
-		_magicBuffHp = i;
-	}
-	
-	
-	
-	public int getMagicBuffMp() {
-		return _magicBuffMp;
-	}
-
-	public void setMagicBuffMp(int i) {
-		_magicBuffMp = i;
-	}
-	
-	
-	
-	
-	public int getMagicBuffMR() {
-		return _magicBuffMR;
-	}
-
-	public void setMagicBuffMR(int i) {
-		_magicBuffMR = i;
-	}
-	
-	
-	
-	
-	public int getMagicBuffSP() {
-		return _magicBuffSP;
-	}
-
-	public void setMagicBuffSP(int i) {
-		_magicBuffSP = i;
-	}
-	
-	
-	
-	public int getMagicBuffDG() {
-		return _magicBuffDG;
-	}
-
-	public void setMagicBuffDG(int i) {
-		_magicBuffDG = i;
-	}
-	
-	
-	
-	
-	public int getMagicBuffER() {
-		return _magicBuffER;
-	}
-
-	public void setMagicBuffER(int i) {
-		_magicBuffER = i;
-	}
-	
-	
 	public int getHighLevel() {
 		return _highLevel;
 	}
@@ -4441,34 +3546,36 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 	public void setOnlineStatus(int i) {
+		AttendanceScheduler.getInstance().settle(this);
 		_onlineStatus = i;
+		CWorld.playerDirectoryStateChanged(this);
+		AttendanceScheduler.getInstance().settle(this);
 	}
 
-	public int getHomeTownId() {
-		return _homeTownId;
-	}
+    public int getHomeTownId() {
+        return townMembership.townId();
+    }
 
-	public void setHomeTownId(int i) {
-		_homeTownId = i;
-	}
+    public void setHomeTownId(int townId) {
+        townMembership.changeTown(townId);
+        CWorld.playerTownChanged(this);
+    }
 
-	public int getContribution() {
-		return _contribution;
-	}
+    public void restoreHomeTown(int townId, int contribution, long period) {
+        townMembership.restore(townId, contribution, period);
+    }
 
-	public void setContribution(int i) {
-		_contribution = i;
-	}
+    public CTownMembership.Snapshot captureHomeTown() {
+        return townMembership.snapshot();
+    }
 
-	private boolean _morning = false;
+    public int getContribution() {
+        return townMembership.contribution();
+    }
 
-	public void setMorning(boolean flag) {
-		this._morning = flag;
-	}
-
-	public boolean getMorning() {
-		return _morning;
-	}
+    public void setContribution(int contribution) {
+        townMembership.setContribution(contribution);
+    }
 
 	public boolean isBanned() {
 		return _banned;
@@ -4513,29 +3620,53 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	/** 생존의외침 **/
 
-	public L1EquipmentSlot getEquipSlot() {
-		return _equipSlot;
+	public CUserEquipment getEquipment() {
+		return _equipment;
 	}
 
-	public static L1PcInstance load(String charName) {
-		L1PcInstance result = null;
-		try {
-			result = CharacterTable.getInstance().loadCharacter(charName);
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		return result;
+	public final int getWisdomExcludedFromMaxMp() {
+		return wisdomExcludedFromMaxMp;
 	}
+
+	/** The equipped-item mutation serializes changes to this item trait. */
+	public final void addWisdomExcludedFromMaxMp(int delta) {
+		wisdomExcludedFromMaxMp += delta;
+	}
+
+    public void RestoreEquippedItems(List<L1ItemInstance> loadedEquipment) {
+        _equipment.restoreEquippedItems(loadedEquipment);
+    }
+
+    public void EquipItem(L1ItemInstance item) {
+        EquipItem(item, false, false);
+    }
+
+    public void EquipItem(L1ItemInstance item, boolean loaded, boolean changeWeapon) {
+        _equipment.changeEquipment(item, true, loaded, changeWeapon);
+    }
+
+    public void UnequipItem(L1ItemInstance item) {
+        UnequipItem(item, false, false);
+    }
+
+    public void UnequipItem(L1ItemInstance item, boolean loaded, boolean changeWeapon) {
+        _equipment.changeEquipment(item, false, loaded, changeWeapon);
+    }
+
+    public void TakeOffItems(int polyId) {
+        _equipment.takeOffItems(polyId);
+    }
+
 
 	public void save() {
-		try {
-			if (isGhost()) {
-				return;
-			}
-			if (noPlayerCK || noPlayerRobot || noPlayerck2)
-				return;
+		saveIfReady();
+	}
 
-			CharacterTable.getInstance().storeCharacter(this);
+	/** False means the caller must recapture after an owner replay. */
+	public boolean saveIfReady() {
+		try {
+			if (isGhost() || noPlayerCK || noPlayerck2) return true;
+			return CDB.SendSaveCharacterInfo(this);
 		} catch (RuntimeException e) {
 			// The scheduler must observe failed submission and retry.
 			throw e;
@@ -4544,21 +3675,26 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		}
 	}
 
-	/** 로봇관련 빽섭 수정 **/
 	public void saveInventory() {
-		if (noPlayerCK || noPlayerRobot || noPlayerck2)
+		if (noPlayerCK || noPlayerck2)
 			return;
 		for (L1ItemInstance item : getInventory().getItems()) {
 			if (item != null)
-				getInventory().saveItem(item, item.getRecordingColumns() != 0 ? L1PcInventory.COL_SAVE_ALL : 0);
+				getInventory().saveItem(item, item.getRecordingColumns() != 0 ? CUserInventory.COL_SAVE_ALL : 0);
 		}
 	}
+
+    /** A temporarily deferred item is recaptured on the next autosave attempt. */
+    public boolean saveInventoryIfReady() {
+        if (noPlayerCK || noPlayerck2) return true;
+        return getInventory().SendSaveItemInfo(getCacheDSessionEpoch());
+    }
 
 	private int _maxweight = 0;
 
 	public int getMaxWeight() {
 		try {
-			_maxweight = CalcStat.최대소지무게(getAbility().getTotalStr(), getAbility().getTotalCon());
+			_maxweight = GetStatCarryWeight();
 			_maxweight += getWeightReduction();
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -4577,8 +3713,19 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public int getBraveSpeed() {
 		// 환술 용기속도
 		if (hasSkillEffect(L1SkillId.STATUS_FRUIT))
-			return isPassive(MJPassiveID.DARK_HORSE.toInt()) ? 3 : 4;
+			return isPassive(PassiveID.DARK_HORSE.toInt()) ? 3 : 4;
 		return super.getBraveSpeed();
+	}
+
+	private byte statusBraveMode = 1;
+
+	public int getStatusBraveMode() {
+		return statusBraveMode;
+	}
+
+	public void setStatusBraveMode(int mode) {
+		statusBraveMode = (byte) mode;
+		setBraveSpeed(mode);
 	}
 
 	public boolean isBrave() {
@@ -4592,9 +3739,79 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public boolean isElfBraveMagicLong() {
 		return hasSkillEffect(L1SkillId.HURRICANE);
 	}
-	public boolean istest() {
-		return hasSkillEffect(L1SkillId.FOCUS_WAVE);
-	}
+
+    // Progress belongs to the same PC owner as the parent effect and normal attacks.
+    private transient volatile byte focusWaveLevel;
+    private transient int focusWaveSession;
+    private transient long focusWaveOwnerLife;
+    private transient long focusWaveTargetIdentity;
+    private transient long focusWaveTargetLife;
+
+    public int getFocusWaveLevel() {
+        final int level = focusWaveLevel;
+        if (level == 0 || focusWaveSession != getSessionStamp() || !isElf() || isDead()
+                || isLogoutStarted() || !hasSkillEffect(L1SkillId.FOCUS_WAVE)) return 0;
+        return focusWaveOwnerLife == focusWaveLifeOf(this) ? level : 1;
+    }
+
+    public int getFocusWaveBraveMode() {
+        final int level = getFocusWaveLevel();
+        return level == 0 ? 0 : level + 9;
+    }
+
+    public void startFocusWaveFromOwner() {
+        focusWaveSession = getSessionStamp();
+        focusWaveOwnerLife = focusWaveLifeOf(this);
+        focusWaveTargetIdentity = focusWaveTargetLife = 0L;
+        focusWaveLevel = 1;
+    }
+
+    public void clearFocusWaveFromOwner() {
+        focusWaveLevel = 0;
+        focusWaveTargetIdentity = focusWaveTargetLife = 0L;
+    }
+
+    public static long focusWaveLifeOf(L1Character target) {
+        // SmartID identifies a world registration; these revisions detect reuse within it.
+        final int life = switch (target) {
+            case L1PcInstance pc -> pc._deathTaskGeneration;
+            case L1NpcInstance npc -> npc.npcEventEpoch();
+            default -> 0;
+        };
+        return ((long) target.terrainPublicationRevision() << 32) | Integer.toUnsignedLong(life);
+    }
+
+    public void onFocusWaveHitFromOwner(long targetIdentity, long targetLife) {
+        final int level = getFocusWaveLevel();
+        if (level == 0 || targetIdentity == 0L) return;
+
+        final long ownerLife = focusWaveLifeOf(this);
+        int next = 1;
+        if (focusWaveOwnerLife != ownerLife || focusWaveTargetIdentity != targetIdentity
+                || focusWaveTargetLife != targetLife) {
+            focusWaveOwnerLife = ownerLife;
+            focusWaveTargetIdentity = targetIdentity;
+            focusWaveTargetLife = targetLife;
+        } else {
+            final AttackSkillChanceConfig.Settings rates = AttackSkillChanceConfig.get();
+            final int chance = switch (level) {
+                case 1 -> rates.focusWave1Chance();
+                case 2 -> rates.focusWave2Chance();
+                case 3 -> rates.focusWave3Chance();
+                default -> 0;
+            };
+            if (chance == 0 || (chance < 100 && GameRandom.nextInt(100) >= chance)) return;
+            next = level == 3 ? 1 : level + 1;
+        }
+
+        if (focusWaveLevel != next) {
+            final int remain = getSkillEffectTimeSec(L1SkillId.FOCUS_WAVE);
+            if (remain < 0) return;
+            focusWaveLevel = (byte) next;
+            SC_SkillBrave.send(this, getId(), next + 9, remain);
+            SC_SkillBrave.broadcastFast(this, getId(), next + 9, 0);
+        }
+    }
 	public boolean isDragonPearl() {
 		return (hasSkillEffect(L1SkillId.STATUS_DRAGON_PEARL) || hasSkillEffect(L1SkillId.잠재력진주)||  getPearl() == 1);
 	}
@@ -4659,6 +3876,19 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
         } finally { unlockUserState(); }
     }
 
+    /** Install a durable EXP credit before releasing its character save barrier.
+     * Level-up effects run on the game owner after the receipt releases its gates.
+     */
+    public void publishCommittedExperience(int credit) {
+        if (credit <= 0) return;
+        lockUserState();
+        try {
+            _exp = (int) Math.min(ExpTable.MAX_EXP, (long) _exp + credit);
+        } finally {
+            unlockUserState();
+        }
+    }
+
 	public void onChangeLawful() {
 	    final int lawful = getLawful();
 
@@ -4681,24 +3911,52 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	    }
 	}
 
-	public synchronized void addContribution(int contribution) {
-		_contribution += contribution;
-	}
+	public void addContribution(int contribution) {
+        if (townMembership.townId() > 0) townMembership.earn(contribution);
+    }
 
-	public static void remove_skills(L1PcInstance pc, Integer[] skills) {
-		for(Integer skillId : skills) {
-			if(pc.hasSkillEffect(skillId)) {
-				pc.removeSkillEffect(skillId);
-			}
-		}
-	}
 	
-    // Level-gift completion is not a normal quest. Bit zero in the durable
-    // ledger means this character's legacy quest flags have been reviewed once.
-    // The login DB worker loads this snapshot before the CIO owner uses it.
-    private final java.util.BitSet _settledLevelGifts = new java.util.BitSet();
+    private static final VarHandle LEVEL_GIFT_RETRY_PENDING;
+    static {
+        if (ExpTable.MAX_LEVEL >= 2 * Long.SIZE)
+            throw new ExceptionInInitializerError("Level gifts exceed the one-time flag capacity");
+        try {
+            LEVEL_GIFT_RETRY_PENDING = MethodHandles.lookup().findVarHandle(
+                    L1PcInstance.class, "levelGiftRetryPending", boolean.class);
+        } catch (ReflectiveOperationException failure) {
+            throw new ExceptionInInitializerError(failure);
+        }
+    }
+
+    // After login publication, only the character's CIO owner accesses these flags.
+    // Ledger level zero marks legacy migration and is stored separately.
+    private long _oneTimeFlagsLow;
+    private long _oneTimeFlagsHigh;
     private boolean _levelGiftMigrated;
     private boolean _levelGiftSnapshotLoaded;
+    private volatile boolean levelGiftRetryPending;
+
+    private static void CheckOneTimeLevel(int level) {
+        if (level < 1 || level > ExpTable.MAX_LEVEL || level >= 2 * Long.SIZE)
+            throw new IllegalArgumentException("Invalid level gift: " + level);
+    }
+
+    private boolean GetOneTimeFlag(int level) {
+        CheckOneTimeLevel(level);
+        return level < Long.SIZE ? (_oneTimeFlagsLow & (1L << level)) != 0L
+                : (_oneTimeFlagsHigh & (1L << (level - Long.SIZE))) != 0L;
+    }
+
+    private void SetOneTimeFlag(int level) {
+        CheckOneTimeLevel(level);
+        if (level < Long.SIZE) _oneTimeFlagsLow |= 1L << level;
+        else _oneTimeFlagsHigh |= 1L << (level - Long.SIZE);
+    }
+
+    /** Called by the existing User timer on the socket's CIO owner. */
+    public void RetryOutstandingLevelGifts() {
+        if (levelGiftRetryPending) settleOutstandingLevelGifts();
+    }
 
     public static int[] readLevelGiftSnapshot(int characterId) {
         int[] levels = new int[8];
@@ -4712,9 +3970,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
                     final int giftLevel = rows.getInt(1);
                     if (rows.wasNull())
                         throw new java.sql.SQLException("NULL persisted gift level: " + characterId);
-                    // BitSet.set() may allocate an enormous array for one
-                    // corrupt database value. Level zero is the migration
-                    // marker; all real gift levels must fit the EXP table.
+                    // Level zero is the migration marker; all gift levels must fit the EXP table.
                     if (giftLevel < 0 || giftLevel > ExpTable.MAX_LEVEL)
                         throw new java.sql.SQLException("Invalid persisted gift level: " + giftLevel);
                     if (count == levels.length)
@@ -4730,18 +3986,23 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
     public void applyLevelGiftSnapshot(int[] levels) {
         if (levels == null) throw new IllegalArgumentException("Missing level gift ledger snapshot");
-        // Validate the *entire* DB-worker snapshot before changing any live
-        // state. A rejected snapshot must never partially replace the claims
-        // that protect an already logged-in character from duplicate gifts.
-        for (int level : levels)
+        final CUserSocket session = getNetConnection();
+        if (session != null && CIOThreadCallback.currentShardIndex() != session.affinityShard())
+            throw new IllegalStateException("Level gift snapshot must be applied on the character owner");
+        // Build and validate both words before publishing any part of the snapshot.
+        long low = 0L;
+        long high = 0L;
+        boolean migrated = false;
+        for (int level : levels) {
             if (level < 0 || level > ExpTable.MAX_LEVEL)
                 throw new IllegalArgumentException("Invalid level gift ledger level: " + level);
-        _settledLevelGifts.clear();
-        _levelGiftMigrated = false;
-        for (int level : levels) {
-            if (level == 0) _levelGiftMigrated = true;
-            else _settledLevelGifts.set(level);
+            if (level == 0) migrated = true;
+            else if (level < Long.SIZE) low |= 1L << level;
+            else high |= 1L << (level - Long.SIZE);
         }
+        _oneTimeFlagsLow = low;
+        _oneTimeFlagsHigh = high;
+        _levelGiftMigrated = migrated;
         _levelGiftSnapshotLoaded = true;
     }
 
@@ -4751,11 +4012,31 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
      * guessed to be unpaid: they stay marked claimed to prevent duplicate items.
      */
     public void settleOutstandingLevelGifts() {
-        final CIOClient session = getNetConnection();
-        if (!_levelGiftSnapshotLoaded || session == null || !session.isConnected()
-                || session.getActiveChar() != this || isItemTransferBusy()
-                || getTradeID() != 0 || isTradeResolving()) return;
+        final CUserSocket session = getNetConnection();
+        if (session == null || !session.isCurrentCharacter(this) || isLogoutStarted()) return;
+        final int owner = session.affinityShard();
+        if (owner < 0) return;
+        if (CIOThreadCallback.currentShardIndex() != owner) {
+            // Experience may be awarded with the User lock held. Publish only
+            // the retry request here; the CIO owner will read the flags and level.
+            levelGiftRetryPending = true;
+            return;
+        }
+        // Acquire the foreign level update and consume its request together.
+        // A request arriving after this exchange remains set for the next tick.
+        if (levelGiftRetryPending) LEVEL_GIFT_RETRY_PENDING.getAndSet(this, false);
+        if (!_levelGiftSnapshotLoaded) return;
+        if (!session.ownsReadyGameSession() || isItemTransferBusy()
+                || getTradeID() != 0 || isTradeResolving()) {
+            levelGiftRetryPending = true;
+            return;
+        }
         final int characterId = getId();
+        final CacheD cache = CacheD.getInstance();
+        if (cache.isOwnerPersistenceBlocked(characterId) || !cache.isWarehouseOwnerIdle(characterId)) {
+            levelGiftRetryPending = true;
+            return;
+        }
         final boolean migrate = !_levelGiftMigrated;
         final ArrayList<Integer> due = new ArrayList<>();
         final ArrayList<Integer> legacy = new ArrayList<>();
@@ -4772,15 +4053,19 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
             }
             if (!eligible) continue;
             hasEligible = true;
-            if (_settledLevelGifts.get(lv)) continue;
-            if (migrate && getQuest().get_step(lv) == L1Quest.QUEST_END)
+            if (GetOneTimeFlag(lv)) continue;
+            if (migrate && getQuest().get_step(lv) == CQuestSystem.QUEST_END)
                 legacy.add(lv);
             else due.add(lv);
         }
         if (!hasEligible || (due.isEmpty() && legacy.isEmpty() && !migrate)) return;
-        try (l1j.server.server.model.L1InventoryTransaction tx =
-                l1j.server.server.model.L1InventoryTransaction.begin(this,
-                        CacheD.accountOrderKey("level-gifts:" + characterId))) {
+        final int giftKey = CacheD.accountOrderKey("level-gifts:" + characterId);
+        if (cache.isOwnerPersistenceBlocked(giftKey) || !cache.isWarehouseOwnerIdle(giftKey)) {
+            levelGiftRetryPending = true;
+            return;
+        }
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
+                l1j.server.server.model.inventory.L1InventoryTransaction.begin(this, giftKey)) {
             for (int lv : due) {
                 CharactersGiftItemTable.Item[] gifts = CharactersGiftItemTable.getInstance().getItems(lv);
                 if (gifts == null) throw new IllegalStateException("Level gift configuration changed: " + lv);
@@ -4789,7 +4074,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
                     if (gift == null || gift.getType() != getType()) continue;
                     eligible = true;
                     final l1j.server.server.templates.L1Item template =
-                            ItemTable.getInstance().getTemplate(gift.getItemId());
+                            CObjectDB.GetItem(gift.getItemId());
                     if (template == null || gift.getCount() <= 0)
                         throw new IllegalStateException("Invalid level gift: " + lv);
                     L1ItemInstance reward = new L1ItemInstance(template, gift.getCount());
@@ -4824,7 +4109,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
                                 if (!rows.next())
                                     throw new java.sql.SQLException("Legacy level gift step missing: " + lv);
                                 final int step = rows.getInt(1);
-                                if (rows.wasNull() || step != L1Quest.QUEST_END)
+                                if (rows.wasNull() || step != CQuestSystem.QUEST_END)
                                     throw new java.sql.SQLException("Legacy level gift step changed: " + lv);
                             }
                         }
@@ -4841,7 +4126,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
                                     final int step = rows.getInt(1);
                                     if (rows.wasNull())
                                         throw new java.sql.SQLException("NULL legacy gift quest step: " + lv);
-                                    if (step == L1Quest.QUEST_END)
+                                    if (step == CQuestSystem.QUEST_END)
                                         throw new java.sql.SQLException("Legacy gift completed during settlement: " + lv);
                                 }
                             }
@@ -4861,14 +4146,22 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
             tx.onFailure(() -> _log.warning("Level gift settlement rolled back: " + characterId));
             tx.commit(() -> {
                 if (migrate) _levelGiftMigrated = true;
-                for (int lv : legacy) _settledLevelGifts.set(lv);
+                for (int lv : legacy) SetOneTimeFlag(lv);
                 for (int lv : due) {
-                    _settledLevelGifts.set(lv);
+                    SetOneTimeFlag(lv);
                     SC_ChatPacket.sendDirect(this, "Level(" + lv + ")퀘스트를 완료 하였습니다.");
                 }
             });
         } catch (RuntimeException failure) {
-            _log.log(Level.WARNING, "Level gift settlement deferred: " + characterId, failure);
+            final String reason = failure.getMessage();
+            if ("Prior warehouse DB write not yet committed".equals(reason)
+                    || "Prior party DB write not yet committed".equals(reason)
+                    || "Inventory owner unavailable or busy".equals(reason)) {
+                // A competing admission won after the idle check. No reward was published.
+                levelGiftRetryPending = true;
+            } else {
+                _log.log(Level.WARNING, "Level gift settlement failed: " + characterId, failure);
+            }
         }
     }
 
@@ -4913,15 +4206,15 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
                     warnedLegacyGrowth = true;
                 }
             } else if (step < 0) {
-                addBaseMaxHp((short) -hpMpGrowth.hp(earnedLevel));
-                addBaseMaxMp(-hpMpGrowth.mp(earnedLevel));
+                addBaseMaxHp((short) -hpMpGrowth.hp(earnedLevel), false);
+                addBaseMaxMp(-hpMpGrowth.mp(earnedLevel), false);
             } else if (hpMpGrowth.known(earnedLevel)) {
-                addBaseMaxHp((short) hpMpGrowth.hp(earnedLevel));
-                addBaseMaxMp(hpMpGrowth.mp(earnedLevel));
+                addBaseMaxHp((short) hpMpGrowth.hp(earnedLevel), false);
+                addBaseMaxMp(hpMpGrowth.mp(earnedLevel), false);
             } else {
                 int oldHp = getBaseMaxHp(), oldMp = getBaseMaxMp();
-                addBaseMaxHp(CalcStat.increaseHp(getType(), getAbility().getCon()));
-                addBaseMaxMp(CalcStat.increaseMp(getType(), getAbility().getWis()));
+                addBaseMaxHp(CPCParamDB.increaseHp(getType(), GetStatCon()), false);
+                addBaseMaxMp(CPCParamDB.increaseMp(getType(), GetStatWis()), false);
                 hpMpGrowth.record(earnedLevel, getBaseMaxHp() - oldHp, getBaseMaxMp() - oldMp);
             }
             level = target;
@@ -4936,89 +4229,41 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
         } finally { unlockUserState(); }
     }
 
-	private void levelUp(int gap) {
+    private void refreshLegacyAdvanceAfterLevelChange() {
+        if (!hasSkillEffect(L1SkillId.어드밴스)) return;
+        if (hasSkillEffect(L1SkillId.ADVANCE_SPIRIT)) {
+            removeSkillEffect(L1SkillId.ADVANCE_SPIRIT);
+        } else {
+            PcPassiveEffects.refreshLegacyAdvanceFromOwner(this);
+            if (isInParty()) getParty().refreshPartyMemberStatus(this);
+        }
+        sendVitalUpdate(VITAL_HP | VITAL_MP);
+    }
+
+    private void levelUp(int gap) {
         updateLevelAndGrowth(gap);
 
 		SC_REST_EXP_INFO_NOTI.send(this);
 		RankUserLoader.getInstance().onUser(this);
 
-		/** 특정렙 이상 초보혈맹 자동탈퇴 **/
-		String BloodName = getClanname();
-		if (getLevel() >= Config.신규혈맹보호레벨 && BloodName.equalsIgnoreCase(Config.신규혈맹이름)
-				|| BloodName.equalsIgnoreCase("초보")) {
-			try {
-				// L1Clan clan = L1World.getInstance().findClan(Config.신규혈맹이름);
-				L1Clan clan = L1World.getInstance().findClan("중립");
-				L1PcInstance clanMember[] = clan.getOnlineClanMember();
-				String player_name = getName();
-				String clan_name = getClanname();
-				// Every online member receives the exact same two-parameter leave notice.
-				try {
-					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenArrayBestEffort(
-							clanMember, SC_ServerMessage.nativeWriter(
-									ServerMessage.LEAVE_CLAN, player_name, clan_name, null));
-				} catch (RuntimeException noticeFailure) {
-					java.util.logging.Logger.getLogger(L1PcInstance.class.getName()).log(
-							java.util.logging.Level.WARNING, "Clan leave notice failed", noticeFailure);
-				}
-				ClearPlayerClanData(clan);
-				clan.removeClanMember(player_name);
-				this.start_teleport(this.getX(), this.getY(), this.getMapId(), this.getHeading(), 169, false, false);
-				save();
-				saveInventory();
-			} catch (Exception e) {
-			}
-		}
+        // Tutorial exit uses the same committed membership lifecycle as /leave.
+        String BloodName = getClanname();
+        if (BloodName != null && ((getLevel() >= Config.신규혈맹보호레벨
+                && BloodName.equalsIgnoreCase(Config.신규혈맹이름))
+                || BloodName.equalsIgnoreCase("초보"))) {
+            final L1Clan clan = CWorld.getInstance().getClan(getClanid());
+            if (clan != null) {
+                l1j.server.server.model.L1ClanJoin.LeaveMember(clan, this, () -> {
+                    TeleportToLocation(getX(), getY(), getMapId(), getHeading(), 169, false, false);
+                    save();
+                    saveInventory();
+                });
+            }
+        }
+
+		refreshLegacyAdvanceAfterLevelChange();
 		
-		if (hasSkillEffect(L1SkillId.어드밴스)) {
-		if (hasSkillEffect(L1SkillId.ADVANCE_SPIRIT)) {
-			removeSkillEffect(L1SkillId.ADVANCE_SPIRIT);
-		} else {
-		addMaxHp(-getAdvenHp());
-		addMaxMp(-getAdvenMp());
-		setAdvenHp(getBaseMaxHp() / 5);
-		setAdvenMp(getBaseMaxMp() / 5);
-		addMaxHp(getAdvenHp());
-		addMaxMp(getAdvenMp());
-		if (isInParty()) {
-			//TODO 파티 프로토
-			getParty().refreshPartyMemberStatus(this);
-		}
-		}
-		SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
 		
-		}
-		
-		if (hasSkillEffect(L1SkillId.프라이드)) {
-			addMaxHp(-getMagicBuffHp());
-			setMagicBuffHp(0);
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-			double percent = getLevel() / 4;
-			int addHp = (int) Math.round(getBaseMaxHp() * (percent * 0.01));
-			setMagicBuffHp(addHp);
-			addMaxHp(getMagicBuffHp());
-			if (isInParty()) {
-				//TODO 파티 프로토
-				getParty().refreshPartyMemberStatus(this);
-			}
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		}
-		
-		if (hasSkillEffect(L1SkillId.기간틱)) {
-			addMaxHp(-getMagicBuffHp());
-			setMagicBuffHp(0);
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-			double percent = getLevel() / 2;
-			int addHp = (int) Math.round(getBaseMaxHp() * (percent * 0.01));
-			setMagicBuffHp(addHp);
-			addMaxHp(getMagicBuffHp());
-			if (isInParty()) {
-				//TODO 파티 프로토
-				getParty().refreshPartyMemberStatus(this);
-			}
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		}
 		
 		if (getLevel() > 90 && getTitle().contains(Config.GAME_SERVER_NAME)) {
 			setTitle("");
@@ -5047,23 +4292,23 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		// Also retried after inventory restoration on login, even if DB level
 		// was saved just before a previous crash interrupted this settlement.
 		settleOutstandingLevelGifts();
-		L1Quest quest = getQuest();
+		CQuestSystem quest = getQuest();
 		// TODO 스냅퍼 개방
-		int lv59_step = quest.get_step(L1Quest.QUEST_SLOT76);
-		if (getLevel() == 59 && lv59_step != L1Quest.QUEST_END) {
+		int lv59_step = quest.get_step(CQuestSystem.QUEST_SLOT59);
+		if (getLevel() == 59 && lv59_step != CQuestSystem.QUEST_END) {
 			SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE, "Lv.59 귀걸이개방이 가능해졌습니다.");
 			SC_NewCreateItem.sendSubtype(this, SC_NewCreateItem.신규패킷10, 0);
 		}
-		int lv76_step = quest.get_step(L1Quest.QUEST_SLOT76);
-		if (getLevel() == 76 && lv76_step != L1Quest.QUEST_END) {
+		int lv76_step = quest.get_step(CQuestSystem.QUEST_SLOT76);
+		if (getLevel() == 76 && lv76_step != CQuestSystem.QUEST_END) {
 			SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE, "Lv.76 반지개방이 가능해졌습니다.");
 		}
-		int lv81_step = quest.get_step(L1Quest.QUEST_SLOT81);
-		if (getLevel() == 81 && lv81_step != L1Quest.QUEST_END) {
+		int lv81_step = quest.get_step(CQuestSystem.QUEST_SLOT81);
+		if (getLevel() == 81 && lv81_step != CQuestSystem.QUEST_END) {
 			SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE, "Lv.81 반지개방이 가능해졌습니다.");
 		}
 
-		if (getLevel() >= 51 && getLevel() - 50 > getBonusStats() && getAbility().getAmount() < 210) {
+		if (getLevel() >= 51 && getLevel() - 50 > getBonusStats() && GetStatAmount() < 210) {
 			int upstat = (getLevel() - 50) - (getBonusStats());
 			String s = Integer.toString(upstat);
 			SC_MessageYN.send(this, 479, s);
@@ -5082,28 +4327,31 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 		if (getLevel() >= 75) { // 천상의 계곡
 			if (getMapId() == 1911 || getMapId() == 1912) {
-				this.start_teleport(33438, 32805, 4, 5, 169, true, false);
+				this.TeleportToLocation(33438, 32805, 4, 5, 169, true, false);
 			}
 		}
 		if (getLevel() >= Config.New_Cha1) { // 말하는섬 던전
 			if ((getMapId() >= 1 && getMapId() <= 2) || getMapId() == 785) {
 				int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_GIRAN);
-				this.start_teleport(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
+				this.TeleportToLocation(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
 			}
 		}
 		if (getLevel() >= 70) { // 본섭은 52렙까지 가능하다.
 			if (getMapId() == 777) { // 버림받은 사람들의 땅(그림자의 신전)
-				this.start_teleport(34043, 32184, 4, 5, 169, true, false);
+				this.TeleportToLocation(34043, 32184, 4, 5, 169, true, false);
 			} else if (getMapId() == 778 || getMapId() == 779) {
-				this.start_teleport(32608, 33178, 4, 5, 169, true, false);
+				this.TeleportToLocation(32608, 33178, 4, 5, 169, true, false);
 			} else if (getMapId() == 2010) {
 				int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_SILVER_KNIGHT_TOWN);
-				this.start_teleport(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
+				this.TeleportToLocation(loc[0], loc[1], loc[2], this.getHeading(), 169, true, false);
 			}
 		}
 
 
 		setAttackSpeed();
+        PublishVitalChanges(true, true);
+		SC_CHAR_STAT.sendCreate(this, this, 8, SC_CHAR_STAT.Stat_Con);
+		SC_CHAR_STAT.sendCreate(this, this, 8, SC_CHAR_STAT.Stat_Wis);
 		SC_OwnCharStatus.send(this);
 	}
 
@@ -5112,7 +4360,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 		SC_REST_EXP_INFO_NOTI.send(this);
 
-		resetBaseAll();
 		resetBaseAc();
 		resetBaseMr();
 
@@ -5127,53 +4374,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 				_log.info(String.format("레벨 다운의 허용 범위를 넘었기 때문에 %s를 강제 절단 했습니다.", getName()));
 			}
 		}
-		if (hasSkillEffect(L1SkillId.어드밴스)) {
-			if (hasSkillEffect(L1SkillId.ADVANCE_SPIRIT)) {
-				removeSkillEffect(L1SkillId.ADVANCE_SPIRIT);
-			} else {
-			addMaxHp(-getAdvenHp());
-			addMaxMp(-getAdvenMp());
-			setAdvenHp(getBaseMaxHp() / 5);
-			setAdvenMp(getBaseMaxMp() / 5);
-			addMaxHp(getAdvenHp());
-			addMaxMp(getAdvenMp());
-			if (isInParty()) {
-				//TODO 파티 프로토
-				getParty().refreshPartyMemberStatus(this);
-			}
-			}
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-			SC_MpUpdate.send(this, getCurrentMp(), getMaxMp());
-			
-			}
-		if (hasSkillEffect(L1SkillId.프라이드)) {
-			addMaxHp(-getMagicBuffHp());
-			setMagicBuffHp(0);
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-			double percent = getLevel() / 4;
-			int addHp = (int) Math.round(getBaseMaxHp() * (percent * 0.01));
-			setMagicBuffHp(addHp);
-			addMaxHp(getMagicBuffHp());
-			if (isInParty()) {
-				//TODO 파티 프로토
-				getParty().refreshPartyMemberStatus(this);
-			}
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		}
-		if (hasSkillEffect(L1SkillId.기간틱)) {
-			addMaxHp(-getMagicBuffHp());
-			setMagicBuffHp(0);
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-			double percent = getLevel() / 2;
-			int addHp = (int) Math.round(getBaseMaxHp() * (percent * 0.01));
-			setMagicBuffHp(addHp);
-			addMaxHp(getMagicBuffHp());
-			if (isInParty()) {
-				//TODO 파티 프로토
-				getParty().refreshPartyMemberStatus(this);
-			}
-			SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
-		}
+		refreshLegacyAdvanceAfterLevelChange();
 		
 		try {
 			save();
@@ -5181,87 +4382,87 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 			e.printStackTrace();
 		}
 		setAttackSpeed();
+        PublishVitalChanges(true, true);
+		SC_CHAR_STAT.sendCreate(this, this, 8, SC_CHAR_STAT.Stat_Con);
+		SC_CHAR_STAT.sendCreate(this, this, 8, SC_CHAR_STAT.Stat_Wis);
 		SC_OwnCharStatus.send(this);
 	}
 
-	private L1GameTimeCarrier _gameTimeCarrier;
+    public boolean IsObserving() {
+        return m_bIsObserving;
+    }
 
-	public void beginGameTimeCarrier() {
-	    stopGameTimeCarrier();
-	    _gameTimeCarrier = new L1GameTimeCarrier(this);
-	    _gameTimeCarrier.start();
-	}
+    public boolean isGhost() {
+        return IsObserving();
+    }
 
-	public void stopGameTimeCarrier() {
-	    if (_gameTimeCarrier != null) {
-	        _gameTimeCarrier.stop();
-	        _gameTimeCarrier = null;
-	    }
-	}
-	public boolean isGhost() {
-		return _ghost;
-	}
+    public synchronized void ObserverStart(int x, int y, short mapId, int seconds) {
+        if (IsObserving() || isLogoutStarted()) return;
+        final L1Map oldMap = getMap();
+        final CInstantZone<?> oldZone = CInstantZoneManager.destination(oldMap.getId());
+        observingOriginX = getX();
+        observingOriginY = getY();
+        observingOrigin = oldZone != null && oldZone.map() == oldMap ? oldZone : oldMap;
+        final int generation = ++observingGeneration;
+        final int session = getSessionStamp();
+        final int previousTeleport = teleportTimerEpoch;
+        m_bIsObserving = true;
+        try {
+            TeleportToLocation(x, y, mapId, getHeading(), 169, true, false);
+            observerOutboundTeleport = teleport && teleportTimerEpoch != previousTeleport;
+        } catch (RuntimeException failure) {
+            clearObserver();
+            throw failure;
+        }
+        if (seconds > 0 && !CIOThreadCallback.getInstance()
+                .scheduleObserver(this, session, generation, seconds * 1000L)) {
+            // Refusing the deadline must not strand a finite observer at the destination.
+            clearObserver();
+            if (observerOutboundTeleport) finishTeleport(teleportTimerEpoch);
+        }
+    }
 
-	public void setGhost(boolean flag) {
-		_ghost = flag;
-	}
+    public boolean ObserverTimerCurrent(int session, int generation) {
+        return observingGeneration == generation && IsObserving()
+                && getSessionStamp() == session && !isLogoutStarted();
+    }
 
-	public boolean isGhostCanTalk() {
-		return _ghostCanTalk;
-	}
+    public synchronized void CancelObserverDeadline(int session) {
+        if (getSessionStamp() == session && IsObserving()) observingGeneration++;
+    }
 
-	public void setGhostCanTalk(boolean flag) {
-		_ghostCanTalk = flag;
-	}
+    public synchronized void OnObserverDeadline(int session, int generation, long smartId) {
+        final CUserSocket socket = getNetConnection();
+        if (CServerTimer.ownerSignalsOpen() && ObserverTimerCurrent(session, generation) && socket != null
+                && socket.isCurrentCharacter(this) && CWorld.getInstance().findObjectBySmartId(smartId) == this) {
+            ObserverEnd();
+        }
+    }
 
-	public boolean isReserveGhost() {
-		return _isReserveGhost;
-	}
+    public synchronized void ObserverEnd() {
+        if (!IsObserving()) return;
+        final Object origin = observingOrigin;
+        final int x = observingOriginX;
+        final int y = observingOriginY;
+        clearObserver();
+        final CInstantZone<?> zone = origin instanceof CInstantZone<?> instance ? instance : null;
+        final L1Map map = zone != null ? zone.map() : (L1Map) origin;
+        if (observerOutboundTeleport) {
+            // Exit can arrive before the outbound teleport completes (including after the client ACK re-arms it).
+            finishTeleport(teleportTimerEpoch);
+            if (getMap() == map && getX() == x && getY() == y) return;
+        }
+        final boolean validOrigin = map != null && L1WorldMap.getInstance().findMap(map.getId()) == map
+                && CInstantZoneManager.destination(map.getId()) == zone;
+        // The old return path passed heading 0 to TeleportToLocation, which ignores heading.
+        teleportToLocation(x, y, validOrigin ? map : null, zone, 169, true, false);
+    }
 
-	public void setReserveGhost(boolean flag) {
-		_isReserveGhost = flag;
-	}
-
-	public void beginGhost(int locx, int locy, short mapid, boolean canTalk) {
-		beginGhost(locx, locy, mapid, canTalk, 0);
-	}
-
-	private transient CIOThreadCallback.Handle _ghostHandle;
-	
-	public void beginGhost(int locx, int locy, short mapid, boolean canTalk, int sec) {
-		if (isGhost()) {
-			return;
-		}
-		_ghostSaveLocX = getX();
-		_ghostSaveLocY = getY();
-		_ghostSaveMapId = getMapId();
-		setGhost(true);
-		setGhostCanTalk(canTalk);
-		setReserveGhost(false);
-		this.start_teleport(locx, locy, mapid, getHeading(), 169, true, false);
-		if (sec > 0) {
-			final int stamp = getSessionStamp();
-			CIOThreadCallback.getInstance().scheduleEndGhost(getId(), stamp, sec * 1000L);
-		}
-	}
-
-
-	public void DeathMatchEndGhost() {
-		setReserveGhost(true);
-		this.start_teleport(32614, 32735, 4, getHeading(), 169, true, false);
-	}
-
-	public void endGhost() {
-	    CIOThreadCallback.Handle h = _ghostHandle;
-	    if (h != null) {
-	        h.cancel();
-	        _ghostHandle = null;
-	    }   
-		setGhost(false);
-		setGhostCanTalk(true);
-		setReserveGhost(false);
-		this.start_teleport(_ghostSaveLocX, _ghostSaveLocY, _ghostSaveMapId, _ghostSaveHeading, 169, true, false);
-	}
+    private void clearObserver() {
+        m_bIsObserving = false;
+        observingOrigin = null;
+        observingGeneration++;
+    }
 
 	
 	@Override
@@ -5276,17 +4477,59 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
     public void healHp(int pt) {
         if (pt == 0) return;
         // A heal from a potion/trap may race another controller's damage.
-        // Preserve the original HP/LFC/party notifications without a blind
+        // Preserve HP and party notifications without a blind
         // read-modify-write that overwrites an intervening hit.
         final long hpChange = changeHpAtomicPair((long) pt);
         if (hpChange < 0L) return;
         final int oldHp = (int) (hpChange >>> 32);
         final int newHp = (int) hpChange;
         if (oldHp == newHp) return;
-        if (getInstStatus() == InstStatus.INST_USERSTATUS_LFC && newHp > oldHp)
-            addDamageFromLfc(newHp - oldHp);
-        SC_HpUpdate.send(this, getCurrentHp(), getMaxHp());
+        sendVitalUpdate(VITAL_HP);
         if (isInParty()) getParty().refreshPartyMemberStatus(this);
+    }
+
+    /** Trigger recovery can be reversed by Death Heal. Do not re-enter the attack pipeline. */
+    public boolean ApplyItemTriggerHp(L1Character attacker, int delta) {
+        if (delta == 0 || isDead() || isLogoutStarted()) return false;
+        final long change = changeHpAtomicPair(delta);
+        if (change < 0L) return false;
+        final int before = (int) (change >>> 32);
+        final int after = (int) change;
+        if (before == after) return false;
+        if (after == 0) {
+            finishLethalDamage(attacker, -delta, true);
+        } else {
+            sendVitalUpdate(VITAL_HP);
+            if (isInParty()) getParty().refreshPartyMemberStatus(this);
+        }
+        return true;
+    }
+
+    /** The hit handler publishes both vitals together after recovery. */
+    public int ApplyHalphasBlessingRecovery(L1Character attacker, int hpDelta, int manaDelta) {
+        if (isDead() || getCurrentHp() <= 0 || isLogoutStarted()) return 0;
+        int changed = 0;
+        if (hpDelta != 0) {
+            final long hpChange = changeHpAtomicPair(hpDelta);
+            if (hpChange < 0L) return 0;
+            final int before = (int) (hpChange >>> 32);
+            final int after = (int) hpChange;
+            if (after == 0) {
+                finishLethalDamage(attacker, -hpDelta, true);
+                return -1;
+            }
+            if (after != before) changed |= VITAL_HP;
+        }
+        if (getCurrentHp() > 0 && !isDead() && !isLogoutStarted() && increaseMpAtomic(manaDelta))
+            changed |= VITAL_MP;
+        return changed;
+    }
+
+    public boolean ApplyItemTriggerMp(int amount) {
+        if (isDead() || getCurrentHp() <= 0 || isLogoutStarted() || !increaseMpAtomic(amount)) return false;
+        sendVitalUpdate(VITAL_MP);
+        if (isInParty()) getParty().refreshPartyMemberStatus(this);
+        return true;
     }
 
 	@Override
@@ -5297,26 +4540,86 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	@Override
 	public int getKarma() {
-		return _karma.get();
+		return GetKarma();
 	}
 
 	@Override
-	public void setKarma(int i) {
-		_karma.set(i);
+	public void setKarma(int karma) {
+		SetKarma(karma);
 	}
 
-	public void addKarma(int i) {
-		synchronized (_karma) {
-			_karma.add(i);
-		}
+	public int GetKarma() {
+		return (int) karmaAndReceiptRevision;
 	}
 
-	public int getKarmaLevel() {
-		return _karma.getLevel();
+	public void SetKarma(int karma) {
+		final long value = Integer.toUnsignedLong(ClampKarma(karma));
+		long state;
+		do {
+			state = karmaAndReceiptRevision;
+		} while (!KARMA_STATE.compareAndSet(this, state, (state & 0xFFFFFFFF00000000L) | value));
 	}
 
-	public int getKarmaPercent() {
-		return _karma.getPercent();
+	public void ChangeKarmaByDelta(int delta) {
+		changeKarmaAndRevision(delta, 0);
+	}
+
+	private int changeKarmaAndRevision(int delta, int revisionIncrement) {
+		long state;
+		long updated;
+		int revision;
+		do {
+			state = karmaAndReceiptRevision;
+			revision = (int) (state >>> 32) + revisionIncrement;
+			final int karma = ClampKarma((int) state + delta);
+			updated = ((long) revision << 32) | Integer.toUnsignedLong(karma);
+		} while (!KARMA_STATE.compareAndSet(this, state, updated));
+		return revision;
+	}
+
+	public static int ClampKarma(int karma) {
+		return Math.clamp(karma, -MAX_KARMA, MAX_KARMA);
+	}
+
+	/** Both values must come from the same instant for a CacheD save. */
+	public long captureKarmaForSave() {
+		return karmaAndReceiptRevision;
+	}
+
+    /** Caller owns the permanent-stat mutation and its matching snapshot boundary. */
+    public void publishPermanentStatRevision() {
+        // A save copies the permanent stats under this same User lock.
+        lockUserState();
+        try {
+            CacheD.getInstance().publishCharacterReceiptRevision(getId(), getCacheDSessionEpoch(),
+                    changeKarmaAndRevision(0, 1));
+        } finally {
+            unlockUserState();
+        }
+    }
+
+    public int applyKarmaReceipt(int delta) {
+        return changeKarmaAndRevision(delta, 1);
+    }
+
+	public int GetKarmaLevel() {
+		final int karma = GetKarma();
+		final int level = karmaLevel(Math.abs(karma));
+		return karma < 0 ? -level : level;
+	}
+
+	public int GetKarmaPercent() {
+		final int magnitude = Math.abs(GetKarma());
+		final int level = karmaLevel(magnitude);
+		if (level == 0) return 0;
+		final int lower = KARMA_POINTS[level - 1];
+		return 100 * (magnitude - lower) / (KARMA_POINTS[level] - lower);
+	}
+
+	private static int karmaLevel(int magnitude) {
+		int level = 0;
+		while (level < KARMA_POINTS.length - 1 && magnitude >= KARMA_POINTS[level]) level++;
+		return level;
 	}
 
 	public Timestamp getLastPk() {
@@ -5331,16 +4634,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_lastPk = new Timestamp(System.currentTimeMillis());
 	}
 
-	public boolean isWanted() {
-		if (_lastPk == null) {
-			return false;
-		} else if (System.currentTimeMillis() - _lastPk.getTime() > 24 * 3600 * 1000) {
-			setLastPk(null);
-			return false;
-		}
-		return true;
-	}
-
 	public Timestamp getDeleteTime() {
 		return _deleteTime;
 	}
@@ -5349,21 +4642,21 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_deleteTime = time;
 	}
 
-	public Timestamp getLastLoginTime() {
-		return _lastLoginTime;
-	}
-
-	public void setLastLoginTime(Timestamp time) {
-		_lastLoginTime = time;
-	}
-
 	@Override
 	public int getMagicLevel() {
-		return getBaseAbility().get매직레벨();
+		return getBaseMLByLevelClass();
+	}
+
+
+	public boolean setPumpedCarryArmorAndAccuracy(long value) {
+		final long previous = pumpedCarryArmorAndAccuracy;
+		if (previous == value) return false;
+		pumpedCarryArmorAndAccuracy = value;
+		return (short) previous != (short) value;
 	}
 
 	public int getWeightReduction() {
-		return _weightReduction;
+		return _weightReduction + (short) pumpedCarryArmorAndAccuracy;
 	}
 
 	public void addWeightReduction(int i) {
@@ -5382,6 +4675,10 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public void removeHasteSkillEffect() {
 		if (hasSkillEffect(L1SkillId.SLOW))
 			removeSkillEffect(L1SkillId.SLOW);
+		if (hasSkillEffect(L1SkillId.MOB_SLOW_1))
+			removeSkillEffect(L1SkillId.MOB_SLOW_1);
+		if (hasSkillEffect(L1SkillId.MOB_SLOW_18))
+			removeSkillEffect(L1SkillId.MOB_SLOW_18);
 		if (hasSkillEffect(L1SkillId.HASTE))
 			removeSkillEffect(L1SkillId.HASTE);
 		if (hasSkillEffect(L1SkillId.GREATER_HASTE))
@@ -5399,69 +4696,25 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_tamTime = time;
 	}
 	
-	private final PcBaseAbilityCache _baseCache = new PcBaseAbilityCache();
 
-	public PcBaseAbilityCache getBaseCache() {
-		return _baseCache;
+	public final synchronized void RefreshBasePDefend() {
+		SetBasePDefend(calculateBaseAc(GetTotalStatDex(), getLevel()), false);
 	}
-	/** 베이스 근거리대미지(클래스/레벨) */
-	public int getBaseMeleeDmgByLevelClass() {
-	    return _baseCache.get().get근거리대미지();
-	}
-	/** 베이스 원거리대미지(클래스/레벨) */
-	public int getBaseBowDmgByLevelClass() {
-	    return _baseCache.get().get원거리대미지();
-	}
-	/** 베이스 마법대미지(클래스/레벨) */
-	public int getBaseMagicDmgByLevelClass() {
-	    return _baseCache.get().get마법대미지();
-	}
-	/** 베이스 근거리명중(클래스/레벨) */
-	public int getBaseMeleeHitByLevelClass() {
-	    return _baseCache.get().get근거리명중률();
-	}
-	/** 베이스 원거리명중(클래스/레벨) */
-	public int getBaseBowHitByLevelClass() {
-	    return _baseCache.get().get원거리명중률();
-	}
-	/** 베이스 마법적중(클래스/레벨) */
-	public int getBaseMagicHitByLevelClass() {
-	    return _baseCache.get().get마법적중();
-	}
-	/** 베이스 근거리치명(클래스/레벨) */
-	public int getBaseMeleeCriByLevelClass() {
-	    return _baseCache.get().get근거리치명률();
-	}
-	/** 베이스 원거리치명(클래스/레벨) */
-	public int getBaseBowCriByLevelClass() {
-	    return _baseCache.get().get원거리치명률();
-	}
-	/** 베이스 마법치명(클래스/레벨) */
-	public int getBaseMagicCriByLevelClass() {
-	    return _baseCache.get().get마법치명타();
-	}
-	/** 베이스 PVP DR(클래스/레벨) */
-	public int getBasePvpDrByLevelClass() {
-	    return _baseCache.get().getPVP대미지리덕션();
-	}
-	/** 베이스 매직레벨(클래스/레벨) */
-	public int getBaseMLByLevelClass() {
-	    return _baseCache.get().get매직레벨();
-	}
-	
-    public void resetBaseAll() {
-   	 _baseCache.invalidate();
-   	 _baseCache.refresh(this);
-   }
-	
+
+    public final int calculateBaseAc(int dex, int level) {
+        final int div = getBaseAcLevelDiv();
+        return 10 + CPCParamDB.물리방어력(dex) - (div == 0 ? 0 : level / div);
+    }
+
+    /** Effective defense for a prospective permanent DEX/level without publishing either. */
+    public final synchronized int projectEffectiveAc(int pureDex, int level) {
+        final int totalDex = Math.clamp(pureDex + GetAddedStatDex(), 0, 127);
+        return effectiveAcFromBase(calculateBaseAc(totalDex, level));
+    }
+
 	public void resetBaseAc() {
-		int newAc = CalcStat.물리방어력(getAbility().getTotalDex());
-		final int div = getBaseAcLevelDiv();
-		if (div > 0) {
-			newAc -= getLevel() / div;
-		}
-		ac.addAc(newAc - _baseAc);
-		_baseAc = newAc;
+		ValidateParameters(VB_PDEFEND);
+		if (getNetConnection() != null) SC_OwnCharAttrDef.send(this);
 	}
 	
 	private int getBaseAcLevelDiv() {
@@ -5471,10 +4724,12 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	    return 0;
 	}
 
+	public final synchronized void RefreshBaseMDefend() {
+		SetOrgMDefend(GetStatMDefend(getType()) + getLevel() / 2);
+	}
+
 	public void resetBaseMr() {
-		int newMr = 0;
-		newMr += CalcStat.마법방어(getType(), getAbility().getTotalWis());
-		newMr += getLevel() / 2;
+		ValidateParameters(VB_MDEFEND);
 		SC_SPMR.send(this);
 	}
 
@@ -5485,7 +4740,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public void refresh() {
 		CheckChangeExp();
 		resetLevel();
-		resetBaseAll();
 		resetBaseMr();
 		resetBaseAc();	
 	}
@@ -5516,7 +4770,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public void CheckChangeExp() {
 		int level = ExpTable.getLevelByExp(getExp());
-		int char_level = CharacterTable.getInstance().PcLevelInDB(getId());
+		int char_level = CUserDb.getInstance().PcLevelInDB(getId());
 		if (char_level == 0) {
 			return;
 		}
@@ -5548,13 +4802,12 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 	public void LoadCheckStatus() {
-		int totalS = getAbility().getAmount();
+		int totalS = GetStatAmount();
 		int bonusS = getHighLevel() - 50;
 		if (bonusS < 0) {
 			bonusS = 0;
 		}
 
-		//int calst = totalS - (bonusS + getElixirStats() + 75);
 		int calst = totalS - (bonusS + getElixirStats() + 150);
 
 		if (calst > 0 && !isGm()) {
@@ -5568,17 +4821,15 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 					L1SkillUse.TYPE_LOGIN);
 			
 			if (getWeapon() != null) {
-				getInventory().setEquipped(getWeapon(), false, false, false, false);
+				UnequipItem(getWeapon());
 			}
 
 			SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));
 			SC_OwnCharStatus2.send(this);
 
-			for (L1ItemInstance armor : getInventory().getItems()) {
-				for (int type = 0; type <= 12; type++) {
-					if (armor != null) {
-						getInventory().setEquipped(armor, false, false, false, false);
-					}
+			for (L1ItemInstance armor : getInventory().GetEquippedItems()) {
+				for (int attempt = 0; attempt <= 12 && armor.isEquipped(); attempt++) {
+					UnequipItem(armor);
 				}
 			}
 
@@ -5596,13 +4847,12 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 	public void CheckStatus() {
-		int totalS = ability.getAmount();
+		int totalS = GetStatAmount();
 		int bonusS = getLevel() - 50;
 		if (bonusS < 0) {
 			bonusS = 0;
 		}
 
-		//int calst = totalS - (bonusS + getElixirStats() + 75);
 		int calst = totalS - (bonusS + getElixirStats() + 150);
 
 		if (calst > 0 && !isGm()) {
@@ -5615,17 +4865,15 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 					L1SkillUse.TYPE_LOGIN);
 
 			if (getWeapon() != null) {
-				getInventory().setEquipped(getWeapon(), false, false, false, false);
+				UnequipItem(getWeapon());
 			}
 
 			SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));
 			SC_OwnCharStatus2.send(this);
 
-			for (L1ItemInstance armor : getInventory().getItems()) {
-				for (int type = 0; type <= 12; type++) {
-					if (armor != null) {
-						getInventory().setEquipped(armor, false, false, false, false);
-					}
+			for (L1ItemInstance armor : getInventory().GetEquippedItems()) {
+				for (int attempt = 0; attempt <= 12 && armor.isEquipped(); attempt++) {
+					UnequipItem(armor);
 				}
 			}
 
@@ -5659,9 +4907,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 	public void cancelAbsoluteBarrier() { // 아브소르트바리아의 해제
-		if (hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
-			removeSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
-		}
+		L1BuffUtil.cancelBarrier(this);
 	}
 
 	public void cancelMoebius() {
@@ -5684,6 +4930,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public void setClanid(int i) {
 		_clanid = i;
+		CWorld.playerDirectoryStateChanged(this);
 	}
 
 	public String getClanname() {
@@ -5702,42 +4949,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_redKnightClanId = i;
 	}
 
-	public int getRedKnightDamage() {
-		return _redKnightDamage;
-	}
-
-	public void setRedKnightDamage(int i) {
-		_redKnightDamage = i;
-	}
-
-	public void addRedKnightDamage(int i) {
-		_redKnightDamage += i;
-	}
-
-	public int getRedKnightKill() {
-		return _redKnightKill;
-	}
-
-	public void setRedKnightKill(int i) {
-		_redKnightKill = i;
-	}
-
-	public void addRedKnightKill(int i) {
-		_redKnightKill += i;
-	}
-
-	private String _sealingPW; //
-
-	public String TempQuiz = "";
-
-	public String getSealingPW() {
-		return _sealingPW;
-	}
-
-	public void setSealingPW(String s) {
-		_sealingPW = s;
-	}
-
 	int _sealScrollTime;
 
 	public void setSealScrollTime(int sealScrollTime) {
@@ -5746,15 +4957,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public int getSealScrollTime() {
 		return _sealScrollTime;
-	}
-	int _sealScrollTime2;
-
-	public void setSealScrollTime2(int sealScrollTime2) {
-		_sealScrollTime2 = sealScrollTime2;
-	}
-
-	public int getSealScrollTime2() {
-		return _sealScrollTime2;
 	}
 
 	int _sealScrollCount;
@@ -5768,7 +4970,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 	public L1Clan getClan() {
-		return L1World.getInstance().getClan(getClanid());
+		return CWorld.getInstance().getClan(getClanid());
 	}
 
 	public int getClanRank() {
@@ -5786,22 +4988,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public void set_sex(int i) {
 		_sex = (byte) i;
 	}
-	/** 인형 스킬 **/
-	public int getDollskill() {
-		return _dollskill;
-	}
-
-	public void setDollskill(int doll) {
-		_dollskill = doll;
-	}
-	/** 마법 이팩 **/
-	public int getMagicadd() {
-		return _magicadd;
-	}
-
-	public void setMagicadd(int mgadd) {
-		_magicadd = mgadd;
-	}
 
 	/** 나이설정 **/
 	public int getAge() {
@@ -5818,96 +5004,37 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public void setGm(boolean flag) {
 		_gm = flag;
+		CWorld.playerDirectoryStateChanged(this);
 	}
 
-	public boolean isMonitor() {
-		return _monitor;
+	// Skill bonuses: ranged PHit in the high word, ranged PAttack in the low word.
+	private volatile long m_RangedSkillCombatBonuses;
+
+	public void SetRangedSkillCombatBonuses(long value) {
+		if (m_RangedSkillCombatBonuses != value) m_RangedSkillCombatBonuses = value;
 	}
 
-	public void setMonitor(boolean flag) {
-		_monitor = flag;
+	public void AddPAttackBonus(boolean ranged, int amount) {
+		if (ranged) m_nRangedPAttackBonus += amount;
+		else m_nMeleePAttackBonus += amount;
 	}
 
-	public int getDamageReductionByArmor() {
-		return _damageReductionByArmor;
+	public int GetPAttackBonus(boolean ranged) {
+		if (ranged) return getBowDmgup() + m_nRangedPAttackBonus + (int) m_RangedSkillCombatBonuses;
+		return getDmgup() + m_nMeleePAttackBonus + (short) (pumpedRegenAndWeaponRates >>> 32);
 	}
 
-	public void addDamageReductionByArmor(int i) {
-		_damageReductionByArmor += i;
+	public void AddPHitBonus(boolean ranged, int amount) {
+		if (ranged) m_nRangedPHitBonus += amount;
+		else m_nMeleePHitBonus += amount;
 	}
 
-	public int getDamageReductionIgnore() {
-		return _damageReductionIgnore;
-	}
-
-	public void addDamageReductionIgnore(int i) {
-		_damageReductionIgnore += i;
-	}
-
-	private int _PVPMagicDamageReduction = 0;
-
-	public int getPVPMagicDamageReduction() { // PVP마법대미지 감소
-		return _PVPMagicDamageReduction;
-	}
-
-	public int addPVPMagicDamageReduction(int i) {
-		return _PVPMagicDamageReduction += i;
-	}
-
-	public int getDamageReduction() {
-		return _DamageReduction;
-	}
-
-	public void addDamageReduction(int i) {
-		_DamageReduction += i;
-	}
-
-	public int getBowDmgRate() {
-		return _bowDmgRate;
-	}
-
-	public void addBowDmgRate(int i) {
-		_bowDmgRate += i;
-	}
-
-	public int getDmgRate() {
-		return _DmgRate;
-	}
-
-	public void addDmgRate(int i) {
-		_DmgRate += i;
-	}
-
-	public int getBowHitRate() {
-		return _bowHitRate;
-	}
-
-	public void addBowHitRate(int i) {
-		_bowHitRate += i;
-	}
-
-	public int getHitRate() {
-		return _HitRate;
-	}
-
-	public void addHitRate(int i) {
-		_HitRate += i;
-	}
-
-	public int getDmgupByArmor() {
-		return _DmgupByArmor;
-	}
-
-	public void addDmgupByArmor(int i) {
-		_DmgupByArmor += i;
-	}
-
-	public int getBowDmgupByArmor() {
-		return _bowDmgupByArmor;
-	}
-
-	public void addBowDmgupByArmor(int i) {
-		_bowDmgupByArmor += i;
+	public long GetPHitBonus(boolean ranged) {
+		final int directBonus = ranged ? getBowHitup() : getHitup();
+		final int storedBonus = ranged
+				? m_nRangedPHitBonus + (int) (m_RangedSkillCombatBonuses >>> 32)
+				: m_nMeleePHitBonus + getPumpedWeaponHitRate();
+		return (long) directBonus + storedBonus;
 	}
 
 	private void setGresValid(boolean valid) {
@@ -5934,7 +5061,12 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		return _isFishingReady;
 	}
 
+	public long getFishingGeneration() {
+		return fishingGeneration;
+	}
+
 	public void setFishing(boolean flag) {
+		if (_isFishing != flag) fishingGeneration++;
 		_isFishing = flag;
 		if (!flag) {
 			_fishingRod = null;
@@ -5963,33 +5095,10 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_dessertId = i;
 	}
 
-	/** 패키지상점 **/
-	private int CashStep = 0;
-
-	public int getCashStep() {
-		return CashStep;
-	}
-
-	public void setCashStep(int cashStep) {
-		CashStep = cashStep;
-	}
-
-	/** 패키지상점 **/
-
 	/** 로봇 시작 **/
-	private int teleportTime = 0;
-	private int teleportTime2 = 0;
-	private int skillTime = 0;
-	private int skillTime2 = 0;
 	private long _quiztime = 0;
 	private long _quiztime2 = 0;
 	private long _quiztime3 = 0;
-	// private int currentTeleportCount = 0;
-	private int currentSkillCount = 0;
-	private int currentSkillCount2 = 0;
-
-	// 콤보시스템
-	private int comboCount;
 
 	public long getQuizTime() {
 		return _quiztime;
@@ -6013,54 +5122,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public void setQuizTime3(long l) {
 		_quiztime3 = l;
-	}
-
-	public int getTeleportTime() {
-		return teleportTime;
-	}
-
-	public void setTeleportTime(int teleportTime) {
-		this.teleportTime = teleportTime;
-	}
-
-	public int getTeleportTime2() {
-		return teleportTime2;
-	}
-
-	public void setTeleportTime2(int teleportTime2) {
-		this.teleportTime2 = teleportTime2;
-	}
-
-	public int getSkillTime2() {
-		return skillTime2;
-	}
-
-	public void setSkillTime2(int skillTime2) {
-		this.skillTime2 = skillTime2;
-	}
-
-	public int getSkillTime() {
-		return skillTime;
-	}
-
-	public void setSkillTime(int skillTime) {
-		this.skillTime = skillTime;
-	}
-
-	public int getCurrentSkillCount() {
-		return currentSkillCount;
-	}
-
-	public void setCurrentSkillCount(int currentSkillCount) {
-		this.currentSkillCount = currentSkillCount;
-	}
-
-	public int getCurrentSkillCount2() {
-		return currentSkillCount2;
-	}
-
-	public void setCurrentSkillCount2(int currentSkillCount2) {
-		this.currentSkillCount2 = currentSkillCount2;
 	}
 
 	
@@ -6104,54 +5165,14 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_fightId = i;
 	}
 
-	public void setDeathMatch(boolean i) {
-		this.isDeathMatch = i;
-	}
-
-	public boolean isDeathMatch() {
-		return isDeathMatch;
-	}
-
-	public boolean isSupporting() {
-		return _isSupporting;
-	}
-
-	public void setSupporting(boolean flag) {
-		_isSupporting = flag;
-	}
-
-	public int getCallClanId() {
-		return _callClanId;
-	}
-
-	public void setCallClanId(int i) {
-		_callClanId = i;
-	}
-
-	public int getCallClanHeading() {
-		return _callClanHeading;
-	}
-
-	public void setCallClanHeading(int i) {
-		_callClanHeading = i;
-	}
 
 	 /** 바포메트 시스템 **/
     private int _nbapoLevel;
     private int _obapoLevel;
-    private int _bapodmg;
     public int LawfulAC = 0;
     public int LawfulMR = 0;
     public int LawfulSP = 0;
     public int LawfulAT = 0;
-
-    public int getBapodmg() {
-        return _bapodmg;
-    }
-
-    public void setBapodmg(int i) {
-        _bapodmg = i;
-    }
 
     public int getNBapoLevel() {
         return _nbapoLevel;
@@ -6171,14 +5192,14 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 
 	/** 코마버프 시작 **/
-	private int _deathmatch;
+	private int _comaFirstPiece;
 
-	public int getDeathMatchPiece() {
-		return _deathmatch;
+	public int getComaFirstPiece() {
+		return _comaFirstPiece;
 	}
 
-	public void setDeathMatchPiece(int i) {
-		_deathmatch = i;
+	public void setComaFirstPiece(int i) {
+		_comaFirstPiece = i;
 	}
 
 	private int _petrace;
@@ -6201,14 +5222,14 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_ultimatebattle = i;
 	}
 
-	private int _petmatch;
+	private int _comaFourthPiece;
 
-	public int getPetMatchPiece() {
-		return _petmatch;
+	public int getComaFourthPiece() {
+		return _comaFourthPiece;
 	}
 
-	public void setPetMatchPiece(int i) {
-		_petmatch = i;
+	public void setComaFourthPiece(int i) {
+		_comaFourthPiece = i;
 	}
 
 	private int _ghosthouse;
@@ -6222,62 +5243,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 	/** 코마버프 끝 **/
-
-	/** 장신구인첸트리뉴얼 **/
-	public int _accessoryHeal = 0;
-
-	public int getAccessoryHeal() {
-		return _accessoryHeal;
-	}
-
-	public void setAccessoryHeal(int i) {
-		_accessoryHeal = i;
-	}
-
-	public void addAccessoryHeal() {
-		_accessoryHeal += 1;
-	}
-
-	private boolean _isGambling = false;
-
-	public boolean isGambling() {
-		return _isGambling;
-	}
-
-	public void setGambling(boolean flag) {
-		_isGambling = flag;
-	}
-
-	private int _gamblingmoney = 0;
-
-	public int getGamblingMoney() {
-		return _gamblingmoney;
-	}
-
-	public void setGamblingMoney(int i) {
-		_gamblingmoney = i;
-	}
-
-	// 소막
-	private boolean _isGambling3 = false;
-
-	public boolean isGambling3() {
-		return _isGambling3;
-	}
-
-	public void setGambling3(boolean flag) {
-		_isGambling3 = flag;
-	}
-
-	private int _gamblingmoney3 = 0;
-
-	public int getGamblingMoney3() {
-		return _gamblingmoney3;
-	}
-
-	public void setGamblingMoney3(int i) {
-		_gamblingmoney3 = i;
-	}
 
 	private int monsterkill = 0;
 
@@ -6295,7 +5260,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		SC_OwnCharStatus.send(this);
 	}
 
-	private ArrayList<Integer> skillList = new ArrayList<Integer>();
 
 	private int _clanMemberId;
 
@@ -6319,132 +5283,62 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	// 고대의 가호 효과 구현
 	private void drop1() {
-		if ((getMapId() >= 1708 && getMapId() <= 1709) && getInventory().checkEquipped(900022)) { // 착용한
-																									// 아이템
-			L1ItemInstance drop = ItemTable.getInstance().createItem(3000122); // 드랍
-																				// 시킬아이템
-			for (L1ItemInstance item : getInventory().getItems()) {
-				if (item.getItemId() == 900022 & item.isEquipped()) {
-					SC_ServerMessage.send(this, 3802);
-					SC_ServerMessage.send(this, 158, "$22172");
-					getInventory().removeItem(item, 1);
-					L1World.getInstance().getInventory(getX(), getY(), getMapId()).storeItem(drop);
-					break;
-				}
-			}
+		if (getMapId() >= 1708 && getMapId() <= 1709) {
+			dropProtectionItem(getInventory().GetFirstEquippedItemByClassID(900022), 3000122, "$22172");
 		}
 	}
 
 	// 불멸의 가호
 	private void gahodrop(L1Character lastAttacker) {
-		if (getInventory().checkItem(4100122)) {
-			L1ItemInstance drop = ItemTable.getInstance().createItem(4100120);
-			for (L1ItemInstance item : getInventory().getItems()) {
-				if (item.getItemId() == 4100122) {
-					SC_ServerMessage.send(this, 3802);
-					SC_ServerMessage.send(this, 158, "$27279"); 
-					getInventory().removeItem(item, 1);
-					 L1World.getInstance().getInventory(getX(), getY(),
-					 getMapId()).storeItem(drop);
-					//lastAttacker.getInventory().storeItem(drop);
-					//lastAttacker.sendPackets(new SC_SystemMessage("타버린 불멸의 가호를 획득하였습니다."));
-					break;
-				}
-			}
+		if (getInventory().HaveItemByClassId(4100122)) {
+			dropProtectionItem(getInventory().GetFirstItemByClassID(4100122), 4100120, "$27279");
 		}
 	}
 
 	// 고급 불멸의 가호
 	private void specialgahodrop(L1Character lastAttacker) {
-
-		if (getInventory().checkItem(4100121)) {
-			L1ItemInstance drop = ItemTable.getInstance().createItem(4100119);
-			for (L1ItemInstance item : getInventory().getItems()) {
-				if (item.getItemId() == 4100121) {
-					SC_ServerMessage.send(this, 3802);
-					SC_ServerMessage.send(this, 158, "$26711");
-					getInventory().removeItem(item, 1);
-					 L1World.getInstance().getInventory(getX(), getY(),
-					 getMapId()).storeItem(drop);
-				//	 L1World.getInstance().getInventory(getX(), getY(),
-				//	 getMapId()).storeItem(drop0, count22);
-				//	 sendPackets(new SC_SystemMessage("투게더코인 [드랍] : "+count22+"개"));
-					//lastAttacker.getInventory().storeItem(drop);
-					//lastAttacker.sendPackets(new SC_SystemMessage("타버린 고급 불멸의 가호를 획득하였습니다."));
-					break;
-				}
-
+		if (getInventory().HaveItemByClassId(4100121)) {
+			dropProtectionItem(getInventory().GetFirstItemByClassID(4100121), 4100119, "$26711");
+		}
+		if (getInventory().HaveItemByClassId(592247)) {
+			final L1ItemInstance original = getInventory().GetFirstItemByClassID(592247);
+			if (original != null) {
+				final L1ItemInstance drop = CObjectDB.CreateItem(592248);
+				SC_SystemMessage.send(this, "수호자의 가호를 드랍하였습니다.");
+				getInventory().DeleteItemAmount(original, 1);
+				CWorld.getInstance().getInventory(getX(), getY(), getMapId()).CreateOrAddItem(drop);
 			}
-		} 
-		if (getInventory().checkItem(592247)) { 
-
-			L1ItemInstance drop2 = ItemTable.getInstance().createItem(592248);
-			for (L1ItemInstance item : getInventory().getItems()) {
-				if (item.getItemId() == 592247) {
-					SC_SystemMessage.send(this, "수호자의 가호를 드랍하였습니다.");
-					getInventory().removeItem(item, 1);
-					 L1World.getInstance().getInventory(getX(), getY(),
-					 getMapId()).storeItem(drop2);
-				//	 L1World.getInstance().getInventory(getX(), getY(),
-				//	 getMapId()).storeItem(drop0, count22);
-				//	 sendPackets(new SC_SystemMessage("투게더코인 [드랍] : "+count22+"개"));
-					//lastAttacker.getInventory().storeItem(drop);
-					//lastAttacker.sendPackets(new SC_SystemMessage("타버린 고급 불멸의 가호를 획득하였습니다."));
-					break;
-				}
-			}
-		} 
-
+		}
 	}
 
 	private void drop2() {
-		if (getInventory().checkEquipped(10000)) { // 착용한 아이템
-			L1ItemInstance drop = ItemTable.getInstance().createItem(738); // 드랍
-																			// 시킬아이템
-			for (L1ItemInstance item : getInventory().getItems()) {
-				if (item.getItemId() == 10000 & item.isEquipped()) {
-					SC_ServerMessage.send(this, 3802);
-					SC_ServerMessage.send(this, 158, "$25382");
-					getInventory().removeItem(item, 1);
-					L1World.getInstance().getInventory(getX(), getY(), getMapId()).storeItem(drop);
-					break;
-				}
-			}
-		}
+		dropProtectionItem(getInventory().GetFirstEquippedItemByClassID(10000), 738, "$25382");
 	}
 
 	private void drop3() {
-		if (getInventory().checkEquipped(10001)) { // 착용한 아이템
-			L1ItemInstance drop = ItemTable.getInstance().createItem(739); // 드랍
-																			// 시킬아이템
-			for (L1ItemInstance item : getInventory().getItems()) {
-				if (item.getItemId() == 10001 & item.isEquipped()) {
-					SC_ServerMessage.send(this, 3802);
-					SC_ServerMessage.send(this, 158, "$25384");
-					getInventory().removeItem(item, 1);
-					L1World.getInstance().getInventory(getX(), getY(), getMapId()).storeItem(drop);
-					break;
-				}
-			}
-		}
+		dropProtectionItem(getInventory().GetFirstEquippedItemByClassID(10001), 739, "$25384");
 	}
 
-	public void movePlayerClanData(L1Clan move_clan) {
-		setClanid(move_clan.getClanId());
-		setClanname(move_clan.getClanName());
-		setTitle("");
-		setClanMemberNotes("");
-		setClanRank(L1Clan.수련);
-		save();
-		move_clan.addClanMember(getName(), getClanRank(), getLevel(), "", getId(), getType(), getOnlineStatus(), null);
+	private void dropProtectionItem(L1ItemInstance original, int dropClassId, String message) {
+		if (original == null) return;
+		final L1ItemInstance drop = CObjectDB.CreateItem(dropClassId);
+		SC_ServerMessage.send(this, 3802);
+		SC_ServerMessage.send(this, 158, message);
+		getInventory().DeleteItemAmount(original, 1);
+		CWorld.getInstance().getInventory(getX(), getY(), getMapId()).CreateOrAddItem(drop);
 	}
 
-	public void ClearPlayerClanData(L1Clan clan) throws Exception {
+    /** Apply only the already-committed membership state. No JDBC or packets. */
+    public void ClearCommittedClanData() {
 		setClanid(0);
 		setClanname("");
 		setTitle("");
 		setClanMemberId(0);
 		setClanMemberNotes("");
+        setClanRank(0);
+    }
+
+    public void NotifyClanDataCleared() {
 		String broadcastTitle = null;
 		if (Config.수배온오프) {
 		if (hasSkillEffect(L1SkillId.USER_WANTED)  ) {
@@ -6460,65 +5354,58 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		SC_ReturnedStat.sendEmblem(this, getId(), 0);
 		SC_ReturnedStat.broadcastEmblem(this, getId(), 0);
 		SC_ClanName.send(this, this, 0, 0);
-		setClanRank(0);
-		save();
-	}
+    }
 
-	public void startEinhasadTimer() {
-		synchronized (this) {
-			if (_einhasadTimer != null) {
-				return;
-			}
-            final EinhasadTimer next = new EinhasadTimer();
-            // Do not retain an unscheduled timer after bounded scheduler rejection.
-            if (ThreadPool.getInstance().schedule(next, EinhasadTimer.INTERVAL) != null) {
-                _einhasadTimer = next;
-            } else {
-                next.cancel();
-            }
-		}
-	}
-
-	public void stopEinhasadTimer() {
-		synchronized (this) {
-			if (_einhasadTimer == null) {
-				return;
-			}
-			_einhasadTimer.cancel();
-			_einhasadTimer = null;
-		}
-	}
-
-	EinhasadTimer _einhasadTimer;
-
-	class EinhasadTimer extends RepeatTask {
-
-		public static final int INTERVAL = 15 * 60 * 1000;
-
-		public EinhasadTimer() {
-			super(INTERVAL);
-		}
-
-        @Override
-        protected void onScheduleRejected() {
-            // The rejected tick is not running anymore; movement/login may
-            // safely attempt to arm a new timer without a permanently stale ref.
-            synchronized (L1PcInstance.this) {
-                if (_einhasadTimer == this) _einhasadTimer = null;
-            }
+    public void ClearPlayerClanData(L1Clan clan) throws Exception {
+        ClearCommittedClanData();
+        save();
+        try {
+            NotifyClanDataCleared();
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "Clan clear notification failed: " + getId(), failure);
         }
+    }
 
-		@Override
-		public void execute() {
-            // Preserve the existing increment and cap, with one atomic update
-            // so a concurrent recharge cannot be overwritten by a stale read.
-            getAccount().recoverBlessOfAin(1L, 2000000);
 
-			if (getAccount().getBlessOfAin() > 10000) {
-				SC_REST_EXP_INFO_NOTI.send(L1PcInstance.this);
-			}
-		}
-	}
+    // Fifteen minutes in the safety zone. One primitive deadline per PC,
+    // checked by the existing CIO creature heartbeat.
+    private static final long EINHASAD_INTERVAL_NANOS = 900_000_000_000L;
+    private static final AtomicLongFieldUpdater<L1PcInstance> EINHASAD_DEADLINE =
+            AtomicLongFieldUpdater.newUpdater(L1PcInstance.class, "einhasadDeadlineNanos");
+    private volatile long einhasadDeadlineNanos;
+
+    /** Called on zone entry and each movement; existing deadline is preserved. */
+    public void startEinhasadTimer() {
+        if (einhasadDeadlineNanos != 0L || isLogoutStarted()) return;
+        final long deadline = System.nanoTime() + EINHASAD_INTERVAL_NANOS;
+        EINHASAD_DEADLINE.compareAndSet(this, 0L, deadline == 0L ? 1L : deadline);
+    }
+
+    /** Leaving the zone or logging out invalidates any pending recovery. */
+    public void stopEinhasadTimer() {
+        einhasadDeadlineNanos = 0L;
+    }
+
+    /** Executed on the PC's controller by the existing CIO creature heartbeat. */
+    public void einhasadHeartbeatFromController() {
+        final long due = einhasadDeadlineNanos;
+        if (due == 0L) return;
+        final long now = System.nanoTime();
+        if (now - due < 0L) return;
+        final long next = now + EINHASAD_INTERVAL_NANOS;
+        final long nextDeadline = next == 0L ? 1L : next;
+        if (!EINHASAD_DEADLINE.compareAndSet(this, due, nextDeadline)) return;
+        // If a zone exit cancelled and re-entry restarted this deadline while
+        // the callback was being delivered, do not credit the old zone visit.
+        if (isLogoutStarted() || einhasadDeadlineNanos != nextDeadline) return;
+
+        final Account account = getAccount();
+        if (account == null) return;
+        account.recoverBlessOfAin(1L, 2000000);
+        if (account.getBlessOfAin() > 10000) {
+            SC_REST_EXP_INFO_NOTI.send(this);
+        }
+    }
 
 	public long getFishingShopBuyTime_1() {
 		return FishingShopBuyTime_1;
@@ -6526,24 +5413,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public void setFishingShopBuyTime_1(long fishingShopBuyTime_1) {
 		FishingShopBuyTime_1 = fishingShopBuyTime_1;
-	}
-
-	private boolean createNewItem(L1PcInstance pc, int item_id, int count, int EnchantLevel, int AttEnchantLevel,
-			int Bless) {
-		L1ItemInstance item = ItemTable.getInstance().createItem(item_id);
-		if (item != null) {
-			item.setCount(count);
-			item.setEnchantLevel(EnchantLevel);
-			item.setAttrEnchantLevel(AttEnchantLevel);
-			item.setIdentified(true);
-			pc.getInventory().storeItem(item);
-			item.setBless(Bless);
-			pc.getInventory().updateItem(item, L1PcInventory.COL_BLESS);
-			pc.getInventory().saveItem(item, L1PcInventory.COL_BLESS);
-			return true;
-		} else {
-			return false;
-		}
 	}
 
 	private int risingUp = 0;
@@ -6556,119 +5425,54 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		risingUp = i;
 	}
 
-	private int impactUp = 0;
-
-	public void setImpactUp(int i) {
-		impactUp = i;
-	}
-
 	public int getImpactUp() {
-		return impactUp;
+		return (short) (pumpedRegenAndWeaponRates >>> 48);
 	}
+    public void TeleportToLocation(int x, int y, int mapId, int heading, int effectId,
+            boolean effectCheck, boolean skillCheck, boolean isAlways) {
+        TeleportToLocation(x, y, mapId, heading, effectId, effectCheck, skillCheck);
+    }
 
-	private int graceLv = 0;
+    public boolean TeleportImmediately(int x, int y, int mapId) {
+        return TeleportImmediately(x, y, mapId, true);
+    }
 
-	public int getGraceLv() {
-		return graceLv;
-	}
+    public synchronized boolean TeleportImmediately(int x, int y, int mapId, boolean effect) {
+        if (isLogoutStarted()) return false;
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+        if (!CCharacterTeleport.isDestination(this, x, y, map)) return false;
+        return teleportImmediately(x, y, map, zone, effect);
+    }
 
-	public void setGraceLv(int i) {
-		graceLv = i - 80;
-		if (graceLv < 0) {
-			graceLv = 0;
-		} else if (graceLv > 10) {
-			graceLv = 10;
-		}
-	}
-	public void 어드밴스(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
-	}
-	public void start_teleportForGM(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
-	}
+    /** Uses the map and session selected before an admission receipt. */
+    public synchronized boolean CompletePreparedTeleport(PaidTeleport request) {
+        return CanPayForTeleport(request) && teleportImmediately(request.x(), request.y(),
+                request.destination(), request.zone(), true);
+    }
 
-	public void start_teleport(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
-
-	}
-
-	public void start_teleport(final int x, final int y, final int map, final int heading, final int effect_id,
-			boolean effect_check, boolean skill_check, boolean isAlways) {
-		tpBeginStart(x, y, map, heading, effect_id, effect_check, skill_check);
-	}
-
-	public void do_simple_teleport(int x, int y, int mapid) {
-		if (isFishing()) {
-			FishingTimeController.getInstance().endFishing(this);
-		}
-		if (FishingTimeController.getInstance().isMember(this)) {
-			FishingTimeController.getInstance().endFishing(this);
-		}
-
-		if (getInventory().checkEquipped(900022)) {
-			boolean mapcheck = getMapId() >= 1708 && getMapId() <= 1712;
-			if (!mapcheck) {
-				SC_PacketBox.send(this, SC_PacketBox.UNLIMITED_ICON1, 484, false);
-			}
-		}
-		long ss = SC_SkillSound.pack(getId(), 169);
-		SC_SkillSound.sendPacked(this, ss);
-		SC_SkillSound.broadcastPacked(this, ss);
-		L1Teleport.getInstance().doTeleport(L1PcInstance.this, x, y, mapid);
-	}
-
-	private int teleport_x;
-
-	public int get_teleport_x() {
-		return teleport_x;
-	}
-
-	public void set_teleport_x(int i) {
-		this.teleport_x = i;
-	}
-
-	private int teleport_y;
-
-	public int get_teleport_y() {
-		return teleport_y;
-	}
-
-	public void set_teleport_y(int i) {
-		this.teleport_y = i;
-	}
-
-	private int teleport_map;
-
-	public int get_teleport_map() {
-		return teleport_map;
-	}
-
-	public void set_teleport_map(int i) {
-		this.teleport_map = i;
-	}
-
-	// ------------------------------ 텔레포트 End ------------------------------//
+    private boolean teleportImmediately(int x, int y, L1Map map, CInstantZone<?> zone, boolean effect) {
+        // Forced transfers (dungeon expiry, evacuation, GM) supersede the pending client move.
+        pendingFollowerTeleports = 0;
+        final int epoch = ++teleportTimerEpoch;
+        teleport = true;
+        try {
+            return completeTeleport(x, y, map, zone, effect);
+        } finally {
+            finishTeleport(epoch);
+        }
+    }
 
 	private int _attackSpeed;
-
-	public int getAttackSpeed() {
-		return this._attackSpeed;
-	}
 
 	public void setAttackSpeed() {
 		int spriteId = getCurrentSpriteId();
 	    int level = getLevel();
-	    L1PolyMorph poly = PolyTable.getInstance().find(spriteId);
+	    CTransform poly = CTransformDB.getInstance().find(spriteId);
 	    if (poly != null) {
 	        level = Math.max(level, poly.getMinLevel());
 	    }
-	    int status = SpriteInformationLoader.levelToIndex(level, spriteId);
-	    if (getPolyIdByEquip() == 11365) {
-	        status = Math.max(status, 9);
-	    }
+	    int status = CSpriteTimingTable.levelToIndex(level, spriteId);
 	    if (this._attackSpeed != status) {
 	        this._attackSpeed = status;
 	        
@@ -6677,65 +5481,17 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	    }
 	}
 
-	private int _polyIdByEquip = 0;
+    private Object transformEquipmentSource;
 
-	public int getPolyIdByEquip() {
-		return this._polyIdByEquip;
-	}
+    public Object getTransformEquipmentSource() { return transformEquipmentSource; }
 
-	public void setPolyIdByEquip(int i) {
-		this._polyIdByEquip = i;
-	}
-
-	private int _autoPotion;
-
-	public int getAutoPotion() {
-		return _autoPotion;
-	}
-
-	public void setAutoPotion(int i) {
-		_autoPotion = i;
-	}
-
-	private boolean _시간제;
+    public void setTransformEquipmentSource(Object source) { transformEquipmentSource = source; }
 
 	public boolean is시간제() {
-		return _시간제;
-	}
-
-	public void set시간제(boolean b) {
-		_시간제 = b;
+		return _equipment.hasTimedEquipment();
 	}
 	
 	
-	private int _autoDeadTime = 5;
-
-	public int getAutoDeadTime() {
-		return _autoDeadTime;
-	}
-
-	public void setAutoDeadTime(int i) {
-		_autoDeadTime = i;
-	}
-	private int _autoRange;
-
-	public int getAutoRange() {
-		return _autoRange;
-	}
-
-	public void setAutoRange(int i) {
-		_autoRange = i;
-	}
-
-	private int _autoMapId;
-
-	public int getAutoMapId() {
-		return _autoMapId;
-	}
-
-	public void setAutoMapId(int i) {
-		_autoMapId = i;
-	}
 	private long _buffTime;
 
 	public long getBuffTime() {
@@ -6744,36 +5500,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public void setBuffTime(long i) {
 		_buffTime = i;
-	}
-
-	private boolean _isOneTel = false;
-
-	public void setOneTel(boolean a) {
-		_isOneTel = a;
-	}
-
-	public boolean isOneTel() {
-		return _isOneTel;
-	}
-
-	private int _robotAIType;
-
-	public int getRobotAIType() {
-		return _robotAIType;
-	}
-
-	public void setRobotAIType(int i) {
-		_robotAIType = i;
-	}
-
-	private int _robotPattern = -1;
-
-	public int getRobotPattern() {
-		return _robotPattern;
-	}
-
-	public void setRobotPattern(int i) {
-		_robotPattern = i;
 	}
 
 
@@ -6787,7 +5513,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		return attackRange;
 	}
 
-	public boolean isCastle;
 
 	private boolean _isPotyRingMaster = false;
 
@@ -6820,38 +5545,29 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_elfAttrInitCount = count;
 	}
 
-	private int _lastImmuneLevel = 0;
+	// Caster ID in the high word, cast level and mass cast flag in the low word.
+	private static final long MASS_IMMUNE_CAST = 1L << 31;
+	private volatile long _lastImmuneSource;
 
-	// TODO 이뮨투함 대미지 감소율 %
 	public double getImmuneReduction() {
-		// System.out.println(_lastImmuneLevel);
-
-		if (_lastImmuneLevel < 36)
-			return 0;
-		else if (_lastImmuneLevel >= Config.IMMUNE_Level)
-			return Config.IMMUNE_DMG;
-		else if (_lastImmuneLevel >= Config.IMMUNE_Level1)
-			return Config.IMMUNE_DMG1;
-		else if (_lastImmuneLevel >= Config.IMMUNE_Level2)
-			return Config.IMMUNE_DMG2;
-		else if (_lastImmuneLevel >= Config.IMMUNE_Level3)
-			return Config.IMMUNE_DMG3;
-		else if (_lastImmuneLevel >= Config.IMMUNE_Level4)
-			return Config.IMMUNE_DMG4;
-		else if (_lastImmuneLevel >= Config.IMMUNE_Level5)
-			return Config.IMMUNE_DMG5;
-		else if (_lastImmuneLevel >= Config.IMMUNE_Level6)
-			return Config.IMMUNE_DMG6;
-		else
-			return Config.IMMUNE_DMG7;
+		final long source = _lastImmuneSource;
+		if (source == 0L || !hasSkillEffect(L1SkillId.IMMUNE_TO_HARM)) return 0.0;
+		final int casterId = (int) (source >>> 32);
+		final int maximum = (source & MASS_IMMUNE_CAST) != 0 ? 40 : 50;
+		if (casterId != 0 && casterId == getId()) return maximum / 100.0;
+		final int casterLevel = (int) source & Integer.MAX_VALUE;
+		if (casterLevel < 72) return 0.0;
+		final int steps = Math.min((maximum - 15) / 5, (casterLevel - 72) / 2);
+		return (15 + steps * 5) / 100.0;
 	}
 
-	public int getLastImmuneLevel() {
-		return _lastImmuneLevel;
+	public void setLastImmuneLevel(int level, int casterId) {
+		setLastImmuneLevel(level, casterId, false);
 	}
 
-	public void setLastImmuneLevel(int i) {
-		_lastImmuneLevel = i;
+	public void setLastImmuneLevel(int level, int casterId, boolean mass) {
+		final int castLevel = Math.max(0, level);
+		_lastImmuneSource = ((long) casterId << 32) | castLevel | (mass ? MASS_IMMUNE_CAST : 0L);
 	}
 
 	private boolean _isBossNotify = true;
@@ -6864,36 +5580,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_isBossNotify = b;
 	}
 
-	/** 2016.11.26 MJ 앱센터 LFC **/
-	/** instance space 공간중 어떤 상태에 있는지 여부를 나타냄 **/
-	private InstStatus _instStatus = InstStatus.INST_USERSTATUS_NONE;
-
-	public InstStatus getInstStatus() {
-		return _instStatus;
-	}
-
-	public void setInstStatus(InstStatus status) {
-		_instStatus = status;
-	}
-
-	/** lfc 중 받은 데미지를 누적한다. **/
-	private int _dmgLfc;
-
-	public int getDamageFromLfc() {
-		return _dmgLfc;
-	}
-
-	public void addDamageFromLfc(int i) {
-		_dmgLfc = +i;
-	}
-
-	public void setDamageFromLfc(int i) {
-		_dmgLfc = i;
-	}
-
-	/** 2016.11.26 MJ 앱센터 LFC **/
-
-	/** 2016.12.01 MJ 앱센터 LFC **/
 	private int _findMerchantId = 0;
 
 	public int getFindMerchantId() {
@@ -6903,8 +5589,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public void setFindMerchantId(int i) {
 		_findMerchantId = i;
 	}
-
-	/** 2016.12.01 MJ 앱센터 LFC **/
 
 	private boolean _isValakasProduct;
 
@@ -6916,13 +5600,9 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_isValakasProduct = b;
 	}
 
-	private MJExpAmplifier _expAmplifier;
+	private ExpAmplifier _expAmplifier;
 
-	public MJExpAmplifier getExpAmplifier() {
-		return _expAmplifier;
-	}
-
-	public void setExpAmplifier(MJExpAmplifier amp) {
+	public void setExpAmplifier(ExpAmplifier amp) {
 		if (_expAmplifier != null) {
 			if (_expAmplifier.equals(amp))
 				return;
@@ -6985,16 +5665,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		SC_CHAR_STAT.sendCreate(this, this, SC_CHAR_STAT.STAT_REFRESH);
 	}
 
-	private boolean _isOutsideChat = true;
-
-	public boolean isOutsideChat() {
-		return _isOutsideChat;
-	}
-
-	public void setOutSideChat(boolean b) {
-		_isOutsideChat = b;
-	}
-
 	private long _lastNpcClickMs = 0L;
 
 	public long getLastNpcClickMs() {
@@ -7005,85 +5675,121 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		_lastNpcClickMs = l;
 	}
 
-	private int _charLevelBonus;
-
-	public int getCharLevelBonus() {
-		return _charLevelBonus;
+	/** Returns admission; the receipt owns live publication and the client reply. */
+	public boolean onStat(String statName) {
+		return onStat(getNetConnection(), getSessionStamp(), statName, null, null);
 	}
 
-	public void setCharLevelBonus(int i) {
-		_charLevelBonus = i;
+	public boolean onStat(CUserSocket session, int stamp, String statName,
+			Runnable afterCommitted, Runnable afterRollback) {
+		if (!ownsStatInvestmentSession(session, stamp)) return false;
+		if (getOnlineStatus() != 1) {
+			SC_Disconnect.send(this);
+			return false;
+		}
+		if (statInvestmentBlocked()) return false;
+
+		try (var tx = L1InventoryTransaction.beginCharacterStat(this)) {
+			final int stat;
+			final int previous;
+			final int bonus;
+			final boolean capped;
+			lockUserState();
+			try {
+				if (!ownsStatInvestmentSession(session, stamp) || getReturnStat() != 0) return false;
+				bonus = getBonusStats();
+				final int level = getLevel();
+				if (level - 50 <= bonus) return false;
+
+				stat = switch (statName == null ? "" : statName.toLowerCase(Locale.ROOT)) {
+					case "str" -> SC_CHAR_STAT.Stat_Str;
+					case "dex" -> SC_CHAR_STAT.Stat_Dex;
+					case "con" -> SC_CHAR_STAT.Stat_Con;
+					case "int" -> SC_CHAR_STAT.Stat_Int;
+					case "wis" -> SC_CHAR_STAT.Stat_Wis;
+					case "cha" -> SC_CHAR_STAT.Stat_Cha;
+					default -> throw new IllegalArgumentException("Unknown ability");
+				};
+				previous = statBeforeInvestment(stat);
+				capped = previous >= (level >= 90 ? 50 : 45);
+				if (!capped) CharacterStatReceipt.stageInvestment(tx, this, stat);
+			} finally {
+				unlockUserState();
+			}
+			if (capped) {
+				SC_ServerMessage.send(this, 481);
+				throw new IllegalArgumentException("Ability reached its permanent limit");
+			}
+			tx.onFailure(() -> {
+				if (!ownsStatInvestmentSession(session, stamp)) return;
+				SC_SystemMessage.send(this, "능력치 저장에 실패했습니다. 다시 시도해 주세요.");
+				if (afterRollback != null) afterRollback.run();
+			});
+			tx.commitAfterInventoryRelease(() -> publishStatInvestment(stat, previous, bonus), () -> {
+				if (!ownsStatInvestmentSession(session, stamp)) return;
+				notifyStatInvestment(stat);
+				if (afterCommitted != null) afterCommitted.run();
+			});
+			return true;
+		} catch (IllegalStateException failure) {
+			// If another action acquired the gate between our check and admission,
+			// the packet can be retried. Other preparation failures still surface.
+			if (!ownsStatInvestmentSession(session, stamp) || statInvestmentBlocked()) return false;
+			throw failure;
+		}
 	}
-	public boolean onStat(String statName) throws Exception {
-	    if (getOnlineStatus() != 1) { // 127 스텟 버그 수정
-	        SC_Disconnect.send(this);
-	        return false;
-	    }
 
-	    String stat = statName.toLowerCase();
-	    boolean isWeightUpdated = false;
-
-	    synchronized (this) {
-	        final int bonusStats = getBonusStats();
-	        if (getLevel() - 50 <= bonusStats) {
-	            return false;
-	        }
-	        // 스탯 수치 추출
-	        int currentStatVal;
-	        switch (stat) {
-	        case "str": currentStatVal = getAbility().getStr(); break;
-	        case "dex": currentStatVal = getAbility().getDex(); break;
-	        case "con": currentStatVal = getAbility().getCon(); break;
-	        case "int": currentStatVal = getAbility().getInt(); break;
-	        case "wis": currentStatVal = getAbility().getWis(); break;
-	        case "cha": currentStatVal = getAbility().getCha(); break;
-	        default: throw new Exception(statName);
-	        }
-
-	        int maxStat = (getLevel() >= 90) ? 50 : 45;
-	        if (currentStatVal >= maxStat) {
-	            SC_ServerMessage.send(this, 481);
-	            throw new Exception(statName);
-	        }
-
-	        switch (stat) {
-	        case "str":
-	        	getAbility().addStr((byte) 1);
-	        	isWeightUpdated = true;
-	        	break;
-	        case "dex":
-	        	getAbility().addDex((byte) 1);
-	        	resetBaseAc();
-	        	break;
-	        case "con":
-	        	getAbility().addCon((byte) 1);
-	        	isWeightUpdated = true;
-	        	break;
-	        case "int": getAbility().addInt((byte) 1); break;
-	        case "wis": getAbility().addWis((byte) 1); break;
-	        case "cha": getAbility().addCha((byte) 1); break;
-	        }
-	        setBonusStats(bonusStats + 1);
-	    }
-	    SC_OwnCharStatus2.send(this);
-	    SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));    
-	    if (isWeightUpdated) {
-	        SC_Weight.send(this);
-	    }
-	    save(); 
-	    CheckStatus();
-
-	    int remainingStats = (getLevel() - 50) - getBonusStats();
-	    if (getLevel() >= 51 && remainingStats > 0) {
-	        int totalStats = getAbility().getStr() + getAbility().getDex() + getAbility().getCon()
-	                       + getAbility().getInt() + getAbility().getWis() + getAbility().getCha();
-	        if (totalStats < 150) {
-	            SC_MessageYN.send(this, 479, String.valueOf(remainingStats));
-	        }
-	    }
-	    return true;
+	private boolean ownsStatInvestmentSession(CUserSocket session, int stamp) {
+		return isItemTransferSession(session, stamp) && session.ownsReadyGameSession();
 	}
-	
+
+	private boolean statInvestmentBlocked() {
+		return getReturnStat() != 0 || isItemTransferBusy() || getTradeID() != 0 || isTradeResolving();
+	}
+
+	private int statBeforeInvestment(int stat) {
+		return switch (stat) {
+			case SC_CHAR_STAT.Stat_Str -> GetStatStr();
+			case SC_CHAR_STAT.Stat_Dex -> GetStatDex();
+			case SC_CHAR_STAT.Stat_Con -> GetStatCon();
+			case SC_CHAR_STAT.Stat_Int -> GetStatInt();
+			case SC_CHAR_STAT.Stat_Wis -> GetStatWis();
+			case SC_CHAR_STAT.Stat_Cha -> GetStatCha();
+			default -> throw new IllegalArgumentException("Unknown ability");
+		};
+	}
+
+	private void publishStatInvestment(int stat, int previous, int bonus) {
+		lockUserState();
+		try {
+			if (statBeforeInvestment(stat) != previous || getBonusStats() != bonus)
+				throw new IllegalStateException("Live ability changed before committed investment");
+			switch (stat) {
+				case SC_CHAR_STAT.Stat_Str -> SetStatStr(previous + 1);
+				case SC_CHAR_STAT.Stat_Dex -> SetStatDex(previous + 1);
+				case SC_CHAR_STAT.Stat_Con -> SetStatCon(previous + 1);
+				case SC_CHAR_STAT.Stat_Int -> SetStatInt(previous + 1);
+				case SC_CHAR_STAT.Stat_Wis -> SetStatWis(previous + 1);
+				case SC_CHAR_STAT.Stat_Cha -> SetStatCha(previous + 1);
+			}
+			setBonusStats(bonus + 1);
+			publishPermanentStatRevision();
+		} finally {
+			unlockUserState();
+		}
+	}
+
+	private void notifyStatInvestment(int stat) {
+		NotifyPermanentStat(stat);
+		SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));
+		CheckStatus();
+
+		final int level = getLevel();
+		final int remaining = level - 50 - getBonusStats();
+		if (level >= 51 && remaining > 0 && GetStatAmount() < 150)
+			SC_MessageYN.send(this, 479, String.valueOf(remaining));
+	}
+
 	private L1ItemInstance _NameInstance;
 
 	public L1ItemInstance getNameInstance() {
@@ -7100,40 +5806,22 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		return _magicDodgeProb;
 	}
 
-	public void setMagicDodgeProbability(int i) {
-		_magicDodgeProb = i;
-	}
-
 	public void addMagicDodgeProbability(int i) {
 		_magicDodgeProb += i;
 
 		SC_ActionUI2.send(this, SC_ActionUI2.MAGICEVASION, _magicDodgeProb);
 	}
 
-	private int _temporaryItemObjectId = -1;
-
-	public int getTemporaryItemObjectId() {
-		return _temporaryItemObjectId;
-	}
-
-	public void setTemporaryItemObjectId(int i) {
-		_temporaryItemObjectId = i;
-	}
-
-	public void clearTemporaryItemObjectId() {
-		_temporaryItemObjectId = -1;
-	}
-
 	private static int _instanceType = -1;
 
 	@Override
 	public int getL1Type() {
-		return _instanceType == -1 ? _instanceType = super.getL1Type() | MJL1Type.L1TYPE_PC : _instanceType;
+		return _instanceType == -1 ? _instanceType = super.getL1Type() | L1Type.L1TYPE_PC : _instanceType;
 	}
 
 	@Override
 	public long getCurrentSpriteInterval(EActionCodes actionCode) {
-		return (long) _currentSpriteInfo.getInterval(this, actionCode);
+		return (long) getCurrentSprite().getInterval(this, actionCode);
 	}
 
 	@Override
@@ -7142,27 +5830,26 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		SC_ChangeShape.broadcast(this, getId(), poly, getCurrentWeapon());
 	}
 
-	public void offFishing() {
-		if (isFishing()) {
-			setFishing(false);
-			try {
-				// Cancel before optional packet output can fail.
-				FishingTimeController.getInstance().removeMember(this);
-				SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));
-				SC_CharVisualUpdate.broadcastPacked(this, SC_CharVisualUpdate.pack(this));
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-		} else if (_fishingRod != null) {
-			_fishingRod = null;
-		}
-	}
+    public void offFishing() {
+        CFishingController.getInstance().CancelFishing(this, 0, false);
+    }
 
-	private SC_ATTENDANCE_USER_DATA_EXTEND _attendance_data;
+    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<L1PcInstance, SC_ATTENDANCE_USER_DATA_EXTEND>
+            ATTENDANCE_DATA = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
+                    L1PcInstance.class, SC_ATTENDANCE_USER_DATA_EXTEND.class, "_attendance_data");
+    private volatile SC_ATTENDANCE_USER_DATA_EXTEND _attendance_data;
 
-	public void setAttendanceData(SC_ATTENDANCE_USER_DATA_EXTEND attendance_data) {
-		_attendance_data = attendance_data;
-	}
+    public void setAttendanceData(SC_ATTENDANCE_USER_DATA_EXTEND replacement) {
+        final var previous = ATTENDANCE_DATA.getAndSet(this, replacement);
+        if (previous != null && previous != replacement) AttendanceScheduler.getInstance().unregister(this, previous);
+    }
+
+    public boolean compareAttendanceData(SC_ATTENDANCE_USER_DATA_EXTEND previous,
+            SC_ATTENDANCE_USER_DATA_EXTEND replacement) {
+        if (!ATTENDANCE_DATA.compareAndSet(this, previous, replacement)) return false;
+        if (previous != null && previous != replacement) AttendanceScheduler.getInstance().unregister(this, previous);
+        return true;
+    }
 
 	public SC_ATTENDANCE_USER_DATA_EXTEND getAttendanceData() {
 		return _attendance_data;
@@ -7175,10 +5862,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		return _isOnTargetEffect;
 	}
 
-	public void setOnTargetEffect(boolean b) {
-		_isOnTargetEffect = b;
-	}
-
 	private Timestamp _lastTopBless;
 
 	public void setLastTopBless(Timestamp ts) {
@@ -7189,38 +5872,35 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		return _lastTopBless;
 	}
 
-	private BQSCharacterData _bqsData;
+	private volatile UserMonsterBook m_MonsterBook;
 
-	public BQSCharacterData getBqs() {
-		return _bqsData;
+	public UserMonsterBook GetMonsterBook() {
+		return m_MonsterBook;
 	}
 
-	public void setBqs(BQSCharacterData bqs) {
-		_bqsData = bqs;
+	public void SetMonsterBook(UserMonsterBook bqs) {
+		m_MonsterBook = bqs;
 	}
 
-	private MJEPcStatus _instance_status = MJEPcStatus.NONE;
+	private EPcStatus _instance_status = EPcStatus.NONE;
 	private int _current_combat_id = 0;
 	private int _current_combat_team_id = -1;
 
-	public void set_instance_status(MJEPcStatus instance_status) {
+	public void set_instance_status(EPcStatus instance_status) {
 		_instance_status = instance_status;
 	}
 
-	public MJEPcStatus get_instance_status() {
-		return _instance_status;
-	}
-
-	public boolean is_none() {
-		return _instance_status.equals(MJEPcStatus.NONE);
-	}
-
 	public boolean is_world() {
-		return _instance_status.equals(MJEPcStatus.WORLD);
+		return _instance_status.equals(EPcStatus.WORLD);
 	}
+
+    public boolean isCombatTeammate(L1PcInstance attacker) {
+        return is_combat_field() && get_current_combat_id() == attacker.get_current_combat_id()
+                && get_current_combat_team_id() == attacker.get_current_combat_team_id();
+    }
 
 	public boolean is_combat_field() {
-		return _instance_status.equals(MJEPcStatus.COMBAT_FIELD);
+		return _instance_status.equals(EPcStatus.COMBAT_FIELD);
 	}
 
 	public void set_current_combat_id(int current_combat_id) {
@@ -7259,109 +5939,17 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		return _mark_status;
 	}
 
-	private MJCaptcha _captcha;
+	private Captcha _captcha;
 
-	public MJCaptcha get_captcha() {
+	public Captcha get_captcha() {
 		return _captcha;
 	}
 
-	public MJCaptcha create_captcha() {
-		return (_captcha = MJCaptcha.newInstance(getId()));
-	}
-
-	private int _lateral_damage;
-	private int _lateral_reduction;
-	private int _lateral_magic_rate;
-
-	public void set_lateral_damage(int lateral_damage) {
-		_lateral_damage = lateral_damage;
-	}
-
-	public void add_lateral_damage(int lateral_damage) {
-		_lateral_damage += lateral_damage;
-	}
-
-	public int get_lateral_damage() {
-		return _lateral_damage;
-	}
-
-	public void set_lateral_reduction(int lateral_reduction) {
-		_lateral_reduction = lateral_reduction;
-	}
-
-	public void add_lateral_reduction(int lateral_reduction) {
-		_lateral_reduction += lateral_reduction;
-	}
-
-	public int get_lateral_reduction() {
-		return _lateral_reduction;
-	}
-
-	public void set_lateral_magic_rate(int lateral_magic_rate) {
-		_lateral_magic_rate = lateral_magic_rate;
-	}
-
-	public void add_lateral_magic_rate(int lateral_magic_rate) {
-		_lateral_magic_rate += lateral_magic_rate;
-	}
-
-	public int get_lateral_magic_rate() {
-		return _lateral_magic_rate;
-	}
-
-	public void load_lateral_status() {
-		Selector.exec("select * from tb_lateral_status where character_id=?", new SelectorHandler() {
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, getId());
-			}
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while (rs.next()) {
-					add_lateral_damage(rs.getInt("lateral_damage"));
-					add_lateral_reduction(rs.getInt("lateral_reduction"));
-					add_lateral_magic_rate(rs.getInt("lateral_magic_rate"));
-				}
-			}
-		});
-	}
-
-	public void delete_lateral_status() {
-		set_lateral_damage(0);
-		set_lateral_reduction(0);
-		set_lateral_magic_rate(0);
-		Updator.exec("delete from tb_lateral_status where character_id=?", new Handler() {
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setInt(1, getId());
-			}
-		});
-	}
-
-	public void update_lateral_status() {
-		Updator.exec(
-				"insert into tb_lateral_status set character_id=?, lateral_damage=?, lateral_reduction=?, lateral_magic_rate=? on duplicate key update  lateral_damage=?, lateral_reduction=?, lateral_magic_rate=?",
-				new Handler() {
-					@Override
-					public void handle(PreparedStatement pstm) throws Exception {
-						int idx = 0;
-						pstm.setInt(++idx, getId());
-						pstm.setInt(++idx, get_lateral_damage());
-						pstm.setInt(++idx, get_lateral_reduction());
-						pstm.setInt(++idx, get_lateral_magic_rate());
-						pstm.setInt(++idx, get_lateral_damage());
-						pstm.setInt(++idx, get_lateral_reduction());
-						pstm.setInt(++idx, get_lateral_magic_rate());
-					}
-				});
+	public Captcha create_captcha() {
+		return (_captcha = Captcha.newInstance(getId()));
 	}
 
 	private DungeonTimeUserInformation _dtInfo = DungeonTimeUserInformation.newInstance();
-
-	public DungeonTimeUserInformation get_dungeon_information() {
-		return _dtInfo;
-	}
 
 	public DungeonTimeProgress<?> get_progress(DungeonTimeInformation dtInfo) {
 		return _dtInfo.get_progress(dtInfo);
@@ -7372,11 +5960,11 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 
 	public Collection<DungeonTimeProgress<?>> get_character_progresses() {
-		return _dtInfo.get_character_progresses().values();
+		return _dtInfo.get_character_progresses();
 	}
 
 	public Collection<DungeonTimeProgress<?>> get_account_progresses() {
-		return _dtInfo.get_account_progresses().values();
+		return _dtInfo.get_account_progresses();
 	}
 
 	public void put_dungeon_progress(int timer_id, AccountTimeProgress progress) {
@@ -7411,51 +5999,143 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 				|| hasSkillEffect(L1SkillId.RANK_BUFF_11_INT);
 	}
 
-	public FastMap<Integer, L1QuestInfo> quest_list = new FastMap<Integer, L1QuestInfo>();
-	public Object syncTalkIsland = new Object();
+    private CCommunity.BoardSession communitySession;
 
-	public L1QuestInfo getQuestList(int id) {
-		L1QuestInfo info = quest_list.get(id);
-		return info;
-	}
+    private volatile L1ExcludingList blockList;
 
-	private long _PostDelay;
+    public L1ExcludingList getBlockList() {
+        return blockList;
+    }
 
-	public long getPostDelay() {
-		return _PostDelay;
-	}
+    public synchronized L1ExcludingList blockListForUpdate() {
+        if (blockList == null) blockList = new L1ExcludingList();
+        return blockList;
+    }
 
-	public void setPostDelay(long i) {
-		_PostDelay = i;
-	}
+    public void AddBlockList(L1ExcludingList.Entry entry) {
+        blockListForUpdate().add(entry);
+    }
 
-	private HashMap<Integer, MJPassiveInfo> m_passives;
+    public void AddBlockList(L1ExcludingList expected, L1ExcludingList.Entry entry) {
+        if (blockList == expected) expected.add(entry);
+    }
 
-	public void addPassive(MJPassiveInfo pInfo) {
-		if (m_passives == null)
-			m_passives = new HashMap<Integer, MJPassiveInfo>();
+    public void DeleteBlockList(L1ExcludingList expected, L1ExcludingList.Entry entry) {
+        DeleteBlockList(expected, entry, null);
+    }
 
-		m_passives.put(pInfo.getPassiveId(), pInfo);
-	}
+    public void DeleteBlockList(L1ExcludingList expected, L1ExcludingList.Entry entry, L1ExcludingList.Entry legacy) {
+        if (blockList == expected) expected.remove(entry, legacy);
+    }
 
-	public ArrayList<MJPassiveInfo> getPassives() {
-		if (m_passives == null)
-			return null;
-		return new ArrayList<MJPassiveInfo>(m_passives.values());
-	}
+    public boolean IsInBlockList(int type, int id, String name) {
+        L1ExcludingList list = blockList;
+        return list != null && list.find(type, id, name) != null;
+    }
 
-	public MJPassiveInfo getPassive(int passiveId) {
-		if (m_passives == null)
-			return null;
-		return m_passives.get(passiveId);
-	}
 
-	public boolean isPassive(int passiveId) {
-		return getPassive(passiveId) != null;
-	}
+    public CCommunity.BoardSession GetCommunitySession() {
+        final int stamp = getSessionStamp();
+        if (communitySession == null || !communitySession.BelongsTo(stamp))
+            communitySession = new CCommunity.BoardSession(stamp);
+        return communitySession;
+    }
+
+    private volatile CPostInfoForUser postInfo;
+
+    public CPostInfoForUser GetPostInfo() {
+        final int stamp = getSessionStamp();
+        final var existing = postInfo;
+        if (existing != null && existing.GetSessionStamp() == stamp) return existing;
+        synchronized (this) {
+            final int currentStamp = getSessionStamp();
+            if (postInfo == null || postInfo.GetSessionStamp() != currentStamp)
+                postInfo = new CPostInfoForUser(currentStamp);
+            return postInfo;
+        }
+    }
+
+    public void InvalidatePostInfo() {
+        final var mail = postInfo;
+        if (mail != null) mail.Invalidate();
+    }
+
+    // Passive IDs probed by combat and animation have direct slots.
+    private static final int INDEXED_PASSIVE_IDS = 22;
+    private static final PassiveInfo[] NO_PASSIVE_SKILLS = new PassiveInfo[INDEXED_PASSIVE_IDS];
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, PassiveInfo[]> PASSIVE_SKILLS =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, PassiveInfo[].class, "m_PassiveSkills");
+    // Direct slots followed by acquisition order. Published arrays are never mutated.
+    private volatile PassiveInfo[] m_PassiveSkills = NO_PASSIVE_SKILLS;
+
+    public void addPassive(PassiveInfo info) {
+        final int id = info.getPassiveId();
+        PassiveInfo[] current;
+        PassiveInfo[] updated;
+        do {
+            current = m_PassiveSkills;
+            int index = passiveIndex(current, current.length, id);
+            if (index < current.length && current[index] == info) return;
+            updated = Arrays.copyOf(current, index == current.length ? index + 1 : current.length);
+            updated[index] = info;
+            if (isIndexedPassiveId(id)) updated[id] = info;
+        } while (!PASSIVE_SKILLS.compareAndSet(this, current, updated));
+    }
+
+    public void addPassives(Collection<PassiveInfo> learned) {
+        if (learned.isEmpty()) return;
+        PassiveInfo[] current;
+        PassiveInfo[] updated;
+        do {
+            current = m_PassiveSkills;
+            int count = current.length;
+            updated = Arrays.copyOf(current, count + learned.size());
+            for (PassiveInfo info : learned) {
+                int id = info.getPassiveId();
+                int index = passiveIndex(updated, count, id);
+                updated[index] = info;
+                if (isIndexedPassiveId(id)) updated[id] = info;
+                if (index == count) count++;
+            }
+            if (count != updated.length) updated = Arrays.copyOf(updated, count);
+        } while (!PASSIVE_SKILLS.compareAndSet(this, current, updated));
+    }
+
+    public void sendAcquiredPassives() {
+        final PassiveInfo[] passives = m_PassiveSkills;
+        if (passives.length > INDEXED_PASSIVE_IDS) {
+            SC_ALL_SPELL_PASSIVE_NOTI.sendPassives(getNetConnection(), passives, INDEXED_PASSIVE_IDS);
+        }
+    }
+
+    public void clearAcquiredPassives() {
+        m_PassiveSkills = NO_PASSIVE_SKILLS;
+    }
+
+    public PassiveInfo getPassive(int passiveId) {
+        final PassiveInfo[] passives = m_PassiveSkills;
+        if (isIndexedPassiveId(passiveId)) return passives[passiveId];
+        int index = passiveIndex(passives, passives.length, passiveId);
+        return index == passives.length ? null : passives[index];
+    }
+
+    private static boolean isIndexedPassiveId(int id) {
+        return id >= 0 && id < INDEXED_PASSIVE_IDS;
+    }
+
+    private static int passiveIndex(PassiveInfo[] passives, int count, int passiveId) {
+        for (int i = INDEXED_PASSIVE_IDS; i < count; i++) {
+            if (passives[i].getPassiveId() == passiveId) return i;
+        }
+        return count;
+    }
+
+    public boolean isPassive(int passiveId) {
+        return getPassive(passiveId) != null;
+    }
 
 	// TODO 혈맹 버프 리뉴얼 2017-11-12
-	private int _ClanBuffMap = 0;
+	private int _ClanBuffMap = -1;
 
 	public int getClanBuffMap() {
 		return _ClanBuffMap;
@@ -7487,10 +6167,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	private int _EnviroMentCount;
 
-	public int getEnviroMentCount() {
-		return _EnviroMentCount;
-	}
-
 	public void setEnviroMentCount(int i) {
 		_EnviroMentCount = i;
 	}
@@ -7518,11 +6194,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	public int getEinhasadBlessper() {
 		return _EinhasadBlessper;
-	}
-
-	public void setEinhasadBlessper(int einhasadblessper) {
-		_EinhasadBlessper = einhasadblessper;
-		SC_REST_EXP_INFO_NOTI.send(this);
 	}
 
 	public void addEinhasadBlessper(int i) {
@@ -7559,9 +6230,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		}
 	}
 
-	private boolean _playsupport;
-	
-	public boolean 마스터;
 	
 	private boolean changechaname;
 
@@ -7573,448 +6241,284 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		this.changechaname = changechaname;
 	}
 
-	public boolean isPlaySupport() {
-		return _playsupport;
-	}
-
-	public void setPlaySupport(boolean flag) {
-		_playsupport = flag;
-	}
 	
 	public boolean 영웅합성확률증가 = false;
 	public boolean 전설합성확률증가 = false;
 	public boolean 신화합성확률증가 = false;
 	
-    private final AtomicBoolean _tpLock = new AtomicBoolean(false);
+    private volatile boolean teleport;
     private volatile int teleportTimerEpoch;
-    private static final AtomicIntegerFieldUpdater<L1PcInstance> TELEPORT_TIMER_EPOCH =
-            AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "teleportTimerEpoch");
+    private volatile int pendingFollowerTeleports;
+    private CInstantZone<?> teleportDestinationZone;
+    private L1Map teleportDestinationMap;
+    private int teleportX, teleportY;
+    private boolean paidTeleport;
+    private boolean observerOutboundTeleport;
+    private L1NpcInstance raidRecallBoss;
+    private int raidRecallBossLife, raidRecallPlayerLife;
 
-    public int nextTeleportTimerEpoch() {
-        return TELEPORT_TIMER_EPOCH.incrementAndGet(this);
+    public int teleportTimerEpoch() { return teleportTimerEpoch; }
+
+    public boolean get_teleport() { return teleport; }
+
+    public boolean isFollowerTeleporting() { return teleport || pendingFollowerTeleports != 0; }
+
+    public void reserveFollowerTeleport() {
+        // Called by the player completion while it holds this actor monitor.
+        pendingFollowerTeleports++;
     }
 
-    public int teleportTimerEpoch() {
-        return teleportTimerEpoch;
+    public synchronized void retireFollowerTeleport(int epoch) {
+        if ((teleportTimerEpoch == epoch || teleportTimerEpoch == epoch + 1)
+                && pendingFollowerTeleports > 0) pendingFollowerTeleports--;
     }
 
-	public void tpBeginStart(int x, int y, int mapId, int heading, int effectId, boolean effectCheck, boolean skillCheck) {
-		// 원자적 락 체크 (중복 실행 방지)
-		if (!_tpLock.compareAndSet(false, true)) {
-			return;
-		}
-		
-	    boolean committed = false;
-	    
-		try {
-			// 액션 불가능 상태 체크
-			if (MJCommons.isNonAction(this)) {
-				return;
-			}
-			// 혈맹 아인하사드 축복 버프 업데이트
-			updateClanEinhasadBuff(mapId);
-
-			// 텔레포트 상태 및 좌표 설정
-            set_teleport(true);
-            set_teleport_x(x);
-            set_teleport_y(y);
-            set_teleport_map(mapId);
-
-			// 클라이언트에 텔레포트 시작 알림
-			SC_Teleport.send(getNetConnection());
-
-			// 이펙트 출력 처리
-			if (effectCheck && effectId > 0) {
-				long ss = SC_SkillSound.pack(getId(), effectId);
-				SC_SkillSound.sendPacked(this, ss);
-				SC_SkillSound.broadcastFastPacked(this, ss);
-			}
-			// 실제 이동 커밋
-            if (!tpThreadDelay(skillCheck ? (getAutoHunt() ? 280 : 30) : 280)) {
-                return;
-            }
-			
-		    committed = true;
-			   
-		} catch (Throwable e) {
-			e.printStackTrace();
-		} finally {
-	        if (!committed) {
-	            tpEndFinish();
-	        }
-	    }
-	}
-
-	/**
-	 * 텔레포트 시 혈맹 아인하사드 축복 버프 맵 체크 및 업데이트
-	 */
-	private void updateClanEinhasadBuff(int targetMapId) {
-		if (getClan() == null || getClan().getEinhasadBlessBuff() == 0) {
-			return;
-		}
-		ClanBuff buff = ClanBuffTable.getBuffList(getClan().getEinhasadBlessBuff());
-		if (buff == null || buff.buffmaplist == null) {
-			return;
-		}
-		// 현재 맵이 버프 대상 맵인지 확인
-		boolean isBuffMap = false;
-		String[] mapList = buff.buffmaplist.split(",");
-		for (String idStr : mapList) {
-			if (Integer.parseInt(idStr.trim()) == targetMapId) {
-				isBuffMap = true;
-				break;
-			}
-		}
-		int currentBuffMap = getClanBuffMap();
-		// 버프 맵에 진입하는 경우
-		if (isBuffMap && currentBuffMap == 0) {
-			setClanBuffMap(targetMapId);
-			addEinhasadBlessper(5);
-			SC_REST_EXP_INFO_NOTI.send(this);
-		} 
-		// 버프 맵에서 벗어나는 경우
-		else if (!isBuffMap && currentBuffMap != 0) {
-			setClanBuffMap(0);
-			addEinhasadBlessper(-5);
-			SC_REST_EXP_INFO_NOTI.send(this);
-		}
-	}
-	// ====== teleport state fields  ======	
-	private volatile boolean teleport;
-
-	public boolean get_teleport() {
-		return teleport;
-	}
-
-	public void set_teleport(boolean b) {
-		this.teleport = b;
-	}
-	
-    public boolean tpThreadDelay(int d) {
-        return CIOThreadCallback.getInstance()
-                .schedulePcTeleport(this, Math.max(1, d));
+    public synchronized void TeleportToLocation(int x, int y, int mapId, int heading, int effectId,
+            boolean effectCheck, boolean skillCheck) {
+        if (teleport || isLogoutStarted()) return;
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+        teleportToLocation(x, y, map, zone, effectId, effectCheck, skillCheck);
     }
 
-    public void tpCommitTeleport() {
+    public synchronized boolean StartRaidRecall(L1NpcInstance boss) {
+        if (teleport || isLogoutStarted() || isDead() || isGhost() || !CCreatureSkillMod.CanAct(this)) return false;
+        final L1Map map = getMap();
+        final int x = boss.getX(), y = boss.getY(), life = boss.npcEventEpoch();
+        final CInstantZone<?> zone = CInstantZoneManager.destination(map.getId());
+        if (!isCurrentRaidRecallBoss(boss, map, x, y, life)
+                || !CCharacterTeleport.hasRaidRecallLanding(this, map, x, y, boss.getHeading())) return false;
+        raidRecallBoss = boss;
+        raidRecallBossLife = life;
+        raidRecallPlayerLife = _deathTaskGeneration;
+        return startTeleport(x, y, map, zone, 169, true, false);
+    }
+
+    private static boolean isCurrentRaidRecallBoss(L1NpcInstance boss, L1Map map, int x, int y, int life) {
+        return boss.getMap() == map && boss.getX() == x && boss.getY() == y
+                && boss.npcEventEpoch() == life && !boss.isDestroyed() && !boss.isDead() && boss.getCurrentHp() > 0
+                && L1WorldMap.getInstance().findMap(map.getId()) == map
+                && CWorld.getInstance().findObject(boss.getId()) == boss;
+    }
+
+    private void teleportToLocation(int x, int y, L1Map map, CInstantZone<?> zone, int effectId,
+            boolean effectCheck, boolean skillCheck) {
+        if (teleport || isLogoutStarted()) return;
+        if (!CCreatureSkillMod.CanAct(this) || !CCharacterTeleport.isDestination(this, x, y, map)) {
+            SC_Paralysis.send(this, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
+            return;
+        }
+        startTeleport(x, y, map, zone, effectId, effectCheck, skillCheck);
+    }
+
+    public record PaidTeleport(int x, int y, L1Map destination, CInstantZone<?> zone,
+            L1Map source, int session, int epoch, int life, boolean skillCheck) {}
+
+    /** Pin the choice of terrain and player lifetime before submitting the item receipt. */
+    public synchronized PaidTeleport PreparePaidTeleport(int x, int y, int mapId, boolean skillCheck) {
+        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+        if (!CCharacterTeleport.isDestination(this, x, y, map)) return null;
+        final var request = new PaidTeleport(x, y, map, zone, getMap(), getSessionStamp(),
+                teleportTimerEpoch, _deathTaskGeneration, skillCheck);
+        return CanPayForTeleport(request) ? request : null;
+    }
+
+    /** Also checked on the DB worker after locking the scroll row, with no actor lock held. */
+    public boolean CanPayForTeleport(PaidTeleport request) {
+        final var client = getNetConnection();
+        if (teleport || isLogoutStarted() || isDead() || isGhost() || getSessionStamp() != request.session()
+                || teleportTimerEpoch != request.epoch() || _deathTaskGeneration != request.life()
+                || getMap() != request.source() || client == null || !client.isCurrentCharacter(this)
+                || !CCreatureSkillMod.CanAct(this)) return false;
+        final L1Map map = request.destination();
+        final CInstantZone<?> zone = request.zone();
+        return L1WorldMap.getInstance().findMap(map.getId()) == map
+                && (zone == null ? CInstantZoneManager.destination(map.getId()) == null : zone.acceptsTeleport(map))
+                && CCharacterTeleport.hasLandingTile(this, request.x(), request.y(), map);
+    }
+
+    public synchronized boolean StartPaidTeleport(PaidTeleport request) {
+        if (!CanPayForTeleport(request)) return false;
+        paidTeleport = startTeleport(request.x(), request.y(), request.destination(), request.zone(),
+                169, true, request.skillCheck());
+        return paidTeleport;
+    }
+
+    private boolean startTeleport(int x, int y, L1Map map, CInstantZone<?> zone, int effectId,
+            boolean effectCheck, boolean skillCheck) {
+        pendingFollowerTeleports = 0;
+        final int epoch = ++teleportTimerEpoch;
+        teleportX = x;
+        teleportY = y;
+        teleportDestinationZone = zone;
+        teleportDestinationMap = map;
+        teleport = true;
+        boolean armed = false;
         try {
-            L1Teleport.getInstance().doTeleportation(this);
-        } catch (Throwable t) {
-            t.printStackTrace();
+            if (!SC_Teleport.send(getNetConnection())) return false;
+            if (effectCheck && effectId > 0) {
+                long sound = SC_SkillSound.pack(getId(), effectId);
+                SC_SkillSound.sendPacked(this, sound);
+                SC_SkillSound.broadcastFastPacked(this, sound);
+            }
+            armed = CIOThreadCallback.getInstance().schedulePcTeleport(this,
+                    skillCheck && !getAutoHunt() ? 30L : 280L, epoch);
+            return armed;
+        } finally {
+            if (!armed) finishTeleport(epoch);
         }
     }
 
-	// 텔 끝(무조건 여기서 락/플래그 해제)
-	public void tpEndFinish() {
-        // Any delayed completion from a cancelled/finished teleport is stale.
-        TELEPORT_TIMER_EPOCH.incrementAndGet(this);
-		try {
-			try { set_teleport(false); } catch (Throwable ignored) {}
-			try { _tpLock.set(false); } catch (Throwable ignored) {}
-			try { SC_Paralysis.send(this, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-			} catch (Throwable ignored) {}
-		} catch (Throwable ignored) {}
-	}
-	
+    /** The legacy client ACK re-arms only the currently pending destination. */
+    public synchronized void RescheduleTeleport(int delayMs) {
+        if (!teleport || teleportDestinationMap == null) return;
+        final int epoch = ++teleportTimerEpoch;
+        if (!CIOThreadCallback.getInstance().schedulePcTeleport(this, delayMs, epoch))
+            finishTeleport(epoch);
+    }
+
+    public synchronized void OnTeleport(int session, int epoch) {
+        if (!teleport || teleportTimerEpoch != epoch || getSessionStamp() != session) return;
+        try {
+            final var client = getNetConnection();
+            if (!isLogoutStarted() && client != null && client.isCurrentCharacter(this)
+                    && (!isDead() || RaidSpace.getInstance().isInInstance(this))) {
+                if (raidRecallBoss != null) {
+                    completeRaidRecall();
+                } else if (!completeTeleport(teleportX, teleportY, teleportDestinationMap, teleportDestinationZone, false)
+                        && paidTeleport) {
+                    SC_SystemMessage.send(this, "이동 비용은 처리됐지만 목적지에 도착할 수 없습니다.");
+                }
+            }
+        } finally {
+            finishTeleport(epoch);
+        }
+    }
+
+    private boolean completeTeleport(int x, int y, L1Map map, CInstantZone<?> zone, boolean immediateEffect) {
+        if (map == null || (zone != null && zone.map() != map)) return false;
+        return CInstantZoneManager.tryEnterDestination(map.getId(), zone,
+                () -> CCharacterTeleport.OnTeleport(this, x, y, map, immediateEffect));
+    }
+
+    private void completeRaidRecall() {
+        final L1Map map = teleportDestinationMap;
+        final CInstantZone<?> zone = teleportDestinationZone;
+        final L1NpcInstance boss = raidRecallBoss;
+        if (isDead() || isGhost() || _deathTaskGeneration != raidRecallPlayerLife || getMap() != map
+                || (zone != null && zone.map() != map)) return;
+        CInstantZoneManager.tryEnterDestination(map.getId(), zone,
+                () -> isCurrentRaidRecallBoss(boss, map, teleportX, teleportY, raidRecallBossLife)
+                        && CCharacterTeleport.onRaidRecall(this, map, teleportX, teleportY, boss.getHeading()));
+    }
+
+    public synchronized void CancelTeleport() {
+        if (teleport) finishTeleport(teleportTimerEpoch);
+    }
+
+    public synchronized void RejectTeleportRequest() {
+        if (!teleport) SC_Paralysis.send(this, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
+    }
+
+    private void finishTeleport(int epoch) {
+        if (!teleport || teleportTimerEpoch != epoch) return;
+        teleportTimerEpoch++;
+        teleportDestinationMap = null;
+        teleportDestinationZone = null;
+        raidRecallBoss = null;
+        paidTeleport = false;
+        observerOutboundTeleport = false;
+        try {
+            final var client = getNetConnection();
+            if (client != null && client.isConnected() && client.isCurrentCharacter(this)
+                    && !SC_Paralysis.send(client, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false)) client.kick();
+        } finally {
+            teleport = false;
+        }
+    }
+
+    public void ApplyTeleportClanBuff(int mapId) {
+        final L1Clan clan = getClan();
+        final int blessing = clan == null ? 0 : clan.getEinhasadBlessBuff();
+        final ClanBuff buff = blessing == 0 ? null : ClanBuffTable.getBuffList(blessing);
+
+        final int previous = getClanBuffMap();
+        final boolean applies = buff != null && buff.appliesToMap(mapId);
+        if (applies) {
+            setClanBuffMap(mapId);
+            if (previous >= 0) return;
+            addEinhasadBlessper(5);
+        } else {
+            if (previous < 0) return;
+            setClanBuffMap(-1);
+            addEinhasadBlessper(-5);
+        }
+        SC_REST_EXP_INFO_NOTI.send(this);
+    }
+
     public void teleportunLock(int skillId) {
     	switch (skillId) {
 		case L1SkillId.TELEPORT:
 		case L1SkillId.MASS_TELEPORT:
 		case L1SkillId.TELEPORT_TO_MATHER:
-			tpEndFinish();
+			RejectTeleportRequest();
 			break;
 		}
     }
 
 	
-	private long _autoDropTime;
-	public long getAutoDropTime() {
-		return _autoDropTime;
-	}
-	public void setAutoDropTime(long l) {
-		_autoDropTime = l;
-	}
-	
-	public int _autoCurrentPath;
-	
-	/* 자동사냥 무시 타겟 관련 변수 */
-	private int _autoIgnoreTarget = 0; // 무시할 몹의 ObjectId
-	private long _autoIgnoreTime = 0;  // 언제까지 무시할건지 시간 (Timestamp)
-
-	public int getAutoIgnoreTarget() { return _autoIgnoreTarget; }
-	public void setAutoIgnoreTarget(int id) { this._autoIgnoreTarget = id; }
-
-	public long getAutoIgnoreTime() { return _autoIgnoreTime; }
-	public void setAutoIgnoreTime(long time) { this._autoIgnoreTime = time; }
-
-	private long _autoDelayTime;
-	public long getAutoDelayTime() { return _autoDelayTime; }
-	public void setAutoDelayTime(long l) { _autoDelayTime = l; }
-	
-	private int _autoNearbyMobCount;
-	private long _autoThreatScanTime;
-
-	public int getAutoNearbyMobCount() {
-	    return _autoNearbyMobCount;
-	}
-
-	public void setAutoNearbyMobCount(int count) {
-	    _autoNearbyMobCount = count;
-	}
-
-	public long getAutoThreatScanTime() {
-	    return _autoThreatScanTime;
-	}
-
-	public void setAutoThreatScanTime(long time) {
-	    _autoThreatScanTime = time;
-	}
-	
 	private boolean isAutoHunt = false;
 
 	public boolean getAutoHunt() {
-	    return isAutoHunt;
+		return isAutoHunt;
 	}
 
 	public void setAutoHunt(boolean flag) {
-	    if (isAutoHunt != flag) {
-	        resetAutoRoam();
-	    }
-	    isAutoHunt = flag;
-	}
-	private int _autoRoamMapId = -1;
-	private int _autoRoamState;
-
-	private long _autoRoamHistory0;
-	private long _autoRoamHistory1;
-	private long _autoRoamHistory2;
-	private long _autoRoamHistory3;
-
-	public int getAutoRoamMapId() {
-	    return _autoRoamMapId;
+		isAutoHunt = flag;
 	}
 
-	public void setAutoRoamMapId(int mapId) {
-	    _autoRoamMapId = mapId;
-	}
+    /** The installed PSS lease remains authoritative through quota renewal. */
+    public boolean isPlaySupportHuntingOnMap(int mapId) {
+        final CUserSocket client = getNetConnection();
+        final var lease = client == null ? null : client.getAutomationSession();
+        return lease != null && lease.clientDriven() && lease.playerStamp() == getSessionStamp()
+                && !isDead() && !isGhost() && !isLogoutStarted()
+                && lease.mapId() == mapId && getMapId() == mapId
+                && (lease.quotaCharId() == 0 || lease.quotaCharId() == getId())
+                && client.isGameSessionReady() && client.isCurrentCharacter(this);
+    }
 
-	public int getAutoRoamState() {
-	    return _autoRoamState;
-	}
-
-	public void setAutoRoamState(int state) {
-	    _autoRoamState = state;
-	}
-
-	public long getAutoRoamHistory0() {
-	    return _autoRoamHistory0;
-	}
-
-	public void setAutoRoamHistory0(long value) {
-	    _autoRoamHistory0 = value;
-	}
-
-	public long getAutoRoamHistory1() {
-	    return _autoRoamHistory1;
-	}
-
-	public void setAutoRoamHistory1(long value) {
-	    _autoRoamHistory1 = value;
-	}
-
-	public long getAutoRoamHistory2() {
-	    return _autoRoamHistory2;
-	}
-
-	public void setAutoRoamHistory2(long value) {
-	    _autoRoamHistory2 = value;
-	}
-
-	public long getAutoRoamHistory3() {
-	    return _autoRoamHistory3;
-	}
-
-	public void setAutoRoamHistory3(long value) {
-	    _autoRoamHistory3 = value;
-	}
-
-	public void resetAutoRoam() {
-	    _autoRoamMapId = -1;
-	    _autoRoamState = 0;
-	    _autoRoamHistory0 = 0L;
-	    _autoRoamHistory1 = 0L;
-	    _autoRoamHistory2 = 0L;
-	    _autoRoamHistory3 = 0L;
-	    _autoLocX = 0;
-	    _autoLocY = 0;
-	}
-
-	private int _autoMoveFailCount;
-
-	public int getAutoMoveFailCount() {
-		return _autoMoveFailCount;
-	}
-
-	public void setAutoMoveFailCount(int count) {
-		_autoMoveFailCount = count;
-	}
-	
-	private L1ItemInstance autoTargetItem;
-	public L1ItemInstance getAutoTargetItem() {
-	    return autoTargetItem;
-	}
-
-	public void setAutoTargetItem(L1ItemInstance item) {
-	    this.autoTargetItem = item;
-	}
-	
-	private boolean _isAutoSetting;
-
-	public boolean isAutoSetting() {
-		return _isAutoSetting;
-	}
-
-	public void setAutoSetting(boolean b) {
-		_isAutoSetting = b;
-	}
-
-	private int _autoPolyId;
-
-	public int getAutoPolyID() {
-		return _autoPolyId;
-	}
-
-	public void setAutoPolyID(int i) {
-		_autoPolyId = i;
-	}
-
-	private int _autoLocX;
-
-	public int getAutoLocX() {
-		return _autoLocX;
-	}
-
-	public void setAutoLocX(int i) {
-		_autoLocX = i;
-	}
-
-	private int _autoLocY;
-
-	public int getAutoLocY() {
-		return _autoLocY;
-	}
-
-	public void setAutoLocY(int i) {
-		_autoLocY = i;
-	}
-	
-	private L1Character _autoTarget;
-
-	public L1Character getAutoTarget() {
-		return _autoTarget;
-	}
-
-	public void setAutoTarget(L1Character mon) {
-		_autoTarget = mon;
-	}
-
-	private int _autoMoveCount = 0;
-
-	public int getAutoMoveCount() {
-		return _autoMoveCount;
-	}
-
-	public void setAutoMoveCount(int i) {
-		_autoMoveCount = i;
-	}
-
-    private long _autoSkillDelay;
-
-	public long getAutoSkillDelay() {
-		return _autoSkillDelay;
-	}
-
-	public void setAutoSkillDelay(long i) {
-		_autoSkillDelay = i;
-	}
-	
-	private long _autoTargetSearchTime;
-
-	public long getAutoTargetSearchTime() {
-	    return _autoTargetSearchTime;
-	}
-
-	public void setAutoTargetSearchTime(long time) {
-	    _autoTargetSearchTime = time;
-	}
-
-	private int _autoStatus;
-
-	public int getAutoStatus() {
-		return _autoStatus;
-	}
-
-	public void setAutoStatus(int i) {
-		_autoStatus = i;
-	}
-
-	private long _autoTimeAttack;
-
-	public long getAutoTimeAttack() {
-		return _autoTimeAttack;
-	}
-
-	public void setAutoTimeAttack(long time) {
-		_autoTimeAttack = time;
-	}
-
-	private long _autoTimeMove;
-
-	public long getAutoTimeMove() {
-		return _autoTimeMove;
-	}
-
-	public void setAutoTimeMove(long time) {
-		_autoTimeMove = time;
-	}
-
-	private boolean _autoDead;
-
-	public boolean isAutoDead() {
-		return _autoDead;
-	}
-
-	public void setAutoDead(boolean b) {
-		_autoDead = b;
-	}
-	
-	private int _manaDrainCount = 0;
-	private int _lastTargetId = 0;
-
-	public int get_manaDrainCount() { return _manaDrainCount; }
-	public void set_manaDrainCount(int i) { _manaDrainCount = i; }
-
-	public int get_lastTargetId() { return _lastTargetId; }
-	public void set_lastTargetId(int i) { _lastTargetId = i; }
-	
-	private long _autoTeleportTime;
-
-	public long getAutoTeleportTime() {
-	    return _autoTeleportTime;
-	}
-	public void setAutoTeleportTime(long l) {
-	    _autoTeleportTime = l;
-	}
-	// --- 자동사냥 중 귀환 시 마지막 위치 및 맵 기억 변수 ---
-	private int autoHuntMapId = 0; // 자사하던 맵 ID
-	public int getAutoHuntMapId() {
-		return autoHuntMapId;
-	}
-	public void setAutoHuntMapId(int autoHuntMapId) {
-		this.autoHuntMapId = autoHuntMapId;
-	}
 	
 	private transient volatile int _sessionStamp = 0;
-	public int nextSessionStamp() { return ++_sessionStamp; }
+	public int nextSessionStamp() {
+        final int stamp;
+        final CEquipmentTimer previousEquipmentTimer;
+        synchronized (this) {
+            abandonTeleport();
+            if (IsObserving()) clearObserver();
+            stamp = ++_sessionStamp;
+            previousEquipmentTimer = equipmentTimer;
+        }
+        if (previousEquipmentTimer != null && !previousEquipmentTimer.isForSession(stamp)) {
+            previousEquipmentTimer.cancel();
+        }
+        retireBossTeleportInvitation();
+        InvalidateWarehouseAccess();
+        return stamp;
+    }
+
+    private synchronized void abandonTeleport() {
+        if (!teleport && pendingFollowerTeleports == 0) return;
+        pendingFollowerTeleports = 0;
+        teleportTimerEpoch++;
+        teleportDestinationZone = null;
+        teleportDestinationMap = null;
+        raidRecallBoss = null;
+        paidTeleport = false;
+        observerOutboundTeleport = false;
+        teleport = false;
+    }
 	public int getSessionStamp() { return _sessionStamp; }
 	
 	////////////// 아이템 착용 체크 ///////////////
@@ -8029,10 +6533,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public int getDollHpRegenTick() { return _totalDollHpRegenTick; }
 	public int getDollMpRegenTick() { return _totalDollMpRegenTick; }
 
-	public void resetDollRegenTick() {
-	    _totalDollHpRegenTick = 0;
-	    _totalDollMpRegenTick = 0;
-	}
 	
 	private transient ExpBonusState _expBonusState;
 	public ExpBonusState expBonusState() {
@@ -8041,33 +6541,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	    return s;
 	}
 
-    // -------------------------------------------------------------------
-	// [스피드핵 방어 로직 전용 변수] 
-	// -------------------------------------------------------------------
-	private int _speedHackStrikes = 0;
-	private int _speedHackAnchorX = 0;
-	private int _speedHackAnchorY = 0;
-	private int _speedHackAnchorH = 0;
-
-	public int getSpeedHackAnchorH() {
-		return _speedHackAnchorH;
-	}
-	public void setSpeedHackAnchorH(int _speedHackAnchorH) {
-		this._speedHackAnchorH = _speedHackAnchorH;
-	}
-	public int getSpeedHackStrikes() { return _speedHackStrikes; }
-	public void setSpeedHackStrikes(int strikes) { _speedHackStrikes = strikes; }
-	public void addSpeedHackStrike() { _speedHackStrikes++; }
-	public void reduceSpeedHackStrike() { 
-		if (_speedHackStrikes > 0) _speedHackStrikes--; 
-	}
-	public int getSpeedHackAnchorX() { return _speedHackAnchorX; }
-	public void setSpeedHackAnchorX(int x) { _speedHackAnchorX = x; }
-
-	public int getSpeedHackAnchorY() { return _speedHackAnchorY; }
-	public void setSpeedHackAnchorY(int y) { _speedHackAnchorY = y; }
-	
-	private final SlotChangeManager _slotChange = new SlotChangeManager(this);
+	private final SwapSlotItems _slotChange = new SwapSlotItems(this);
 	public int getSlotNumber() {
 		return _slotChange.getSlotNumber();
 	}
@@ -8104,19 +6578,18 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	 * 캐릭터 상속으로 인해 노드 객체를 많이 생성하기 때문에 피시인스턴스로 이관
 	 */
 	private volatile L1SmallIntMap<L1NpcInstance> _petlist;
-	private volatile L1SmallIntMap<L1SupportInstance> _supportlist;
 	private volatile L1SmallIntMap<L1DollInstance> _dolllist;
 	private volatile L1SmallIntMap<L1FollowerInstance> _followerlist;
 
 	@Override
 	public void dispose() {
+        blockList = null;
+        setFishing(false);
+        postInfo = null;
+        communitySession = null;
 		if (_petlist != null) {
 			_petlist.clear();
 			_petlist = null;
-		}
-		if (_supportlist != null) {
-			_supportlist.clear();
-			_supportlist = null;
 		}
 		if (_dolllist != null) {
 			_dolllist.clear();
@@ -8126,9 +6599,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 			_followerlist.clear();
 			_followerlist = null;
 		}
-		_creatureController.ClearItemDelays();
-		_fishingRod = null;
-		_fishingitem = null;
+		sharedReuseDelaysOfItems.RemoveReuseDelayAll();
 
 		try {
 			super.dispose();
@@ -8139,18 +6610,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 		}
 	}
 	
-	public boolean addItemDelay(int delayId, int delayTime) {
-	    return _creatureController.AddItemDelay(delayId, delayTime);
-	}
-
-	public void removeItemDelay(int delayId) {
-	    _creatureController.RemoveItemDelay(delayId);
-	}
-
-	public boolean hasItemDelay(int delayId) {
-	    return _creatureController.HasItemDelay(delayId);
-	}
-
 	private L1SmallIntMap<L1NpcInstance> ensurePetList() {
 	    L1SmallIntMap<L1NpcInstance> list = _petlist;
 
@@ -8164,25 +6623,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	        if (list == null) {
 	            list = new L1SmallIntMap<L1NpcInstance>(2);
 	            _petlist = list;
-	        }
-
-	        return list;
-	    }
-	}
-
-	private L1SmallIntMap<L1SupportInstance> ensureSupportList() {
-	    L1SmallIntMap<L1SupportInstance> list = _supportlist;
-
-	    if (list != null) {
-	        return list;
-	    }
-
-	    synchronized (this) {
-	        list = _supportlist;
-
-	        if (list == null) {
-	            list = new L1SmallIntMap<L1SupportInstance>(1);
-	            _supportlist = list;
 	        }
 
 	        return list;
@@ -8292,26 +6732,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	            : Collections.<Integer, L1DollInstance>emptyMap();
 	}
 
-	public void addSupport(L1SupportInstance support) {
-	    ensureSupportList().put(support.getId(), support);
-	}
-
-	public void removeSupport(L1SupportInstance support) {
-	    final L1SmallIntMap<L1SupportInstance> list = _supportlist;
-
-	    if (list != null) {
-	        list.remove(support.getId());
-	    }
-	}
-
-	public Map<Integer, L1SupportInstance> getSupportList() {
-	    final L1SmallIntMap<L1SupportInstance> list = _supportlist;
-
-	    return list != null
-	            ? list
-	            : Collections.<Integer, L1SupportInstance>emptyMap();
-	}
-
 	public void addFollower(L1FollowerInstance follower) {
 	    ensureFollowerList().put(follower.getId(), follower);
 	}
@@ -8373,11 +6793,6 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	    return token != 0 && this.fouToken == token && fouHitsConsumed >= fouHitsTotal;
 	}
 
-	public int fouGetRemainCharges(int token) {
-	    if (token == 0 || fouToken != token) return 0;
-	    return fouRemainCharges;
-	}
-
 	public void fouClear() {
 	    fouToken = 0;
 	    fouRemainCharges = 0;
@@ -8392,16 +6807,27 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	public void setTargetId(int targetId) {
 		this.targetId = targetId;
 	}
+    private volatile boolean cloakInvisibility;
+
+    public boolean isCloakInvisible() {
+        return cloakInvisibility && hasSkillEffect(L1SkillId.INVISIBILITY) && !isGm() && !isGmInvis();
+    }
+
+    public void clearCloakInvisibility() {
+        cloakInvisibility = false;
+    }
+
 	/**
 	 * 투명 아이템 사용
 	 */
 	public void invisibleItem() {
-	    if (hasSkillEffect(L1SkillId.INVISIBILITY)) {
+	    if (hasSkillEffect(L1SkillId.INVISIBILITY) || CCastleSiegeManager.isNearActiveGuardianTower(this)) {
 	        return;
 	    }
 	    removeSkillEffect(L1SkillId.BLIND_HIDING);
 	    setSkillEffect(L1SkillId.INVISIBILITY, 0);
-	
+        cloakInvisibility = true;
+
 	    invisible();
 	}
 
@@ -8412,21 +6838,17 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 
 	    // 본인
 	    SC_Invis.send(this, getId(), 1);
-		NpcEventFactory.onPlayerInvisibility(this);
+		NpcEventFactory.onPlayerCloakInvisibility(this);
 	    // 인형 제거
-	    if (getDollList() != null) {
-	        for (L1DollInstance doll : getDollList().values()) {
-	            if (doll != null) {
-	                doll.deleteDoll(false);
-	            }
-	        }
+	    for (L1DollInstance doll : getDollList().values()) {
+	        if (doll != null) doll.deleteDoll(false);
 	    }
 
-	    final L1Party party = isInParty() ? getParty() : null;
+	    final CParty party = isInParty() ? getParty() : null;
 
 	    final int clanId = getClanid();
 
-	    for (L1PcInstance viewer : L1World.getInstance() .getVisiblePlayerFast(this)) {
+	    for (L1PcInstance viewer : CWorld.getInstance() .getVisiblePlayerFast(this)) {
 	        if (viewer == null) {
 	            continue;
 	        }
@@ -8481,8 +6903,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	 * 캐릭터 화면에 복구
 	 */
 	public void delInvisObject() {
-
-	    
+        if (!hasSkillEffect(L1SkillId.INVISIBILITY)) clearCloakInvisibility();
 
 	    // Preserve self-first then per-viewer put-object -> invisibility FIFO.
 	    final int objectId = getId();
@@ -8491,7 +6912,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	            wire -> wire.put((byte) l1j.server.server.Opcodes.S_INVISIBLE)
 	                    .putInt(objectId).put((byte) 0),
 	            Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-	        for (L1PcInstance viewer : L1World.getInstance().getVisiblePlayerFast(this)) {
+	        for (L1PcInstance viewer : CWorld.getInstance().getVisiblePlayerFast(this)) {
 	            if (viewer == null) continue;
 	            SC_WorldPutObject.get(viewer.getNetConnection(), this);
 	            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedInvis, viewer);
@@ -8509,14 +6930,14 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	        return;
 	    }
 
-	    final L1Party party =
+	    final CParty party =
 	            isInParty() ? getParty() : null;
 
 	    final int clanId =
 	            getClanid();
 
 	    for (L1PcInstance target
-	            : L1World.getInstance()
+	            : CWorld.getInstance()
 	                    .getVisiblePlayerFast(this)) {
 
 	        if (target == null
@@ -8551,14 +6972,14 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	        return;
 	    }
 
-	    final L1Party party =
+	    final CParty party =
 	            isInParty() ? getParty() : null;
 
 	    final int clanId =
 	            getClanid();
 
 	    for (L1PcInstance target
-	            : L1World.getInstance()
+	            : CWorld.getInstance()
 	                    .getVisiblePlayerFast(this)) {
 
 	        if (target == null
@@ -8593,7 +7014,7 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	        return;
 	    }
 
-	    final CIOClient client = viewer.getNetConnection();
+	    final CUserSocket client = viewer.getNetConnection();
 
 	    if (showName) {
 	        SC_WorldPutObject.getDetectedInvis(
@@ -8617,81 +7038,123 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	 * User::InSight / OutOfSight 쪽에서 사용할 최종  화면 판정.
 	 * 화면 모양은  Point.isInScreen()을 그대로 사용한다.
 	 */
-	public boolean canSeeObject(L1Object obj) {
+	public boolean canSeeObject(CWorldObject obj) {
 		if (obj == null || obj == this) {
 			return false;
 		}
-		if (obj.getMapId() != getMapId()) {
+		if (obj.getMap() != getMap()) {
 			return false;
 		}
 		
 		final int range = Config.PC_RECOGNIZE_RANGE;
 		if (range == -1) {
-			return getLocation().isInScreen(obj.getLocation());
+			return isInScreen(obj);
 		}
-		return getLocation().getTileLineDistance(obj.getLocation()) <= range;
+		return getTileLineDistance(obj) <= range;
 	}
 
-	
-	public void inSight(L1Object obj) {
-		if (obj == null || obj == this || knownsObject(obj) || !canSeeObject(obj)) {
+	private boolean hasSightPresence() {
+		return getClusterMapId() >= 0 && !isLogoutStarted();
+	}
+
+	public void inSight(CWorldObject obj) {
+		if (!hasSightPresence() || obj == null || obj == this
+				|| (obj instanceof L1PcInstance pc && !pc.hasSightPresence())
+				|| knownsObject(obj) || !canSeeObject(obj)) {
 			return;
 		}
 		obj.onPerceive(this);
 
 	}
 
-	public void outOfSight(L1Object obj) {
+	public void outOfSight(CWorldObject obj) {
+		if (obj instanceof L1ItemInstance item) {
+			L1GroundInventory.forgetItem(this, item);
+			return;
+		}
 		if (obj == null || obj == this || !knownsObject(obj)) {
 			return;
 		}
 
-		removeKnownObject(obj);
-		SC_RemoveObject.send(
-				getNetConnection(),
-				obj);
+		final CWorldObject current = CWorld.getInstance().findObject(obj.getId());
+		if (current != null && current != obj && current.getClusterMapId() >= 0
+				&& knownsObject(current) && canSeeObject(current)) {
+			// The client has the replacement under the same wire ID.
+			removeKnownObject(obj);
+			return;
+		}
+		if (!forgetKnownObject(obj)) return;
+		final var socket = getNetConnection();
+		if (obj instanceof L1ClanJoinInstance sign) {
+			sign.forgetViewer(this);
+			if (socket == null || !socket.isCurrentCharacter(this)) return;
+		}
+		SC_RemoveObject.send(socket, obj);
 	}
 
 	public void onWorldMove(int oldMap, int oldX, int oldY) {
-		
-		for (L1PcInstance viewer : getKnownPlayers()) {
+		if (!hasSightPresence()) return;
+
+		final List<L1PcInstance> scannedPlayers = borrowKnownPlayers();
+        try {
+            for (int scanIndex = 0, scanSize = scannedPlayers.size(); scanIndex < scanSize; scanIndex++) {
+                final L1PcInstance viewer = scannedPlayers.get(scanIndex);
 			if (viewer == null || viewer == this) {
 				continue;
 			}
 			if (!viewer.canSeeObject(this)) {
 				viewer.outOfSight(this);
 			}
-		}
-		for (L1Object known : getKnownObjects()) {
+		
+            }
+        } finally {
+            releaseKnownPlayers(scannedPlayers);
+        }
+		final List<CWorldObject> scannedObjects = borrowKnownObjects();
+        try {
+            for (int scanIndex = 0, scanSize = scannedObjects.size(); scanIndex < scanSize; scanIndex++) {
+                final CWorldObject known = scannedObjects.get(scanIndex);
 			if (known == null || known == this) {
 				continue;
 			}
-			if (!canSeeObject(known)) {
-				outOfSight(known);
-			}
-		}
+			if (!canSeeObject(known)) outOfSight(known);
+		
+            }
+        } finally {
+            releaseKnownObjects(scannedObjects);
+        }
 
-		final List<L1Object> nearby = L1World.getInstance().getClusterGrid().queryNearbyReusable(this, Config.PC_RECOGNIZE_RANGE);
-
-		for (int i = 0, size = nearby.size(); i < size; i++) {
-			final L1Object visible = nearby.get(i);
-
-			if (visible == null || visible == this || !canSeeObject(visible)) {
-				continue;
-			}
-			reconcileSight(visible);
-			if (visible instanceof L1PcInstance) {
-				final L1PcInstance viewer = (L1PcInstance) visible;
-				if (viewer.canSeeObject(this)) {
-					viewer.inSight(this);
-				} else {
-					viewer.outOfSight(this);
+		final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
+		final List<CWorldObject> nearby = grid.borrowNearby(this, Config.PC_RECOGNIZE_RANGE);
+		try {
+			for (int i = 0, size = nearby.size(); i < size; i++) {
+				final CWorldObject visible = nearby.get(i);
+				if (visible == null || visible == this || !canSeeObject(visible)) continue;
+				reconcileSight(visible);
+				if (visible instanceof L1PcInstance viewer) {
+					if (viewer.canSeeObject(this)) viewer.inSight(this);
+					else viewer.outOfSight(this);
 				}
 			}
+		} finally {
+			grid.releaseNearby(nearby);
 		}
 	}
 	
-	public void reconcileSight(L1Object obj) {
+	public void reconcileSight(CWorldObject obj) {
+		// Ground tile containers stay in NPC's spatial lookup, not player AOI.
+		if (obj instanceof L1GroundInventory) return;
+		if (!hasSightPresence()) {
+			outOfSight(obj);
+			return;
+		}
+		if (obj instanceof L1ItemInstance item) {
+			if (!L1GroundInventory.isVisibleGroundItem(this, item))
+				L1GroundInventory.forgetItem(this, item);
+			else if (!knownsObject(item))
+				inSight(item);
+			return;
+		}
 		if (obj == null || obj == this) {
 			return;
 		}
@@ -8714,62 +7177,73 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	}
 	
 	public void refreshSight() {
-		for (L1Object known : getKnownObjects()) {
-			if (known != null && !canSeeObject(known)) {
+		boolean resyncGround = false;
+		if (needsGroundSightRepair()) {
+			groundSightRetry = false;
+			resyncGround = true;
+		}
+		final List<CWorldObject> scannedObjects = borrowKnownObjects();
+        try {
+            for (int scanIndex = 0, scanSize = scannedObjects.size(); scanIndex < scanSize; scanIndex++) {
+                final CWorldObject known = scannedObjects.get(scanIndex);
+			if (known instanceof L1ItemInstance item) {
+				if (!L1GroundInventory.isVisibleGroundItem(this, item))
+					L1GroundInventory.forgetItem(this, item);
+			} else if (known != null && !canSeeObject(known)) {
 				outOfSight(known);
 			}
-		}
-		for (L1Object visible : L1World.getInstance().getClusterGrid().queryNearbyReusable(this, Config.PC_RECOGNIZE_RANGE)) {
-			if (visible == null || visible == this) {
-				continue;
+		
+            }
+        } finally {
+            releaseKnownObjects(scannedObjects);
+        }
+		final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
+		final List<CWorldObject> nearby = grid.borrowNearby(this, Config.PC_RECOGNIZE_RANGE);
+		try {
+			for (CWorldObject visible : nearby) {
+				if (visible == null || visible == this) continue;
+				if (resyncGround && visible instanceof L1ItemInstance item)
+					L1GroundInventory.reconcileItem(this, item, true);
+				else reconcileSight(visible);
 			}
-			reconcileSight(visible);
+		} finally {
+			grid.releaseNearby(nearby);
 		}
 	}
 	
+	public static boolean isHpBarTarget(CWorldObject obj) {
+		if (obj instanceof L1MonsterInstance) {
+			return true;
+		}
+		if (obj instanceof L1PcInstance) {
+			return true;
+		}
+		if (obj instanceof L1SummonInstance) {
+			return true;
+		}
+		if (obj instanceof L1CompanionInstance) {
+			return true;
+		}
+
+		return false;
+	}
+
 	public void updateHpBar() {
 		if (!hasSkillEffect(L1SkillId.GMSTATUS_HPBAR)) {
 			return;
 		}
 
-		for (L1Object visible : L1World.getInstance().getClusterGrid().queryNearbyReusable(this, Config.PC_RECOGNIZE_RANGE)) {
-			if (visible == null
-					|| !canSeeObject(visible)
-					|| !L1HpBar.isHpBarTarget(visible) ) {
-				continue;
+		final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
+		final List<CWorldObject> nearby = grid.borrowNearby(this, Config.PC_RECOGNIZE_RANGE);
+		try {
+			for (CWorldObject visible : nearby) {
+				if (visible == null || !canSeeObject(visible)
+						|| !isHpBarTarget(visible)) continue;
+				SC_HPMeter.send(this, (L1Character) visible);
 			}
-			SC_HPMeter.send(this, (L1Character) visible);
+		} finally {
+			grid.releaseNearby(nearby);
 		}
-	}
-	
-	private L1HateList _autoTargetList = new L1HateList();
-	public L1HateList getAutoTargetList() {
-		return _autoTargetList;
-	}
-	public void setAutoTargetList(L1HateList attackList) {
-		this._autoTargetList = attackList;
-	}
-	public void addAutoTargetList(L1Character mon) {
-		if (_autoTargetList.containsKey(mon)) {
-			return;
-		}
-		_autoTargetList.add(mon, 0);
-	}
-	public void removeAutoTargetList(L1Character mon) {
-		if (mon == null || !_autoTargetList.containsKey(mon)) {
-			return;
-		}
-		_autoTargetList.remove(mon);
-	}
-
-	private boolean _autoTargetDirty;
-
-	public boolean isAutoTargetDirty() {
-		return _autoTargetDirty;
-	}
-
-	public void setAutoTargetDirty(boolean dirty) {
-		_autoTargetDirty = dirty;
 	}
 	
 	// 트루타겟 
@@ -8792,6 +7266,12 @@ for (L1PcInstance pc : L1World.getInstance().getAllPlayers()) {
 	    _trueTargetId = 0;
 	}
 	
+	private final SharedReuseDelaysOfItems sharedReuseDelaysOfItems = new SharedReuseDelaysOfItems();
+
+	public SharedReuseDelaysOfItems getSharedReuseDelaysOfItems() {
+		return sharedReuseDelaysOfItems;
+	}
+
 	private final CCreatureController _creatureController;
 	public CCreatureController getCreatureController() {
 		return _creatureController;

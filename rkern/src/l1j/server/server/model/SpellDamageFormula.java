@@ -1,13 +1,13 @@
 package l1j.server.server.model;
 
-/** 2016 MR/WIS research curve with the 2015 elemental A-coefficient candidate.
- * Stateless primitive arithmetic; ordinary spells against a known PC class only. */
+/** Shared primitive arithmetic for the elemental A and magic-defense B coefficients. */
 public final class SpellDamageFormula {
     private SpellDamageFormula() {}
 
-    // x^10 <= 240^10 < 2^80. Initialized once; no BigInteger/per-hit allocation.
-    private static final long[] POW10_LOW = new long[241];
-    private static final long[] POW10_HIGH = new long[241];
+    private static final int MAX_COEFFICIENT = 1000;
+    // x^10 <= 1000^10 < 2^100. A pair of longs is sufficient.
+    private static final long[] POW10_LOW = new long[MAX_COEFFICIENT + 1];
+    private static final long[] POW10_HIGH = new long[MAX_COEFFICIENT + 1];
     static {
         for (int x = 0; x < POW10_LOW.length; x++) {
             long low = 1L, high = 0L;
@@ -45,16 +45,26 @@ public final class SpellDamageFormula {
         return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, hundredths));
     }
 
+    public static int spellCoefficientA100(int totalInt, long additionalSp, long magicHit, int elementResist) {
+        final long stat = totalInt + additionalSp - 2L * magicHit;
+        final long hundredths = 100L + Math.floorDiv(75L * stat, 8L) - Math.clamp(elementResist, -100, 100);
+        return Math.clamp(hundredths, 0, Integer.MAX_VALUE);
+    }
+
     public static int coefficientB100(int defenderType, int defenderWis, long mrMinusHit) {
         if (!supports(defenderType, defenderWis, mrMinusHit))
             throw new IllegalArgumentException("Unverified class/WIS or MR-MH below 10");
-        final long c100 = classCoefficient100(defenderType) - 2L * (defenderWis / 2);
-        // Approximate only to seed the integer candidate. Correct exact decimal
-        // boundaries without epsilon: k <= c100 / mr^(3/10) iff
-        // k^10 * mr^3 <= c100^10. For instance, 59049=3^10 is exact.
+        return spellCoefficientB100(classCoefficient100(defenderType), defenderWis, mrMinusHit);
+    }
+
+    public static int spellCoefficientB100(int classCoefficient, int defenderWis, long mrMinusHit) {
+        final int c100 = Math.clamp(classCoefficient - 2L * (Math.max(0, defenderWis) / 2), 0, MAX_COEFFICIENT);
+        if (mrMinusHit <= 1L || c100 == 0) return c100;
+        // Correct the floating point estimate at exact decimal boundaries:
+        // k <= c100 / mr^(3/10) iff k^10 * mr^3 <= c100^10.
         int b = (int) Math.floor(c100 * StrictMath.pow((double) mrMinusHit, -0.3));
-        while (b > 0 && !atLeast(b, (int) c100, mrMinusHit)) --b;
-        while (b < 120 && atLeast(b + 1, (int) c100, mrMinusHit)) ++b;
+        while (b > 0 && !atLeast(b, c100, mrMinusHit)) --b;
+        while (b < c100 && atLeast(b + 1, c100, mrMinusHit)) ++b;
         return b;
     }
 
@@ -76,13 +86,13 @@ public final class SpellDamageFormula {
 
     public static int calculate(int rolledDice, int a100, int b100,
             int addedMagicDamage, int damageReduction, int beforeMrBonus, boolean critical) {
-        if (a100 < 0 || b100 < 0 || b100 > 120)
+        if (a100 < 0 || b100 < 0 || b100 > MAX_COEFFICIENT)
             throw new IllegalArgumentException("Invalid formula coefficients");
         long base = ((long) Math.max(0, rolledDice) * a100) / 100L;
         if (critical) base = (base * 3L) / 2L;
         // Existing DIS lawful adjustment is a separate pre-MR skill modifier.
         base = Math.max(0L, base + beforeMrBonus);
-        final long resisted = (base * b100) / 100L;
+        final long resisted = (base / 100L) * b100 + (base % 100L) * b100 / 100L;
         final long result = resisted + (long) addedMagicDamage - damageReduction;
         return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, result));
     }

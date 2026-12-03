@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.model.L1PolyMorph;
+import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
@@ -19,10 +19,9 @@ final class NpcPlayerMenuHandler {
         if (isAsciiNumber(command, 0)) {
             summonMonster(target, command);
         } else if (target.isMagicItem()) {
-            L1PolyMorph.MagicBookPoly(target, command, 1200);
-            target.setMagicItem(false);
+            CTransform.TransformFromBook(target, command, 1200);
         } else {
-            L1PolyMorph.handleCommands(target, command);
+            CTransform.handleCommands(target, command);
         }
     }
 
@@ -90,7 +89,7 @@ final class NpcPlayerMenuHandler {
 			SC_CloseList.send(pc, pc.getId());
 			return;
 		}
-		int charisma = pc.getAbility().getTotalCha() + 6 - petcost;
+		int charisma = pc.GetTotalStatCha() + 6 - petcost;
 		int summoncount = 0;
 		if (levelrange <= 52) {
 			summoncount = charisma / summoncost;
@@ -114,13 +113,13 @@ final class NpcPlayerMenuHandler {
 			summoncount = 2;
 		}
 
-		L1Npc npcTemp = NpcTable.getInstance().getTemplate(summonid);
+        L1Npc npcTemp = CObjectDB.LoadNPC().getTemplate(summonid);
 		if (npcTemp == null) return;
 		L1SummonInstance summon = null;
 		for (int cnt = 0; cnt < summoncount; cnt++) {
 			summon = new L1SummonInstance(npcTemp, pc);
 			if (summonid == 810850 || summonid == 810849 || summonid == 810848) {
-				summon.setPetcost(pc.getAbility().getTotalCha() + 7);
+				summon.setPetcost(pc.GetTotalStatCha() + 7);
 			} else {
 				if (levelrange <= 52) {
 					summon.setPetcost(summoncost);

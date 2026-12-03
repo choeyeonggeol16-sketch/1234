@@ -33,6 +33,10 @@ public class BinaryOutputStream extends OutputStream {
 		_bao = new ByteArrayOutputStream();
 	}
 
+	protected BinaryOutputStream(ByteArrayOutputStream buffer) {
+		_bao = buffer;
+	}
+
 	@Override
 	public void write(int b) throws IOException {
 		_bao.write(b);

@@ -1,22 +1,23 @@
 package l1j.server.server.model.item.Exp;
 
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.Config;
 import l1j.server.server.Account;
-import l1j.server.MJCompanion.Basic.HuntingGround.MJCompanionHuntingGround;
-import l1j.server.server.GameServerSetting;
+import l1j.server.server.auth.captcha.Captcha;
+import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.companion.basic.huntingground.CompanionHuntingGround;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
-import l1j.server.MJCaptchaSystem.MJCaptcha;
-import l1j.server.MJCaptchaSystem.Loader.MJCaptchaLoadManager;
-import l1j.server.MJTemplate.MJRnd;
+import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
+import l1j.server.server.shared.GameRandom;
 
 /**
  * CalcExp.AddExp()에서 "경험치 배수/아인/에메랄드/콤보/캡차/레벨캡" 계산/사이드이펙트 적용
@@ -28,14 +29,19 @@ public final class ExpGainCalculator {
     private ExpGainCalculator() {}
 
     public static int calcAddExpAndApplySideEffects(L1PcInstance pc, int exp) {
+        return calcAddExpWithEffects(pc, exp, null);
+    }
+
+    /** Calculate on the game owner and defer reward effects until a durable receipt commits. */
+    public static int calcAddExpWithEffects(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
         if (pc == null) return 0;
         if (Config.STANDBY_SERVER) return 0;
         if (pc.isGhost()) return 0;
         if (exp <= 0) return 0;
-        return calcImpl(pc, exp);
+        return calcImpl(pc, exp, afterCommit);
     }
 
-    private static int calcImpl(L1PcInstance pc, int exp) {
+    private static int calcImpl(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
         try {
             final int level = pc.getLevel();
             final int mapId = pc.getMapId();
@@ -51,7 +57,7 @@ public final class ExpGainCalculator {
             }
 
             // 동반자 사냥터 share
-            exp = applyCompanionShare(pc, exp);
+            exp = applyCompanionShare(pc, exp, afterCommit);
             if (exp <= 0) return 0;
 
             final boolean pcRoom = pc.PC방_버프;
@@ -65,7 +71,6 @@ public final class ExpGainCalculator {
             double expposion = 1.0;
             double levelupBonus = 1.0;
             double clanBonus = 1.0; 
-            double comboBonus = 1.0;
 
             double comab = 1.0;
 
@@ -92,7 +97,7 @@ public final class ExpGainCalculator {
             L1Clan clan = null;
             if (pc.getClanid() != 0) {
                 clan = pc.getClan();
-                if (clan == null) clan = L1World.getInstance().getClan(pc.getClanid());
+                if (clan == null) clan = CWorld.getInstance().getClan(pc.getClanid());
             }
             if (clan != null && clan.getCastleId() != 0) {
                 BloodBonus += Config.성혈경험치;
@@ -101,29 +106,34 @@ public final class ExpGainCalculator {
             // =========================================================
             // Skill effects
             // =========================================================
-            final boolean sk_dragon_set   = pc.hasSkillEffect(L1SkillId.DRAGON_SET);
-            final boolean sk_hunter1      = pc.hasSkillEffect(L1SkillId.HUNTER_BLESS);
-            final boolean sk_hunter3      = pc.hasSkillEffect(L1SkillId.HUNTER_BLESS3);
-            final boolean sk_togo         = pc.hasSkillEffect(L1SkillId.TOGO_BUFF);
-            final boolean sk_comaB        = pc.hasSkillEffect(L1SkillId.COMA_B);
-            final boolean sk_exp_potion   = pc.hasSkillEffect(L1SkillId.EXP_POTION);
-            final boolean sk_tam_fruit5   = pc.hasSkillEffect(L1SkillId.Tam_Fruit5);
-            final boolean sk_exp_buff     = pc.hasSkillEffect(L1SkillId.EXP_BUFF);
-            final boolean sk_levelup      = pc.hasSkillEffect(L1SkillId.레벨업보너스);
-            final boolean sk_combo        = pc.hasSkillEffect(80006);
+            final boolean sk_dragon_set   = pc.hasExperienceBonusSkill(ExpBonusState.DRAGON_SET);
+            final boolean sk_hunter1      = pc.hasExperienceBonusSkill(ExpBonusState.HUNTER_BLESS);
+            final boolean sk_hunter3      = pc.hasExperienceBonusSkill(ExpBonusState.HUNTER_BLESS3);
+            final boolean sk_togo         = pc.hasExperienceBonusSkill(ExpBonusState.TOGO_BUFF);
+            final boolean sk_comaB        = pc.hasExperienceBonusSkill(ExpBonusState.COMA_B);
+            final boolean sk_exp_potion   = pc.hasExperienceBonusSkill(ExpBonusState.EXP_POTION);
+            final boolean sk_tam_fruit5   = pc.hasExperienceBonusSkill(ExpBonusState.TAM_FRUIT_5);
+            final boolean sk_exp_buff    = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BUFF);
+            final boolean sk_levelup     = pc.hasExperienceBonusSkill(ExpBonusState.LEVEL_UP_BONUS);
             
             // 커스텀 스킬 이펙트 2종 
-            final boolean sk_exp10        = pc.hasSkillEffect(L1SkillId.경험치10);
-            final boolean sk_exp20        = pc.hasSkillEffect(L1SkillId.경험치보너스20);
+            final boolean sk_exp10       = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BONUS_10);
+            final boolean sk_exp20       = pc.hasExperienceBonusSkill(ExpBonusState.EXP_BONUS_20);
 
             // (요리류)
-            final boolean cook_1_7  = pc.hasSkillEffect(L1SkillId.COOKING_1_7_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_7_S);
-            final boolean cook_1_15 = pc.hasSkillEffect(L1SkillId.COOKING_1_15_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_15_S) || pc.hasSkillEffect(L1SkillId.BUFF_특별한성장축복);
-            final boolean cook_1_23 = pc.hasSkillEffect(L1SkillId.COOKING_1_23_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_23_S);
-            final boolean cook_soup = pc.hasSkillEffect(L1SkillId.수련자의닭고기스프) || pc.hasSkillEffect(L1SkillId.COOK_GROW) || pc.hasSkillEffect(L1SkillId.COOK_GROW_1);
-            final boolean cook_power= pc.hasSkillEffect(L1SkillId.천하장사버프);
-            final boolean cook_miso = pc.hasSkillEffect(L1SkillId.miso1);
-            final boolean cook_metis= pc.hasSkillEffect(L1SkillId.메티스정성스프);
+            final boolean cook_1_7  = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_7_N)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_7_S);
+            final boolean cook_1_15 = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_15_N)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_15_S)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.SPECIAL_GROWTH_BLESSING);
+            final boolean cook_1_23 = pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_23_N)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOKING_1_23_S);
+            final boolean cook_soup = pc.hasExperienceBonusSkill(ExpBonusState.TRAINING_CHICKEN_SOUP)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOK_GROW)
+                    || pc.hasExperienceBonusSkill(ExpBonusState.COOK_GROW_1);
+            final boolean cook_power = pc.hasExperienceBonusSkill(ExpBonusState.COOK_POWER);
+            final boolean cook_miso = pc.hasExperienceBonusSkill(ExpBonusState.MISO_SOUP);
+            final boolean cook_metis = pc.hasExperienceBonusSkill(ExpBonusState.METIS_SOUP);
 
             // ---- 적용 ----
             if (sk_dragon_set) dragon_SET_bless += 0.2;
@@ -171,21 +181,17 @@ public final class ExpGainCalculator {
             double beginnerBonus = 1.0;
             if (Config.ALT_BEGINNER_BONUS && level <= 65) beginnerBonus += 0.5;
 
-            // ---- 아인/콤보/에메랄드/드래곤류 ----
+            // ---- 아인/에메랄드/드래곤류 ----
             double einhasadBonus = 1.0;
             double emeraldBonus = 1.0;
 
             // One immutable input for this award. Bonus branches never debit
             // blessing; the accepted award has one settlement point below.
             final boolean hasAin = ainBefore > 10000;
-            final boolean emerald = pc.hasSkillEffect(L1SkillId.EMERALD_YES);
-            final boolean purple = pc.hasSkillEffect(L1SkillId.DRAGON_PUPLE);
-            final boolean topaz = pc.hasSkillEffect(L1SkillId.DRAGON_TOPAZ);
+            final boolean emerald = pc.hasExperienceBonusSkill(ExpBonusState.EMERALD_YES);
+            final boolean purple = pc.hasExperienceBonusSkill(ExpBonusState.DRAGON_PUPLE);
+            final boolean topaz = pc.hasExperienceBonusSkill(ExpBonusState.DRAGON_TOPAZ);
             if (hasAccount) {
-                if (ainBefore > 0 && sk_combo) {
-                    final int cc = pc.getComboCount();
-                    if (cc <= 20) comboBonus += cc * 0.1;
-                }
                 if (hasAin) {
                     if (ainBefore <= 18000000) einhasadBonus += 1.0;
                     else if (ainBefore <= 34000000) einhasadBonus += 1.3;
@@ -203,11 +209,8 @@ public final class ExpGainCalculator {
 
             // 혈맹 온라인 버프
             double clanOnlineBonus = 1.0;
-            if (clan != null) {
-                final Object[] online = clan.getOnlineClanMember();
-                if (online != null && online.length >= Config.CLAN_COUNT) {
-                    clanOnlineBonus += Config.혈맹버프퍼센트;
-                }
+            if (clan != null && clan.hasAtLeastOnlineMembers(Config.CLAN_COUNT)) {
+                clanOnlineBonus += Config.혈맹버프퍼센트;
             }
 
             // 랭크
@@ -231,7 +234,6 @@ public final class ExpGainCalculator {
                     * clanBonus
                     * expposion
                     * comab
-                    * comboBonus
                     * einhasadBonus
                     * emeraldBonus
                     * clanOnlineBonus
@@ -263,14 +265,15 @@ public final class ExpGainCalculator {
             add_exp = clampToNextLevel(pc, add_exp);
 
             // 레벨 제한
-            if (level >= Config.LIMITLEVEL && !pc.isGm()) {
+            final int maxLevel = Config.LIMITLEVEL;
+            if (level >= maxLevel && !pc.isGm()) {
                 SC_SystemMessage.send(pc, "레벨제한으로 더이상 경험치 획득이 불가능합니다");
                 return 0;
             }
 
             // max level cap
-            if (level >= GameServerSetting.getInstance().get_maxLevel()) {
-                int maxexp = ExpTable.getExpByLevel(GameServerSetting.getInstance().get_maxLevel() + 1);
+            if (level >= maxLevel) {
+                int maxexp = ExpTable.getExpByLevel(maxLevel + 1);
                 if ((long) pc.getExp() + (long) add_exp >= (long) maxexp) return 0;
             }
 
@@ -279,16 +282,19 @@ public final class ExpGainCalculator {
             // A single eligible hunting award consumes once. Combo belongs in
             // its base once; PC-room and dragon bonuses do not execute another
             // copy of the identical base debit or clan credit.
-            if (hasAin || (ainBefore > 0 && comboBonus > 1.0)) {
-                final double eligible = Math.max(0.0, exp * comboBonus);
+            if (hasAin) {
+                final double eligible = Math.max(0.0, exp);
                 final double calculated = SC_REST_EXP_INFO_NOTI.calcDecreaseCharacterEinhasad(pc, eligible, ainBefore);
                 final int debit = (int) Math.max(0.0, Math.min(Integer.MAX_VALUE, calculated));
-                if (debit > 0) account.addBlessOfAin(-debit, pc);
-                if (clan != null) clan.addBlessCount((int) Math.min(Integer.MAX_VALUE, eligible));
-                if (hasAin && pcRoom) SC_PacketBox.send(pc, 82, pc);
-                if (hasAin && account.getBlessOfAin() <= 10000) {
-                    if (purple && !emerald) pc.removeSkillEffect(L1SkillId.DRAGON_PUPLE);
-                    else if (topaz && !emerald) pc.removeSkillEffect(L1SkillId.DRAGON_TOPAZ);
+                final int clanCredit = (int) Math.min(Integer.MAX_VALUE, eligible);
+                final int expiredSkill = emerald ? 0 : purple ? L1SkillId.DRAGON_PUPLE
+                        : topaz ? L1SkillId.DRAGON_TOPAZ : 0;
+                if (afterCommit == null) {
+                    applyBlessingEffects(pc, account, clan, debit, clanCredit, hasAin, pcRoom, expiredSkill);
+                } else {
+                    final L1Clan creditedClan = clan;
+                    afterCommit.accept(() -> applyBlessingEffects(pc, account, creditedClan, debit, clanCredit,
+                            hasAin, pcRoom, expiredSkill));
                 }
             }
             return add_exp;
@@ -303,8 +309,17 @@ public final class ExpGainCalculator {
     // 내부 유틸
     // ---------------------------
 
-    private static int applyCompanionShare(L1PcInstance pc, int exp) {
-        MJCompanionHuntingGround hground = MJCompanionHuntingGround.get_hunting_ground(pc.getMapId());
+    private static void applyBlessingEffects(L1PcInstance pc, Account account, L1Clan clan, int debit,
+            int clanCredit, boolean hasAin, boolean pcRoom, int expiredSkill) {
+        if (debit > 0) account.addBlessOfAin(-debit, pc);
+        if (clan != null) clan.addBlessCount(clanCredit);
+        if (hasAin && pcRoom) SC_PacketBox.send(pc, 82, pc);
+        if (hasAin && expiredSkill != 0 && account.getBlessOfAin() <= 10000)
+            pc.removeSkillEffect(expiredSkill);
+    }
+
+    private static int applyCompanionShare(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
+        CompanionHuntingGround hground = CompanionHuntingGround.get_hunting_ground(pc.getMapId());
         if (hground != null) {
             double mag = hground.get_magnification_by_exp();
             if (mag > 0) {
@@ -314,7 +329,13 @@ public final class ExpGainCalculator {
                     int share = (int) shareL;
 
                     exp -= share;
-                    if (pc.get_companion() != null) pc.get_companion().update_exp(share);
+                    final var companion = pc.get_companion();
+                    if (companion != null) {
+                        if (afterCommit == null) companion.update_exp(share);
+                        else afterCommit.accept(() -> {
+                            if (pc.get_companion() == companion) companion.update_exp(share);
+                        });
+                    }
                 }
             }
         }
@@ -343,20 +364,20 @@ public final class ExpGainCalculator {
             return true;
         }
         
-        MJCaptcha captcha = pc.get_captcha();
+        Captcha captcha = pc.get_captcha();
         if (captcha == null) captcha = pc.create_captcha();
 
         if (captcha.is_keep_captcha()) {
-            if (captcha.inc_relay_count() >= MJCaptchaLoadManager.CAPTCHA_RELAY_COUNT) {
+            if (captcha.inc_relay_count() >= CaptchaLoadManager.CAPTCHA_RELAY_COUNT) {
                 captcha.do_fail(pc);
             }
         } else {
-            if (MJCaptchaLoadManager.CAPTCHA_IS_RUNNING) {
-                if (!captcha.is_pass_captcha() && MJRnd.isWinning(1000000, MJCaptchaLoadManager.CAPTCHA_SHOW_PROBABILITY_BYMILLIMON)) {
+            if (CaptchaLoadManager.CAPTCHA_IS_RUNNING) {
+                if (!captcha.is_pass_captcha() && GameRandom.isWinning(1000000, CaptchaLoadManager.CAPTCHA_SHOW_PROBABILITY_BYMILLIMON)) {
                     if (pc.getAutoHunt()) {
                         return false; 
                     }
-                    captcha.drain_captcha(pc);
+                    return captcha.tryDrainCaptcha(pc);
                 }
             }
         }

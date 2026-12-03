@@ -1,6 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import java.util.concurrent.RejectedExecutionException;
@@ -8,10 +8,10 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -26,7 +26,7 @@ public final class CS_RankControl {
 
     private CS_RankControl() {}
 
-    public static void handle(CIOClient client, int type, int rank, String name) {
+    public static void handle(CUserSocket client, int type, int rank, String name) {
 
         if (client == null) {
             return;
@@ -39,7 +39,7 @@ public final class CS_RankControl {
         }
 
         try {
-            final L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+            final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
 
             switch (type) {
 
@@ -96,7 +96,7 @@ public final class CS_RankControl {
         }
     }
 
-    private static void handleRankAssignment(CIOClient client, L1PcInstance pc, L1Clan clan, int rank, String name) throws Exception {
+    private static void handleRankAssignment(CUserSocket client, L1PcInstance pc, L1Clan clan, int rank, String name) throws Exception {
 
    
         if (clan == null) {
@@ -114,7 +114,7 @@ public final class CS_RankControl {
             SC_SystemMessage.send(pc, "계급 부여 실패 : 계급 부여 권한이 없음.");
             return;
         }
-        final L1PcInstance onlineTarget = L1World.getInstance().getPlayer(name);
+        final L1PcInstance onlineTarget = CWorld.getInstance().getPlayer(name);
 
         if (onlineTarget != null) {
             if (onlineTarget.getClanid() != pc.getClanid()) {
@@ -133,7 +133,7 @@ public final class CS_RankControl {
         // before the snapshot is restored. The owner handoff revalidates all
         // mutable privileges and the live target before applying the result.
         final l1j.server.server.templates.L1CharName known =
-                CharacterTable.getInstance().getCharName(name);
+                CUserDb.getInstance().GetCharName(name);
         if (known == null || known.getId() <= 0) {
             SC_SystemMessage.send(pc, "그러한 캐릭터는 없습니다.");
             return;
@@ -144,7 +144,7 @@ public final class CS_RankControl {
             CacheD.getInstance().submitDbJobOrdered(targetId, () -> {
                 final L1PcInstance restored;
                 try {
-                    restored = CharacterTable.getInstance().restoreCharacter(name);
+                    restored = CUserDb.getInstance().GetUser(name);
                 } catch (Exception failure) {
                     LOG.log(Level.WARNING, "Offline rank target load failed: " + name, failure);
                     CIOThreadCallback.getInstance().completeSession(client, () ->
@@ -154,7 +154,7 @@ public final class CS_RankControl {
                 if (!CIOThreadCallback.getInstance().completeSession(client, () -> {
                     if (client.getActiveChar() != pc || pc.isGhost()
                             || pc.getClanid() != sourceClanId
-                            || L1World.getInstance().getClan(sourceClanId) != clan
+                            || CWorld.getInstance().getClan(sourceClanId) != clan
                             || (!pc.isCrown() && pc.getClanRank() != L1Clan.수호
                                     && pc.getClanRank() != L1Clan.부군주)) {
                         return;
@@ -162,7 +162,7 @@ public final class CS_RankControl {
                     // The offline character may have logged in while the DB
                     // worker was loading it. Never save a detached snapshot
                     // over a freshly connected instance.
-                    final L1PcInstance live = L1World.getInstance().getPlayer(name);
+                    final L1PcInstance live = CWorld.getInstance().getPlayer(name);
                     final L1PcInstance target = live != null ? live : restored;
                     if (target == null || target.getId() != targetId
                             || target.getClanid() != sourceClanId) {

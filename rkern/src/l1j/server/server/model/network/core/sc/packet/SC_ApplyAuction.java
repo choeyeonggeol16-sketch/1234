@@ -8,10 +8,9 @@ import java.sql.SQLException;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 import l1j.server.server.Account;
 
@@ -43,9 +42,9 @@ public final class SC_ApplyAuction {
 
     public static boolean send(L1PcInstance receiver, int objectId, String houseNumber) {
         if (receiver == null) return false;
-        final CIOClient client = receiver.getNetConnection();
+        final CUserSocket client = receiver.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket conn = client.getConnection();
+        final CUserSocket conn = client;
         final Account account = client.getAccount();
         if (conn == null || !conn.isClientConnected() || account == null
                 || client.getActiveChar() != receiver) return false;
@@ -62,7 +61,7 @@ public final class SC_ApplyAuction {
                     return;
                 }
                 CIOThreadCallback.getInstance().completeSessionReply(client, () -> {
-                    if (client.isConnected() && client.getConnection() == conn
+                    if (client.isConnected() && client == conn
                             && conn.isClientConnected() && client.getAccount() == account
                             && client.getActiveChar() == receiver
                             && receiver.getNetConnection() == client) {
@@ -82,7 +81,7 @@ public final class SC_ApplyAuction {
         return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
     }
 
-    private static boolean sendPrepared(CIOClient client, CUserSocket conn,
+    private static boolean sendPrepared(CUserSocket client, CUserSocket conn,
             int objectId, String houseNumber, long auctionValues) {
         final int price = (int) auctionValues;
         final int bidder = (int) (auctionValues >> 32);
@@ -94,7 +93,7 @@ public final class SC_ApplyAuction {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_HYPERTEXT_INPUT);
             buffer.writeD(objectId);
             buffer.writeD(0);

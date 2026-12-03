@@ -1,18 +1,19 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.Instance.L1PcInstance;
-
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.MJKDASystem.MJKDA;
-import l1j.server.MJKDASystem.MJKDALoadManager;
+
+import l1j.server.server.Opcodes;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
+import l1j.server.server.model.character.combat.statistics.KdaLoadManager;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_ChartRank {
     private static final Logger LOG = Logger.getLogger(SC_ChartRank.class.getName());
@@ -48,15 +49,15 @@ public final class SC_ChartRank {
 
     public static Snapshot getZero() { return ZERO; }
 
-    public static Snapshot get(List<MJKDA> list) {
+    public static Snapshot get(List<CUserKillDeathInfo> list) {
         if (list == null || list.isEmpty()) return ZERO;
         final ArrayList<byte[]> bytes = new ArrayList<>(10);
         try {
             synchronized (list) {
-                for (MJKDA kda : list) {
-                    if (kda == null) continue;
-                    if (kda.kill <= 0) break;
-                    byte[] payload = kda.serialize();
+                for (CUserKillDeathInfo info : list) {
+                    if (info == null) continue;
+                    if (info.getKillCount() <= 0) break;
+                    byte[] payload = info.serialize();
                     if (payload != null && payload.length > 0) {
                         bytes.add(payload);
                         if (bytes.size() >= 10) break;
@@ -67,7 +68,7 @@ public final class SC_ChartRank {
             LOG.log(Level.SEVERE, "SC_ChartRank KDA serialize", e);
         }
         if (bytes.isEmpty()) return ZERO;
-        return new Snapshot(bytes.toArray(new byte[bytes.size()][]), MJKDALoadManager.KDA_TOTAL_PVP, false);
+        return new Snapshot(bytes.toArray(new byte[bytes.size()][]), KdaLoadManager.KDA_TOTAL_PVP, false);
     }
 
 
@@ -75,7 +76,7 @@ public final class SC_ChartRank {
      * payload once for a chart update rather than rewriting the same
      * Snapshot fields for every eligible viewer.
      */
-    public static l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter nativeWriter(Snapshot snap) {
+    public static CSharedBroadcast.NativeWireWriter nativeWriter(Snapshot snap) {
         if(snap==null||snap.wireSize>0xffff)return null;
         return b -> {b.put((byte)Opcodes.S_EXTENDED_PROTOBUF)
              .putShort((short)SC_BASECAMP_CHART_NOTI_PACKET);
@@ -86,8 +87,8 @@ public final class SC_ChartRank {
     }
 
 
-    /** WriteBuffer.writeBit uses 32-bit unsigned semantics for negatives. */
-    private static void putBit(java.nio.ByteBuffer out,long value){
+    /** Assemble.writeBit uses 32-bit unsigned semantics for negatives. */
+    private static void putBit(ByteBuffer out,long value){
         if(value<0L)value &= 0xffffffffL;
         while((value & ~0x7fL)!=0L){
             out.put((byte)((value & 0x7fL)|0x80L));
@@ -98,15 +99,15 @@ public final class SC_ChartRank {
 
     public static boolean send(L1PcInstance pc, Snapshot snapshot) {
         if (pc == null || snapshot == null) return false;
-        final CIOClient client = pc.getNetConnection();
+        final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(snapshot.wireSize);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer out = frame.buffer();
+            final Assemble out = frame.buffer();
             out.writeC(Opcodes.S_EXTENDED_PROTOBUF);
             out.writeH(SC_BASECAMP_CHART_NOTI_PACKET);
             if (snapshot.zero) {

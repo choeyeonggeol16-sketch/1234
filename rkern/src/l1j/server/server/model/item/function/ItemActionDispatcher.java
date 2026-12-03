@@ -1,32 +1,31 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.MJCTSystem.Loader.MJCTLoadManager;
-import l1j.server.MJCTSystem.MJCTHandler;
-import l1j.server.MJItemEnchantSystem.MJItemEnchanterLoader;
+import static l1j.server.server.model.item.function.BugRaceControlWandItems.use_bug_down_wand;
+import static l1j.server.server.model.item.function.CashBuffTransactions.강화버프;
+import static l1j.server.server.model.item.function.ChargedRewardBoxItems.UseDurableChargedBox;
+import static l1j.server.server.model.item.function.CombatAbilityItems.쉐도우;
+import static l1j.server.server.model.item.function.CombatAbilityItems.이터니티;
+import static l1j.server.server.model.item.function.CombatAbilityItems.전투지휘봉;
+import static l1j.server.server.model.item.function.CombatSkillItemEffects.군주광역스턴;
+import static l1j.server.server.model.item.function.CombatSkillItemEffects.비전텔레포트;
+import static l1j.server.server.model.item.function.DogFightEnhancementItems.투견조작;
+import static l1j.server.server.model.item.function.NpcRemovalWandItems.useFieldObjectRemovalWand;
+import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.useNpcSpownWand;
+import static l1j.server.server.model.item.function.TopRankerBlessingItems.정상의가호;
+import static l1j.server.server.model.item.function.TopRankerBlessingItems.정상의가호2;
+import static l1j.server.server.model.item.function.TowerTeleportAmulets.useToiTeleportAmulet;
+import static l1j.server.server.model.item.function.TransformationItems.usePolyPotion;
+import static l1j.server.server.model.item.function.WandInspectionItems.serchdroplist2;
+import static l1j.server.server.model.item.function.WandInspectionItems.useFieldObjectRemovalWand1;
+
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.classchange.ClassChange;
-import l1j.server.server.templates.L1BookMark;
-import static l1j.server.server.model.item.function.CombatAbilityItems.쉐도우;
-import static l1j.server.server.model.item.function.CombatAbilityItems.이터니티;
-import static l1j.server.server.model.item.function.CombatAbilityItems.전투지휘봉;
-import static l1j.server.server.model.item.function.NpcRemovalWandItems.useFieldObjectRemovalWand;
-import static l1j.server.server.model.item.function.BugRaceControlWandItems.use_bug_down_wand;
-import static l1j.server.server.model.item.function.TopRankerBlessingItems.정상의가호;
-import static l1j.server.server.model.item.function.TopRankerBlessingItems.정상의가호2;
-import static l1j.server.server.model.item.function.ChargedRewardBoxItems.UseDurableChargedBox;
-import static l1j.server.server.model.item.function.EquipmentItemActions.handleArmorUse;
-import static l1j.server.server.model.item.function.EquipmentItemActions.handleWeaponUse;
-import static l1j.server.server.model.item.function.WandInspectionItems.serchdroplist2;
-import static l1j.server.server.model.item.function.WandInspectionItems.useFieldObjectRemovalWand1;
-import static l1j.server.server.model.item.function.NpcWandAndSpawnItems.useNpcSpownWand;
-import static l1j.server.server.model.item.function.CashBuffTransactions.강화버프;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.군주광역스턴;
-import static l1j.server.server.model.item.function.CombatSkillItemEffects.비전텔레포트;
-import static l1j.server.server.model.item.function.DogFightEnhancementItems.투견조작;
-import static l1j.server.server.model.item.function.TransformationItems.usePolyPotion;
-import static l1j.server.server.model.item.function.TowerTeleportAmulets.useToiTeleportAmulet;
+import l1j.server.server.model.item.collection.CollectionHandler;
+import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
+import l1j.server.server.model.item.enchant.ItemEnchanter;
+import l1j.server.server.templates.BookmarkSlot;
 
 /** Explicit-ID dispatch. The default retains its original ordered range/use-type rules. */
 final class ItemActionDispatcher {
@@ -34,8 +33,7 @@ final class ItemActionDispatcher {
 
     /** Shared equipment path for the context-free service fast path. */
     static void useEquipment(L1PcInstance pc, L1ItemInstance item, int type2) {
-        if (type2 == 1) handleWeaponUse(pc, item);
-        else if (type2 == 2) handleArmorUse(pc, item);
+        if (pc != null && (type2 == 1 || type2 == 2)) pc.getEquipment().useItem(item);
     }
 
     static ItemActionResult use(ItemActionContext use) {
@@ -57,7 +55,6 @@ final class ItemActionDispatcher {
         int teleportBookSlot = use.teleportBookSlot();
         int storedItemObjectId = use.storedItemObjectId();
         return switch(itemId) {
-            case 700085, 700086 -> AnnouncementItemUse.handleRequestAnnouncement(use);
             case 42656, 90736, 90735, 3000245, 3000244, 3000242, 90737, 6012,
                     6016 -> { UseDurableChargedBox(pc, item); yield ItemActionResult.STOP; }
             case 41922, 41923, 41924, 41925 -> CombatBuffConsumables.handleCastGmBuff(use);
@@ -91,7 +88,7 @@ final class ItemActionDispatcher {
             case 3000237 -> PcRoomConsumables.handlePcRoomGift(use);
             case 600225 -> PcRoomConsumables.handleGrowthPcRoomBuff(use);
             case 3000201 -> PcRoomConsumables.handleSupportBuff(use);
-            case MJCTLoadManager.CTSYSTEM_STORE_ID -> { MJCTHandler.store(pc, item, storedItemObjectId,
+            case CollectionLoadManager.CTSYSTEM_STORE_ID -> { CollectionHandler.store(pc, item, storedItemObjectId,
                     () -> ItemActionCompletion.finishCommittedConsumable(pc, item)); yield ItemActionResult.STOP; }
             case 600226, 3000235, 600227 -> CharacterServiceItems.handleStoreClassChange(use);
             case 40096 -> TransformationScrollItems.handlePolyScroll(use);
@@ -106,6 +103,11 @@ final class ItemActionDispatcher {
                     210117 -> TransformationScrollItems.handleLevelPolyScroll(use);
             case 40317, 30087 -> QuestRepairScrollUse.handleCombineMapFragments(use);
             case 210073, 210077, 500205, 500207 -> QuestTreasureFragmentCombine.handleCombineTreasureFragments(use);
+            case 77100, 77101, 77102, 77103, 77104, 77105, 77106, 77107, 77108, 77109,
+                    77110, 77111, 77112, 77113, 77114, 77115, 77116, 77117, 77118, 77119 -> {
+                l1j.server.server.model.shop.CEquipmentExchange.open(pc, item, use.targetItem());
+                yield ItemActionResult.STOP;
+            }
             case 40126, 40098 -> IdentificationAndScrollItems.handleIdentifyItem(use);
             case 41048, 41049, 41050, 41051, 41052, 41053, 41054, 41055,
                     41056, 41057 -> QuestVoucherExchange.handleVoucher(use);
@@ -253,8 +255,8 @@ final class ItemActionDispatcher {
             case 41315 -> BlessingConsumables.handleHolyWaterOfEva(use);
             case 30055, 3000425, 711 -> { AreaDamageItems.use(pc, item, spellTargetId, itemId); yield ItemActionResult.STOP; }
             case 30071 -> { StarterEquipmentGiftBox.openStarterKit(pc, item); yield ItemActionResult.STOP; }
-            case 700024 -> { L1BookMark.Bookmarkitem(pc, item, itemId, false); yield ItemActionResult.COMPLETE; }
-            case 3000065, 3000256, 3110509, 3000509, 4100446 -> { MJItemEnchanterLoader.getInstance().do_enchant(pc, item, targetItem); yield ItemActionResult.COMPLETE; }
+            case 700024 -> { BookmarkSlot.UseBookmarkItem(pc, item, itemId, false); yield ItemActionResult.COMPLETE; }
+            case 3000065, 3000256, 3110509, 3000509, 4100446 -> { ItemEnchanter.use(pc, item, targetItem); yield ItemActionResult.COMPLETE; }
             case 5558 -> { 정상의가호(pc, item); yield ItemActionResult.COMPLETE; }
             case 55558 -> { 정상의가호2(pc, item); yield ItemActionResult.STOP; }
             case 30116 -> { PureShirtSoapExchange.exchangePureShirt(pc, item, targetItem); yield ItemActionResult.STOP; }

@@ -1,11 +1,11 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
 public final class CS_QueryCastleSecurity {
 
@@ -13,7 +13,7 @@ public final class CS_QueryCastleSecurity {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int objId) {
 
         if (client == null) {
@@ -28,7 +28,7 @@ public final class CS_QueryCastleSecurity {
         }
 
         final L1Clan clan =
-                L1World
+                CWorld
                         .getInstance()
                         .getClan(
                                 pc.getClanid());
@@ -62,7 +62,7 @@ public final class CS_QueryCastleSecurity {
 
         final String status;
 
-        if (MJCastleWarBusiness
+        if (CCastleSiegeManager
                 .getInstance()
                 .getSecurity(castleId) == 0) {
 

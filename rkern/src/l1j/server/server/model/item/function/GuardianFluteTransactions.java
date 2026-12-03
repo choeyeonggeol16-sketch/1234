@@ -3,17 +3,15 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage.CharacterSnapshot;
+import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.utils.CommonUtil;
 
-import java.util.concurrent.ThreadLocalRandom;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1Inventory;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,9 +25,9 @@ final class GuardianFluteTransactions {
 
     static void useGuardianFlute(L1PcInstance pc, L1ItemInstance flute) {
         if (pc == null || flute == null || flute.getItemId() != 40493
-                || pc.getInventory().getItem(flute.getId()) != flute) return;
+                || pc.getInventory().GetByServerID(flute.getId()) != flute) return;
         boolean guardianPresent = false;
-        for (l1j.server.server.model.L1Object visible : pc.getKnownObjects()) {
+        for (l1j.server.server.model.CWorldObject visible : pc.getKnownObjects()) {
             if (visible instanceof l1j.server.server.model.Instance.L1GuardianInstance guardian
                     && guardian.getNpcTemplate() != null
                     && guardian.getNpcTemplate().get_npcId() == 70850) {

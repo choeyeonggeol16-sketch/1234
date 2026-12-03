@@ -1,7 +1,6 @@
 package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.L1InventoryTransaction;
-import l1j.server.server.model.L1ItemDelay;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -47,7 +46,7 @@ final class AdenaVoucherTransactions {
 
         // Enforce the original 2-billion warning as a real projected limit.
         // Using subtraction also avoids an int overflow near MAX_AMOUNT.
-        final int heldAdena = pc.getInventory().countItems(ITEM_ADENA);
+        final int heldAdena = pc.getInventory().GetUnequippedItemAmount(ITEM_ADENA);
         if (heldAdena < 0 || heldAdena > ADENA_EXCHANGE_LIMIT - adena) {
             SC_ServerMessage.send(pc, 3369);
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE,
@@ -71,7 +70,7 @@ final class AdenaVoucherTransactions {
                 SC_ServerMessage.send(pc, 3369);
                 SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE,
                         "20억 아데나 초과시 무용지물됩니다.");
-                L1ItemDelay.onItemUse(pc, item);
+                pc.getSharedReuseDelaysOfItems().UseDelayShareItem(item);
             });
         } catch (IllegalStateException failure) {
             SC_SystemMessage.send(pc, "아이템 처리가 진행 중이거나 환전 한도를 초과했습니다.");

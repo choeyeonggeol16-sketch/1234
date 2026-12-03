@@ -1,12 +1,13 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.shared.GameRandom;
+
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
-import l1j.server.Config;
+import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -26,10 +27,6 @@ import static l1j.server.server.model.item.function.PotionEffects.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.SpellBookItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.*;
-import static l1j.server.server.model.item.function.NearbyItemTargetQueries.*;
-import static l1j.server.server.model.item.function.ResolventItemFacade.*;
-import static l1j.server.server.model.item.function.SupportSummonItems.*;
 import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
 import static l1j.server.server.model.item.function.CombatSkillItemEffects.*;
@@ -52,7 +49,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -64,7 +60,8 @@ final class AccessoryBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private AccessoryBlessingScrollEffects() {}
 
-    static void 악세인챈(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 악세인챈(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
         if (target.getBless() >= 128) {
             pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -82,9 +79,9 @@ final class AccessoryBlessingScrollEffects {
             pc.sendPackets("더 이상 강화는 불가능합니다.");
             return;
         }
-        final boolean success = ThreadLocalRandom.current().nextInt(100) < Config.악세축복1단;
+        final boolean success = GameRandom.nextInt(100) < options.setting("악세축복1단");
         final String name = target.getLogName();
-        try (l1j.server.server.model.L1InventoryTransaction tx =
+        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                 User.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;
@@ -115,7 +112,8 @@ final class AccessoryBlessingScrollEffects {
         }
     }
 
-    static void 악세인챈100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 악세인챈100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
         pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -133,10 +131,10 @@ final class AccessoryBlessingScrollEffects {
         pc.sendPackets("더 이상 강화는 불가능합니다.");
         return;
     }
-    final boolean higher = ThreadLocalRandom.current().nextInt(100) < Config.악세축복3단;
+    final boolean higher = GameRandom.nextInt(100) < options.setting("악세축복3단");
     final int nextLevel = higher ? 8 : 7;
     final String name = target.getLogName();
-    try (l1j.server.server.model.L1InventoryTransaction tx =
+    try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
             User.CheckAndSetPendingUseETCItem(pc,
                     l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
         if (!tx.debit(scroll, 1)) return;

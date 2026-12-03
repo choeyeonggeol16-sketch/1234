@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.L1ChatParty;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Party;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
@@ -11,7 +11,7 @@ public final class CS_ChatParty {
 
     private CS_ChatParty() {}
 
-    public static void handle(CIOClient client, int type, String name) {
+    public static void handle(CUserSocket client, int type, String name) {
 
         if (client == null) {
             return;
@@ -71,7 +71,7 @@ public final class CS_ChatParty {
             return;
         }
 
-        final L1PcInstance target = L1World.getInstance().getPlayer(name);
+        final L1PcInstance target = CWorld.getInstance().getPlayer(name);
 
         if (target == null) {
             SC_ServerMessage.send(pc, 109, name);
@@ -82,17 +82,7 @@ public final class CS_ChatParty {
             return;
         }
 
-        final int targetId = target.getId();
-        boolean memberFound = false;
-
-        for (L1PcInstance member : chatParty.getMembers()) {
-            if (member != null && member.getId() == targetId) {
-                memberFound = true;
-                break;
-            }
-        }
-
-        if (memberFound) {
+        if (chatParty.isMember(target)) {
             chatParty.kickMember(target);
         } else {
             SC_ServerMessage.send(pc, 426, name);
@@ -102,10 +92,11 @@ public final class CS_ChatParty {
     private static void sendPartyInfo(L1PcInstance pc) {
 
         final L1ChatParty chatParty = pc.getChatParty();
+        final L1PcInstance leader = chatParty == null ? null : chatParty.getLeader();
 
-        if (pc.isInChatParty() && chatParty != null && chatParty.getLeader() != null) {
+        if (leader != null) {
             SC_Party.sendHypertext(pc, "party", pc.getId(),
-                    chatParty.getLeader().getName(), chatParty.getMembersNameList());
+                    leader.getName(), chatParty.getMembersNameList());
         } else {
             SC_Party.sendHypertext(pc, "party", pc.getId());
         }

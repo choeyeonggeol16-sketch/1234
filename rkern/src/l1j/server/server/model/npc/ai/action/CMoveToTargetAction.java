@@ -1,42 +1,37 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.shared.GameRandom;
+
+
 import l1j.server.server.model.Instance.L1CastleGuardInstance;
+import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1GuardInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.ai.core.PathFinder;
+import l1j.server.server.model.ai.core.PathNodeWorld;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
 
-/**
- * Native-first target chase.
- *
- * DesirePQ decides WHICH target/action wins.
- * SetMoving owns HOW movement is performed.
- *
- * L1 movement-failure safety policy:
- * - SetMoving.PATH_FAILED increments an L1 navigation-failure counter.
- * - non-failed movement resets this counter; body collision does not count.
- * - after 30 failures the failed target is retired and desires reselected.
- *
- * NC CNPC::dPAttack has separate 30/100 CheckTerritory-failure counters;
- * these are NOT the same as SetMoving.PATH_FAILED. Keep the L1 safety policy
- * separate from NC territory recovery and the existing wander rules.
- */
 public final class CMoveToTargetAction {
 
     private static final int PATH_FAIL_LIMIT = 30;
     private static final int TARGET_CLEAR_DISTANCE = 40;
     private static final byte RESULT_PATH_FAILED = 5;
+    private static final byte RESULT_TARGET_TOO_FAR = 6;
     private static final long PATH_FAIL_DISPATCH_DELAY_MS = 1_000L;
     private static final long DYNAMIC_BLOCK_RETRY_MS = 300L;
     private static final int RESERVED_SLOT_BLOCK_RETRY_LIMIT = 3;
     // Covers one slow animation/tick without leaving a permanent reservation.
     private static final long RESERVED_SLOT_CLAIM_MS = 6_000L;
+    private static final long FAILED_MELEE_POSITION_COOLDOWN_MS = 2_000L;
+    private static final long PASSING_INTENT_MS = 6_000L;
 
     private static final int[] DX =
             { 0, 1, 1, 1, 0, -1, -1, -1 };
@@ -62,13 +57,13 @@ public final class CMoveToTargetAction {
         // target under _moveTargetId. Re-entering onStart() here invalidates
         // the path and can restart an expensive A* search every wake.
         final L1Character currentTarget = creature.getTarget();
-        if (ActionAccess.currentAction(creature)
+        if (CCreatureController.currentAction(creature)
                     == CCreatureController.ACTION_MOVE_TO_TARGET
                 && currentTarget != null
                 && currentTarget.getId() != 0
                 && creature._moveTargetId == currentTarget.getId()) {
             // The next Action may change without resetting this target's path.
-            ActionAccess.pendingAction(creature, pendingAction);
+            CCreatureController.pendingAction(creature, pendingAction);
             return;
         }
 
@@ -87,24 +82,22 @@ public final class CMoveToTargetAction {
             return;
         }
 
-        /*
-         * Preserve the existing L1 consecutive navigation-failure count
-         * across action re-entry. SetMoving.clear() also resets this field;
-         * the CheckTerritory counters in NC dPAttack are separate state.
-         */
         final int pathFindFailCount =
                 creature._pathFindFailCount;
 
         // Retargeting can re-enter this same action without transitionFrom().
         // Retire an obsolete melee hand-off before the next movement tick.
         if (creature instanceof L1MonsterInstance) {
-            discardObsoleteAttackSlot((L1MonsterInstance) creature,
-                    creature.getTarget());
+            final L1MonsterInstance monster = (L1MonsterInstance) creature;
+            AbandonObsoleteAttackLeader(monster, creature.getTarget());
+            // onTick validates old slots so a same-target lost hand-off
+            // cannot be erased before its blocked-state transition.
         }
 
+        SetMoving.clearPassingDestination(creature);
         SetMoving.clear(creature);
         CMoveToTargetWaitAction.clear(creature);
-        ActionAccess.resetMoveBlockedState(creature);
+        CMoveAction.resetMoveBlockedState(creature);
 
         creature._pathFindFailCount =
                 pathFindFailCount;
@@ -130,9 +123,18 @@ public final class CMoveToTargetAction {
         // was sleeping or before its reserved-slot branch runs. Retire that
         // exact hand-off before ATTACK / ability / immobilized early exits.
         // A stale tick for the previous target must not clear its successor.
-        if (creature instanceof L1MonsterInstance
-                && creature.getTarget() == target) {
-            discardObsoleteAttackSlot((L1MonsterInstance) creature, target);
+        boolean lostReservedSlot = false;
+        if (creature instanceof L1MonsterInstance monster
+                && target != null && creature.getTarget() == target) {
+            // A moving target invalidates the old coordinate claim normally.
+            // Only a lost slot for the SAME target position is a failed hand-off.
+            final boolean hadSlot = monster._desireResumeAttackPos != 0
+                    && monster._desireResumeAttackTargetId == target.getId()
+                    && monster._desireResumeAttackTerrain == monster.getMap()
+                    && monster._desireResumeAttackTargetPos
+                        == (((target.getX() & 0xffff) << 16) | (target.getY() & 0xffff));
+            discardObsoleteAttackSlot(monster, target);
+            lostReservedSlot = hadSlot && monster._desireResumeAttackPos == 0;
         }
 
         if (target == null || creature.isDead()
@@ -151,19 +153,24 @@ public final class CMoveToTargetAction {
             }
 
             final int targetDistance =
-                    creature.getLocation()
-                            .getTileLineDistance(
-                                    target.getLocation());
+                    creature.getTileLineDistance(target);
 
             if (targetDistance >= TARGET_CLEAR_DISTANCE) {
-                // Retire only the action's captured target, not a successor.
-                // onEnd() performs the guarded target removal.
-                return CCreatureController.RESULT_INVALID;
+                // The onEnd guard protects a newer target's ownership.
+                return RESULT_TARGET_TOO_FAR;
             }
         }
 
         if (!validTarget(creature, target)) {
             return CCreatureController.RESULT_INVALID;
+        }
+
+        if (lostReservedSlot && creature instanceof L1MonsterInstance monster)
+            return reblockReservedChase(monster, target, actionGeneration, false);
+
+        // Boost the captured ATTACK key once on this verified chase tick.
+        if (creature instanceof L1MonsterInstance) {
+            CDesirePQ.boostExecutedAttack((L1MonsterInstance) creature, target);
         }
 
         if (tryCombatAbility
@@ -176,7 +183,7 @@ public final class CMoveToTargetAction {
 
         if (creature.isAttackPosition(
                 target,
-                creature.getNpcTemplate().get_ranged())) {
+                creature.getAttackRange())) {
 
             creature._pathFindFailCount = 0;
             return CCreatureController.RESULT_DONE;
@@ -186,17 +193,14 @@ public final class CMoveToTargetAction {
             return CCreatureController.RESULT_INVALID;
         }
 
-        if (creature.발묶임상태()) {
+        if (!CCreatureSkillMod.CanMoveNpc(creature)) {
             creature._pathFindFailCount = 0;
             return CCreatureController.RESULT_RUNNING;
         }
 
-        if (ActionAccess.tryMoveToTargetTeleport(
+        if (CMoveToTargetAction.tryMoveToTargetTeleport(
                 creature,
                 target)) {
-
-            SetMoving.clear(creature);
-            creature._pathFindFailCount = 0;
             return CCreatureController.RESULT_RUNNING;
         }
 
@@ -209,61 +213,13 @@ public final class CMoveToTargetAction {
             final L1MonsterInstance monster =
                     (L1MonsterInstance) creature;
 
-            /*
-             * A reserved melee-slot approach is still part of the blocked-A
-             * chase. Before spending another movement tick on A's slot, give
-             * surrounding alternate targets priority over slot-search.
-             *
-             * ATTACKED/SEE can update the PQ while this action owns _target,
-             * so explicitly yield here when B becomes available.
-             */
-            final int resumePacked =
-                    monster._desireResumeAttackPos;
-
-            if (resumePacked != 0
-                    && monster._desireResumeAttackTargetId
-                            == target.getId()) {
-
-                // ATTACKED / SEE_CREATURE already registered other desires.
-                // A temporary blocked lane may yield to those desires, but
-                // never turn an unrelated nearby player into a new enemy.
-                if (CDesirePQ.hasOtherAttack(
-                        monster,
-                        target.getId())) {
-
-                    final int slotX =
-                            (resumePacked >>> 16)
-                                    & 0xffff;
-
-                    final int slotY =
-                            resumePacked
-                                    & 0xffff;
-
-                    /*
-                     * Cancel the reservation BEFORE blockAttackForMoveAround()
-                     * clears the resume fields.
-                     */
-                    clearReservedAttackSlot(
-                            monster);
-
-                    CDesirePQ.blockAttackForMoveAround(
-                            monster,
-                            target,
-                            slotX,
-                            slotY);
-
-                    SetMoving.clear(monster);
-                    monster._pathFindFailCount = 0;
-
-                    // The alternative ATTACK is already admitted by DesirePQ.
-                    // Yield the old CIO generation before rescheduling it.
-                    CCreatureController.rethinkNow(monster);
-                    return CCreatureController.RESULT_RUNNING;
-                }
-            }
+            // A claimed and still usable melee slot belongs to target A.
+            // Another admitted ATTACK desire alone must not preempt it:
+            // CNpcAI queues a genuine higher-priority winner safely.
+            // Only blocked routing below may gate A and select another target.
 
             final byte resumeResult =
-                    tickReservedAttackSlot(
+                    SetMoving(
                             monster,
                             target,
                             actionGeneration);
@@ -272,23 +228,86 @@ public final class CMoveToTargetAction {
                 return resumeResult;
             }
 
+            // Passing position was selected on an earlier blocked tick. Do not
+            // make a second physical step in the same CIO callback.
+            final long passing = SetMoving.getPassingDestination(
+                    monster, target, System.currentTimeMillis());
+            if (passing != SetMoving.NO_POS) {
+                final int wx = SetMoving.unpackX(passing);
+                final int wy = SetMoving.unpackY(passing);
+                if (wx == monster.getX() && wy == monster.getY()) {
+                    SetMoving.clearPassingDestination(monster);
+                } else {
+                    final int beforeX = monster.getX();
+                    final int beforeY = monster.getY();
+                    final byte code = SetMoving.tickToPoint(monster, wx, wy);
+                    if (monster.isDead() || monster.getTarget() != target
+                            || monster.npcActionGeneration() != actionGeneration
+                            || CCreatureController.currentAction(monster) != expectedAction) {
+                        SetMoving.clearPassingDestination(monster);
+                        return CCreatureController.RESULT_INVALID;
+                    }
+                    if (code == SetMoving.RUNNING) {
+                        if (beforeX != monster.getX() || beforeY != monster.getY()) {
+                            UpdateAttackLeaderRelated(monster, target);
+                        }
+                        return CCreatureController.RESULT_RUNNING;
+                    }
+                    SetMoving.clearPassingDestination(monster);
+                    if (code != SetMoving.AT_DISTANCE) {
+                        CCreatureController.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
+                        return CCreatureController.RESULT_RUNNING;
+                    }
+                }
+            }
         }
 
         // The reserved-slot route may have yielded after its path scan.
         // Never continue the generic chase using an obsolete target snapshot.
         if (creature.isDead() || creature.getTarget() != target
                 || creature.npcActionGeneration() != actionGeneration
-                || ActionAccess.currentAction(creature) != expectedAction) {
+                || CCreatureController.currentAction(creature) != expectedAction) {
             return CCreatureController.RESULT_INVALID;
         }
 
         // Relative chase obtains its preferred destination from the native
         // action role. SetMoving remains the only physical movement owner;
         // reserved attack-slot routing above is deliberately unchanged.
+        final int stepBeforeX = creature.getX();
+        final int stepBeforeY = creature.getY();
         final byte move =
                 expectedAction == CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE
                         ? SetMoving.tickRelative(creature, target, desiredDistance)
                         : SetMoving.tick(creature, target, desiredDistance);
+
+        // Detect an actual A->B->A->B chase, not a valid one-way detour.
+        // Movement already committed on this tick; select the next goal only.
+        if (move == SetMoving.RUNNING
+                && (creature.getX() != stepBeforeX || creature.getY() != stepBeforeY)
+                && creature instanceof L1MonsterInstance
+                && creature.getTarget() == target
+                && creature.npcActionGeneration() == actionGeneration
+                && CCreatureController.currentAction(creature) == expectedAction) {
+            final L1MonsterInstance monster = (L1MonsterInstance) creature;
+            UpdateAttackLeaderRelated(monster, target);
+            if (SetMoving.reportChaseStep(monster, target,
+                    stepBeforeX, stepBeforeY, creature.getX(), creature.getY())) {
+                SetMoving.clear(monster);
+                if (CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target)) {
+                    monster._pathFindFailCount = 0;
+                    return CCreatureController.RESULT_RUNNING;
+                }
+                // If every valid melee approach is blocked, stop oscillating
+                // and let the existing DesirePQ blocked/retarget policy decide.
+                final int h = monster.targetDirection(target.getX(), target.getY());
+                final int bx = monster.getX() + (h >= 0 && h < 8 ? DX[h] : 0);
+                final int by = monster.getY() + (h >= 0 && h < 8 ? DY[h] : 0);
+                CDesirePQ.blockAttackForMoveAround(monster, target, bx, by);
+                monster._pathFindFailCount = 0;
+                CCreatureController.think(monster);
+                return CCreatureController.RESULT_RUNNING;
+            }
+        }
 
         if (move == SetMoving.DYNAMIC_BLOCKED) {
             creature._pathFindFailCount = 0;
@@ -331,9 +350,9 @@ public final class CMoveToTargetAction {
                  * promote a bystander just because its body occupies a tile.
                  * Re-evaluate only ATTACK desires already admitted by NPC AI.
                  */
-                if (CDesirePQ.hasOtherAttack(
+                if (CDesirePQ.GetTopDesire(
                         monster,
-                        target.getId())) {
+                        target.getId()) != null) {
 
                     CDesirePQ.blockAttackForMoveAround(
                             monster,
@@ -343,6 +362,16 @@ public final class CMoveToTargetAction {
 
                     // A newly runnable ATTACK must be selected by the AI
                     // owner now, not after A's 300ms collision retry.
+                    CCreatureController.rethinkNow(creature);
+                    return CCreatureController.RESULT_RUNNING;
+                }
+
+                if (NpcEventFactory.addBlockedBodyAttackDesire(
+                        monster, target, blockedX, blockedY,
+                        System.currentTimeMillis()) != null) {
+
+                    CDesirePQ.blockAttackForMoveAround(
+                            monster, target, blockedX, blockedY);
                     CCreatureController.rethinkNow(creature);
                     return CCreatureController.RESULT_RUNNING;
                 }
@@ -359,7 +388,7 @@ public final class CMoveToTargetAction {
                     CDesirePQ.blockAttackForMoveAroundRing(
                             monster, target);
                     SetMoving.clear(monster);
-                    ActionAccess.sleep(creature, DYNAMIC_BLOCK_RETRY_MS);
+                    CCreatureController.sleep(creature, DYNAMIC_BLOCK_RETRY_MS);
                     CCreatureController.think(creature);
                     return CCreatureController.RESULT_RUNNING;
                 }
@@ -374,7 +403,7 @@ public final class CMoveToTargetAction {
                         blockedX,
                         blockedY);
 
-                ActionAccess.sleep(
+                CCreatureController.sleep(
                         creature,
                         DYNAMIC_BLOCK_RETRY_MS);
 
@@ -392,7 +421,7 @@ public final class CMoveToTargetAction {
                 return CCreatureController.RESULT_RUNNING;
             }
 
-            ActionAccess.sleep(
+            CCreatureController.sleep(
                     creature,
                     DYNAMIC_BLOCK_RETRY_MS);
             return CCreatureController.RESULT_RUNNING;
@@ -428,7 +457,7 @@ public final class CMoveToTargetAction {
                         // after which this still-known player disappears.
                         creature._pathFindFailCount = 0;
                         CDesirePQ.blockAttackForMoveAround(monster, target, x, y);
-                        ActionAccess.sleep(creature, DYNAMIC_BLOCK_RETRY_MS);
+                        CCreatureController.sleep(creature, DYNAMIC_BLOCK_RETRY_MS);
                         CCreatureController.think(creature);
                         return CCreatureController.RESULT_RUNNING;
                     }
@@ -472,7 +501,7 @@ public final class CMoveToTargetAction {
                     creature,
                     target,
                     desiredDistance,
-                    ActionAccess.pendingAction(
+                    CCreatureController.pendingAction(
                             creature));
 
             return CCreatureController.RESULT_RUNNING;
@@ -496,7 +525,7 @@ public final class CMoveToTargetAction {
             final byte expectedAction) {
 
         if (creature == null
-                || ActionAccess.currentAction(creature) != expectedAction) {
+                || CCreatureController.currentAction(creature) != expectedAction) {
             return;
         }
 
@@ -516,16 +545,18 @@ public final class CMoveToTargetAction {
         }
 
         switch (result) {
+        case RESULT_TARGET_TOO_FAR:
         case RESULT_PATH_FAILED:
             SetMoving.clear(creature);
             CMoveToTargetWaitAction.clear(creature);
-            ActionAccess.resetMoveBlockedState(creature);
+            CMoveAction.resetMoveBlockedState(creature);
 
             if (creature instanceof L1MonsterInstance && target != null) {
                 if (creature.getTarget() == target) {
-                    // The L1 hate list must retire the same failed enemy as
-                    // CDesirePQ. Otherwise checkTarget() immediately reacquires
-                    // it and repeats the 31 consecutive path failures.
+                    // Retire both the failed path and an out-of-range
+                    // ATTACK from its desire and L1 hate lists. Otherwise
+                    // checkTarget() reacquires the same unreachable enemy
+                    // indefinitely instead of selecting another target.
                     // targetRemove only clears this target; other enemies stay.
                     creature.targetRemove(target);
                 } else {
@@ -533,7 +564,7 @@ public final class CMoveToTargetAction {
                     // failed entry; never clear the current target's state.
                     CDesirePQ.removeAttack(
                             (L1MonsterInstance) creature, target);
-                    creature._hateList.remove(target);
+                    creature.GetHateInfoListOrEmpty().RemoveByCreature(target);
                 }
             } else if ((creature instanceof L1GuardInstance
                     || creature instanceof L1CastleGuardInstance)
@@ -541,11 +572,11 @@ public final class CMoveToTargetAction {
                 creature.tagertClear();
             }
 
-            ActionAccess.pendingAction(
+            CCreatureController.pendingAction(
                     creature,
                     CCreatureController.ACTION_NONE);
 
-            ActionAccess.sleep(
+            CCreatureController.sleep(
                     creature,
                     PATH_FAIL_DISPATCH_DELAY_MS);
 
@@ -557,13 +588,13 @@ public final class CMoveToTargetAction {
             CCreatureController.doPendingAction(
                     creature);
 
-            if (ActionAccess.currentAction(creature)
+            if (CCreatureController.currentAction(creature)
                     == CCreatureController.ACTION_ATTACK
                     && creature.getTarget() == target
                     && validTarget(creature, target)
                     && creature.isAttackPosition(
                             target,
-                            creature.getNpcTemplate().get_ranged())) {
+                            creature.getAttackRange())) {
 
                 CAttackAction.basicAttack(creature, target);
             }
@@ -595,12 +626,15 @@ public final class CMoveToTargetAction {
             return;
         }
         if (creature instanceof L1MonsterInstance) {
-            clearReservedAttackSlot((L1MonsterInstance) creature);
+            final L1MonsterInstance monster = (L1MonsterInstance) creature;
+            AbandonObsoleteAttackLeader(monster, creature.getTarget());
+            clearReservedAttackSlot(monster);
         }
+        SetMoving.clearPassingDestination(creature);
         if (!enteringWait) {
             SetMoving.clear(creature);
             CMoveToTargetWaitAction.clear(creature);
-            ActionAccess.resetMoveBlockedState(creature);
+            CMoveAction.resetMoveBlockedState(creature);
         }
     }
 
@@ -631,18 +665,13 @@ public final class CMoveToTargetAction {
             CDesirePQ.releaseBlockedAttack(monster);
         }
 
+        SetMoving.clearPassingDestination(creature);
         SetMoving.clear(creature);
         CMoveToTargetWaitAction.clear(creature);
-        ActionAccess.resetMoveBlockedState(creature);
+        CMoveAction.resetMoveBlockedState(creature);
         creature._pathFindFailCount = 0;
     }
 
-    /**
-     * Reserved exact melee slot hand-off from MOVE_AROUND.
-     *
-     * Return -1 when there is no valid hand-off and normal chase should run.
-     * Otherwise return a CCreatureController result directly.
-     */
     private static byte tryPassBlockedChase(
             final L1MonsterInstance monster,
             final L1Character target,
@@ -650,31 +679,63 @@ public final class CMoveToTargetAction {
             final byte expectedAction) {
         if (monster.isDead() || monster.getTarget() != target
                 || monster.npcActionGeneration() != generation
-                || ActionAccess.currentAction(monster) != expectedAction) {
+                || CCreatureController.currentAction(monster) != expectedAction) {
             return CCreatureController.RESULT_INVALID;
         }
-        if (!CMoveAroundAction.claimReachableMeleeSlot(monster, target)) {
-            return -1;
-        }
-        final byte result = tickReservedAttackSlot(monster, target, generation);
-        if (result >= 0) {
-            if (SetMoving.debugTraceActor(monster)) {
-                System.out.println("[CHASE-ROUTE-V4] actor=" + monster.getId()
-                        + " pos=" + monster.getX() + "," + monster.getY()
-                        + " slot=" + monster._desireResumeAttackPos
-                        + " result=" + result);
-            }
-            return result;
+        if (CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target)) {
+            final byte result = SetMoving(monster, target, generation);
+            if (result >= 0) return result;
         }
         if (monster.isDead() || monster.getTarget() != target
                 || monster.npcActionGeneration() != generation
-                || ActionAccess.currentAction(monster) != expectedAction) {
+                || CCreatureController.currentAction(monster) != expectedAction) {
             return CCreatureController.RESULT_INVALID;
         }
-        return -1;
+        final int tx = target.getX();
+        final int ty = target.getY();
+        final PathFinder pathFinder = AstarProvider.get();
+        final long preferred = target.GetPassingPosOnSight(
+                monster, tx, ty, pathFinder.targetPassingPositions(),
+                pathFinder.leaderPassingPositions());
+        if (preferred == PathNodeWorld.NO_PATH) return -1;
+        final int x = PathNodeWorld.unpackX(preferred);
+        final int y = PathNodeWorld.unpackY(preferred);
+        if ((x == tx && y == ty)
+                || (x == monster.getX() && y == monster.getY())
+                || !COLLISION.canEnter(
+                        (short) monster.getMapId(), x, y, monster.getId())) {
+            return -1;
+        }
+        if (monster.isDead() || monster.getTarget() != target
+                || target.isDead() || target.getCurrentHp() <= 0
+                || target.getMapId() != monster.getMapId()
+                || target.getX() != tx || target.getY() != ty
+                || monster.npcActionGeneration() != generation
+                || CCreatureController.currentAction(monster) != expectedAction) {
+            return CCreatureController.RESULT_INVALID;
+        }
+        SetMoving.setPassingDestination(monster, target,
+                x, y, System.currentTimeMillis() + PASSING_INTENT_MS);
+        CCreatureController.sleep(monster, 100L);
+        return CCreatureController.RESULT_RUNNING;
     }
 
-    private static byte tickReservedAttackSlot(
+    private static byte reblockReservedChase(final L1MonsterInstance monster,
+            final L1Character target, final int generation, final boolean stepped) {
+        if (monster.npcActionGeneration() != generation || monster.getTarget() != target)
+            return CCreatureController.RESULT_RUNNING;
+        if (monster.isDead() || monster.isDestroyed() || monster.getCurrentHp() <= 0
+                || !validTarget(monster, target)) return CCreatureController.RESULT_INVALID;
+        if (monster.isAttackPosition(target, monster.getAttackRange()))
+            return stepped ? CCreatureController.RESULT_RUNNING : CCreatureController.RESULT_DONE;
+        CDesirePQ.blockAttackForMoveAroundRing(monster, target);
+        // Preserve an already committed step's animation interval.
+        if (!stepped) CCreatureController.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
+        CCreatureController.think(monster);
+        return CCreatureController.RESULT_RUNNING;
+    }
+
+    private static byte SetMoving(
             final L1MonsterInstance monster,
             final L1Character target,
             final int actionGeneration) {
@@ -703,7 +764,7 @@ public final class CMoveToTargetAction {
         /*
          * Target moved: the old reserved tile is no longer its melee slot.
          */
-        if (monster._desireResumeAttackMapId != (short) monster.getMapId()
+        if (monster._desireResumeAttackTerrain != monster.getMap()
                 || monster._desireResumeAttackTargetPos
                         != (((target.getX() & 0xffff) << 16)
                             | (target.getY() & 0xffff))
@@ -714,7 +775,7 @@ public final class CMoveToTargetAction {
                 || !isUsableMeleeSlot(target, slotX, slotY)) {
 
             clearReservedAttackSlot(monster);
-            return -1;
+            return reblockReservedChase(monster, target, actionGeneration, false);
         }
 
         /*
@@ -722,14 +783,14 @@ public final class CMoveToTargetAction {
          * reservation as clear, but a real creature body still wins.
          */
         if (!COLLISION.reserveNpcMove(
-                (short) monster.getMapId(),
+                monster._desireResumeAttackTerrain,
                 slotX,
                 slotY,
                 monster.getId(),
                 RESERVED_SLOT_CLAIM_MS)) {
 
             clearReservedAttackSlot(monster);
-            return -1;
+            return reblockReservedChase(monster, target, actionGeneration, false);
         }
 
         final int oldX = monster.getX();
@@ -753,9 +814,10 @@ public final class CMoveToTargetAction {
                 || oldY != monster.getY();
         if (monster._desireResumeAttackPos != packed
                 || monster._desireResumeAttackTargetId != target.getId()) {
-            return stepped && monster.getTarget() == target
-                    && !monster.isDead()
-                    ? CCreatureController.RESULT_RUNNING : (byte) -1;
+            // A replacement claim belongs to the successor; never clear it.
+            if (monster._desireResumeAttackPos != 0)
+                return CCreatureController.RESULT_RUNNING;
+            return reblockReservedChase(monster, target, actionGeneration, stepped);
         }
         if (monster.isDead() || monster.getCurrentHp() <= 0
                 || !validTarget(monster, target)
@@ -767,45 +829,53 @@ public final class CMoveToTargetAction {
                 || Math.max(Math.abs(slotX - target.getX()),
                             Math.abs(slotY - target.getY())) != 1) {
             clearReservedAttackSlot(monster);
-            return stepped && monster.getTarget() == target
-                    && !monster.isDead()
-                    ? CCreatureController.RESULT_RUNNING : (byte) -1;
+            return reblockReservedChase(monster, target, actionGeneration, stepped);
         }
 
         if (move == SetMoving.RUNNING
                 && (oldX != monster.getX() || oldY != monster.getY())) {
+            UpdateAttackLeaderRelated(monster, target);
             monster._desireResumeAttackBlockedRetries = 0;
             monster._pathFindFailCount = 0;
+            if (SetMoving.reportChaseStep(monster, target,
+                    oldX, oldY, monster.getX(), monster.getY())) {
+                CMoveToTargetRelativeAction.rejectMeleeAttackPosition(
+                        monster, target, slotX, slotY,
+                        System.currentTimeMillis() + FAILED_MELEE_POSITION_COOLDOWN_MS);
+                clearReservedAttackSlot(monster);
+                return reblockReservedChase(monster, target, actionGeneration, true);
+            }
             return CCreatureController.RESULT_RUNNING;
         }
 
-        // A complete occupancy scan found no route to this particular slot.
-        // No step was consumed: let the ordinary chase try another slot NOW,
-        // rather than waiting 300ms repeatedly for an obsolete route to reopen.
-        if (move == SetMoving.DYNAMIC_BLOCKED) {
-            clearReservedAttackSlot(monster);
-            return -1;
-        }
-
-        // A probe/commit race is still a short bounded retry of the same slot.
-        if (move == SetMoving.RUNNING) {
+        // Preserve the chosen melee position through transient body races.
+        // Repeated no-route or no-step results retire only this position.
+        if (move == SetMoving.DYNAMIC_BLOCKED || move == SetMoving.RUNNING) {
             if (++monster._desireResumeAttackBlockedRetries
                     < RESERVED_SLOT_BLOCK_RETRY_LIMIT) {
-                ActionAccess.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
+                CCreatureController.sleep(monster, DYNAMIC_BLOCK_RETRY_MS);
                 monster._pathFindFailCount = 0;
                 return CCreatureController.RESULT_RUNNING;
             }
+            CMoveToTargetRelativeAction.rejectMeleeAttackPosition(
+                    monster, target, slotX, slotY,
+                    System.currentTimeMillis() + FAILED_MELEE_POSITION_COOLDOWN_MS);
+            clearReservedAttackSlot(monster);
+            return reblockReservedChase(monster, target, actionGeneration, false);
         }
 
         if (move == SetMoving.AT_DISTANCE) {
+            final boolean attackable = monster.isAttackPosition(
+                    target, monster.getAttackRange());
+            if (!attackable) {
+                CMoveToTargetRelativeAction.rejectMeleeAttackPosition(
+                        monster, target, slotX, slotY,
+                        System.currentTimeMillis() + FAILED_MELEE_POSITION_COOLDOWN_MS);
+            }
             clearReservedAttackSlot(monster);
             monster._pathFindFailCount = 0;
-
-            return monster.isAttackPosition(
-                    target,
-                    monster.getNpcTemplate().get_ranged())
-                    ? CCreatureController.RESULT_DONE
-                    : (byte) -1;
+            return attackable ? CCreatureController.RESULT_DONE
+                    : reblockReservedChase(monster, target, actionGeneration, stepped);
         }
 
         /*
@@ -813,7 +883,7 @@ public final class CMoveToTargetAction {
          * exact-slot hand-off; normal chase/ring detection owns the next step.
          */
         clearReservedAttackSlot(monster);
-        return -1;
+        return reblockReservedChase(monster, target, actionGeneration, stepped);
     }
 
     private static void discardObsoleteAttackSlot(
@@ -834,7 +904,7 @@ public final class CMoveToTargetAction {
                 || monster._desireResumeAttackTargetPos
                         != (((target.getX() & 0xffff) << 16)
                             | (target.getY() & 0xffff))
-                || monster._desireResumeAttackMapId != (short) monster.getMapId()
+                || monster._desireResumeAttackTerrain != monster.getMap()
                 || Math.max(Math.abs(x - target.getX()),
                             Math.abs(y - target.getY())) != 1
                 || !isUsableMeleeSlot(target, x, y)) {
@@ -842,7 +912,7 @@ public final class CMoveToTargetAction {
         }
     }
 
-    private static void clearReservedAttackSlot(
+    static void clearReservedAttackSlot(
             final L1MonsterInstance monster) {
 
         final int packed =
@@ -850,7 +920,7 @@ public final class CMoveToTargetAction {
 
         if (packed != 0) {
             COLLISION.cancelNpcMove(
-                    monster._desireResumeAttackMapId,
+                    monster._desireResumeAttackTerrain,
                     (packed >>> 16) & 0xffff,
                     packed & 0xffff,
                     monster.getId());
@@ -859,8 +929,55 @@ public final class CMoveToTargetAction {
         monster._desireResumeAttackTargetId = 0;
         monster._desireResumeAttackTargetPos = 0;
         monster._desireResumeAttackPos = 0;
-        monster._desireResumeAttackMapId = 0;
+        monster._desireResumeAttackTerrain = null;
         monster._desireResumeAttackBlockedRetries = 0;
+    }
+
+    private static void AbandonObsoleteAttackLeader(
+            final L1MonsterInstance monster, final L1Character currentTarget) {
+        final int oldId = monster._ncAttackLeaderTargetId;
+        if (oldId == 0 || (currentTarget != null && oldId == currentTarget.getId())) {
+            return;
+        }
+        final CWorldObject object = l1j.server.server.model.CWorld.getInstance()
+                .findObject(oldId);
+        if (object instanceof L1Character) {
+            ((L1Character) object).AbandonAttackLeaderOf(monster);
+        }
+        monster._ncAttackLeaderTargetId = 0;
+    }
+
+    private static void UpdateAttackLeaderRelated(
+            final L1MonsterInstance monster, final L1Character target) {
+        if (target == null || monster.isDead() || monster.getCurrentHp() <= 0
+                || !monster.isMovable() || monster.getTarget() != target
+                || monster.getMapId() != target.getMapId()) {
+            return;
+        }
+        AbandonObsoleteAttackLeader(monster, target);
+        final int position = monster.GetMyPositionFrom(target);
+        final int existingId = target.GetAttackLeaderId(position);
+        if (existingId == monster.getId()) {
+            monster._ncAttackLeaderTargetId = target.getId();
+            return;
+        }
+        if (existingId != 0) {
+            final CWorldObject object = l1j.server.server.model.CWorld.getInstance()
+                    .findObject(existingId);
+            if (object instanceof L1MonsterInstance) {
+                final L1MonsterInstance previous = (L1MonsterInstance) object;
+                if (previous != monster && !previous.isDead()
+                        && previous.getCurrentHp() > 0 && previous.isMovable()
+                        && previous.getTarget() == target
+                        && previous.getMapId() == target.getMapId()
+                        && !monster.IsCloserThan(previous, target)) {
+                    return;
+                }
+            }
+        }
+        if (target.SetAttackLeaderRelated(monster, existingId)) {
+            monster._ncAttackLeaderTargetId = target.getId();
+        }
     }
 
     private static boolean isMeleeAttackRingFull(
@@ -924,7 +1041,8 @@ public final class CMoveToTargetAction {
         return target != null
                 && target.getMap() != null
                 && target.getMap().isPassable(x, y)
-                && target.glanceCheck(x, y);
+                && target.glanceCheck(x, y)
+                && target.getMap().isRayTraceable(x, y, target.getX(), target.getY());
     }
 
     private static boolean tryPetFamilyRetargetWhenBlocked(
@@ -951,7 +1069,7 @@ public final class CMoveToTargetAction {
 
         SetMoving.clear(creature);
         CMoveToTargetWaitAction.clear(creature);
-        ActionAccess.resetMoveBlockedState(creature);
+        CMoveAction.resetMoveBlockedState(creature);
         creature._pathFindFailCount = 0;
 
         return true;
@@ -970,7 +1088,7 @@ public final class CMoveToTargetAction {
         L1Character best = null;
         int bestDistance = Integer.MAX_VALUE;
 
-        for (L1Object obj : creature.getKnownObjects()) {
+        for (CWorldObject obj : creature.getKnownObjects()) {
             if (!(obj instanceof L1MonsterInstance)) {
                 continue;
             }
@@ -982,14 +1100,12 @@ public final class CMoveToTargetAction {
                     || candidate.isDead()
                     || candidate.getCurrentHp() <= 0
                     || candidate.getMapId() != creature.getMapId()
-                    || candidate.getHateList().getHate(master) <= 0) {
+                    || candidate.GetHateInfoListOrEmpty().GetHateValue(master) <= 0) {
                 continue;
             }
 
             final int distance =
-                    creature.getLocation()
-                            .getTileLineDistance(
-                                    candidate.getLocation());
+                    creature.getTileLineDistance(candidate);
 
             if (distance >= bestDistance) {
                 continue;
@@ -1005,8 +1121,7 @@ public final class CMoveToTargetAction {
     private static boolean isPetFamily(
             final L1NpcInstance creature) {
 
-        return creature instanceof L1PetInstance
-                || creature instanceof L1SummonInstance
+        return creature instanceof L1SummonInstance
                 || creature instanceof L1CompanionInstance;
     }
 
@@ -1026,7 +1141,41 @@ public final class CMoveToTargetAction {
                 && !target.isDead()
                 && target.getCurrentHp() > 0
                 && target.getMapId() == creature.getMapId()
-                && (!target.isInvisble()
-                        || creature.getNpcTemplate().is_agrocoi());
+                && creature.canSeeCombatTarget(target);
     }
+
+    public static boolean tryMoveToTargetTeleport(
+            final L1NpcInstance npc,
+            final L1Character target) {
+        if (!validTarget(npc, target) || npc.getTarget() != target
+                || !npc.getNpcTemplate().is_teleport()
+                || npc.getCurrentMp() < 10) {
+            return false;
+        }
+
+        final int distance = npc.getTileDistance(target);
+        if (npc.firstFound && distance > 3 && distance < 15) {
+            if (TeleportToUser(npc, target)) {
+                npc.firstFound = false;
+                return true;
+            }
+        }
+
+        return 20 > GameRandom.nextInt(100)
+                && distance > 6 && distance < 15
+                && TeleportToUser(npc, target);
+    }
+
+    private static boolean TeleportToUser(L1NpcInstance npc, L1Character target) {
+        if (!validTarget(npc, target) || npc.getTarget() != target) return false;
+        if (!npc.nearTeleport(target.getX(), target.getY())) return false;
+        OnTeleport(npc);
+        return true;
+    }
+
+    private static void OnTeleport(L1NpcInstance npc) {
+        clearBlocked(npc);
+        SetMoving.clearActionMoveState(npc);
+    }
+
 }

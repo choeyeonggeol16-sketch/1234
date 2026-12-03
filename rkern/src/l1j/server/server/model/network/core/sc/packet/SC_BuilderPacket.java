@@ -2,8 +2,7 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
 public final class SC_BuilderPacket {
     private final byte[] bytes;
@@ -14,9 +13,9 @@ public final class SC_BuilderPacket {
 
     public boolean send(L1PcInstance pc) {
         if (pc == null) return false;
-        final CIOClient socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
         if (bytes == null || bytes.length == 0 || bytes.length > Integer.MAX_VALUE - 2) return false;
         final CIOFrame frame = connection.beginDirectFrame(bytes.length + 2);

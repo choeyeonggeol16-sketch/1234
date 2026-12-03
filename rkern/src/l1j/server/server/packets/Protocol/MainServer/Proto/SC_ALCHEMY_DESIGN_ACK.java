@@ -1,22 +1,18 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 
 import l1j.server.Config;
-import l1j.server.server.ThreadPool;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1World;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
-import l1j.server.server.utils.MJHexHelper;
+import l1j.server.server.utils.HexHelper;
 
 /**
  * SC_ALCHEMY_DESIGN_ACK (0x007B) — 인형합성 설계 데이터
@@ -25,13 +21,13 @@ import l1j.server.server.utils.MJHexHelper;
  *  3 outputLists repeated OutputList
  *  4 alchemies   repeated Alchemy
  *
- * alchemyInfo.dat(MJ 바이너리) 로드 → 싱글턴 → byte[] 4단 캐시.
+ * alchemyInfo.dat(server 바이너리) 로드 → 싱글턴 → byte[] 4단 캐시.
  * 게임로직 게터(getAlchemy 등)도 여기서 제공.
  */
 public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 
-	private static ArrayList<byte[]> _alchemyCaches;
-	private static byte[] _alchemySameCache;
+	private static volatile ArrayList<byte[]> _alchemyCaches;
+	private static volatile byte[] _alchemySameCache;
 	private static SC_ALCHEMY_DESIGN_ACK _instance;
 
 	private static ArrayList<byte[]> createAlchemyInfoCache(){
@@ -79,7 +75,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 	public static void load(){
 		final SC_ALCHEMY_DESIGN_ACK message = new SC_ALCHEMY_DESIGN_ACK();
 		_instance = message;
-		ThreadPool.getInstance().scheduleRequired(new Runnable(){
+		CWorldWork.scheduleRequired(new Runnable(){
 			@Override
 			public void run(){
 				try {
@@ -97,23 +93,24 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 
 	public static void send(L1PcInstance pc, byte[] hash_val){
 		try{
-			if(MJHexHelper.compareArrays(Config.ALCHEMY_VERSION_HASH, hash_val, Config.ALCHEMY_VERSION_HASH.length)){
+			if(HexHelper.compareArrays(Config.ALCHEMY_VERSION_HASH, hash_val, Config.ALCHEMY_VERSION_HASH.length)){
 				l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _alchemySameCache);
-			}else if(Config.CRAFT_TRANSMIT_SAFELINE <= L1World.getInstance().getAllPlayersSize()){
+			}else if(Config.CRAFT_TRANSMIT_SAFELINE <= CWorld.getInstance().getAllPlayersSize()){
 				pc.sendPackets("현재 클라이언트의 인형 정보가 이전 버전임으로 모든 목록이 나오지 않을 수 있습니다.");
 				pc.sendPackets("접속기에서 오류패치를 하신 후 다시 접속하면 모든 목록을 받아볼 수 있습니다.");
 				l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _alchemySameCache);
 			}else{
-                final l1j.server.server.model.network.core.session.CIOClient socket = pc.getNetConnection();
+                final CUserSocket socket = pc.getNetConnection();
                 if (socket == null || !socket.isConnected()) return;
-                if (ThreadPool.getInstance().schedule(() -> {
-                    if (socket.isConnected() && socket.getActiveChar() == pc)
-                        socket.directSendPacketBytes(_alchemyCaches);
-                }, 100L) == null) {
-                    // Never silently leave the client's alchemy loading state
-                    // waiting for a scheduled task that was not accepted.
-                    SC_ALCHEMY_DESIGN_ACK.sendClosed(pc);
-                }
+                final int stamp = pc.getSessionStamp();
+                CIOThreadCallback.getInstance().completeSession(socket, 100L, () -> {
+                    final ArrayList<byte[]> frames = _alchemyCaches;
+                    if (frames != null) socket.directSendPacketBytes(frames);
+                    else sendClosed(pc);
+                }, failure -> {
+                    if (failure != null && pc.getSessionStamp() == stamp && pc.getNetConnection() == socket
+                            && socket.isConnected() && socket.getActiveChar() == pc) sendClosed(pc);
+                });
 			}
 		}catch(Exception e){
 			SC_ALCHEMY_DESIGN_ACK.sendClosed(pc);
@@ -152,7 +149,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		if(outputs == null) return null;
 		HashMap<Integer, Item> output = outputs.get_item();
 		if(output == null) return null;
-		int select = l1j.server.MJTemplate.MJRnd.next(output.size());
+		int select = l1j.server.server.shared.GameRandom.next(output.size());
 		int idx = 0;
 		Item result = null;
 		for(Item item : output.values()){
@@ -698,7 +695,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
                 _alchemies, _hasResultCode, _hasInputLists, _hasOutputLists, _hasAlchemies);
     }
 
-    public static boolean sendFields(CIOClient recipient, ResultCode _result_code, LinkedList<InputList> _inputLists, LinkedList<OutputList> _outputLists, LinkedList<Alchemy> _alchemies, boolean _hasResultCode, boolean _hasInputLists, boolean _hasOutputLists, boolean _hasAlchemies) {
+    public static boolean sendFields(CUserSocket recipient, ResultCode _result_code, LinkedList<InputList> _inputLists, LinkedList<OutputList> _outputLists, LinkedList<Alchemy> _alchemies, boolean _hasResultCode, boolean _hasInputLists, boolean _hasOutputLists, boolean _hasAlchemies) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ALCHEMY_DESIGN_ACK, Proto.capacityBound(65535L));
         if (writer == null) return false;
         try {
@@ -715,7 +712,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_ALCHEMY_DESIGN_ACK);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient) {
+    private static boolean sendCtor(CUserSocket protoRecipient) {
         ResultCode proto7_result_code = null;
         LinkedList<InputList> proto7_inputLists = null;
         LinkedList<OutputList> proto7_outputLists = null;
@@ -731,7 +728,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
                 proto7_hasResultCode, proto7_hasInputLists, proto7_hasOutputLists, proto7_hasAlchemies);
     }
 
-    public static boolean sendClosed(CIOClient protoRecipient) {
+    public static boolean sendClosed(CUserSocket protoRecipient) {
         ResultCode ackWire_result_code = null;
                 LinkedList<InputList> ackWire_inputLists = null;
                 LinkedList<OutputList> ackWire_outputLists = null;
@@ -751,7 +748,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
     public static boolean sendClosed(L1PcInstance protoRecipient) {
         return sendClosed(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
-    public static boolean sendConstructed(CIOClient protoRecipient) { return sendCtor(protoRecipient); }
+    public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 

@@ -2,6 +2,7 @@ package l1j.server.server.model.item.function;
 
 
 
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import java.lang.reflect.Constructor;
@@ -10,16 +11,12 @@ import java.util.Collection;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.datatables.PetTable;
-import l1j.server.server.model.L1HouseLocation;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1FurnitureInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1PetInstance;
 import l1j.server.server.model.Instance.L1SupportInstance;
 
 
@@ -29,7 +26,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1Pet;
 import l1j.server.server.types.Point;
 
 
@@ -61,7 +57,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -76,19 +71,9 @@ public final class FurniturePlacementItems {
 			return;
 		}
 
-		boolean isAppear = true;
-		L1FurnitureInstance furniture = null;
-		for (L1Object l1object : L1World.getInstance().getObject()) {
-			if (l1object instanceof L1FurnitureInstance) {
-				furniture = (L1FurnitureInstance) l1object;
-				if (furniture.getItemObjId() == itemObjectId) { // 이미 꺼내고 있는 가구
-					isAppear = false;
-					break;
-				}
-			}
-		}
-
-		if (isAppear) {
+		var placements = CWorld.getInstance().findFurnitureByItem(itemObjectId);
+		L1FurnitureInstance furniture;
+		if (placements.isEmpty()) {
 			if (pc.getHeading() != 0 && pc.getHeading() != 2) {
 				return;
 			}
@@ -151,7 +136,7 @@ public final class FurniturePlacementItems {
 			}
 
 			try {
-				L1Npc l1npc = NpcTable.getInstance().getTemplate(npcId);
+				L1Npc l1npc = CObjectDB.GetNPC(npcId);
 				if (l1npc != null) {
 					try {
 						String s = l1npc.getImpl();
@@ -173,7 +158,7 @@ public final class FurniturePlacementItems {
 						furniture.setHeading(0);
 						furniture.setItemObjId(itemObjectId);
 
-						L1World.getInstance().storeAndEnterWorld(furniture);
+						CWorld.getInstance().storeAndEnterWorld(furniture);
 						FurnitureSpawnTable.getInstance().insertFurniture(furniture);
 					} catch (Exception e) {
 						e.printStackTrace();
@@ -182,6 +167,7 @@ public final class FurniturePlacementItems {
 			} catch (Exception exception) {
 			}
 		} else {
+			furniture = placements.getFirst();
 			furniture.deleteMe();
 			FurnitureSpawnTable.getInstance().deleteFurniture(furniture);
 		}

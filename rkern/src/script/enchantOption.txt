@@ -1,0 +1,2860 @@
+# RKern 강화 설정 안내
+# 이 파일은 어떤 주문서가 어떤 장비에 어떤 강화 결과를 내는지 정합니다.
+# 실제 설정 줄의 칸은 탭(TAB)으로 나눕니다. #으로 시작하는 줄은 설명입니다.
+# 파일은 UTF-8로 저장하고 서버의 script/enchantOption.txt에 둡니다.
+# GM 명령 `.리로드 인챈트`로 반영합니다. 잘못된 설정을 읽으면 기존 값으로 계속 동작합니다.
+# 실행 옵션 -Drkern.enchant.options로 파일을 지정했다면 그 파일을 읽습니다.
+#
+# 일반 방어구 +4 → +5 확률을 찾는 순서
+# 1. 주문서 번호와 장비 번호로 bind 줄을 찾습니다.
+#    bind  ARMOR  40074  20001  4  armor_safe4_normal
+#    일반 갑옷 주문서 40074를 안전 강화가 4인 장비 20001에 쓰면 armor_safe4_normal을 봅니다.
+# 2. 그 이름과 장비의 현재 강화 단계로 profile 줄을 찾습니다.
+#    profile  armor_safe4_normal  4  1=25,destroy=75
+#    현재 +4에서 25%로 한 단계 올라 +5가 되고, 75%로 장비가 파괴됩니다.
+# 3. 성공률을 30%로 조정하려면 그 줄의 마지막 칸을 1=30,destroy=70으로 바꿉니다.
+#    이 프로필이 적용되는 모든 장비의 확률이 함께 바뀝니다. 적용 대상은 bind에서 확인할 수 있습니다.
+#
+# 줄 종류
+# profile  프로필 이름 / 현재 강화 단계 / 결과별 확률(%)
+#    1, 2, 3은 오르는 칸 수, -1은 한 단계 하락, keep은 강화 단계 유지입니다.
+#    destroy는 장비 파괴, reset은 장비를 남기고 강화 단계를 +0으로 초기화합니다.
+#    실제 시도가 완료되면 keep 결과도 주문서를 소비합니다.
+#    결과는 콤마로 구분하고 한 줄 합계를 100으로 맞춥니다.
+#    rest는 마지막 결과에만 쓸 수 있고, 앞 결과를 100에서 뺀 나머지입니다.
+# bind  분류 / 주문서 번호 / 장비 번호 / 안전 강화 수치 / 프로필 이름
+#    분류는 WEAPON(무기), ARMOR(방어구), ACCESSORY(장신구), ATTRIBUTE(속성)입니다.
+#    장비 번호 0은 해당 분류의 공통 규칙, 안전값 *는 모든 안전 수치에 대응합니다.
+#    장비 전용 규칙을 공통 규칙보다 먼저 확인합니다. 착용 제한과 강화 상한도 적용됩니다.
+# coverage  프로필 이름 / 시작 단계 / 끝 단계
+#    양끝을 포함해 그사이 단계별 profile 줄이 모두 필요합니다.
+#    적어 둔 범위는 확률표에 있는 행의 범위이며, 장비의 실제 강화 상한은 별도로 적용됩니다.
+# setting  설정 이름 / 정수 한 개   (예: 상한, 기존 방식의 단계별 보정값)
+# rates  설정 이름 / 콤마로 나눈 정수 목록   (예: 서버 전용 보호 주문서 단계별 확률)
+# bonus  분류 / 장비 번호 / 현재 강화 단계 / 기존 방식의 해당 장비 보정값
+#    정확히 일치하는 bonus가 있으면 기존 확률 계산을 사용하며, 그 단계의 기본 보정값을 대체합니다.
+#    예를 들어 ENCHANT_CHANCE_ARMOR는 기존 계산의 기본 보정값입니다. 위 예시의 25%를 바꾸려면 profile을 고칩니다.
+#
+# [기존 서버 설정] 강화 상한, 기존 방식의 단계별 보정값, 서버 전용 주문서 설정입니다.
+# 목록형 보호 주문서 확률은 대개 현재 +0부터 순서대로 읽습니다. 단계 제한은 Level 계열 값을 함께 확인하세요.
+setting	ENCHANT_CHANCE_ACCESSORY	10
+setting	ENCHANT_CHANCE_ARMOR	10
+setting	ENCHANT_CHANCE_WEAPON	10
+setting	Hero_weapon	70
+rates	Insignia	50,30,20,15,5,1,0,0,0
+setting	Insignia_Level	8
+setting	Master_Enchant	10
+rates	Roomtis	50,30,20,15,5,1,0,0,0
+setting	RoomtisLevel	8
+rates	Sanpper	50,30,20,15,5,1,0,0,0
+rates	Sentence	50,30,20,15,5,1,0,0,0
+setting	SentenceLevel	8
+rates	Should	15,10,5,1,0,0,0,0,0,0,0,0,0,0,0
+setting	Should_Level	8
+setting	SnapperLevel	8
+rates	accessory	30,20,15,13,10,1,1,0,0,0,0,0,0,0,0
+setting	accessoryLevel	9
+setting	accessorytest	8
+setting	accessorytest1	9
+rates	ancient	5,1,0,0,0,0,0,0,0
+rates	ancient1	10,0,0,0,0
+rates	ancient2	0,0,0,0,0,0,0,0,0,0,0
+rates	armor	100,100,100,100,40,20,1,0,0,0,0
+rates	armor1	10,5,5,0,0,0,0,0,0,0
+setting	armorLevel	10
+rates	bless_orim	80,70,40,20,10,5,1,0,0,0
+setting	qqq	0
+rates	rareweapon	10,10,10,10,10,10,5,0,0,0,0,0,0,0,0
+setting	rareweaponLevel	15
+rates	weapon	100,100,100,100,100,100,5,5,1,0,0,0,0,0,0
+setting	weaponLevel	12
+setting	랜덤부여주문서	20
+setting	룸티스	6
+setting	무기1	30
+setting	무기2	20
+setting	무기3	10
+setting	무기4	1
+setting	무기5	1
+setting	무기6	1
+setting	무기7	0
+setting	무기8	0
+setting	무기9	0
+setting	무기고급인첸트	6
+setting	무기인첸트	12
+setting	문장류	6
+setting	방어구1	40
+setting	방어구2	30
+setting	방어구3	20
+setting	방어구4	10
+setting	방어구5	0
+setting	방어구6	0
+setting	방어구7	0
+setting	방어구8	0
+setting	방어구9	0
+setting	방어구고급인첸트	10
+setting	방어구인첸트	10
+setting	방어구축복1단	10
+setting	방어구축복2단	30
+setting	방어구축복3단	50
+setting	방어구축복5단	30
+setting	방어구축복6단	10
+setting	스냅퍼	6
+setting	악세사리	6
+setting	악세사리1	60
+setting	악세사리10	0
+setting	악세사리11	1
+setting	악세사리12	1
+setting	악세사리13	1
+setting	악세사리14	1
+setting	악세사리15	1
+setting	악세사리2	50
+setting	악세사리3	40
+setting	악세사리4	30
+setting	악세사리5	5
+setting	악세사리6	1
+setting	악세사리7	0
+setting	악세사리8	0
+setting	악세사리9	0
+setting	악세축복1단	10
+setting	악세축복3단	15
+setting	안전무기1	0
+setting	안전무기10	0
+setting	안전무기11	0
+setting	안전무기12	0
+setting	안전무기13	0
+setting	안전무기14	0
+setting	안전무기15	0
+setting	안전무기2	0
+setting	안전무기3	0
+setting	안전무기4	0
+setting	안전무기5	0
+setting	안전무기6	0
+setting	안전무기7	0
+setting	안전무기8	0
+setting	안전무기9	0
+setting	안전방어구1	30
+setting	안전방어구10	0
+setting	안전방어구11	0
+setting	안전방어구12	0
+setting	안전방어구13	0
+setting	안전방어구14	0
+setting	안전방어구15	0
+setting	안전방어구2	10
+setting	안전방어구3	0
+setting	안전방어구4	0
+setting	안전방어구5	0
+setting	안전방어구6	0
+setting	안전방어구7	0
+setting	안전방어구8	0
+setting	안전방어구9	0
+setting	축복1단	77
+setting	축복2단	15
+setting	축복3단	5
+setting	축복4단	2
+setting	축복5단	1
+setting	할파스갑옷	0
+rates	할파스갑옷인챈	5,0,0,0,0,0,0,0,0,0,0,0,0,0
+setting	휘장류	6
+setting	armorCurseFailure	30
+
+# [장비별 예외 보정] 이전 강화 DB에서 옮긴 무기 전용 단계별 보정입니다. 같은 장비의 다른 단계와 구분합니다.
+bonus	WEAPON	61	1	30
+bonus	WEAPON	61	2	30
+bonus	WEAPON	61	3	5
+bonus	WEAPON	61	4	5
+bonus	WEAPON	61	5	3
+bonus	WEAPON	61	6	1
+bonus	WEAPON	61	7	1
+bonus	WEAPON	61	8	1
+bonus	WEAPON	61	9	1
+bonus	WEAPON	61	10	1
+bonus	WEAPON	134	1	30
+bonus	WEAPON	134	2	30
+bonus	WEAPON	134	3	20
+bonus	WEAPON	134	4	5
+bonus	WEAPON	134	5	3
+bonus	WEAPON	134	6	1
+bonus	WEAPON	134	7	1
+bonus	WEAPON	134	8	1
+bonus	WEAPON	134	9	1
+bonus	WEAPON	134	10	1
+bonus	WEAPON	86	1	30
+bonus	WEAPON	86	2	30
+bonus	WEAPON	86	3	20
+bonus	WEAPON	86	4	5
+bonus	WEAPON	86	5	3
+bonus	WEAPON	86	6	1
+bonus	WEAPON	86	7	1
+bonus	WEAPON	86	8	1
+bonus	WEAPON	86	9	1
+bonus	WEAPON	86	10	1
+bonus	WEAPON	12	1	30
+bonus	WEAPON	12	2	30
+bonus	WEAPON	12	3	20
+bonus	WEAPON	12	4	5
+bonus	WEAPON	12	5	3
+bonus	WEAPON	12	6	1
+bonus	WEAPON	12	7	1
+bonus	WEAPON	12	8	1
+bonus	WEAPON	12	9	1
+bonus	WEAPON	12	10	1
+bonus	WEAPON	202011	1	30
+bonus	WEAPON	202011	2	30
+bonus	WEAPON	202011	3	20
+bonus	WEAPON	202011	4	5
+bonus	WEAPON	202011	5	3
+bonus	WEAPON	202011	6	1
+bonus	WEAPON	202011	7	1
+bonus	WEAPON	202011	8	1
+bonus	WEAPON	202011	9	1
+bonus	WEAPON	202011	10	1
+bonus	WEAPON	202014	1	30
+bonus	WEAPON	202014	2	30
+bonus	WEAPON	202014	3	20
+bonus	WEAPON	202014	4	5
+bonus	WEAPON	202014	5	3
+bonus	WEAPON	202014	6	1
+bonus	WEAPON	202014	7	1
+bonus	WEAPON	202014	8	1
+bonus	WEAPON	202014	9	1
+bonus	WEAPON	202014	10	1
+bonus	WEAPON	202013	1	30
+bonus	WEAPON	202013	2	30
+bonus	WEAPON	202013	3	20
+bonus	WEAPON	202013	4	5
+bonus	WEAPON	202013	5	3
+bonus	WEAPON	202013	6	1
+bonus	WEAPON	202013	7	1
+bonus	WEAPON	202013	8	1
+bonus	WEAPON	202013	9	1
+bonus	WEAPON	202013	10	1
+bonus	WEAPON	202012	1	30
+bonus	WEAPON	202012	2	30
+bonus	WEAPON	202012	3	20
+bonus	WEAPON	202012	4	5
+bonus	WEAPON	202012	5	3
+bonus	WEAPON	202012	6	1
+bonus	WEAPON	202012	7	1
+bonus	WEAPON	202012	8	1
+bonus	WEAPON	202012	9	1
+bonus	WEAPON	202012	10	1
+bonus	WEAPON	61	0	30
+bonus	WEAPON	12	0	30
+bonus	WEAPON	66	0	30
+bonus	WEAPON	86	0	30
+bonus	WEAPON	134	0	30
+bonus	WEAPON	202011	0	30
+bonus	WEAPON	202012	0	30
+bonus	WEAPON	202013	0	30
+bonus	WEAPON	202014	0	30
+
+# [무기] 일반·축복·장인 주문서 확률표와 적용할 무기 번호입니다.
+# weapon_normal_safe6는 안전 6 일반 주문서, weapon_blessed_safe6는 안전 6 축복 주문서입니다. safe0은 안전 0 장비용입니다.
+setting	weaponCurseDestroyChance	30
+setting	weaponCurseMinimumLevel	-6
+setting	heroWeaponScrollMaximumLevel	10
+setting	artisanWeaponScrollLevel	9
+setting	executionWeaponScrollMinimumLevel	8
+setting	executionWeaponScrollChance	100
+profile	weapon_artisan_safe6	9	1=5,keep=95
+profile	weapon_blessed_safe0	0	1=11.1111,2=11.1111,3=11.1111,destroy=66.6667
+profile	weapon_blessed_safe0	1	1=11.1111,2=11.1111,3=11.1111,destroy=66.6667
+profile	weapon_blessed_safe0	2	1=11.1111,2=11.1111,3=11.1111,destroy=66.6667
+profile	weapon_blessed_safe0	3	1=16.6667,2=16.6666,destroy=66.6667
+profile	weapon_blessed_safe0	4	1=16.6667,2=16.6666,destroy=66.6667
+profile	weapon_blessed_safe0	5	1=16.6667,2=16.6666,destroy=66.6667
+profile	weapon_blessed_safe0	6	1=33.3333,destroy=66.6667
+profile	weapon_blessed_safe0	7	1=33.3333,destroy=66.6667
+profile	weapon_blessed_safe0	8	1=33.3333,destroy=66.6667
+profile	weapon_blessed_safe0	9	1=3.3333,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe0	10	1=3.0303,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe0	11	1=2.7778,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe0	12	1=2.5641,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe0	13	1=2.381,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe0	14	1=2.2222,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe6	0	1=33.3333,2=33.3333,3=33.3334
+profile	weapon_blessed_safe6	1	1=33.3333,2=33.3333,3=33.3334
+profile	weapon_blessed_safe6	2	1=33.3333,2=33.3333,3=33.3334
+profile	weapon_blessed_safe6	3	1=50,2=50
+profile	weapon_blessed_safe6	4	1=50,2=50
+profile	weapon_blessed_safe6	5	1=50,2=50
+profile	weapon_blessed_safe6	6	1=33.3333,destroy=66.6667
+profile	weapon_blessed_safe6	7	1=33.3333,destroy=66.6667
+profile	weapon_blessed_safe6	8	1=33.3333,destroy=66.6667
+profile	weapon_blessed_safe6	9	1=3.3333,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe6	10	1=3.0303,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe6	11	1=2.7778,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe6	12	1=2.5641,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe6	13	1=2.381,destroy=66.6667,keep=rest
+profile	weapon_blessed_safe6	14	1=2.2222,destroy=66.6667,keep=rest
+profile	weapon_normal_safe0	0	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	1	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	2	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	3	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	4	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	5	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	6	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	7	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	8	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe0	9	1=0.9009,destroy=66.6667,keep=rest
+profile	weapon_normal_safe0	10	1=0.813,destroy=66.6667,keep=rest
+profile	weapon_normal_safe0	11	1=0.7407,destroy=66.6667,keep=rest
+profile	weapon_normal_safe0	12	1=0.6803,destroy=66.6667,keep=rest
+profile	weapon_normal_safe0	13	1=0.6289,destroy=66.6667,keep=rest
+profile	weapon_normal_safe0	14	1=0.5848,destroy=66.6667,keep=rest
+profile	weapon_normal_safe6	0	1=100
+profile	weapon_normal_safe6	1	1=100
+profile	weapon_normal_safe6	2	1=100
+profile	weapon_normal_safe6	3	1=100
+profile	weapon_normal_safe6	4	1=100
+profile	weapon_normal_safe6	5	1=100
+profile	weapon_normal_safe6	6	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe6	7	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe6	8	1=33.3333,destroy=66.6667
+profile	weapon_normal_safe6	9	1=0.9009,destroy=66.6667,keep=rest
+profile	weapon_normal_safe6	10	1=0.813,destroy=66.6667,keep=rest
+profile	weapon_normal_safe6	11	1=0.7407,destroy=66.6667,keep=rest
+profile	weapon_normal_safe6	12	1=0.6803,destroy=66.6667,keep=rest
+profile	weapon_normal_safe6	13	1=0.6289,destroy=66.6667,keep=rest
+profile	weapon_normal_safe6	14	1=0.5848,destroy=66.6667,keep=rest
+bind	WEAPON	40087	1	6	weapon_normal_safe6
+bind	WEAPON	40087	2	6	weapon_normal_safe6
+bind	WEAPON	40087	3	6	weapon_normal_safe6
+bind	WEAPON	40087	4	6	weapon_normal_safe6
+bind	WEAPON	40087	5	6	weapon_normal_safe6
+bind	WEAPON	40087	6	6	weapon_normal_safe6
+bind	WEAPON	40087	8	6	weapon_normal_safe6
+bind	WEAPON	40087	9	6	weapon_normal_safe6
+bind	WEAPON	40087	10	6	weapon_normal_safe6
+bind	WEAPON	40087	11	6	weapon_normal_safe6
+bind	WEAPON	40087	13	6	weapon_normal_safe6
+bind	WEAPON	40087	15	6	weapon_normal_safe6
+bind	WEAPON	40087	19	6	weapon_normal_safe6
+bind	WEAPON	40087	20	6	weapon_normal_safe6
+bind	WEAPON	40087	21	6	weapon_normal_safe6
+bind	WEAPON	40087	22	6	weapon_normal_safe6
+bind	WEAPON	40087	23	6	weapon_normal_safe6
+bind	WEAPON	40087	24	6	weapon_normal_safe6
+bind	WEAPON	40087	25	6	weapon_normal_safe6
+bind	WEAPON	40087	26	6	weapon_normal_safe6
+bind	WEAPON	40087	27	6	weapon_normal_safe6
+bind	WEAPON	40087	28	6	weapon_normal_safe6
+bind	WEAPON	40087	29	6	weapon_normal_safe6
+bind	WEAPON	40087	30	6	weapon_normal_safe6
+bind	WEAPON	40087	31	6	weapon_normal_safe6
+bind	WEAPON	40087	32	6	weapon_normal_safe6
+bind	WEAPON	40087	33	6	weapon_normal_safe6
+bind	WEAPON	40087	34	6	weapon_normal_safe6
+bind	WEAPON	40087	36	6	weapon_normal_safe6
+bind	WEAPON	40087	37	6	weapon_normal_safe6
+bind	WEAPON	40087	38	6	weapon_normal_safe6
+bind	WEAPON	40087	39	6	weapon_normal_safe6
+bind	WEAPON	40087	40	6	weapon_normal_safe6
+bind	WEAPON	40087	41	6	weapon_normal_safe6
+bind	WEAPON	40087	42	6	weapon_normal_safe6
+bind	WEAPON	40087	43	6	weapon_normal_safe6
+bind	WEAPON	40087	44	6	weapon_normal_safe6
+bind	WEAPON	40087	47	6	weapon_normal_safe6
+bind	WEAPON	40087	49	6	weapon_normal_safe6
+bind	WEAPON	40087	50	6	weapon_normal_safe6
+bind	WEAPON	40087	51	6	weapon_normal_safe6
+bind	WEAPON	40087	52	6	weapon_normal_safe6
+bind	WEAPON	40087	53	6	weapon_normal_safe6
+bind	WEAPON	40087	54	6	weapon_normal_safe6
+bind	WEAPON	40087	55	6	weapon_normal_safe6
+bind	WEAPON	40087	56	6	weapon_normal_safe6
+bind	WEAPON	40087	57	6	weapon_normal_safe6
+bind	WEAPON	40087	58	6	weapon_normal_safe6
+bind	WEAPON	40087	59	6	weapon_normal_safe6
+bind	WEAPON	40087	60	6	weapon_normal_safe6
+bind	WEAPON	40087	62	6	weapon_normal_safe6
+bind	WEAPON	40087	63	6	weapon_normal_safe6
+bind	WEAPON	40087	64	6	weapon_normal_safe6
+bind	WEAPON	40087	69	6	weapon_normal_safe6
+bind	WEAPON	40087	70	6	weapon_normal_safe6
+bind	WEAPON	40087	71	6	weapon_normal_safe6
+bind	WEAPON	40087	72	6	weapon_normal_safe6
+bind	WEAPON	40087	74	6	weapon_normal_safe6
+bind	WEAPON	40087	75	6	weapon_normal_safe6
+bind	WEAPON	40087	76	6	weapon_normal_safe6
+bind	WEAPON	40087	77	6	weapon_normal_safe6
+bind	WEAPON	40087	78	6	weapon_normal_safe6
+bind	WEAPON	40087	79	6	weapon_normal_safe6
+bind	WEAPON	40087	80	6	weapon_normal_safe6
+bind	WEAPON	40087	81	6	weapon_normal_safe6
+bind	WEAPON	40087	82	6	weapon_normal_safe6
+bind	WEAPON	40087	83	6	weapon_normal_safe6
+bind	WEAPON	40087	84	6	weapon_normal_safe6
+bind	WEAPON	40087	85	6	weapon_normal_safe6
+bind	WEAPON	40087	89	6	weapon_normal_safe6
+bind	WEAPON	40087	90	6	weapon_normal_safe6
+bind	WEAPON	40087	91	6	weapon_normal_safe6
+bind	WEAPON	40087	92	6	weapon_normal_safe6
+bind	WEAPON	40087	93	6	weapon_normal_safe6
+bind	WEAPON	40087	94	6	weapon_normal_safe6
+bind	WEAPON	40087	95	6	weapon_normal_safe6
+bind	WEAPON	40087	96	6	weapon_normal_safe6
+bind	WEAPON	40087	97	6	weapon_normal_safe6
+bind	WEAPON	40087	98	6	weapon_normal_safe6
+bind	WEAPON	40087	99	6	weapon_normal_safe6
+bind	WEAPON	40087	100	6	weapon_normal_safe6
+bind	WEAPON	40087	101	6	weapon_normal_safe6
+bind	WEAPON	40087	102	6	weapon_normal_safe6
+bind	WEAPON	40087	103	6	weapon_normal_safe6
+bind	WEAPON	40087	104	6	weapon_normal_safe6
+bind	WEAPON	40087	106	6	weapon_normal_safe6
+bind	WEAPON	40087	107	6	weapon_normal_safe6
+bind	WEAPON	40087	112	6	weapon_normal_safe6
+bind	WEAPON	40087	113	6	weapon_normal_safe6
+bind	WEAPON	40087	114	6	weapon_normal_safe6
+bind	WEAPON	40087	115	6	weapon_normal_safe6
+bind	WEAPON	40087	116	6	weapon_normal_safe6
+bind	WEAPON	40087	117	6	weapon_normal_safe6
+bind	WEAPON	40087	118	6	weapon_normal_safe6
+bind	WEAPON	40087	121	6	weapon_normal_safe6
+bind	WEAPON	40087	122	6	weapon_normal_safe6
+bind	WEAPON	40087	125	6	weapon_normal_safe6
+bind	WEAPON	40087	126	6	weapon_normal_safe6
+bind	WEAPON	40087	127	6	weapon_normal_safe6
+bind	WEAPON	40087	128	6	weapon_normal_safe6
+bind	WEAPON	40087	129	6	weapon_normal_safe6
+bind	WEAPON	40087	130	6	weapon_normal_safe6
+bind	WEAPON	40087	131	6	weapon_normal_safe6
+bind	WEAPON	40087	132	6	weapon_normal_safe6
+bind	WEAPON	40087	136	6	weapon_normal_safe6
+bind	WEAPON	40087	137	6	weapon_normal_safe6
+bind	WEAPON	40087	138	6	weapon_normal_safe6
+bind	WEAPON	40087	139	6	weapon_normal_safe6
+bind	WEAPON	40087	140	6	weapon_normal_safe6
+bind	WEAPON	40087	141	6	weapon_normal_safe6
+bind	WEAPON	40087	142	6	weapon_normal_safe6
+bind	WEAPON	40087	143	6	weapon_normal_safe6
+bind	WEAPON	40087	144	6	weapon_normal_safe6
+bind	WEAPON	40087	145	6	weapon_normal_safe6
+bind	WEAPON	40087	146	6	weapon_normal_safe6
+bind	WEAPON	40087	147	6	weapon_normal_safe6
+bind	WEAPON	40087	148	6	weapon_normal_safe6
+bind	WEAPON	40087	149	6	weapon_normal_safe6
+bind	WEAPON	40087	150	6	weapon_normal_safe6
+bind	WEAPON	40087	152	6	weapon_normal_safe6
+bind	WEAPON	40087	153	6	weapon_normal_safe6
+bind	WEAPON	40087	154	6	weapon_normal_safe6
+bind	WEAPON	40087	155	6	weapon_normal_safe6
+bind	WEAPON	40087	157	6	weapon_normal_safe6
+bind	WEAPON	40087	158	6	weapon_normal_safe6
+bind	WEAPON	40087	159	6	weapon_normal_safe6
+bind	WEAPON	40087	161	6	weapon_normal_safe6
+bind	WEAPON	40087	162	6	weapon_normal_safe6
+bind	WEAPON	40087	163	6	weapon_normal_safe6
+bind	WEAPON	40087	164	6	weapon_normal_safe6
+bind	WEAPON	40087	165	6	weapon_normal_safe6
+bind	WEAPON	40087	167	6	weapon_normal_safe6
+bind	WEAPON	40087	168	6	weapon_normal_safe6
+bind	WEAPON	40087	169	6	weapon_normal_safe6
+bind	WEAPON	40087	170	6	weapon_normal_safe6
+bind	WEAPON	40087	171	6	weapon_normal_safe6
+bind	WEAPON	40087	172	6	weapon_normal_safe6
+bind	WEAPON	40087	173	6	weapon_normal_safe6
+bind	WEAPON	40087	176	6	weapon_normal_safe6
+bind	WEAPON	40087	177	6	weapon_normal_safe6
+bind	WEAPON	40087	178	6	weapon_normal_safe6
+bind	WEAPON	40087	179	6	weapon_normal_safe6
+bind	WEAPON	40087	180	6	weapon_normal_safe6
+bind	WEAPON	40087	181	6	weapon_normal_safe6
+bind	WEAPON	40087	182	6	weapon_normal_safe6
+bind	WEAPON	40087	183	6	weapon_normal_safe6
+bind	WEAPON	40087	184	6	weapon_normal_safe6
+bind	WEAPON	40087	185	6	weapon_normal_safe6
+bind	WEAPON	40087	186	6	weapon_normal_safe6
+bind	WEAPON	40087	187	6	weapon_normal_safe6
+bind	WEAPON	40087	188	6	weapon_normal_safe6
+bind	WEAPON	40087	189	6	weapon_normal_safe6
+bind	WEAPON	40087	190	6	weapon_normal_safe6
+bind	WEAPON	40087	191	6	weapon_normal_safe6
+bind	WEAPON	40087	193	6	weapon_normal_safe6
+bind	WEAPON	40087	194	6	weapon_normal_safe6
+bind	WEAPON	40087	195	6	weapon_normal_safe6
+bind	WEAPON	40087	204	6	weapon_normal_safe6
+bind	WEAPON	40087	205	6	weapon_normal_safe6
+bind	WEAPON	40087	208	6	weapon_normal_safe6
+bind	WEAPON	40087	209	6	weapon_normal_safe6
+bind	WEAPON	40087	210	6	weapon_normal_safe6
+bind	WEAPON	40087	212	6	weapon_normal_safe6
+bind	WEAPON	40087	214	6	weapon_normal_safe6
+bind	WEAPON	40087	215	6	weapon_normal_safe6
+bind	WEAPON	40087	218	6	weapon_normal_safe6
+bind	WEAPON	40087	219	6	weapon_normal_safe6
+bind	WEAPON	40087	228	6	weapon_normal_safe6
+bind	WEAPON	40087	245	6	weapon_normal_safe6
+bind	WEAPON	40087	256	6	weapon_normal_safe6
+bind	WEAPON	40087	257	6	weapon_normal_safe6
+bind	WEAPON	40087	258	6	weapon_normal_safe6
+bind	WEAPON	40087	300	6	weapon_normal_safe6
+bind	WEAPON	40087	301	6	weapon_normal_safe6
+bind	WEAPON	40087	302	6	weapon_normal_safe6
+bind	WEAPON	40087	303	6	weapon_normal_safe6
+bind	WEAPON	40087	304	6	weapon_normal_safe6
+bind	WEAPON	40087	305	6	weapon_normal_safe6
+bind	WEAPON	40087	306	6	weapon_normal_safe6
+bind	WEAPON	40087	500	6	weapon_normal_safe6
+bind	WEAPON	40087	501	6	weapon_normal_safe6
+bind	WEAPON	40087	502	6	weapon_normal_safe6
+bind	WEAPON	40087	503	6	weapon_normal_safe6
+bind	WEAPON	40087	504	6	weapon_normal_safe6
+bind	WEAPON	40087	505	6	weapon_normal_safe6
+bind	WEAPON	40087	506	6	weapon_normal_safe6
+bind	WEAPON	40087	507	6	weapon_normal_safe6
+bind	WEAPON	40087	508	6	weapon_normal_safe6
+bind	WEAPON	40087	509	6	weapon_normal_safe6
+bind	WEAPON	40087	510	6	weapon_normal_safe6
+bind	WEAPON	40087	511	6	weapon_normal_safe6
+bind	WEAPON	40087	512	6	weapon_normal_safe6
+bind	WEAPON	40087	513	6	weapon_normal_safe6
+bind	WEAPON	40087	514	6	weapon_normal_safe6
+bind	WEAPON	40087	515	6	weapon_normal_safe6
+bind	WEAPON	40087	516	6	weapon_normal_safe6
+bind	WEAPON	40087	517	6	weapon_normal_safe6
+bind	WEAPON	40087	518	6	weapon_normal_safe6
+bind	WEAPON	40087	519	6	weapon_normal_safe6
+bind	WEAPON	40087	520	6	weapon_normal_safe6
+bind	WEAPON	40087	521	6	weapon_normal_safe6
+bind	WEAPON	40087	522	6	weapon_normal_safe6
+bind	WEAPON	40087	523	6	weapon_normal_safe6
+bind	WEAPON	40087	524	6	weapon_normal_safe6
+bind	WEAPON	40087	525	6	weapon_normal_safe6
+bind	WEAPON	40087	526	6	weapon_normal_safe6
+bind	WEAPON	40087	527	6	weapon_normal_safe6
+bind	WEAPON	40087	528	6	weapon_normal_safe6
+bind	WEAPON	40087	529	6	weapon_normal_safe6
+bind	WEAPON	40087	530	6	weapon_normal_safe6
+bind	WEAPON	40087	531	6	weapon_normal_safe6
+bind	WEAPON	40087	532	6	weapon_normal_safe6
+bind	WEAPON	40087	533	6	weapon_normal_safe6
+bind	WEAPON	40087	534	6	weapon_normal_safe6
+bind	WEAPON	40087	535	6	weapon_normal_safe6
+bind	WEAPON	40087	536	6	weapon_normal_safe6
+bind	WEAPON	40087	537	6	weapon_normal_safe6
+bind	WEAPON	40087	538	6	weapon_normal_safe6
+bind	WEAPON	40087	539	6	weapon_normal_safe6
+bind	WEAPON	40087	600	6	weapon_normal_safe6
+bind	WEAPON	40087	601	6	weapon_normal_safe6
+bind	WEAPON	40087	602	6	weapon_normal_safe6
+bind	WEAPON	40087	603	6	weapon_normal_safe6
+bind	WEAPON	40087	604	6	weapon_normal_safe6
+bind	WEAPON	40087	605	6	weapon_normal_safe6
+bind	WEAPON	40087	614	6	weapon_normal_safe6
+bind	WEAPON	40087	615	6	weapon_normal_safe6
+bind	WEAPON	40087	616	6	weapon_normal_safe6
+bind	WEAPON	40087	617	6	weapon_normal_safe6
+bind	WEAPON	40087	618	6	weapon_normal_safe6
+bind	WEAPON	40087	619	6	weapon_normal_safe6
+bind	WEAPON	40087	620	6	weapon_normal_safe6
+bind	WEAPON	40087	621	6	weapon_normal_safe6
+bind	WEAPON	40087	622	6	weapon_normal_safe6
+bind	WEAPON	40087	623	6	weapon_normal_safe6
+bind	WEAPON	40087	624	6	weapon_normal_safe6
+bind	WEAPON	40087	625	6	weapon_normal_safe6
+bind	WEAPON	40087	626	6	weapon_normal_safe6
+bind	WEAPON	40087	1000	6	weapon_normal_safe6
+bind	WEAPON	40087	1001	6	weapon_normal_safe6
+bind	WEAPON	40087	1002	6	weapon_normal_safe6
+bind	WEAPON	40087	1003	6	weapon_normal_safe6
+bind	WEAPON	40087	1004	6	weapon_normal_safe6
+bind	WEAPON	40087	1005	6	weapon_normal_safe6
+bind	WEAPON	40087	1006	6	weapon_normal_safe6
+bind	WEAPON	40087	1007	6	weapon_normal_safe6
+bind	WEAPON	40087	1010	6	weapon_normal_safe6
+bind	WEAPON	40087	1011	6	weapon_normal_safe6
+bind	WEAPON	40087	1012	6	weapon_normal_safe6
+bind	WEAPON	40087	1013	6	weapon_normal_safe6
+bind	WEAPON	40087	1014	6	weapon_normal_safe6
+bind	WEAPON	40087	1119	6	weapon_normal_safe6
+bind	WEAPON	40087	1120	6	weapon_normal_safe6
+bind	WEAPON	40087	1122	6	weapon_normal_safe6
+bind	WEAPON	40087	1123	6	weapon_normal_safe6
+bind	WEAPON	40087	1124	6	weapon_normal_safe6
+bind	WEAPON	40087	1125	6	weapon_normal_safe6
+bind	WEAPON	40087	1134	6	weapon_normal_safe6
+bind	WEAPON	40087	1135	6	weapon_normal_safe6
+bind	WEAPON	40087	1136	6	weapon_normal_safe6
+bind	WEAPON	40087	1137	6	weapon_normal_safe6
+bind	WEAPON	40087	1509	6	weapon_normal_safe6
+bind	WEAPON	40087	9000	6	weapon_normal_safe6
+bind	WEAPON	40087	9001	6	weapon_normal_safe6
+bind	WEAPON	40087	9002	6	weapon_normal_safe6
+bind	WEAPON	40087	10011	6	weapon_normal_safe6
+bind	WEAPON	40087	10031	6	weapon_normal_safe6
+bind	WEAPON	40087	11121	6	weapon_normal_safe6
+bind	WEAPON	40087	11125	6	weapon_normal_safe6
+bind	WEAPON	40087	100004	6	weapon_normal_safe6
+bind	WEAPON	40087	100005	6	weapon_normal_safe6
+bind	WEAPON	40087	100008	6	weapon_normal_safe6
+bind	WEAPON	40087	100009	6	weapon_normal_safe6
+bind	WEAPON	40087	100025	6	weapon_normal_safe6
+bind	WEAPON	40087	100027	6	weapon_normal_safe6
+bind	WEAPON	40087	100028	6	weapon_normal_safe6
+bind	WEAPON	40087	100029	6	weapon_normal_safe6
+bind	WEAPON	40087	100037	6	weapon_normal_safe6
+bind	WEAPON	40087	100041	6	weapon_normal_safe6
+bind	WEAPON	40087	100042	6	weapon_normal_safe6
+bind	WEAPON	40087	100049	6	weapon_normal_safe6
+bind	WEAPON	40087	100052	6	weapon_normal_safe6
+bind	WEAPON	40087	100057	6	weapon_normal_safe6
+bind	WEAPON	40087	100062	6	weapon_normal_safe6
+bind	WEAPON	40087	100064	6	weapon_normal_safe6
+bind	WEAPON	40087	100074	6	weapon_normal_safe6
+bind	WEAPON	40087	100084	6	weapon_normal_safe6
+bind	WEAPON	40087	100095	6	weapon_normal_safe6
+bind	WEAPON	40087	100098	6	weapon_normal_safe6
+bind	WEAPON	40087	100099	6	weapon_normal_safe6
+bind	WEAPON	40087	100102	6	weapon_normal_safe6
+bind	WEAPON	40087	100103	6	weapon_normal_safe6
+bind	WEAPON	40087	100107	6	weapon_normal_safe6
+bind	WEAPON	40087	100114	6	weapon_normal_safe6
+bind	WEAPON	40087	100132	6	weapon_normal_safe6
+bind	WEAPON	40087	100143	6	weapon_normal_safe6
+bind	WEAPON	40087	100146	6	weapon_normal_safe6
+bind	WEAPON	40087	100157	6	weapon_normal_safe6
+bind	WEAPON	40087	100164	6	weapon_normal_safe6
+bind	WEAPON	40087	100169	6	weapon_normal_safe6
+bind	WEAPON	40087	100170	6	weapon_normal_safe6
+bind	WEAPON	40087	100172	6	weapon_normal_safe6
+bind	WEAPON	40087	100180	6	weapon_normal_safe6
+bind	WEAPON	40087	100181	6	weapon_normal_safe6
+bind	WEAPON	40087	100189	6	weapon_normal_safe6
+bind	WEAPON	40087	100204	6	weapon_normal_safe6
+bind	WEAPON	40087	100212	6	weapon_normal_safe6
+bind	WEAPON	40087	101134	6	weapon_normal_safe6
+bind	WEAPON	40087	101139	6	weapon_normal_safe6
+bind	WEAPON	40087	123001	6	weapon_normal_safe6
+bind	WEAPON	40087	123002	6	weapon_normal_safe6
+bind	WEAPON	40087	123003	6	weapon_normal_safe6
+bind	WEAPON	40087	123004	6	weapon_normal_safe6
+bind	WEAPON	40087	123005	6	weapon_normal_safe6
+bind	WEAPON	40087	123006	6	weapon_normal_safe6
+bind	WEAPON	40087	123007	6	weapon_normal_safe6
+bind	WEAPON	40087	123008	6	weapon_normal_safe6
+bind	WEAPON	40087	200001	6	weapon_normal_safe6
+bind	WEAPON	40087	200002	6	weapon_normal_safe6
+bind	WEAPON	40087	200027	6	weapon_normal_safe6
+bind	WEAPON	40087	200032	6	weapon_normal_safe6
+bind	WEAPON	40087	200041	6	weapon_normal_safe6
+bind	WEAPON	40087	200052	6	weapon_normal_safe6
+bind	WEAPON	40087	200171	6	weapon_normal_safe6
+bind	WEAPON	40087	200172	6	weapon_normal_safe6
+bind	WEAPON	40087	202000	6	weapon_normal_safe6
+bind	WEAPON	40087	202001	6	weapon_normal_safe6
+bind	WEAPON	40087	202002	6	weapon_normal_safe6
+bind	WEAPON	40087	202003	6	weapon_normal_safe6
+bind	WEAPON	40087	203002	6	weapon_normal_safe6
+bind	WEAPON	40087	203004	6	weapon_normal_safe6
+bind	WEAPON	40087	203005	6	weapon_normal_safe6
+bind	WEAPON	40087	203006	6	weapon_normal_safe6
+bind	WEAPON	40087	203007	6	weapon_normal_safe6
+bind	WEAPON	40087	203008	6	weapon_normal_safe6
+bind	WEAPON	40087	203013	6	weapon_normal_safe6
+bind	WEAPON	40087	203014	6	weapon_normal_safe6
+bind	WEAPON	40087	203015	6	weapon_normal_safe6
+bind	WEAPON	40087	203017	6	weapon_normal_safe6
+bind	WEAPON	40087	203018	6	weapon_normal_safe6
+bind	WEAPON	40087	203019	6	weapon_normal_safe6
+bind	WEAPON	40087	203020	6	weapon_normal_safe6
+bind	WEAPON	40087	203021	6	weapon_normal_safe6
+bind	WEAPON	40087	203022	6	weapon_normal_safe6
+bind	WEAPON	40087	505002	6	weapon_normal_safe6
+bind	WEAPON	40087	505009	6	weapon_normal_safe6
+bind	WEAPON	40087	505010	6	weapon_normal_safe6
+bind	WEAPON	40087	505011	6	weapon_normal_safe6
+bind	WEAPON	40087	505012	6	weapon_normal_safe6
+bind	WEAPON	40087	505013	6	weapon_normal_safe6
+bind	WEAPON	40087	505014	6	weapon_normal_safe6
+bind	WEAPON	40087	505015	6	weapon_normal_safe6
+bind	WEAPON	40087	7000214	6	weapon_normal_safe6
+bind	WEAPON	40087	7000215	6	weapon_normal_safe6
+bind	WEAPON	40087	7000216	6	weapon_normal_safe6
+bind	WEAPON	40087	7000217	6	weapon_normal_safe6
+bind	WEAPON	40087	7000218	6	weapon_normal_safe6
+bind	WEAPON	40087	7000219	6	weapon_normal_safe6
+bind	WEAPON	40087	7000220	6	weapon_normal_safe6
+bind	WEAPON	40087	7000221	6	weapon_normal_safe6
+bind	WEAPON	40087	7000223	6	weapon_normal_safe6
+bind	WEAPON	40087	7000224	6	weapon_normal_safe6
+bind	WEAPON	40087	7000225	6	weapon_normal_safe6
+bind	WEAPON	40087	7000226	6	weapon_normal_safe6
+bind	WEAPON	40087	7000227	6	weapon_normal_safe6
+bind	WEAPON	40087	7000228	6	weapon_normal_safe6
+bind	WEAPON	40087	7000229	6	weapon_normal_safe6
+bind	WEAPON	40087	7000230	6	weapon_normal_safe6
+bind	WEAPON	40087	7000231	6	weapon_normal_safe6
+bind	WEAPON	40087	70002319	6	weapon_normal_safe6
+bind	WEAPON	40087	70002320	6	weapon_normal_safe6
+bind	WEAPON	40087	70002321	6	weapon_normal_safe6
+bind	WEAPON	140087	1	6	weapon_blessed_safe6
+bind	WEAPON	140087	2	6	weapon_blessed_safe6
+bind	WEAPON	140087	3	6	weapon_blessed_safe6
+bind	WEAPON	140087	4	6	weapon_blessed_safe6
+bind	WEAPON	140087	5	6	weapon_blessed_safe6
+bind	WEAPON	140087	6	6	weapon_blessed_safe6
+bind	WEAPON	140087	8	6	weapon_blessed_safe6
+bind	WEAPON	140087	9	6	weapon_blessed_safe6
+bind	WEAPON	140087	10	6	weapon_blessed_safe6
+bind	WEAPON	140087	11	6	weapon_blessed_safe6
+bind	WEAPON	140087	13	6	weapon_blessed_safe6
+bind	WEAPON	140087	15	6	weapon_blessed_safe6
+bind	WEAPON	140087	19	6	weapon_blessed_safe6
+bind	WEAPON	140087	20	6	weapon_blessed_safe6
+bind	WEAPON	140087	21	6	weapon_blessed_safe6
+bind	WEAPON	140087	22	6	weapon_blessed_safe6
+bind	WEAPON	140087	23	6	weapon_blessed_safe6
+bind	WEAPON	140087	24	6	weapon_blessed_safe6
+bind	WEAPON	140087	25	6	weapon_blessed_safe6
+bind	WEAPON	140087	26	6	weapon_blessed_safe6
+bind	WEAPON	140087	27	6	weapon_blessed_safe6
+bind	WEAPON	140087	28	6	weapon_blessed_safe6
+bind	WEAPON	140087	29	6	weapon_blessed_safe6
+bind	WEAPON	140087	30	6	weapon_blessed_safe6
+bind	WEAPON	140087	31	6	weapon_blessed_safe6
+bind	WEAPON	140087	32	6	weapon_blessed_safe6
+bind	WEAPON	140087	33	6	weapon_blessed_safe6
+bind	WEAPON	140087	34	6	weapon_blessed_safe6
+bind	WEAPON	140087	36	6	weapon_blessed_safe6
+bind	WEAPON	140087	37	6	weapon_blessed_safe6
+bind	WEAPON	140087	38	6	weapon_blessed_safe6
+bind	WEAPON	140087	39	6	weapon_blessed_safe6
+bind	WEAPON	140087	40	6	weapon_blessed_safe6
+bind	WEAPON	140087	41	6	weapon_blessed_safe6
+bind	WEAPON	140087	42	6	weapon_blessed_safe6
+bind	WEAPON	140087	43	6	weapon_blessed_safe6
+bind	WEAPON	140087	44	6	weapon_blessed_safe6
+bind	WEAPON	140087	47	6	weapon_blessed_safe6
+bind	WEAPON	140087	49	6	weapon_blessed_safe6
+bind	WEAPON	140087	50	6	weapon_blessed_safe6
+bind	WEAPON	140087	51	6	weapon_blessed_safe6
+bind	WEAPON	140087	52	6	weapon_blessed_safe6
+bind	WEAPON	140087	53	6	weapon_blessed_safe6
+bind	WEAPON	140087	54	6	weapon_blessed_safe6
+bind	WEAPON	140087	55	6	weapon_blessed_safe6
+bind	WEAPON	140087	56	6	weapon_blessed_safe6
+bind	WEAPON	140087	57	6	weapon_blessed_safe6
+bind	WEAPON	140087	58	6	weapon_blessed_safe6
+bind	WEAPON	140087	59	6	weapon_blessed_safe6
+bind	WEAPON	140087	60	6	weapon_blessed_safe6
+bind	WEAPON	140087	62	6	weapon_blessed_safe6
+bind	WEAPON	140087	63	6	weapon_blessed_safe6
+bind	WEAPON	140087	64	6	weapon_blessed_safe6
+bind	WEAPON	140087	69	6	weapon_blessed_safe6
+bind	WEAPON	140087	70	6	weapon_blessed_safe6
+bind	WEAPON	140087	71	6	weapon_blessed_safe6
+bind	WEAPON	140087	72	6	weapon_blessed_safe6
+bind	WEAPON	140087	74	6	weapon_blessed_safe6
+bind	WEAPON	140087	75	6	weapon_blessed_safe6
+bind	WEAPON	140087	76	6	weapon_blessed_safe6
+bind	WEAPON	140087	77	6	weapon_blessed_safe6
+bind	WEAPON	140087	78	6	weapon_blessed_safe6
+bind	WEAPON	140087	79	6	weapon_blessed_safe6
+bind	WEAPON	140087	80	6	weapon_blessed_safe6
+bind	WEAPON	140087	81	6	weapon_blessed_safe6
+bind	WEAPON	140087	82	6	weapon_blessed_safe6
+bind	WEAPON	140087	83	6	weapon_blessed_safe6
+bind	WEAPON	140087	84	6	weapon_blessed_safe6
+bind	WEAPON	140087	85	6	weapon_blessed_safe6
+bind	WEAPON	140087	89	6	weapon_blessed_safe6
+bind	WEAPON	140087	90	6	weapon_blessed_safe6
+bind	WEAPON	140087	91	6	weapon_blessed_safe6
+bind	WEAPON	140087	92	6	weapon_blessed_safe6
+bind	WEAPON	140087	93	6	weapon_blessed_safe6
+bind	WEAPON	140087	94	6	weapon_blessed_safe6
+bind	WEAPON	140087	95	6	weapon_blessed_safe6
+bind	WEAPON	140087	96	6	weapon_blessed_safe6
+bind	WEAPON	140087	97	6	weapon_blessed_safe6
+bind	WEAPON	140087	98	6	weapon_blessed_safe6
+bind	WEAPON	140087	99	6	weapon_blessed_safe6
+bind	WEAPON	140087	100	6	weapon_blessed_safe6
+bind	WEAPON	140087	101	6	weapon_blessed_safe6
+bind	WEAPON	140087	102	6	weapon_blessed_safe6
+bind	WEAPON	140087	103	6	weapon_blessed_safe6
+bind	WEAPON	140087	104	6	weapon_blessed_safe6
+bind	WEAPON	140087	106	6	weapon_blessed_safe6
+bind	WEAPON	140087	107	6	weapon_blessed_safe6
+bind	WEAPON	140087	112	6	weapon_blessed_safe6
+bind	WEAPON	140087	113	6	weapon_blessed_safe6
+bind	WEAPON	140087	114	6	weapon_blessed_safe6
+bind	WEAPON	140087	115	6	weapon_blessed_safe6
+bind	WEAPON	140087	116	6	weapon_blessed_safe6
+bind	WEAPON	140087	117	6	weapon_blessed_safe6
+bind	WEAPON	140087	118	6	weapon_blessed_safe6
+bind	WEAPON	140087	121	6	weapon_blessed_safe6
+bind	WEAPON	140087	122	6	weapon_blessed_safe6
+bind	WEAPON	140087	125	6	weapon_blessed_safe6
+bind	WEAPON	140087	126	6	weapon_blessed_safe6
+bind	WEAPON	140087	127	6	weapon_blessed_safe6
+bind	WEAPON	140087	128	6	weapon_blessed_safe6
+bind	WEAPON	140087	129	6	weapon_blessed_safe6
+bind	WEAPON	140087	130	6	weapon_blessed_safe6
+bind	WEAPON	140087	131	6	weapon_blessed_safe6
+bind	WEAPON	140087	132	6	weapon_blessed_safe6
+bind	WEAPON	140087	136	6	weapon_blessed_safe6
+bind	WEAPON	140087	137	6	weapon_blessed_safe6
+bind	WEAPON	140087	138	6	weapon_blessed_safe6
+bind	WEAPON	140087	139	6	weapon_blessed_safe6
+bind	WEAPON	140087	140	6	weapon_blessed_safe6
+bind	WEAPON	140087	141	6	weapon_blessed_safe6
+bind	WEAPON	140087	142	6	weapon_blessed_safe6
+bind	WEAPON	140087	143	6	weapon_blessed_safe6
+bind	WEAPON	140087	144	6	weapon_blessed_safe6
+bind	WEAPON	140087	145	6	weapon_blessed_safe6
+bind	WEAPON	140087	146	6	weapon_blessed_safe6
+bind	WEAPON	140087	147	6	weapon_blessed_safe6
+bind	WEAPON	140087	148	6	weapon_blessed_safe6
+bind	WEAPON	140087	149	6	weapon_blessed_safe6
+bind	WEAPON	140087	150	6	weapon_blessed_safe6
+bind	WEAPON	140087	152	6	weapon_blessed_safe6
+bind	WEAPON	140087	153	6	weapon_blessed_safe6
+bind	WEAPON	140087	154	6	weapon_blessed_safe6
+bind	WEAPON	140087	155	6	weapon_blessed_safe6
+bind	WEAPON	140087	157	6	weapon_blessed_safe6
+bind	WEAPON	140087	158	6	weapon_blessed_safe6
+bind	WEAPON	140087	159	6	weapon_blessed_safe6
+bind	WEAPON	140087	161	6	weapon_blessed_safe6
+bind	WEAPON	140087	162	6	weapon_blessed_safe6
+bind	WEAPON	140087	163	6	weapon_blessed_safe6
+bind	WEAPON	140087	164	6	weapon_blessed_safe6
+bind	WEAPON	140087	165	6	weapon_blessed_safe6
+bind	WEAPON	140087	167	6	weapon_blessed_safe6
+bind	WEAPON	140087	168	6	weapon_blessed_safe6
+bind	WEAPON	140087	169	6	weapon_blessed_safe6
+bind	WEAPON	140087	170	6	weapon_blessed_safe6
+bind	WEAPON	140087	171	6	weapon_blessed_safe6
+bind	WEAPON	140087	172	6	weapon_blessed_safe6
+bind	WEAPON	140087	173	6	weapon_blessed_safe6
+bind	WEAPON	140087	176	6	weapon_blessed_safe6
+bind	WEAPON	140087	177	6	weapon_blessed_safe6
+bind	WEAPON	140087	178	6	weapon_blessed_safe6
+bind	WEAPON	140087	179	6	weapon_blessed_safe6
+bind	WEAPON	140087	180	6	weapon_blessed_safe6
+bind	WEAPON	140087	181	6	weapon_blessed_safe6
+bind	WEAPON	140087	182	6	weapon_blessed_safe6
+bind	WEAPON	140087	183	6	weapon_blessed_safe6
+bind	WEAPON	140087	184	6	weapon_blessed_safe6
+bind	WEAPON	140087	185	6	weapon_blessed_safe6
+bind	WEAPON	140087	186	6	weapon_blessed_safe6
+bind	WEAPON	140087	187	6	weapon_blessed_safe6
+bind	WEAPON	140087	188	6	weapon_blessed_safe6
+bind	WEAPON	140087	189	6	weapon_blessed_safe6
+bind	WEAPON	140087	190	6	weapon_blessed_safe6
+bind	WEAPON	140087	191	6	weapon_blessed_safe6
+bind	WEAPON	140087	193	6	weapon_blessed_safe6
+bind	WEAPON	140087	194	6	weapon_blessed_safe6
+bind	WEAPON	140087	195	6	weapon_blessed_safe6
+bind	WEAPON	140087	204	6	weapon_blessed_safe6
+bind	WEAPON	140087	205	6	weapon_blessed_safe6
+bind	WEAPON	140087	208	6	weapon_blessed_safe6
+bind	WEAPON	140087	209	6	weapon_blessed_safe6
+bind	WEAPON	140087	210	6	weapon_blessed_safe6
+bind	WEAPON	140087	212	6	weapon_blessed_safe6
+bind	WEAPON	140087	214	6	weapon_blessed_safe6
+bind	WEAPON	140087	215	6	weapon_blessed_safe6
+bind	WEAPON	140087	218	6	weapon_blessed_safe6
+bind	WEAPON	140087	219	6	weapon_blessed_safe6
+bind	WEAPON	140087	228	6	weapon_blessed_safe6
+bind	WEAPON	140087	245	6	weapon_blessed_safe6
+bind	WEAPON	140087	256	6	weapon_blessed_safe6
+bind	WEAPON	140087	257	6	weapon_blessed_safe6
+bind	WEAPON	140087	258	6	weapon_blessed_safe6
+bind	WEAPON	140087	300	6	weapon_blessed_safe6
+bind	WEAPON	140087	301	6	weapon_blessed_safe6
+bind	WEAPON	140087	302	6	weapon_blessed_safe6
+bind	WEAPON	140087	303	6	weapon_blessed_safe6
+bind	WEAPON	140087	304	6	weapon_blessed_safe6
+bind	WEAPON	140087	305	6	weapon_blessed_safe6
+bind	WEAPON	140087	306	6	weapon_blessed_safe6
+bind	WEAPON	140087	500	6	weapon_blessed_safe6
+bind	WEAPON	140087	501	6	weapon_blessed_safe6
+bind	WEAPON	140087	502	6	weapon_blessed_safe6
+bind	WEAPON	140087	503	6	weapon_blessed_safe6
+bind	WEAPON	140087	504	6	weapon_blessed_safe6
+bind	WEAPON	140087	505	6	weapon_blessed_safe6
+bind	WEAPON	140087	506	6	weapon_blessed_safe6
+bind	WEAPON	140087	507	6	weapon_blessed_safe6
+bind	WEAPON	140087	508	6	weapon_blessed_safe6
+bind	WEAPON	140087	509	6	weapon_blessed_safe6
+bind	WEAPON	140087	510	6	weapon_blessed_safe6
+bind	WEAPON	140087	511	6	weapon_blessed_safe6
+bind	WEAPON	140087	512	6	weapon_blessed_safe6
+bind	WEAPON	140087	513	6	weapon_blessed_safe6
+bind	WEAPON	140087	514	6	weapon_blessed_safe6
+bind	WEAPON	140087	515	6	weapon_blessed_safe6
+bind	WEAPON	140087	516	6	weapon_blessed_safe6
+bind	WEAPON	140087	517	6	weapon_blessed_safe6
+bind	WEAPON	140087	518	6	weapon_blessed_safe6
+bind	WEAPON	140087	519	6	weapon_blessed_safe6
+bind	WEAPON	140087	520	6	weapon_blessed_safe6
+bind	WEAPON	140087	521	6	weapon_blessed_safe6
+bind	WEAPON	140087	522	6	weapon_blessed_safe6
+bind	WEAPON	140087	523	6	weapon_blessed_safe6
+bind	WEAPON	140087	524	6	weapon_blessed_safe6
+bind	WEAPON	140087	525	6	weapon_blessed_safe6
+bind	WEAPON	140087	526	6	weapon_blessed_safe6
+bind	WEAPON	140087	527	6	weapon_blessed_safe6
+bind	WEAPON	140087	528	6	weapon_blessed_safe6
+bind	WEAPON	140087	529	6	weapon_blessed_safe6
+bind	WEAPON	140087	530	6	weapon_blessed_safe6
+bind	WEAPON	140087	531	6	weapon_blessed_safe6
+bind	WEAPON	140087	532	6	weapon_blessed_safe6
+bind	WEAPON	140087	533	6	weapon_blessed_safe6
+bind	WEAPON	140087	534	6	weapon_blessed_safe6
+bind	WEAPON	140087	535	6	weapon_blessed_safe6
+bind	WEAPON	140087	536	6	weapon_blessed_safe6
+bind	WEAPON	140087	537	6	weapon_blessed_safe6
+bind	WEAPON	140087	538	6	weapon_blessed_safe6
+bind	WEAPON	140087	539	6	weapon_blessed_safe6
+bind	WEAPON	140087	600	6	weapon_blessed_safe6
+bind	WEAPON	140087	601	6	weapon_blessed_safe6
+bind	WEAPON	140087	602	6	weapon_blessed_safe6
+bind	WEAPON	140087	603	6	weapon_blessed_safe6
+bind	WEAPON	140087	604	6	weapon_blessed_safe6
+bind	WEAPON	140087	605	6	weapon_blessed_safe6
+bind	WEAPON	140087	614	6	weapon_blessed_safe6
+bind	WEAPON	140087	615	6	weapon_blessed_safe6
+bind	WEAPON	140087	616	6	weapon_blessed_safe6
+bind	WEAPON	140087	617	6	weapon_blessed_safe6
+bind	WEAPON	140087	618	6	weapon_blessed_safe6
+bind	WEAPON	140087	619	6	weapon_blessed_safe6
+bind	WEAPON	140087	620	6	weapon_blessed_safe6
+bind	WEAPON	140087	621	6	weapon_blessed_safe6
+bind	WEAPON	140087	622	6	weapon_blessed_safe6
+bind	WEAPON	140087	623	6	weapon_blessed_safe6
+bind	WEAPON	140087	624	6	weapon_blessed_safe6
+bind	WEAPON	140087	625	6	weapon_blessed_safe6
+bind	WEAPON	140087	626	6	weapon_blessed_safe6
+bind	WEAPON	140087	1000	6	weapon_blessed_safe6
+bind	WEAPON	140087	1001	6	weapon_blessed_safe6
+bind	WEAPON	140087	1002	6	weapon_blessed_safe6
+bind	WEAPON	140087	1003	6	weapon_blessed_safe6
+bind	WEAPON	140087	1004	6	weapon_blessed_safe6
+bind	WEAPON	140087	1005	6	weapon_blessed_safe6
+bind	WEAPON	140087	1006	6	weapon_blessed_safe6
+bind	WEAPON	140087	1007	6	weapon_blessed_safe6
+bind	WEAPON	140087	1010	6	weapon_blessed_safe6
+bind	WEAPON	140087	1011	6	weapon_blessed_safe6
+bind	WEAPON	140087	1012	6	weapon_blessed_safe6
+bind	WEAPON	140087	1013	6	weapon_blessed_safe6
+bind	WEAPON	140087	1014	6	weapon_blessed_safe6
+bind	WEAPON	140087	1119	6	weapon_blessed_safe6
+bind	WEAPON	140087	1120	6	weapon_blessed_safe6
+bind	WEAPON	140087	1122	6	weapon_blessed_safe6
+bind	WEAPON	140087	1123	6	weapon_blessed_safe6
+bind	WEAPON	140087	1124	6	weapon_blessed_safe6
+bind	WEAPON	140087	1125	6	weapon_blessed_safe6
+bind	WEAPON	140087	1134	6	weapon_blessed_safe6
+bind	WEAPON	140087	1135	6	weapon_blessed_safe6
+bind	WEAPON	140087	1136	6	weapon_blessed_safe6
+bind	WEAPON	140087	1137	6	weapon_blessed_safe6
+bind	WEAPON	140087	1509	6	weapon_blessed_safe6
+bind	WEAPON	140087	9000	6	weapon_blessed_safe6
+bind	WEAPON	140087	9001	6	weapon_blessed_safe6
+bind	WEAPON	140087	9002	6	weapon_blessed_safe6
+bind	WEAPON	140087	10011	6	weapon_blessed_safe6
+bind	WEAPON	140087	10031	6	weapon_blessed_safe6
+bind	WEAPON	140087	11121	6	weapon_blessed_safe6
+bind	WEAPON	140087	11125	6	weapon_blessed_safe6
+bind	WEAPON	140087	100004	6	weapon_blessed_safe6
+bind	WEAPON	140087	100005	6	weapon_blessed_safe6
+bind	WEAPON	140087	100008	6	weapon_blessed_safe6
+bind	WEAPON	140087	100009	6	weapon_blessed_safe6
+bind	WEAPON	140087	100025	6	weapon_blessed_safe6
+bind	WEAPON	140087	100027	6	weapon_blessed_safe6
+bind	WEAPON	140087	100028	6	weapon_blessed_safe6
+bind	WEAPON	140087	100029	6	weapon_blessed_safe6
+bind	WEAPON	140087	100037	6	weapon_blessed_safe6
+bind	WEAPON	140087	100041	6	weapon_blessed_safe6
+bind	WEAPON	140087	100042	6	weapon_blessed_safe6
+bind	WEAPON	140087	100049	6	weapon_blessed_safe6
+bind	WEAPON	140087	100052	6	weapon_blessed_safe6
+bind	WEAPON	140087	100057	6	weapon_blessed_safe6
+bind	WEAPON	140087	100062	6	weapon_blessed_safe6
+bind	WEAPON	140087	100064	6	weapon_blessed_safe6
+bind	WEAPON	140087	100074	6	weapon_blessed_safe6
+bind	WEAPON	140087	100084	6	weapon_blessed_safe6
+bind	WEAPON	140087	100095	6	weapon_blessed_safe6
+bind	WEAPON	140087	100098	6	weapon_blessed_safe6
+bind	WEAPON	140087	100099	6	weapon_blessed_safe6
+bind	WEAPON	140087	100102	6	weapon_blessed_safe6
+bind	WEAPON	140087	100103	6	weapon_blessed_safe6
+bind	WEAPON	140087	100107	6	weapon_blessed_safe6
+bind	WEAPON	140087	100114	6	weapon_blessed_safe6
+bind	WEAPON	140087	100132	6	weapon_blessed_safe6
+bind	WEAPON	140087	100143	6	weapon_blessed_safe6
+bind	WEAPON	140087	100146	6	weapon_blessed_safe6
+bind	WEAPON	140087	100157	6	weapon_blessed_safe6
+bind	WEAPON	140087	100164	6	weapon_blessed_safe6
+bind	WEAPON	140087	100169	6	weapon_blessed_safe6
+bind	WEAPON	140087	100170	6	weapon_blessed_safe6
+bind	WEAPON	140087	100172	6	weapon_blessed_safe6
+bind	WEAPON	140087	100180	6	weapon_blessed_safe6
+bind	WEAPON	140087	100181	6	weapon_blessed_safe6
+bind	WEAPON	140087	100189	6	weapon_blessed_safe6
+bind	WEAPON	140087	100204	6	weapon_blessed_safe6
+bind	WEAPON	140087	100212	6	weapon_blessed_safe6
+bind	WEAPON	140087	101134	6	weapon_blessed_safe6
+bind	WEAPON	140087	101139	6	weapon_blessed_safe6
+bind	WEAPON	140087	123001	6	weapon_blessed_safe6
+bind	WEAPON	140087	123002	6	weapon_blessed_safe6
+bind	WEAPON	140087	123003	6	weapon_blessed_safe6
+bind	WEAPON	140087	123004	6	weapon_blessed_safe6
+bind	WEAPON	140087	123005	6	weapon_blessed_safe6
+bind	WEAPON	140087	123006	6	weapon_blessed_safe6
+bind	WEAPON	140087	123007	6	weapon_blessed_safe6
+bind	WEAPON	140087	123008	6	weapon_blessed_safe6
+bind	WEAPON	140087	200001	6	weapon_blessed_safe6
+bind	WEAPON	140087	200002	6	weapon_blessed_safe6
+bind	WEAPON	140087	200027	6	weapon_blessed_safe6
+bind	WEAPON	140087	200032	6	weapon_blessed_safe6
+bind	WEAPON	140087	200041	6	weapon_blessed_safe6
+bind	WEAPON	140087	200052	6	weapon_blessed_safe6
+bind	WEAPON	140087	200171	6	weapon_blessed_safe6
+bind	WEAPON	140087	200172	6	weapon_blessed_safe6
+bind	WEAPON	140087	202000	6	weapon_blessed_safe6
+bind	WEAPON	140087	202001	6	weapon_blessed_safe6
+bind	WEAPON	140087	202002	6	weapon_blessed_safe6
+bind	WEAPON	140087	202003	6	weapon_blessed_safe6
+bind	WEAPON	140087	203002	6	weapon_blessed_safe6
+bind	WEAPON	140087	203004	6	weapon_blessed_safe6
+bind	WEAPON	140087	203005	6	weapon_blessed_safe6
+bind	WEAPON	140087	203006	6	weapon_blessed_safe6
+bind	WEAPON	140087	203007	6	weapon_blessed_safe6
+bind	WEAPON	140087	203008	6	weapon_blessed_safe6
+bind	WEAPON	140087	203013	6	weapon_blessed_safe6
+bind	WEAPON	140087	203014	6	weapon_blessed_safe6
+bind	WEAPON	140087	203015	6	weapon_blessed_safe6
+bind	WEAPON	140087	203017	6	weapon_blessed_safe6
+bind	WEAPON	140087	203018	6	weapon_blessed_safe6
+bind	WEAPON	140087	203019	6	weapon_blessed_safe6
+bind	WEAPON	140087	203020	6	weapon_blessed_safe6
+bind	WEAPON	140087	203021	6	weapon_blessed_safe6
+bind	WEAPON	140087	203022	6	weapon_blessed_safe6
+bind	WEAPON	140087	505002	6	weapon_blessed_safe6
+bind	WEAPON	140087	505009	6	weapon_blessed_safe6
+bind	WEAPON	140087	505010	6	weapon_blessed_safe6
+bind	WEAPON	140087	505011	6	weapon_blessed_safe6
+bind	WEAPON	140087	505012	6	weapon_blessed_safe6
+bind	WEAPON	140087	505013	6	weapon_blessed_safe6
+bind	WEAPON	140087	505014	6	weapon_blessed_safe6
+bind	WEAPON	140087	505015	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000214	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000215	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000216	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000217	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000218	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000219	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000220	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000221	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000223	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000224	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000225	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000226	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000227	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000228	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000229	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000230	6	weapon_blessed_safe6
+bind	WEAPON	140087	7000231	6	weapon_blessed_safe6
+bind	WEAPON	140087	70002319	6	weapon_blessed_safe6
+bind	WEAPON	140087	70002320	6	weapon_blessed_safe6
+bind	WEAPON	140087	70002321	6	weapon_blessed_safe6
+bind	WEAPON	810003	1	6	weapon_artisan_safe6
+bind	WEAPON	810003	2	6	weapon_artisan_safe6
+bind	WEAPON	810003	3	6	weapon_artisan_safe6
+bind	WEAPON	810003	4	6	weapon_artisan_safe6
+bind	WEAPON	810003	5	6	weapon_artisan_safe6
+bind	WEAPON	810003	6	6	weapon_artisan_safe6
+bind	WEAPON	810003	8	6	weapon_artisan_safe6
+bind	WEAPON	810003	9	6	weapon_artisan_safe6
+bind	WEAPON	810003	10	6	weapon_artisan_safe6
+bind	WEAPON	810003	11	6	weapon_artisan_safe6
+bind	WEAPON	810003	13	6	weapon_artisan_safe6
+bind	WEAPON	810003	15	6	weapon_artisan_safe6
+bind	WEAPON	810003	19	6	weapon_artisan_safe6
+bind	WEAPON	810003	20	6	weapon_artisan_safe6
+bind	WEAPON	810003	21	6	weapon_artisan_safe6
+bind	WEAPON	810003	22	6	weapon_artisan_safe6
+bind	WEAPON	810003	23	6	weapon_artisan_safe6
+bind	WEAPON	810003	24	6	weapon_artisan_safe6
+bind	WEAPON	810003	25	6	weapon_artisan_safe6
+bind	WEAPON	810003	26	6	weapon_artisan_safe6
+bind	WEAPON	810003	27	6	weapon_artisan_safe6
+bind	WEAPON	810003	28	6	weapon_artisan_safe6
+bind	WEAPON	810003	29	6	weapon_artisan_safe6
+bind	WEAPON	810003	30	6	weapon_artisan_safe6
+bind	WEAPON	810003	31	6	weapon_artisan_safe6
+bind	WEAPON	810003	32	6	weapon_artisan_safe6
+bind	WEAPON	810003	33	6	weapon_artisan_safe6
+bind	WEAPON	810003	34	6	weapon_artisan_safe6
+bind	WEAPON	810003	36	6	weapon_artisan_safe6
+bind	WEAPON	810003	37	6	weapon_artisan_safe6
+bind	WEAPON	810003	38	6	weapon_artisan_safe6
+bind	WEAPON	810003	39	6	weapon_artisan_safe6
+bind	WEAPON	810003	40	6	weapon_artisan_safe6
+bind	WEAPON	810003	41	6	weapon_artisan_safe6
+bind	WEAPON	810003	42	6	weapon_artisan_safe6
+bind	WEAPON	810003	43	6	weapon_artisan_safe6
+bind	WEAPON	810003	44	6	weapon_artisan_safe6
+bind	WEAPON	810003	47	6	weapon_artisan_safe6
+bind	WEAPON	810003	49	6	weapon_artisan_safe6
+bind	WEAPON	810003	50	6	weapon_artisan_safe6
+bind	WEAPON	810003	51	6	weapon_artisan_safe6
+bind	WEAPON	810003	52	6	weapon_artisan_safe6
+bind	WEAPON	810003	53	6	weapon_artisan_safe6
+bind	WEAPON	810003	54	6	weapon_artisan_safe6
+bind	WEAPON	810003	55	6	weapon_artisan_safe6
+bind	WEAPON	810003	56	6	weapon_artisan_safe6
+bind	WEAPON	810003	57	6	weapon_artisan_safe6
+bind	WEAPON	810003	58	6	weapon_artisan_safe6
+bind	WEAPON	810003	59	6	weapon_artisan_safe6
+bind	WEAPON	810003	60	6	weapon_artisan_safe6
+bind	WEAPON	810003	62	6	weapon_artisan_safe6
+bind	WEAPON	810003	63	6	weapon_artisan_safe6
+bind	WEAPON	810003	64	6	weapon_artisan_safe6
+bind	WEAPON	810003	69	6	weapon_artisan_safe6
+bind	WEAPON	810003	70	6	weapon_artisan_safe6
+bind	WEAPON	810003	71	6	weapon_artisan_safe6
+bind	WEAPON	810003	72	6	weapon_artisan_safe6
+bind	WEAPON	810003	74	6	weapon_artisan_safe6
+bind	WEAPON	810003	75	6	weapon_artisan_safe6
+bind	WEAPON	810003	76	6	weapon_artisan_safe6
+bind	WEAPON	810003	77	6	weapon_artisan_safe6
+bind	WEAPON	810003	78	6	weapon_artisan_safe6
+bind	WEAPON	810003	79	6	weapon_artisan_safe6
+bind	WEAPON	810003	80	6	weapon_artisan_safe6
+bind	WEAPON	810003	81	6	weapon_artisan_safe6
+bind	WEAPON	810003	82	6	weapon_artisan_safe6
+bind	WEAPON	810003	83	6	weapon_artisan_safe6
+bind	WEAPON	810003	84	6	weapon_artisan_safe6
+bind	WEAPON	810003	85	6	weapon_artisan_safe6
+bind	WEAPON	810003	89	6	weapon_artisan_safe6
+bind	WEAPON	810003	90	6	weapon_artisan_safe6
+bind	WEAPON	810003	91	6	weapon_artisan_safe6
+bind	WEAPON	810003	92	6	weapon_artisan_safe6
+bind	WEAPON	810003	93	6	weapon_artisan_safe6
+bind	WEAPON	810003	94	6	weapon_artisan_safe6
+bind	WEAPON	810003	95	6	weapon_artisan_safe6
+bind	WEAPON	810003	96	6	weapon_artisan_safe6
+bind	WEAPON	810003	97	6	weapon_artisan_safe6
+bind	WEAPON	810003	98	6	weapon_artisan_safe6
+bind	WEAPON	810003	99	6	weapon_artisan_safe6
+bind	WEAPON	810003	100	6	weapon_artisan_safe6
+bind	WEAPON	810003	101	6	weapon_artisan_safe6
+bind	WEAPON	810003	102	6	weapon_artisan_safe6
+bind	WEAPON	810003	103	6	weapon_artisan_safe6
+bind	WEAPON	810003	104	6	weapon_artisan_safe6
+bind	WEAPON	810003	106	6	weapon_artisan_safe6
+bind	WEAPON	810003	107	6	weapon_artisan_safe6
+bind	WEAPON	810003	112	6	weapon_artisan_safe6
+bind	WEAPON	810003	113	6	weapon_artisan_safe6
+bind	WEAPON	810003	114	6	weapon_artisan_safe6
+bind	WEAPON	810003	115	6	weapon_artisan_safe6
+bind	WEAPON	810003	116	6	weapon_artisan_safe6
+bind	WEAPON	810003	117	6	weapon_artisan_safe6
+bind	WEAPON	810003	118	6	weapon_artisan_safe6
+bind	WEAPON	810003	121	6	weapon_artisan_safe6
+bind	WEAPON	810003	122	6	weapon_artisan_safe6
+bind	WEAPON	810003	125	6	weapon_artisan_safe6
+bind	WEAPON	810003	126	6	weapon_artisan_safe6
+bind	WEAPON	810003	127	6	weapon_artisan_safe6
+bind	WEAPON	810003	128	6	weapon_artisan_safe6
+bind	WEAPON	810003	129	6	weapon_artisan_safe6
+bind	WEAPON	810003	130	6	weapon_artisan_safe6
+bind	WEAPON	810003	131	6	weapon_artisan_safe6
+bind	WEAPON	810003	132	6	weapon_artisan_safe6
+bind	WEAPON	810003	136	6	weapon_artisan_safe6
+bind	WEAPON	810003	137	6	weapon_artisan_safe6
+bind	WEAPON	810003	138	6	weapon_artisan_safe6
+bind	WEAPON	810003	139	6	weapon_artisan_safe6
+bind	WEAPON	810003	140	6	weapon_artisan_safe6
+bind	WEAPON	810003	141	6	weapon_artisan_safe6
+bind	WEAPON	810003	142	6	weapon_artisan_safe6
+bind	WEAPON	810003	143	6	weapon_artisan_safe6
+bind	WEAPON	810003	144	6	weapon_artisan_safe6
+bind	WEAPON	810003	145	6	weapon_artisan_safe6
+bind	WEAPON	810003	146	6	weapon_artisan_safe6
+bind	WEAPON	810003	147	6	weapon_artisan_safe6
+bind	WEAPON	810003	148	6	weapon_artisan_safe6
+bind	WEAPON	810003	149	6	weapon_artisan_safe6
+bind	WEAPON	810003	150	6	weapon_artisan_safe6
+bind	WEAPON	810003	152	6	weapon_artisan_safe6
+bind	WEAPON	810003	153	6	weapon_artisan_safe6
+bind	WEAPON	810003	154	6	weapon_artisan_safe6
+bind	WEAPON	810003	155	6	weapon_artisan_safe6
+bind	WEAPON	810003	157	6	weapon_artisan_safe6
+bind	WEAPON	810003	158	6	weapon_artisan_safe6
+bind	WEAPON	810003	159	6	weapon_artisan_safe6
+bind	WEAPON	810003	161	6	weapon_artisan_safe6
+bind	WEAPON	810003	162	6	weapon_artisan_safe6
+bind	WEAPON	810003	163	6	weapon_artisan_safe6
+bind	WEAPON	810003	164	6	weapon_artisan_safe6
+bind	WEAPON	810003	165	6	weapon_artisan_safe6
+bind	WEAPON	810003	167	6	weapon_artisan_safe6
+bind	WEAPON	810003	168	6	weapon_artisan_safe6
+bind	WEAPON	810003	169	6	weapon_artisan_safe6
+bind	WEAPON	810003	170	6	weapon_artisan_safe6
+bind	WEAPON	810003	171	6	weapon_artisan_safe6
+bind	WEAPON	810003	172	6	weapon_artisan_safe6
+bind	WEAPON	810003	173	6	weapon_artisan_safe6
+bind	WEAPON	810003	176	6	weapon_artisan_safe6
+bind	WEAPON	810003	177	6	weapon_artisan_safe6
+bind	WEAPON	810003	178	6	weapon_artisan_safe6
+bind	WEAPON	810003	179	6	weapon_artisan_safe6
+bind	WEAPON	810003	180	6	weapon_artisan_safe6
+bind	WEAPON	810003	181	6	weapon_artisan_safe6
+bind	WEAPON	810003	182	6	weapon_artisan_safe6
+bind	WEAPON	810003	183	6	weapon_artisan_safe6
+bind	WEAPON	810003	184	6	weapon_artisan_safe6
+bind	WEAPON	810003	185	6	weapon_artisan_safe6
+bind	WEAPON	810003	186	6	weapon_artisan_safe6
+bind	WEAPON	810003	187	6	weapon_artisan_safe6
+bind	WEAPON	810003	188	6	weapon_artisan_safe6
+bind	WEAPON	810003	189	6	weapon_artisan_safe6
+bind	WEAPON	810003	190	6	weapon_artisan_safe6
+bind	WEAPON	810003	191	6	weapon_artisan_safe6
+bind	WEAPON	810003	193	6	weapon_artisan_safe6
+bind	WEAPON	810003	194	6	weapon_artisan_safe6
+bind	WEAPON	810003	195	6	weapon_artisan_safe6
+bind	WEAPON	810003	204	6	weapon_artisan_safe6
+bind	WEAPON	810003	205	6	weapon_artisan_safe6
+bind	WEAPON	810003	208	6	weapon_artisan_safe6
+bind	WEAPON	810003	209	6	weapon_artisan_safe6
+bind	WEAPON	810003	210	6	weapon_artisan_safe6
+bind	WEAPON	810003	212	6	weapon_artisan_safe6
+bind	WEAPON	810003	214	6	weapon_artisan_safe6
+bind	WEAPON	810003	215	6	weapon_artisan_safe6
+bind	WEAPON	810003	218	6	weapon_artisan_safe6
+bind	WEAPON	810003	219	6	weapon_artisan_safe6
+bind	WEAPON	810003	228	6	weapon_artisan_safe6
+bind	WEAPON	810003	245	6	weapon_artisan_safe6
+bind	WEAPON	810003	256	6	weapon_artisan_safe6
+bind	WEAPON	810003	257	6	weapon_artisan_safe6
+bind	WEAPON	810003	258	6	weapon_artisan_safe6
+bind	WEAPON	810003	300	6	weapon_artisan_safe6
+bind	WEAPON	810003	301	6	weapon_artisan_safe6
+bind	WEAPON	810003	302	6	weapon_artisan_safe6
+bind	WEAPON	810003	303	6	weapon_artisan_safe6
+bind	WEAPON	810003	304	6	weapon_artisan_safe6
+bind	WEAPON	810003	305	6	weapon_artisan_safe6
+bind	WEAPON	810003	306	6	weapon_artisan_safe6
+bind	WEAPON	810003	500	6	weapon_artisan_safe6
+bind	WEAPON	810003	501	6	weapon_artisan_safe6
+bind	WEAPON	810003	502	6	weapon_artisan_safe6
+bind	WEAPON	810003	503	6	weapon_artisan_safe6
+bind	WEAPON	810003	504	6	weapon_artisan_safe6
+bind	WEAPON	810003	505	6	weapon_artisan_safe6
+bind	WEAPON	810003	506	6	weapon_artisan_safe6
+bind	WEAPON	810003	507	6	weapon_artisan_safe6
+bind	WEAPON	810003	508	6	weapon_artisan_safe6
+bind	WEAPON	810003	509	6	weapon_artisan_safe6
+bind	WEAPON	810003	510	6	weapon_artisan_safe6
+bind	WEAPON	810003	511	6	weapon_artisan_safe6
+bind	WEAPON	810003	512	6	weapon_artisan_safe6
+bind	WEAPON	810003	513	6	weapon_artisan_safe6
+bind	WEAPON	810003	514	6	weapon_artisan_safe6
+bind	WEAPON	810003	515	6	weapon_artisan_safe6
+bind	WEAPON	810003	516	6	weapon_artisan_safe6
+bind	WEAPON	810003	517	6	weapon_artisan_safe6
+bind	WEAPON	810003	518	6	weapon_artisan_safe6
+bind	WEAPON	810003	519	6	weapon_artisan_safe6
+bind	WEAPON	810003	520	6	weapon_artisan_safe6
+bind	WEAPON	810003	521	6	weapon_artisan_safe6
+bind	WEAPON	810003	522	6	weapon_artisan_safe6
+bind	WEAPON	810003	523	6	weapon_artisan_safe6
+bind	WEAPON	810003	524	6	weapon_artisan_safe6
+bind	WEAPON	810003	525	6	weapon_artisan_safe6
+bind	WEAPON	810003	526	6	weapon_artisan_safe6
+bind	WEAPON	810003	527	6	weapon_artisan_safe6
+bind	WEAPON	810003	528	6	weapon_artisan_safe6
+bind	WEAPON	810003	529	6	weapon_artisan_safe6
+bind	WEAPON	810003	530	6	weapon_artisan_safe6
+bind	WEAPON	810003	531	6	weapon_artisan_safe6
+bind	WEAPON	810003	532	6	weapon_artisan_safe6
+bind	WEAPON	810003	533	6	weapon_artisan_safe6
+bind	WEAPON	810003	534	6	weapon_artisan_safe6
+bind	WEAPON	810003	535	6	weapon_artisan_safe6
+bind	WEAPON	810003	536	6	weapon_artisan_safe6
+bind	WEAPON	810003	537	6	weapon_artisan_safe6
+bind	WEAPON	810003	538	6	weapon_artisan_safe6
+bind	WEAPON	810003	539	6	weapon_artisan_safe6
+bind	WEAPON	810003	600	6	weapon_artisan_safe6
+bind	WEAPON	810003	601	6	weapon_artisan_safe6
+bind	WEAPON	810003	602	6	weapon_artisan_safe6
+bind	WEAPON	810003	603	6	weapon_artisan_safe6
+bind	WEAPON	810003	604	6	weapon_artisan_safe6
+bind	WEAPON	810003	605	6	weapon_artisan_safe6
+bind	WEAPON	810003	614	6	weapon_artisan_safe6
+bind	WEAPON	810003	615	6	weapon_artisan_safe6
+bind	WEAPON	810003	616	6	weapon_artisan_safe6
+bind	WEAPON	810003	617	6	weapon_artisan_safe6
+bind	WEAPON	810003	618	6	weapon_artisan_safe6
+bind	WEAPON	810003	619	6	weapon_artisan_safe6
+bind	WEAPON	810003	620	6	weapon_artisan_safe6
+bind	WEAPON	810003	621	6	weapon_artisan_safe6
+bind	WEAPON	810003	622	6	weapon_artisan_safe6
+bind	WEAPON	810003	623	6	weapon_artisan_safe6
+bind	WEAPON	810003	624	6	weapon_artisan_safe6
+bind	WEAPON	810003	625	6	weapon_artisan_safe6
+bind	WEAPON	810003	626	6	weapon_artisan_safe6
+bind	WEAPON	810003	1000	6	weapon_artisan_safe6
+bind	WEAPON	810003	1001	6	weapon_artisan_safe6
+bind	WEAPON	810003	1002	6	weapon_artisan_safe6
+bind	WEAPON	810003	1003	6	weapon_artisan_safe6
+bind	WEAPON	810003	1004	6	weapon_artisan_safe6
+bind	WEAPON	810003	1005	6	weapon_artisan_safe6
+bind	WEAPON	810003	1006	6	weapon_artisan_safe6
+bind	WEAPON	810003	1007	6	weapon_artisan_safe6
+bind	WEAPON	810003	1010	6	weapon_artisan_safe6
+bind	WEAPON	810003	1011	6	weapon_artisan_safe6
+bind	WEAPON	810003	1012	6	weapon_artisan_safe6
+bind	WEAPON	810003	1013	6	weapon_artisan_safe6
+bind	WEAPON	810003	1014	6	weapon_artisan_safe6
+bind	WEAPON	810003	1119	6	weapon_artisan_safe6
+bind	WEAPON	810003	1120	6	weapon_artisan_safe6
+bind	WEAPON	810003	1122	6	weapon_artisan_safe6
+bind	WEAPON	810003	1123	6	weapon_artisan_safe6
+bind	WEAPON	810003	1124	6	weapon_artisan_safe6
+bind	WEAPON	810003	1125	6	weapon_artisan_safe6
+bind	WEAPON	810003	1134	6	weapon_artisan_safe6
+bind	WEAPON	810003	1135	6	weapon_artisan_safe6
+bind	WEAPON	810003	1136	6	weapon_artisan_safe6
+bind	WEAPON	810003	1137	6	weapon_artisan_safe6
+bind	WEAPON	810003	1509	6	weapon_artisan_safe6
+bind	WEAPON	810003	9000	6	weapon_artisan_safe6
+bind	WEAPON	810003	9001	6	weapon_artisan_safe6
+bind	WEAPON	810003	9002	6	weapon_artisan_safe6
+bind	WEAPON	810003	10011	6	weapon_artisan_safe6
+bind	WEAPON	810003	10031	6	weapon_artisan_safe6
+bind	WEAPON	810003	11121	6	weapon_artisan_safe6
+bind	WEAPON	810003	11125	6	weapon_artisan_safe6
+bind	WEAPON	810003	100004	6	weapon_artisan_safe6
+bind	WEAPON	810003	100005	6	weapon_artisan_safe6
+bind	WEAPON	810003	100008	6	weapon_artisan_safe6
+bind	WEAPON	810003	100009	6	weapon_artisan_safe6
+bind	WEAPON	810003	100025	6	weapon_artisan_safe6
+bind	WEAPON	810003	100027	6	weapon_artisan_safe6
+bind	WEAPON	810003	100028	6	weapon_artisan_safe6
+bind	WEAPON	810003	100029	6	weapon_artisan_safe6
+bind	WEAPON	810003	100037	6	weapon_artisan_safe6
+bind	WEAPON	810003	100041	6	weapon_artisan_safe6
+bind	WEAPON	810003	100042	6	weapon_artisan_safe6
+bind	WEAPON	810003	100049	6	weapon_artisan_safe6
+bind	WEAPON	810003	100052	6	weapon_artisan_safe6
+bind	WEAPON	810003	100057	6	weapon_artisan_safe6
+bind	WEAPON	810003	100062	6	weapon_artisan_safe6
+bind	WEAPON	810003	100064	6	weapon_artisan_safe6
+bind	WEAPON	810003	100074	6	weapon_artisan_safe6
+bind	WEAPON	810003	100084	6	weapon_artisan_safe6
+bind	WEAPON	810003	100095	6	weapon_artisan_safe6
+bind	WEAPON	810003	100098	6	weapon_artisan_safe6
+bind	WEAPON	810003	100099	6	weapon_artisan_safe6
+bind	WEAPON	810003	100102	6	weapon_artisan_safe6
+bind	WEAPON	810003	100103	6	weapon_artisan_safe6
+bind	WEAPON	810003	100107	6	weapon_artisan_safe6
+bind	WEAPON	810003	100114	6	weapon_artisan_safe6
+bind	WEAPON	810003	100132	6	weapon_artisan_safe6
+bind	WEAPON	810003	100143	6	weapon_artisan_safe6
+bind	WEAPON	810003	100146	6	weapon_artisan_safe6
+bind	WEAPON	810003	100157	6	weapon_artisan_safe6
+bind	WEAPON	810003	100164	6	weapon_artisan_safe6
+bind	WEAPON	810003	100169	6	weapon_artisan_safe6
+bind	WEAPON	810003	100170	6	weapon_artisan_safe6
+bind	WEAPON	810003	100172	6	weapon_artisan_safe6
+bind	WEAPON	810003	100180	6	weapon_artisan_safe6
+bind	WEAPON	810003	100181	6	weapon_artisan_safe6
+bind	WEAPON	810003	100189	6	weapon_artisan_safe6
+bind	WEAPON	810003	100204	6	weapon_artisan_safe6
+bind	WEAPON	810003	100212	6	weapon_artisan_safe6
+bind	WEAPON	810003	101134	6	weapon_artisan_safe6
+bind	WEAPON	810003	101139	6	weapon_artisan_safe6
+bind	WEAPON	810003	123001	6	weapon_artisan_safe6
+bind	WEAPON	810003	123002	6	weapon_artisan_safe6
+bind	WEAPON	810003	123003	6	weapon_artisan_safe6
+bind	WEAPON	810003	123004	6	weapon_artisan_safe6
+bind	WEAPON	810003	123005	6	weapon_artisan_safe6
+bind	WEAPON	810003	123006	6	weapon_artisan_safe6
+bind	WEAPON	810003	123007	6	weapon_artisan_safe6
+bind	WEAPON	810003	123008	6	weapon_artisan_safe6
+bind	WEAPON	810003	200001	6	weapon_artisan_safe6
+bind	WEAPON	810003	200002	6	weapon_artisan_safe6
+bind	WEAPON	810003	200027	6	weapon_artisan_safe6
+bind	WEAPON	810003	200032	6	weapon_artisan_safe6
+bind	WEAPON	810003	200041	6	weapon_artisan_safe6
+bind	WEAPON	810003	200052	6	weapon_artisan_safe6
+bind	WEAPON	810003	200171	6	weapon_artisan_safe6
+bind	WEAPON	810003	200172	6	weapon_artisan_safe6
+bind	WEAPON	810003	202000	6	weapon_artisan_safe6
+bind	WEAPON	810003	202001	6	weapon_artisan_safe6
+bind	WEAPON	810003	202002	6	weapon_artisan_safe6
+bind	WEAPON	810003	202003	6	weapon_artisan_safe6
+bind	WEAPON	810003	203002	6	weapon_artisan_safe6
+bind	WEAPON	810003	203004	6	weapon_artisan_safe6
+bind	WEAPON	810003	203005	6	weapon_artisan_safe6
+bind	WEAPON	810003	203006	6	weapon_artisan_safe6
+bind	WEAPON	810003	203007	6	weapon_artisan_safe6
+bind	WEAPON	810003	203008	6	weapon_artisan_safe6
+bind	WEAPON	810003	203013	6	weapon_artisan_safe6
+bind	WEAPON	810003	203014	6	weapon_artisan_safe6
+bind	WEAPON	810003	203015	6	weapon_artisan_safe6
+bind	WEAPON	810003	203017	6	weapon_artisan_safe6
+bind	WEAPON	810003	203018	6	weapon_artisan_safe6
+bind	WEAPON	810003	203019	6	weapon_artisan_safe6
+bind	WEAPON	810003	203020	6	weapon_artisan_safe6
+bind	WEAPON	810003	203021	6	weapon_artisan_safe6
+bind	WEAPON	810003	203022	6	weapon_artisan_safe6
+bind	WEAPON	810003	505002	6	weapon_artisan_safe6
+bind	WEAPON	810003	505009	6	weapon_artisan_safe6
+bind	WEAPON	810003	505010	6	weapon_artisan_safe6
+bind	WEAPON	810003	505011	6	weapon_artisan_safe6
+bind	WEAPON	810003	505012	6	weapon_artisan_safe6
+bind	WEAPON	810003	505013	6	weapon_artisan_safe6
+bind	WEAPON	810003	505014	6	weapon_artisan_safe6
+bind	WEAPON	810003	505015	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000214	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000215	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000216	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000217	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000218	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000219	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000220	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000221	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000223	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000224	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000225	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000226	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000227	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000228	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000229	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000230	6	weapon_artisan_safe6
+bind	WEAPON	810003	7000231	6	weapon_artisan_safe6
+bind	WEAPON	810003	70002319	6	weapon_artisan_safe6
+bind	WEAPON	810003	70002320	6	weapon_artisan_safe6
+bind	WEAPON	810003	70002321	6	weapon_artisan_safe6
+bind	WEAPON	40087	12	0	weapon_normal_safe0
+bind	WEAPON	40087	14	0	weapon_normal_safe0
+bind	WEAPON	40087	16	0	weapon_normal_safe0
+bind	WEAPON	40087	61	0	weapon_normal_safe0
+bind	WEAPON	40087	66	0	weapon_normal_safe0
+bind	WEAPON	40087	86	0	weapon_normal_safe0
+bind	WEAPON	40087	87	0	weapon_normal_safe0
+bind	WEAPON	40087	108	0	weapon_normal_safe0
+bind	WEAPON	40087	109	0	weapon_normal_safe0
+bind	WEAPON	40087	110	0	weapon_normal_safe0
+bind	WEAPON	40087	119	0	weapon_normal_safe0
+bind	WEAPON	40087	123	0	weapon_normal_safe0
+bind	WEAPON	40087	124	0	weapon_normal_safe0
+bind	WEAPON	40087	134	0	weapon_normal_safe0
+bind	WEAPON	40087	151	0	weapon_normal_safe0
+bind	WEAPON	40087	160	0	weapon_normal_safe0
+bind	WEAPON	40087	166	0	weapon_normal_safe0
+bind	WEAPON	40087	196	0	weapon_normal_safe0
+bind	WEAPON	40087	197	0	weapon_normal_safe0
+bind	WEAPON	40087	198	0	weapon_normal_safe0
+bind	WEAPON	40087	199	0	weapon_normal_safe0
+bind	WEAPON	40087	200	0	weapon_normal_safe0
+bind	WEAPON	40087	201	0	weapon_normal_safe0
+bind	WEAPON	40087	202	0	weapon_normal_safe0
+bind	WEAPON	40087	203	0	weapon_normal_safe0
+bind	WEAPON	40087	207	0	weapon_normal_safe0
+bind	WEAPON	40087	213	0	weapon_normal_safe0
+bind	WEAPON	40087	217	0	weapon_normal_safe0
+bind	WEAPON	40087	1108	0	weapon_normal_safe0
+bind	WEAPON	40087	1109	0	weapon_normal_safe0
+bind	WEAPON	40087	1110	0	weapon_normal_safe0
+bind	WEAPON	40087	1111	0	weapon_normal_safe0
+bind	WEAPON	40087	1112	0	weapon_normal_safe0
+bind	WEAPON	40087	1113	0	weapon_normal_safe0
+bind	WEAPON	40087	1114	0	weapon_normal_safe0
+bind	WEAPON	40087	1115	0	weapon_normal_safe0
+bind	WEAPON	40087	1116	0	weapon_normal_safe0
+bind	WEAPON	40087	1117	0	weapon_normal_safe0
+bind	WEAPON	40087	1118	0	weapon_normal_safe0
+bind	WEAPON	40087	14012	0	weapon_normal_safe0
+bind	WEAPON	40087	14061	0	weapon_normal_safe0
+bind	WEAPON	40087	14086	0	weapon_normal_safe0
+bind	WEAPON	40087	14134	0	weapon_normal_safe0
+bind	WEAPON	40087	100151	0	weapon_normal_safe0
+bind	WEAPON	40087	100207	0	weapon_normal_safe0
+bind	WEAPON	40087	123333	0	weapon_normal_safe0
+bind	WEAPON	40087	123444	0	weapon_normal_safe0
+bind	WEAPON	40087	123555	0	weapon_normal_safe0
+bind	WEAPON	40087	123666	0	weapon_normal_safe0
+bind	WEAPON	40087	123777	0	weapon_normal_safe0
+bind	WEAPON	40087	123800	0	weapon_normal_safe0
+bind	WEAPON	40087	123888	0	weapon_normal_safe0
+bind	WEAPON	40087	123900	0	weapon_normal_safe0
+bind	WEAPON	40087	124111	0	weapon_normal_safe0
+bind	WEAPON	40087	202011	0	weapon_normal_safe0
+bind	WEAPON	40087	202012	0	weapon_normal_safe0
+bind	WEAPON	40087	202013	0	weapon_normal_safe0
+bind	WEAPON	40087	202014	0	weapon_normal_safe0
+bind	WEAPON	40087	202015	0	weapon_normal_safe0
+bind	WEAPON	40087	203011	0	weapon_normal_safe0
+bind	WEAPON	40087	203016	0	weapon_normal_safe0
+bind	WEAPON	40087	505003	0	weapon_normal_safe0
+bind	WEAPON	40087	505005	0	weapon_normal_safe0
+bind	WEAPON	40087	505008	0	weapon_normal_safe0
+bind	WEAPON	40087	2202011	0	weapon_normal_safe0
+bind	WEAPON	40087	2202012	0	weapon_normal_safe0
+bind	WEAPON	40087	2202013	0	weapon_normal_safe0
+bind	WEAPON	40087	2202014	0	weapon_normal_safe0
+bind	WEAPON	40087	7000061	0	weapon_normal_safe0
+bind	WEAPON	40087	7000086	0	weapon_normal_safe0
+bind	WEAPON	40087	7000134	0	weapon_normal_safe0
+bind	WEAPON	140087	12	0	weapon_blessed_safe0
+bind	WEAPON	140087	14	0	weapon_blessed_safe0
+bind	WEAPON	140087	16	0	weapon_blessed_safe0
+bind	WEAPON	140087	61	0	weapon_blessed_safe0
+bind	WEAPON	140087	66	0	weapon_blessed_safe0
+bind	WEAPON	140087	86	0	weapon_blessed_safe0
+bind	WEAPON	140087	87	0	weapon_blessed_safe0
+bind	WEAPON	140087	108	0	weapon_blessed_safe0
+bind	WEAPON	140087	109	0	weapon_blessed_safe0
+bind	WEAPON	140087	110	0	weapon_blessed_safe0
+bind	WEAPON	140087	119	0	weapon_blessed_safe0
+bind	WEAPON	140087	123	0	weapon_blessed_safe0
+bind	WEAPON	140087	124	0	weapon_blessed_safe0
+bind	WEAPON	140087	134	0	weapon_blessed_safe0
+bind	WEAPON	140087	151	0	weapon_blessed_safe0
+bind	WEAPON	140087	160	0	weapon_blessed_safe0
+bind	WEAPON	140087	166	0	weapon_blessed_safe0
+bind	WEAPON	140087	196	0	weapon_blessed_safe0
+bind	WEAPON	140087	197	0	weapon_blessed_safe0
+bind	WEAPON	140087	198	0	weapon_blessed_safe0
+bind	WEAPON	140087	199	0	weapon_blessed_safe0
+bind	WEAPON	140087	200	0	weapon_blessed_safe0
+bind	WEAPON	140087	201	0	weapon_blessed_safe0
+bind	WEAPON	140087	202	0	weapon_blessed_safe0
+bind	WEAPON	140087	203	0	weapon_blessed_safe0
+bind	WEAPON	140087	207	0	weapon_blessed_safe0
+bind	WEAPON	140087	213	0	weapon_blessed_safe0
+bind	WEAPON	140087	217	0	weapon_blessed_safe0
+bind	WEAPON	140087	1108	0	weapon_blessed_safe0
+bind	WEAPON	140087	1109	0	weapon_blessed_safe0
+bind	WEAPON	140087	1110	0	weapon_blessed_safe0
+bind	WEAPON	140087	1111	0	weapon_blessed_safe0
+bind	WEAPON	140087	1112	0	weapon_blessed_safe0
+bind	WEAPON	140087	1113	0	weapon_blessed_safe0
+bind	WEAPON	140087	1114	0	weapon_blessed_safe0
+bind	WEAPON	140087	1115	0	weapon_blessed_safe0
+bind	WEAPON	140087	1116	0	weapon_blessed_safe0
+bind	WEAPON	140087	1117	0	weapon_blessed_safe0
+bind	WEAPON	140087	1118	0	weapon_blessed_safe0
+bind	WEAPON	140087	14012	0	weapon_blessed_safe0
+bind	WEAPON	140087	14061	0	weapon_blessed_safe0
+bind	WEAPON	140087	14086	0	weapon_blessed_safe0
+bind	WEAPON	140087	14134	0	weapon_blessed_safe0
+bind	WEAPON	140087	100151	0	weapon_blessed_safe0
+bind	WEAPON	140087	100207	0	weapon_blessed_safe0
+bind	WEAPON	140087	123333	0	weapon_blessed_safe0
+bind	WEAPON	140087	123444	0	weapon_blessed_safe0
+bind	WEAPON	140087	123555	0	weapon_blessed_safe0
+bind	WEAPON	140087	123666	0	weapon_blessed_safe0
+bind	WEAPON	140087	123777	0	weapon_blessed_safe0
+bind	WEAPON	140087	123800	0	weapon_blessed_safe0
+bind	WEAPON	140087	123888	0	weapon_blessed_safe0
+bind	WEAPON	140087	123900	0	weapon_blessed_safe0
+bind	WEAPON	140087	124111	0	weapon_blessed_safe0
+bind	WEAPON	140087	202011	0	weapon_blessed_safe0
+bind	WEAPON	140087	202012	0	weapon_blessed_safe0
+bind	WEAPON	140087	202013	0	weapon_blessed_safe0
+bind	WEAPON	140087	202014	0	weapon_blessed_safe0
+bind	WEAPON	140087	202015	0	weapon_blessed_safe0
+bind	WEAPON	140087	203011	0	weapon_blessed_safe0
+bind	WEAPON	140087	203016	0	weapon_blessed_safe0
+bind	WEAPON	140087	505003	0	weapon_blessed_safe0
+bind	WEAPON	140087	505005	0	weapon_blessed_safe0
+bind	WEAPON	140087	505008	0	weapon_blessed_safe0
+bind	WEAPON	140087	2202011	0	weapon_blessed_safe0
+bind	WEAPON	140087	2202012	0	weapon_blessed_safe0
+bind	WEAPON	140087	2202013	0	weapon_blessed_safe0
+bind	WEAPON	140087	2202014	0	weapon_blessed_safe0
+bind	WEAPON	140087	7000061	0	weapon_blessed_safe0
+bind	WEAPON	140087	7000086	0	weapon_blessed_safe0
+bind	WEAPON	140087	7000134	0	weapon_blessed_safe0
+
+# [방어구·장신구] 안전 0·4·6 방어구 일반/축복과 멸마의 반지의 일반·오림 확률표입니다.
+# 일반 방어구를 조정하려면 armor_safe4_normal 등 정확한 프로필을 찾고 뒤의 bind로 장비 번호를 확인하세요.
+profile	armor_safe4_normal	0	1=100
+profile	armor_safe4_normal	1	1=100
+profile	armor_safe4_normal	2	1=100
+profile	armor_safe4_normal	3	1=100
+profile	armor_safe4_normal	4	1=25,destroy=75
+profile	armor_safe4_normal	5	1=20,destroy=80
+profile	armor_safe4_normal	6	1=16.6667,destroy=83.3333
+profile	armor_safe4_normal	7	1=14.2857,destroy=85.7143
+profile	armor_safe4_normal	8	1=12.5,destroy=87.5
+profile	armor_safe4_normal	9	1=0.3003,keep=10.8108,destroy=88.8889
+profile	armor_safe4_normal	10	1=0.2439,keep=9.7561,destroy=90
+profile	armor_safe4_normal	11	1=0.202,keep=8.8889,destroy=90.9091
+profile	armor_safe4_normal	12	1=0.1701,keep=8.1633,destroy=rest
+profile	armor_safe4_normal	13	1=0.1451,keep=7.5472,destroy=92.3077
+profile	armor_safe4_normal	14	1=0.1253,keep=7.01754,destroy=rest
+profile	armor_safe4_blessed	0	1=33.3333,2=33.3333,3=rest
+profile	armor_safe4_blessed	1	1=33.3333,2=33.3333,3=rest
+profile	armor_safe4_blessed	2	1=33.3333,2=33.3333,3=rest
+profile	armor_safe4_blessed	3	1=50,2=50
+profile	armor_safe4_blessed	4	1=12.5,2=12.5,destroy=75
+profile	armor_safe4_blessed	5	1=10,2=10,destroy=80
+profile	armor_safe4_blessed	6	1=16.6667,destroy=83.3333
+profile	armor_safe4_blessed	7	1=14.2857,destroy=85.7143
+profile	armor_safe4_blessed	8	1=12.5,destroy=87.5
+profile	armor_safe4_blessed	9	1=1.1111,keep=10,destroy=88.8889
+profile	armor_safe4_blessed	10	1=0.9091,keep=9.09091,destroy=rest
+profile	armor_safe4_blessed	11	1=0.7576,keep=8.3333,destroy=90.9091
+profile	armor_safe4_blessed	12	1=0.641,keep=7.6923,destroy=91.6667
+profile	armor_safe4_blessed	13	1=0.5495,keep=7.1429,destroy=rest
+profile	armor_safe4_blessed	14	1=0.4762,keep=6.6667,destroy=92.8571
+profile	armor_safe6_normal	0	1=100
+profile	armor_safe6_normal	1	1=100
+profile	armor_safe6_normal	2	1=100
+profile	armor_safe6_normal	3	1=100
+profile	armor_safe6_normal	4	1=100
+profile	armor_safe6_normal	5	1=100
+profile	armor_safe6_normal	6	1=16.6667,destroy=83.3333
+profile	armor_safe6_normal	7	1=14.2857,destroy=85.7143
+profile	armor_safe6_normal	8	1=12.5,destroy=87.5
+profile	armor_safe6_normal	9	1=0.3003,keep=10.8108,destroy=88.8889
+profile	armor_safe6_normal	10	1=0.2439,keep=9.7561,destroy=90
+profile	armor_safe6_normal	11	1=0.202,keep=8.8889,destroy=90.9091
+profile	armor_safe6_normal	12	1=0.1701,keep=8.1633,destroy=rest
+profile	armor_safe6_normal	13	1=0.1451,keep=7.5472,destroy=92.3077
+profile	armor_safe6_normal	14	1=0.1253,keep=7.01754,destroy=rest
+profile	armor_safe6_blessed	0	1=33.3333,2=33.3333,3=rest
+profile	armor_safe6_blessed	1	1=33.3333,2=33.3333,3=rest
+profile	armor_safe6_blessed	2	1=33.3333,2=33.3333,3=rest
+profile	armor_safe6_blessed	3	1=50,2=50
+profile	armor_safe6_blessed	4	1=50,2=50
+profile	armor_safe6_blessed	5	1=50,2=50
+profile	armor_safe6_blessed	6	1=16.6667,destroy=83.3333
+profile	armor_safe6_blessed	7	1=14.2857,destroy=85.7143
+profile	armor_safe6_blessed	8	1=12.5,destroy=87.5
+profile	armor_safe6_blessed	9	1=1.1111,keep=10,destroy=88.8889
+profile	armor_safe6_blessed	10	1=0.9091,keep=9.09091,destroy=rest
+profile	armor_safe6_blessed	11	1=0.7576,keep=8.3333,destroy=90.9091
+profile	armor_safe6_blessed	12	1=0.641,keep=7.6923,destroy=91.6667
+profile	armor_safe6_blessed	13	1=0.5495,keep=7.1429,destroy=rest
+profile	armor_safe6_blessed	14	1=0.4762,keep=6.6667,destroy=92.8571
+profile	armor_safe0_normal	0	1=50,destroy=50
+profile	armor_safe0_normal	1	1=33.3333,destroy=66.6667
+profile	armor_safe0_normal	2	1=25,destroy=75
+profile	armor_safe0_normal	3	1=20,destroy=80
+profile	armor_safe0_normal	4	1=16.6667,destroy=83.3333
+profile	armor_safe0_normal	5	1=14.2857,destroy=85.7143
+profile	armor_safe0_normal	6	1=12.5,destroy=87.5
+profile	armor_safe0_normal	7	1=11.1111,destroy=88.8889
+profile	armor_safe0_normal	8	1=10,destroy=90
+profile	armor_safe0_normal	9	1=0.2457,keep=8.8452,destroy=90.9091
+profile	armor_safe0_normal	10	1=0.2033,keep=8.1301,destroy=rest
+profile	armor_safe0_normal	11	1=0.1709,keep=7.5214,destroy=92.3077
+profile	armor_safe0_normal	12	1=0.1458,keep=6.9971,destroy=92.8571
+profile	armor_safe0_normal	13	1=0.1258,keep=6.5409,destroy=93.3333
+profile	armor_safe0_normal	14	1=0.1096,keep=6.1404,destroy=93.75
+profile	armor_safe0_blessed	0	1=50,destroy=50
+profile	armor_safe0_blessed	1	1=33.3333,destroy=66.6667
+profile	armor_safe0_blessed	2	1=25,destroy=75
+profile	armor_safe0_blessed	3	1=20,destroy=80
+profile	armor_safe0_blessed	4	1=16.6667,destroy=83.3333
+profile	armor_safe0_blessed	5	1=14.2857,destroy=85.7143
+profile	armor_safe0_blessed	6	1=12.5,destroy=87.5
+profile	armor_safe0_blessed	7	1=11.1111,destroy=88.8889
+profile	armor_safe0_blessed	8	1=10,destroy=90
+profile	armor_safe0_blessed	9	1=0.9091,keep=8.1818,destroy=90.9091
+profile	armor_safe0_blessed	10	1=0.7576,keep=7.5758,destroy=rest
+profile	armor_safe0_blessed	11	1=0.641,keep=7.05128,destroy=rest
+profile	armor_safe0_blessed	12	1=0.5495,keep=6.5934,destroy=92.8571
+profile	armor_safe0_blessed	13	1=0.4762,keep=6.1905,destroy=93.3333
+profile	armor_safe0_blessed	14	1=0.4167,keep=5.8333,destroy=93.75
+profile	accessory_resist_magic_normal	0	1=45,destroy=rest
+profile	accessory_resist_magic_normal	1	1=40,destroy=rest
+profile	accessory_resist_magic_normal	2	1=30,destroy=rest
+profile	accessory_resist_magic_normal	3	1=20,destroy=rest
+profile	accessory_resist_magic_normal	4	1=10,destroy=rest
+profile	accessory_resist_magic_normal	5	1=4,destroy=rest
+profile	accessory_resist_magic_normal	6	1=2,destroy=rest
+profile	accessory_resist_magic_normal	7	1=1,destroy=rest
+profile	accessory_resist_magic_normal	8	1=0.2,destroy=rest
+profile	accessory_resist_magic_normal	9	1=0.1,destroy=rest
+bind	ACCESSORY	210068	20280	0	accessory_resist_magic_normal
+profile	accessory_resist_magic_orim	0	1=45,keep=55
+profile	accessory_resist_magic_orim	1	1=40,keep=58,-1=rest
+profile	accessory_resist_magic_orim	2	1=30,keep=67,-1=rest
+profile	accessory_resist_magic_orim	3	1=20,keep=75,-1=rest
+profile	accessory_resist_magic_orim	4	1=10,keep=75,-1=rest
+profile	accessory_resist_magic_orim	5	1=4,keep=75,-1=rest
+profile	accessory_resist_magic_orim	6	1=2,keep=75,-1=rest
+profile	accessory_resist_magic_orim	7	1=1,keep=75,-1=rest
+profile	accessory_resist_magic_orim	8	1=0.2,keep=75,-1=rest
+profile	accessory_resist_magic_orim	9	1=0.1,keep=75,-1=rest
+bind	ACCESSORY	810012	20280	0	accessory_resist_magic_orim
+profile	accessory_resist_magic_blessed_orim	0	1=45,keep=rest
+profile	accessory_resist_magic_blessed_orim	1	1=40,keep=rest
+profile	accessory_resist_magic_blessed_orim	2	1=30,keep=rest
+profile	accessory_resist_magic_blessed_orim	3	1=20,keep=rest
+profile	accessory_resist_magic_blessed_orim	4	1=10,keep=rest
+profile	accessory_resist_magic_blessed_orim	5	1=4,keep=rest
+profile	accessory_resist_magic_blessed_orim	6	1=2,keep=rest
+profile	accessory_resist_magic_blessed_orim	7	1=1,keep=rest
+profile	accessory_resist_magic_blessed_orim	8	1=0.2,keep=rest
+profile	accessory_resist_magic_blessed_orim	9	1=0.1,keep=rest
+bind	ACCESSORY	810013	20280	0	accessory_resist_magic_blessed_orim
+bind	ARMOR	40074	20031	0	armor_safe0_normal
+bind	ARMOR	140074	20031	0	armor_safe0_blessed
+bind	ARMOR	40074	20045	0	armor_safe0_normal
+bind	ARMOR	140074	20045	0	armor_safe0_blessed
+bind	ARMOR	40074	20048	0	armor_safe0_normal
+bind	ARMOR	140074	20048	0	armor_safe0_blessed
+bind	ARMOR	40074	20069	0	armor_safe0_normal
+bind	ARMOR	140074	20069	0	armor_safe0_blessed
+bind	ARMOR	40074	20075	0	armor_safe0_normal
+bind	ARMOR	140074	20075	0	armor_safe0_blessed
+bind	ARMOR	40074	20078	0	armor_safe0_normal
+bind	ARMOR	140074	20078	0	armor_safe0_blessed
+bind	ARMOR	40074	20124	0	armor_safe0_normal
+bind	ARMOR	140074	20124	0	armor_safe0_blessed
+bind	ARMOR	40074	20131	0	armor_safe0_normal
+bind	ARMOR	140074	20131	0	armor_safe0_blessed
+bind	ARMOR	40074	20133	0	armor_safe0_normal
+bind	ARMOR	140074	20133	0	armor_safe0_blessed
+bind	ARMOR	40074	20144	0	armor_safe0_normal
+bind	ARMOR	140074	20144	0	armor_safe0_blessed
+bind	ARMOR	40074	20158	0	armor_safe0_normal
+bind	ARMOR	140074	20158	0	armor_safe0_blessed
+bind	ARMOR	40074	20167	0	armor_safe0_normal
+bind	ARMOR	140074	20167	0	armor_safe0_blessed
+bind	ARMOR	40074	20179	0	armor_safe0_normal
+bind	ARMOR	140074	20179	0	armor_safe0_blessed
+bind	ARMOR	40074	20183	0	armor_safe0_normal
+bind	ARMOR	140074	20183	0	armor_safe0_blessed
+bind	ARMOR	40074	20190	0	armor_safe0_normal
+bind	ARMOR	140074	20190	0	armor_safe0_blessed
+bind	ARMOR	40074	20209	0	armor_safe0_normal
+bind	ARMOR	140074	20209	0	armor_safe0_blessed
+bind	ARMOR	40074	20221	0	armor_safe0_normal
+bind	ARMOR	140074	20221	0	armor_safe0_blessed
+bind	ARMOR	40074	20240	0	armor_safe0_normal
+bind	ARMOR	140074	20240	0	armor_safe0_blessed
+bind	ARMOR	40074	20390	0	armor_safe0_normal
+bind	ARMOR	140074	20390	0	armor_safe0_blessed
+bind	ARMOR	40074	20395	0	armor_safe0_normal
+bind	ARMOR	140074	20395	0	armor_safe0_blessed
+bind	ARMOR	40074	20402	0	armor_safe0_normal
+bind	ARMOR	140074	20402	0	armor_safe0_blessed
+bind	ARMOR	40074	20408	0	armor_safe0_normal
+bind	ARMOR	140074	20408	0	armor_safe0_blessed
+bind	ARMOR	40074	20410	0	armor_safe0_normal
+bind	ARMOR	140074	20410	0	armor_safe0_blessed
+bind	ARMOR	40074	22067	0	armor_safe0_normal
+bind	ARMOR	140074	22067	0	armor_safe0_blessed
+bind	ARMOR	40074	22250	0	armor_safe0_normal
+bind	ARMOR	140074	22250	0	armor_safe0_blessed
+bind	ARMOR	40074	22251	0	armor_safe0_normal
+bind	ARMOR	140074	22251	0	armor_safe0_blessed
+bind	ARMOR	40074	222300	0	armor_safe0_normal
+bind	ARMOR	140074	222300	0	armor_safe0_blessed
+bind	ARMOR	40074	222301	0	armor_safe0_normal
+bind	ARMOR	140074	222301	0	armor_safe0_blessed
+bind	ARMOR	40074	222302	0	armor_safe0_normal
+bind	ARMOR	140074	222302	0	armor_safe0_blessed
+bind	ARMOR	40074	222303	0	armor_safe0_normal
+bind	ARMOR	140074	222303	0	armor_safe0_blessed
+bind	ARMOR	40074	988171	0	armor_safe0_normal
+bind	ARMOR	140074	988171	0	armor_safe0_blessed
+bind	ARMOR	40074	20001	4	armor_safe4_normal
+bind	ARMOR	140074	20001	4	armor_safe4_blessed
+bind	ARMOR	40074	20002	4	armor_safe4_normal
+bind	ARMOR	140074	20002	4	armor_safe4_blessed
+bind	ARMOR	40074	20003	4	armor_safe4_normal
+bind	ARMOR	140074	20003	4	armor_safe4_blessed
+bind	ARMOR	40074	20006	4	armor_safe4_normal
+bind	ARMOR	140074	20006	4	armor_safe4_blessed
+bind	ARMOR	40074	20007	4	armor_safe4_normal
+bind	ARMOR	140074	20007	4	armor_safe4_blessed
+bind	ARMOR	40074	20008	4	armor_safe4_normal
+bind	ARMOR	140074	20008	4	armor_safe4_blessed
+bind	ARMOR	40074	20009	4	armor_safe4_normal
+bind	ARMOR	140074	20009	4	armor_safe4_blessed
+bind	ARMOR	40074	20010	4	armor_safe4_normal
+bind	ARMOR	140074	20010	4	armor_safe4_blessed
+bind	ARMOR	40074	20011	4	armor_safe4_normal
+bind	ARMOR	140074	20011	4	armor_safe4_blessed
+bind	ARMOR	40074	20012	4	armor_safe4_normal
+bind	ARMOR	140074	20012	4	armor_safe4_blessed
+bind	ARMOR	40074	20013	4	armor_safe4_normal
+bind	ARMOR	140074	20013	4	armor_safe4_blessed
+bind	ARMOR	40074	20014	4	armor_safe4_normal
+bind	ARMOR	140074	20014	4	armor_safe4_blessed
+bind	ARMOR	40074	20015	4	armor_safe4_normal
+bind	ARMOR	140074	20015	4	armor_safe4_blessed
+bind	ARMOR	40074	20016	4	armor_safe4_normal
+bind	ARMOR	140074	20016	4	armor_safe4_blessed
+bind	ARMOR	40074	20018	4	armor_safe4_normal
+bind	ARMOR	140074	20018	4	armor_safe4_blessed
+bind	ARMOR	40074	20019	4	armor_safe4_normal
+bind	ARMOR	140074	20019	4	armor_safe4_blessed
+bind	ARMOR	40074	20022	4	armor_safe4_normal
+bind	ARMOR	140074	20022	4	armor_safe4_blessed
+bind	ARMOR	40074	20023	4	armor_safe4_normal
+bind	ARMOR	140074	20023	4	armor_safe4_blessed
+bind	ARMOR	40074	20024	4	armor_safe4_normal
+bind	ARMOR	140074	20024	4	armor_safe4_blessed
+bind	ARMOR	40074	20025	4	armor_safe4_normal
+bind	ARMOR	140074	20025	4	armor_safe4_blessed
+bind	ARMOR	40074	20029	4	armor_safe4_normal
+bind	ARMOR	140074	20029	4	armor_safe4_blessed
+bind	ARMOR	40074	20032	4	armor_safe4_normal
+bind	ARMOR	140074	20032	4	armor_safe4_blessed
+bind	ARMOR	40074	20034	4	armor_safe4_normal
+bind	ARMOR	140074	20034	4	armor_safe4_blessed
+bind	ARMOR	40074	20036	4	armor_safe4_normal
+bind	ARMOR	140074	20036	4	armor_safe4_blessed
+bind	ARMOR	40074	20038	4	armor_safe4_normal
+bind	ARMOR	140074	20038	4	armor_safe4_blessed
+bind	ARMOR	40074	20040	4	armor_safe4_normal
+bind	ARMOR	140074	20040	4	armor_safe4_blessed
+bind	ARMOR	40074	20041	4	armor_safe4_normal
+bind	ARMOR	140074	20041	4	armor_safe4_blessed
+bind	ARMOR	40074	20042	4	armor_safe4_normal
+bind	ARMOR	140074	20042	4	armor_safe4_blessed
+bind	ARMOR	40074	20043	4	armor_safe4_normal
+bind	ARMOR	140074	20043	4	armor_safe4_blessed
+bind	ARMOR	40074	20044	4	armor_safe4_normal
+bind	ARMOR	140074	20044	4	armor_safe4_blessed
+bind	ARMOR	40074	20046	4	armor_safe4_normal
+bind	ARMOR	140074	20046	4	armor_safe4_blessed
+bind	ARMOR	40074	20047	4	armor_safe4_normal
+bind	ARMOR	140074	20047	4	armor_safe4_blessed
+bind	ARMOR	40074	20049	4	armor_safe4_normal
+bind	ARMOR	140074	20049	4	armor_safe4_blessed
+bind	ARMOR	40074	20050	4	armor_safe4_normal
+bind	ARMOR	140074	20050	4	armor_safe4_blessed
+bind	ARMOR	40074	20051	4	armor_safe4_normal
+bind	ARMOR	140074	20051	4	armor_safe4_blessed
+bind	ARMOR	40074	20052	4	armor_safe4_normal
+bind	ARMOR	140074	20052	4	armor_safe4_blessed
+bind	ARMOR	40074	20053	4	armor_safe4_normal
+bind	ARMOR	140074	20053	4	armor_safe4_blessed
+bind	ARMOR	40074	20054	4	armor_safe4_normal
+bind	ARMOR	140074	20054	4	armor_safe4_blessed
+bind	ARMOR	40074	20055	4	armor_safe4_normal
+bind	ARMOR	140074	20055	4	armor_safe4_blessed
+bind	ARMOR	40074	20056	4	armor_safe4_normal
+bind	ARMOR	140074	20056	4	armor_safe4_blessed
+bind	ARMOR	40074	20057	4	armor_safe4_normal
+bind	ARMOR	140074	20057	4	armor_safe4_blessed
+bind	ARMOR	40074	20058	4	armor_safe4_normal
+bind	ARMOR	140074	20058	4	armor_safe4_blessed
+bind	ARMOR	40074	20059	4	armor_safe4_normal
+bind	ARMOR	140074	20059	4	armor_safe4_blessed
+bind	ARMOR	40074	20060	4	armor_safe4_normal
+bind	ARMOR	140074	20060	4	armor_safe4_blessed
+bind	ARMOR	40074	20061	4	armor_safe4_normal
+bind	ARMOR	140074	20061	4	armor_safe4_blessed
+bind	ARMOR	40074	20062	4	armor_safe4_normal
+bind	ARMOR	140074	20062	4	armor_safe4_blessed
+bind	ARMOR	40074	20063	4	armor_safe4_normal
+bind	ARMOR	140074	20063	4	armor_safe4_blessed
+bind	ARMOR	40074	20064	4	armor_safe4_normal
+bind	ARMOR	140074	20064	4	armor_safe4_blessed
+bind	ARMOR	40074	20065	4	armor_safe4_normal
+bind	ARMOR	140074	20065	4	armor_safe4_blessed
+bind	ARMOR	40074	20066	4	armor_safe4_normal
+bind	ARMOR	140074	20066	4	armor_safe4_blessed
+bind	ARMOR	40074	20067	4	armor_safe4_normal
+bind	ARMOR	140074	20067	4	armor_safe4_blessed
+bind	ARMOR	40074	20068	4	armor_safe4_normal
+bind	ARMOR	140074	20068	4	armor_safe4_blessed
+bind	ARMOR	40074	20070	4	armor_safe4_normal
+bind	ARMOR	140074	20070	4	armor_safe4_blessed
+bind	ARMOR	40074	20071	4	armor_safe4_normal
+bind	ARMOR	140074	20071	4	armor_safe4_blessed
+bind	ARMOR	40074	20072	4	armor_safe4_normal
+bind	ARMOR	140074	20072	4	armor_safe4_blessed
+bind	ARMOR	40074	20074	4	armor_safe4_normal
+bind	ARMOR	140074	20074	4	armor_safe4_blessed
+bind	ARMOR	40074	20076	4	armor_safe4_normal
+bind	ARMOR	140074	20076	4	armor_safe4_blessed
+bind	ARMOR	40074	20077	4	armor_safe4_normal
+bind	ARMOR	140074	20077	4	armor_safe4_blessed
+bind	ARMOR	40074	20080	4	armor_safe4_normal
+bind	ARMOR	140074	20080	4	armor_safe4_blessed
+bind	ARMOR	40074	20081	4	armor_safe4_normal
+bind	ARMOR	140074	20081	4	armor_safe4_blessed
+bind	ARMOR	40074	20085	4	armor_safe4_normal
+bind	ARMOR	140074	20085	4	armor_safe4_blessed
+bind	ARMOR	40074	20089	4	armor_safe4_normal
+bind	ARMOR	140074	20089	4	armor_safe4_blessed
+bind	ARMOR	40074	20090	4	armor_safe4_normal
+bind	ARMOR	140074	20090	4	armor_safe4_blessed
+bind	ARMOR	40074	20091	4	armor_safe4_normal
+bind	ARMOR	140074	20091	4	armor_safe4_blessed
+bind	ARMOR	40074	20096	4	armor_safe4_normal
+bind	ARMOR	140074	20096	4	armor_safe4_blessed
+bind	ARMOR	40074	20097	4	armor_safe4_normal
+bind	ARMOR	140074	20097	4	armor_safe4_blessed
+bind	ARMOR	40074	20098	4	armor_safe4_normal
+bind	ARMOR	140074	20098	4	armor_safe4_blessed
+bind	ARMOR	40074	20099	4	armor_safe4_normal
+bind	ARMOR	140074	20099	4	armor_safe4_blessed
+bind	ARMOR	40074	20100	4	armor_safe4_normal
+bind	ARMOR	140074	20100	4	armor_safe4_blessed
+bind	ARMOR	40074	20101	4	armor_safe4_normal
+bind	ARMOR	140074	20101	4	armor_safe4_blessed
+bind	ARMOR	40074	20102	4	armor_safe4_normal
+bind	ARMOR	140074	20102	4	armor_safe4_blessed
+bind	ARMOR	40074	20103	4	armor_safe4_normal
+bind	ARMOR	140074	20103	4	armor_safe4_blessed
+bind	ARMOR	40074	20104	4	armor_safe4_normal
+bind	ARMOR	140074	20104	4	armor_safe4_blessed
+bind	ARMOR	40074	20105	4	armor_safe4_normal
+bind	ARMOR	140074	20105	4	armor_safe4_blessed
+bind	ARMOR	40074	20106	4	armor_safe4_normal
+bind	ARMOR	140074	20106	4	armor_safe4_blessed
+bind	ARMOR	40074	20107	4	armor_safe4_normal
+bind	ARMOR	140074	20107	4	armor_safe4_blessed
+bind	ARMOR	40074	20110	4	armor_safe4_normal
+bind	ARMOR	140074	20110	4	armor_safe4_blessed
+bind	ARMOR	40074	20111	4	armor_safe4_normal
+bind	ARMOR	140074	20111	4	armor_safe4_blessed
+bind	ARMOR	40074	20112	4	armor_safe4_normal
+bind	ARMOR	140074	20112	4	armor_safe4_blessed
+bind	ARMOR	40074	20114	4	armor_safe4_normal
+bind	ARMOR	140074	20114	4	armor_safe4_blessed
+bind	ARMOR	40074	20115	4	armor_safe4_normal
+bind	ARMOR	140074	20115	4	armor_safe4_blessed
+bind	ARMOR	40074	20116	4	armor_safe4_normal
+bind	ARMOR	140074	20116	4	armor_safe4_blessed
+bind	ARMOR	40074	20118	4	armor_safe4_normal
+bind	ARMOR	140074	20118	4	armor_safe4_blessed
+bind	ARMOR	40074	20120	4	armor_safe4_normal
+bind	ARMOR	140074	20120	4	armor_safe4_blessed
+bind	ARMOR	40074	20121	4	armor_safe4_normal
+bind	ARMOR	140074	20121	4	armor_safe4_blessed
+bind	ARMOR	40074	20122	4	armor_safe4_normal
+bind	ARMOR	140074	20122	4	armor_safe4_blessed
+bind	ARMOR	40074	20123	4	armor_safe4_normal
+bind	ARMOR	140074	20123	4	armor_safe4_blessed
+bind	ARMOR	40074	20125	4	armor_safe4_normal
+bind	ARMOR	140074	20125	4	armor_safe4_blessed
+bind	ARMOR	40074	20135	4	armor_safe4_normal
+bind	ARMOR	140074	20135	4	armor_safe4_blessed
+bind	ARMOR	40074	20136	4	armor_safe4_normal
+bind	ARMOR	140074	20136	4	armor_safe4_blessed
+bind	ARMOR	40074	20145	4	armor_safe4_normal
+bind	ARMOR	140074	20145	4	armor_safe4_blessed
+bind	ARMOR	40074	20147	4	armor_safe4_normal
+bind	ARMOR	140074	20147	4	armor_safe4_blessed
+bind	ARMOR	40074	20148	4	armor_safe4_normal
+bind	ARMOR	140074	20148	4	armor_safe4_blessed
+bind	ARMOR	40074	20149	4	armor_safe4_normal
+bind	ARMOR	140074	20149	4	armor_safe4_blessed
+bind	ARMOR	40074	20150	4	armor_safe4_normal
+bind	ARMOR	140074	20150	4	armor_safe4_blessed
+bind	ARMOR	40074	20151	4	armor_safe4_normal
+bind	ARMOR	140074	20151	4	armor_safe4_blessed
+bind	ARMOR	40074	20154	4	armor_safe4_normal
+bind	ARMOR	140074	20154	4	armor_safe4_blessed
+bind	ARMOR	40074	20155	4	armor_safe4_normal
+bind	ARMOR	140074	20155	4	armor_safe4_blessed
+bind	ARMOR	40074	20157	4	armor_safe4_normal
+bind	ARMOR	140074	20157	4	armor_safe4_blessed
+bind	ARMOR	40074	20160	4	armor_safe4_normal
+bind	ARMOR	140074	20160	4	armor_safe4_blessed
+bind	ARMOR	40074	20161	4	armor_safe4_normal
+bind	ARMOR	140074	20161	4	armor_safe4_blessed
+bind	ARMOR	40074	20162	4	armor_safe4_normal
+bind	ARMOR	140074	20162	4	armor_safe4_blessed
+bind	ARMOR	40074	20163	4	armor_safe4_normal
+bind	ARMOR	140074	20163	4	armor_safe4_blessed
+bind	ARMOR	40074	20165	4	armor_safe4_normal
+bind	ARMOR	140074	20165	4	armor_safe4_blessed
+bind	ARMOR	40074	20166	4	armor_safe4_normal
+bind	ARMOR	140074	20166	4	armor_safe4_blessed
+bind	ARMOR	40074	20169	4	armor_safe4_normal
+bind	ARMOR	140074	20169	4	armor_safe4_blessed
+bind	ARMOR	40074	20170	4	armor_safe4_normal
+bind	ARMOR	140074	20170	4	armor_safe4_blessed
+bind	ARMOR	40074	20171	4	armor_safe4_normal
+bind	ARMOR	140074	20171	4	armor_safe4_blessed
+bind	ARMOR	40074	20172	4	armor_safe4_normal
+bind	ARMOR	140074	20172	4	armor_safe4_blessed
+bind	ARMOR	40074	20174	4	armor_safe4_normal
+bind	ARMOR	140074	20174	4	armor_safe4_blessed
+bind	ARMOR	40074	20177	4	armor_safe4_normal
+bind	ARMOR	140074	20177	4	armor_safe4_blessed
+bind	ARMOR	40074	20180	4	armor_safe4_normal
+bind	ARMOR	140074	20180	4	armor_safe4_blessed
+bind	ARMOR	40074	20181	4	armor_safe4_normal
+bind	ARMOR	140074	20181	4	armor_safe4_blessed
+bind	ARMOR	40074	20182	4	armor_safe4_normal
+bind	ARMOR	140074	20182	4	armor_safe4_blessed
+bind	ARMOR	40074	20184	4	armor_safe4_normal
+bind	ARMOR	140074	20184	4	armor_safe4_blessed
+bind	ARMOR	40074	20185	4	armor_safe4_normal
+bind	ARMOR	140074	20185	4	armor_safe4_blessed
+bind	ARMOR	40074	20186	4	armor_safe4_normal
+bind	ARMOR	140074	20186	4	armor_safe4_blessed
+bind	ARMOR	40074	20187	4	armor_safe4_normal
+bind	ARMOR	140074	20187	4	armor_safe4_blessed
+bind	ARMOR	40074	20188	4	armor_safe4_normal
+bind	ARMOR	140074	20188	4	armor_safe4_blessed
+bind	ARMOR	40074	20189	4	armor_safe4_normal
+bind	ARMOR	140074	20189	4	armor_safe4_blessed
+bind	ARMOR	40074	20191	4	armor_safe4_normal
+bind	ARMOR	140074	20191	4	armor_safe4_blessed
+bind	ARMOR	40074	20192	4	armor_safe4_normal
+bind	ARMOR	140074	20192	4	armor_safe4_blessed
+bind	ARMOR	40074	20193	4	armor_safe4_normal
+bind	ARMOR	140074	20193	4	armor_safe4_blessed
+bind	ARMOR	40074	20194	4	armor_safe4_normal
+bind	ARMOR	140074	20194	4	armor_safe4_blessed
+bind	ARMOR	40074	20195	4	armor_safe4_normal
+bind	ARMOR	140074	20195	4	armor_safe4_blessed
+bind	ARMOR	40074	20196	4	armor_safe4_normal
+bind	ARMOR	140074	20196	4	armor_safe4_blessed
+bind	ARMOR	40074	20197	4	armor_safe4_normal
+bind	ARMOR	140074	20197	4	armor_safe4_blessed
+bind	ARMOR	40074	20198	4	armor_safe4_normal
+bind	ARMOR	140074	20198	4	armor_safe4_blessed
+bind	ARMOR	40074	20199	4	armor_safe4_normal
+bind	ARMOR	140074	20199	4	armor_safe4_blessed
+bind	ARMOR	40074	20202	4	armor_safe4_normal
+bind	ARMOR	140074	20202	4	armor_safe4_blessed
+bind	ARMOR	40074	20203	4	armor_safe4_normal
+bind	ARMOR	140074	20203	4	armor_safe4_blessed
+bind	ARMOR	40074	20205	4	armor_safe4_normal
+bind	ARMOR	140074	20205	4	armor_safe4_blessed
+bind	ARMOR	40074	20207	4	armor_safe4_normal
+bind	ARMOR	140074	20207	4	armor_safe4_blessed
+bind	ARMOR	40074	20212	4	armor_safe4_normal
+bind	ARMOR	140074	20212	4	armor_safe4_blessed
+bind	ARMOR	40074	20213	4	armor_safe4_normal
+bind	ARMOR	140074	20213	4	armor_safe4_blessed
+bind	ARMOR	40074	20214	4	armor_safe4_normal
+bind	ARMOR	140074	20214	4	armor_safe4_blessed
+bind	ARMOR	40074	20215	4	armor_safe4_normal
+bind	ARMOR	140074	20215	4	armor_safe4_blessed
+bind	ARMOR	40074	20216	4	armor_safe4_normal
+bind	ARMOR	140074	20216	4	armor_safe4_blessed
+bind	ARMOR	40074	20217	4	armor_safe4_normal
+bind	ARMOR	140074	20217	4	armor_safe4_blessed
+bind	ARMOR	40074	20218	4	armor_safe4_normal
+bind	ARMOR	140074	20218	4	armor_safe4_blessed
+bind	ARMOR	40074	20219	4	armor_safe4_normal
+bind	ARMOR	140074	20219	4	armor_safe4_blessed
+bind	ARMOR	40074	20220	4	armor_safe4_normal
+bind	ARMOR	140074	20220	4	armor_safe4_blessed
+bind	ARMOR	40074	20222	4	armor_safe4_normal
+bind	ARMOR	140074	20222	4	armor_safe4_blessed
+bind	ARMOR	40074	20223	4	armor_safe4_normal
+bind	ARMOR	140074	20223	4	armor_safe4_blessed
+bind	ARMOR	40074	20224	4	armor_safe4_normal
+bind	ARMOR	140074	20224	4	armor_safe4_blessed
+bind	ARMOR	40074	20227	4	armor_safe4_normal
+bind	ARMOR	140074	20227	4	armor_safe4_blessed
+bind	ARMOR	40074	20229	4	armor_safe4_normal
+bind	ARMOR	140074	20229	4	armor_safe4_blessed
+bind	ARMOR	40074	20231	4	armor_safe4_normal
+bind	ARMOR	140074	20231	4	armor_safe4_blessed
+bind	ARMOR	40074	20235	4	armor_safe4_normal
+bind	ARMOR	140074	20235	4	armor_safe4_blessed
+bind	ARMOR	40074	20237	4	armor_safe4_normal
+bind	ARMOR	140074	20237	4	armor_safe4_blessed
+bind	ARMOR	40074	20238	4	armor_safe4_normal
+bind	ARMOR	140074	20238	4	armor_safe4_blessed
+bind	ARMOR	40074	20239	4	armor_safe4_normal
+bind	ARMOR	140074	20239	4	armor_safe4_blessed
+bind	ARMOR	40074	20241	4	armor_safe4_normal
+bind	ARMOR	140074	20241	4	armor_safe4_blessed
+bind	ARMOR	40074	20242	4	armor_safe4_normal
+bind	ARMOR	140074	20242	4	armor_safe4_blessed
+bind	ARMOR	40074	20273	4	armor_safe4_normal
+bind	ARMOR	140074	20273	4	armor_safe4_blessed
+bind	ARMOR	40074	20274	4	armor_safe4_normal
+bind	ARMOR	140074	20274	4	armor_safe4_blessed
+bind	ARMOR	40074	20342	4	armor_safe4_normal
+bind	ARMOR	140074	20342	4	armor_safe4_blessed
+bind	ARMOR	40074	20343	4	armor_safe4_normal
+bind	ARMOR	140074	20343	4	armor_safe4_blessed
+bind	ARMOR	40074	20353	4	armor_safe4_normal
+bind	ARMOR	140074	20353	4	armor_safe4_blessed
+bind	ARMOR	40074	20354	4	armor_safe4_normal
+bind	ARMOR	140074	20354	4	armor_safe4_blessed
+bind	ARMOR	40074	20355	4	armor_safe4_normal
+bind	ARMOR	140074	20355	4	armor_safe4_blessed
+bind	ARMOR	40074	20357	4	armor_safe4_normal
+bind	ARMOR	140074	20357	4	armor_safe4_blessed
+bind	ARMOR	40074	20381	4	armor_safe4_normal
+bind	ARMOR	140074	20381	4	armor_safe4_blessed
+bind	ARMOR	40074	20382	4	armor_safe4_normal
+bind	ARMOR	140074	20382	4	armor_safe4_blessed
+bind	ARMOR	40074	20389	4	armor_safe4_normal
+bind	ARMOR	140074	20389	4	armor_safe4_blessed
+bind	ARMOR	40074	20401	4	armor_safe4_normal
+bind	ARMOR	140074	20401	4	armor_safe4_blessed
+bind	ARMOR	40074	20406	4	armor_safe4_normal
+bind	ARMOR	140074	20406	4	armor_safe4_blessed
+bind	ARMOR	40074	20407	4	armor_safe4_normal
+bind	ARMOR	140074	20407	4	armor_safe4_blessed
+bind	ARMOR	40074	20409	4	armor_safe4_normal
+bind	ARMOR	140074	20409	4	armor_safe4_blessed
+bind	ARMOR	40074	20458	4	armor_safe4_normal
+bind	ARMOR	140074	20458	4	armor_safe4_blessed
+bind	ARMOR	40074	21035	4	armor_safe4_normal
+bind	ARMOR	140074	21035	4	armor_safe4_blessed
+bind	ARMOR	40074	21037	4	armor_safe4_normal
+bind	ARMOR	140074	21037	4	armor_safe4_blessed
+bind	ARMOR	40074	21038	4	armor_safe4_normal
+bind	ARMOR	140074	21038	4	armor_safe4_blessed
+bind	ARMOR	40074	21051	4	armor_safe4_normal
+bind	ARMOR	140074	21051	4	armor_safe4_blessed
+bind	ARMOR	40074	21052	4	armor_safe4_normal
+bind	ARMOR	140074	21052	4	armor_safe4_blessed
+bind	ARMOR	40074	21053	4	armor_safe4_normal
+bind	ARMOR	140074	21053	4	armor_safe4_blessed
+bind	ARMOR	40074	21054	4	armor_safe4_normal
+bind	ARMOR	140074	21054	4	armor_safe4_blessed
+bind	ARMOR	40074	21055	4	armor_safe4_normal
+bind	ARMOR	140074	21055	4	armor_safe4_blessed
+bind	ARMOR	40074	21056	4	armor_safe4_normal
+bind	ARMOR	140074	21056	4	armor_safe4_blessed
+bind	ARMOR	40074	21057	4	armor_safe4_normal
+bind	ARMOR	140074	21057	4	armor_safe4_blessed
+bind	ARMOR	40074	21058	4	armor_safe4_normal
+bind	ARMOR	140074	21058	4	armor_safe4_blessed
+bind	ARMOR	40074	21059	4	armor_safe4_normal
+bind	ARMOR	140074	21059	4	armor_safe4_blessed
+bind	ARMOR	40074	21093	4	armor_safe4_normal
+bind	ARMOR	140074	21093	4	armor_safe4_blessed
+bind	ARMOR	40074	21094	4	armor_safe4_normal
+bind	ARMOR	140074	21094	4	armor_safe4_blessed
+bind	ARMOR	40074	22193	4	armor_safe4_normal
+bind	ARMOR	140074	22193	4	armor_safe4_blessed
+bind	ARMOR	40074	22212	4	armor_safe4_normal
+bind	ARMOR	140074	22212	4	armor_safe4_blessed
+bind	ARMOR	40074	22213	4	armor_safe4_normal
+bind	ARMOR	140074	22213	4	armor_safe4_blessed
+bind	ARMOR	40074	22261	4	armor_safe4_normal
+bind	ARMOR	140074	22261	4	armor_safe4_blessed
+bind	ARMOR	40074	22262	4	armor_safe4_normal
+bind	ARMOR	140074	22262	4	armor_safe4_blessed
+bind	ARMOR	40074	22263	4	armor_safe4_normal
+bind	ARMOR	140074	22263	4	armor_safe4_blessed
+bind	ARMOR	40074	22359	4	armor_safe4_normal
+bind	ARMOR	140074	22359	4	armor_safe4_blessed
+bind	ARMOR	40074	22360	4	armor_safe4_normal
+bind	ARMOR	140074	22360	4	armor_safe4_blessed
+bind	ARMOR	40074	22365	4	armor_safe4_normal
+bind	ARMOR	140074	22365	4	armor_safe4_blessed
+bind	ARMOR	40074	90016	4	armor_safe4_normal
+bind	ARMOR	140074	90016	4	armor_safe4_blessed
+bind	ARMOR	40074	90017	4	armor_safe4_normal
+bind	ARMOR	140074	90017	4	armor_safe4_blessed
+bind	ARMOR	40074	90018	4	armor_safe4_normal
+bind	ARMOR	140074	90018	4	armor_safe4_blessed
+bind	ARMOR	40074	90019	4	armor_safe4_normal
+bind	ARMOR	140074	90019	4	armor_safe4_blessed
+bind	ARMOR	40074	90021	4	armor_safe4_normal
+bind	ARMOR	140074	90021	4	armor_safe4_blessed
+bind	ARMOR	40074	90022	4	armor_safe4_normal
+bind	ARMOR	140074	90022	4	armor_safe4_blessed
+bind	ARMOR	40074	90023	4	armor_safe4_normal
+bind	ARMOR	140074	90023	4	armor_safe4_blessed
+bind	ARMOR	40074	93009	4	armor_safe4_normal
+bind	ARMOR	140074	93009	4	armor_safe4_blessed
+bind	ARMOR	40074	120011	4	armor_safe4_normal
+bind	ARMOR	140074	120011	4	armor_safe4_blessed
+bind	ARMOR	40074	120016	4	armor_safe4_normal
+bind	ARMOR	140074	120016	4	armor_safe4_blessed
+bind	ARMOR	40074	120043	4	armor_safe4_normal
+bind	ARMOR	140074	120043	4	armor_safe4_blessed
+bind	ARMOR	40074	120054	4	armor_safe4_normal
+bind	ARMOR	140074	120054	4	armor_safe4_blessed
+bind	ARMOR	40074	120056	4	armor_safe4_normal
+bind	ARMOR	140074	120056	4	armor_safe4_blessed
+bind	ARMOR	40074	120059	4	armor_safe4_normal
+bind	ARMOR	140074	120059	4	armor_safe4_blessed
+bind	ARMOR	40074	120074	4	armor_safe4_normal
+bind	ARMOR	140074	120074	4	armor_safe4_blessed
+bind	ARMOR	40074	120077	4	armor_safe4_normal
+bind	ARMOR	140074	120077	4	armor_safe4_blessed
+bind	ARMOR	40074	120085	4	armor_safe4_normal
+bind	ARMOR	140074	120085	4	armor_safe4_blessed
+bind	ARMOR	40074	120101	4	armor_safe4_normal
+bind	ARMOR	140074	120101	4	armor_safe4_blessed
+bind	ARMOR	40074	120110	4	armor_safe4_normal
+bind	ARMOR	140074	120110	4	armor_safe4_blessed
+bind	ARMOR	40074	120112	4	armor_safe4_normal
+bind	ARMOR	140074	120112	4	armor_safe4_blessed
+bind	ARMOR	40074	120149	4	armor_safe4_normal
+bind	ARMOR	140074	120149	4	armor_safe4_blessed
+bind	ARMOR	40074	120154	4	armor_safe4_normal
+bind	ARMOR	140074	120154	4	armor_safe4_blessed
+bind	ARMOR	40074	120182	4	armor_safe4_normal
+bind	ARMOR	140074	120182	4	armor_safe4_blessed
+bind	ARMOR	40074	120242	4	armor_safe4_normal
+bind	ARMOR	140074	120242	4	armor_safe4_blessed
+bind	ARMOR	40074	202022	4	armor_safe4_normal
+bind	ARMOR	140074	202022	4	armor_safe4_blessed
+bind	ARMOR	40074	220034	4	armor_safe4_normal
+bind	ARMOR	140074	220034	4	armor_safe4_blessed
+bind	ARMOR	40074	220043	4	armor_safe4_normal
+bind	ARMOR	140074	220043	4	armor_safe4_blessed
+bind	ARMOR	40074	220056	4	armor_safe4_normal
+bind	ARMOR	140074	220056	4	armor_safe4_blessed
+bind	ARMOR	40074	220101	4	armor_safe4_normal
+bind	ARMOR	140074	220101	4	armor_safe4_blessed
+bind	ARMOR	40074	220115	4	armor_safe4_normal
+bind	ARMOR	140074	220115	4	armor_safe4_blessed
+bind	ARMOR	40074	220122	4	armor_safe4_normal
+bind	ARMOR	140074	220122	4	armor_safe4_blessed
+bind	ARMOR	40074	220125	4	armor_safe4_normal
+bind	ARMOR	140074	220125	4	armor_safe4_blessed
+bind	ARMOR	40074	220135	4	armor_safe4_normal
+bind	ARMOR	140074	220135	4	armor_safe4_blessed
+bind	ARMOR	40074	220136	4	armor_safe4_normal
+bind	ARMOR	140074	220136	4	armor_safe4_blessed
+bind	ARMOR	40074	220147	4	armor_safe4_normal
+bind	ARMOR	140074	220147	4	armor_safe4_blessed
+bind	ARMOR	40074	220154	4	armor_safe4_normal
+bind	ARMOR	140074	220154	4	armor_safe4_blessed
+bind	ARMOR	40074	220213	4	armor_safe4_normal
+bind	ARMOR	140074	220213	4	armor_safe4_blessed
+bind	ARMOR	40074	220237	4	armor_safe4_normal
+bind	ARMOR	140074	220237	4	armor_safe4_blessed
+bind	ARMOR	40074	222305	4	armor_safe4_normal
+bind	ARMOR	140074	222305	4	armor_safe4_blessed
+bind	ARMOR	40074	222307	4	armor_safe4_normal
+bind	ARMOR	140074	222307	4	armor_safe4_blessed
+bind	ARMOR	40074	222308	4	armor_safe4_normal
+bind	ARMOR	140074	222308	4	armor_safe4_blessed
+bind	ARMOR	40074	222309	4	armor_safe4_normal
+bind	ARMOR	140074	222309	4	armor_safe4_blessed
+bind	ARMOR	40074	222324	4	armor_safe4_normal
+bind	ARMOR	140074	222324	4	armor_safe4_blessed
+bind	ARMOR	40074	222325	4	armor_safe4_normal
+bind	ARMOR	140074	222325	4	armor_safe4_blessed
+bind	ARMOR	40074	899999	4	armor_safe4_normal
+bind	ARMOR	140074	899999	4	armor_safe4_blessed
+bind	ARMOR	40074	900003	4	armor_safe4_normal
+bind	ARMOR	140074	900003	4	armor_safe4_blessed
+bind	ARMOR	40074	900004	4	armor_safe4_normal
+bind	ARMOR	140074	900004	4	armor_safe4_blessed
+bind	ARMOR	40074	900016	4	armor_safe4_normal
+bind	ARMOR	140074	900016	4	armor_safe4_blessed
+bind	ARMOR	40074	900017	4	armor_safe4_normal
+bind	ARMOR	140074	900017	4	armor_safe4_blessed
+bind	ARMOR	40074	900018	4	armor_safe4_normal
+bind	ARMOR	140074	900018	4	armor_safe4_blessed
+bind	ARMOR	40074	900029	4	armor_safe4_normal
+bind	ARMOR	140074	900029	4	armor_safe4_blessed
+bind	ARMOR	40074	900036	4	armor_safe4_normal
+bind	ARMOR	140074	900036	4	armor_safe4_blessed
+bind	ARMOR	40074	900037	4	armor_safe4_normal
+bind	ARMOR	140074	900037	4	armor_safe4_blessed
+bind	ARMOR	40074	900038	4	armor_safe4_normal
+bind	ARMOR	140074	900038	4	armor_safe4_blessed
+bind	ARMOR	40074	900043	4	armor_safe4_normal
+bind	ARMOR	140074	900043	4	armor_safe4_blessed
+bind	ARMOR	40074	900044	4	armor_safe4_normal
+bind	ARMOR	140074	900044	4	armor_safe4_blessed
+bind	ARMOR	40074	900047	4	armor_safe4_normal
+bind	ARMOR	140074	900047	4	armor_safe4_blessed
+bind	ARMOR	40074	900054	4	armor_safe4_normal
+bind	ARMOR	140074	900054	4	armor_safe4_blessed
+bind	ARMOR	40074	900055	4	armor_safe4_normal
+bind	ARMOR	140074	900055	4	armor_safe4_blessed
+bind	ARMOR	40074	900056	4	armor_safe4_normal
+bind	ARMOR	140074	900056	4	armor_safe4_blessed
+bind	ARMOR	40074	900057	4	armor_safe4_normal
+bind	ARMOR	140074	900057	4	armor_safe4_blessed
+bind	ARMOR	40074	900058	4	armor_safe4_normal
+bind	ARMOR	140074	900058	4	armor_safe4_blessed
+bind	ARMOR	40074	900061	4	armor_safe4_normal
+bind	ARMOR	140074	900061	4	armor_safe4_blessed
+bind	ARMOR	40074	900062	4	armor_safe4_normal
+bind	ARMOR	140074	900062	4	armor_safe4_blessed
+bind	ARMOR	40074	900063	4	armor_safe4_normal
+bind	ARMOR	140074	900063	4	armor_safe4_blessed
+bind	ARMOR	40074	900064	4	armor_safe4_normal
+bind	ARMOR	140074	900064	4	armor_safe4_blessed
+bind	ARMOR	40074	900065	4	armor_safe4_normal
+bind	ARMOR	140074	900065	4	armor_safe4_blessed
+bind	ARMOR	40074	900068	4	armor_safe4_normal
+bind	ARMOR	140074	900068	4	armor_safe4_blessed
+bind	ARMOR	40074	900069	4	armor_safe4_normal
+bind	ARMOR	140074	900069	4	armor_safe4_blessed
+bind	ARMOR	40074	900073	4	armor_safe4_normal
+bind	ARMOR	140074	900073	4	armor_safe4_blessed
+bind	ARMOR	40074	900074	4	armor_safe4_normal
+bind	ARMOR	140074	900074	4	armor_safe4_blessed
+bind	ARMOR	40074	900076	4	armor_safe4_normal
+bind	ARMOR	140074	900076	4	armor_safe4_blessed
+bind	ARMOR	40074	900090	4	armor_safe4_normal
+bind	ARMOR	140074	900090	4	armor_safe4_blessed
+bind	ARMOR	40074	900102	4	armor_safe4_normal
+bind	ARMOR	140074	900102	4	armor_safe4_blessed
+bind	ARMOR	40074	900155	4	armor_safe4_normal
+bind	ARMOR	140074	900155	4	armor_safe4_blessed
+bind	ARMOR	40074	900156	4	armor_safe4_normal
+bind	ARMOR	140074	900156	4	armor_safe4_blessed
+bind	ARMOR	40074	900168	4	armor_safe4_normal
+bind	ARMOR	140074	900168	4	armor_safe4_blessed
+bind	ARMOR	40074	900197	4	armor_safe4_normal
+bind	ARMOR	140074	900197	4	armor_safe4_blessed
+bind	ARMOR	40074	20033	6	armor_safe6_normal
+bind	ARMOR	140074	20033	6	armor_safe6_blessed
+bind	ARMOR	40074	20035	6	armor_safe6_normal
+bind	ARMOR	140074	20035	6	armor_safe6_blessed
+bind	ARMOR	40074	20073	6	armor_safe6_normal
+bind	ARMOR	140074	20073	6	armor_safe6_blessed
+bind	ARMOR	40074	20084	6	armor_safe6_normal
+bind	ARMOR	140074	20084	6	armor_safe6_blessed
+bind	ARMOR	40074	20137	6	armor_safe6_normal
+bind	ARMOR	140074	20137	6	armor_safe6_blessed
+bind	ARMOR	40074	20138	6	armor_safe6_normal
+bind	ARMOR	140074	20138	6	armor_safe6_blessed
+bind	ARMOR	40074	20139	6	armor_safe6_normal
+bind	ARMOR	140074	20139	6	armor_safe6_blessed
+bind	ARMOR	40074	20236	6	armor_safe6_normal
+bind	ARMOR	140074	20236	6	armor_safe6_blessed
+bind	ARMOR	40074	120137	6	armor_safe6_normal
+bind	ARMOR	140074	120137	6	armor_safe6_blessed
+bind	ARMOR	40074	900045	6	armor_safe6_normal
+bind	ARMOR	140074	900045	6	armor_safe6_blessed
+bind	ARMOR	40074	900046	6	armor_safe6_normal
+bind	ARMOR	140074	900046	6	armor_safe6_blessed
+bind	ARMOR	40074	900070	6	armor_safe6_normal
+bind	ARMOR	140074	900070	6	armor_safe6_blessed
+bind	ARMOR	40074	900071	6	armor_safe6_normal
+bind	ARMOR	140074	900071	6	armor_safe6_blessed
+
+# [속성·특수 장비] 속성 주문서, 용의 티셔츠, 기존 다단 강화와 특수 보정의 설정입니다.
+# attribute-normal의 현재 단계는 무기의 일반 강화 수치가 아니라 그 무기의 속성 단계입니다.
+profile	attribute-normal	0	1=30,keep=70
+profile	attribute-normal	1	1=10,keep=90
+profile	attribute-normal	2	1=5,keep=95
+profile	attribute-normal	3	1=5,keep=95
+profile	attribute-normal	4	1=5,keep=95
+bind	ATTRIBUTE	210064	0	*	attribute-normal
+bind	ATTRIBUTE	210065	0	*	attribute-normal
+bind	ATTRIBUTE	210066	0	*	attribute-normal
+bind	ATTRIBUTE	210067	0	*	attribute-normal
+rates	legacyBlessedLevelGain	30,70,49
+rates	legacyBlessedAccessoryLevelGain	29,32,60,59
+rates	itemQualityRollCutoffs	30,20,10,5
+rates	itemQualityBonuses	15,30,60,80
+
+# 6Sword p22와 대응한 용의 티셔츠 일반·축복 주문서의 확률표입니다. 저주 주문서 3000162는 기존 강화 규칙을 사용합니다.
+profile	dragon-tshirt-normal	0	1=100
+profile	dragon-tshirt-normal	1	1=100
+profile	dragon-tshirt-normal	2	1=100
+profile	dragon-tshirt-normal	3	1=100
+profile	dragon-tshirt-normal	4	1=25,destroy=75
+profile	dragon-tshirt-normal	5	1=20,destroy=80
+profile	dragon-tshirt-normal	6	1=16.6667,destroy=83.3333
+profile	dragon-tshirt-normal	7	1=14.2857,destroy=85.7143
+profile	dragon-tshirt-normal	8	1=12.5,destroy=87.5
+profile	dragon-tshirt-normal	9	1=0.3003,keep=10.8108,destroy=88.8889
+bind	ARMOR	3000160	900025	4	dragon-tshirt-normal
+bind	ARMOR	3000160	900026	4	dragon-tshirt-normal
+bind	ARMOR	3000160	900027	4	dragon-tshirt-normal
+bind	ARMOR	3000160	900028	4	dragon-tshirt-normal
+bind	ARMOR	3000160	900184	4	dragon-tshirt-normal
+bind	ARMOR	3000160	900185	4	dragon-tshirt-normal
+bind	ARMOR	3000160	900186	4	dragon-tshirt-normal
+bind	ARMOR	3000160	900187	4	dragon-tshirt-normal
+profile	dragon-tshirt-blessed	0	1=33.3333333,2=33.3333333,3=rest
+profile	dragon-tshirt-blessed	1	1=33.3333333,2=33.3333333,3=rest
+profile	dragon-tshirt-blessed	2	1=33.3333333,2=33.3333333,3=rest
+profile	dragon-tshirt-blessed	3	1=50,2=50
+profile	dragon-tshirt-blessed	4	1=12.5,2=12.5,destroy=75
+profile	dragon-tshirt-blessed	5	1=10,2=10,destroy=80
+profile	dragon-tshirt-blessed	6	1=16.6667,destroy=83.3333
+profile	dragon-tshirt-blessed	7	1=14.2857,destroy=85.7143
+profile	dragon-tshirt-blessed	8	1=12.5,destroy=87.5
+profile	dragon-tshirt-blessed	9	1=1.1111,keep=10,destroy=88.8889
+bind	ARMOR	3000161	900025	4	dragon-tshirt-blessed
+bind	ARMOR	3000161	900026	4	dragon-tshirt-blessed
+bind	ARMOR	3000161	900027	4	dragon-tshirt-blessed
+bind	ARMOR	3000161	900028	4	dragon-tshirt-blessed
+bind	ARMOR	3000161	900184	4	dragon-tshirt-blessed
+bind	ARMOR	3000161	900185	4	dragon-tshirt-blessed
+bind	ARMOR	3000161	900186	4	dragon-tshirt-blessed
+bind	ARMOR	3000161	900187	4	dragon-tshirt-blessed
+
+# [장비 변환 주문서] 재료 아이템을 정해진 보상 아이템으로 교환하는 주문서입니다.
+# enchanter  레시피 번호 / 주문서 번호 / 수량 / 실패 시 재료 파괴 확률 / 성공 문구 / 실패 문구
+# enchantee  레시피 번호 / 재료 번호 / 수량 / 보상 번호 / 수량 / 성공 효과 / 실패 효과 / 성공 확률 / 전체 공지
+# 변환 확률은 100만분율입니다. 250000이면 25%입니다. 문구는 Base64로 저장하며 -는 문구 없음입니다.
+# enchantee_unavailable은 기존 DB에서 보상 아이템이 빠진 규칙입니다. 해당 보상 아이템이 없으면 재료 소비 없이 거부합니다.
+enchanter	1	3000065	1	1000000000	JXMg67SJ7J247ZW07KCc7JeQIOyEseqzte2WiOyKteuLiOuLpC4=	JXMg67SJ7J247ZW07KCc7JeQIOyLpO2MqO2WiOyKteuLiOuLpC4=
+enchanter	2	3000256	1	1000000000	JXMg7JeQIOyDiCDsg53rqoXsnYQg67aA7Jes7ZaI7Iq164uI64ukLg==	JXMg7J2AKOuKlCkg6riw7Jq07J2EIO2doeyImO2VmOyngCDrqrvtlZjqs6Ag7IaM66m47ZWY7JiA7Iq164uI64ukLg==
+enchanter	3	3000509	1	800000000	JXMg7JeQIOyDiCDsg53rqoXsnYQg67aA7Jes7ZaI7Iq164uI64ukLg==	JXMg7J2AKOuKlCkg6riw7Jq07J2EIO2doeyImO2VmOyngCDrqrvtlZjqs6Ag7IaM66m47ZWY7JiA7Iq164uI64ukLg==
+enchanter	4	4100446	1	1000000000	JXMg7JeQIOyGjOyDneydmCDstpXrs7XsnbQg7Iqk66mw65Ot64uI64ukLg==	JXMg7J2AKOuKlCkg7IaM7IOd7ZWY7KeAIOuqu+2VmOqzoCDspp3rsJztlZjsmIDsirXri4jri6Qu
+enchantee	1	311115	1	61	1	7470	0	100000	true
+enchantee	1	311116	1	134	1	7470	0	100000	true
+enchantee	1	311117	1	86	1	7470	0	100000	true
+enchantee	1	311118	1	12	1	7470	0	100000	true
+enchantee	1	3000070	1	202013	1	7470	0	100000	true
+enchantee	1	3000071	1	202012	1	7470	0	100000	true
+enchantee	1	3000072	1	202011	1	7470	0	100000	true
+enchantee	1	3000073	1	202014	1	7470	0	100000	true
+enchantee	1	4100139	1	4100179	1	9913	0	0	false
+enchantee	1	4100179	1	4100180	1	9913	0	0	false
+enchantee	2	300257	1	40222	1	9913	0	1000	true
+enchantee	2	300258	1	41148	1	9913	0	1000	true
+enchantee	2	300259	1	210132	1	9913	0	1000	true
+enchantee	2	300260	1	210131	1	9913	0	1000	true
+enchantee	2	300261	1	9	1	9913	0	10000	false
+enchantee	2	300262	1	59	1	9913	0	1	false
+enchantee	2	300263	1	1122	1	9913	0	200000	false
+enchantee	2	300264	1	76	1	9913	0	150000	false
+enchantee	2	300265	1	109	1	9913	0	200000	false
+enchantee	2	300266	1	131	1	9913	0	400000	false
+enchantee	2	300267	1	126	1	9913	0	300000	false
+enchantee	2	300268	1	121	1	9913	0	150000	false
+enchantee	2	300269	1	41149	1	9913	0	20000	true
+enchantee	2	300270	1	119	1	9913	0	150000	false
+enchantee	2	300271	1	1123	1	9913	0	200000	false
+enchantee	2	300272	1	1119	1	9913	0	200000	false
+enchantee	2	300273	1	1120	1	9913	0	200000	false
+enchantee	2	300274	1	58	1	9913	0	100000	false
+enchantee	2	300275	1	54	1	9913	0	100000	false
+enchantee	2	300276	1	20107	1	9913	0	20000	true
+enchantee	2	300277	1	20100	1	9913	0	100000	false
+enchantee	2	300278	1	20160	1	9913	0	100000	false
+enchantee	2	300279	1	20150	1	9913	0	100000	false
+enchantee	2	300280	1	5559	1	9913	0	5000	true
+enchantee	2	300281	1	20049	1	9913	0	150000	true
+enchantee	2	300282	1	20050	1	9913	0	150000	true
+enchantee	2	300283	1	20079	1	9913	0	20000	true
+enchantee	2	300284	1	20077	1	9913	0	0	true
+enchantee	2	300285	1	900047	1	9913	0	200000	false
+enchantee	2	300286	1	22214	1	9913	0	20000	true
+enchantee	2	300287	1	22263	1	9913	0	50000	true
+enchantee	2	300288	1	20198	1	9913	0	150000	false
+enchantee	2	300289	1	20214	1	9913	0	150000	false
+enchantee	2	300290	1	20216	1	9913	0	150000	false
+enchantee	2	300291	1	210125	1	9913	0	1000	true
+enchantee	2	300292	1	22261	1	9913	0	200000	false
+enchantee	2	300293	1	20166	1	9913	0	200000	false
+enchantee	2	300294	1	20184	1	9913	0	200000	false
+enchantee	2	300295	1	20186	1	9913	0	200000	false
+enchantee	2	300296	1	20017	1	9913	0	20000	false
+enchantee	2	300297	1	22360	1	9913	0	10000	false
+enchantee	2	300298	1	20010	1	9913	0	200000	false
+enchantee	2	300299	1	20025	1	9913	0	200000	false
+enchantee	2	300300	1	20040	1	9913	0	200000	false
+enchantee	2	300301	1	20018	1	9913	0	200000	false
+enchantee	2	300302	1	40219	1	9913	0	40000	true
+enchantee	2	300303	1	20029	1	9913	0	200000	false
+enchantee	2	300304	1	20041	1	9913	0	150000	false
+enchantee	2	300305	1	20250	1	9913	0	10000	false
+enchantee	2	300306	1	222304	1	9913	0	150000	true
+enchantee	2	300307	1	222306	1	9913	0	150000	true
+enchantee	2	300308	1	20271	1	9913	0	50000	true
+enchantee	2	300309	1	222310	1	9913	0	150000	false
+enchantee	2	300310	1	20278	1	9913	0	150000	false
+enchantee	2	300311	1	20277	1	9913	0	150000	false
+enchantee	2	300312	1	20279	1	9913	0	5000	true
+enchantee	2	300313	1	40249	1	9913	0	50000	false
+enchantee	2	300314	1	222342	1	9913	0	50000	true
+enchantee	2	300315	1	20298	1	9913	0	150000	false
+enchantee	2	300316	1	22008	1	9913	0	150000	false
+enchantee	2	300317	1	22009	1	9913	0	150000	false
+enchantee	2	300318	1	222311	1	9913	0	150000	false
+enchantee	2	300319	1	22358	1	9913	0	150000	false
+enchantee	2	300320	1	22363	1	9913	0	150000	false
+enchantee	2	300321	1	22364	1	9913	0	150000	false
+enchantee	2	300322	1	20314	1	9913	0	5000	true
+enchantee	2	300323	1	900007	1	9913	0	0	true
+enchantee	2	300324	1	41152	1	9913	0	100000	false
+enchantee	2	300325	1	20320	1	9913	0	150000	false
+enchantee	2	300326	1	40466	1	9913	0	20000	true
+enchantee	2	300327	1	830032	1	9913	0	30000	false
+enchantee	2	300328	1	830033	1	9913	0	30000	true
+enchantee	2	300329	1	830034	1	9913	0	30000	true
+enchantee	2	300330	1	830035	1	9913	0	30000	true
+enchantee	2	300331	1	830036	1	9913	0	30000	true
+enchantee	2	300332	1	830037	1	9913	0	30000	true
+enchantee	2	300333	1	830038	1	9913	0	30000	true
+enchantee	2	300334	1	830039	1	9913	0	30000	true
+enchantee	2	300335	1	830040	1	9913	0	30000	true
+enchantee	2	300336	1	830041	1	9913	0	30000	true
+enchantee	2	300337	1	41153	1	9913	0	150000	false
+enchantee	2	300338	1	210130	1	9913	0	150000	true
+enchantee	2	300339	1	222328	1	9913	0	150000	true
+enchantee	2	300340	1	900019	1	9913	0	20000	true
+enchantee	2	300341	1	20048	1	9913	0	100000	false
+enchantee	2	300342	1	20218	1	9913	0	150000	false
+enchantee	2	300343	1	40354	1	9913	0	20000	true
+enchantee	2	300344	1	900075	1	9913	0	0	true
+enchantee	2	300345	1	222324	1	9913	0	100000	false
+enchantee	2	300346	1	40346	1	9913	0	20000	true
+enchantee	2	300347	1	40362	1	9913	0	20000	true
+enchantee	2	300348	1	40370	1	9913	0	20000	true
+enchantee	2	300349	1	20272	1	9913	0	150000	false
+enchantee	2	300350	1	202003	1	9913	0	150000	false
+enchantee	2	300351	1	3000511	1	9913	0	200000	false
+enchantee	2	300352	1	68076	1	9913	0	5000	false
+enchantee	2	300353	1	68077	1	9913	0	5000	false
+enchantee	2	300354	1	3000380	1	9913	0	0	false
+enchantee	2	300355	1	4100005	1	9913	0	0	true
+enchantee	2	300356	1	4100006	1	9913	0	0	true
+enchantee	2	300357	1	222317	1	9913	0	10000	true
+enchantee	2	300358	1	900111	1	9913	0	0	true
+enchantee	2	300359	1	4100136	1	9913	0	0	true
+enchantee	2	300360	1	900162	1	9913	0	5000	true
+enchantee	2	300361	1	900155	1	9913	0	10000	true
+enchantee	2	300362	1	900160	1	9913	0	10000	true
+enchantee	2	300363	1	900156	1	9913	0	10000	true
+enchantee	2	300364	1	900157	1	9913	0	10000	true
+enchantee	2	300365	1	900158	1	9913	0	10000	true
+enchantee	2	300366	1	900159	1	9913	0	10000	true
+enchantee	2	300367	1	900161	1	9913	0	10000	true
+enchantee	2	300369	1	900163	1	9913	0	5000	true
+enchantee	2	300370	1	4100102	1	9913	0	1000	true
+enchantee	2	300371	1	4100105	1	9913	0	1000	true
+enchantee	2	300372	1	4100112	1	9913	0	1000	true
+enchantee	2	700701	1	70701	1	9915	0	5000	true
+enchantee	2	700703	1	70702	1	9915	0	5000	true
+enchantee	2	700704	1	70704	1	9915	0	5000	true
+enchantee	2	700705	1	70705	1	9915	0	5000	true
+enchantee	2	700707	1	70707	1	9915	0	5000	true
+enchantee	2	700709	1	70709	1	9915	0	5000	true
+enchantee	2	700711	1	70711	1	9915	0	5000	true
+enchantee	2	700712	1	70712	1	9915	0	5000	true
+enchantee	2	700713	1	70713	1	9915	0	5000	true
+enchantee	2	700715	1	70715	1	9915	0	5000	true
+enchantee	2	700716	1	70716	1	9915	0	5000	true
+enchantee	2	700717	1	70717	1	9915	0	5000	true
+enchantee	2	700720	1	70720	1	9915	0	5000	true
+enchantee	2	700722	1	70722	1	9915	0	5000	true
+enchantee	2	700730	1	70730	1	9915	0	5000	true
+enchantee	2	700731	1	70731	1	9915	0	5000	true
+enchantee	2	700732	1	70732	1	9915	0	5000	true
+enchantee	2	700734	1	70734	1	9915	0	5000	true
+enchantee	2	700808	1	4100108	1	9915	0	5000	true
+enchantee_unavailable	2	800889	1	80889	1	9915	0	5000	true
+enchantee	2	4100059	1	4100056	1	9913	0	0	false
+enchantee	2	4100060	1	4100057	1	9913	0	0	false
+enchantee	2	4100061	1	4100058	1	9913	0	0	true
+enchantee	2	4100065	1	4100062	1	9913	0	0	true
+enchantee	2	4100066	1	4100063	1	9913	0	0	true
+enchantee	2	4100067	1	4100064	1	9913	0	0	true
+enchantee	2	4100616	1	888889	1	9913	0	1000	true
+enchantee	2	7007778	1	707778	1	9915	0	5000	true
+enchantee	2	7007780	1	707780	1	9915	0	5000	true
+enchantee	2	7007782	1	707782	1	9915	0	5000	true
+enchantee	2	99779981	1	9977998	1	9915	0	10000	true
+enchantee	3	300257	1	40222	1	9915	0	5000	true
+enchantee	3	300258	1	41148	1	9915	0	5000	true
+enchantee	3	300259	1	210132	1	9915	0	10000	true
+enchantee	3	300260	1	210131	1	9915	0	10000	true
+enchantee	3	300261	1	9	1	9915	0	300000	false
+enchantee	3	300262	1	59	1	9915	0	1	false
+enchantee	3	300263	1	1122	1	9915	0	300000	false
+enchantee	3	300264	1	76	1	9915	0	200000	false
+enchantee	3	300265	1	109	1	9915	0	250000	false
+enchantee	3	300266	1	131	1	9915	0	500000	false
+enchantee	3	300267	1	126	1	9915	0	400000	false
+enchantee	3	300268	1	121	1	9915	0	200000	false
+enchantee	3	300269	1	41149	1	9915	0	30000	true
+enchantee	3	300270	1	119	1	9915	0	200000	false
+enchantee	3	300271	1	1123	1	9915	0	300000	false
+enchantee	3	300272	1	1119	1	9915	0	300000	false
+enchantee	3	300273	1	1120	1	9915	0	300000	false
+enchantee	3	300274	1	58	1	9915	0	150000	false
+enchantee	3	300275	1	54	1	9915	0	150000	false
+enchantee	3	300276	1	20107	1	9915	0	30000	true
+enchantee	3	300277	1	20100	1	9915	0	150000	false
+enchantee	3	300278	1	20160	1	9915	0	150000	false
+enchantee	3	300279	1	20150	1	9915	0	150000	false
+enchantee	3	300280	1	5559	1	9915	0	10000	true
+enchantee	3	300281	1	20049	1	9915	0	200000	true
+enchantee	3	300282	1	20050	1	9915	0	200000	true
+enchantee	3	300283	1	20079	1	9915	0	30000	true
+enchantee	3	300284	1	20077	1	9915	0	0	true
+enchantee	3	300285	1	900047	1	9915	0	300000	false
+enchantee	3	300286	1	22214	1	9915	0	30000	true
+enchantee	3	300287	1	22263	1	9915	0	10000	true
+enchantee	3	300288	1	20198	1	9915	0	200000	false
+enchantee	3	300289	1	20214	1	9915	0	200000	false
+enchantee	3	300290	1	20216	1	9915	0	200000	false
+enchantee	3	300291	1	210125	1	9915	0	5000	true
+enchantee	3	300292	1	22261	1	9915	0	300000	false
+enchantee	3	300293	1	20166	1	9915	0	300000	false
+enchantee	3	300294	1	20184	1	9915	0	300000	false
+enchantee	3	300295	1	20186	1	9915	0	300000	false
+enchantee	3	300296	1	20017	1	9915	0	30000	false
+enchantee	3	300297	1	22360	1	9915	0	20000	false
+enchantee	3	300298	1	20010	1	9915	0	300000	false
+enchantee	3	300299	1	20025	1	9915	0	300000	false
+enchantee	3	300300	1	20040	1	9915	0	300000	false
+enchantee	3	300301	1	20018	1	9915	0	300000	false
+enchantee	3	300302	1	40219	1	9915	0	50000	true
+enchantee	3	300303	1	20029	1	9915	0	300000	false
+enchantee	3	300304	1	20041	1	9915	0	200000	false
+enchantee	3	300305	1	20250	1	9915	0	20000	false
+enchantee	3	300306	1	222304	1	9915	0	200000	true
+enchantee	3	300307	1	222306	1	9915	0	200000	true
+enchantee	3	300308	1	20271	1	9915	0	100000	true
+enchantee	3	300309	1	222310	1	9915	0	200000	false
+enchantee	3	300310	1	20278	1	9915	0	200000	false
+enchantee	3	300311	1	20277	1	9915	0	200000	false
+enchantee	3	300312	1	20279	1	9915	0	10000	true
+enchantee	3	300313	1	40249	1	9915	0	100000	false
+enchantee	3	300314	1	222342	1	9915	0	30000	false
+enchantee	3	300315	1	20298	1	9915	0	200000	false
+enchantee	3	300316	1	22008	1	9915	0	200000	false
+enchantee	3	300317	1	22009	1	9915	0	200000	false
+enchantee	3	300318	1	222311	1	9915	0	200000	false
+enchantee	3	300319	1	22358	1	9915	0	200000	false
+enchantee	3	300320	1	22363	1	9915	0	200000	false
+enchantee	3	300321	1	22364	1	9915	0	180000	false
+enchantee	3	300322	1	20314	1	9915	0	10000	true
+enchantee	3	300323	1	900007	1	9915	0	0	true
+enchantee	3	300324	1	41152	1	9915	0	200000	false
+enchantee	3	300325	1	20320	1	9915	0	200000	false
+enchantee	3	300326	1	40466	1	9915	0	30000	true
+enchantee	3	300327	1	830032	1	9915	0	50000	true
+enchantee	3	300328	1	830033	1	9915	0	50000	true
+enchantee	3	300329	1	830034	1	9915	0	50000	true
+enchantee	3	300330	1	830035	1	9915	0	50000	true
+enchantee	3	300331	1	830036	1	9915	0	50000	true
+enchantee	3	300332	1	830037	1	9915	0	50000	true
+enchantee	3	300333	1	830038	1	9915	0	50000	true
+enchantee	3	300334	1	830039	1	9915	0	50000	true
+enchantee	3	300335	1	830040	1	9915	0	50000	true
+enchantee	3	300336	1	830041	1	9915	0	50000	true
+enchantee	3	300337	1	41153	1	9915	0	200000	false
+enchantee	3	300338	1	210130	1	9915	0	10000	true
+enchantee	3	300339	1	222328	1	9915	0	200000	true
+enchantee	3	300340	1	900019	1	9915	0	40000	true
+enchantee	3	300341	1	20048	1	9915	0	150000	false
+enchantee	3	300342	1	20218	1	9915	0	200000	false
+enchantee	3	300343	1	40354	1	9915	0	30000	true
+enchantee	3	300344	1	900075	1	9915	0	0	true
+enchantee	3	300345	1	222324	1	9915	0	200000	false
+enchantee	3	300346	1	40346	1	9915	0	30000	true
+enchantee	3	300347	1	40362	1	9915	0	30000	true
+enchantee	3	300348	1	40370	1	9915	0	30000	true
+enchantee	3	300349	1	20272	1	9915	0	200000	false
+enchantee	3	300350	1	202003	1	9915	0	200000	false
+enchantee	3	300351	1	3000511	1	9915	0	250000	false
+enchantee	3	300352	1	68076	1	9915	0	10000	false
+enchantee	3	300353	1	68077	1	9915	0	10000	false
+enchantee	3	300354	1	3000380	1	9915	0	0	false
+enchantee	3	300355	1	4100005	1	9915	0	0	true
+enchantee	3	300356	1	4100006	1	9915	0	0	true
+enchantee	3	300357	1	222317	1	9915	0	30000	true
+enchantee	3	300358	1	900111	1	9915	0	0	true
+enchantee	3	300359	1	4100136	1	9913	0	0	true
+enchantee	3	300360	1	900162	1	9913	0	10000	true
+enchantee	3	300361	1	900155	1	9913	0	30000	true
+enchantee	3	300362	1	900160	1	9913	0	30000	true
+enchantee	3	300363	1	900156	1	9913	0	30000	true
+enchantee	3	300364	1	900157	1	9913	0	30000	true
+enchantee	3	300365	1	900158	1	9913	0	30000	true
+enchantee	3	300366	1	900159	1	9913	0	30000	true
+enchantee	3	300367	1	900161	1	9913	0	30000	true
+enchantee	3	300369	1	900163	1	9913	0	10000	true
+enchantee	3	300370	1	4100102	1	9913	0	5000	true
+enchantee	3	300371	1	4100105	1	9913	0	5000	true
+enchantee	3	300372	1	4100112	1	9913	0	5000	true
+enchantee	3	700701	1	70701	1	9915	0	10000	true
+enchantee	3	700703	1	70702	1	9915	0	10000	true
+enchantee	3	700704	1	70704	1	9915	0	10000	true
+enchantee	3	700705	1	70705	1	9915	0	10000	true
+enchantee	3	700707	1	70707	1	9915	0	10000	true
+enchantee	3	700709	1	70709	1	9915	0	10000	true
+enchantee	3	700711	1	70711	1	9915	0	10000	true
+enchantee	3	700712	1	70712	1	9915	0	10000	true
+enchantee	3	700713	1	70713	1	9915	0	10000	true
+enchantee	3	700715	1	70715	1	9915	0	10000	true
+enchantee	3	700716	1	70716	1	9915	0	10000	true
+enchantee	3	700717	1	70717	1	9915	0	10000	true
+enchantee	3	700720	1	70720	1	9915	0	10000	true
+enchantee	3	700722	1	70722	1	9915	0	10000	true
+enchantee	3	700730	1	70730	1	9915	0	10000	true
+enchantee	3	700731	1	70731	1	9915	0	10000	true
+enchantee	3	700732	1	70732	1	9915	0	10000	true
+enchantee	3	700734	1	70734	1	9915	0	10000	true
+enchantee	3	700808	1	4100108	1	9915	0	10000	true
+enchantee_unavailable	3	800889	1	80889	1	9915	0	10000	true
+enchantee	3	4100059	1	4100056	1	9913	0	0	false
+enchantee	3	4100060	1	4100057	1	9913	0	0	false
+enchantee	3	4100061	1	4100058	1	9913	0	0	true
+enchantee	3	4100065	1	4100062	1	9913	0	0	true
+enchantee	3	4100066	1	4100063	1	9913	0	0	true
+enchantee	3	4100067	1	4100064	1	9913	0	0	true
+enchantee	3	4100616	1	888889	1	9913	0	5000	true
+enchantee	3	7007778	1	707778	1	9915	0	10000	true
+enchantee	3	7007780	1	707780	1	9915	0	10000	true
+enchantee	3	7007782	1	707782	1	9915	0	10000	true
+enchantee	3	99779981	1	9977998	1	9913	0	30000	true
+enchantee	4	32001	1	40222	1	9913	0	10000	true
+enchantee	4	32002	1	41148	1	9913	0	10000	true
+enchantee	4	32003	1	41149	1	9913	0	50000	true
+enchantee	4	32004	1	5559	1	9913	0	20000	true
+enchantee	4	32005	1	210125	1	9913	0	10000	true
+enchantee	4	32006	1	40219	1	9913	0	100000	true
+enchantee	4	32007	1	210130	1	9913	0	200000	true
+enchantee	4	32008	1	210132	1	9913	0	200000	true
+enchantee	4	32009	1	210131	1	9913	0	200000	true
+enchantee	4	32010	1	3000511	1	9913	0	200000	true
+enchantee	4	32011	1	4100102	1	9913	0	10000	true
+enchantee	4	32012	1	4100105	1	9913	0	10000	true
+enchantee	4	32013	1	4100112	1	9913	0	10000	true
+enchantee	4	32014	1	4100295	1	9913	0	200000	true
+enchantee	4	32015	1	3000090	1	9913	0	50000	true
+enchantee	4	32016	1	9	1	9913	0	200000	true
+enchantee	4	32017	1	59	1	9913	0	200000	true
+enchantee	4	32018	1	76	1	9913	0	200000	true
+enchantee	4	32019	1	124	1	9913	0	200000	true
+enchantee	4	32020	1	121	1	9913	0	200000	true
+enchantee	4	32021	1	119	1	9913	0	200000	true
+enchantee	4	32022	1	1123	1	9913	0	200000	true
+enchantee	4	32023	1	1119	1	9913	0	200000	true
+enchantee	4	32024	1	1120	1	9913	0	200000	true
+enchantee	4	32025	1	58	1	9913	0	200000	true
+enchantee	4	32026	1	54	1	9913	0	200000	true
+enchantee	4	32027	1	202003	1	9913	0	200000	true
+enchantee_unavailable	4	32028	1	203035	1	9913	0	200000	true
+enchantee	4	32029	1	20107	1	9913	0	50000	true
+enchantee	4	32030	1	20100	1	9913	0	200000	true
+enchantee	4	32031	1	20160	1	9913	0	200000	true
+enchantee	4	32032	1	20150	1	9913	0	200000	true
+enchantee	4	32033	1	20049	1	9913	0	200000	true
+enchantee	4	32034	1	20050	1	9913	0	200000	true
+enchantee	4	32035	1	20079	1	9913	0	50000	true
+enchantee	4	32036	1	20077	1	9913	0	0	true
+enchantee	4	32037	1	20074	1	9913	0	200000	true
+enchantee	4	32038	1	22214	1	9913	0	50000	true
+enchantee	4	32039	1	22263	1	9913	0	200000	true
+enchantee	4	32040	1	20198	1	9913	0	200000	true
+enchantee	4	32041	1	20214	1	9913	0	200000	true
+enchantee	4	32042	1	20216	1	9913	0	200000	true
+enchantee	4	32043	1	22261	1	9913	0	200000	true
+enchantee	4	32044	1	20166	1	9913	0	200000	true
+enchantee	4	32045	1	20184	1	9913	0	200000	true
+enchantee	4	32046	1	20186	1	9913	0	200000	true
+enchantee	4	32047	1	20017	1	9913	0	50000	true
+enchantee	4	32048	1	22360	1	9913	0	50000	true
+enchantee	4	32049	1	20010	1	9913	0	200000	true
+enchantee	4	32050	1	20025	1	9913	0	200000	true
+enchantee	4	32051	1	20040	1	9913	0	200000	true
+enchantee	4	32052	1	20018	1	9913	0	200000	true
+enchantee	4	32053	1	20029	1	9913	0	200000	true
+enchantee	4	32054	1	20041	1	9913	0	200000	true
+enchantee	4	32055	1	222328	1	9913	0	200000	true
+enchantee	4	32056	1	20218	1	9913	0	200000	true
+enchantee	4	32057	1	20048	1	9913	0	200000	true
+enchantee	4	32058	1	900019	1	9913	0	70000	true
+enchantee	4	32059	1	222324	1	9913	0	200000	true
+enchantee	4	32060	1	900155	1	9913	0	50000	true
+enchantee	4	32061	1	900156	1	9913	0	50000	true
+enchantee	4	32062	1	900157	1	9913	0	50000	true
+enchantee	4	32063	1	900158	1	9913	0	50000	true
+enchantee	4	32064	1	900159	1	9913	0	50000	true
+enchantee	4	32065	1	900160	1	9913	0	50000	true
+enchantee	4	32066	1	900161	1	9913	0	50000	true
+enchantee	4	32067	1	222317	1	9913	0	50000	true
+enchantee	4	32068	1	20250	1	9913	0	30000	true
+enchantee	4	32069	1	222304	1	9913	0	200000	true
+enchantee	4	32070	1	222306	1	9913	0	200000	true
+enchantee	4	32071	1	20271	1	9913	0	200000	true
+enchantee	4	32072	1	222310	1	9913	0	200000	true
+enchantee	4	32073	1	20278	1	9913	0	200000	true
+enchantee	4	32074	1	20277	1	9913	0	200000	true
+enchantee	4	32075	1	20279	1	9913	0	50000	true
+enchantee_unavailable	4	32076	1	493006	1	9913	0	200000	true
+enchantee	4	32077	1	20298	1	9913	0	200000	true
+enchantee	4	32078	1	22008	1	9913	0	200000	true
+enchantee	4	32079	1	22009	1	9913	0	200000	true
+enchantee	4	32080	1	222311	1	9913	0	200000	true
+enchantee	4	32081	1	122358	1	9913	0	200000	true
+enchantee	4	32082	1	122363	1	9913	0	200000	true
+enchantee	4	32083	1	122364	1	9913	0	200000	true
+enchantee	4	32084	1	20314	1	9913	0	20000	true
+enchantee	4	32085	1	900007	1	9913	0	50000	true
+enchantee	4	32086	1	20320	1	9913	0	50000	true
+enchantee	4	32087	1	900075	1	9913	0	50000	true
+enchantee	4	32088	1	20272	1	9913	0	50000	true
+enchantee	4	32089	1	900162	1	9913	0	50000	true
+enchantee	4	32090	1	900163	1	9913	0	50000	true
+enchantee_unavailable	4	32091	1	31171	1	9913	0	50000	true
+enchantee_unavailable	4	32092	1	31172	1	9913	0	50000	true
+enchantee	4	32093	1	40466	1	9913	0	50000	true
+enchantee	4	32094	1	830032	1	9913	0	100000	true
+enchantee	4	32095	1	830033	1	9913	0	100000	true
+enchantee	4	32096	1	830034	1	9913	0	100000	true
+enchantee	4	32097	1	830035	1	9913	0	100000	true
+enchantee	4	32098	1	830036	1	9913	0	100000	true
+enchantee	4	32099	1	830037	1	9913	0	100000	true
+enchantee	4	32100	1	830038	1	9913	0	100000	true
+enchantee	4	32101	1	830039	1	9913	0	100000	true
+enchantee	4	32102	1	830040	1	9913	0	100000	true
+enchantee	4	32103	1	830041	1	9913	0	100000	true
+enchantee	4	32104	1	40346	1	9913	0	50000	true
+enchantee	4	32105	1	40354	1	9913	0	50000	true
+enchantee	4	32106	1	40362	1	9913	0	50000	true
+enchantee	4	32107	1	40370	1	9913	0	50000	true
+enchantee	4	32108	1	32108	1	9913	0	50000	true
+enchantee	4	32109	1	32109	1	9913	0	50000	true
+enchantee	4	32110	1	32110	1	9913	0	50000	true
+enchantee	4	32999	1	474701	1	9913	0	50000	true
+enchantee	4	43321	1	900167	1	9913	0	50000	true
+enchantee	4	70703	1	70702	1	9913	0	50000	true
+enchantee	4	770701	1	70701	1	9913	0	50000	true
+enchantee	4	770704	1	70704	1	9913	0	50000	true
+enchantee	4	770705	1	70705	1	9913	0	50000	true
+enchantee	4	770707	1	70707	1	9913	0	50000	true
+enchantee	4	770709	1	70709	1	9913	0	50000	true
+enchantee	4	770711	1	70711	1	9913	0	50000	true
+enchantee	4	770712	1	70712	1	9913	0	50000	true
+enchantee	4	770713	1	70713	1	9913	0	50000	true
+enchantee	4	770715	1	70715	1	9913	0	50000	true
+enchantee	4	770716	1	70716	1	9913	0	50000	true
+enchantee	4	770717	1	70717	1	9913	0	50000	true
+enchantee	4	770720	1	70720	1	9913	0	50000	true
+enchantee	4	770722	1	70722	1	9913	0	50000	true
+enchantee	4	770730	1	70730	1	9913	0	50000	true
+enchantee	4	770731	1	70731	1	9913	0	50000	true
+enchantee	4	770732	1	70732	1	9913	0	50000	true
+enchantee	4	770734	1	70734	1	9913	0	50000	true
+enchantee	4	770808	1	4100108	1	9913	0	50000	true
+enchantee	4	880804	1	80804	1	9913	0	50000	true
+enchantee	4	880805	1	80805	1	9913	0	50000	true
+enchantee_unavailable	4	880889	1	80889	1	9913	0	50000	true
+enchantee	4	4100615	1	888889	1	9913	0	50000	true
+enchantee	4	4100653	1	68076	1	9913	0	50000	true
+enchantee	4	4100654	1	68077	1	9913	0	50000	true
+enchantee	4	7707778	1	707778	1	9913	0	50000	true
+enchantee	4	7707780	1	707780	1	9913	0	50000	true
+enchantee	4	7707782	1	707782	1	9913	0	50000	true
+enchantee	4	9001164	1	900164	1	9913	0	0	true
+enchantee	4	99779982	1	9977998	1	9913	0	50000	true
+
+# [확률표 범위 검사] 시작~끝의 각 단계가 위 확률표에 있는지 확인하는 설정입니다. 누락되면 리로드에 실패합니다.
+coverage	accessory_resist_magic_blessed_orim	0	9
+coverage	accessory_resist_magic_normal	0	9
+coverage	accessory_resist_magic_orim	0	9
+coverage	armor_safe0_blessed	0	14
+coverage	armor_safe0_normal	0	14
+coverage	armor_safe4_blessed	0	14
+coverage	armor_safe4_normal	0	14
+coverage	armor_safe6_blessed	0	14
+coverage	armor_safe6_normal	0	14
+coverage	attribute-normal	0	4
+coverage	dragon-tshirt-blessed	0	9
+coverage	dragon-tshirt-normal	0	9
+coverage	weapon_artisan_safe6	9	9
+coverage	weapon_blessed_safe0	0	14
+coverage	weapon_blessed_safe6	0	14
+coverage	weapon_normal_safe0	0	14
+coverage	weapon_normal_safe6	0	14

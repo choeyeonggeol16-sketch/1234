@@ -1,41 +1,40 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
 import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
-import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
+import static l1j.server.server.model.item.function.CreatureItemActions.*;
+
+
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.L1EffectSpawn;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.MJCommons;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.eKind;
-import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class BlazeStunItemEffect {
-    private static final Random _random = CreatureItemActions._random;
 
     private BlazeStunItemEffect() {}
 
     public static void 블레이즈스턴(L1PcInstance pc, int targetId, L1ItemInstance item) {
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
-        L1Object target = L1World.getInstance().findObject(targetId);
-        Random random = ThreadLocalRandom.current();
+        CWorldObject target = CWorld.getInstance().findObject(targetId);
         if ((pc.getType() == 1 && pc.getLevel() >= 50) || pc.isGm()) {
             if (target != null) {
                 if (target instanceof L1PcInstance) {
@@ -63,13 +62,13 @@ final class BlazeStunItemEffect {
                         SC_SystemMessage.send(pc, "\\fY" + n + "초 후에 사용가능합니다.");
                         return;
                     }
-                    if (MJCommons.isNonAction(pc)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc)) {
                         return;
                     }
-                    if (pc.hasSkillEffect(L1SkillId.SHOCK_STUN) || pc.hasSkillEffect(L1SkillId.EMPIRE) || pc.hasSkillEffect(L1SkillId.EARTH_BIND) || pc.hasSkillEffect(L1SkillId.BONE_BREAK)) {
+                    if (!CCreatureSkillMod.CanUseBlazeStun(pc)) {
                         return;
                     }
-                    if (member.hasSkillEffect(L1SkillId.SHOCK_STUN) || member.hasSkillEffect(L1SkillId.EMPIRE) || member.hasSkillEffect(L1SkillId.EARTH_BIND) || member.hasSkillEffect(L1SkillId.BONE_BREAK)) {
+                    if (!CCreatureSkillMod.CanUseBlazeStun(member)) {
                         return;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -84,16 +83,16 @@ final class BlazeStunItemEffect {
                         SC_ServerMessage.send(pc, 278);
                         return;
                     }
-                    int 랜덤 = _random.nextInt(100) + 1;
+                    int 랜덤 = GameRandom.nextInt(100) + 1;
                     int 렙차 = pc.getLevel() - member.getLevel();
                     int 기본확률 = Config.ngsdefault;
-                    int 적중 = pc.getResistance().getSpecialPierce(eKind.ABILITY) + pc.getResistance().getSpecialPierce(eKind.ALL);
-                    int 내성 = member.getResistance().getSpecialResistance(eKind.ABILITY) + member.getResistance().getSpecialResistance(eKind.ALL);
+                    int 적중 = pc.GetSpecialPierce(eKind.ABILITY) + pc.GetSpecialPierce(eKind.ALL);
+                    int 내성 = member.GetSpecialResistance(eKind.ABILITY) + member.GetSpecialResistance(eKind.ALL);
                     int stunpoint = 0;
                     int 양렙차 = (렙차 * Config.ngslvpoint);
                     int 음렙차 = (렙차 * Config.ngslvpoint);
-                    int aa1 = random.nextInt(100) + 1;
-                    int aa = member.getAC().getAc() / 2;
+                    int aa1 = GameRandom.nextInt(100) + 1;
+                    int aa = member.getAc() / 2;
                     int probability = 0;
                     int dmg = (pc.getLevel() / 3 * Config.엘븐스트라이크배율) + aa1;
                     if (적중 > 0) {
@@ -102,7 +101,7 @@ final class BlazeStunItemEffect {
                     probability = (int)+Config.ngsdefault + stunpoint;
                     probability += 양렙차;
                     probability -= 내성;
-                    final int 엘븐스트라이크시간 = DurationChoiceItems.blaze(random);
+                    final int 엘븐스트라이크시간 = DurationChoiceItems.blaze(GameRandom.current());
                     SC_SkillSound.send(pc, member.getId(), 5146);
                     SC_SkillSound.broadcast(pc, member.getId(), 5146);
                     pc.setCurrentMp(pc.getCurrentMp() - 20);

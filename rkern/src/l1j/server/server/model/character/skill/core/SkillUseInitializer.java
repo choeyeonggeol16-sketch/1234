@@ -1,15 +1,17 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ClanJoinInstance;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.map.L1Map;
 import l1j.server.server.templates.L1Skills;
 
 public enum SkillUseInitializer {
@@ -35,7 +37,7 @@ public enum SkillUseInitializer {
         su.setCheckedUseSkill(true);
 
         // 스킬 세팅
-        if (!su.initSkill(skillId, x, y, time, type)) {
+        if (!su.initSkill(skillId, x, y, time, type, attacker instanceof L1NpcInstance)) {
             return false;
         }
 
@@ -58,6 +60,13 @@ public enum SkillUseInitializer {
         // 기본 타겟 정보
         su.setupTargetBasics(skillTarget, targetId);
 
+        final boolean groundSkill = su.isGroundSkill(skillId);
+        if (groundSkill && attacker == null
+                && (type == L1SkillUse.TYPE_NORMAL || type == L1SkillUse.TYPE_SPELLSC)
+                && !canPlaceGroundSkill(player, skillId, skill, su.exTargetX(), su.exTargetY())) {
+            return false;
+        }
+
         // 타입별 사용 가능 체크
         if (!SkillUsabilityPolicy.INSTANCE.checkUsabilityByType(su, type)) {
             return false;
@@ -69,13 +78,20 @@ public enum SkillUseInitializer {
          * FIRE_WALL / LIFE_STREAM 은
          * 월드 오브젝트 target resolve가 필요 없음.
          */
-        if (su.isGroundSkill(skillId)) {
+        if (groundSkill) {
             su.exSetCalcTypeForGround();
             return true;
         }
 
         // 실제 타겟 오브젝트 resolve
         if (!resolveTargetObject(su)) {
+            return false;
+        }
+
+        if (skillId == L1SkillId.ARMOR_BRAKE && attacker == null
+                && (!(su.hdTarget() instanceof L1PcInstance victim) || victim == player
+                    || victim.isDead() || victim.isInvisble() || victim.getMap() != player.getMap()
+                    || player.getTileLineDistance(victim) > 1)) {
             return false;
         }
 
@@ -101,12 +117,21 @@ public enum SkillUseInitializer {
         su.makeTargetList();
 
         if (su.exTargetsEmpty()
-                && su.hdUser() instanceof L1NpcInstance) {
+                && (su.hdUser() instanceof L1NpcInstance || skillId == L1SkillId.ARMOR_BRAKE)) {
 
             return false;
         }
 
         return true;
+    }
+
+    public static boolean canPlaceGroundSkill(L1PcInstance player, int skillId, L1Skills skill, int x, int y) {
+        final L1Map map = player.getMap();
+        if (map == null || !map.isInMap(x, y)) return false;
+        // Fire Wall derives its direction from the selected tile and limits the path itself.
+        if (skillId == L1SkillId.FIRE_WALL) return true;
+        final double range = skill.getRanged() < 0 ? 15D : skill.getRanged();
+        return player.getLineDistance(x, y) <= range + 4.5D;
     }
 
     /**
@@ -119,8 +144,8 @@ public enum SkillUseInitializer {
             return false;
         }
 
-        final L1Object obj =
-                L1World.getInstance().findObject(targetId);
+        final CWorldObject obj =
+                CWorld.getInstance().findObject(targetId);
 
         if (obj == null) {
             return false;

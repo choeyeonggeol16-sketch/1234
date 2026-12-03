@@ -1,0 +1,1411 @@
+package l1j.server.server.datatables;
+
+import l1j.server.server.model.item.EquipmentBaseOptions;
+import l1j.server.server.model.item.drop.ItemDropStruct;
+import l1j.server.server.templates.L1Npc.DropDefinition;
+import l1j.server.server.model.item.EtcItemBaseOptions;
+import l1j.server.server.model.item.EquipmentBaseOptions.Field;
+import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
+
+import gnu.trove.map.TIntObjectMap;
+import gnu.trove.map.TLongObjectMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
+import gnu.trove.map.hash.TLongObjectHashMap;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import l1j.server.Config;
+import l1j.server.DatabaseFactory;
+import l1j.server.server.IdFactory;
+import l1j.server.server.model.inventory.CSetItem;
+import l1j.server.server.model.Instance.L1AuctionBoardInstance;
+import l1j.server.server.model.Instance.L1BoardInstance;
+import l1j.server.server.model.Instance.L1CastleGuardInstance;
+import l1j.server.server.model.Instance.L1CataInstance;
+import l1j.server.server.model.Instance.L1CrownInstance;
+import l1j.server.server.model.world.door.CDoor;
+import l1j.server.server.model.Instance.L1DwarfInstance;
+import l1j.server.server.model.Instance.L1EffectInstance;
+import l1j.server.server.model.Instance.L1FieldObjectInstance;
+import l1j.server.server.model.Instance.L1FurnitureInstance;
+import l1j.server.server.model.Instance.L1GuardInstance;
+import l1j.server.server.model.Instance.L1GuardianInstance;
+import l1j.server.server.model.Instance.L1HousekeeperInstance;
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.L1MerchantInstance;
+import l1j.server.server.model.Instance.L1MobTrapInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.npc.CDoppelganger;
+import l1j.server.server.model.npc.CTripleArrowArcher;
+import l1j.server.server.model.Instance.L1NpcCashShopInstance;
+import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CMerchant;
+import l1j.server.server.model.Instance.L1PeopleInstance;
+import l1j.server.server.model.Instance.L1QuestInstance;
+import l1j.server.server.model.world.instance.raid.CRaidDoor;
+import l1j.server.server.model.Instance.L1RaidPortalInstance;
+import l1j.server.server.model.Instance.L1RequestInstance;
+import l1j.server.server.model.Instance.L1ScarecrowInstance;
+import l1j.server.server.model.Instance.L1SignboardInstance;
+import l1j.server.server.model.npc.teleport.CTeleporter;
+import l1j.server.server.model.Instance.L1TowerInstance;
+import l1j.server.server.model.Instance.MessengerInstance;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.item.search.template.TableFindItemFilter;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItem;
+import l1j.server.server.templates.L1Armor;
+import l1j.server.server.templates.L1ArmorSets;
+import l1j.server.server.templates.L1EtcItem;
+import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.L1RaceTicket;
+import l1j.server.server.templates.L1Weapon;
+import l1j.server.server.utils.eKind;
+
+/**
+ * Prototype and creation owner. Item IDs and NPC IDs are separate namespaces.
+ * The existing SQL loaders are retained as the typed stores, not copied.
+ * Live object identity and registration remain owned by CWorld/IdFactory.
+ */
+public final class CObjectDB {
+    private static final Logger LOG = Logger.getLogger(CObjectDB.class.getName());
+
+    private CObjectDB() {}
+
+    // Independent lazy holders preserve the existing startup dependencies.
+    private static final class Items {
+        private static volatile ItemData current = new ItemData();
+    }
+
+    private static final class Npcs {
+        private static volatile NpcData current = new NpcData();
+    }
+
+    private static final class Sets {
+        private static volatile SetData current = loadInitialSets();
+
+        private static SetData loadInitialSets() {
+            try {
+                return SetData.load(false);
+            } catch (SQLException | RuntimeException failure) {
+                LOG.log(Level.SEVERE, "Could not load armor_set on startup", failure);
+                return new SetData(new L1ArmorSets[0], true);
+            }
+        }
+    }
+
+    private static final class RaceTickets {
+        private static final ConcurrentHashMap<Integer, L1RaceTicket> TEMPLATES = new ConcurrentHashMap<>();
+    }
+
+    public static void RegisterRaceTicket(L1RaceTicket ticket) {
+        if (RaceTickets.TEMPLATES.putIfAbsent(ticket.getItemId(), ticket) != null)
+            throw new IllegalStateException("Duplicate race ticket template " + ticket.getItemId());
+    }
+
+    public static void RemoveRaceTicket(int id) {
+        RaceTickets.TEMPLATES.remove(id);
+    }
+
+    public static ItemData LoadItem() {
+        return Items.current;
+    }
+
+    public static NpcData LoadNPC() {
+        return Npcs.current;
+    }
+
+    /** Load both drop tables as NPC prototype data, not on the death path. */
+    public static void LoadNPCDropData() {
+        if (!NpcDrops.loaded) NpcDrops.EnsureLoaded();
+    }
+
+    public static void ReloadNPCDropData() {
+        NpcDrops.Load();
+    }
+
+    public static CNpcClassDropData BindNPCDropData(int classId) {
+        return NpcDrops.Bind(classId);
+    }
+
+    public static DropDefinition GetNPCDropDefinition(int classId) {
+        final L1Npc npc = GetNPC(classId);
+        if (npc != null) return npc.GetDropDefinition();
+        LoadNPCDropData();
+        return NpcDrops.GetDropDefinition(classId);
+    }
+
+    public static final class CNpcClassDropData {
+        private final int classId;
+        private volatile DropDefinition snapshot = DropDefinition.EMPTY;
+
+        private CNpcClassDropData(int classId) { this.classId = classId; }
+        public int GetClassId() { return classId; }
+        public DropDefinition GetSnapshot() { return snapshot; }
+
+        /** Direct class reference; load only on the pre-start fallback path. */
+        public DropDefinition GetLoadedSnapshot() {
+            if (!NpcDrops.loaded) NpcDrops.EnsureLoaded();
+            return snapshot;
+        }
+    }
+
+    // A dedicated lock preserves the previous loader's lock domain and allows
+    // old and new templates of the same NPC ID to share reload publication.
+    private static final class NpcDrops {
+        private static final TIntObjectMap<CNpcClassDropData> classes = new TIntObjectHashMap<>(4096);
+        private static volatile boolean loaded;
+
+        private static synchronized void EnsureLoaded() {
+            if (!loaded) Load();
+        }
+
+        private static synchronized CNpcClassDropData Bind(int classId) {
+            CNpcClassDropData holder = classes.get(classId);
+            if (holder == null) {
+                holder = new CNpcClassDropData(classId);
+                classes.put(classId, holder);
+            }
+            return holder;
+        }
+
+        /** Complete both SQL reads and compile every definition before publication.
+         * A failed read/compile leaves all old definitions intact. No old map is cleared. */
+        private static synchronized void Load() {
+            final TIntObjectMap<ArrayList<ItemDropStruct>> normal = new TIntObjectHashMap<>(2048);
+            final TIntObjectMap<ItemDropStruct> adena = new TIntObjectHashMap<>(1024);
+            try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+                try (PreparedStatement ps = con.prepareStatement("SELECT * FROM droplist");
+                     ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        final int id = rs.getInt("mobId");
+                        ArrayList<ItemDropStruct> rows = normal.get(id);
+                        if (rows == null) {
+                            rows = new ArrayList<>(8);
+                            normal.put(id, rows);
+                        }
+                        rows.add(ReadDrop(rs));
+                    }
+                }
+                try (PreparedStatement ps = con.prepareStatement("SELECT * FROM droplist_adena");
+                     ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) adena.put(rs.getInt("mobId"), ReadDrop(rs));
+                }
+            } catch (Exception failure) {
+                DatabaseFactory.logOperationFailure(CObjectDB.class, "Load", failure);
+                throw new IllegalStateException("NPC drop reload failed; previous definitions retained", failure);
+            }
+
+            final TIntObjectMap<DropDefinition> next = new TIntObjectHashMap<>(Math.max(16, normal.size() + adena.size()));
+            for (int id : normal.keys())
+                next.put(id, new DropDefinition(normal.get(id).toArray(ItemDropStruct[]::new), adena.get(id)));
+            for (int id : adena.keys()) {
+                if (!next.containsKey(id)) next.put(id, new DropDefinition(new ItemDropStruct[0], adena.get(id)));
+            }
+            // Allocate any new holders before replacing a published definition.
+            for (int id : next.keys()) Bind(id);
+            for (int id : classes.keys()) {
+                final DropDefinition definition = next.get(id);
+                classes.get(id).snapshot = definition == null ? DropDefinition.EMPTY : definition;
+            }
+            loaded = true;
+        }
+
+        private static ItemDropStruct ReadDrop(ResultSet rs) throws SQLException {
+            return new ItemDropStruct(rs.getInt("itemId"), rs.getInt("min"),
+                    rs.getInt("max"), rs.getInt("chance"));
+        }
+
+        private static synchronized DropDefinition GetDropDefinition(int npcId) {
+            final CNpcClassDropData holder = classes.get(npcId);
+            return holder == null ? DropDefinition.EMPTY : holder.GetSnapshot();
+        }
+    }
+
+    public static SetData LoadSetItem() {
+        return Sets.current;
+    }
+
+    public static void PostLoad() {
+        CSetItem.PostLoad();
+    }
+
+    // Publish one completed loader generation; do not mutate an older reader's
+    // set list. The item generation is published only after equipment validation.
+    public static synchronized void ReloadItem() {
+        Items.current = new ItemData();
+    }
+
+    public static synchronized void ReloadNPC() {
+        Npcs.current = new NpcData();
+    }
+
+    public static synchronized boolean ReloadSetItem() {
+        try {
+            Sets.current = SetData.load(true);
+            return true;
+        } catch (SQLException | RuntimeException failure) {
+            LOG.log(Level.WARNING, "Keeping the previous armor_set generation", failure);
+            return false;
+        }
+    }
+
+    public static L1Item GetItem(int classId) {
+        return LoadItem().getTemplate(classId);
+    }
+
+    public static L1Npc GetNPC(int classId) {
+        return LoadNPC().getTemplate(classId);
+    }
+
+    public static L1ItemInstance CreateItem(int classId) {
+        return CreateItem(classId, true);
+    }
+
+    public static L1ItemInstance CreateItem(int classId, boolean identified) {
+        return CreateItem(GetItem(classId), identified);
+    }
+
+    public static L1ItemInstance CreateItem(L1Item template, boolean identified) {
+        return CreateItem(template, true, identified);
+    }
+
+    public static L1ItemInstance CreateItem(L1Item template) {
+        // Legacy template/name overloads leave the instance's default unchanged.
+        return CreateItem(template, false, false);
+    }
+
+    private static L1ItemInstance CreateItem(L1Item template, boolean setIdentified, boolean identified) {
+        if (template == null) return null;
+        L1ItemInstance item = new L1ItemInstance();
+        item.setId(IdFactory.getInstance().nextId());
+        item.setItem(template);
+        item.setBless(template.getBless());
+        if (setIdentified) item.setIdentified(identified);
+        CWorld.getInstance().storeObject(item);
+        return item;
+    }
+
+    // Resolve once when the prototype's implementation is assigned. The
+    // spawn path uses only the primitive discriminator, including clones.
+    private static final int NPC_UNSET = 0;
+    private static final int NPC_CONTEXT_REQUIRED = -1;
+    private static final int NPC_L1MONSTER = 1;
+    private static final int NPC_L1MERCHANT = 2;
+    private static final int NPC_L1NPC = 3;
+    private static final int NPC_L1TELEPORTER = 4;
+    private static final int NPC_L1HOUSEKEEPER = 5;
+    private static final int NPC_L1FIELDOBJECT = 6;
+    private static final int NPC_L1GUARD = 7;
+    private static final int NPC_L1EFFECT = 8;
+    private static final int NPC_L1NPCSHOP = 9;
+    private static final int NPC_L1DWARF = 10;
+    private static final int NPC_L1CASTLEGUARD = 11;
+    private static final int NPC_L1PEOPLE = 12;
+    private static final int NPC_L1DOOR = 13;
+    private static final int NPC_L1BOARD = 14;
+    private static final int NPC_L1FURNITURE = 15;
+    private static final int NPC_L1SIGNBOARD = 16;
+    private static final int NPC_L1SCARECROW = 17;
+    private static final int NPC_L1TOWER = 18;
+    private static final int NPC_L1QUEST = 19;
+    private static final int NPC_L1CATA = 20;
+    private static final int NPC_L1GUARDIAN = 21;
+    private static final int NPC_L1RAIDPORTAL = 22;
+    private static final int NPC_L1RAIDDOOR = 23;
+    private static final int NPC_L1CROWN = 24;
+    private static final int NPC_L1AUCTIONBOARD = 25;
+    private static final int NPC_L1REQUEST = 27;
+    private static final int NPC_L1NPCCASHSHOP = 28;
+    private static final int NPC_L1MOBTRAP = 29;
+    private static final int NPC_MESSENGER = 30;
+    private static final int NPC_DOPPELGANGER = 31;
+
+    public static int ResolveNPCType(String impl) {
+        if (impl == null) return NPC_UNSET;
+        // Legacy pet prototypes must not silently become monsters through the fallback.
+        if ("L1Pet".equals(impl) || "L1PetInstance".equals(impl)) return NPC_CONTEXT_REQUIRED;
+        return switch (impl) {
+            case "L1Monster", "L1MonsterInstance" -> NPC_L1MONSTER;
+            case "CDoppelganger", "L1Doppelganger", "L1DoppelgangerInstance" -> NPC_DOPPELGANGER;
+            case "L1Merchant", "L1MerchantInstance" -> NPC_L1MERCHANT;
+            case "L1Npc", "L1NpcInstance" -> NPC_L1NPC;
+            case "L1Teleporter", "L1TeleporterInstance", "CTeleporter" -> NPC_L1TELEPORTER;
+            case "L1Housekeeper", "L1HousekeeperInstance" -> NPC_L1HOUSEKEEPER;
+            case "L1FieldObject", "L1FieldObjectInstance" -> NPC_L1FIELDOBJECT;
+            case "L1Guard", "L1GuardInstance" -> NPC_L1GUARD;
+            case "L1Effect", "L1EffectInstance" -> NPC_L1EFFECT;
+            case "L1NpcShop", "L1NpcShopInstance", "CMerchant" -> NPC_L1NPCSHOP;
+            case "L1Dwarf", "L1DwarfInstance" -> NPC_L1DWARF;
+            case "L1CastleGuard", "L1CastleGuardInstance" -> NPC_L1CASTLEGUARD;
+            case "L1People", "L1PeopleInstance" -> NPC_L1PEOPLE;
+            case "L1Door", "L1DoorInstance", "CDoor" -> NPC_L1DOOR;
+            case "L1Board", "L1BoardInstance" -> NPC_L1BOARD;
+            case "L1Furniture", "L1FurnitureInstance" -> NPC_L1FURNITURE;
+            case "L1Signboard", "L1SignboardInstance" -> NPC_L1SIGNBOARD;
+            case "L1Scarecrow", "L1ScarecrowInstance" -> NPC_L1SCARECROW;
+            case "L1Tower", "L1TowerInstance" -> NPC_L1TOWER;
+            case "L1Quest", "L1QuestInstance" -> NPC_L1QUEST;
+            case "L1Cata", "L1CataInstance" -> NPC_L1CATA;
+            case "L1Guardian", "L1GuardianInstance" -> NPC_L1GUARDIAN;
+            case "L1RaidPortal", "L1RaidPortalInstance" -> NPC_L1RAIDPORTAL;
+            case "L1RaidDoor", "L1RaidDoorInstance", "CRaidDoor" -> NPC_L1RAIDDOOR;
+            case "L1Crown", "L1CrownInstance" -> NPC_L1CROWN;
+            case "L1AuctionBoard", "L1AuctionBoardInstance" -> NPC_L1AUCTIONBOARD;
+            // Skip retired tower templates still present in older NPC catalogs.
+            case "L1TowerFromLfc", "L1TowerFromLfcInstance" -> NPC_CONTEXT_REQUIRED;
+            case "L1Request", "L1RequestInstance" -> NPC_L1REQUEST;
+            case "L1NpcCashShop", "L1NpcCashShopInstance" -> NPC_L1NPCCASHSHOP;
+            case "L1MobTrap", "L1MobTrapInstance" -> NPC_L1MOBTRAP;
+            case "Messenger", "MessengerInstance" -> NPC_MESSENGER;
+            case "L1Doll", "L1DollInstance", "L1Support", "L1SupportInstance", "L1Summon", "L1SummonInstance", "L1Companion", "L1CompanionInstance", "L1Follower", "L1FollowerInstance", "L1ClanJoin", "L1ClanJoinInstance", "L1Manager", "L1ManagerInstance", "L1Trap", "L1TrapInstance", "L1Pc", "L1PcInstance", "L1Item", "L1ItemInstance" -> NPC_CONTEXT_REQUIRED;
+            // Missing classes in the 2026-11-05 DB: preserve the old
+            // ClassNotFoundException -> monster fallback, not guessed aliases.
+            case "L1EventTower", "L1EventTowerInstance", "MJL1Tower", "MJL1TowerInstance", "MJMessenger", "MJMessengerInstance", "L1EventCrown", "L1EventCrownInstance", "L1EventTower1", "L1EventTower1Instance", "L1EventCrown1", "L1EventCrown1Instance", "L1MJRaidPoison", "L1MJRaidPoisonInstance", "L1MagicScarecrow", "L1MagicScarecrowInstance" -> NPC_L1MONSTER;
+            default -> NPC_L1MONSTER;
+        };
+    }
+
+    public static boolean CreatesMonster(L1Npc template) {
+        if (template == null) return false;
+        final int type = template.getCreationType();
+        return type == NPC_L1MONSTER || type == NPC_DOPPELGANGER;
+    }
+
+    public static L1NpcInstance CreateNPC(int classId) {
+        return CreateNPC(GetNPC(classId));
+    }
+
+    public static L1NpcInstance CreateNPC(L1Npc template) {
+        if (template == null) return null;
+        try {
+            return switch (template.getCreationType()) {
+                case NPC_L1MONSTER -> createMonster(template);
+                case NPC_DOPPELGANGER -> new CDoppelganger(template);
+                case NPC_L1MERCHANT -> new L1MerchantInstance(template);
+                case NPC_L1NPC -> new L1NpcInstance(template);
+                case NPC_L1TELEPORTER -> new CTeleporter(template);
+                case NPC_L1HOUSEKEEPER -> new L1HousekeeperInstance(template);
+                case NPC_L1FIELDOBJECT -> new L1FieldObjectInstance(template);
+                case NPC_L1GUARD -> new L1GuardInstance(template);
+                case NPC_L1EFFECT -> new L1EffectInstance(template);
+                case NPC_L1NPCSHOP -> new CMerchant(template);
+                case NPC_L1DWARF -> new L1DwarfInstance(template);
+                case NPC_L1CASTLEGUARD -> new L1CastleGuardInstance(template);
+                case NPC_L1PEOPLE -> new L1PeopleInstance(template);
+                case NPC_L1DOOR -> new CDoor(template);
+                case NPC_L1BOARD -> new L1BoardInstance(template);
+                case NPC_L1FURNITURE -> new L1FurnitureInstance(template);
+                case NPC_L1SIGNBOARD -> new L1SignboardInstance(template);
+                case NPC_L1SCARECROW -> new L1ScarecrowInstance(template);
+                case NPC_L1TOWER -> new L1TowerInstance(template);
+                case NPC_L1QUEST -> new L1QuestInstance(template);
+                case NPC_L1CATA -> new L1CataInstance(template);
+                case NPC_L1GUARDIAN -> new L1GuardianInstance(template);
+                case NPC_L1RAIDPORTAL -> new L1RaidPortalInstance(template);
+                case NPC_L1RAIDDOOR -> new CRaidDoor(template);
+                case NPC_L1CROWN -> new L1CrownInstance(template);
+                case NPC_L1AUCTIONBOARD -> new L1AuctionBoardInstance(template);
+                case NPC_L1REQUEST -> new L1RequestInstance(template);
+                case NPC_L1NPCCASHSHOP -> new L1NpcCashShopInstance(template);
+                case NPC_L1MOBTRAP -> new L1MobTrapInstance(template);
+                case NPC_MESSENGER -> new MessengerInstance(template);
+                case NPC_CONTEXT_REQUIRED, NPC_UNSET -> {
+                    LOG.log(Level.WARNING, "CreateNPC requires a specialized creation path: npcId="
+                            + template.get_npcId() + ", impl=" + template.getImpl());
+                    yield null;
+                }
+                default -> throw new IllegalStateException("Invalid NPC creation type: " + template.getCreationType());
+            };
+        } catch (VirtualMachineError | ThreadDeath fatal) {
+            throw fatal;
+        } catch (Throwable failure) {
+            LOG.log(Level.SEVERE, "CreateNPC failed - npcId: " + template.get_npcId(), failure);
+            return null;
+        }
+    }
+
+    private static L1MonsterInstance createMonster(L1Npc template) {
+        if (template.is_doppel()
+                && ("L1Monster".equals(template.getImpl()) || "L1MonsterInstance".equals(template.getImpl()))) {
+            return new CDoppelganger(template);
+        }
+        if (CTripleArrowArcher.supports(template.get_npcId())) {
+            return new CTripleArrowArcher(template);
+        }
+        return new L1MonsterInstance(template);
+    }
+
+    public static final class ItemData {
+        private static final Logger _log = Logger.getLogger(ItemData.class.getName());
+        private static final int CRAFT_INDEX_THRESHOLD = 32;
+        private static final String EQUIPMENT_METADATA =
+                "item_id, name, name_id, type, material, weight, invgfx, grdgfx, itemdesc_id, "
+                + "use_royal, use_knight, use_elf, use_mage, use_darkelf, use_dragonknight, "
+                + "use_blackwizard, use_warrior, bless, trade, cant_delete";
+
+    	private TIntObjectMap<L1Item> _allTemplates;
+    	public final TIntObjectMap<L1EtcItem> _etcitems;
+    	public final TIntObjectMap<L1Weapon> _weapons;
+    	public final TIntObjectMap<L1Armor> _armors;
+        private final TIntObjectMap<List<L1Item>> descriptionItems;
+        private final TIntObjectMap<TLongObjectMap<L1Item>> largeCraftGroups;
+    	
+    	private Map<String, List<L1Item>> _nameToItemsMap;
+    	private Map<String, List<L1Item>> _nameWithoutSpaceToItemsMap;
+
+    	public TIntObjectMap<L1Item> getAllTemplates() {
+    		return _allTemplates;
+    	}
+
+    	ItemData() {
+            final EquipmentBaseOptions baseOptions = EquipmentBaseOptions.load();
+            final CWeaponEnchantMagic.Catalog weaponTriggers = CWeaponEnchantMagic.loadCatalog();
+            _etcitems = allEtcItem(EtcItemBaseOptions.load());
+            _weapons = allWeapon(baseOptions, weaponTriggers);
+            _armors = allArmor(baseOptions);
+            descriptionItems = buildFastLookupTable();
+            largeCraftGroups = buildCraftGroups(descriptionItems);
+    	}
+
+        private TIntObjectMap<L1EtcItem> allEtcItem(EtcItemBaseOptions definitions) {
+    		TIntObjectMap<L1EtcItem> result = new TIntObjectHashMap<L1EtcItem>(3072);
+            final String sql = "SELECT item_id, name, name_id, item_type, use_type, material, weight, "
+                    + "invgfx, grdgfx, itemdesc_id, bless, trade, cant_delete, stackable, locx, locy, mapid, "
+                    + "delay_id, delay_effect, save_at_once, isEndedTimeMessage FROM etcitem";
+
+    		try (Connection con = DatabaseFactory.getInstance().getConnection();
+    			 PreparedStatement pstm = con.prepareStatement(sql);
+    			 ResultSet rs = pstm.executeQuery()) {
+
+    			while (rs.next()) {
+    				L1EtcItem item = new L1EtcItem();
+    				item.setItemId(rs.getInt("item_id"));
+                    final EtcItemBaseOptions.Row options = definitions.requireRow(item.getItemId());
+    				item.setName(rs.getString("name"));
+    				item.setNameId(rs.getString("name_id"));
+    				item.setType(parseEtcType(rs.getString("item_type")));
+    				item.setUseType(parseUseType(rs.getString("use_type")));
+    				item.setType2(0);
+    				item.setMaterial(parseMaterial(rs.getString("material")));
+    				item.setWeight(rs.getInt("weight"));
+    				item.setGfxId(rs.getInt("invgfx"));
+    				item.setGroundGfxId(rs.getInt("grdgfx"));
+    				item.setItemDescId(rs.getInt("itemdesc_id"));
+                    item.setMinLevel(options.minLevel());
+                    item.setMaxLevel(options.maxLevel());
+    				item.setBless(rs.getInt("bless"));
+    				item.setTradable(rs.getInt("trade") == 0);
+    				item.setCantDelete(rs.getInt("cant_delete") == 1);
+                    item.setHitModifier(options.hit());
+                    item.setDmgModifier(options.damage());
+    				item.set_stackable(rs.getInt("stackable") == 1);
+                    item.setMaxChargeCount(options.maxCharges());
+    				item.set_locx(rs.getInt("locx"));
+    				item.set_locy(rs.getInt("locy"));
+    				item.set_mapid(rs.getShort("mapid"));
+    				item.set_delayid(rs.getInt("delay_id"));
+                    item.set_delaytime(options.delayTime());
+    				item.set_delayEffect(rs.getInt("delay_effect"));
+                    item.setFoodVolume(options.foodVolume());
+    				item.setToBeSavedAtOnce(rs.getInt("save_at_once") == 1);
+    				item.setEndedTimeMessage(rs.getBoolean("isEndedTimeMessage"));
+
+    				if (Config.IS_VALIDITEMID) {
+    					if (_weapons != null && _weapons.containsKey(item.getItemId()))
+    						System.out.println(String.format("ETCITEM %d(%s)이 무기와 겹칩니다.", item.getItemId(), item.getName()));
+    					if (_armors != null && _armors.containsKey(item.getItemId()))
+    						System.out.println(String.format("ETCITEM %d(%s)이 방어구와 겹칩니다.", item.getItemId(), item.getName()));
+    				}
+    				result.put(item.getItemId(), item);
+    			}
+    		} catch (SQLException e) {
+                throw new IllegalStateException("Cannot load ETC item metadata", e);
+    		}
+    		return result;
+    	}
+
+        private TIntObjectMap<L1Weapon> allWeapon(EquipmentBaseOptions definitions, CWeaponEnchantMagic.Catalog triggers) {
+    		TIntObjectMap<L1Weapon> result = new TIntObjectHashMap<L1Weapon>(512);
+            final String sql = "SELECT " + EQUIPMENT_METADATA + " FROM weapon";
+
+    		try (Connection con = DatabaseFactory.getInstance().getConnection();
+    			 PreparedStatement pstm = con.prepareStatement(sql);
+    			 ResultSet rs = pstm.executeQuery()) {
+
+    			while (rs.next()) {
+    				L1Weapon weapon = new L1Weapon();
+    				weapon.setItemId(rs.getInt("item_id"));
+                    final EquipmentBaseOptions.Row options = definitions.requireRow(true, weapon.getItemId());
+    				weapon.setName(rs.getString("name"));
+    				weapon.setNameId(rs.getString("name_id"));
+                    final String weaponType = rs.getString("type");
+                    final int type = parseWeaponType(weaponType);
+                    weapon.setType(type);
+                    if (type == 0) System.out.println("invalid item weapon Id " + weaponType);
+                    weapon.setType1(WeaponMotion(type));
+    				weapon.setType2(1);
+    				weapon.setUseType(1);
+    				weapon.setMaterial(parseMaterial(rs.getString("material")));
+    				weapon.setWeight(rs.getInt("weight"));
+    				weapon.setGfxId(rs.getInt("invgfx"));
+    				weapon.setGroundGfxId(rs.getInt("grdgfx"));
+    				weapon.setItemDescId(rs.getInt("itemdesc_id"));
+                    weapon.setDmgSmall(options.integer(Field.dmg_small));
+                    weapon.setDmgLarge(options.integer(Field.dmg_large));
+                    weapon.set_safeenchant(options.integer(Field.safenchant));
+    				weapon.setUseRoyal(rs.getInt("use_royal") != 0);
+    				weapon.setUseKnight(rs.getInt("use_knight") != 0);
+    				weapon.setUseElf(rs.getInt("use_elf") != 0);
+    				weapon.setUseMage(rs.getInt("use_mage") != 0);
+    				weapon.setUseDarkelf(rs.getInt("use_darkelf") != 0);
+    				weapon.setUseDragonKnight(rs.getInt("use_dragonknight") != 0);
+    				weapon.setUseBlackwizard(rs.getInt("use_blackwizard") != 0);
+    				weapon.setUse전사(rs.getInt("use_warrior") != 0);
+                    weapon.setHitModifier(options.integer(Field.hitmodifier));
+                    weapon.setDmgModifier(options.integer(Field.dmgmodifier));
+                    weapon.set_addstr(options.signedByte(Field.add_str));
+                    weapon.set_adddex(options.signedByte(Field.add_dex));
+                    weapon.set_addcon(options.signedByte(Field.add_con));
+                    weapon.set_addint(options.signedByte(Field.add_int));
+                    weapon.set_addwis(options.signedByte(Field.add_wis));
+                    weapon.set_addcha(options.signedByte(Field.add_cha));
+                    weapon.set_addhp(options.integer(Field.add_hp));
+                    weapon.set_addmp(options.integer(Field.add_mp));
+                    weapon.set_addhpr(options.integer(Field.add_hpr));
+                    weapon.set_addmpr(options.integer(Field.add_mpr));
+                    weapon.set_addsp(options.integer(Field.add_sp));
+                    weapon.set_mdef(options.integer(Field.m_def));
+                    weapon.setDoubleDmgChance(options.integer(Field.double_dmg_chance));
+                    weapon.setEnchantDamagePerLevel(options.integer(Field.enchant_damage_per_level));
+                    weapon.setMagicDmgModifier(options.integer(Field.magicdmgmodifier));
+                    weapon.set_canbedmg(options.integer(Field.canbedmg));
+                    weapon.setMinLevel(options.integer(Field.min_lvl));
+                    weapon.setMaxLevel(options.integer(Field.max_lvl));
+    				weapon.setBless(rs.getInt("bless"));
+    				weapon.setTradable(rs.getInt("trade") == 0);
+    				weapon.setCantDelete(rs.getInt("cant_delete") == 1);
+                    weapon.setHasteItem(options.integer(Field.haste_item) != 0);
+                    weapon.setMaxUseTime(options.integer(Field.max_use_time));
+                    weapon.setMagicName(options.magicName());
+                    weapon.setEnchantMagic(triggers.forItem(weapon.getItemId()));
+                    weapon.setEndedTimeMessage(options.bool(Field.isEndedTimeMessage));
+                    weapon.set_missile_critical_probability(options.integer(Field.missile_critical_probability));
+                    weapon.set_melee_critical_probability(options.integer(Field.melee_critical_probability));
+
+    				if (Config.IS_VALIDITEMID) {
+    					if (_etcitems != null && _etcitems.containsKey(weapon.getItemId()))
+    						System.out.println(String.format("무기 %d(%s)이 etcItem과 겹칩니다.", weapon.getItemId(), weapon.getName()));
+    					if (_armors != null && _armors.containsKey(weapon.getItemId()))
+    						System.out.println(String.format("무기 %d(%s)이 방어구와 겹칩니다.", weapon.getItemId(), weapon.getName()));
+    				}
+
+    				result.put(weapon.getItemId(), weapon);
+    			}
+    		} catch (SQLException e) {
+                throw new IllegalStateException("Cannot load weapon metadata", e);
+    		}
+    		return result;
+    	}
+
+        private TIntObjectMap<L1Armor> allArmor(EquipmentBaseOptions definitions) {
+    		TIntObjectMap<L1Armor> result = new TIntObjectHashMap<L1Armor>(1024);
+            final String sql = "SELECT " + EQUIPMENT_METADATA + ", acctype, grade FROM armor";
+
+    		try (Connection con = DatabaseFactory.getInstance().getConnection();
+    			 PreparedStatement pstm = con.prepareStatement(sql);
+    			 ResultSet rs = pstm.executeQuery()) {
+
+    			while (rs.next()) {
+    				L1Armor armor = new L1Armor();
+    				armor.setItemId(rs.getInt("item_id"));
+                    final EquipmentBaseOptions.Row options = definitions.requireRow(false, armor.getItemId());
+    				armor.setName(rs.getString("name"));
+    				armor.setNameId(rs.getString("name_id"));
+                    final String armorType = rs.getString("type");
+                    armor.setType(parseArmorType(armorType));
+                    armor.setType2(2);
+                    armor.setUseType(parseUseType(armorType));
+    				armor.set장신구처리(rs.getInt("acctype"));
+    				armor.setGrade(rs.getInt("grade"));
+    				armor.setMaterial(parseMaterial(rs.getString("material")));
+    				armor.setWeight(rs.getInt("weight"));
+    				armor.setGfxId(rs.getInt("invgfx"));
+    				armor.setGroundGfxId(rs.getInt("grdgfx"));
+    				armor.setItemDescId(rs.getInt("itemdesc_id"));
+                    armor.set_ac(options.integer(Field.ac));
+                    armor.set_safeenchant(options.integer(Field.safenchant));
+    				armor.setUseRoyal(rs.getInt("use_royal") != 0);
+    				armor.setUseKnight(rs.getInt("use_knight") != 0);
+    				armor.setUseElf(rs.getInt("use_elf") != 0);
+    				armor.setUseMage(rs.getInt("use_mage") != 0);
+    				armor.setUseDarkelf(rs.getInt("use_darkelf") != 0);
+    				armor.setUseDragonKnight(rs.getInt("use_dragonknight") != 0);
+    				armor.setUseBlackwizard(rs.getInt("use_blackwizard") != 0);
+    				armor.setUse전사(rs.getInt("use_warrior") != 0);
+                    armor.set_addstr(options.signedByte(Field.add_str));
+                    armor.set_addcon(options.signedByte(Field.add_con));
+                    armor.set_adddex(options.signedByte(Field.add_dex));
+                    armor.set_addint(options.signedByte(Field.add_int));
+                    armor.set_addwis(options.signedByte(Field.add_wis));
+                    armor.set_addcha(options.signedByte(Field.add_cha));
+                    armor.set_addhp(options.integer(Field.add_hp));
+                    armor.set_addmp(options.integer(Field.add_mp));
+                    armor.set_addhpr(options.integer(Field.add_hpr));
+                    armor.set_addmpr(options.integer(Field.add_mpr));
+                    armor.set_addsp(options.integer(Field.add_sp));
+                    armor.set_addeinhasadper(options.integer(Field.add_einhasadper));
+                    armor.setMinLevel(options.integer(Field.min_lvl));
+                    armor.setMaxLevel(options.integer(Field.max_lvl));
+                    armor.set_mdef(options.integer(Field.m_def));
+                    armor.setWeightReduction(options.integer(Field.weight_reduction));
+                    armor.set_damage_reduction(options.integer(Field.damage_reduction));
+                    armor.setHitRate(options.integer(Field.hit_rate));
+                    armor.setDmgRate(options.integer(Field.dmg_rate));
+                    armor.setBowHitRate(options.integer(Field.bow_hit_rate));
+                    armor.setBowDmgRate(options.integer(Field.bow_dmg_rate));
+                    armor.setHasteItem(options.integer(Field.haste_item) != 0);
+    				armor.setBless(rs.getInt("bless"));
+    				armor.setTradable(rs.getInt("trade") == 0);
+    				armor.setCantDelete(rs.getInt("cant_delete") == 1);
+                    armor.set_defense_earth(options.integer(Field.defense_earth));
+                    armor.set_defense_water(options.integer(Field.defense_water));
+                    armor.set_defense_wind(options.integer(Field.defense_wind));
+                    armor.set_defense_fire(options.integer(Field.defense_fire));
+    				
+                    armor.getSpecialStats().putResist(eKind.ABILITY.value(), options.integer(Field.ability_resis));
+                    armor.getSpecialStats().putPierce(eKind.ABILITY.value(), options.integer(Field.ability_pierce));
+                    armor.getSpecialStats().putResist(eKind.SPIRIT.value(), options.integer(Field.spirit_resis));
+                    armor.getSpecialStats().putPierce(eKind.SPIRIT.value(), options.integer(Field.spirit_pierce));
+                    armor.getSpecialStats().putResist(eKind.DRAGON_SPELL.value(), options.integer(Field.dragonS_resis));
+                    armor.getSpecialStats().putPierce(eKind.DRAGON_SPELL.value(), options.integer(Field.dragonS_pierce));
+                    armor.getSpecialStats().putResist(eKind.FEAR.value(), options.integer(Field.fear_resis));
+                    armor.getSpecialStats().putPierce(eKind.FEAR.value(), options.integer(Field.fear_pierce));
+                    armor.getSpecialStats().putResist(eKind.ALL.value(), options.integer(Field.all_resis));
+                    armor.getSpecialStats().putPierce(eKind.ALL.value(), options.integer(Field.all_pierce));
+
+                    armor.set_regist_calcPcDefense(options.integer(Field.PVPcalcPcDefense));
+                    armor.set_regist_PVPweaponTotalDamage(options.integer(Field.PVPweaponTotalDamage));
+                    armor.setMaxUseTime(options.integer(Field.max_use_time));
+                    armor.setMagicName(options.magicName());
+                    armor.setEndedTimeMessage(options.bool(Field.isEndedTimeMessage));
+                    armor.set_missile_critical_probability(options.integer(Field.missile_critical_probability));
+                    armor.set_melee_critical_probability(options.integer(Field.melee_critical_probability));
+                    armor.setMagicHitup(options.integer(Field.magic_hit_up));
+
+    				if (Config.IS_VALIDITEMID) {
+    					if (_etcitems != null && _etcitems.containsKey(armor.getItemId()))
+    						System.out.println(String.format("방어구 %d(%s)이 etcItem과 겹칩니다.", armor.getItemId(), armor.getName()));
+    					if (_weapons != null && _weapons.containsKey(armor.getItemId()))
+    						System.out.println(String.format("방어구 %d(%s)이 무기와 겹칩니다.", armor.getItemId(), armor.getName()));
+    				}
+
+    				result.put(armor.getItemId(), armor);
+    			}
+    		} catch (SQLException e) {
+                throw new IllegalStateException("Cannot load armor metadata", e);
+    		}
+    		return result;
+    	}
+
+    	public void initRace() {
+    		String[] queries = {
+    			"DELETE FROM character_items WHERE item_id > 8000000 AND item_id < 120000000",
+    			"DELETE FROM character_elf_warehouse WHERE item_id > 8000000 AND item_id < 120000000",
+    			"DELETE FROM character_warehouse WHERE item_id > 8000000 AND item_id < 120000000",
+    			"DELETE FROM clan_warehouse WHERE item_id > 8000000 AND item_id < 120000000",
+    			"DELETE FROM character_package_warehouse WHERE item_id > 8000000 AND item_id < 120000000"
+    		};
+
+    		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+    			for (String sql : queries) {
+    				try (PreparedStatement pstm = con.prepareStatement(sql)) {
+    					pstm.execute();
+    				}
+    			}
+    		} catch (Exception e) {
+                _log.log(Level.SEVERE, "ItemData initRace error", e);
+    		}
+    	}
+
+    	private TIntObjectMap<List<L1Item>> buildFastLookupTable() {
+            _allTemplates = new TIntObjectHashMap<L1Item>(_etcitems.size() + _weapons.size() + _armors.size());
+    		_allTemplates.putAll(_etcitems);
+    		_allTemplates.putAll(_weapons);
+    		_allTemplates.putAll(_armors);
+    		
+    		_nameToItemsMap = new HashMap<>();
+    		_nameWithoutSpaceToItemsMap = new HashMap<>();
+            final TIntObjectMap<List<L1Item>> descriptions = new TIntObjectHashMap<>(_allTemplates.size());
+    		
+    		int[] keys = _allTemplates.keys();
+    		for (int key : keys) {
+    			L1Item item = _allTemplates.get(key);
+                if (item == null) continue;
+
+                // Preserve the same template-key order as findItemId on a cache miss.
+                final int description = item.getItemDescId();
+                List<L1Item> matching = descriptions.get(description);
+                if (matching == null) {
+                    matching = new ArrayList<>(1);
+                    descriptions.put(description, matching);
+                }
+                matching.add(item);
+
+                if (item.getName() == null) continue;
+    			
+    			_nameToItemsMap.computeIfAbsent(item.getName(), k -> new ArrayList<>()).add(item);
+    			
+    			String noSpaceKey = item.getName().replace(" ", "").toLowerCase();
+    			_nameWithoutSpaceToItemsMap.computeIfAbsent(noSpaceKey, k -> new ArrayList<>()).add(item);
+    		}
+            var entries = descriptions.iterator();
+            while (entries.hasNext()) {
+                entries.advance();
+                entries.setValue(List.copyOf(entries.value()));
+            }
+            return descriptions;
+    	}
+
+        private static TIntObjectMap<TLongObjectMap<L1Item>> buildCraftGroups(
+                TIntObjectMap<List<L1Item>> descriptions) {
+            final TIntObjectMap<TLongObjectMap<L1Item>> groups = new TIntObjectHashMap<>();
+            descriptions.forEachEntry((description, items) -> {
+                if (items.size() > CRAFT_INDEX_THRESHOLD) {
+                    final TLongObjectMap<L1Item> byAppearance = new TLongObjectHashMap<>();
+                    for (L1Item item : items) {
+                        byAppearance.putIfAbsent(craftAppearance(item.getGfxId(), item.getBless()), item);
+                    }
+                    groups.put(description, byAppearance);
+                }
+                return true;
+            });
+            return groups;
+        }
+
+        private static long craftAppearance(int icon, int bless) {
+            return ((long) icon << 32) | Integer.toUnsignedLong(bless);
+        }
+
+        public L1Item getTemplate(int id) {
+            final L1Item item = _allTemplates.get(id);
+            if (item != null || id <= 8_000_000 || id >= 120_000_000) return item;
+            return RaceTickets.TEMPLATES.get(id);
+        }
+
+    	public L1ItemInstance createItem(int itemId) {
+    		return createItem(itemId, true);
+    	}
+
+    	public L1ItemInstance createItem(int itemId, boolean identified) {
+    		return CObjectDB.CreateItem(getTemplate(itemId), identified);
+    	}
+
+    	public L1ItemInstance createItem(L1Item temp) {
+    		return CObjectDB.CreateItem(temp);
+    	}
+
+    	public ArrayList<L1Item> findItemByName(String name) {
+    		if (name == null || _nameToItemsMap == null)
+    			return new ArrayList<>(0);
+    		List<L1Item> list = _nameToItemsMap.get(name);
+    		return list != null ? new ArrayList<>(list) : new ArrayList<>(0);
+    	}
+
+    	public L1ItemInstance createItem(String itemName) {
+    		return createItem(getTemplate(findItemIdByName(itemName)));
+    	}
+
+    	public L1Item create_dogfight_ticket(L1Item item, int new_item_id, String name) {
+    		L1EtcItem etc = new L1EtcItem();
+    		etc.setItemId(new_item_id);
+    		etc.setName(name);
+    		etc.setNameId(name);
+    		etc.setType(item.getType());
+    		etc.setUseType(item.getUseType());
+    		etc.setType2(0);
+    		etc.setMaterial(item.getMaterial());
+    		etc.setWeight(item.getWeight());
+    		etc.setGfxId(item.getGfxId());
+    		etc.setGroundGfxId(item.getGroundGfxId());
+    		etc.setItemDescId(item.getItemDescId());
+    		etc.setMinLevel(item.getMinLevel());
+    		etc.setMaxLevel(item.getMaxLevel());
+    		etc.setBless(item.getBless());
+    		etc.setTradable(item.isTradable());
+    		etc.setCantDelete(item.isCantDelete());
+    		etc.setDmgSmall(item.getDmgSmall());
+    		etc.setDmgLarge(item.getDmgLarge());
+    		etc.set_stackable(item.isStackable());
+    		etc.setMaxChargeCount(item.getMaxChargeCount());
+    		etc.set_locx(item.get_locx());
+    		etc.set_locy(item.get_locy());
+    		etc.set_mapid(item.get_mapid());
+    		etc.set_delayid(item.get_delayid());
+    		etc.set_delaytime(item.get_delaytime());
+    		etc.set_delayEffect(item.get_delayEffect());
+    		etc.setFoodVolume(item.getFoodVolume());
+    		etc.setToBeSavedAtOnce(item.isToBeSavedAtOnce());
+    		etc.set_missile_critical_probability(item.get_missile_critical_probability());
+    		etc.set_melee_critical_probability(item.get_melee_critical_probability());
+    		etc.setHitModifier(item.getHitModifier());
+    		etc.setDmgModifier(item.getDmgModifier());
+    		_allTemplates.put(new_item_id, etc);
+    		_etcitems.put(new_item_id, etc);
+    		return etc;
+    	}
+
+    	public boolean findItemId(int id) {
+    		return _allTemplates.containsKey(id);
+    	}
+
+        // 이미 정규화된 문자열은 재사용하고 기존 대소문자 비교 규칙을 유지한다.
+        private static String FoldType(String value) {
+            final int length = value.length();
+            for (int i = 0; i < length; i++) {
+                final char ch = value.charAt(i);
+                final char folded = Character.toLowerCase(Character.toUpperCase(ch));
+                if (ch == folded) continue;
+                final char[] chars = value.toCharArray();
+                chars[i] = folded;
+                for (int j = i + 1; j < length; j++)
+                    chars[j] = Character.toLowerCase(Character.toUpperCase(chars[j]));
+                return new String(chars);
+            }
+            return value;
+        }
+
+        private static int WeaponType(String key) {
+            return switch (key) {
+                case "sword" -> 1;
+                case "dagger" -> 2;
+                case "tohandsword" -> 3;
+                case "bow" -> 4;
+                case "spear" -> 5;
+                case "blunt" -> 6;
+                case "staff" -> 7;
+                case "throwingknife" -> 8;
+                case "arrow" -> 9;
+                case "gauntlet" -> 10;
+                case "claw" -> 11;
+                case "edoryu" -> 12;
+                case "singlebow" -> 13;
+                case "singlespear" -> 14;
+                case "tohandblunt" -> 15;
+                case "tohandstaff" -> 16;
+                case "keyring" -> 17;
+                case "chainsword" -> 18;
+                default -> 0;
+            };
+        }
+
+        // 무기 분류 번호에서 기존 모션 번호를 구한다.
+        private static int WeaponMotion(int type) {
+            return switch (type) {
+                case 1 -> 4;
+                case 2 -> 46;
+                case 3 -> 50;
+                case 4, 13 -> 20;
+                case 5, 14 -> 24;
+                case 6, 15 -> 11;
+                case 7, 16 -> 40;
+                case 8 -> 2922;
+                case 9 -> 66;
+                case 10 -> 62;
+                case 11, 17 -> 58;
+                case 12 -> 54;
+                case 18 -> 83;
+                default -> 0;
+            };
+        }
+
+        public static int parseWeaponId(String s) {
+            final int type = WeaponType(FoldType(s));
+            if (type == 0) System.out.println("invalid item weapon Id " + s);
+            return WeaponMotion(type);
+        }
+
+        public static int parseWeaponType(String s) {
+            final int type = WeaponType(FoldType(s));
+            if (type == 0) System.out.println("invalid item weapon type " + s);
+            return type;
+        }
+
+
+
+        public static int parseArmorType(String s) {
+            return switch (FoldType(s)) {
+                case "none" -> 0;
+                case "helm" -> 1;
+                case "armor" -> 2;
+                case "t" -> 3;
+                case "cloak" -> 4;
+                case "glove" -> 5;
+                case "boots" -> 6;
+                case "shield" -> 7;
+                case "amulet" -> 8;
+                case "ring" -> 9;
+                case "belt" -> 10;
+                case "ring2" -> 11;
+                case "earring" -> 12;
+                case "garder" -> 13;
+                case "ron" -> 14;
+                case "pair" -> 15;
+                case "ron2" -> 28;
+                case "should" -> 29;
+                case "badge" -> 30;
+                default -> {
+                    System.out.println("invalid item armor type " + s);
+                    yield 0;
+                }
+            };
+        }
+
+        public static int parseEtcType(String s) {
+            return switch (FoldType(s)) {
+                case "arrow" -> 0;
+                case "wand" -> 1;
+                case "light" -> 2;
+                case "gem" -> 3;
+                case "totem" -> 4;
+                case "firecracker" -> 5;
+                case "potion" -> 6;
+                case "food" -> 7;
+                case "scroll" -> 8;
+                case "questitem" -> 9;
+                case "spellbook" -> 10;
+                case "petitem" -> 11;
+                case "other" -> 12;
+                case "material" -> 13;
+                case "event" -> 14;
+                case "sting" -> 15;
+                case "treasure_box" -> 16;
+                case "teleport_scroll" -> 17;
+                default -> {
+                    System.out.println("invalid item etc type " + s);
+                    yield -1;
+                }
+            };
+        }
+
+        public static int parseMaterial(String s) {
+            return switch (FoldType(s)) {
+                case "none" -> 0;
+                case "liquid" -> 1;
+                case "web" -> 2;
+                case "vegetation" -> 3;
+                case "animalmatter" -> 4;
+                case "paper" -> 5;
+                case "cloth" -> 6;
+                case "leather" -> 7;
+                case "wood" -> 8;
+                case "bone" -> 9;
+                case "dragonscale" -> 10;
+                case "iron" -> 11;
+                case "steel" -> 12;
+                case "copper" -> 13;
+                case "silver" -> 14;
+                case "gold" -> 15;
+                case "platinum" -> 16;
+                case "mithril" -> 17;
+                case "blackmithril" -> 18;
+                case "glass" -> 19;
+                case "gemstone" -> 20;
+                case "mineral" -> 21;
+                case "oriharukon" -> 22;
+                default -> {
+                    System.out.println("invalid item material " + s);
+                    yield 0;
+                }
+            };
+        }
+
+        public static int parseUseType(String s) {
+            return switch (FoldType(s)) {
+                case "none" -> -1;
+                case "normal" -> 0;
+                case "weapon" -> 1;
+                case "armor" -> 2;
+                case "spell_long" -> 5;
+                case "ntele" -> 6;
+                case "identify" -> 7;
+                case "res" -> 8;
+                case "teleport" -> 9;
+                case "letter" -> 12;
+                case "letter_w" -> 13;
+                case "choice" -> 14;
+                case "instrument" -> 15;
+                case "sosc" -> 16;
+                case "spell_short" -> 17;
+                case "t" -> 18;
+                case "cloak" -> 19;
+                case "glove" -> 20;
+                case "boots" -> 21;
+                case "helm" -> 22;
+                case "ring" -> 23;
+                case "amulet" -> 24;
+                case "shield", "garder" -> 25;
+                case "dai" -> 26;
+                case "zel" -> 27;
+                case "blank" -> 28;
+                case "btele" -> 29;
+                case "spell_buff" -> 30;
+                case "ccard" -> 31;
+                case "ccard_w" -> 32;
+                case "vcard" -> 33;
+                case "vcard_w" -> 34;
+                case "wcard" -> 35;
+                case "wcard_w" -> 36;
+                case "belt" -> 37;
+                case "spell_long2" -> 39;
+                case "earring" -> 40;
+                case "fishing_rod" -> 42;
+                case "ron" -> 44;
+                case "acczel" -> 46;
+                case "healing" -> 51;
+                case "tam" -> 68;
+                case "ron2" -> 74;
+                case "pair" -> 70;
+                case "magic_doll" -> 73;
+                case "should" -> 75;
+                case "petp" -> 77;
+                case "badge" -> 78;
+                case "jj" -> 79;
+                default -> Integer.parseInt(s);
+            };
+        }
+
+    	public List<L1Item> findItemId(TableFindItemFilter filter) {
+    		List<L1Item> list = new LinkedList<L1Item>();
+    		for (int key : _allTemplates.keys()) {
+    			L1Item item = _allTemplates.get(key);
+    			if (item == null)
+    				continue;
+
+    			if (!filter.isFilter(item))
+    				list.add(item);
+    		}
+    		return list;
+    	}
+
+    	public List<L1Item> findDescCachedItems(final int itemDescId) {
+            return descriptionItems.get(itemDescId);
+    	}
+
+    	public int findItemIdByName(String name) {
+    		if (name == null || _nameToItemsMap == null)
+    			return 0;
+    		List<L1Item> list = _nameToItemsMap.get(name);
+    		return (list != null && !list.isEmpty()) ? list.get(0).getItemId() : 0;
+    	}
+
+    	public int findItemIdByNameWithoutSpace(String name) {
+    		if (name == null || _nameWithoutSpaceToItemsMap == null)
+    			return 0;
+    		List<L1Item> list = _nameWithoutSpaceToItemsMap.get(name.replace(" ", "").toLowerCase());
+    		return (list != null && !list.isEmpty()) ? list.get(0).getItemId() : 0;
+    	}
+
+    	public String findItemIdByName(int itemid) {
+    		L1Item item = _allTemplates.get(itemid);
+    		if (item != null)
+    			return item.getName();
+    		return null;
+    	}
+
+    	public L1Item findCraftCachedItem(final CraftOutputItem outputItem){
+            final int description = outputItem.get_nameId();
+    		List<L1Item> items = findDescCachedItems(description);
+    		if(items == null)
+    			return null;
+    		
+    		int iconId = outputItem.get_iconId();
+    		int bless = outputItem.get_bless();
+            if (items.size() > CRAFT_INDEX_THRESHOLD) {
+                return largeCraftGroups.get(description).get(craftAppearance(iconId, bless));
+            }
+            for (int i = 0; i < items.size(); i++) {
+                L1Item item = items.get(i);
+    			if(item.getGfxId() != iconId)
+    				continue;
+    			
+    			if(item.getBless() != bless)
+    				continue;
+    			
+    			return item;
+    		}
+    		return null;
+    	}
+    }
+
+    public static final class NpcData {
+        private static final Logger _log = Logger.getLogger(NpcData.class.getName());
+
+    	private final boolean _initialized;
+
+    	private final TIntObjectMap<L1Npc> _npcs = new TIntObjectHashMap<L1Npc>(4096);
+
+    	private static final Map<String, Integer> _familyTypes = buildFamily();
+
+    	public boolean isInitialized() {
+    		return _initialized;
+    	}
+
+    	NpcData() {
+    		loadNpcData();
+    		_initialized = true;
+    	}
+
+    	private void loadNpcBorn() {
+    		String sql = "SELECT * FROM npc_born";
+
+    		try (Connection con = DatabaseFactory.getInstance().getConnection();
+    			 PreparedStatement pstm = con.prepareStatement(sql);
+    			 ResultSet rs = pstm.executeQuery()) {
+
+    			while (rs.next()) {
+    				int npcid = rs.getInt("npcid");
+    				L1Npc npc = getTemplate(npcid);
+    				if (npc == null) {
+    					_log.warning(String.format("[npc_born load fail] 엔피씨 아이디를 찾을 수 없습니다: %d", npcid));
+    					continue;
+    				}
+    				npc.createBorn(rs);
+    			}
+    		} catch (Exception e) {
+                _log.log(Level.SEVERE, "NpcData loadNpcBorn error", e);
+    		}
+    	}
+
+    	private void loadNpcData() {
+    		String sql = "SELECT * FROM npc";
+
+    		try (Connection con = DatabaseFactory.getInstance().getConnection();
+    			 PreparedStatement pstm = con.prepareStatement(sql);
+    			 ResultSet rs = pstm.executeQuery()) {
+
+                ResultSetMetaData columns = rs.getMetaData();
+                int classIdColumn = 0;
+                for (int i = 1; i <= columns.getColumnCount(); i++) {
+                    if ("class_id".equalsIgnoreCase(columns.getColumnLabel(i))) {
+                        classIdColumn = i;
+                        break;
+                    }
+                }
+                if (classIdColumn == 0) {
+                    _log.warning("[NPC class_id] npc.class_id column missing; apply APPLY_Monsterbook_ClassIds.sql");
+                }
+    			while (rs.next()) {
+    				L1Npc npc = new L1Npc();
+    				int npcId = rs.getInt("npcid");
+    				npc.set_npcId(npcId);
+                    npc.set_class_id(classIdColumn == 0 ? 0 : rs.getInt(classIdColumn));
+     
+    				npc.set_name(rs.getString("name"));
+    				npc.set_nameid(rs.getString("nameid"));
+
+    				String impl = rs.getString("impl");
+    				npc.setImpl(impl);
+
+    				npc.set_gfxid(rs.getInt("gfxid"));
+    				npc.set_level(rs.getInt("lvl"));
+    				npc.set_hp(rs.getInt("hp"));
+    				npc.set_mp(rs.getInt("mp"));
+    				npc.set_ac(rs.getInt("ac"));
+    				npc.set_str(rs.getByte("str"));
+    				npc.set_con(rs.getByte("con"));
+    				npc.set_dex(rs.getByte("dex"));
+    				npc.set_wis(rs.getByte("wis"));
+    				npc.set_int(rs.getByte("intel"));
+    				npc.set_mr(rs.getInt("mr"));
+    				npc.set_exp(rs.getInt("exp"));
+    				npc.set_lawful(rs.getInt("lawful"));
+    				npc.set_size(rs.getString("size"));
+    				npc.set_weakAttr(rs.getInt("weakAttr"));
+    				npc.set_ranged(rs.getInt("ranged"));
+    				npc.setTamable(rs.getBoolean("tamable"));
+    				npc.setUseAction(rs.getString("use_action"));
+    				npc.set_undead(rs.getInt("undead"));
+    				npc.set_poisonatk(rs.getInt("poison_atk"));
+    				npc.set_paralysisatk(rs.getInt("paralysis_atk"));
+    				npc.set_agro(rs.getBoolean("agro"));
+    				npc.set_agrososc(rs.getBoolean("agrososc"));
+    				npc.set_agrocoi(rs.getBoolean("agrocoi"));
+
+    				Integer family = _familyTypes.get(rs.getString("family"));
+    				npc.set_family(family == null ? 0 : family.intValue());
+
+    				int agrofamily = rs.getInt("agrofamily");
+    				if (npc.get_family() == 0 && agrofamily == 1) {
+    					npc.set_agrofamily(0);
+    				} else {
+    					npc.set_agrofamily(agrofamily);
+    				}
+
+    				npc.set_agrogfxid1(rs.getInt("agrogfxid1"));
+    				npc.set_agrogfxid2(rs.getInt("agrogfxid2"));
+    				npc.set_picupitem(rs.getBoolean("picupitem"));
+    				npc.set_digestitem(rs.getInt("digestitem"));
+    				npc.set_hprinterval(rs.getInt("hprinterval"));
+    				npc.set_hpr(rs.getInt("hpr"));
+    				npc.set_mprinterval(rs.getInt("mprinterval"));
+    				npc.set_mpr(rs.getInt("mpr"));
+    				npc.set_teleport(rs.getBoolean("teleport"));
+    				npc.set_randomlevel(rs.getInt("randomlevel"));
+    				npc.set_randomhp(rs.getInt("randomhp"));
+    				npc.set_randommp(rs.getInt("randommp"));
+    				npc.set_randomac(rs.getInt("randomac"));
+    				npc.set_randomexp(rs.getInt("randomexp"));
+    				npc.set_randomlawful(rs.getInt("randomlawful"));
+    				npc.set_damagereduction(rs.getInt("damage_reduction"));
+    				npc.set_hard(rs.getBoolean("hard"));
+    				npc.set_doppel(rs.getBoolean("doppel"));
+    				npc.set_IsTU(rs.getBoolean("IsTU"));
+    				npc.set_IsErase(rs.getBoolean("IsErase"));
+    				npc.setBowActId(rs.getInt("bowActId"));
+    				npc.setKarma(rs.getInt("karma"));
+    				npc.setTransformId(rs.getInt("transform_id"));
+    				npc.setTransformGfxId(rs.getInt("transform_gfxid"));
+    				npc.setLightSize(rs.getInt("light_size"));
+    				npc.setAmountFixed(rs.getBoolean("amount_fixed"));
+    				npc.setChangeHead(rs.getBoolean("change_head"));
+    				npc.setDoor(rs.getInt("spawnlist_door"));
+    				npc.setCantResurrect(rs.getBoolean("cant_resurrect"));
+    				npc.setShapeChange(rs.getBoolean("shape_change"));
+
+
+    				_npcs.put(npcId, npc);
+    			}
+    		} catch (SQLException e) {
+                _log.log(Level.SEVERE, "NpcData loadNpcData error", e);
+    		} finally {
+    			loadNpcBorn();
+    		}
+    	}
+
+    	public L1Npc getTemplate(int id) {
+    		return _npcs.get(id);
+    	}
+
+    	public L1NpcInstance newNpcInstance(int id) {
+    		L1Npc npcTemp = getTemplate(id);
+    		if (npcTemp == null) {
+    			return null;
+    		}
+    		return newNpcInstance(npcTemp);
+    	}
+
+    	public L1NpcInstance newNpcInstance(L1Npc npcTemp) {
+    		return CObjectDB.CreateNPC(npcTemp);
+    	}
+
+    	public static Map<String, Integer> buildFamily() {
+    		Map<String, Integer> result = new HashMap<String, Integer>(256);
+    		String sql = "SELECT DISTINCT(family) AS family FROM npc WHERE NOT trim(family) = ''";
+
+    		try (Connection con = DatabaseFactory.getInstance().getConnection();
+    			 PreparedStatement pstm = con.prepareStatement(sql);
+    			 ResultSet rs = pstm.executeQuery()) {
+
+    			int id = 1;
+    			while (rs.next()) {
+    				String family = rs.getString("family");
+    				result.put(family, id++);
+    			}
+    		} catch (SQLException e) {
+                _log.log(Level.SEVERE, "NpcData buildFamily error", e);
+    		}
+    		return result;
+    	}
+
+    	public int findNpcIdByName(String name) {
+    		int nl = name.length();
+    		for (L1Npc npc : _npcs.valueCollection()) {
+    			String s = npc.get_name();
+    			if (s.length() != nl)
+    				continue;
+
+    			if (s.equals(name))
+    				return npc.get_npcId();
+    		}
+    		return 0;
+    	}
+
+    	public int findNpcIdByNameWithoutSpace(String name) {
+    		for (L1Npc npc : _npcs.valueCollection()) {
+    			if (npc.get_name().replace(" ", "").equals(name)) {
+    				return npc.get_npcId();
+    			}
+    		}
+    		return 0;
+    	}
+    }
+
+    public static final class SetData {
+        private final L1ArmorSets[] rows;
+        private final CSetItem.Definitions definitions;
+
+        private SetData(L1ArmorSets[] rows, boolean strict) {
+            this.rows = rows;
+            definitions = CSetItem.buildDefinitions(rows, strict);
+        }
+
+        private static SetData load(boolean strict) throws SQLException {
+            final List<L1ArmorSets> loaded = new ArrayList<>();
+            try (Connection con = DatabaseFactory.getInstance().getConnection();
+                 PreparedStatement statement = con.prepareStatement("SELECT * FROM armor_set");
+                 ResultSet results = statement.executeQuery()) {
+                fillTable(results, loaded);
+            }
+            final SetData data = new SetData(loaded.toArray(L1ArmorSets[]::new), strict);
+            LOG.config("갑옷 세트(ArmorSet) 정보 " + loaded.size() + "건 로드 완료");
+            return data;
+        }
+
+    	private static void fillTable(ResultSet rs, List<L1ArmorSets> loaded) throws SQLException {
+    		while (rs.next()) {
+    			L1ArmorSets as = new L1ArmorSets();
+    			as.setId(rs.getInt("id"));
+    			as.setSets(rs.getString("sets"));
+    			as.set_main_id(rs.getInt("main_id"));
+    			as.setPolyId(rs.getInt("polyid"));
+    			as.setAc(rs.getInt("ac"));
+    			as.setHp(rs.getInt("hp"));
+    			as.setMp(rs.getInt("mp"));
+    			as.setHpr(rs.getInt("hpr"));
+    			as.setMpr(rs.getInt("mpr"));
+    			as.setMr(rs.getInt("mr"));
+    			as.setStr(rs.getInt("str"));
+    			as.setDex(rs.getInt("dex"));
+    			as.setCon(rs.getInt("con"));
+    			as.setWis(rs.getInt("wis"));
+    			as.setCha(rs.getInt("cha"));
+    			as.setIntl(rs.getInt("intl"));
+    			as.set_defense_water(rs.getInt("defense_water"));
+    			as.set_defense_earth(rs.getInt("defense_earth"));
+    			as.set_defense_wind(rs.getInt("defense_wind"));
+    			as.set_defense_fire(rs.getInt("defense_fire"));
+    			
+    			loaded.add(as);
+    		}
+    	}
+
+        public CSetItem.Definitions definitions() {
+            return definitions;
+        }
+
+        public L1ArmorSets[] getAllList() {
+            return rows.clone();
+        }
+    }
+}

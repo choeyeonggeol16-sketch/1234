@@ -60,10 +60,6 @@ import static l1j.server.server.model.item.function.EnchantmentItems.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 import static l1j.server.server.model.item.function.SpellBookItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
-import static l1j.server.server.model.item.function.PetWithdrawalItems.*;
-import static l1j.server.server.model.item.function.NearbyItemTargetQueries.*;
-import static l1j.server.server.model.item.function.ResolventItemFacade.*;
-import static l1j.server.server.model.item.function.SupportSummonItems.*;
 import static l1j.server.server.model.item.function.FurniturePlacementItems.*;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.*;
 import static l1j.server.server.model.item.function.WandInspectionItems.*;
@@ -87,7 +83,6 @@ import static l1j.server.server.model.item.function.ImmuneBladeSkillItems.*;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.PetVoucherTransactions.*;
 import static l1j.server.server.model.item.function.ElixirStatTransactions.*;
-import static l1j.server.server.model.item.function.SealedEquipmentRewards.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
 import static l1j.server.server.model.item.function.DollEffectItems.*;
 
@@ -133,7 +128,7 @@ final class ProtectivePotionEffects {
 				time = 3600;
 			}
 		}
-		sendBreathIcon(pc, pc.getId(), time);
+		sendBreathIcon(pc, pc.getId(), pc.getEquipment().evaIconDuration(time));
 		sendSound(pc, pc.getId(), 190);
 		broadcastSound(pc, pc.getId(), 190);
 		pc.setSkillEffect(STATUS_UNDERWATER_BREATH, time * 1000);

@@ -1,11 +1,11 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.WriteBuffer;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
 
 public final class SC_DisplayEffect {
 
@@ -22,7 +22,7 @@ public final class SC_DisplayEffect {
 	public static final int BLACK_DISPLAY             = 0x0A; // 화면 어두워지는 디스플레이 효과
 
 
-    public static l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter nativeWriter(int value) {
+    public static CSharedBroadcast.NativeWireWriter nativeWriter(int value) {
         return b -> b.put((byte)Opcodes.S_EVENT).put((byte)0x53)
                      .putInt(value).putShort((short)0);
     }
@@ -30,15 +30,15 @@ public final class SC_DisplayEffect {
     
     public static boolean send(L1PcInstance pc, int value) {
         if (pc == null) return false;
-        final CIOClient socket = pc.getNetConnection();
+        final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
-        final CUserSocket connection = socket.getConnection();
+        final CUserSocket connection = socket;
         if (connection == null || !connection.isClientConnected()) return false;
         final CIOFrame frame = connection.beginDirectFrame(16);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(0x53);
             buffer.writeD(value);

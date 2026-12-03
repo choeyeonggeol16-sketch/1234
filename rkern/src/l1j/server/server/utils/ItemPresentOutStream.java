@@ -1,13 +1,312 @@
 package l1j.server.server.utils;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.Charset;
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicLongArray;
+import java.util.logging.Logger;
+
 public class ItemPresentOutStream extends BinaryOutputStream {
+    private static final int INITIAL_CAPACITY = 64;
+    private static final int MAX_RETAINED_CAPACITY = 512;
+    private static final int MAX_RETAINED_DESCRIPTION_INDEX = 128;
+    private static final int MELEE_DAMAGE_OPTION = 47;
+    private static final Charset MS949 = Charset.forName("MS949");
+    private static final Logger LOG = Logger.getLogger(ItemPresentOutStream.class.getName());
+    private static final AtomicLong LAST_INVALID_RECORD = new AtomicLong();
+    private static final AtomicLongArray LAST_EXACT_TEXT_RECORD = new AtomicLongArray(256);
+    private static final long INVALID_RECORD_LOG_INTERVAL = TimeUnit.MINUTES.toNanos(1);
+    private static final ThreadLocal<ItemPresentOutStream> SCRATCH =
+            ThreadLocal.withInitial(() -> new ItemPresentOutStream(INITIAL_CAPACITY));
+
+    // One writer owns the bytes. Use ByteArrayOutputStream's original growth
+    // path only when the retained array is too small for a write.
+    private static final class ItemBuffer extends ByteArrayOutputStream {
+        ItemBuffer(int capacity) { super(capacity); }
+
+        @Override public void write(int value) {
+            if (count == buf.length) super.write(value);
+            else buf[count++] = (byte) value;
+        }
+
+        @Override public void write(byte[] source, int offset, int length) {
+            Objects.checkFromIndexSize(offset, length, source.length);
+            if (length > buf.length - count) {
+                super.write(source, offset, length);
+            } else {
+                System.arraycopy(source, offset, buf, count, length);
+                count += length;
+            }
+        }
+
+        @Override public int size() { return count; }
+        @Override public void reset() { count = 0; }
+        @Override public byte[] toByteArray() { return Arrays.copyOf(buf, count); }
+
+        byte[] array() { return buf; }
+
+        void reserve(int length) {
+            final int required = Math.addExact(count, length);
+            if (required > buf.length) buf = Arrays.copyOf(buf, Math.max(required, buf.length << 1));
+        }
+
+        void appendString(int opcode, byte[] payload) {
+            reserve(Math.addExact(payload.length, 2));
+            buf[count++] = (byte) opcode;
+            System.arraycopy(payload, 0, buf, count, payload.length);
+            count += payload.length;
+            buf[count++] = 0;
+        }
+
+        void truncate(int length) { count = length; }
+    }
+
+    private final ItemBuffer buffer;
+    private boolean borrowed;
+    private boolean trackDescriptions;
+    private int[] descriptions;
+    private int descriptionCount;
+    private int descriptionBytes;
+
+    /** Thread-confined. Finish a write or take an owned copy before closing. */
+    public static ItemPresentOutStream borrow() {
+        return borrow(false);
+    }
+
+    /** Track complete optional description records for an unsigned-byte length packet. */
+    public static ItemPresentOutStream borrowLegacy() {
+        return borrow(true);
+    }
+
+    private static ItemPresentOutStream borrow(boolean trackDescriptions) {
+        final ItemPresentOutStream out = SCRATCH.get();
+        if (out.borrowed) {
+            final ItemPresentOutStream nested = new ItemPresentOutStream(INITIAL_CAPACITY);
+            nested.trackDescriptions = trackDescriptions;
+            return nested;
+        }
+        out.borrowed = true;
+        out.trackDescriptions = trackDescriptions;
+        return out;
+    }
+
+    /** Length of the legacy tooltip without a packet prefix. */
+    public int size() { return buffer.size(); }
+
+    /** Only the first size() bytes are valid, and only until this writer closes. */
+    public byte[] buffer() { return buffer.array(); }
+
+    @Override public void close() {
+        if (!borrowed) return;
+        borrowed = false;
+        reset();
+        trackDescriptions = false;
+        if (descriptions != null && descriptions.length > MAX_RETAINED_DESCRIPTION_INDEX) descriptions = null;
+        if (buffer.array().length > MAX_RETAINED_CAPACITY) SCRATCH.remove();
+    }
+
+    /** Discard the entire render, including recorded optional segments. */
+    public void reset() {
+        buffer.reset();
+        descriptionCount = 0;
+        descriptionBytes = 0;
+    }
+
+    public void writeText(String text) {
+        if (!validString(39, text)) return;
+        if (!trackDescriptions) {
+            buffer.appendString(39, text.getBytes(MS949));
+            return;
+        }
+        final int index = descriptionCount * 2;
+        if (descriptions == null) descriptions = new int[16];
+        else if (index == descriptions.length) descriptions = Arrays.copyOf(descriptions, index * 2);
+        final int start = size();
+        buffer.appendString(39, text.getBytes(MS949));
+        final int length = size() - start;
+        descriptions[index] = start;
+        descriptions[index + 1] = length;
+        descriptionCount++;
+        descriptionBytes += length;
+    }
+
+    public boolean writeRequiredText(String text) {
+        if (!validString(39, text)) return false;
+        buffer.appendString(39, text.getBytes(MS949));
+        return true;
+    }
+
+    private static boolean validString(int opcode, String text) {
+        if (text == null || text.isEmpty()) return false;
+        if (text.indexOf('\0') < 0) return true;
+        reportInvalidRecord(opcode, text.length(), 0);
+        return false;
+    }
+
+    /** Keep mandatory bytes and early complete descriptions in their original order. */
+    public boolean fitToBudget(int maxBytes) {
+        if (maxBytes < 0) throw new IllegalArgumentException("Negative item tooltip budget");
+        final int length = size();
+        if (length <= maxBytes) return true;
+        final int mandatoryBytes = length - descriptionBytes;
+        if (mandatoryBytes > maxBytes) return false;
+
+        final byte[] bytes = buffer.array();
+        int available = maxBytes - mandatoryBytes;
+        int read = 0;
+        int write = 0;
+        int retained = 0;
+        int retainedBytes = 0;
+        for (int index = 0; index < descriptionCount * 2; index += 2) {
+            final int start = descriptions[index];
+            final int segmentLength = descriptions[index + 1];
+            final int prefixLength = start - read;
+            if (read != write) System.arraycopy(bytes, read, bytes, write, prefixLength);
+            write += prefixLength;
+            if (segmentLength <= available) {
+                if (start != write) System.arraycopy(bytes, start, bytes, write, segmentLength);
+                descriptions[retained * 2] = write;
+                descriptions[retained * 2 + 1] = segmentLength;
+                retained++;
+                retainedBytes += segmentLength;
+                write += segmentLength;
+                available -= segmentLength;
+            }
+            read = start + segmentLength;
+        }
+        if (read != write) System.arraycopy(bytes, read, bytes, write, length - read);
+        buffer.truncate(write + length - read);
+        descriptionCount = retained;
+        descriptionBytes = retainedBytes;
+        return true;
+    }
+
+    private static int nativeWidth(int opcode) {
+        return switch (opcode) {
+            case 2, 5, 6, 8, 9, 10, 11, 12, 13, 17, 24, 27, 28, 29, 30, 35, 36, 37, 38,
+                 40, 47, 48, 56, 59, 60, 63, 87, 88, 94, 96, 97, 99, 100, 101, 102, 103, 109,
+                 117, 118, 119, 120, 121, 122, 123, 124, 125, 126 -> 1;
+            case 14, 15, 32, 50, 90, 116 -> 2;
+            case 89 -> 4;
+            default -> 0;
+        };
+    }
+
+    public static boolean isNativeOptionValue(int opcode, long value) {
+        // Historical ordinary enchant records wrote signed enchant unchanged into byte 2.
+        if (opcode == 2) return value >= Byte.MIN_VALUE && value <= Byte.MAX_VALUE;
+        if (value < 0) return false;
+        return switch (nativeWidth(opcode)) {
+            case 1 -> value <= 0xff;
+            case 2 -> value <= 0xffff;
+            case 4 -> value <= Integer.MAX_VALUE;
+            default -> false;
+        };
+    }
+
+    public boolean writeNativeOption(int opcode, long value) {
+        if (opcode == MELEE_DAMAGE_OPTION && value < 0) {
+            return writeRequiredText("근거리 추가 대미지 " + value);
+        }
+        if (!isNativeOptionValue(opcode, value)) {
+            reportInvalidRecord(opcode, value, 0);
+            return false;
+        }
+        if (value != 0) writeNumericOption(opcode, (int) value, nativeWidth(opcode));
+        return true;
+    }
+
+    /** An exact equipment stat stays mandatory when the native record cannot represent it. */
+    public void writeNativeOptionOrText(int opcode, long value, String label, int itemId, int enchant) {
+        if (isNativeOptionValue(opcode, value)) {
+            if (value != 0) writeNumericOption(opcode, (int) value, nativeWidth(opcode));
+            return;
+        }
+        if (nativeWidth(opcode) == 0) {
+            reportInvalidRecord(opcode, value, 0);
+            return;
+        }
+        final String text = label + (value >= 0 ? " +" : " ") + value;
+        // This is a live amount, so it is outside the optional description index.
+        if (!writeRequiredText(text)) return;
+        final long last = LAST_EXACT_TEXT_RECORD.get(opcode);
+        final long now = System.nanoTime();
+        if ((last == 0 || now - last >= INVALID_RECORD_LOG_INTERVAL)
+                && LAST_EXACT_TEXT_RECORD.compareAndSet(opcode, last, now)) {
+            LOG.info("Item tooltip exact text item=" + itemId + " enchant=" + enchant
+                    + " option=" + opcode + " value=" + value + " label=" + label
+                    + " format=" + (trackDescriptions ? "legacy" : "expanded"));
+        }
+    }
+
+    public boolean writeNativeFlag(int opcode) {
+        if (opcode != 4 && opcode != 16 && opcode != 18 && opcode != 34 && opcode != 69) {
+            reportInvalidRecord(opcode, 0, 0);
+            return false;
+        }
+        writeC(opcode);
+        return true;
+    }
+
+    public static boolean isNativePairValue(int opcode, int first, int second) {
+        if (first < 0 || first > 0xff || second < 0 || second > 0xff) return false;
+        return switch (opcode) {
+            case 64, 95 -> (first == 0) == (second == 0);
+            case 65 -> true;
+            default -> false;
+        };
+    }
+
+    public boolean writeNativePair(int opcode, int first, int second) {
+        if (!isNativePairValue(opcode, first, second)) {
+            reportInvalidRecord(opcode, first, second);
+            return false;
+        }
+        if (first == 0 && second == 0) return true;
+        buffer.reserve(3);
+        writeC(opcode);
+        writeC(first);
+        writeC(second);
+        return true;
+    }
+
+    private static void reportInvalidRecord(int opcode, long first, int second) {
+        final long last = LAST_INVALID_RECORD.get();
+        final long now = System.nanoTime();
+        if ((last == 0 || now - last >= INVALID_RECORD_LOG_INTERVAL)
+                && LAST_INVALID_RECORD.compareAndSet(last, now)) {
+            LOG.warning("Unrepresentable item tooltip record " + opcode + " (" + first + ", " + second + ")");
+        }
+    }
+
+    public void writeNumericOption(int opcode, int value, int width) {
+        if (width != 1 && width != 2 && width != 4) {
+            throw new IllegalArgumentException("Unsupported item option width " + width);
+        }
+        buffer.reserve(width + 1);
+        writeC(opcode);
+        switch (width) {
+            case 1 -> writeC(value);
+            case 2 -> writeH(value);
+            case 4 -> writeD(value);
+        }
+    }
+
 
 	public ItemPresentOutStream() {
-		super();
+		this(32);
 	}
 
 	public ItemPresentOutStream(int capacity) {
-		super(capacity);
+		this(new ItemBuffer(capacity));
+	}
+
+	private ItemPresentOutStream(ItemBuffer buffer) {
+		super(buffer);
+		this.buffer = buffer;
 	}
 
 	// =====================================================================
@@ -23,8 +322,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 			return;
 		}
 
-		writeC(opcode);
-		writeC(value);
+		writeNumericOption(opcode, value, 1);
 	}
 
 	/**
@@ -36,8 +334,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 			return;
 		}
 
-		writeC(opcode);
-		writeH(value);
+		writeNumericOption(opcode, value, 2);
 	}
 
 	/**
@@ -49,8 +346,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 			return;
 		}
 
-		writeC(opcode);
-		writeD(value);
+		writeNumericOption(opcode, value, 4);
 	}
 
 	// TODO 작은몹 대미지
@@ -89,7 +385,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 
 	// TODO 추가 대미지
 	public void writeShortAddDMG(int AddDMG) {
-		writePositiveC(47, AddDMG);
+		writeShortDMG(AddDMG);
 	}
 
 	// TODO 사용 가능 클래스
@@ -265,8 +561,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 			return;
 		}
 
-		writeC(39);
-		writeS(String.format("스턴 적중 +%d", AddStunHit));
+		writeText(String.format("스턴 적중 +%d", AddStunHit));
 	}
 
 	// TODO 마법 적중
@@ -281,7 +576,11 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 
 	// TODO 근거리 대미지
 	public void writeShortDMG(int DMG) {
-		writePositiveC(47, DMG);
+		if (DMG < 0) {
+			writeNativeOption(MELEE_DAMAGE_OPTION, DMG);
+		} else {
+			writePositiveC(MELEE_DAMAGE_OPTION, DMG);
+		}
 	}
 
 	// TODO 근거리 명중
@@ -372,22 +671,12 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 
 	// TODO 마법 발동
 	public void writeMagic(String Magic) {
-		if (Magic == null || Magic.isEmpty()) {
-			return;
-		}
-
-		writeC(73);
-		writeS(Magic);
+		if (validString(73, Magic)) buffer.appendString(73, Magic.getBytes(MS949));
 	}
 
 	// TODO 마법 발동2
 	public void writeMagic2(String Magic) {
-		if (Magic == null || Magic.isEmpty()) {
-			return;
-		}
-
-		writeC(74);
-		writeS(Magic);
+		if (validString(74, Magic)) buffer.appendString(74, Magic.getBytes(MS949));
 	}
 
 	// TODO 성향

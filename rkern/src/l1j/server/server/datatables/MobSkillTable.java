@@ -59,7 +59,13 @@ public class MobSkillTable {
 		}
 
 		// 단 1번의 쿼리로 전체 몬스터 스킬 데이터 한 번에 로드 
-		String sqlData = "SELECT * FROM mobskill ORDER BY mobid, actNo";
+		String sqlData = """
+				SELECT mobid, actNo, mobname, type, TriRnd, TriHp, TriCompanionHp, TriRange,
+				       TriCount, ChangeTarget, `Range`, AreaWidth, AreaHeight,
+				       CASE WHEN type <> 2 THEN Leverage ELSE 0 END AS physicalLeverage,
+				       SkillId, Gfxid, Actid, SummonId, SummonMin, SummonMax, PolyId
+				FROM mobskill ORDER BY mobid, actNo
+				""";
 
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sqlData);
@@ -78,7 +84,8 @@ public class MobSkillTable {
 				}
 
 				mobskill.setMobName(rs.getString("mobname"));
-				mobskill.setType(actNo, rs.getInt("type"));
+				int type = rs.getInt("type");
+				mobskill.setType(actNo, type);
 				mobskill.setTriggerRandom(actNo, rs.getInt("TriRnd"));
 				mobskill.setTriggerHp(actNo, rs.getInt("TriHp"));
 				mobskill.setTriggerCompanionHp(actNo, rs.getInt("TriCompanionHp"));
@@ -88,7 +95,9 @@ public class MobSkillTable {
 				mobskill.setRange(actNo, rs.getInt("Range"));
 				mobskill.setAreaWidth(actNo, rs2Int(rs, "AreaWidth"));
 				mobskill.setAreaHeight(actNo, rs2Int(rs, "AreaHeight"));
-				mobskill.setLeverage(actNo, rs.getInt("Leverage"));
+				if (type != L1MobSkill.TYPE_MAGIC_ATTACK) {
+					mobskill.setLeverage(actNo, rs.getInt("physicalLeverage"));
+				}
 				mobskill.setSkillId(actNo, rs.getInt("SkillId"));
 				mobskill.setGfxid(actNo, rs.getInt("Gfxid"));
 				mobskill.setActid(actNo, rs.getInt("Actid"));

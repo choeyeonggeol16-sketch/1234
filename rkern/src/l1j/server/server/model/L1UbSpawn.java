@@ -18,10 +18,10 @@
  */
 package l1j.server.server.model;
 
+import l1j.server.server.datatables.CObjectDB;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.datatables.NpcTable;
 import l1j.server.server.datatables.UBTable;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -117,7 +117,7 @@ public class L1UbSpawn implements Comparable<L1UbSpawn> {
 		L1UltimateBattle ub = UBTable.getInstance().getUb(_ubId);
 		L1Location loc = ub.getLocation().randomLocation(
 				(ub.getLocX2() - ub.getLocX1()) / 2, false);
-		L1MonsterInstance mob = new L1MonsterInstance(NpcTable.getInstance().getTemplate(getNpcTemplateId()));
+		L1MonsterInstance mob = new L1MonsterInstance(CObjectDB.GetNPC(getNpcTemplateId()));
 		if (mob == null) {
 			_log.warning("mob == null");
 			System.out.println("mob == null");
@@ -135,18 +135,17 @@ public class L1UbSpawn implements Comparable<L1UbSpawn> {
 		mob.setUbSealCount(getSealCount());
 		mob.setUbId(getUbId());
 
-		L1World.getInstance().storeAndEnterWorld(mob);
+		CWorld.getInstance().storeAndEnterWorld(mob);
 
-		for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(mob)) {
-		    pc.addKnownObject(mob);
-		    mob.addKnownObject(pc);
-
-		    SC_WorldPutObject.get(
-		            pc.getNetConnection(),
-		            mob);
+		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(mob)) {
+		    if (pc == null || pc.knownsObject(mob)) continue;
+		    if (SC_WorldPutObject.get(pc.getNetConnection(), mob)) {
+		        pc.addKnownObject(mob);
+		        mob.addKnownObject(pc);
+		    }
 		}
 		mob.onNpcAI();
-		mob.getLight().turnOnOffLight();
+		mob.refreshLight();
 	}
 
 	public void spawnAll() {

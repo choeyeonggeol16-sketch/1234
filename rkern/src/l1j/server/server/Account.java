@@ -9,20 +9,17 @@ import java.util.Calendar;
 import java.util.StringTokenizer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.storage.CacheD;
-import l1j.server.MJTemplate.MJObjectWrapper;
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Selector;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.SelectorHandler;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.tam.L1Tam;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
-import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-import l1j.server.server.utils.IntRange;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
+import l1j.server.server.storage.CacheD;
 
 public class Account {
 	/** 계정오브젝트아이디 **/
@@ -55,7 +52,6 @@ public class Account {
 	private String _CharPassword;
 	private byte[] _waitpacket = null;
 
-	public int Ncoin_point;
 	public int Shop_open_count;
 
 	/** Buff_PC방 */
@@ -67,7 +63,6 @@ public class Account {
 	private int _tamStep = 0;
 
     private volatile int _blessOfAin;
-	private int _grangKinAngerTime;
 	
 	/** 변카 */
 	public int info_kir_poly;
@@ -295,11 +290,9 @@ public class Account {
 				account.tam_point = rs.getInt("Tam_Point");
 				account._Buff_PC방 = rs.getTimestamp("BUFF_PCROOM_Time");
 				account._CharPassword = rs.getString("CharPassword");
-				account.Ncoin_point = rs.getInt("Ncoin_Point");
 				account.Shop_open_count = rs.getInt("Shop_open_count");
 				account.setDragonRaid(rs.getTimestamp("raid_buff"));
 				account._blessOfAin = rs.getInt("bless_of_ain");
-				account._grangKinAngerTime = rs.getInt("GrangKinAngerTime");
 				account._lastlogout = rs.getTimestamp("last_log_out");
 
 				account.info_kir_poly = rs.getInt("info_kir_poly");
@@ -450,7 +443,7 @@ public class Account {
 
 	public static void updateLastActive(final Account account, String ip) {
 		final long now = System.currentTimeMillis();
-		CacheD.getInstance().saveLastActive(account.getName(), now, ip);
+		CacheD.getInstance().saveLastActive(account.getName(), account.getAccountId(), now, ip);
 		account._lastActive = new Timestamp(now);
 		account._ip = ip;
 	}
@@ -472,9 +465,6 @@ public class Account {
 		return result;
 	}
 
-	public void updateNcoin() {
-		executeUpdate("UPDATE accounts SET Ncoin_Point=? WHERE login = ?", Ncoin_point);
-	}
 
 	public static void resetShopOpenCount() {
 		String sql = "UPDATE accounts SET Shop_open_count=?";
@@ -487,10 +477,6 @@ public class Account {
 		}
 	}
 
-	public void updateShopOpenCount() {
-		Shop_open_count++;
-		executeUpdate("UPDATE accounts SET Shop_open_count=? WHERE login = ?", Shop_open_count);
-	}
 
 	public static void ban(final String account, int reason) {
 		String sql = "UPDATE accounts SET banned=? WHERE login=?";
@@ -577,7 +563,7 @@ public class Account {
 		executeUpdate("UPDATE accounts SET CharPassword=? WHERE login=?", pwd);
 	}
 
-	public void setCharSlot(CIOClient client, int i) {
+	public void setCharSlot(CUserSocket client, int i) {
 		String sql = "UPDATE accounts SET charslot=? WHERE login = ?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -601,7 +587,7 @@ public class Account {
 					num = rs.getInt("cnt");
 				}
 			}
-			return num >= ConnectionConfig.NETWORK_ADDRESS2ACCOUNT;
+			return num >= CIOConfig.NETWORK_ADDRESS2ACCOUNT;
 		} catch (Exception e) {
 			_log.log(Level.SEVERE, "checkLoginIP error", e);
 		}
@@ -646,7 +632,7 @@ public class Account {
 		executeUpdate("UPDATE accounts SET BUFF_PCROOM_Time=? WHERE login = ?", _Buff_PC방);
 	}
 
-	public static void setGamePassword(CIOClient client, int pass) {
+	public static void setGamePassword(CUserSocket client, int pass) {
 		String sql = "UPDATE accounts SET gamepassword=? WHERE login =?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -668,7 +654,20 @@ public class Account {
 	public void updateTree2() { executeUpdate("UPDATE accounts SET tree_select4=?, tree_atun1=?, tree_atun2=?, tree_atun3=? WHERE login = ?", tree_select4, tree_atun1, tree_atun2, tree_atun3); }
 	public void updateCollection() { executeUpdate("UPDATE accounts SET info_col_y=?, info_col_m=?, info_col_l=?, info_col_h=?, info_colme_y=?, info_colme_m=?, info_colme_l=?, info_colme_h=? WHERE login = ?", info_col_y, info_col_m, info_col_l, info_col_h, info_colme_y, info_colme_m, info_colme_l, info_colme_h); }
 	public void updateHero2() { executeUpdate("UPDATE accounts SET hero01=?, hero02=?, hero03=?, hero04=?, hero05=?, hero06=?, hero07=?, hero08=?, hero09=?, hero10=?, hero11=?, hero12=?, hero13=?, hero14=?, hero15=?, hero16=?, hero17=?, hero18=?, hero19=?, hero20=? WHERE login = ?", hero01, hero02, hero03, hero04, hero05, hero06, hero07, hero08, hero09, hero10, hero11, hero12, hero13, hero14, hero15, hero16, hero17, hero18, hero19, hero20); }
-	public void updateHero21() { executeUpdate("UPDATE accounts SET hero21=? WHERE login = ?", hero21); }
+    public void updateHero21(int characterId, int value) {
+        final String login = _name;
+        CacheD.getInstance().submitDbJobRetryOrdered(characterId, CacheD.accountOrderKey(login), () -> {
+            try (Connection con = DatabaseFactory.getInstance().getConnection();
+                 PreparedStatement update = con.prepareStatement("UPDATE accounts SET hero21=? WHERE login=?")) {
+                update.setInt(1, value);
+                update.setString(2, login);
+                update.executeUpdate();
+            } catch (SQLException failure) {
+                throw new IllegalStateException("Dungeon reset marker save failed: " + login, failure);
+            }
+        });
+        hero21 = value;
+    }
 	public void updatelegend2() { executeUpdate("UPDATE accounts SET legend01=?, legend02=?, legend03=?, legend04=?, legend05=?, legend06=?, legend07=?, legend08=?, legend09=?, legend10=?, legend11=?, legend12=?, legend13=?, legend14=?, legend15=?, legend16=?, legend17=?, legend18=?, legend19=?, legend20=?, legend21=?, legend22=?, legend23=?, legend24=?, legend25=?, myth01=?, myth02=? WHERE login = ?", legend01, legend02, legend03, legend04, legend05, legend06, legend07, legend08, legend09, legend10, legend11, legend12, legend13, legend14, legend15, legend16, legend17, legend18, legend19, legend20, legend21, legend22, legend23, legend24, legend25, myth01, myth02); }
 	public void updateHero() { executeUpdate("UPDATE accounts SET info_heaven_poly=?, info_val_poly=?, info_larry_poly=?, info_gunter_poly=?, info_depor_poly=?, info_deathred_poly=?, info_ecil_poly=?, info_assm_poly=?, info_kerep_poly=?, info_jowo_poly=?, info_unik_poly=?, info_unim_poly=?, info_unir_poly=?, info_yozil_poly=?, info_owen_poly=?, info_helv_poly=? WHERE login = ?", info_heaven_poly, info_val_poly, info_larry_poly, info_gunter_poly, info_depor_poly, info_deathred_poly, info_ecil_poly, info_assm_poly, info_kerep_poly, info_jowo_poly, info_unik_poly, info_unim_poly, info_unir_poly, info_yozil_poly, info_owen_poly, info_helv_poly); }
 	public void updateLegend() { executeUpdate("UPDATE accounts SET info_ds_poly=?, info_dru_poly=?, info_ga_poly=?, info_ger_poly=?, info_dev_poly=?, info_pen_poly=?, info_atun_poly=?, info_moon_poly=?, info_mar_poly=? WHERE login = ?", info_ds_poly, info_dru_poly, info_ga_poly, info_ger_poly, info_dev_poly, info_pen_poly, info_atun_poly, info_moon_poly, info_mar_poly); }
@@ -715,6 +714,10 @@ public class Account {
 		getTamHandler().updateTamPoint();
 	}
 	
+	public int getTamActiveCountForTimer() {
+		return getTamHandler().getActiveCountForTimer();
+	}
+
 	public int getTamActiveCountCached() {
 		return getTamHandler().getActiveCountAndRefreshCached();
 	}
@@ -732,6 +735,26 @@ public class Account {
     // Suppress snapshot flushes in this interval: the account DB balance may
     // already include the award before its in-memory callback has run.
     private transient boolean tamAwardPending;
+    private transient long nextTimedTamRewardNs;
+    private transient boolean timedTamRewardArmed;
+
+    /** Account-scoped payout: one admission, one balance change, one deadline. */
+    public synchronized boolean AddTimedTamPoint(int amount, long nowNs, long intervalNs) {
+        if (amount <= 0 || intervalNs <= 0L || getName() == null) return false;
+        if (!timedTamRewardArmed) {
+            timedTamRewardArmed = true;
+            nextTimedTamRewardNs = nowNs + intervalNs;
+            return false;
+        }
+        if (nowNs - nextTimedTamRewardNs < 0L || tamAwardPending
+                || tam_point < 0 || amount > Integer.MAX_VALUE - tam_point) return false;
+        final int next = tam_point + amount;
+        // A rejection leaves both the balance and due deadline untouched.
+        getTamHandler().SaveTimedReward(next);
+        tam_point = next;
+        nextTimedTamRewardNs = nowNs + intervalNs;
+        return true;
+    }
 
     public synchronized boolean tryBeginTamAward() {
         if (tamAwardPending || tam_point < 0 || tam_point > Integer.MAX_VALUE - 100000) return false;
@@ -955,107 +978,44 @@ public class Account {
 
     public synchronized void updateBlessOfAin() {
 		if (_blessOfAin < 0) _blessOfAin = 0;
-		CacheD.getInstance().saveBlessOfAin(_name, _blessOfAin);
+		CacheD.getInstance().saveBlessOfAin(_name, _id, _blessOfAin);
 	}
 
-	public int getGrangKinAngerTime() { return _grangKinAngerTime; }
-	public void addGrangKinAngerTime(int i, L1PcInstance pc) {}
 
 
-	public void setGrangKinAngerTime(int i) {}
-	public void setGrangKinAngerTime(int i, L1PcInstance pc) {}
-	public int getGrangKinAngerStat() { return 0; }
 
 	public Timestamp getLastLogOut() { return _lastlogout; }
 	public void setLastLogOut(Timestamp ts) { _lastlogout = ts; }
 	
 	public void updateLastLogOut() {
 		final long now = System.currentTimeMillis();
-		CacheD.getInstance().saveLastLogout(_name, now);
+		CacheD.getInstance().saveLastLogout(_name, _id, now);
 		_lastlogout = new Timestamp(now);
 	}
 
-	public double getGrangKinAngerExpCalc() {
-//		double exp_down = 0.0;
-//		if (getGrangKinAngerStat() == 1) {
-//			exp_down = 0.7;
-//		} else if (getGrangKinAngerStat() == 2) {
-//			exp_down = 0.4;
-//		} else if (getGrangKinAngerStat() >= 3) {
-//			exp_down = 0.1;
-//		}
-		return 0;
-	}
 
-	public double getGrangKinAngerReducCalc() {
-//		double dmgRate = 1.0;
-//		if (getGrangKinAngerStat() == 1) {
-//			dmgRate = 3.0;
-//		} else if (getGrangKinAngerStat() == 2) {
-//			dmgRate = 3.5;
-//		} else if (getGrangKinAngerStat() >= 3) {
-//			dmgRate = 4.0;
-//		} else if (getGrangKinAngerStat() >= 4) {
-//			dmgRate = 4.5;
-//		} else if (getGrangKinAngerStat() >= 5) {
-//			dmgRate = 5.0;
-//		} else if (getGrangKinAngerStat() >= 6) {
-//			dmgRate = 5.0;
-//		}
-		return 0;
-	}
 
-	public int getGrangKinAngerDmgCalc(double dmg) {
-//		int calcDmg = 0;
-//		if (getGrangKinAngerStat() == 1) {
-//			calcDmg = (int) (dmg * 0.5);
-//		} else if (getGrangKinAngerStat() == 2) {
-//			calcDmg = (int) (dmg * 0.6);
-//		} else if (getGrangKinAngerStat() >= 3) {
-//			calcDmg = (int) (dmg * 0.7);
-//		} else if (getGrangKinAngerStat() >= 4) {
-//			calcDmg = (int) (dmg * 0.8);
-//		} else if (getGrangKinAngerStat() >= 5) {
-//			calcDmg = (int) (dmg * 0.9);
-//		} else if (getGrangKinAngerStat() >= 6) {
-//			calcDmg = (int) (dmg * 0.9);
-//		}
-		return 0;
-	}
 	
 	public int getAccountId() { return _id; }
 	public void setAccountId(int i) { _id = i; }
 	
 	public static Integer[] loadAccountAddress(String accountName) {
-		MJObjectWrapper<Integer[]> wrapper = new MJObjectWrapper<Integer[]>();
-		Selector.exec("select ip from accounts where login=?", new SelectorHandler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-				pstm.setString(1, accountName);
-			}
-
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				if(rs.next()){
-					try {					
-						String addressValues = rs.getString("ip");
-						StringTokenizer st = new StringTokenizer(addressValues, ".");
-
-						String ip1 = st.nextToken();
-						String ip2 = st.nextToken();
-						String ip3 = st.nextToken();
-						Integer[] itg = new Integer[]{
-								Integer.parseInt(ip1),	
-								Integer.parseInt(ip2),	
-								Integer.parseInt(ip3),	
-						};
-						wrapper.value = itg;
-					} catch(Exception e) {
-						_log.log(Level.SEVERE, "loadAccountAddress parsing error", e);
-					}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var pstm = connection.prepareStatement("select ip from accounts where login=?")) {
+			pstm.setString(1, accountName);
+			try (var rs = pstm.executeQuery()) {
+				if (rs.next()) {
+					final var octets = new StringTokenizer(rs.getString("ip"), ".");
+					return new Integer[] {
+							Integer.parseInt(octets.nextToken()),
+							Integer.parseInt(octets.nextToken()),
+							Integer.parseInt(octets.nextToken())
+					};
 				}
 			}
-		});
-		return wrapper.value;
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(Account.class, "loadAccountAddress", failure);
+		}
+		return null;
 	}
 }

@@ -1,0 +1,409 @@
+# Weapon trigger catalog. UTF-8, one tab-separated record per enabled item ID.
+# Each record starts with weapon and item ID, then typed key=value properties.
+# Unspecified numeric fields are zero, hits defaults to one, and unspecified flags are false.
+# Chance uses whole percentages. A +N minimum defaults to chance_origin=N-1 (the first step already applies at +N).
+# All four +10 families use the 3% interim rate and no enhancement step or chance stat.
+# BALANCE_ESTIMATE identifies report tuning proposals. SUPPLIED_DB identifies prior RKern data, not certified 2018 formulas.
+# Counter Magic, Erase Magic, character critical, and independent doll/earring eligibility are per definition.
+# Drain maxima model the former exclusive RNG upper bound; explicit equal endpoints are fixed values.
+# Hell Fire is one delayed owner hit. Chaser, Evil Trick and Evil Reverse use three scheduled hits.
+# The enabled weapon definitions above the ledger supply the executed configuration.
+# 12: Weapon roll + raw enchant + innate weapon bonus + effective element, divided by 8.
+# Apply on each landed hit as the server's initial configuration.
+weapon	12	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_divisor=8
+# 13 The supplied interval is scaled by the legacy stat and elemental formula. Tick damage 30, lifetime 30s.
+weapon	13	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
+# 44 The supplied interval is scaled by the legacy stat and elemental formula. Tick damage 30, lifetime 30s.
+weapon	44	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
+# 47 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
+weapon	47	name=사일런스	source=SUPPLIED_DB	effect=2177	base_chance=10	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=3	min_damage=500	max_damage=6000	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=64
+# 54 Estimated spread around the reported base mean of 97. Blessed spread and rate use its own source row.
+weapon	54	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=7	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+# 58: companion 2015 experimental 16D5+40, 1+E%, 500 ms
+weapon	58	name=헬 파이어	kind=DICE	formula=STAT_SP	source=HISTORICAL_MEASUREMENT	effect=11660	base_chance=1	chance_per_enchant=1	min_damage=56	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	sp_weight=100	dice_count=16	dice_sides=5	fixed_damage=40	delay_ms=500	doll=true	earring=true
+# 60: Existing Doom Blade visual, display name and single-target weapon_skill activation.
+# Use the Crystal Staff's damage range, INT coefficient and enchantment scaling.
+weapon	60	name=헬 미티어	source=BALANCE_ESTIMATE	kind=RANGE	formula=INT_ADDER	effect=11473	effect_target=TARGET	base_chance=30	min_damage=120	max_damage=160	damage_per_enchant=2	magic=true	critical=true	counter_magic=true	erase_mode=MR
+weapon	76	name=리벤지	source=SUPPLIED_DB	effect=10145	base_chance=9	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=10	max_damage=20	damage_stat=INT	damage_stat_weight=2	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	121	name=콘 오브 콜드	source=SUPPLIED_DB	effect=1810	base_chance=7	chance_per_enchant=2	chance_stat=INT	chance_stat_weight=1	min_damage=30	max_damage=100	damage_stat=INT	damage_stat_weight=2	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	124	name=레이징 이럽션	source=SUPPLIED_DB	effect=7980	base_chance=8	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=40	max_damage=120	damage_stat=INT	damage_stat_weight=2	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	126	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
+weapon	127	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
+# 134: companion 9.2 candidate damage range; existing active damage formula and chance kept
+weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=120	max_damage=160	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER	kind=RANGE	chance_stat_before_enchant=true	damage_per_enchant=2
+# 147 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
+weapon	147	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+weapon	191	name=엘븐 애로우	source=SUPPLIED_DB	effect=9361	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=30	damage_stat=INT	damage_stat_weight=1	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 203 Target-centered radius 2 from weapon_skill. Chance, base range and graphic from tb_itemskill_model.
+weapon	203	name=미티어	source=SUPPLIED_DB	effect=762	base_chance=15	chance_per_enchant=1	chance_stat=STR	chance_stat_weight=1	min_damage=40	max_damage=120	damage_stat=STR	damage_stat_weight=2	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=INT_ADDER	radius=2
+# 204 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
+weapon	204	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=500	max_damage=3000	damage_stat=INT	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
+weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	chance_stat=DEX	chance_stat_weight=1	min_damage=5	max_damage=10
+weapon	315	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=4	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
+# 317 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	317	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=2	drain_max=7
+# 506 Three hits. The interim 33–67 range has mean 50 and SD 10.10. Observed mean 50.08, SD 9.808.
+weapon	506	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=STAT_SP	effect=6985	base_chance=4	min_damage=33	max_damage=67	element=EARTH	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 507 Three hits. The interim 33–67 range has mean 50 and SD 10.10. Observed mean 50.08, SD 9.808.
+weapon	507	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=STAT_SP	effect=6985	base_chance=4	min_damage=33	max_damage=67	element=EARTH	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 508 Three hits. The interim 33–67 range has mean 50 and SD 10.10. Observed mean 50.08, SD 9.808.
+weapon	508	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=STAT_SP	effect=6985	base_chance=4	min_damage=33	max_damage=67	element=EARTH	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 509 Three hits. The interim 33–67 range has mean 50 and SD 10.10. Observed mean 50.08, SD 9.808.
+weapon	509	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=STAT_SP	effect=6985	base_chance=4	min_damage=33	max_damage=67	element=EARTH	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 540 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	540	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=8
+# 542: one MP drain of 3 through 9 on a successful Evil Trick activation.
+weapon	542	name=이블트릭	effect=8152	base_chance=5	chance_per_enchant=1	chance_stat=DEX	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 544 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
+weapon	544	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	chance_per_enchant=1	chance_stat=STR	chance_stat_weight=2	min_damage=500	max_damage=3000	damage_stat=STR	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
+# 545 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	545	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=8
+# 600: companion 9.2 candidate damage range
+weapon	600	name=일렉트릭 쇼크	source=BALANCE_ESTIMATE	effect=3940	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=30	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 601 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	601	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=2	drain_max=5	element=EARTH
+weapon	602	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=1	drain_mr_limit=60
+# 603 Legacy instant undead-only effect for undead classes 1 and 3, outside maps 15403 and 15430.
+weapon	603	name=턴 언데드	source=SUPPLIED_DB	effect=754	base_chance=10	chance_per_enchant=1	chance_stat=INT	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=18
+weapon	604	name=콜드 체이서	source=SUPPLIED_DB	effect=3704	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=20	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	605	name=다크 라이트닝	source=SUPPLIED_DB	effect=5524	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	damage_stat=INT	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 614 Three hits, supplied per-hit range. The dedicated legacy graphic is 7179.
+weapon	614	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
+# 615 Three hits, supplied per-hit range. The dedicated legacy graphic is 7179.
+weapon	615	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
+# 616: master 5.3 flat rate; existing active physical damage profile preserved
+weapon	616	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=30	max_damage=40	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
+# 618: master 5.3 flat rate; existing active physical damage profile preserved
+weapon	618	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=20	max_damage=40	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
+# 619 Estimated spread around the reported base mean of 97. Blessed spread and rate use its own source row.
+weapon	619	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=10	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=87	max_damage=107	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	620	name=크리티컬 선 버스트	source=SUPPLIED_DB	effect=11760	base_chance=9	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=100	max_damage=200	damage_stat=INT	damage_stat_weight=4	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	621	name=마인드 브레이크	source=SUPPLIED_DB	effect=6553	base_chance=7	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=30	max_damage=80	damage_stat=INT	damage_stat_weight=2	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=INT_ADDER	drain_divisor=5
+# 622: master 5.2/5.3 flat rate; historical INT/SP dependence; supplied DB damage range is an estimate
+weapon	622	name=악몽	min_enchant=10	effect=13541	effect_target=TARGET	base_chance=3	min_damage=30	max_damage=50	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 625: shared Hell Fire estimate for the blessed variant; independent original tuning unverified
+weapon	625	name=헬 파이어	kind=DICE	formula=STAT_SP	source=BALANCE_ESTIMATE	effect=11660	base_chance=1	chance_per_enchant=1	min_damage=56	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	sp_weight=100	dice_count=16	dice_sides=5	fixed_damage=40	delay_ms=500	doll=true	earring=true
+weapon	626	name=리벤지	source=SUPPLIED_DB	effect=10145	base_chance=12	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=30	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 1010 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
+weapon	1010	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+# 1011 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
+weapon	1011	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+# 1012 Independent 0–4 MP draw and chance-weighted Disease. The status has its own admission and graphic.
+weapon	1012	name=디지즈	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_max=5	status_chance=2	status_skill=70704	status_ms=64000	effect=13120	chance_stat=INT	chance_stat_weight=1
+# 1013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
+weapon	1013	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+# 1014 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
+weapon	1014	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=DEX	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+# 1104 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	1104	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=9
+# 1108 Three hits. Recovery is capped to the actual loss credited to each hit.
+weapon	1108	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=5	max_damage=15	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
+# 1109 Three hits. Recovery is capped to the actual loss credited to each hit.
+weapon	1109	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=5	max_damage=15	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
+# 1110 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
+# 1110: one MP drain of 3 through 9 on a successful Evil Trick activation.
+weapon	1110	name=이블 트릭	effect=8194	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=4	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1111 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
+# 1111: one MP drain of 3 through 9 on a successful Evil Trick activation.
+weapon	1111	name=이블 트릭	effect=8194	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1112 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
+# 1112: one MP drain of 3 through 9 on a successful Evil Trick activation.
+weapon	1112	name=이블 트릭	effect=8194	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1113 Three hits. Recovery is capped to the actual loss credited to each hit.
+weapon	1113	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=5	max_damage=15	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
+# 1115 Three hits. Recovery is capped to the actual loss credited to each hit.
+weapon	1115	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8150	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=10	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
+# 1116 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
+# 1116: one MP drain of 3 through 9 on a successful Evil Trick activation.
+weapon	1116	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=4	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1117 Three hits. Recovery is capped to the actual loss credited to each hit.
+weapon	1117	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8150	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=10	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
+# 1118 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
+# 1118: one MP drain of 3 through 9 on a successful Evil Trick activation.
+weapon	1118	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1119 Report base range and 40 ms configured delay. Recovery is capped to the loss credited to this proc.
+weapon	1119	name=아이스 이럽션	source=BALANCE_ESTIMATE	effect=3687	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=12	max_damage=32	damage_stat=INT	damage_stat_weight=2	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=HP_DRAIN_DAMAGE	drain_divisor=5	formula=INT_ADDER	delay_ms=40
+weapon	1120	name=마인드 브레이크	source=SUPPLIED_DB	effect=6553	base_chance=7	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=30	max_damage=80	damage_stat=INT	damage_stat_weight=2	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=INT_ADDER	drain_divisor=5
+# 1123 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	1123	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=7	element=EARTH
+weapon	1124	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	1125	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 1135 Reported 1+E rate and 1s delay. The base range keeps the variant-specific estimate.
+weapon	1135	name=팬텀 쇼크	source=BALANCE_ESTIMATE	effect=5201	base_chance=1	chance_per_enchant=1	min_damage=35	max_damage=55	damage_stat=INT	damage_stat_weight=2	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER	delay_ms=1000
+# 1136: master 5.2/5.3 flat rate; historical INT/SP dependence; supplied DB damage range is an estimate
+weapon	1136	name=악몽	min_enchant=10	effect=13541	effect_target=TARGET	base_chance=3	min_damage=20	max_damage=40	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 1509 Three hits. The interim 33–67 range has mean 50 and SD 10.10. Observed mean 50.08, SD 9.808.
+weapon	1509	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=STAT_SP	effect=6985	base_chance=4	min_damage=33	max_damage=67	element=EARTH	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 101137 Reported 1+E rate and 1s delay. The base range keeps the variant-specific estimate.
+weapon	101137	name=팬텀 쇼크	source=BALANCE_ESTIMATE	effect=5201	base_chance=1	chance_per_enchant=1	min_damage=20	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER	delay_ms=1000
+weapon	101138	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	chance_stat=DEX	chance_stat_weight=1	min_damage=5	max_damage=10
+weapon	101140	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	101141	name=일렉트릭 쇼크	source=SUPPLIED_DB	effect=3940	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 101143 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	101143	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=2	drain_max=5	element=EARTH
+weapon	101144	name=콜드 체이서	source=SUPPLIED_DB	effect=3704	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=20	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	101145	name=다크 라이트닝	source=SUPPLIED_DB	effect=5524	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=20	max_damage=40	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# Dragon souls use the same +10 gate and flat 3% chance as the other +10 weapon skills.
+weapon	123001	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123002	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123003	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	effect_type=ATTACK_SKILL	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123004	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123005	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123006	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123007	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123666	name=에바의 일격/분노	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
+# 123900 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	123900	name=실렌의 일격/분노	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=10	element=EARTH
+# 202001: companion 9.2 candidate damage range
+weapon	202001	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=22	max_damage=42	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	202003	name=크리티컬 선 버스트	source=SUPPLIED_DB	effect=11760	base_chance=9	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=75	max_damage=150	damage_stat=INT	damage_stat_weight=3	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 202012: companion 9.2 candidate damage range; existing active damage formula and chance kept
+weapon	202012	name=다크 미티어	source=BALANCE_ESTIMATE	effect=12248	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=95	max_damage=105	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=LEGENDARY_SP	kind=SP_SCALE	chance_stat_before_enchant=true
+# 203003: Jin Hell Fire is a single area hit centered on the wielder, with a 60–100 starting range.
+weapon	203003	name=헬 파이어	source=BALANCE_ESTIMATE	kind=AREA	formula=STAT_SP	effect=11660	effect_target=ATTACKER	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=60	max_damage=100	element=FIRE	sp_weight=100	radius=4	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 203006: master 5.3 flat rate; existing active physical damage profile preserved
+weapon	203006	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=20	max_damage=30	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
+# 203011 Three hits. Recovery is capped to the actual loss credited to each hit.
+# 203011 uses the damage range in report 9.2 and the supplied item ID's attack effect.
+weapon	203011	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=10	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
+weapon	203015	name=다크 라이트닝	source=SUPPLIED_DB	effect=5524	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+# 203017: master 5.3 flat rate; existing active physical damage profile preserved
+weapon	203017	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=12	max_damage=35	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
+# 203020 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
+weapon	203020	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=5	drain_max=20	element=EARTH	magic=true	erase_mode=MR
+# 505010: master 5.3 flat rate; existing active physical damage profile preserved
+weapon	505010	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=15	max_damage=60	damage_stat=STR	damage_stat_weight=3	element=EARTH	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
+# 505012: master 5.3 flat rate; existing active physical damage profile preserved
+weapon	505012	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=30	max_damage=70	damage_stat=STR	damage_stat_weight=4	element=EARTH	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
+# 505013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
+weapon	505013	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+weapon	505015	name=소울 커터	source=SUPPLIED_DB	effect=7004	base_chance=10	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=70	max_damage=170	damage_stat=INT	damage_stat_weight=4	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	7000223	name=소울 커터	source=SUPPLIED_DB	effect=7004	base_chance=7	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=50	max_damage=150	damage_stat=INT	damage_stat_weight=4	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=INT_ADDER
+weapon	7000227	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
+
+# Legacy source snapshot audit. These are comment-only and never parsed as live triggers.
+# Columns: item_id, disposition, exact tb_itemskill_model data fields, exact weapon_skill data fields.
+# Legacy columns follow their dump schema order after item ID. | separates columns and - means no row.
+# The 25 armor-owned IDs include the 6 records whose legacy labels were weapon types.
+# audit	2	area_origin_and_target_ownership_under_review	악운의 단검|무기-광역(피격자)|0|20|1|none|0|40|80|none|0|5|0|17583|water|true	-
+# audit	12	enabled	바람칼날 단검|무기-단일(근거리)|0|5|0|none|0|30|50|str|1|0|0|22924|wind|false	-
+# audit	13	enabled	핑거 오브 데스|무기-대미지 독|0|5|0|intel|2|500|8000|intel|4|0|0|0|water|true	-
+# audit	35	event_custom_or_later_variant_provenance_unverified	수련자의 한손검|무기-단일(근거리)|0|5|0|none|1|5|10|none|0|0|0|1100|none|false	-
+# audit	44	enabled	고대 다크엘프의 검|무기-대미지 독|0|5|0|intel|2|500|8000|intel|4|0|0|0|water|true	-
+# audit	47	enabled	침묵의 검|무기-사일런스|0|10|1|intel|3|500|6000|none|0|0|0|2177|none|true	침묵의 검|5|0|0|0|64|16|2177|0|0|0
+# audit	48	event_custom_or_later_variant_provenance_unverified	수련자의 양손검|무기-단일(근거리)|0|5|0|none|1|5|10|none|0|0|0|1100|none|false	-
+# audit	54	enabled	커츠의 검|무기-단일(근거리)|0|7|1|intel|1|15|40|intel|3|0|0|10405|wind|true	-
+# audit	58	enabled	데스나이트의 불검|무기-단일(근거리)|0|7|1|intel|1|10|30|intel|4|0|0|11660|fire|true	데스나이트의불검|10|20|30|0|0|0|7300|0|0|0
+# audit	59	dormant_weapon_skill_only_baseline	-	나이트발드양손검|10|1|1|0|0|0|0|0|0|0
+# audit	60	enabled	둠 블레이드|무기-광역(피격자)|0|90|0|intel|2|80|180|intel|6|0|0|11473|fire|true	둠 블레이드|30|50|100|0|0|0|11473|0|0|0
+# audit	61	event_custom_or_later_variant_provenance_unverified	진명황의 집행검|무기-단일(근거리)|0|5|0|none|0|30|50|str|1|0|0|22898|none|false	-
+# audit	66	event_custom_or_later_variant_provenance_unverified	드래곤 슬레이어|무기-단일(근거리)|0|7|1|str|2|50|120|str|3|0|0|15926|fire|true	드래곤 슬레이어|20|5|10|0|0|0|0|0|0|0
+# audit	73	event_custom_or_later_variant_provenance_unverified	수련자의 이도류|무기-단일(근거리)|0|5|0|none|1|5|10|none|0|0|0|1100|none|false	-
+# audit	76	enabled	론드의 이도류|무기-단일(근거리)|0|9|1|intel|1|10|20|intel|2|0|1|10145|earth|true	론드의 이도류|15|30|50|0|0|0|10145|0|0|1
+# audit	86	red_shadow_hold_user_excluded	붉은그림자의 이도류|무기-단일(근거리)|0|5|0|none|0|30|55|dex|1|0|0|22854|none|false	-
+# audit	120	event_custom_or_later_variant_provenance_unverified	수련자의 지팡이|무기-단일(근거리)|0|5|0|none|1|5|10|none|0|0|0|1100|none|false	-
+# audit	121	enabled	얼음 여왕의 지팡이|무기-단일(근거리)|0|7|2|intel|1|30|100|intel|2|0|1|1810|water|true	얼음 여왕의 지팡이|25|30|50|0|0|0|1810|0|0|4
+# audit	124	enabled	바포메트의 지팡이|무기-단일(원거리)|0|8|1|intel|1|40|120|intel|2|0|1|7980|earth|true	-
+# audit	126	enabled	마나의 지팡이|무기-마나흡수|0|0|0|none|0|1|2|none|0|7|0|0|water|false	-
+# audit	127	enabled	강철 마나의 지팡이|무기-마나흡수|0|0|0|none|0|1|3|none|0|10|0|0|water|false	-
+# audit	134	enabled	수정결정체 지팡이|무기-단일(근거리)|0|5|1|intel|2|30|50|intel|2|0|2|10405|wind|true	수정결정체지팡이|20|20|20|0|0|0|0|0|0|0
+# audit	147	enabled	악마왕의 도끼|무기-디지즈|0|2|0|str|1|500|12000|str|3|0|1|13120|none|true	악마왕의 도끼|7|0|0|0|56|20|2230|0|0|0
+# audit	156	event_custom_or_later_variant_provenance_unverified	수련자의 크로우|무기-단일(근거리)|0|5|0|none|1|5|10|none|0|0|0|1100|none|false	-
+# audit	174	event_custom_or_later_variant_provenance_unverified	수련자의 석궁|무기-단일(원거리)|0|5|0|none|1|5|10|none|0|0|0|1100|none|false	-
+# audit	175	event_custom_or_later_variant_provenance_unverified	수련자의 활|무기-단일(근거리)|0|5|0|none|1|5|10|none|0|0|0|1100|none|false	-
+# audit	189	dormant_weapon_skill_only_baseline	-	흑왕궁|10|1|2|0|0|0|0|0|1|0
+# audit	191	enabled	살천의 활|무기-단일(근거리)|0|5|1|intel|1|20|30|intel|1|0|0|9361|wind|true	-
+# audit	202	area_origin_and_target_ownership_under_review	엘리스|무기-광역(타격자)|0|2|2|str|1|100|200|str|4|0|2|762|earth|false	-
+# audit	203	enabled	앨리스 8단계|무기-광역(피격자)|0|15|1|str|1|40|120|str|2|0|0|762|fire|true	앨리스_8|15|50|70|2|0|0|762|0|0|2
+# audit	204	enabled	진홍의 크로스보우|무기-홀드|0|5|0|intel|1|500|3000|intel|4|0|0|4184|earth|true	-
+# audit	205	enabled	달의 장궁|무기-단일(원거리)|0|4|0|dex|1|5|10|dex|0|0|0|6288|water|false	-
+# audit	256	event_custom_or_later_variant_provenance_unverified	할로윈 호박 장검|무기-단일(근거리)|0|5|0|intel|2|20|40|intel|2|0|0|11107|wind|true	할로윈 펌프킨 롱 소도|8|22|25|0|0|0|2750|0|0|1
+# audit	257	event_custom_or_later_variant_provenance_unverified	-	할로윈 롱 소도|8|20|15|0|0|0|2750|0|0|1
+# audit	258	event_custom_or_later_variant_provenance_unverified	-	얼티메이트 할로윈 롱 소도|8|20|15|0|0|0|2750|0|0|1
+# audit	307	event_custom_or_later_variant_provenance_unverified	아놀드의 양손검|무기-단일(근거리)|0|5|1|intel|1|20|40|intel|2|0|0|3939|wind|true	-
+# audit	308	event_custom_or_later_variant_provenance_unverified	아놀드의 지팡이|무기-단일(근거리)|0|5|1|intel|1|20|40|intel|2|0|0|3939|wind|true	-
+# audit	309	event_custom_or_later_variant_provenance_unverified	아놀드의 검|무기-단일(근거리)|0|5|1|intel|1|20|40|intel|2|0|0|3939|wind|true	-
+# audit	310	event_custom_or_later_variant_provenance_unverified	아놀드의 활|무기-단일(근거리)|0|4|1|intel|1|20|40|intel|2|0|0|3939|wind|true	-
+# audit	311	event_custom_or_later_variant_provenance_unverified	아놀드의 이도류|무기-단일(근거리)|0|5|1|intel|1|20|40|intel|2|0|0|3939|wind|true	-
+# audit	312	event_custom_or_later_variant_provenance_unverified	아놀드의 체인소드|무기-단일(근거리)|0|5|1|intel|1|20|40|intel|4|0|0|3939|wind|true	-
+# audit	313	event_custom_or_later_variant_provenance_unverified	아놀드의 키링크|무기-단일(근거리)|0|5|1|intel|1|20|40|intel|4|0|0|3939|wind|true	-
+# audit	314	event_custom_or_later_variant_provenance_unverified	아놀드의 도끼|무기-단일(근거리)|0|5|1|intel|1|20|40|intel|4|0|0|3939|wind|true	-
+# audit	315	enabled	영웅의 지팡이|무기-마나흡수|0|5|1|none|1|1|4|none|0|10|0|0|none|false	-
+# audit	317	enabled	영웅의 단검|무기-체력흡수|0|0|0|none|0|2|7|none|0|0|0|0|none|false	-
+# audit	318	event_custom_or_later_variant_provenance_unverified	영웅의 이도류|무기-단일(근거리)|0|5|1|str|1|10|80|str|2|0|0|16018|fire|false	-
+# audit	319	event_custom_or_later_variant_provenance_unverified	영웅의 한손검|무기-단일(근거리)|0|5|0|str|1|10|80|str|2|0|0|16024|wind|false	-
+# audit	321	event_custom_or_later_variant_provenance_unverified	콜로세움:단검|무기-단일(근거리)|0|15|0|str|1|50|200|str|4|0|0|11746|none|true	-
+# audit	322	event_custom_or_later_variant_provenance_unverified	콜로세움:양손검|무기-단일(근거리)|0|15|0|str|1|50|200|str|4|0|0|11473|none|true	-
+# audit	323	event_custom_or_later_variant_provenance_unverified	콜로세움:활|무기-단일(원거리)|0|15|0|dex|1|50|200|dex|4|0|0|16060|none|true	-
+# audit	324	event_custom_or_later_variant_provenance_unverified	콜로세움:지팡이|무기-단일(근거리)|0|15|0|intel|1|50|200|intel|4|0|0|11746|none|true	-
+# audit	325	event_custom_or_later_variant_provenance_unverified	콜로세움:이도류|무기-단일(근거리)|0|15|0|str|1|50|200|str|4|0|0|762|none|true	-
+# audit	326	event_custom_or_later_variant_provenance_unverified	콜로세움:크로우|무기-단일(근거리)|0|15|0|str|1|50|200|str|4|0|0|762|none|true	-
+# audit	327	event_custom_or_later_variant_provenance_unverified	콜로세움:체인소드|무기-단일(근거리)|0|15|0|str|1|50|200|str|4|0|0|762|none|true	-
+# audit	328	event_custom_or_later_variant_provenance_unverified	콜로세움:키링크|무기-단일(근거리)|0|15|0|str|1|50|200|str|4|0|0|16060|none|true	-
+# audit	329	event_custom_or_later_variant_provenance_unverified	콜로세움:도끼|무기-단일(근거리)|0|15|0|str|1|50|200|str|4|0|0|16024|none|true	-
+# audit	506	enabled	테베 오시리스의 양손검|무기-단일(근거리)|0|5|1|intel|2|20|40|intel|2|0|0|6985|earth|true	테베 오시리스의 양손검|9|37|43|0|0|0|6985|0|0|0
+# audit	507	enabled	테베 오시리스의 이도류|무기-단일(근거리)|0|5|1|intel|0|20|40|intel|5|0|0|6985|earth|true	테베 오시리스의 이도류|9|37|43|0|0|0|6985|0|0|0
+# audit	508	enabled	테베 오시리스의 활|무기-단일(근거리)|0|5|1|intel|0|20|40|intel|5|0|0|6985|earth|true	테베 오시리스의 활|9|37|43|0|0|0|6985|0|0|0
+# audit	509	enabled	테베 오시리스의 지팡이|무기-단일(근거리)|0|5|1|intel|0|20|40|intel|5|0|0|6985|earth|true	테베 오시리스의 지팡이|9|37|43|0|0|0|6985|0|0|0
+# audit	540	enabled	지배자의 살귀검|무기-체력흡수|0|0|0|none|0|4|8|none|0|0|0|0|none|false	-
+# audit	542	enabled	지배자의 척살궁|무기-마나흡수(대미지 가중)|0|5|1|dex|2|10|40|dex|2|0|0|8152|water|true	-
+# audit	543	no_verified_historical_attack_contract	지배자의 지팡이|무기-단일(근거리)|0|5|1|intel|2|70|180|intel|4|0|0|10405|water|true	-
+# audit	544	enabled	지배자의 파멸도|무기-홀드|0|5|1|str|2|500|3000|str|4|0|0|4184|earth|true	-
+# audit	545	enabled	지배자의 절풍검|무기-체력흡수|0|0|0|none|0|4|8|none|0|0|0|0|none|false	-
+# audit	546	area_origin_and_target_ownership_under_review	지배자의 키링크|무기-광역(피격자)|0|5|1|intel|1|70|180|intel|4|0|0|12248|fire|true	-
+# audit	600	enabled	뇌신검|무기-단일(근거리)|0|5|0|intel|1|20|40|none|0|0|0|3940|water|true	-
+# audit	601	enabled	파멸의 대검|무기-체력흡수|0|0|0|none|0|2|5|none|0|0|0|0|earth|false	-
+# audit	602	enabled	마력의 단검|무기-마나흡수|0|0|0|none|0|1|2|none|0|1|0|0|water|false	-
+# audit	603	enabled	천사의 지팡이|무기-턴 언데드|0|10|1|intel|0|0|0|none|0|1|0|754|none|true	-
+# audit	604	enabled	혹한의 창|무기-단일(근거리)|0|5|0|intel|2|20|50|none|0|0|0|3704|water|true	-
+# audit	605	enabled	광풍의 도끼|무기-단일(근거리)|0|5|0|intel|1|20|40|intel|0|0|0|5524|wind|true	-
+# audit	614	enabled	쿠쿨칸의 창|무기-단일(근거리)|0|5|0|intel|2|20|40|intel|0|0|0|6985|earth|true	쿠쿨칸의 창|6|37|43|0|0|0|7179|0|0|0
+# audit	615	enabled	쿠쿨칸의 건틀렛|무기-단일(근거리)|0|5|0|intel|2|20|40|intel|0|0|0|6985|earth|true	쿠쿨칸의 건틀렛|6|37|43|0|0|0|7179|0|0|0
+# audit	616	enabled	축복받은 태풍의 도끼|무기-단일(근거리)|10|10|1|str|1|30|40|str|3|0|0|7977|wind|false	-
+# audit	618	enabled	축복받은 섬멸자의 체인소드|무기-단일(근거리)|10|10|1|str|1|20|40|str|3|0|0|13987|wind|false	-
+# audit	619	enabled	축복받은 커츠의 검|무기-단일(근거리)|0|10|1|intel|1|40|60|intel|3|0|0|10405|wind|true	-
+# audit	620	enabled	축복받은 제로스의 지팡이|무기-단일(근거리)|0|9|1|intel|1|100|200|intel|4|0|1|11760|fire|true	-
+# audit	621	enabled	초보자의 냉한의 키링크|무기-마나흡수(대미지 가중)|0|7|1|intel|2|30|80|intel|2|0|2|6553|water|true	-
+# audit	622	enabled	축복받은 악몽의 장궁|무기-카오틱 추가 타격(단일근거리)|10|9|1|dex|1|30|50|dex|3|0|0|13541|wind|false	-
+# audit	625	enabled	축복받은 데스나이트의 불검|무기-단일(근거리)|0|10|1|intel|1|30|50|intel|4|0|0|11660|fire|true	-
+# audit	626	enabled	축복받은 론드의 이도류|무기-단일(근거리)|0|12|1|intel|1|30|40|intel|2|0|1|10145|earth|true	-
+# audit	1010	enabled	악마왕의 양손검|무기-디지즈|0|2|0|str|1|500|12000|str|3|0|1|13120|none|true	악마왕의 양손검|7|0|0|0|56|20|2230|0|0|0
+# audit	1011	enabled	악마왕의 이도류|무기-디지즈|0|2|0|str|1|500|12000|str|3|0|1|13120|none|true	악마왕의 이도류|7|0|0|0|56|20|2230|0|0|0
+# audit	1012	enabled	악마왕의 지팡이|무기-마나흡수(디지즈)|0|2|0|intel|1|500|12000|intel|3|0|1|13120|none|true	악마왕의 지팡이|7|0|0|0|56|20|2230|0|0|0
+# audit	1013	enabled	악마왕의 창|무기-디지즈|0|2|0|str|1|500|12000|str|3|0|1|13120|none|true	악마왕의 창|7|0|0|0|56|20|2230|0|0|0
+# audit	1014	enabled	악마왕의 활|무기-디지즈|0|2|0|dex|1|500|12000|dex|3|0|1|13120|none|true	악마왕의 활|7|0|0|0|56|20|2230|0|1|0
+# audit	1104	enabled	영웅의 체인소드|무기-체력흡수|0|0|0|none|0|4|9|none|0|0|0|0|none|false	-
+# audit	1108	enabled	숨겨진 마족의 체인소드|무기-체력흡수(대미지 가중)|0|3|1|intel|2|5|15|intel|2|0|0|8192|water|false	-
+# audit	1109	enabled	숨겨진 마족의 크로우|무기-체력흡수(대미지 가중)|0|3|1|intel|2|5|15|intel|2|0|0|8192|water|false	-
+# audit	1110	enabled	숨겨진 마족의 지팡이|무기-마나흡수(대미지 가중)|0|3|1|intel|4|15|25|intel|6|0|0|8194|water|true	-
+# audit	1111	enabled	숨겨진 마족의 활|무기-마나흡수(대미지 가중)|0|3|1|intel|2|15|25|intel|2|0|0|8194|water|true	숨겨진 마족의활|7|1|2|0|0|0|0|0|1|0
+# audit	1112	enabled	숨겨진 마족의 키링크|무기-마나흡수(대미지 가중)|0|3|1|intel|2|15|25|intel|6|0|0|8194|water|true	-
+# audit	1113	enabled	숨겨진 마족의 검|무기-체력흡수(대미지 가중)|0|3|1|intel|2|5|15|intel|2|0|0|8192|water|false	-
+# audit	1115	enabled	신묘한 장검|무기-체력흡수(대미지 가중)|0|5|1|intel|2|10|40|intel|2|0|0|8150|water|false	-
+# audit	1116	enabled	신묘한 지팡이|무기-마나흡수(대미지 가중)|0|5|1|intel|4|10|40|intel|6|0|0|8152|water|true	-
+# audit	1117	enabled	신묘한 크로우|무기-체력흡수(대미지 가중)|0|5|1|intel|2|10|40|intel|2|0|0|8150|water|false	-
+# audit	1118	enabled	신묘한 장궁|무기-마나흡수(대미지 가중)|0|5|1|intel|2|5|50|intel|2|0|0|8152|water|true	-
+# audit	1119	enabled	극한의 체인소드|무기-체력흡수(대미지 가중)|0|5|1|intel|1|10|30|intel|2|0|0|3687|water|true	-
+# audit	1120	enabled	냉한의 키링크|무기-마나흡수(대미지 가중)|0|7|1|intel|2|30|80|intel|2|0|2|6553|water|true	냉한의 키링크|7|1|1|0|0|0|0|0|0|0
+# audit	1123	enabled	블러드 서커|무기-체력흡수|0|0|0|none|0|3|7|none|0|0|0|0|earth|false	-
+# audit	1124	enabled	파괴의 크로우|무기-단일(근거리)|0|5|0|intel|1|20|40|intel|2|0|0|9359|earth|true	-
+# audit	1125	enabled	파괴의 이도류|무기-단일(근거리)|0|5|0|intel|1|20|40|intel|2|0|0|9359|earth|true	-
+# audit	1135	enabled	공명의 키링크|무기-단일(근거리)|0|5|1|intel|2|20|40|intel|2|0|0|5201|wind|true	-
+# audit	1136	enabled	악몽의 장궁|무기-카오틱 추가 타격(단일근거리)|10|3|1|dex|1|20|40|dex|3|0|0|13541|wind|false	-
+# audit	1137	alignment_physical_owned_by_equipment	진노의 크로우|무기-카오틱 추가 타격|0|0|0|none|0|0|10|none|0|1|2|0|none|false	-
+# audit	1509	enabled	-	축복 테베 오시리스의 지팡이|9|37|43|0|0|0|6985|0|0|0
+# audit	14012	wind_blade_variant_unverified	진화바칼|무기-단일(근거리)|10|4|2|none|1|30|50|str|1|0|0|8032|wind|false	-
+# audit	14061	event_custom_or_later_variant_provenance_unverified	진화집행|무기-단일(근거리)|0|4|2|none|0|30|50|str|1|0|0|5524|none|false	-
+# audit	14086	red_shadow_variant_unverified	진화이도류|무기-단일(근거리)|0|4|2|none|0|30|55|dex|1|0|0|13541|none|false	-
+# audit	14134	event_custom_or_later_variant_provenance_unverified	진화수결지|무기-단일(근거리)|0|5|2|none|2|30|50|intel|2|0|0|13120|wind|true	진화수결지|100|200|100|0|76|0|16060|0|0|0
+# audit	22200	armor_trigger_owner	파푸리온의 완력|방어구-체력회복|0|10|0|none|0|30|50|str|2|7|5|2187|none|true	-
+# audit	22201	armor_trigger_owner	파푸리온의 예지력|방어구-체력회복|0|10|0|none|0|30|50|str|2|7|5|2187|none|true	-
+# audit	22202	armor_trigger_owner	파푸리온의 인내력|방어구-체력회복|0|10|0|none|0|30|50|dex|2|7|5|2187|none|true	-
+# audit	22203	armor_trigger_owner	파푸리온의 마력|방어구-체력회복|0|10|0|none|0|30|50|intel|2|7|5|2187|none|true	-
+# audit	22204	armor_trigger_owner	린드비오르의 완력|방어구-마나회복|0|10|0|none|0|5|25|str|2|7|10|2188|none|true	-
+# audit	22205	armor_trigger_owner	린드비오르의 예지력|방어구-마나회복|0|10|0|none|0|5|25|str|2|7|10|2188|none|true	-
+# audit	22206	armor_trigger_owner	린드비오르의 인내력|방어구-마나회복|0|10|0|none|0|5|25|dex|2|7|10|2188|none|true	-
+# audit	22207	armor_trigger_owner	린드비오르의 마력|방어구-마나회복|0|10|0|none|0|5|25|intel|2|7|10|2188|none|true	-
+# audit	22208	armor_trigger_owner	발라카스의 완력|무기-확률치명타|0|10|1|none|0|20|40|str|4|7|3|15841|none|false	-
+# audit	22209	armor_trigger_owner	발라카스의 예지력|무기-확률치명타|0|10|1|none|0|20|40|str|4|7|3|15841|none|false	-
+# audit	22210	armor_trigger_owner	발라카스의 인내력|무기-확률치명타|0|10|1|none|0|20|40|dex|4|7|3|15841|none|false	-
+# audit	22211	armor_trigger_owner	발라카스의 마력|무기-확률치명타|0|10|1|none|0|20|40|intel|4|7|3|15841|none|false	-
+# audit	22226	armor_trigger_owner	스냅퍼의 체력 반지|방어구-확률리덕션|0|0|0|none|0|20|20|none|0|0|0|12118|none|false	-
+# audit	22229	armor_trigger_owner	룸티스의붉은빛귀걸이|방어구-확률리덕션|5|1|1|none|0|20|20|none|0|0|0|12118|none|false	-
+# audit	22263	armor_trigger_owner	반역자의 방패|방어구-확률리덕션|0|0|2|none|0|30|50|none|0|0|0|6320|none|false	-
+# audit	101137	enabled	공명의 키링크|무기-단일(근거리)|0|5|1|intel|2|20|40|intel|2|0|0|5201|wind|true	-
+# audit	101138	enabled	달의 장궁|무기-단일(원거리)|0|4|0|dex|1|5|10|dex|0|0|0|6288|water|false	-
+# audit	101140	enabled	파괴의 이도류|무기-단일(근거리)|0|5|0|intel|1|20|40|intel|2|0|0|9359|earth|true	-
+# audit	101141	enabled	뇌신검|무기-단일(근거리)|0|5|0|intel|1|20|40|none|0|0|0|3940|water|true	-
+# audit	101143	enabled	파멸의 대검|무기-체력흡수|0|0|0|none|0|2|5|none|0|0|0|0|earth|false	-
+# audit	101144	enabled	혹한의 창|무기-단일(근거리)|0|5|0|intel|2|20|50|none|0|0|0|3704|water|true	-
+# audit	101145	enabled	질풍의 도끼|무기-단일(근거리)|0|5|0|intel|2|20|40|none|0|0|0|5524|wind|true	-
+# audit	123001	enabled	발라카스의 장검|무기-단일(근거리)|10|10|2|none|0|30|60|none|2|0|0|7562|none|true	-
+# audit	123002	enabled	발라카스의 양손검|무기-단일(근거리)|10|10|2|none|0|30|60|none|2|0|0|7562|none|true	-
+# audit	123003	enabled	파푸리온의 장궁|무기-단일(원거리)|10|10|2|none|0|30|60|none|2|0|0|7583|none|true	-
+# audit	123004	enabled	파푸리온의 이도류|무기-단일(근거리)|10|10|2|none|0|30|60|none|2|0|0|7583|none|true	-
+# audit	123005	enabled	안타라스의 지팡이|무기-단일(근거리)|0|5|2|none|0|30|60|none|2|0|0|7569|none|true	-
+# audit	123006	enabled	안타라스의 도끼|무기-단일(근거리)|10|10|2|none|0|30|60|none|2|0|0|7569|none|true	-
+# audit	123007	enabled	린드비오르의 체인소드|무기-단일(근거리)|10|10|2|none|0|30|60|none|2|0|0|7576|none|true	-
+# audit	123008	enabled	린드비오르의 키링크|무기-단일(근거리)|0|5|2|none|0|30|60|none|2|0|0|7576|none|true	-
+# audit	123666	enabled	에바의 서약|무기-마나흡수|0|0|0|none|0|1|3|none|0|10|0|0|water|false	-
+# audit	123900	enabled	실렌의 결의 |무기-체력흡수|0|0|0|none|0|3|10|none|0|0|0|0|earth|false	-
+# audit	123999	event_custom_or_later_variant_provenance_unverified	사신의 검|무기-단일(근거리)|0|5|0|none|0|35|55|str|1|0|0|18535|none|true	-
+# audit	200002	event_custom_or_later_variant_provenance_unverified	(축)악운의 단검|무기-악운의 단검|0|5|1|none|0|0|0|none|0|1|4|0|fire|true	-
+# audit	200172	event_custom_or_later_variant_provenance_unverified	-	할로윈 지팡이|8|22|50|0|0|0|2750|0|0|1
+# audit	202000	dormant_weapon_skill_only_baseline	-	지휘의검|10|50|50|0|0|0|166|0|0|0
+# audit	202001	enabled	환영의 체인소드|무기-단일(근거리)|0|5|0|intel|1|20|50|none|0|0|0|7398|wind|true	-
+# audit	202002	alignment_physical_owned_by_equipment	붉은 기사의 대검|무기-카오틱 추가 타격|0|0|0|none|0|0|10|none|0|1|2|0|none|false	-
+# audit	202003	enabled	제로스의 지팡이|무기-단일(근거리)|0|9|1|intel|1|75|150|intel|3|0|1|11760|fire|true	-
+# audit	202011	gaia_evil_trick_user_excluded	가이아의 격노|무기-단일(원거리)|0|4|2|none|0|30|50|dex|1|0|0|19465|none|false	가이아의 격노|50|50|50|0|0|0|0|0|1|0
+# audit	202012	enabled	히페리온의 절망|무기-단일(근거리)|0|5|1|intel|1|35|55|intel|2|0|0|12248|fire|true	-
+# audit	202013	kronos_hp_drain_user_excluded	크로노스의 공포|무기-단일(근거리)|0|5|0|none|0|35|55|str|1|0|0|22846|none|true	크로노스의 공포|30|60|20|0|0|0|0|0|0|0
+# audit	202014	event_custom_or_later_variant_provenance_unverified	타이탄의 분노|무기-단일(근거리)|0|5|1|none|0|35|55|str|1|0|0|15926|fire|false	타이탄의 분노|20|5|15|0|0|0|0|0|0|0
+# audit	203002	alignment_physical_owned_by_equipment	(축)붉은 기사의 대검|무기-카오틱 추가 타격|0|0|0|none|0|0|12|none|0|1|4|0|none|false	-
+# audit	203003	enabled	데스나이트의 불검:진|무기-광역(타격자)|0|5|0|intel|2|20|120|intel|6|0|0|11660|fire|true	데스나이트불검(진)|20|100|30|0|0|0|7300|0|0|0
+# audit	203006	enabled	태풍의 도끼|무기-단일(근거리)|10|7|1|str|1|20|30|str|3|0|0|7977|wind|false	-
+# audit	203011	enabled	숨겨진 마족의 도끼|무기-체력흡수(대미지 가중)|0|3|1|intel|2|5|15|intel|2|0|0|8192|water|false	-
+# audit	203015	enabled	질풍의 도끼|무기-단일(근거리)|0|5|0|intel|1|20|40|none|0|0|0|5524|wind|true	-
+# audit	203017	enabled	섬멸자의 체인소드|무기-단일(근거리)|10|7|1|str|1|12|35|str|3|0|0|13987|wind|false	-
+# audit	203019	independent_legacy_critical_owner_unverified	포르세의 검|무기-확률치명타|0|5|1|none|0|10|20|str|2|3|1|0|none|false	-
+# audit	203020	enabled	생명의 단검|무기-체력흡수|0|0|0|none|0|5|20|none|0|0|0|0|earth|true	-
+# audit	222332	armor_trigger_owner	스냅퍼의 체력 반지|방어구-확률리덕션|0|0|0|none|0|20|20|none|0|0|0|12118|none|false	-
+# audit	222337	armor_trigger_owner	축복받은 룸티스의붉은빛귀걸이|방어구-확률리덕션|4|1|1|none|0|20|20|none|0|0|0|12118|none|false	-
+# audit	222340	armor_trigger_owner	룸티스의 검은빛 귀걸이|무기-확률치명타(검귀)|5|1|1|none|0|20|20|none|0|0|0|13931|none|false	-
+# audit	222341	armor_trigger_owner	(축)룸티스의 검은빛 귀걸이|무기-확률치명타(검귀)|4|1|1|none|0|20|20|none|0|0|0|13931|none|false	-
+# audit	505010	enabled	진 싸울아비 대검|무기-단일(근거리)|10|5|1|str|1|15|60|str|3|0|0|8032|earth|false	-
+# audit	505012	enabled	(축) 진 싸울아비 대검|무기-단일(근거리)|10|5|1|str|1|30|70|str|4|0|0|8032|earth|false	-
+# audit	505013	enabled	악마왕의 체인소드|무기-디지즈|0|2|0|str|1|500|12000|str|3|0|1|13120|none|true	악마왕의 체인소드|7|0|0|0|56|20|2230|0|0|0
+# audit	505015	enabled	축복받은 살기의 키링크|무기-단일(근거리)|0|10|1|intel|1|70|170|intel|4|0|0|7004|fire|true	-
+# audit	900029	armor_trigger_owner	용의 호박 갑옷|방어구-체력회복|0|6|0|none|0|15|30|none|2|7|3|2183|none|true	-
+# audit	900045	armor_trigger_owner	신성한 요정족 판금 갑옷|방어구-체력회복|0|5|0|none|0|10|30|none|2|7|2|13431|none|true	-
+# audit	900046	armor_trigger_owner	신성한 요정족 방패|방어구-확률리덕션|0|0|2|none|0|10|10|none|0|0|0|14543|none|false	-
+# audit	900070	armor_trigger_owner	(축)신성한 요정족 판금 갑옷|방어구-체력회복|0|6|0|none|0|15|35|none|2|7|3|13431|none|true	-
+# audit	900071	armor_trigger_owner	(축)신성한 요정족 방패|방어구-확률리덕션|0|0|2|none|0|12|15|none|0|0|0|14543|none|false	-
+# audit	900090	armor_trigger_owner	반역자의 투구|방어구-확률리덕션|0|0|1|none|0|20|30|none|0|0|0|6320|none|false	-
+# audit	2202011	gaia_variant_unverified	진화격노|무기-단일(원거리)|0|4|2|none|2|30|50|dex|1|0|0|6288|none|false	-
+# audit	2202012	event_custom_or_later_variant_provenance_unverified	진화 절망|무기-단일(근거리)|0|5|2|none|1|35|55|intel|2|0|0|12248|fire|true	-
+# audit	2202013	kronos_variant_unverified	진화공포|무기-단일(근거리)|0|5|2|none|0|35|55|str|1|0|0|7398|none|true	-
+# audit	2202014	event_custom_or_later_variant_provenance_unverified	진화타이탄|무기-단일(근거리)|0|5|2|none|0|35|55|str|1|0|0|15926|fire|false	-
+# audit	7000136	event_custom_or_later_variant_provenance_unverified	영웅의 활|무기-단일(근거리)|0|5|1|dex|1|8|60|dex|2|0|0|16022|wind|false	-
+# audit	7000143	training_mana_staff_legacy_cap_zero	수련자의 강철 마나의 지팡이|무기-마나흡수|0|0|0|none|0|1|3|none|0|0|0|0|water|false	-
+# audit	7000213	event_custom_or_later_variant_provenance_unverified	영웅의 키링크|무기-단일(근거리)|0|5|1|intel|1|30|130|intel|2|0|0|16020|none|true	영웅의 키링크|23|20|10|0|0|0|0|0|0|0
+# audit	7000223	enabled	살기의 키링크|무기-단일(근거리)|0|7|1|intel|1|50|150|intel|4|0|0|7004|fire|true	-
+# audit	7000227	enabled	기사단의 지팡이|무기-마나흡수|0|0|0|none|0|1|2|none|0|7|0|0|water|false	-
+# label-only	7	플라즈마	no_source_proc_row
+# label-only	105	디지즈	no_source_proc_row
+# label-only	283	라이트닝 스트라이크	no_source_proc_row
+# label-only	294	라이트닝 스트라이크	no_source_proc_row
+# label-only	9000	플라즈마	no_source_proc_row
+# label-only	9001	플라즈마	no_source_proc_row
+# label-only	9002	플라즈마	no_source_proc_row
+# label-only	9003	플라즈마	no_source_proc_row
+# label-only	123333	테이아의 일격/분노	no_source_proc_row
+# label-only	123444	단테스의 일격/분노	no_source_proc_row
+# label-only	123555	파아그리오의 일격/분노	no_source_proc_row
+# label-only	123777	아인하사드의 일격/분노	no_source_proc_row
+# label-only	123800	사이하의 일격/분노	no_source_proc_row
+# label-only	123888	그랑카인의 일격/분노	no_source_proc_row
+# label-only	124111	아우라키아의 일격/분노	no_source_proc_row
+# label-only	505002	라이트닝 스트라이크	no_source_proc_row
+# label-only	505005	라이트닝 스트라이크	no_source_proc_row
+# label-only	505008	홀드	red_shadow_hold_variant_excluded
+# label-only	7000086	홀드	red_shadow_hold_variant_excluded
+# label-only	7000134	라이트닝 스트라이크	no_source_proc_row
+# label-only	7000137	일렉트릭 쇼크	no_source_proc_row
+# label-only	7000140	팬텀 쇼크	no_source_proc_row
+# label-only	7000141	레져넌스 쇼크	no_source_proc_row
+# label-only	7000142	베놈 블레이즈	no_source_proc_row
+# label-only	7000214	블레이즈 쇼크	no_source_proc_row
+# label-only	7000215	블레이즈 쇼크	no_source_proc_row
+# label-only	7000216	블레이즈 쇼크	no_source_proc_row
+# label-only	7000217	블레이즈 쇼크	no_source_proc_row
+# label-only	7000218	블레이즈 쇼크	no_source_proc_row
+# label-only	7000219	블레이즈 쇼크	no_source_proc_row
+# label-only	7000220	블레이즈 쇼크	no_source_proc_row
+# label-only	7000221	블레이즈 쇼크	no_source_proc_row
+# label-only	7000226	SP+1	no_source_proc_row
+# label-only	70002319	디지즈	no_source_proc_row
+# label-only	70002320	디지즈	no_source_proc_row
+# label-only	70002321	디지즈	no_source_proc_row

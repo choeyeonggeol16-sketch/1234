@@ -1,11 +1,10 @@
 package l1j.server.server.model.character.skill;
 
 import java.util.Random;
-import java.util.concurrent.ThreadLocalRandom;
 
-import l1j.server.server.datatables.SkillsTable;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.core.MagicEffectApplier;
@@ -21,6 +20,7 @@ import l1j.server.server.model.character.skill.helper.SkillTargetingHelper;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.helper.SummonHelper;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 
 public class L1SkillUse {
@@ -37,6 +37,8 @@ public class L1SkillUse {
 	private static final int NPC_NPC = 4;
 
 	private L1Skills _skill;
+	private CSkillDB skillSnapshot;
+	private CSkillDB npcCastSnapshot;
 
 	private int _skillId;
 	private int _shockStunDuration;
@@ -89,7 +91,9 @@ public class L1SkillUse {
 	// =====================================================
 	public enum FailReason {
 		NONE,
-		INVALID_TARGET
+		INVALID_TARGET,
+		SAFE_ZONE_MELEE_MISS,
+		SAFE_ZONE_MELEE_REJECTED
 	}
 
 	private FailReason _failReason = FailReason.NONE;
@@ -221,6 +225,8 @@ public class L1SkillUse {
 		resetStateForCheck();
 
 		_skill = null;
+		skillSnapshot = null;
+		npcCastSnapshot = null;
 		_skillId = 0;
 		_targetID = 0;
 		_targetX = 0;
@@ -233,7 +239,12 @@ public class L1SkillUse {
 	}
 
 	public boolean initSkill(int skillid, int x, int y, int time, int type) {
-		_skill = SkillsTable.getInstance().getTemplate(skillid);
+		return initSkill(skillid, x, y, time, type, false);
+	}
+
+	public boolean initSkill(int skillid, int x, int y, int time, int type, boolean npcCast) {
+		skillSnapshot = npcCastSnapshot == null ? CSkillDB.getInstance() : npcCastSnapshot;
+		_skill = npcCast ? skillSnapshot.getNpcTemplate(skillid) : skillSnapshot.getTemplate(skillid);
 		_skillId = skillid;
 		_targetX = x;
 		_targetY = y;
@@ -388,8 +399,13 @@ public class L1SkillUse {
 			int timeSecs,
 			int type,
 			int leverage) {
+		if (attacker == null || skillId <= 0) return false;
+		return castNpc(attacker, skillId, targetId, x, y, message, timeSecs, type, leverage, CSkillDB.getInstance());
+	}
 
-		if (attacker == null || skillId <= 0) {
+	public static boolean castNpc(L1Character attacker, int skillId, int targetId, int x, int y,
+			String message, int timeSecs, int type, int leverage, CSkillDB snapshot) {
+		if (attacker == null || skillId <= 0 || snapshot == null) {
 			return false;
 		}
 
@@ -397,6 +413,7 @@ public class L1SkillUse {
 		final L1SkillUse su = pool.acquire();
 
 		try {
+			su.npcCastSnapshot = snapshot;
 			if (leverage > 0) {
 				su.setLeverage(leverage);
 			}
@@ -414,18 +431,28 @@ public class L1SkillUse {
 				return false;
 			}
 
-			su.handleCommands(
-					null,
-					skillId,
-					targetId,
-					x,
-					y,
-					message,
-					timeSecs,
-					type,
-					attacker);
-
-			return true;
+			// NPC-specific synchronous path: handleCommands() swallows
+			// Throwable and returns void, so reporting true after calling it
+			// incorrectly marks a failed cast as UseSkillFinished(well=true).
+			// Execute the same checked path, but preserve the actual outcome.
+			try {
+				if (!su.ensureChecked(null, skillId, targetId, x, y,
+						message, timeSecs, type, attacker)) {
+					return false;
+				}
+				// executeNormal() silently returns when LOS/target rules
+				// disallow the cast. That is not a successful NPC action.
+				if (type == TYPE_NORMAL && !su.canRunNormal()) {
+					return false;
+				}
+				su.executeByType(type, skillId);
+				return true;
+			} catch (Throwable t) {
+				t.printStackTrace();
+				return false;
+			} finally {
+				su.resetChecked();
+			}
 
 		} finally {
 			pool.release(su);
@@ -552,17 +579,20 @@ public class L1SkillUse {
 	}
 
 	private void executeByType(int type, int skillId) {
+        final boolean revealingSelf = _player != null && SkillUseHelper.isInvisibilityRevealSkill(skillId)
+                && _player.isInvisble();
 		switch (type) {
 		case TYPE_NORMAL:
-			executeNormal(skillId);
+			executeNormal(skillId, revealingSelf);
 			break;
 		case TYPE_LOGIN:
 			runSkill();
 			break;
 		case TYPE_SPELLSC:
+			cancelMoebiusForCast(skillId);
 			runSkill();
 			sendGrfx(true);
-			setDelay();
+			setDelay(revealingSelf);
 			break;
 		case TYPE_GMBUFF:
 			runSkill();
@@ -577,10 +607,11 @@ public class L1SkillUse {
 		}
 	}
 
-	private void executeNormal(int skillId) {
+	private void executeNormal(int skillId, boolean revealingSelf) {
 		if (!canRunNormal()) {
 			return;
 		}
+		cancelMoebiusForCast(skillId);
 
 		final boolean preGfx = isSpecialOrderSkill(skillId);
 
@@ -594,7 +625,11 @@ public class L1SkillUse {
 			sendGrfx(true);
 		}
 		sendFailMessageHandle();
-		setDelay();
+		setDelay(revealingSelf);
+	}
+
+	private void cancelMoebiusForCast(int skillId) {
+		if (skillId != L1SkillId.MOEBIUS && _user instanceof L1PcInstance pc) pc.cancelMoebius();
 	}
 
 	private boolean canRunNormal() {
@@ -625,7 +660,7 @@ public class L1SkillUse {
 		case L1SkillId.TELEPORT:
 		case L1SkillId.MASS_TELEPORT:
 		case L1SkillId.TELEPORT_TO_MATHER:
-			_player.tpEndFinish();
+			_player.RejectTeleportRequest();
 			break;
 		default:
 			break;
@@ -692,6 +727,18 @@ public class L1SkillUse {
 
 	public void fail(FailReason reason) {
 		_failReason = reason != null ? reason : FailReason.NONE;
+	}
+
+	public void exResolveSafeZoneMeleeSkill(L1PcInstance target) {
+		final boolean admitted = target != _player && target.getMap() == _player.getMap()
+				&& !target.isDead() && !target.get_teleport()
+				&& exTargetAt(0) == target && exTargetCalcAt(0);
+		fail(admitted ? FailReason.SAFE_ZONE_MELEE_MISS : FailReason.SAFE_ZONE_MELEE_REJECTED);
+		clearTargets();
+	}
+
+	public FailReason exFailReason() {
+		return _failReason;
 	}
 
 	private FailReason consumeFailReason() {
@@ -839,7 +886,7 @@ public class L1SkillUse {
 	public int hdCalcTypePcPc() { return PC_PC; }
 	public int hdCalcTypeNpcPc() { return NPC_PC; }
 	public int hdSkillCastGfx() { return _skill != null ? _skill.getCastGfx() : 0; }
-	public Random hdRandom() { return ThreadLocalRandom.current(); }
+	public Random hdRandom() { return GameRandom.current(); }
 	public void hdSetShockStunDuration(int ms) { _shockStunDuration = ms; }
 	public void hdSetEarthBindDuration(int ms) { _earthBindDuration = ms; }
 	public int hdSkillsBegin() { return L1SkillId.SKILLS_BEGIN; }
@@ -889,6 +936,7 @@ public class L1SkillUse {
 	public void exSetMpConsume(int value) { _mpConsume = value; }
 	public void exSetHpConsume(int value) { _hpConsume = value; }
 	public L1Skills exSkill() { return _skill; }
+	public CSkillDB skillSnapshot() { return skillSnapshot; }
 	public int exTargetX() { return _targetX; }
 	public int exTargetY() { return _targetY; }
 	public int exSkillTimeSec() { return _skillTime; }
@@ -960,9 +1008,9 @@ public class L1SkillUse {
 	public boolean tfBaseTargetByTargetTo(L1Character cha) {
 	    return SkillTargetingHelper.baseTargetByTargetTo(this, cha);
 	}
-	public boolean tfIsControllable(L1Object obj) { return SkillTargetingHelper.isControllable(obj); }
-	public boolean tfIsPcOrControllable(L1Object obj) { return SkillTargetingHelper.isPcOrControllable(obj); }
-	public int tfGetMasterIdOrZero(L1Object obj) { return SkillTargetingHelper.getMasterIdOrZero(obj); }
+	public boolean tfIsControllable(CWorldObject obj) { return SkillTargetingHelper.isControllable(obj); }
+	public boolean tfIsPcOrControllable(CWorldObject obj) { return SkillTargetingHelper.isPcOrControllable(obj); }
+	public int tfGetMasterIdOrZero(CWorldObject obj) { return SkillTargetingHelper.getMasterIdOrZero(obj); }
 
 	// =====================================================
 	// Skill execution
@@ -971,7 +1019,12 @@ public class L1SkillUse {
 	private void useConsume() { SkillConsumeService.INSTANCE.commitConsume(this); }
 	public void makeTargetList() { SkillTargetListBuilder.INSTANCE.build(this); }
 	private void sendGrfx(boolean isSkillAction) { SkillGfxFacade.INSTANCE.send(this, isSkillAction); }
-	private void setDelay() { SkillDelayPolicy.INSTANCE.applyAfterCast(this); }
+    private void setDelay(boolean revealingSelf) {
+        // A successful reveal already set the hostile-action window. A cast
+        // gate here would also delay beneficial spells.
+        if (!revealingSelf || _player.isInvisble() || !_player.isInvisDelay())
+            SkillDelayPolicy.INSTANCE.applyAfterCast(this);
+    }
 	private boolean isSpecialOrderSkill(int skillId) { return SkillUseHelper.isSpecialOrderSkill(skillId); }
 	public static boolean isNotCancelable(int skillNum) { return SkillUseHelper.isNotCancelable(skillNum); }
 }

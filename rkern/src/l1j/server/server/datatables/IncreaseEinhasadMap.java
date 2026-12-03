@@ -1,11 +1,9 @@
 package l1j.server.server.datatables;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.HashMap;
 
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Selector;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.SelectorHandler;
+import l1j.server.DatabaseFactory;
+
 
 public class IncreaseEinhasadMap{
 	private static IncreaseEinhasadMap _instance;
@@ -38,20 +36,17 @@ public class IncreaseEinhasadMap{
 	
 	private void load(){
 		m_increaseInfo = new HashMap<Integer, Double>(32);
-		Selector.exec("select * from tb_increase_einhasad_map", new SelectorHandler(){
-			@Override
-			public void handle(PreparedStatement pstm) throws Exception {
-			}
+		try (var connection = DatabaseFactory.getInstance().getConnection();
+				var statement = connection.prepareStatement("select * from tb_increase_einhasad_map");
+				var rs = statement.executeQuery()) {
+			while(rs.next()){
+				int ratio = rs.getInt("ratio");
 
-			@Override
-			public void result(ResultSet rs) throws Exception {
-				while(rs.next()){
-					int ratio = rs.getInt("ratio");
-					
-					m_increaseInfo.put(rs.getInt("target_map_id"), new Double(ratio * 0.01));
-				}
+				m_increaseInfo.put(rs.getInt("target_map_id"), new Double(ratio * 0.01));
 			}
-		});
+		} catch (Exception failure) {
+			DatabaseFactory.logOperationFailure(IncreaseEinhasadMap.class, "load", failure);
+		}
 	}
 
 	public void dispose(){

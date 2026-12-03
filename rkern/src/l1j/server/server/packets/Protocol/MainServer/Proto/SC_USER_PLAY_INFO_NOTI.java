@@ -1,18 +1,14 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.MJDungeonTimer.DungeonTimeInformation;
-import l1j.server.MJDungeonTimer.Loader.DungeonTimeInformationLoader;
-import l1j.server.MJDungeonTimer.Progress.DungeonTimeProgress;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
+import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
 
 /**
  * 던전 잔여시간 UI 와이어
@@ -90,7 +86,7 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _infos);
     }
 
-    public static boolean sendFields(CIOClient recipient, List<MapTimeLimitInfo> _infos) {
+    public static boolean sendFields(CUserSocket recipient, List<MapTimeLimitInfo> _infos) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_USER_PLAY_INFO_NOTI, Proto.capacityBound(65535L));
         if (writer == null) return false;
         try {
@@ -107,14 +103,14 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_USER_PLAY_INFO_NOTI);
     }
 
-    private static boolean sendCtor(CIOClient protoRecipient, List<MapTimeLimitInfo> infos) {
+    private static boolean sendCtor(CUserSocket protoRecipient, List<MapTimeLimitInfo> infos) {
         List<MapTimeLimitInfo> proto101_infos = null;
 
             proto101_infos = infos;
 
         return sendFields(protoRecipient, proto101_infos);
     }
-    public static boolean sendConstructed(CIOClient protoRecipient, List<MapTimeLimitInfo> infos) { return sendCtor(protoRecipient, infos); }
+    public static boolean sendConstructed(CUserSocket protoRecipient, List<MapTimeLimitInfo> infos) { return sendCtor(protoRecipient, infos); }
 
     public static boolean sendConstructed(L1PcInstance protoRecipient, List<MapTimeLimitInfo> infos) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), infos); }
 

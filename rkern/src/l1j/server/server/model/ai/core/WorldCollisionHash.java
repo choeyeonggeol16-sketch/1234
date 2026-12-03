@@ -1,25 +1,13 @@
 package l1j.server.server.model.ai.core;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.L1Character;
+import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 
-/**
- * Runtime dynamic creature collision / occupancy facade.
- *
- * Static terrain belongs to L1Map / PathNodeWorld. This class owns only the
- * dynamic part of movement: player occupancy, NPC occupancy, NPC movement
- * reservations and occupancy commit/teleport operations.
- *
- * The moveCreatureProbe() path mirrors the responsibility of native
- * CWorldCollisionHash::MoveCreature: select the nearest body contact from the
- * swept step and return its collision-response direction. The response math is
- * the horizontal double-cross/tangent projection recovered from L2Server. L1's
- * exact tile-center collinear case uses only a deterministic pair-stable tangent
- * as the grid seam; there is no target scoring or random sidestep here.
- */
 public final class WorldCollisionHash {
 
     public static final int MOVE_CLEAR = 0;
@@ -49,6 +37,12 @@ public final class WorldCollisionHash {
 
     public static WorldCollisionHash getInstance() {
         return INSTANCE;
+    }
+
+    /** Called after a terrain generation is unpublished and before its ID is freed. */
+    public void retireMap(L1Map terrain) {
+        pc.retireMap(terrain);
+        npc.retireMap(terrain);
     }
 
     private WorldCollisionHash() {
@@ -678,9 +672,12 @@ public final class WorldCollisionHash {
         return value < 0L ? -value : value;
     }
 
-    /* PC movement reservation/commit facade. Keep legacy TileOccupancy semantics. */
     public boolean reservePcMove(int mapId, int x, int y, int actorId, long ttlMs) {
         return pc.canMoveTo(mapId, x, y, actorId, ttlMs);
+    }
+
+    public void cancelPcMove(L1Map terrain, int x, int y, int actorId) {
+        pc.cancelMove(terrain, x, y, actorId);
     }
 
     public void cancelPcMove(int mapId, int x, int y, int actorId) {
@@ -708,18 +705,16 @@ public final class WorldCollisionHash {
     }
 
     /** World registration collision hook. AOI/visibility does not belong here. */
-    public void enterCreature(L1Object object) {
+    public void enterCreature(CWorldObject object) {
         if (object == null) {
             return;
         }
 
         if (object instanceof L1PcInstance) {
             final L1PcInstance actor = (L1PcInstance) object;
-            pc.tryOccupyNow(
-                    (short) actor.getMapId(),
-                    actor.getX(),
-                    actor.getY(),
-                    actor.getId());
+            if (!actor.isPlaySupportHuntingOnMap(actor.getMapId())) {
+                pc.tryOccupyNow(actor.getMap(), actor.getX(), actor.getY(), actor.getId());
+            }
             return;
         }
 
@@ -727,7 +722,7 @@ public final class WorldCollisionHash {
             final L1NpcInstance actor = (L1NpcInstance) object;
             if (actor.shouldUseNpcOccupancy()) {
                 npc.tryOccupyNow(
-                        (short) actor.getMapId(),
+                        actor.getMap(),
                         actor.getX(),
                         actor.getY(),
                         actor.getId());
@@ -735,31 +730,33 @@ public final class WorldCollisionHash {
         }
     }
 
+    public boolean claimTeleportTile(L1Character actor, L1Map terrain, int x, int y) {
+        if (actor instanceof L1PcInstance)
+            return pc.tryOccupyNow(terrain, x, y, actor.getId());
+        if (actor instanceof L1NpcInstance follower && follower.shouldUseNpcOccupancy())
+            return npc.tryOccupyNow(terrain, x, y, actor.getId());
+        return true;
+    }
+
     /** World removal collision hook. AOI/visibility does not belong here. */
-    public void leaveCreature(L1Object object) {
-        if (object == null) {
-            return;
-        }
+    public void leaveCreature(CWorldObject object) {
+        if (object != null) leaveCreature(object, object.getMap(), object.getX(), object.getY());
+    }
 
+    public void leaveCreature(CWorldObject object, L1Map terrain, int x, int y) {
         if (object instanceof L1PcInstance) {
-            final L1PcInstance actor = (L1PcInstance) object;
-            pc.releaseNow(
-                    (short) actor.getMapId(),
-                    actor.getX(),
-                    actor.getY(),
-                    actor.getId());
-            return;
+            pc.releaseNow(terrain, x, y, object.getId());
+        } else if (object instanceof L1NpcInstance actor && actor.shouldUseNpcOccupancy()) {
+            npc.releaseNow(terrain, x, y, object.getId());
         }
+    }
 
-        if (object instanceof L1NpcInstance) {
-            final L1NpcInstance actor = (L1NpcInstance) object;
-            if (actor.shouldUseNpcOccupancy()) {
-                npc.releaseNow(
-                        (short) actor.getMapId(),
-                        actor.getX(),
-                        actor.getY(),
-                        actor.getId());
-            }
+    /** CWorld can retire an actor after its public location has already changed. */
+    public void leaveCreature(CWorldObject object, int mapId, int x, int y) {
+        if (object instanceof L1PcInstance) {
+            pc.releaseNow((short) mapId, x, y, object.getId());
+        } else if (object instanceof L1NpcInstance actor && actor.shouldUseNpcOccupancy()) {
+            npc.releaseNow((short) mapId, x, y, object.getId());
         }
     }
 
@@ -819,6 +816,14 @@ public final class WorldCollisionHash {
 
     public void releaseNpcNow(short mapId, int x, int y, int actorId) {
         npc.releaseNow(mapId, x, y, actorId);
+    }
+
+    public boolean reserveNpcMove(L1Map terrain, int x, int y, int actorId, long ttlMs) {
+        return npc.canMoveTo(terrain, x, y, actorId, ttlMs);
+    }
+
+    public void cancelNpcMove(L1Map terrain, int x, int y, int actorId) {
+        npc.cancelMove(terrain, x, y, actorId);
     }
 
     public boolean reserveNpcMove(short mapId, int x, int y, int actorId, long ttlMs) {

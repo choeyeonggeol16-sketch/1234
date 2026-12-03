@@ -15,6 +15,7 @@ import java.util.logging.Logger;
 public final class MagicDollCombatConfig {
     private static final Logger LOG = Logger.getLogger(MagicDollCombatConfig.class.getName());
     private static final Path FILE = Path.of("./config/MagicDollProc.properties");
+    private static final int DEFAULT_DEATH_KNIGHT_EFFECT = 13576;
 
     public record ExtraDollProc(int chance, int minDamage, int maxDamage, int effect) {}
 
@@ -31,7 +32,7 @@ public final class MagicDollCombatConfig {
             ExtraDollProc ruler4, ExtraDollProc ruler4Daily) {}
 
     private static volatile Settings current = new Settings(
-            1, 10, 33, 54, 11660, 8, 20, 33, 11736,
+            1, 10, 33, 54, DEFAULT_DEATH_KNIGHT_EFFECT, 8, 20, 33, 11736,
             3, 15, 6319, 70, 10, 150,
             new ExtraDollProc(1, 20, 33, 15519), new ExtraDollProc(1, 20, 33, 13987),
             new ExtraDollProc(1, 20, 33, 2953), new ExtraDollProc(1, 20, 33, 12119),
@@ -75,7 +76,7 @@ public final class MagicDollCombatConfig {
                 read(values, "DeathKnightChance", 10, 0, 100),
                 read(values, "DeathKnightMinDamage", 33, 0, 100000),
                 read(values, "DeathKnightMaxDamage", 54, 0, 100000),
-                read(values, "DeathKnightEffect", 11660, 0, 100000),
+                read(values, "DeathKnightEffect", DEFAULT_DEATH_KNIGHT_EFFECT, 0, 100000),
                 read(values, "BlackElderChance", 8, 0, 100),
                 read(values, "BlackElderMinDamage", 20, 0, 100000),
                 read(values, "BlackElderMaxDamage", 33, 0, 100000),

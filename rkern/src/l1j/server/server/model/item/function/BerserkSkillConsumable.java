@@ -1,34 +1,15 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+
 import l1j.server.Config;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1EffectSpawn;
-import l1j.server.server.model.L1Party;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1EffectInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.MJCommons;
-import l1j.server.server.utils.eKind;
 
 /** Consumable active skill for item ID 70706. */
 final class BerserkSkillConsumable {
@@ -40,11 +21,11 @@ final class BerserkSkillConsumable {
                     pc.sendPackets("HP가 부족합니다.");
                     return;
                 }
-                if (!pc.getInventory().checkItem(41246, 100)) {
+                if (!pc.getInventory().HaveItemByClassId(41246, 100)) {
                     pc.sendPackets("결정체가 부족합니다.");
                     return;
                 }
-                if (MJCommons.isNonAction(pc)) {
+                if (!CCreatureSkillMod.CanUseItem(pc)) {
                     return;
                 }
                 if (pc.hasSkillEffect(L1SkillId.버서크대기)) {
@@ -62,7 +43,7 @@ final class BerserkSkillConsumable {
                     SC_SkillSound.send(pc, pc.getId(), 8531);
                     SC_SkillSound.broadcast(pc, pc.getId(), 8531);
                     L1SkillUse.cast(pc, L1SkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, L1SkillUse.TYPE_SPELLSC);
-                    pc.getResistance().addSpecialResistance(eKind.ALL, 20);
+                    pc.applySkillModifierFromOwner(L1SkillId.버서크, 0);
                     pc.setCurrentHp(pc.getCurrentHp() - 100);
                     pc.sendPackets("버서크 효과: 모든 내성 +20, 근거리대미지 +20 증가");
                 });

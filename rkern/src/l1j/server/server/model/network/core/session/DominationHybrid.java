@@ -1,24 +1,25 @@
 package l1j.server.server.model.network.core.session;
 
 import java.nio.charset.Charset;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.MJActionListener.ActionListenerLoader;
 import l1j.server.server.Account;
-import l1j.server.server.Controller.LoginController;
-import l1j.server.server.ThreadPool;
+import l1j.server.server.authd.CAccountContainer;
+import l1j.server.server.authd.CAuthD;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.action.listener.ActionListenerLoader;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_EnterWorld;
-import l1j.server.server.model.network.utill.ConnectionState;
+import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 
 /**
@@ -56,7 +57,7 @@ public final class DominationHybrid {
     }
 
     private static final class Pending {
-        final CIOClient oldClient;
+        final CUserSocket oldClient;
         final Account account;
         final String character;
         final String ip;
@@ -64,10 +65,10 @@ public final class DominationHybrid {
         final int interKind, reservedNumber;
         final String token;
         final long createdNs;
-        CIOClient newClient;
+        CUserSocket newClient;
         boolean oldClosed;
         boolean finishing;
-        Pending(L1PcInstance pc, CIOClient client, int destX, int destY,
+        Pending(L1PcInstance pc, CUserSocket client, int destX, int destY,
                 int destMap, int interKind, int reservedNumber) {
             oldClient = client;
             account = client.getAccount();
@@ -149,11 +150,10 @@ public final class DominationHybrid {
         // Same semantics as TeleporterActionListener.makePassableMap(): uniformly
         // choose a walkable tile within the DB radius; keep only primitives.
         int selectedX = 0, selectedY = 0, validTiles = 0;
-        final ThreadLocalRandom rng = ThreadLocalRandom.current();
         for (int x = centerX - range; x <= centerX + range; ++x) {
             for (int y = centerY - range; y <= centerY + range; ++y) {
                 if (map.isInMap(x, y) && map.isPassable(x, y)
-                        && rng.nextInt(++validTiles) == 0) {
+                        && GameRandom.nextInt(++validTiles) == 0) {
                     selectedX = x;
                     selectedY = y;
                 }
@@ -172,7 +172,7 @@ public final class DominationHybrid {
         // normal relocation on the existing authenticated socket instead.
         // This is NOT an inter-server handoff; keep every other kind unchanged.
         if (interKind == 7 || interKind == WORLD_MOVE_GM_KIND) {
-            final CIOClient client = gm.getNetConnection();
+            final CUserSocket client = gm.getNetConnection();
             if (client == null || !client.isConnected() || !client.isGameSessionReady()
                     || client.getActiveChar() != gm || gm.get_teleport()) {
                 gm.sendPackets("[INTER-TOWER] 현재 이동 불가: 접속 또는 텔레포트 상태 확인");
@@ -186,7 +186,7 @@ public final class DominationHybrid {
             }
             final int sourceX = gm.getX(), sourceY = gm.getY(), sourceMap = gm.getMapId();
             try {
-                gm.start_teleport(targetX, targetY, targetMap,
+                gm.TeleportToLocation(targetX, targetY, targetMap,
                         gm.getHeading(), 18339, false, false);
             } catch (Throwable error) {
                 LOG.log(Level.WARNING, "[INTER-TOWER] normal teleport failed", error);
@@ -251,9 +251,9 @@ public final class DominationHybrid {
     }
 
     /** C->S protobuf message 115: fields 1=reserved, 2=one-time token. */
-    public static void onHybridAuth(CIOClient arriving, long reserved, String token) {
+    public static void onHybridAuth(CUserSocket arriving, long reserved, String token) {
         if (arriving == null) return;
-        CIOClient retire = null;
+        CUserSocket retire = null;
         synchronized (DominationHybrid.class) {
             final Pending p = pending;
             // No diagnostics or extra work on ordinary non-GM arrivals.
@@ -288,8 +288,8 @@ public final class DominationHybrid {
         if (retire != null) retire.close();
     }
 
-    /** Called only AFTER old logout + LoginController removal + socket cleanup. */
-    public static void onClientClosed(CIOClient closed) {
+    /** Called only AFTER old logout + CAccountContainer removal + socket cleanup. */
+    public static void onClientClosed(CUserSocket closed) {
         synchronized (DominationHybrid.class) {
             final Pending p = pending;
             if (p == null) return;
@@ -308,7 +308,7 @@ public final class DominationHybrid {
         p.finishing = true;
         // Persistence barriers must not run on CIO completion workers or CacheD workers.
         try {
-            ThreadPool.getInstance().execute(() -> {
+            CSessionLifecycle.finishHandoff(() -> {
                 try {
                     if (isExpired(p) || !p.newClient.isConnected()) { fail(p); return; }
                     final CacheD cache = CacheD.getInstance();
@@ -331,22 +331,20 @@ public final class DominationHybrid {
                 }
             });
         } catch (RuntimeException ex) {
-            LOG.log(Level.WARNING, "[INTER-TEST] existing thread pool rejected handoff", ex);
+            LOG.log(Level.WARNING, "[INTER-TEST] session handoff queue rejected transfer", ex);
             fail(p);
         }
     }
 
     private static void attach(Pending p) {
-        final CIOClient next = p.newClient;
+        final CUserSocket next = p.newClient;
         try {
             if (isExpired(p) || !next.isConnected() || next.getAccount() != null
-                    || LoginController.getInstance().getClientByAccount(p.account.getName()) != null
-                    || L1World.getInstance().getPlayer(p.character) != null) {
+                    || CAccountContainer.getInstance().getClientByAccount(p.account.getName()) != null
+                    || CWorld.getInstance().getPlayer(p.character) != null) {
                 fail(p); return;
             }
-            LoginController.getInstance().login(next, p.account);
-            next.setAccount(p.account);
-            next.setConnectionState(ConnectionState.AUTHENTICATED);
+            CAuthD.attachHandoff(next, p.account);
             final ProtoWriter writer = Proto.begin(next,
                     ProtoMsg.SC_HIBREED_AUTH_ACK_PACKET, 32);
             if (writer == null) { fail(p); return; }
@@ -362,8 +360,8 @@ public final class DominationHybrid {
             // No artificial 2-second hold: EnterWorld performs its own async
             // CacheD load, then resumes on the same session owner.
             if (!next.isConnected() || next.getAccount() != p.account
-                    || next.getConnectionState() != ConnectionState.AUTHENTICATED
-                    || next.getActiveChar() != null || next.getConnection() == null) {
+                    || next.getConnectionState() != CConnectionState.AUTHENTICATED
+                    || next.getActiveChar() != null || next == null) {
                 fail(p);
                 return;
             }
@@ -377,7 +375,7 @@ public final class DominationHybrid {
     }
 
     /** Override normal logout get-back only for this authenticated, one-shot arrival. */
-    public static void applyLoginDestination(CIOClient client, L1PcInstance pc) {
+    public static void applyLoginDestination(CUserSocket client, L1PcInstance pc) {
         synchronized (DominationHybrid.class) {
             final Pending p = pending;
             if (p == null || !p.finishing || p.newClient != client || isExpired(p)
@@ -391,7 +389,7 @@ public final class DominationHybrid {
         }
     }
 
-    public static void onEnterComplete(CIOClient client, L1PcInstance pc) {
+    public static void onEnterComplete(CUserSocket client, L1PcInstance pc) {
         synchronized (DominationHybrid.class) {
             Pending p = pending;
             if (p != null && p.finishing && p.newClient == client
@@ -404,7 +402,7 @@ public final class DominationHybrid {
     }
 
     private static void fail(Pending p) {
-        final CIOClient next;
+        final CUserSocket next;
         synchronized (DominationHybrid.class) {
             if (pending != p) return;
             pending = null;

@@ -6,16 +6,14 @@ import l1j.server.server.BadNamesList;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_QuestTalkIsland;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1QuestInfo;
 
 public final class CS_CreatePledge {
 
@@ -26,7 +24,7 @@ public final class CS_CreatePledge {
 
     private CS_CreatePledge() {}
 
-    public static void handle(CIOClient client, String clanName, int nameBytes) {
+    public static void handle(CUserSocket client, String clanName, int nameBytes) {
 
         if (client == null || clanName == null || clanName.isEmpty()) {
             return;
@@ -62,7 +60,7 @@ public final class CS_CreatePledge {
         /*
          * 생성 비용.
          */
-        if (!pc.getInventory().checkItem(L1ItemId.ADENA, 10000)) {
+        if (!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 10000)) {
             SC_ServerMessage.send(pc, 337, "$4");
             return;
         }
@@ -70,7 +68,7 @@ public final class CS_CreatePledge {
         /*
          * 동일 이름 검사.
          */
-        if (L1World.getInstance().findClan(clanName) != null) {
+        if (CWorld.getInstance().findClan(clanName) != null) {
             SC_ServerMessage.send(pc, 99);
             return;
         }
@@ -82,25 +80,7 @@ public final class CS_CreatePledge {
             SC_ActionUI.send(pc, clan.getClanName(), pc.getClanRank());
             SC_PacketBox.send(pc, SC_PacketBox.PLEDGE_EMBLEM_STATUS, clan.getEmblemStatus());
 
-            pc.start_teleport(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
-
-            /*
-             * 말하는 섬 퀘스트 처리.
-             */
-            if (pc.getClanid() != 0) {
-                final L1QuestInfo info = pc.getQuestList(272);
-
-                if (info != null && info.end_time == 0) {
-                    /*
-                     * 기존 코드는 clanId를 넣고 1보다 크면 바로 1로 축약했습니다.
-                     *
-                     * 결과적으로 clanId != 0이면 항상 1이므로
-                     * 바로 1을 기록해도 의미론적(semantics)으로 동일합니다.
-                     */
-                    info.ck[0] = 1;
-                    SC_QuestTalkIsland.sendUpdate(pc, 272, info);
-                }
-            }
+            pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
 
             /*
              * 혈맹 버프 초기화.

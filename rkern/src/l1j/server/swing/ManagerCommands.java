@@ -4,13 +4,12 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLayeredPane;
 import javax.swing.JTextField;
 
-import l1j.server.server.GMCommands;
+import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.model.Instance.L1ManagerInstance;
 
 @SuppressWarnings("serial")
@@ -84,11 +83,11 @@ public class ManagerCommands extends javax.swing.JFrame {
 	private void onCommand(ActionEvent evt){
 		String s = _tfCommand.getText();
 		if(s == null || s.equalsIgnoreCase("")){
-			MJMessageBox.show(this, "명령어가 선택되지 않았습니다.", true);
+			MessageBox.show(this, "명령어가 선택되지 않았습니다.", true);
 			return;
 		}
 		try{
-			GMCommands.getInstance().handleCommands(_mngr, s);
+			BuilderCmdHandler.getInstance().BuilderCmd2Handler(_mngr, s);
 		}catch(Exception e){
 			e.printStackTrace();
 		}finally{

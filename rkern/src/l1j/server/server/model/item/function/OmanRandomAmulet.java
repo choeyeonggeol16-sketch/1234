@@ -1,8 +1,9 @@
 package l1j.server.server.model.item.function;
 
-import java.util.concurrent.ThreadLocalRandom;
+import l1j.server.server.shared.GameRandom;
 
-import l1j.server.server.model.L1InventoryTransaction;
+
+import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -12,7 +13,7 @@ public class OmanRandomAmulet {
 
     public static void clickItem(L1PcInstance pc, int itemId, L1ItemInstance item) {
         if (pc == null || item == null || item.getItemId() != itemId
-                || pc.getInventory().getItem(item.getId()) != item) return;
+                || pc.getInventory().GetByServerID(item.getId()) != item) return;
 
         // Both chaos (830042-830051) and transformed (830052-830061)
         // amulets give the same floor-specific reward. Preserve the
@@ -20,7 +21,7 @@ public class OmanRandomAmulet {
         final int floor = itemId >= 830052 ? itemId - 830052 : itemId - 830042;
         if (floor < 0 || floor >= 10) return;
         final int successRate = floor < 6 ? 40 : 30;
-        final int rewardId = (ThreadLocalRandom.current().nextInt(100) < successRate
+        final int rewardId = (GameRandom.nextInt(100) < successRate
                 ? 830022 : 830012) + floor;
 
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {

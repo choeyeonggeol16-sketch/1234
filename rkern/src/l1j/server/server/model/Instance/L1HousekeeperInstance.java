@@ -20,14 +20,14 @@ package l1j.server.server.model.Instance;
 
 import l1j.server.server.model.character.action.CAttackAction;
 
-import l1j.server.server.datatables.HouseTable;
-import l1j.server.server.datatables.NPCTalkDataTable;
+import l1j.server.server.model.world.residence.HouseTable;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1NpcTalkData;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.templates.L1House;
+import l1j.server.server.model.world.residence.L1House;
 import l1j.server.server.templates.L1Npc;
 
 public class L1HousekeeperInstance extends L1NpcInstance {
@@ -56,18 +56,14 @@ public class L1HousekeeperInstance extends L1NpcInstance {
 		String htmlid = null;
 		String[] htmldata = null;
 		boolean isOwner = false;
-		
-		//System.out.println("내 클릭 NPC ID: " + npcid); 
-	    for (l1j.server.server.templates.L1House h : HouseTable.getInstance().getHouseTableList()) {
-	        //System.out.println("메모리 로드된 House ID: " + h.getHouseId() + ", 설정된 Keeper ID: " + h.getKeeperId());
-	    }
-
 		if (talking != null) {
-			L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+			CWorld world = CWorld.getInstance();
+			HouseTable houses = HouseTable.getInstance();
+			L1Clan clan = world.getClan(pc.getClanid());
 			if (clan != null) {
 				int houseId = clan.getHouseId();
 				if (houseId != 0) {
-					L1House house = HouseTable.getInstance().getHouseTable(houseId);
+					L1House house = houses.getHouseTable(houseId);
 					if(house == null){
 						SC_ChatPacket.sendDirect(pc, pc, "현재 아지트는 사용되지않습니다");
 						return;
@@ -80,35 +76,16 @@ public class L1HousekeeperInstance extends L1NpcInstance {
 			}
 
 			if (!isOwner) {
-				L1House targetHouse = null;
-				for (L1House house : HouseTable.getInstance().getHouseTableList()) {
-					if (npcid == house.getKeeperId()) {
-						targetHouse = house;
-						break;
-					}
-				}
+				L1House targetHouse = houses.findByKeeperId(npcid);
 				if (targetHouse == null) {
 					SC_ChatPacket.sendDirect(pc, pc, "현재 아지트는 사용되지않습니다");
 					return;
 				}
 
-				boolean isOccupy = false;
-				String clanName = null;
-				String leaderName = null;
-				for (L1Clan targetClan : L1World.getInstance().getAllClans()) {
-					try {
-						if (targetHouse.getHouseId() == targetClan.getHouseId()) {
-							isOccupy = true;
-							clanName = targetClan.getClanName();
-							leaderName = targetClan.getLeaderName();
-							break;
-						}
-					} catch (Exception e) {
-					}
-				}
-				if (isOccupy) {
+				L1Clan owner = world.findHouseOwner(targetHouse.getHouseId());
+				if (owner != null) {
 					htmlid = "agname";
-					htmldata = new String[] { clanName, leaderName, targetHouse.getHouseName() };
+					htmldata = new String[] { owner.getClanName(), owner.getLeaderName(), targetHouse.getHouseName() };
 				} else {
 					htmlid = "agnoname";
 					htmldata = new String[] { targetHouse.getHouseName() };

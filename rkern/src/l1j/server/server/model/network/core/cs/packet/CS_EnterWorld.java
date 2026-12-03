@@ -1,126 +1,113 @@
 package l1j.server.server.model.network.core.cs.packet;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
-import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_UnityIcon;
-import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
-import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
-import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
-import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
-import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
-import l1j.server.server.model.network.core.sc.packet.SC_CharPass;
-import l1j.server.server.model.network.core.sc.packet.SC_LoginResult;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
-import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
-
-
-
-import l1j.server.server.model.network.core.sc.packet.SC_ClanAttention;
-import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
-import l1j.server.server.model.network.core.sc.packet.SC_Weight;
-import l1j.server.server.model.network.core.sc.packet.SC_SlotOpen;
-import l1j.server.server.model.network.core.sc.packet.SC_Unknown1;
 import java.sql.Connection;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.sql.Timestamp;
-import javax.sql.rowset.CachedRowSet;
-import javax.sql.rowset.RowSetMetaDataImpl;
-import javax.sql.rowset.RowSetProvider;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.SwingUtilities;
+
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.MJDungeonTimer.Loader.DungeonTimeProgressLoader;
-import l1j.server.MJDungeonTimer.Progress.DungeonTimeProgress;
-import l1j.server.MJExpAmpSystem.MJExpAmplifierLoader;
-import l1j.server.MJInstanceSystem.MJInstanceSpace;
-import l1j.server.MJKDASystem.MJKDALoader;
-import l1j.server.MJPassiveSkill.MJPassiveID;
-import l1j.server.MJPassiveSkill.MJPassiveUserLoader;
-import l1j.server.MJPassiveSkill.MJPassiveLoader;
-import l1j.server.MJRaidSystem.MJRaidSpace;
-import l1j.server.MJTemplate.MJEPcStatus;
-import l1j.server.MJTemplate.ObServer.MJCopyMapObservable;
-import l1j.server.MJWarSystem.MJCastleWar;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.MJWarSystem.MJWar;
 import l1j.server.server.Account;
+import l1j.server.server.model.network.core.session.CSessionLifecycle;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.GMCommands;
-import l1j.server.server.SkillCheck;
-import l1j.server.server.Controller.BossController;
-import l1j.server.server.Controller.LoginController;
-import l1j.server.server.datatables.CharacterSlotItemTable;
-import l1j.server.server.datatables.CharacterTable;
+import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
+import l1j.server.server.authd.CAccountContainer;
+import l1j.server.server.BuilderCmdHandler;
+import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.cached.CUser;
+import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.datatables.GetBackRestartTable;
-import l1j.server.server.datatables.SkillsTable;
-import l1j.server.server.datatables.SpamTable;
-import l1j.server.server.model.Getback;
+import l1j.server.server.model.character.skill.acquire.CSkillAcquisition;
+import l1j.server.server.storage.mysql.CSkillAcquireStorage;
+import l1j.server.server.model.monsterbook.UserMonsterBookDB;
+import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.DungeonRandom;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1ExcludingList;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1Quest;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.BookQuest.Loader.BQSCharacterDataLoader;
-import l1j.server.server.model.BookQuest.UserSide.BQSCharacterData;
+import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Warehouse.SupplementaryService;
-import l1j.server.server.model.Warehouse.WarehouseManager;
+import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.L1ExcludingList;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.quest.CQuestSystem;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
+import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
 import l1j.server.server.model.character.login.skill.BuffRestoreRegistry;
 import l1j.server.server.model.character.login.skill.BuffRestoreRegistryInit;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.character.skill.passive.PassiveLoader;
 import l1j.server.server.model.item.Card.L1CardCollection;
 import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.tam.TamFruitUseService;
 import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
+import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
+import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
+import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
+import l1j.server.server.model.network.core.sc.packet.SC_CharPass;
+import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
+import l1j.server.server.model.network.core.sc.packet.SC_CharacterConfig;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_ClanAttention;
+import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_Karma;
+import l1j.server.server.model.network.core.sc.packet.SC_LoginResult;
+import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
+import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
+import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.network.core.sc.packet.SC_SlotOpen;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_UnityIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_Unknown1;
+import l1j.server.server.model.network.core.sc.packet.SC_Weather;
+import l1j.server.server.model.network.core.sc.packet.SC_Weight;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.model.network.utill.ConnectionState;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.model.rank.loader.RankUserLoader;
-import l1j.server.server.monitor.LoggerInstance;
+import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
+import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
+import l1j.server.server.model.world.instance.raid.RaidSpace;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
+import l1j.server.server.model.world.siege.War;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.ItemInfo;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_ADD_INVENTORY_NOTI;
+import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_GROUP_INFO;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_INFO_EXTEND;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
-import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SLOT_CHANGE;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.ItemInfo;
-import l1j.server.server.model.network.core.sc.packet.SC_CharacterConfig;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.shared.EPcStatus;
+import l1j.server.server.shared.observer.CopyMapObservable;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.CharactersItemStorage;
-import l1j.server.server.templates.L1BookMark;
-import l1j.server.server.templates.L1GetBackRestart;
-import l1j.server.server.templates.L1ItemBookMark;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.BookmarkSlot;
+import l1j.server.server.templates.CItemBookmark;
 import l1j.server.server.utils.CheckInitStat;
 import l1j.server.swing.chocco;
-
-import l1j.server.server.model.network.core.sc.packet.SC_Weather;
-import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 public final class CS_EnterWorld {
 
 	static class BuffInfo {
@@ -135,15 +122,15 @@ public final class CS_EnterWorld {
 	}
 
 	
-	public static void handle(CIOClient client, String charName) {
-		if (client == null || charName == null || charName.isEmpty()) {
+    public static void handle(CUserSocket client, String charName) {
+        if (client == null || charName == null || charName.isEmpty() || client.isLoginDbLoadPending()) {
 			return;
 		}
 
 		try {
 			if (Config.CHAR_PASSWORD
 					&& client.getAccount().getCPW() != null
-					&& client.getConnectionState() == ConnectionState.AUTHENTICATED) {
+					&& client.getConnectionState() == CConnectionState.AUTHENTICATED) {
 
 				client.setLastSelectedCharName(charName);
 				SC_CharPass.send(client, SC_CharPass._비번입력창);
@@ -156,7 +143,7 @@ public final class CS_EnterWorld {
 		doEnterWorld(charName, client);
 	}
 
-	private static void print_message(CIOClient clnt, String message, boolean is_kick) throws Exception {
+	private static void print_message(CUserSocket clnt, String message, boolean is_kick) throws Exception {
 		System.out.println("─────────────────────────────────");
 		System.out.println(message);
 		System.out.println("─────────────────────────────────");
@@ -167,15 +154,16 @@ public final class CS_EnterWorld {
 	
 	
     private static final class EnterData {
+        final LoginVitals vitals = new LoginVitals();
         L1PcInstance pc;
         ArrayList<L1ItemInstance> items;
-        CachedRowSet[] warehouseRows;
+        boolean supplementaryItems;
         SC_ATTENDANCE_USER_DATA_EXTEND.LoginSnapshot attendance;
         int[] skills;
-        List<Integer> mastery;
+        int[] acquiredSkills;
         List<BuffInfo> buffs;
-        List<ExcludeRow> excludes;
-        int mailCount;
+        List<L1ExcludingList.Entry> excludes;
+        boolean unreadMail;
         int[] slotItems;
         int[] passiveIds;
         List<DungeonTimeProgress<?>> dungeonProgress;
@@ -183,123 +171,235 @@ public final class CS_EnterWorld {
         long tamSnapshot;
         int[] questSteps;
         int[] levelGiftLevels;
-        int[] lateralValues;
-        BQSCharacterData bqs;
-        ArrayList<L1BookMark> bookmarks;
-        ArrayList<L1BookMark> templateOrbBookmarks;
+        UserMonsterBook bqs;
+        ArrayList<BookmarkSlot> bookmarks;
+        ArrayList<BookmarkSlot> templateOrbBookmarks;
         SC_CharacterConfig.Snapshot characterConfig;
         boolean blocked;
     }
 
-    private static final class ExcludeRow {
-        final int type;
-        final String name;
-        ExcludeRow(int type, String name) {
-            this.type = type;
-            this.name = name;
-        }
-    }
-
-    public static void doEnterWorld(String charName, CIOClient client) {
+    public static void doEnterWorld(String charName, CUserSocket client) {
         if (client == null || charName == null || charName.isEmpty()
                 || !client.isConnected() || client.getAccount() == null
-                || client.getConnection() == null) return;
+                || client.getConnectionState() != CConnectionState.AUTHENTICATED
+                || client.getActiveChar() != null || client.isLoginDbLoadPending()
+                || client.isPrivateStoreRetirementPending()) return;
         final Account sessionAccount = client.getAccount();
-        final L1World expectedWorld = L1World.getInstance();
-        final l1j.server.server.templates.L1CharName known = CharacterTable.getInstance().getCharName(charName);
+        final CWorld expectedWorld = CWorld.getInstance();
+        final L1PcInstance previousShop = expectedWorld.getPlayer(charName);
+        if (previousShop != null && previousShop.isPrivateShop()) {
+            retirePrivateStoreForLogin(charName, client, sessionAccount, expectedWorld, previousShop);
+            return;
+        }
+        final l1j.server.server.templates.L1CharName known = CUserDb.getInstance().GetCharName(charName);
         final int charId = known == null ? 0 : known.getId();
         final int accountKey = CacheD.accountOrderKey(sessionAccount.getName());
+        final int specialKey = CacheD.accountOrderKey("special:" + (known == null ? charName : known.getName()));
+        final CUserSocket.LoginDbLoad request = client.tryBeginLoginDbLoad(CConnectionState.AUTHENTICATED, sessionAccount);
+        if (request == null) return;
         try {
-            CacheD.getInstance().submitDbJobOrdered(charId, accountKey, () -> {
+            CacheD.getInstance().submitWarehouseLoginJob(charId, accountKey, specialKey, () -> {
+                if (!client.isCurrentLoginDbLoad(request)) {
+                    client.finishLoginDbLoad(request);
+                    return;
+                }
                 final EnterData data;
                 final Throwable failure;
                 EnterData prepared = null;
                 Throwable caught = null;
                 try {
-                    if (client.isConnected() && client.getAccount() == sessionAccount) {
-                        prepared = loadEnterData(charName, sessionAccount);
-                    }
+                    prepared = loadEnterData(charName, sessionAccount);
                 } catch (Throwable e) {
                     caught = e;
                 }
                 data = prepared;
                 failure = caught;
-                CIOThreadCallback.getInstance().completeSession(client,
-                        () -> {
-                            if (expectedWorld != L1World.getInstance())
-                                throw new IllegalStateException("World replaced during login DB load");
-                            completeEnterWorld(charName, client, sessionAccount, data, failure);
-                        }, terminal -> {
-                    // CachedRowSet is detached data, so discarding a rejected
-                    // login needs no SQL or game-state mutation on this thread.
-                    discardEnterData(data);
-                    if (terminal != null) {
-                        _log.log(Level.WARNING, "Enter owner completion failed: " + charName, terminal);
-                        if (client.isConnected() && client.getAccount() == sessionAccount
-                                && client.getActiveChar() == null) client.close();
+                try {
+                    CIOThreadCallback.getInstance().completeSession(client,
+                            () -> {
+                                if (!client.isCurrentLoginDbLoad(request)) return;
+                                if (expectedWorld != CWorld.getInstance())
+                                    throw new IllegalStateException("World replaced during login DB load");
+                                completeEnterWorld(charName, client, sessionAccount, data, failure);
+                            }, terminal -> finishEnterLoad(client, request, charName, data, terminal));
+                } catch (RuntimeException rejected) {
+                    finishEnterLoad(client, request, charName, data, rejected);
+                }
+            });
+        } catch (RuntimeException e) {
+            try {
+                if (client.isCurrentLoginDbLoad(request)) {
+                    _log.log(Level.SEVERE, "Enter DB request rejected: " + charName, e);
+                    client.kick();
+                }
+            } finally {
+                client.finishLoginDbLoad(request);
+            }
+        }
+    }
+
+    private static void finishEnterLoad(CUserSocket client, CUserSocket.LoginDbLoad request,
+            String charName, EnterData data, Throwable failure) {
+        try {
+            discardEnterData(data);
+            if (failure != null && client.isCurrentLoginDbLoad(request)) {
+                _log.log(Level.WARNING, "Enter owner completion failed: " + charName, failure);
+                client.close();
+            }
+        } finally {
+            client.finishLoginDbLoad(request);
+        }
+    }
+
+    private static boolean currentPrivateStoreLogin(CUserSocket client, Account account) {
+        return client.isConnected() && client.getAccount() == account && client.getActiveChar() == null
+                && client.getConnectionState() == CConnectionState.AUTHENTICATED
+                && CAccountContainer.getInstance().getClientByAccount(account.getName()) == client;
+    }
+
+    private static boolean canRetirePrivateStore(CWorld world, L1PcInstance shop, Account account) {
+        if (world != CWorld.getInstance() || world.findObject(shop.getId()) != shop
+                || !shop.isPrivateShop() || shop.isLogoutStarted()
+                || !account.getName().equals(shop.getAccountName())
+                || CacheD.getInstance().hasPendingOwnerApply(shop.getId())) return false;
+        final CUserSocket old = shop.getNetConnection();
+        return old == null || (!old.isConnected() && old.isLogoutComplete());
+    }
+
+    /** Retire the old owner before loading the detached login snapshot.
+     * Existing instant worker runs logout; the CIO does not wait for JDBC.
+     */
+    private static void retirePrivateStoreForLogin(String charName, CUserSocket client, Account account,
+            CWorld world, L1PcInstance shop) {
+        if (!currentPrivateStoreLogin(client, account)) return;
+        if (!canRetirePrivateStore(world, shop, account) || shop.isItemTransferBusy()) {
+            client.close();
+            return;
+        }
+        if (!client.tryBeginPrivateStoreRetirement()) return;
+        try {
+            CSessionLifecycle.retireCharacter(() -> {
+                boolean retired = false;
+                try {
+                    if (currentPrivateStoreLogin(client, account)
+                            && canRetirePrivateStore(world, shop, account)
+                            && shop.getInventory().tryBeginEquipmentChange()) {
+                        try {
+                            if (currentPrivateStoreLogin(client, account)
+                                    && canRetirePrivateStore(world, shop, account)
+                                    && User.RemovePrivateStoreList(shop)) {
+                                shop.logout();
+                                retired = shop.isLogoutComplete() && world.findObject(shop.getId()) == null;
+                            }
+                        } finally {
+                            shop.getInventory().endEquipmentChange();
+                        }
+                    }
+                } catch (RuntimeException failure) {
+                    _log.log(Level.WARNING, "Private store retirement failed: " + charName, failure);
+                }
+                final boolean ready = retired;
+                CIOThreadCallback.getInstance().completeSession(client, () -> {
+                    client.endPrivateStoreRetirement();
+                    if (!currentPrivateStoreLogin(client, account)) return;
+                    if (ready && world == CWorld.getInstance()) doEnterWorld(charName, client);
+                    else client.close();
+                }, failure -> {
+                    if (failure != null) {
+                        client.endPrivateStoreRetirement();
+                        if (currentPrivateStoreLogin(client, account)) client.close();
                     }
                 });
             });
-        } catch (RuntimeException e) {
-            _log.log(Level.SEVERE, "Enter DB request rejected: " + charName, e);
-            client.kick();
+        } catch (RuntimeException rejected) {
+            client.endPrivateStoreRetirement();
+            if (currentPrivateStoreLogin(client, account)) client.close();
         }
     }
 
     private static EnterData loadEnterData(String charName, Account sessionAccount) throws Exception {
         EnterData data = new EnterData();
-        data.pc = L1PcInstance.load(charName);
+        data.pc = CDB.RequestLoadCharacter(charName, data.vitals);
         if (data.pc == null || data.pc.getAccountName() == null || !data.pc.getAccountName().equals(sessionAccount.getName())) return data;
-        data.items = CharactersItemStorage.create().loadItems(data.pc.getId());
+        data.items = CDB.RequestLoadItemSnapshot(data.pc.getId());
         // Bookmark metadata belongs to these detached item images. Its SQL
         // must finish before the CIO installs the inventory/world state.
+        ArrayList<L1ItemInstance> savedOrbs = null;
         for (L1ItemInstance item : data.items) {
-            if (item.getItemId() == 700023) L1ItemBookMark.bookmarItemkDB(data.pc, item);
-            if (item.getItemId() == 700024 && data.templateOrbBookmarks == null)
-                data.templateOrbBookmarks = L1BookMark.ShowBookmarkitem(null, 700024);
+            if (item.getItemId() == 700023) {
+                if (savedOrbs == null) savedOrbs = new ArrayList<>();
+                savedOrbs.add(item);
+            } else if (item.getItemId() == 700024 && data.templateOrbBookmarks == null) {
+                data.templateOrbBookmarks = BookmarkSlot.LoadItemSlots(null, 700024);
+            }
         }
-        data.warehouseRows = readWarehouseRows(data.pc.getAccountName(), data.pc.getName());
+        if (savedOrbs != null) CItemBookmark.loadSavedOrbSlots(savedOrbs);
+        data.supplementaryItems = hasSupplementaryItems(data.pc.getAccountName());
         if (Config.USE_ATTENDANCE_SYSTEM && data.pc.getLevel() >= 50)
             data.attendance = SC_ATTENDANCE_USER_DATA_EXTEND.readLoginSnapshot(data.pc.getAccountName());
-        data.mastery = new ArrayList<>();
-        data.skills = loadSkills(data.pc, data.mastery);
-        data.buffs = loadBuff(data.pc);
-        data.mailCount = CheckMail(data.pc);
-        data.excludes = readExcludeList(data.pc.getId());
-        data.slotItems = CharacterSlotItemTable.getInstance().loadCharSlots(data.pc.getId());
-        data.blocked = GMCommands.isCharacterBlock(charName);
-        data.passiveIds = MJPassiveUserLoader.readIds(data.pc.getId());
+        readLoginSkillsAndInbox(data);
+        data.slotItems = CUser.LoadSlots(data.pc.getId());
+        data.blocked = BuilderCmdHandler.isCharacterBlock(charName);
         data.dungeonProgress = DungeonTimeProgressLoader.readSnapshot(data.pc.getId(), data.pc.getAccountName());
         data.nBuffRows = readNBuffSnapshot(data.pc.getId(), sessionAccount.getAccountId());
         data.tamSnapshot = TamFruitUseService.readLoginSnapshot(data.pc.getAccountName());
-        data.questSteps = L1Quest.readSnapshot(data.pc.getId());
+        data.questSteps = CQuestSystem.readSnapshot(data.pc.getId());
         data.levelGiftLevels = L1PcInstance.readLevelGiftSnapshot(data.pc.getId());
-        data.lateralValues = readLateralSnapshot(data.pc.getId());
-        data.bqs = BQSCharacterDataLoader.readSnapshot(data.pc.getId());
+        data.bqs = UserMonsterBookDB.readSnapshot(data.pc.getId());
         data.bqs.realloc_decks(data.pc);
-        BQSCharacterDataLoader.storeCharacterBqs(data.bqs, false);
-        data.bookmarks = L1BookMark.readSnapshot(data.pc.getId());
+        UserMonsterBookDB.UpdateMonsterBookToDB(data.bqs, false);
+        data.bookmarks = BookmarkSlot.LoadSnapshot(data.pc.getId());
         if (Config.CHARACTER_CONFIG_IN_SERVER_SIDE)
             data.characterConfig = SC_CharacterConfig.load(data.pc.getId());
-        MJPassiveLoader.getInstance();
-        MJExpAmplifierLoader.getInstance();
+        PassiveLoader.getInstance();
+        ExpAmplifierLoader.getInstance();
         RankUserLoader.getInstance();
         DungeonRandom.getInstance();
         return data;
     }
 
-    private static void discardEnterData(EnterData data) {
-        if (data == null || data.warehouseRows == null) return;
-        for (CachedRowSet row : data.warehouseRows)
-            if (row != null) try { row.close(); } catch (SQLException ignored) {}
+    private static void readLoginSkillsAndInbox(EnterData data) throws SQLException {
+        // Keep the skill and buff snapshot together on the ordered login job.
+        final int charId = data.pc.getId();
+        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+            data.acquiredSkills = CSkillAcquireStorage.load(con, charId);
+            data.buffs = loadBuff(con, charId);
+            restoreConvertedSkills(con, data);
+            data.skills = CSkillAcquisition.skillListPacket(data.acquiredSkills);
+            data.unreadMail = hasUnreadMail(con, data.pc.getName());
+            data.excludes = readExcludeList(con, charId);
+            data.passiveIds = CSkillAcquireStorage.loadPassives(con, charId);
+        }
     }
 
-    private static void completeEnterWorld(String charName, CIOClient client, Account account,
+    private static void restoreConvertedSkills(Connection con, EnterData data) throws SQLException {
+        final int classType = data.pc.getType();
+        final int charId = data.pc.getId();
+        boolean reload = false;
+        for (BuffInfo buff : data.buffs) {
+            // The legacy skillbook transaction persisted a permanent 0/0 row as its entitlement.
+            if (buff.remainTime != 0 || buff.polyId != 0) continue;
+            final int normalId = L1SkillId.normalSkillForRemovedPassive(buff.skillId);
+            if (normalId == 0 || L1SkillId.restoredActiveSkillClass(normalId) != classType
+                    || Arrays.binarySearch(data.acquiredSkills, normalId) >= 0) continue;
+            final var skill = CSkillDB.getInstance().getTemplate(normalId);
+            if (skill == null) throw new SQLException("Missing restored skill definition: " + normalId);
+            CSkillAcquireStorage.restoreConvertedSkill(con, charId, buff.skillId, classType, skill);
+            reload = true;
+        }
+        if (reload) data.acquiredSkills = CSkillAcquireStorage.load(con, charId);
+    }
+
+    private static void discardEnterData(EnterData data) {
+        if (data != null) data.items = null;
+    }
+
+    private static void completeEnterWorld(String charName, CUserSocket client, Account account,
                                            EnterData data, Throwable failure) {
         try {
             if (!client.isConnected() || client.getAccount() != account
                     || client.getActiveChar() != null
-                    || client.getConnectionState() != ConnectionState.AUTHENTICATED) return;
+                    || client.getConnectionState() != CConnectionState.AUTHENTICATED) return;
             if (failure != null) throw new IllegalStateException("Enter DB load failed", failure);
             if (data == null) return;
             L1PcInstance pc = validateEnterWorld(charName, client, data.pc, data.blocked);
@@ -308,12 +408,33 @@ public final class CS_EnterWorld {
             pc.applyLevelGiftSnapshot(data.levelGiftLevels);
             applyEnterLocation(pc);
             l1j.server.server.model.network.core.session.DominationHybrid.applyLoginDestination(client, pc);
-            registerToWorld(pc, client);
+            // A detached login SELECT may predate a committed offline oust.
+            pc.RestoreAcquiredSkills(data.acquiredSkills);
+            // Validate before world publication, under the same short pledge
+            // monitor as offline receipt admission. A stale image must reload.
+            final L1Clan loginClan = CWorld.getInstance().getClan(pc.getClanid());
+            if (pc.getClanid() != 0) {
+                if (loginClan == null)
+                    throw new IllegalStateException("Stale pledge login image");
+                synchronized (loginClan) {
+                    if (CWorld.getInstance().getClan(pc.getClanid()) != loginClan
+                            || loginClan.IsDismissed()
+                            || loginClan.GetDbMember(pc.getId()) == null
+                            || CacheD.getInstance().hasPendingOwnerApply(pc.getId()))
+                        throw new IllegalStateException("Pledge membership changed during login");
+                    registerToWorld(pc, client, data.items);
+                }
+            } else {
+                if (CacheD.getInstance().hasPendingOwnerApply(pc.getId()))
+                    throw new IllegalStateException("Character receipt pending during login");
+                registerToWorld(pc, client, data.items);
+            }
             sendEnterData(pc, client, data);
             postEnterProcess(pc, client, data);
             finalizeEnter(pc, client);
-            pc.setCacheDSessionEpoch(CacheD.getInstance().registerLoadedCharacterSession(
-                    pc.getAccountName(), pc.getName(), pc.getId()));
+            data.vitals.restore(pc);
+            // Map, self object and all login initialization packets precede ground sprites.
+            pc.resumeGroundSight();
             client.publishGameSessionReady(pc);
             l1j.server.server.model.network.core.session.DominationHybrid.onEnterComplete(client, pc);
             // Repair level rewards after crash/relog, only after world/inventory
@@ -325,7 +446,7 @@ public final class CS_EnterWorld {
         }
     }
 
-    private static L1PcInstance validateEnterWorld(String charName, CIOClient client, L1PcInstance pc, boolean blocked) throws Exception {
+    private static L1PcInstance validateEnterWorld(String charName, CUserSocket client, L1PcInstance pc, boolean blocked) throws Exception {
         if (blocked) {
             _log.info(String.format("압류 캐릭 접속 시도: %s", charName));
             SC_LoginResult.send(client, 52);
@@ -353,7 +474,7 @@ public final class CS_EnterWorld {
         }
 
         // 로그인 컨트롤러 정합
-        CIOClient sessionClient = LoginController.getInstance().getClientByAccount(client.getAccountName());
+        CUserSocket sessionClient = CAccountContainer.getInstance().getClientByAccount(client.getAccountName());
         if (sessionClient != client) {
             _log.warning(String.format("세션 불일치 차단: %s", client.getIp()));
             client.close();
@@ -361,9 +482,9 @@ public final class CS_EnterWorld {
         }
 
         // 월드 내 중복 캐릭 
-        L1PcInstance other = L1World.getInstance().getPlayer(charName);
+        L1PcInstance other = CWorld.getInstance().getPlayer(charName);
         if (other != null) {
-            boolean exceptionCase = other.isPrivateShop() || other.isAutoClanjoin();
+            boolean exceptionCase = !other.isPrivateShop() && other.isAutoClanjoin();
             if (!exceptionCase) {
                 client.close();
                 return null;
@@ -381,7 +502,7 @@ public final class CS_EnterWorld {
         }
         return pc;
     }
-    private static boolean cheatChecks(L1PcInstance pc, CIOClient client) {
+    private static boolean cheatChecks(L1PcInstance pc, CUserSocket client) {
         // 렙다운
         if (!pc.isGm() && Config.LEVEL_DOWN_RANGE != 0
                 && pc.getHighLevel() - pc.getLevel() >= Config.LEVEL_DOWN_RANGE) {
@@ -390,7 +511,7 @@ public final class CS_EnterWorld {
             return true;
         }
         // 방어구 버그
-        if (pc.getAC().getAc() < -Config.ACLEVEL) {
+        if (pc.getAc() < -Config.ACLEVEL) {
             banLoginAccountAsync(pc.getAccountName(), SC_LoginResult.BANNED_REASON_HACK);
             client.close();
             _log.info("방어구버그 압류: " + pc.getName());
@@ -412,9 +533,9 @@ public final class CS_EnterWorld {
         // 스탯 버그 (레벨별 상한)
         if (!pc.isGm()) {
             final int cap = (pc.getLevel() >= 90 || pc.getHighLevel() >= 90) ? 50 : 45;
-            if (pc.getAbility().getCon() > cap || pc.getAbility().getStr() > cap
-                    || pc.getAbility().getDex() > cap || pc.getAbility().getCha() > cap
-                    || pc.getAbility().getInt() > cap || pc.getAbility().getWis() > cap) {
+            if (pc.GetStatCon() > cap || pc.GetStatStr() > cap
+                    || pc.GetStatDex() > cap || pc.GetStatCha() > cap
+                    || pc.GetStatInt() > cap || pc.GetStatWis() > cap) {
                 스텟초기화(pc);
                  client.close();
                 _log.info("스탯버그 초기화: " + pc.getName());
@@ -439,86 +560,80 @@ public final class CS_EnterWorld {
         if (pc.getLevel() == 1) {
             pc.setExp(ExpTable.getExpByLevel(Config.Start_Char_Level));
         }
-        L1GetBackRestart gbr = GetBackRestartTable.getInstance().getRestartInfo(pc.getMapId());
-        if (gbr != null) {
-            pc.setX(gbr.getLocX());
-            pc.setY(gbr.getLocY());
-            pc.setMap((short) gbr.getMapId());
-        } else if (pc.getMapId() != 4 && pc.getMapId() != 3 && pc.getMapId() != 0
-                && pc.getMapId() != 445 && pc.getMapId() != 63) {
-            int[] loc = Getback.GetBack_Location(pc, true);
-            pc.setX(loc[0]);
-            pc.setY(loc[1]);
-            pc.setMap((short) loc[2]);
+        final int mapId = pc.getMapId();
+        final CSetting settings = CSetting.getRestartSettings();
+        long point = settings.GetRestartPointForMap(mapId);
+        if (point == CSetting.NO_RESTART_POINT) {
+            if (mapId == 4 || mapId == 3 || mapId == 0 || mapId == 445 || mapId == 63) return;
+            point = settings.GetEscapePoint(pc);
         }
+        pc.setX(settings.GetRestartX(point));
+        pc.setY(settings.GetRestartY(point));
+        pc.setMap((short) settings.GetRestartMap(point));
     }
     
-    private static void registerToWorld(L1PcInstance pc, CIOClient client) {
-        pc.set_instance_status(MJEPcStatus.WORLD);
-        pc.setOnlineStatus(1);
-        pc.create_captcha();
-        CharacterTable.updateOnlineStatus(pc);
-        L1World.getInstance().storeObject(pc);
-        pc.setNetConnection(client);
-        client.setActiveChar(pc);
-        client.setConnectionState(ConnectionState.IN_GAME);
-        SC_Unknown1.send(pc);
-    }
-    
-    private static void sendEnterData(L1PcInstance pc, CIOClient client, EnterData data) {
-        if (data.characterConfig != null) SC_CharacterConfig.send(pc, data.characterConfig);
-        CharacterSlotItemTable.getInstance().applyCharSlots(pc, data.slotItems);
-        MJKDALoader.getInstance().install(pc, false);
-        int[] skillList = data.skills;
-        if (skillList == null) skillList = new int[30];
-        pc.lockUserState();
+    private static void registerToWorld(L1PcInstance pc, CUserSocket client, List<L1ItemInstance> loadedItems) {
+        final CacheD cache = CacheD.getInstance();
+        final long epoch = cache.registerLoadedCharacterSession(pc.getAccountName(), pc.getName(), pc.getId(), loadedItems);
+        pc.setCacheDSessionEpoch(epoch);
         try {
-            for (int i = 0, n = data.mastery.size(); i < n; i++) {
-                pc.setSkillMastery(data.mastery.get(i));
-            }
+            pc.set_instance_status(EPcStatus.WORLD);
+            pc.setOnlineStatus(1);
+            pc.create_captcha();
+            CUserDb.updateOnlineStatus(pc);
+            CWorld.getInstance().storeObject(pc);
+            pc.setNetConnection(client);
+            client.setActiveChar(pc);
+            client.setConnectionState(CConnectionState.IN_GAME);
+            SC_Unknown1.send(pc);
         } finally {
-            pc.unlockUserState();
+            if (client.getActiveChar() != pc) cache.requestCharacterItemOwnerRelease(pc.getId(), epoch);
         }
-        SkillCheck.getInstance().AddSkill(pc.getId(), data.mastery);
-        MJPassiveUserLoader.applyLoaded(pc, data.passiveIds);
+    }
+    
+    private static void sendEnterData(L1PcInstance pc, CUserSocket client, EnterData data) {
+        if (data.characterConfig != null) SC_CharacterConfig.send(pc, data.characterConfig);
+        CDB.RestoreCharacterSlots(pc, data.slotItems);
+        CUserKillDeathDB.getInstance().install(pc, false);
+        PassiveLoader.getInstance().applyLoaded(pc, data.passiveIds);
         DungeonTimeProgressLoader.applySnapshot(pc, data.dungeonProgress);
-        BQSCharacterDataLoader.applySnapshot(pc, data.bqs);
-        sendSkillPacket(pc, skillList);
-        MJCopyMapObservable.getInstance().resetPosition(pc);
-        L1BookMark.applySnapshot(pc, data.bookmarks);
+        UserMonsterBookDB.applySnapshot(pc, data.bqs);
+        sendSkillPacket(pc, data.skills);
+        CopyMapObservable.getInstance().resetPosition(pc);
+        BookmarkSlot.ApplySnapshot(pc, data.bookmarks);
         SC_BookMarkLoad.send(pc);
         SC_OwnCharAttrDef.send(pc);
         SC_Weight.send(pc);
         SC_ActionUI2.send(pc, SC_ActionUI2.Elixir, pc.getElixirStats());
-        MJCopyMapObservable.getInstance().resetPosition(pc);
-        MJRaidSpace.getInstance().getBackPc(pc);
-        MJInstanceSpace.getInstance().getBackPc(pc);
+        CopyMapObservable.getInstance().resetPosition(pc);
+        RaidSpace.getInstance().getBackPc(pc);
        
         // --- 성 전쟁 중 겟백 ---
         applyCastleGetBack(pc);
 
         L1Map l1map = pc.getMap();
         if (l1map == null || !l1map.isInMap(pc.getX(), pc.getY())) {
-            MJCopyMapObservable.getInstance().resetAlwaysPositon(pc);
+            CopyMapObservable.getInstance().resetAlwaysPositon(pc);
         }
 
         SC_OwnCharStatus.send(pc);
         SC_MAP_ID.sendCreate(pc, pc.getMap().getBaseMapId(), pc.getMap().isUnderwater());
-        MJExpAmplifierLoader.getInstance().set(pc);
-        SC_Weather.send(pc, L1World.getInstance().getWeather());
+        ExpAmplifierLoader.getInstance().set(pc);
+        SC_Weather.send(pc, CWorld.getInstance().getWeather());
         pc.sendClanMarks();
         SC_SPMR.send(pc);
         SC_Karma.send(pc);
         if (!SC_WorldPutObject.put(pc.getNetConnection(), pc)) {
             throw new IllegalStateException("Login character world packet not accepted: " + pc.getName());
         }
-        L1World.getInstance().addVisibleObject(pc);
+        CWorld.getInstance().addVisibleObject(pc);
         pc.startObjectAutoUpdate();
-        pc.beginGameTimeCarrier();
         clampHpMp(pc);
-        CharacterTable.getInstance().restoreInventory(pc, data.items, data.warehouseRows);
+        final List<L1ItemInstance> loadedEquipment = CDB.RestoreInventory(pc, data.items);
+        data.items = null;
         sendItemPacketChunked(pc);
-        loadItems(pc, true, null);
+        pc.RestoreEquippedItems(loadedEquipment);
+        RankUserLoader.getInstance().onUser(pc);
 
         SC_PacketBox.send(pc, SC_PacketBox.INIT_DODGE, 0x0000);
         SC_PacketBox.send(pc, SC_PacketBox.DODGE, 0);
@@ -531,14 +646,16 @@ public final class CS_EnterWorld {
 
         List<BuffInfo> buffList = data.buffs;
         processBuff(pc, buffList);
+        final var wornTriggers = pc.getEquipment().getItemTriggerSkills();
+        if (wornTriggers != null && wornTriggers.divineItemObjectId() != 0) {
+            pc.refreshHalphasDivineIcon();
+        }
 
 
         // 기억의 구슬 목록 전송
-        for (L1ItemInstance item : pc.getInventory().getItems()) {
-            if (item.getItemId() == 700024) {
-                SC_PacketBox.send(pc, SC_PacketBox.BOOKMARK, item.getItemId(),
-                        "$13719", data.templateOrbBookmarks);
-            }
+        for (L1ItemInstance item : pc.getInventory().GetItemListByClassID(700024)) {
+            SC_PacketBox.send(pc, SC_PacketBox.BOOKMARK, item.getItemId(),
+                    "$13719", data.templateOrbBookmarks);
         }
 
         if (pc.getAccount().getphone() != null && pc.getAccount().getphone().length() >= 11) {
@@ -548,16 +665,16 @@ public final class CS_EnterWorld {
         SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.UI4);
         SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.UI5);
         pc.sendVisualEffectAtLogin();
-        pc.getLight().turnOnOffLight();
+        pc.refreshLight();
         SC_SPMR.send(pc);
         SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.LOGIN);
 
-        if (pc.isPassive(MJPassiveID.FOU_SLAYER_BRAVE.toInt())) {
+        if (pc.isPassive(PassiveID.FOU_SLAYER_BRAVE.toInt())) {
             pc.포우브레이브(true);
         }
 
         // 존재 정합 최종 확인
-        if (L1World.getInstance().getPlayer(pc.getName()) == null) {
+        if (CWorld.getInstance().getPlayer(pc.getName()) == null) {
             SC_SystemMessage.send(pc, "존재버그 강제종료! 재접속하세요");
             client.kick();
             return;
@@ -571,20 +688,19 @@ public final class CS_EnterWorld {
         }
 
         // 미분배 스탯 안내
-        if (pc.getLevel() >= 51 && pc.getLevel() - 50 > pc.getBonusStats()
-                && pc.getAbility().getAmount() < 150) {
+        if (pc.getReturnStat() == 0 && pc.getLevel() >= 51 && pc.getLevel() - 50 > pc.getBonusStats()
+                && pc.GetStatAmount() < 150) {
             SC_MessageYN.send(pc, 479, Integer.toString((pc.getLevel() - 50) - pc.getBonusStats()));
         }
         // 귀환 스탯 리셋 대기
         if (pc.getReturnStat() != 0) {
             if (pc.getWeapon() != null) {
-                pc.getInventory().setEquipped(pc.getWeapon(), false, false, false, false);
+                pc.UnequipItem(pc.getWeapon());
             }
-            for (L1ItemInstance armor : pc.getInventory().getItems()) {
-                pc.getInventory().setEquipped(armor, false, false, false, false);
+            for (L1ItemInstance armor : pc.getInventory().GetEquippedItems()) {
+                pc.UnequipItem(armor);
             }
-            SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.START);
-            try { pc.save(); } catch (Exception e) { _log.warning("귀환스탯 저장 실패: " + pc.getName()); }
+            // The reset window opens once, after login restores buffs and equipment.
         }
 
         SC_PacketBox.send(pc, SC_PacketBox.인벤저장);
@@ -594,7 +710,7 @@ public final class CS_EnterWorld {
         // One-time canonical scene reconciliation at login. The owner-local
         // spatial replica can lag canonical NPC/signboard publication; known
         // objects are not retransmitted, and failed sends remain retryable.
-        for (L1Object visible : L1World.getInstance().getVisibleObjects(pc)) {
+        for (CWorldObject visible : CWorld.getInstance().getVisibleObjects(pc)) {
             if (visible != null) {
                 pc.reconcileSight(visible);
             }
@@ -607,30 +723,30 @@ public final class CS_EnterWorld {
         if (pc.getCurrentMp() > maxMp) pc.setCurrentMp(maxMp);
     }
     
-    private static void postEnterProcess(L1PcInstance pc, CIOClient client, EnterData data) {
+    private static void postEnterProcess(L1PcInstance pc, CUserSocket client, EnterData data) {
     	
-        final int mailCount = data.mailCount;
-        applyExcludeList(SpamTable.getInstance().getExcludeTable(pc.getId()), data.excludes);
+        if (data.excludes != null)
+            if (data.excludes != null) data.excludes.forEach(pc::AddBlockList);
 
         serchSummon(pc);
-        MJCastleWarBusiness.getInstance().viewNowCastleWarState(pc);
+        CCastleSiegeManager.getInstance().viewNowCastleWarState(pc);
 
-        L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+        L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
         if (clan != null) {
             clan.updateClanMemberOnline(pc);
         }
         if (pc.getClanid() != 0) {
             if (clan != null) {
-                if (clan.getBless() != 0) {
-                	L1SkillUse.cast(pc, 504 + clan.getBless(), pc.getId(), pc.getX(),
-                            pc.getY(), null, clan.getBuffTime()[clan.getBless() - 1], L1SkillUse.TYPE_LOGIN);
-                	
-
+                final L1Clan.Blessing blessing = clan.getBlessing();
+                if (blessing.number() != 0 && blessing.time() > 0) {
+                    L1SkillUse.cast(pc, 504 + blessing.number(), pc.getId(), pc.getX(),
+                            pc.getY(), null, blessing.time(), L1SkillUse.TYPE_LOGIN);
                 }
                 SC_ActionUI.send(pc, clan.getClanName(), pc.getClanRank());
                 SC_PacketBox.send(pc, SC_PacketBox.PLEDGE_EMBLEM_STATUS, pc.getClan().getEmblemStatus());
-                if (clan.getGazeSize() != 0) {
-                    SC_ClanAttention.sendList(pc, clan.getGazeSize(), clan.getGazeList());
+                final List<String> gaze = clan.getGazeList();
+                if (!gaze.isEmpty()) {
+                    SC_ClanAttention.sendList(pc, gaze.size(), gaze);
                 }
                 if (pc.getClanid() == clan.getClanId()
                         && pc.getClanname().toLowerCase().equals(clan.getClanName().toLowerCase())) {
@@ -642,12 +758,12 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
                         }
                     }
 }
-                    MJWar war = clan.getCurrentWar();
+                    War war = clan.getCurrentWar();
                     if (war != null) {
-                        war.notifyEnenmy(pc);
-                        if (war instanceof MJCastleWar) {
-                            MJCastleWar cw = (MJCastleWar) war;
-                            if (cw.isRun()) cw.onLordBuff(pc);
+                        war.notifyEnemies(pc);
+                        if (war instanceof CCastle) {
+                            CCastle cw = (CCastle) war;
+                            if (cw.IsUnderSiege()) cw.onLordBuff(pc);
                         }
                     }
                 } else {
@@ -663,7 +779,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         applyNBuffSnapshot(pc, data.nBuffRows);
 
         if (pc.getPartnerId() != 0) {
-            L1PcInstance partner = (L1PcInstance) L1World.getInstance().findObject(pc.getPartnerId());
+            L1PcInstance partner = (L1PcInstance) CWorld.getInstance().findObject(pc.getPartnerId());
             if (partner != null && partner.getPartnerId() != 0
                     && pc.getPartnerId() == partner.getId() && partner.getPartnerId() == pc.getId()) {
                 SC_ServerMessage.send(pc, 548);
@@ -698,21 +814,11 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         });
 
 
-        pc.getInventory().resetSlotTracking();
-    	for (L1ItemInstance item : pc.getInventory().getItems()) {
-    	    if (item != null && item.isEquipped()) {
-    	        try {
-    	            pc.getInventory().toSlotPacket(pc, item, true);
-    	        } catch (Exception e) {
-    	            e.printStackTrace();
-    	        }
-    	    }
-    	}
-       // ClanMatching(pc);
+        pc.getInventory().sendEquipmentWindow();
 
         // 이벤트 맵 만료 아이템 정리
-        if (pc.getInventory().hasItemDirect(810006)) pc.getInventory().consumeItem(810006);
-        if (pc.getInventory().hasItemDirect(810007)) pc.getInventory().consumeItem(810007);
+        if (pc.getInventory().HaveItemAmount(810006)) pc.getInventory().DeleteItemInInventory(810006);
+        if (pc.getInventory().HaveItemAmount(810007)) pc.getInventory().DeleteItemInInventory(810007);
 
         if (pc.getHeading() < 0 || pc.getHeading() > 7) pc.setHeading(0);
 
@@ -731,25 +837,21 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
         SC_SlotOpen.send(pc, SC_ReturnedStat.SUBTYPE_RING, computeSlotOpenStatus(pc));
 
-        if (mailCount > 0) {
+        if (data.unreadMail) {
             SC_SkillSound.send(pc, pc.getId(), 1091);
             SC_ServerMessage.send(pc, 428);
         }
         pc.LoadCheckStatus();
         // 보스몬스터 이벤트 알람
-        BossController.sendBossEventSnapshot(pc);
+        CBossNpcMaker.sendBossEventSnapshot(pc);
         SC_SLOT_CHANGE.sendCreate(pc, SC_SLOT_CHANGE.SLOT_CHANGE, pc);
 
         applySealScroll(pc);
-        if (pc.getLevel() >= 90) pc.레벨버프();
         if (pc.getReturnStat() != 0) applyReturnStatReset(pc, true);
 
         applyLevelBuff(pc);
 
-        notifySupplementaryWarehouse(pc);
-        pc.add_lateral_damage(data.lateralValues[0]);
-        pc.add_lateral_reduction(data.lateralValues[1]);
-        pc.add_lateral_magic_rate(data.lateralValues[2]);
+        notifySupplementaryWarehouse(pc, data.supplementaryItems);
         pc.onWorldMove(pc.getMapId(), pc.getX(), pc.getY());
         
         if (Config.USE_ATTENDANCE_SYSTEM && pc.getLevel() >= 50) {
@@ -761,12 +863,12 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         if (pc.getLevel() >= 50) {
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, Config.GAME_SERVER_MENT);
         }
-        LoggerInstance.getInstance().addConnection("접속 캐릭=" + client.getActiveChar().getName() + "	계정=" + client.getAccountName() + "	IP=" + client.getHostname());
+        CLogD.getInstance().addConnection("접속 캐릭=" + client.getActiveChar().getName() + "	계정=" + client.getAccountName() + "	IP=" + client.getHostname());
         
         L1CardCollection.Join(pc);
     }
 
-    private static void finalizeEnter(L1PcInstance pc, CIOClient client) {
+    private static void finalizeEnter(L1PcInstance pc, CUserSocket client) {
         if (!CheckInitStat.CheckPcStat(pc)) {
             SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.START);
         }
@@ -778,8 +880,8 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             castle_id = 6;
         }
         if (0 < castle_id) {
-            if (MJCastleWarBusiness.getInstance().isNowWar(castle_id)) {
-                L1Clan clan = L1World.getInstance().getClan(pc.getClanid());
+            if (CCastleSiegeManager.getInstance().isNowWar(castle_id)) {
+                L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
                 if (clan != null && clan.getCastleId() != castle_id) {
                     int[] loc = L1CastleLocation.getGetBackLoc(castle_id);
                     pc.setX(loc[0]);
@@ -857,11 +959,11 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
     private static int computeSlotOpenStatus(L1PcInstance pc) {
         int slotStatus = 0;
-        if (pc.getQuest().isEnd(L1Quest.QUEST_SLOT76))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_LRING;
-        if (pc.getQuest().isEnd(L1Quest.QUEST_SLOT81))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_RRING;
-        if (pc.getQuest().isEnd(L1Quest.QUEST_SLOT59))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_EARRING;
-        if (pc.getQuest().isEnd(L1Quest.QUEST_SLOT_SHOULD)) slotStatus |= SC_ReturnedStat.OPEN_SLOT_SHOULD;
-        if (pc.getQuest().isEnd(L1Quest.QUEST_SLOT_BADGE))  slotStatus |= SC_ReturnedStat.OPEN_SLOT_BADGE;
+        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT76))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_LRING;
+        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT81))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_RRING;
+        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT59))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_EARRING;
+        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT_SHOULD)) slotStatus |= SC_ReturnedStat.OPEN_SLOT_SHOULD;
+        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT_BADGE))  slotStatus |= SC_ReturnedStat.OPEN_SLOT_BADGE;
         return slotStatus;
     }
 
@@ -870,7 +972,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
         int currentTime = (int) (System.currentTimeMillis() / 1000);
         if (pc.getSealScrollTime() < currentTime) {
-            pc.getInventory().storeItem(50021, pc.getSealScrollCount());
+            pc.getInventory().CreateOrAddItem(50021, pc.getSealScrollCount());
             pc.setSealScrollTime(0);
             pc.setSealScrollCount(0);
             pc.save();
@@ -893,10 +995,8 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         }
     }
 
-    private static void notifySupplementaryWarehouse(L1PcInstance pc) {
-        SupplementaryService warehouse = WarehouseManager.getInstance()
-                .getSupplementaryService(pc.getAccountName());
-        if (warehouse.getSize() > 0) {
+    private static void notifySupplementaryWarehouse(L1PcInstance pc, boolean hasItems) {
+        if (hasItems) {
             SC_SystemMessage.send(pc, "부가 아이템 창고 : 수령하지 않은 아이템이 있습니다. 부가 아이템 창고 확인.");
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "부가 아이템 창고 : 수령하지 않은 아이템이 있습니다.\\aA 부가 아이템 창고 확인.");
         }
@@ -907,82 +1007,12 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey(name), () -> Account.ban(name, reason));
     }
 
-    private static CachedRowSet[] readWarehouseRows(String accountName, String charName) throws SQLException {
-        final String[] sql = {
-                "SELECT * FROM character_warehouse WHERE account_name = ?",
-                "SELECT * FROM character_elf_warehouse WHERE account_name = ?",
-                "SELECT * FROM character_package_warehouse WHERE account_name = ?",
-                "SELECT * FROM character_supplementary_service WHERE account_name = ?",
-                "SELECT * FROM character_special_warehouse WHERE char_name = ?"
-        };
-        final CachedRowSet[] rows = new CachedRowSet[5];
-        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-            for (int i = 0; i < rows.length; i++) {
-                try (PreparedStatement ps = con.prepareStatement(sql[i])) {
-                    ps.setString(1, i == 4 ? charName : accountName);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        rows[i] = copyWarehouseRows(rs);
-                    }
-                }
-            }
-        } catch (SQLException | RuntimeException e) {
-            for (CachedRowSet row : rows) {
-                if (row != null) try { row.close(); } catch (SQLException ignored) {}
-            }
-            throw e;
-        }
-        return rows;
-    }
-
-    private static CachedRowSet copyWarehouseRows(ResultSet rs) throws SQLException {
-        final ResultSetMetaData sourceMeta = rs.getMetaData();
-        final int count = sourceMeta.getColumnCount();
-        final RowSetMetaDataImpl copyMeta = new RowSetMetaDataImpl();
-        final boolean[] integral = new boolean[count + 1];
-        copyMeta.setColumnCount(count);
-        for (int i = 1; i <= count; i++) {
-            final int type = sourceMeta.getColumnType(i);
-            integral[i] = type == Types.BIT || type == Types.BOOLEAN || type == Types.TINYINT;
-            copyMeta.setColumnName(i, sourceMeta.getColumnLabel(i));
-            copyMeta.setColumnType(i, integral[i] ? Types.INTEGER : type);
-            copyMeta.setNullable(i, sourceMeta.isNullable(i));
-        }
-
-        final CachedRowSet copy = RowSetProvider.newFactory().createCachedRowSet();
-        try {
-            copy.setMetaData(copyMeta);
-            while (rs.next()) {
-                copy.afterLast();
-                copy.moveToInsertRow();
-                for (int i = 1; i <= count; i++) {
-                    if (integral[i]) {
-                        final int value = rs.getInt(i);
-                        if (rs.wasNull()) copy.updateNull(i);
-                        else copy.updateInt(i, value);
-                    } else {
-                        final Object value = rs.getObject(i);
-                        if (value == null) copy.updateNull(i);
-                        else copy.updateObject(i, value);
-                    }
-                }
-                copy.insertRow();
-                copy.moveToCurrentRow();
-            }
-            copy.beforeFirst();
-            return copy;
-        } catch (SQLException | RuntimeException e) {
-            try { copy.close(); } catch (SQLException ignored) {}
-            throw e;
-        }
-    }
-
-    private static void loadItems(L1PcInstance pc, boolean sendOption,
-                                  List<L1ItemInstance> loadedItems) {
-        if (sendOption) {
-            pc.getInventory().sendOptioon();
-            RankUserLoader.getInstance().onUser(pc);
-        } else {
-            CharacterTable.getInstance().restoreInventory(pc, loadedItems);
+    private static boolean hasSupplementaryItems(String accountName) throws SQLException {
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+                PreparedStatement query = con.prepareStatement(
+                        "SELECT 1 FROM character_supplementary_service WHERE account_name=? LIMIT 1")) {
+            query.setString(1, accountName);
+            try (ResultSet rows = query.executeQuery()) { return rows.next(); }
         }
     }
 
@@ -1000,53 +1030,15 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 		}
 	}
 
-	private static int CheckMail(L1PcInstance pc) throws SQLException {
-		int count = 0;
-		String sql = "SELECT count(*) as cnt FROM letter WHERE receiver = ? AND isCheck = 0";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-				PreparedStatement pstm = con.prepareStatement(sql)) {
-
-			pstm.setString(1, pc.getName());
-			try (ResultSet rs = pstm.executeQuery()) {
-				if (rs.next()) {
-					count = rs.getInt("cnt");
-				}
-			}
-		}
-
-		return count;
-	}
-
-	private static int[] loadSkills(L1PcInstance pc, List<Integer> mastery) throws SQLException {
-		int[] skillList = new int[30]; 
-
-		String sql = "SELECT skill_id FROM character_skills WHERE char_obj_id = ?";
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-				PreparedStatement pstm = con.prepareStatement(sql)) {
-
-			pstm.setInt(1, pc.getId());
-			try (ResultSet rs = pstm.executeQuery()) {
-
-				while (rs.next()) {
-					int skillId = rs.getInt("skill_id");
-					L1Skills l1skills = SkillsTable.getInstance().getTemplate(skillId);
-
-					if (l1skills != null && l1skills.getSkillLevel() > 0 && l1skills.getSkillLevel() <= 29) {
-						if (skillId == 234) {
-							skillList[l1skills.getSkillLevel()] |= l1skills.getId();
-						} else {
-							skillList[l1skills.getSkillLevel() - 1] |= l1skills.getId();
-						}
-					}
-
-					mastery.add(skillId);
-				}
-			}
-		}
-
-		return skillList;
-	}
+    private static boolean hasUnreadMail(Connection con, String characterName) throws SQLException {
+        final String sql = "SELECT 1 FROM letter WHERE receiver=? AND isCheck=0 LIMIT 1";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, characterName);
+            try (ResultSet rows = ps.executeQuery()) {
+                return rows.next();
+            }
+        }
+    }
 
 	private static void sendSkillPacket(L1PcInstance pc, int[] skillList) {
 		SC_AddSkill.send(pc, skillList[0], skillList[1], skillList[2], skillList[3], skillList[4],
@@ -1057,18 +1049,18 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	}
 
 	private static void 보안버프(L1PcInstance pc) {
-		pc.getAC().addAc(-1);
+		pc.addAc(-1);
 		SC_PacketBox.send(pc, pc, SC_PacketBox.ICON_SECURITY_SERVICES);
 		SC_OwnCharStatus.send(pc);
 	}
 
 	private static void serchSummon(L1PcInstance pc) {
 		try {
-			for (L1SummonInstance summon : L1World.getInstance().getAllSummons()) {
+			for (L1SummonInstance summon : CWorld.getInstance().getAllSummons()) {
 				if (summon.getMaster().getId() == pc.getId()) {
 					summon.setMaster(pc);
 					pc.addPet(summon);
-					for (L1PcInstance visiblePc : L1World.getInstance().getVisiblePlayer(summon)) {
+					for (L1PcInstance visiblePc : CWorld.getInstance().getVisiblePlayer(summon)) {
 						SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(visiblePc, summon, visiblePc);
 					}
 				}
@@ -1078,14 +1070,12 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	}
 
 
-	private static List<BuffInfo> loadBuff(L1PcInstance pc) throws SQLException {
+	private static List<BuffInfo> loadBuff(Connection con, int charId) throws SQLException {
 		List<BuffInfo> buffList = new ArrayList<>();
-		String sql = "SELECT skill_id, remaining_time, poly_id FROM character_buff WHERE char_obj_id = ?";
+		String sql = "SELECT skill_id, remaining_time, poly_id FROM character_buff WHERE char_obj_id = ? AND skill_id <> 24447";
 
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-				PreparedStatement pstm = con.prepareStatement(sql)) {
-
-			pstm.setInt(1, pc.getId());
+		try (PreparedStatement pstm = con.prepareStatement(sql)) {
+			pstm.setInt(1, charId);
 			try (ResultSet rs = pstm.executeQuery()) {
 				while (rs.next()) {
 					BuffInfo buffInfo = new BuffInfo();
@@ -1107,16 +1097,16 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 			
 
 			if (pc.getWeapon() != null) {
-				pc.getInventory().setEquipped(pc.getWeapon(), false, false, false, false);
+				pc.UnequipItem(pc.getWeapon());
 			}
 
 			SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
 			SC_OwnCharStatus2.send(pc);
 
-			for (L1ItemInstance armor : pc.getInventory().getItems()) {
+			for (L1ItemInstance armor : pc.getInventory().GetEquippedItems()) {
 				for (int type = 0; type <= 12; type++) {
 					if (armor != null) {
-						pc.getInventory().setEquipped(armor, false, false, false, false);
+						pc.UnequipItem(armor);
 					}
 				}
 			}
@@ -1130,12 +1120,40 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
 	private static void processBuff(L1PcInstance pc, List<BuffInfo> buffList) {
 	    int[] icon = new int[39];
+	    BuffInfo shape = null;
+	    BuffInfo ring = null;
+	    int normalBlessingSeconds = 0;
 
 	    BuffRestoreRegistryInit.init();
 	    for (BuffInfo buffInfo : buffList) {
 
 	        final int skillid = buffInfo.skillId;
+	        if (skillid == L1SkillId.할파스의신의 || skillid == L1SkillId.할파스의신의PVP) continue;
 	        int remaining_time = buffInfo.remainTime;
+	        if (skillid == L1SkillId.정상의가호 || skillid == L1SkillId.TOP_RANKER) {
+	            // 40005 was saved for the old item timer, but refers to an NPC
+	            // attack in the spell catalog. Resolve only this saved-player alias.
+	            normalBlessingSeconds = Math.max(normalBlessingSeconds, remaining_time);
+	            continue;
+	        }
+	        // Zero is a legitimate persisted permanent buff. Negative values are not:
+	        // a stale -1 or an overflowing millisecond conversion must not resurrect
+	        // an invalid row as a permanent status on this character.
+	        if (skillid <= 0 || remaining_time < 0 || L1SkillId.isRemovedPassiveConversion(skillid)
+	                || L1SkillId.isRetiredPlayerActiveSkill(skillid)) continue;
+	        if (skillid == L1SkillId.BLOW_ATTACK && !pc.getEquipment().hasAppliedArmor(7)) continue;
+	        if (remaining_time == 0 && L1SkillId.restoredActiveSkillClass(skillid) >= 0) continue;
+	        if (skillid == L1SkillId.SHAPE_CHANGE) {
+	            shape = buffInfo;
+	            continue;
+	        }
+	        if (skillid == L1SkillId.POLY_RING_MASTER) {
+	            ring = buffInfo;
+	            continue;
+	        }
+	        if (remaining_time > Integer.MAX_VALUE / 1000) {
+	            remaining_time = Integer.MAX_VALUE / 1000;
+	        }
 
 	        // =====================================================
 	        // 요리 / 스프 / 특수 요리
@@ -1156,47 +1174,33 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	        BuffRestoreRegistry.find(skillid).restore(pc, skillid, buffInfo.polyId, remaining_time, icon);
 	        pc.setSkillEffect(skillid, remaining_time * 1000);
 	    }
+	    if (normalBlessingSeconds > 0 && !pc.hasSkillEffect(L1SkillId.정상의가호)) {
+	        BuffRestoreRegistry.find(L1SkillId.정상의가호).restore(pc, L1SkillId.정상의가호, 0,
+	                Math.min(normalBlessingSeconds, CSkillInfo.TOP_RANKER_BLESSING_SECONDS), icon);
+	    }
+
+	    // The transform callback owns both effects. Restore the ring variant once,
+	    // even if the database returns the plain transform row after the ring row.
+	    if (ring != null)
+	        BuffRestoreRegistry.find(ring.skillId).restore(pc, ring.skillId, ring.polyId, ring.remainTime, icon);
+	    if (shape != null && !pc.hasSkillEffect(L1SkillId.POLY_RING_MASTER))
+	        BuffRestoreRegistry.find(shape.skillId).restore(pc, shape.skillId, shape.polyId, shape.remainTime, icon);
 
 	    SC_UnityIcon.send(pc, icon);
 	}
 
 
-    private static List<ExcludeRow> readExcludeList(int charId) throws SQLException {
-        final ArrayList<ExcludeRow> rows = new ArrayList<>();
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement(
-                     "SELECT type, exclude_name FROM character_exclude WHERE char_id = ?")) {
+    private static List<L1ExcludingList.Entry> readExcludeList(Connection con, int charId) throws SQLException {
+        final ArrayList<L1ExcludingList.Entry> rows = new ArrayList<>();
+        try (PreparedStatement pstm = con.prepareStatement(
+                     "SELECT type, exclude_id, exclude_name FROM character_exclude WHERE char_id = ?")) {
             pstm.setInt(1, charId);
             try (ResultSet rs = pstm.executeQuery()) {
-                while (rs.next()) rows.add(new ExcludeRow(rs.getInt("type"), rs.getString("exclude_name")));
+                while (rs.next()) rows.add(new L1ExcludingList.Entry(rs.getInt("type"),
+                        rs.getInt("exclude_id"), rs.getString("exclude_name")));
             }
         }
         return rows;
-    }
-
-    private static void applyExcludeList(L1ExcludingList exList, List<ExcludeRow> rows) {
-        if (exList == null || rows == null) return;
-        for (int i = 0, n = rows.size(); i < n; i++) {
-            final ExcludeRow row = rows.get(i);
-            if (!exList.contains(row.type, row.name)) exList.add(row.type, row.name);
-        }
-    }
-    private static int[] readLateralSnapshot(int characterId) throws SQLException {
-        final int[] values = new int[3];
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "select lateral_damage, lateral_reduction, lateral_magic_rate "
-                     + "from tb_lateral_status where character_id=?")) {
-            ps.setInt(1, characterId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    values[0] += rs.getInt(1);
-                    values[1] += rs.getInt(2);
-                    values[2] += rs.getInt(3);
-                }
-            }
-        }
-        return values;
     }
 
     private static long[] readNBuffSnapshot(int charId, int accountId) throws SQLException {
@@ -1323,18 +1327,15 @@ public static void loadNBuff(L1PcInstance pc) {
 	private static void sendItemPacketChunked(L1PcInstance pc) {
 	    if (pc == null) return;
 
-	    List<L1ItemInstance> items = pc.getInventory().getItems();
-	    if (items == null || items.isEmpty()) return;
-
-	    final L1ItemInstance[] snap = items.toArray(new L1ItemInstance[0]);
-	    final int total = snap.length;
+	    final List<L1ItemInstance> items = pc.getInventory().getItemSnapshot();
+	    final int total = items.size();
 	    if (total <= 0) return;
 
 	    final boolean ON_START = true;
 
 	    final byte[][] encoded = new byte[total][];
 	    for (int i = 0; i < total; i++) {
-	        L1ItemInstance item = snap[i];
+	        L1ItemInstance item = items.get(i);
 	        if (item == null || item.getItem() == null) continue;
 	        try {
 	            encoded[i] = ItemInfo.encodeItemBody(item);
@@ -1353,7 +1354,7 @@ public static void loadNBuff(L1PcInstance pc) {
 	    int chunkStart = 0;
 
 	    for (int i = 0; i < total; i++) {
-	        L1ItemInstance item = snap[i];
+	        L1ItemInstance item = items.get(i);
 	        final byte[] body = encoded[i];
 	        if (body == null) continue;
 
@@ -1447,11 +1448,11 @@ public static void loadNBuff(L1PcInstance pc) {
 			L1SkillUse.cast(pc, L1SkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(), null, 0, L1SkillUse.TYPE_LOGIN);
 
 			if (pc.getWeapon() != null) {
-				pc.getInventory().setEquipped(pc.getWeapon(), false, false, false, false);
+				pc.UnequipItem(pc.getWeapon());
 			}
-			for (L1ItemInstance armor : pc.getInventory().getItems()) {
+			for (L1ItemInstance armor : pc.getInventory().GetEquippedItems()) {
 				if (armor != null && armor.isEquipped()) {
-					pc.getInventory().setEquipped(armor, false, false, false, false);
+					pc.UnequipItem(armor);
 				}
 			}
 			SC_ReturnedStat.sendPc(pc, SC_ReturnedStat.START);

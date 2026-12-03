@@ -8,7 +8,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import static l1j.server.server.model.item.function.CreatureItemActions._random;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
 
@@ -22,7 +21,7 @@ final class GemConversionItems {
         L1ItemInstance targetItem = use.targetItem();
         {
             if (targetItem == null || targetItem == item
-                    || pc.getInventory().getItem(targetItem.getId()) != targetItem
+                    || pc.getInventory().GetByServerID(targetItem.getId()) != targetItem
                     || (targetItem.getItemId() != 1000004
                             && targetItem.getItemId() != 410064)) {
                 SC_ServerMessage.send(pc, 79);

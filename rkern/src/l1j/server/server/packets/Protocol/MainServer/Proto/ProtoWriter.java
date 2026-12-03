@@ -2,18 +2,24 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import java.nio.charset.Charset;
 import java.util.Arrays;
+import java.util.Objects;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.WriteBuffer;
-import l1j.server.server.model.network.core.connection.CIOFrame;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
-public final class ProtoWriter {
+public final class ProtoWriter implements AutoCloseable {
 
 	private static final Charset MS949 = Charset.forName("MS949");
 	private static final int INITIAL_CAPACITY = 256, INITIAL_PATCH_DEPTH = 8, MAX_RETAINED_CAPACITY = 256 * 1024;
 
 	private static final ThreadLocal<ProtoWriter> TL = ThreadLocal.withInitial(ProtoWriter::new);
+	private static final int RETAINED_SCRATCH_DEPTH = 2;
+    private static final ThreadLocal<ProtoWriter> SCRATCH = ThreadLocal.withInitial(ProtoWriter::new);
+    private ProtoWriter nestedScratch;
+    private Thread scratchOwner;
+
 	private static final ThreadLocal<ProtoWriter> DIRECT_TL = ThreadLocal.withInitial(ProtoWriter::new);
 
 	private byte[] _a;
@@ -21,8 +27,8 @@ public final class ProtoWriter {
 	private int[] _patch;
 	private int _patchN;
 
-	/* direct WriteBuffer mode */
-	private WriteBuffer _out;
+	/* direct Assemble mode */
+	private Assemble _out;
 	private int _base;
     private ProtoWriter _nestedDirect;
     CIOFrame directFrame;
@@ -41,11 +47,39 @@ public final class ProtoWriter {
 		return TL.get().reset();
 	}
 
+    /** Independently owned writer for callers whose work spans encoding scopes. */
 	public static ProtoWriter newInstance() {
 		return new ProtoWriter();
 	}
 
-	static ProtoWriter direct(WriteBuffer out) {
+    /**
+     * Exclusive array writer for a synchronous encode. Nested encoders cannot
+     * reset their caller. Only finished byte arrays may escape this scope.
+     */
+    public static ProtoWriter borrow() {
+        ProtoWriter writer = SCRATCH.get();
+        for (int depth = 1; writer.scratchOwner != null; depth++) {
+            if (depth >= RETAINED_SCRATCH_DEPTH) {
+                writer = new ProtoWriter();
+                break;
+            }
+            if (writer.nestedScratch == null) writer.nestedScratch = new ProtoWriter();
+            writer = writer.nestedScratch;
+        }
+        writer.scratchOwner = Thread.currentThread();
+        return writer;
+    }
+
+    @Override
+    public void close() {
+        if (scratchOwner != Thread.currentThread())
+            throw new IllegalStateException("Not this thread's borrowed ProtoWriter");
+        reset();
+        if (_patch.length > 256) _patch = new int[INITIAL_PATCH_DEPTH];
+        scratchOwner = null;
+    }
+
+	static ProtoWriter direct(Assemble out) {
 		if (out == null) throw new NullPointerException("out");
 
         ProtoWriter w = DIRECT_TL.get();
@@ -71,7 +105,7 @@ public final class ProtoWriter {
 		return this;
 	}
 
-	private ProtoWriter bind(WriteBuffer out) {
+	private ProtoWriter bind(Assemble out) {
 		_out = out;
 		_base = out.position();
 		_p = 0;
@@ -100,8 +134,8 @@ public final class ProtoWriter {
 		if (directMode()) return;
 
 		final int required = _p + n;
-		if (required <= _a.length) return;
 		if (required < 0) throw new OutOfMemoryError("ProtoWriter capacity overflow");
+		if (required <= _a.length) return;
 
 		int cap = _a.length;
 		while (cap < required) {
@@ -135,11 +169,7 @@ public final class ProtoWriter {
 		if (len <= 0) return;
 
 		if (directMode()) {
-			if (off == 0 && len == src.length) {
-				_out.writeBytes(src);
-			} else {
-				for (int i = 0; i < len; i++) _out.writeByte(src[off + i]);
-			}
+			_out.writeBytes(src, off, len);
 		} else {
 			ensure(len);
 			System.arraycopy(src, off, _a, _p, len);
@@ -261,6 +291,11 @@ public final class ProtoWriter {
 			return this;
 		}
 
+		if (directMode()) {
+			_p += _out.writeVarintPrefixedMs949(s);
+			return this;
+		}
+
 		final byte[] b = s.getBytes(MS949);
 		varint32(b.length);
 		writeArray(b, 0, b.length);
@@ -279,6 +314,16 @@ public final class ProtoWriter {
 		writeArray(b, 0, b.length);
 		return this;
 	}
+
+    /** Copy a valid span immediately, including a present field for an empty span. */
+    public ProtoWriter bytes(int field, byte[] source, int offset, int length) {
+        Objects.checkFromIndexSize(offset, length, source.length);
+        tag(field, 2);
+        if (length == 0) return rawByte(0);
+        varint32(length);
+        writeArray(source, offset, length);
+        return this;
+    }
 
 	public ProtoWriter rawString(int field, byte[] encoded) {
 		tag(field, 2);
@@ -307,7 +352,7 @@ public final class ProtoWriter {
 
 		/*
 		 * 최대 5byte length 공간 예약.
-		 * direct mode에서도 최종 WriteBuffer 안에 바로 예약한다.
+		 * direct mode에서도 최종 Assemble 안에 바로 예약한다.
 		 */
 		for (int i = 0; i < 5; i++) putByte(0);
 		return this;
@@ -378,6 +423,27 @@ public final class ProtoWriter {
 		System.arraycopy(_a, 0, out, 3, _p);
 		return out;
 	}
+
+    void writeBodyBytes(byte[] body) {
+        writeArray(body, 0, body.length);
+    }
+
+    /** Copy a completed body, without a packet header or a temporary array. */
+    public void appendBody(ProtoWriter source) {
+        if (source == this) throw new IllegalArgumentException("Cannot append writer to itself");
+        source.requireArrayMode();
+        source.checkClosed();
+        writeArray(source._a, 0, source._p);
+    }
+
+    /** Discard a partial row back to a previously saved top-level body length. */
+    public void rewindBody(int length) {
+        requireArrayMode();
+        if (length < 0 || length > _p || (_patchN != 0 && length >= _patch[0]))
+            throw new IllegalArgumentException("Invalid top-level body checkpoint");
+        _p = length;
+        _patchN = 0;
+    }
 
 	public byte[] bodyBytes() {
 		requireArrayMode();

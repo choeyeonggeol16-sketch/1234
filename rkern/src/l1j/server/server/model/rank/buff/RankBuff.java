@@ -1,17 +1,17 @@
 package l1j.server.server.model.rank.buff;
 
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1World;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.rank.loader.RankLoadManager;
+import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 
 /**
  * 랭킹 버프 Lv1~11 통합 처리기
@@ -50,7 +50,7 @@ public final class RankBuff {
         sendIconOff(pc, skill);
         applyStat(pc, level, branchClass(level, classId, classGfx), -1);
         if(level == 11)
-            pc.getInventory().findAndRemoveItemId(RankLoadManager.MRK_TOPPROTECTION_ID);
+            pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
         if(level >= 5)
             SC_OwnCharStatus.send(pc);
     }
@@ -167,7 +167,7 @@ public final class RankBuff {
     }
 
     // ─────────────────────────────────────────────
-    // 스탯 — MJ 원본 그대로
+    // 스탯 — server 원본 그대로
     // ─────────────────────────────────────────────
 
     private static void applyStat(L1PcInstance pc, int level, int classId, int sign){
@@ -185,42 +185,42 @@ public final class RankBuff {
             break;
         case 5:
             pc.addMaxHp(200 * sign);
-            pc.getAC().addAc(-1 * sign);
+            pc.addAc(-1 * sign);
             break;
         case 6:
             pc.addMaxHp(200 * sign);
-            pc.getAC().addAc(-2 * sign);
-            pc.getResistance().addcalcPcDefense(sign);
+            pc.addAc(-2 * sign);
+            pc.AddPvpDamageReduction(sign);
             break;
         case 7:
             pc.addMaxHp(200 * sign);
-            pc.getAC().addAc(-3 * sign);
-            pc.getResistance().addcalcPcDefense(sign);
+            pc.addAc(-3 * sign);
+            pc.AddPvpDamageReduction(sign);
             break;
         case 8:
             pc.addMaxHp(200 * sign);
-            pc.getAC().addAc(-3 * sign);
-            pc.getResistance().addcalcPcDefense(2 * sign);
+            pc.addAc(-3 * sign);
+            pc.AddPvpDamageReduction(2 * sign);
             break;
         case 9:
             pc.addMaxHp(200 * sign);
-            pc.getAC().addAc(-3 * sign);
-            pc.getResistance().addcalcPcDefense(2 * sign);
-            pc.addDmgupByArmor(sign);
-            pc.addBowDmgupByArmor(sign);
+            pc.addAc(-3 * sign);
+            pc.AddPvpDamageReduction(2 * sign);
+            pc.AddPAttackBonus(false, sign);
+            pc.AddPAttackBonus(true, sign);
             break;
         case 10:
         case 11:
             switch(classId){
-            case 2:         pc.getAbility().addAddedDex(sign); break;
-            case 3: case 6: pc.getAbility().addAddedInt(sign); break;
-            default:        pc.getAbility().addAddedStr(sign); break;
+            case 2:         pc.AddStatBonusDex(sign); break;
+            case 3: case 6: pc.AddStatBonusInt(sign); break;
+            default:        pc.AddStatBonusStr(sign); break;
             }
             pc.addMaxHp(200 * sign);
-            pc.getAC().addAc(-3 * sign);
-            pc.getResistance().addcalcPcDefense(2 * sign);
-            pc.addDmgupByArmor(sign);
-            pc.addBowDmgupByArmor(sign);
+            pc.addAc(-3 * sign);
+            pc.AddPvpDamageReduction(2 * sign);
+            pc.AddPAttackBonus(false, sign);
+            pc.AddPAttackBonus(true, sign);
             break;
         }
     }
@@ -263,17 +263,17 @@ public final class RankBuff {
     private static void giveProtectionItem(L1PcInstance pc){
         final int itemId = RankLoadManager.MRK_TOPPROTECTION_ID;
         // Reapplying the rank buff must not allocate and register a throwaway item.
-        if (pc.getInventory().checkItem(itemId)) return;
-        final L1ItemInstance item = ItemTable.getInstance().createItem(itemId);
+        if (pc.getInventory().HaveItemByClassId(itemId)) return;
+        final L1ItemInstance item = CObjectDB.LoadItem().createItem(itemId);
         if (item == null) return;
         try {
-            if (pc.getInventory().checkAddItem(item, 1) == L1Inventory.OK
-                    && !pc.getInventory().checkItem(itemId)) {
-                pc.getInventory().storeItem(item);
+            if (pc.getInventory().CheckAddable(item, 1) == CInventory.OK
+                    && !pc.getInventory().HaveItemByClassId(itemId)) {
+                pc.getInventory().CreateOrAddItem(item);
             }
         } finally {
-            if (pc.getInventory().getItem(item.getId()) != item) {
-                L1World.getInstance().removeObject(item);
+            if (pc.getInventory().GetByServerID(item.getId()) != item) {
+                CWorld.getInstance().removeObject(item);
             }
         }
     }

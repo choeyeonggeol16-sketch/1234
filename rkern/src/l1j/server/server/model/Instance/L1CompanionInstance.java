@@ -1,77 +1,75 @@
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.action.CAttackAction;
-
+import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.datatables.CObjectDB;
 import java.sql.Connection;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.sql.PreparedStatement;
-import l1j.server.DatabaseFactory;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
-import l1j.server.MJCompanion.CompanionSettings;
-import l1j.server.MJCompanion.Basic.Buff.MJCompanionBuffInfo;
-import l1j.server.MJCompanion.Basic.ClassInfo.MJCompanionClassInfo;
-import l1j.server.MJCompanion.Basic.Exp.MJCompanionExpPenalty;
-import l1j.server.MJCompanion.Basic.FriendShip.MJCompanionFriendShipBonus;
-import l1j.server.MJCompanion.Basic.Skills.MJCompanionClassSkillInfo;
-import l1j.server.MJCompanion.Basic.Skills.MJCompanionSkillEffect;
-import l1j.server.MJCompanion.Basic.Skills.MJCompanionSkillInfo;
-import l1j.server.MJCompanion.Basic.Stat.MJCompanionStatEffect;
-import l1j.server.MJCompanion.Instance.MJCompanionInstanceCache;
-import l1j.server.MJCompanion.Instance.MJCompanionUpdateFlag;
-import l1j.server.MJKDASystem.MJKDA;
-import l1j.server.MJTemplate.MJObjectWrapper;
-import l1j.server.MJTemplate.MJRnd;
-import l1j.server.MJTemplate.L1Instance.MJEffectTriggerInstance;
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Selector;
-import l1j.server.MJTemplate.MJSqlHelper.Executors.Updator;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.BatchHandler;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.Handler;
-import l1j.server.MJTemplate.MJSqlHelper.Handler.SelectorHandler;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import l1j.server.DatabaseFactory;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.ThreadPool;
 import l1j.server.server.IdFactory;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.datatables.NpcTable;
-import l1j.server.server.model.Ability;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1GroundInventory;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1PcInventory;
-import l1j.server.server.model.L1PinkName;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
+import l1j.server.server.model.character.companion.CompanionSettings;
+import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
+import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
+import l1j.server.server.model.character.companion.basic.exp.CompanionExpPenalty;
+import l1j.server.server.model.character.companion.basic.friendship.CompanionFriendShipBonus;
+import l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo;
+import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEffect;
+import l1j.server.server.model.character.companion.basic.skills.CompanionSkillInfo;
+import l1j.server.server.model.character.companion.basic.stat.CompanionStatEffect;
+import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
+import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
+import l1j.server.server.model.npc.ai.action.dFollow;
+import l1j.server.server.model.npc.ai.action.dPetDefault;
+import l1j.server.server.model.npc.ai.action.CGetItemAction;
+import l1j.server.server.model.world.instance.shared.EffectTriggerInstance;
+import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_SKILL_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_SKILL_NOTI.Skill;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_STATUS_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_UPDATE_INVENTORY_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
-import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.CompanionT.eCommand;
-import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.npc.ai.dFollow;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.storage.CharactersItemStorage;
-import l1j.server.server.storage.mysql.MySqlCharacterStorage;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.templates.L1Npc;
-
-import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 public class L1CompanionInstance extends L1NpcInstance{
     private static final Logger COMPANION_LOG = Logger.getLogger(L1CompanionInstance.class.getName());
+    private static final AtomicReferenceFieldUpdater<L1CompanionInstance, CIOThreadCallback.WheelTask> FOLLOW_TRANSFER =
+            AtomicReferenceFieldUpdater.newUpdater(L1CompanionInstance.class, CIOThreadCallback.WheelTask.class,
+                    "pendingFollowTransfer");
     
     public static void do_store_companions(){
-        for(L1CompanionInstance companion : L1World.getInstance().getAllCompanions()){
+        for(L1CompanionInstance companion : CWorld.getInstance().getAllCompanions()){
             companion.update_instance();
             companion.update_buffs();
             companion.update_skills();
@@ -103,7 +101,7 @@ public class L1CompanionInstance extends L1NpcInstance{
             master.sendPackets(String.format("스탯 초기화를 위해서는 최소 %d레벨 이상이 되어야 합니다.", CompanionSettings.STATS_INITIALIZED_NEED_LEVEL));
             return true;
         }
-        if(!master.getInventory().consumeItem(CompanionSettings.STATS_INITIALIZED_ITEM_ID, 1)){
+        if(!master.getInventory().DeleteItemInInventory(CompanionSettings.STATS_INITIALIZED_ITEM_ID, 1)){
             master.sendPackets("아이템 정보를 찾을 수 없습니다.");
             return true;
         }
@@ -121,7 +119,7 @@ public class L1CompanionInstance extends L1NpcInstance{
             return true;
         }
         
-        if(!master.getInventory().consumeItem(CompanionSettings.NAME_CHANGED_ITEM_ID, 1)){
+        if(!master.getInventory().DeleteItemInInventory(CompanionSettings.NAME_CHANGED_ITEM_ID, 1)){
             master.sendPackets("아이템 정보를 찾을 수 없습니다.");
             return true;
         }
@@ -133,7 +131,7 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     private static boolean use_friend_ship_bonuses(L1PcInstance master, L1ItemInstance item){
-        MJCompanionFriendShipBonus bonus = MJCompanionFriendShipBonus.from_item_id(item.getItemId());
+        CompanionFriendShipBonus bonus = CompanionFriendShipBonus.from_item_id(item.getItemId());
         if(bonus == null)
             return false;
         
@@ -142,18 +140,18 @@ public class L1CompanionInstance extends L1NpcInstance{
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return true;
         }
-        if(!master.getInventory().consumeItem(item.getItemId(), 1)){
+        if(!master.getInventory().DeleteItemInInventory(item.getItemId(), 1)){
             master.sendPackets("아이템 정보를 찾을 수 없습니다.");
             return true;
         }
         int friend_ship_guage = bonus.get_friend_ship_guage();
         int friend_ship_marble = bonus.get_friend_ship_marble();
-        int update_flag = MJCompanionUpdateFlag.UPDATE_FRIEND_SHIP;
+        int update_flag = CompanionUpdateFlag.UPDATE_FRIEND_SHIP;
         if(friend_ship_guage > 0){
             companion.add_friend_ship_guage(friend_ship_guage);
             if(companion.get_friend_ship_guage() >= CompanionSettings.FRIEND_SHIP_MAX_GUAGE)
                 companion.do_combo_run();
-            update_flag |= MJCompanionUpdateFlag.UPDATE_COMBO_TIME | MJCompanionUpdateFlag.UPDATE_DELAY_REDUCE;
+            update_flag |= CompanionUpdateFlag.UPDATE_COMBO_TIME | CompanionUpdateFlag.UPDATE_DELAY_REDUCE;
             master.sendPackets(String.format("%s의 투지게이지가 %d만큼 상승했습니다.", companion.getName(), friend_ship_guage));
         }
         if(friend_ship_marble > 0){
@@ -168,7 +166,7 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     private static boolean use_buff_item(L1PcInstance master, L1ItemInstance item){
-        MJCompanionBuffInfo bInfo = MJCompanionBuffInfo.from_item_id(item.getItemId());
+        CompanionBuffInfo bInfo = CompanionBuffInfo.from_item_id(item.getItemId());
         if(bInfo == null)
             return false;
         
@@ -177,7 +175,7 @@ public class L1CompanionInstance extends L1NpcInstance{
             master.sendPackets("펫을 소환한 상태에서 사용해주세요.");
             return true;
         }
-        if(!master.getInventory().consumeItem(item.getItemId(), 1)){
+        if(!master.getInventory().DeleteItemInInventory(item.getItemId(), 1)){
             master.sendPackets("아이템 정보를 찾을 수 없습니다.");
             return true;
         }
@@ -189,11 +187,11 @@ public class L1CompanionInstance extends L1NpcInstance{
         SC_COMPANION_BUFF_NOTI.send(master, bInfo.get_spell_id(), bInfo.get_duration());
         companion.setSkillEffect(bInfo.get_spell_id(), bInfo.get_duration() * 1000);
         if(bInfo.get_pvp_offense() > 0)
-            SC_COMPANION_STATUS_NOTI.send(master, companion, MJCompanionUpdateFlag.UPDATE_PVP_DAMAGE);
+            SC_COMPANION_STATUS_NOTI.send(master, companion, CompanionUpdateFlag.UPDATE_PVP_DAMAGE);
         if(bInfo.get_effect_id() > 0)
             companion.send_effect(bInfo.get_effect_id());
         if(bInfo.get_trigger_effect_id() > 0){
-            MJEffectTriggerInstance trigger = MJEffectTriggerInstance.newInstance(
+            EffectTriggerInstance trigger = EffectTriggerInstance.newInstance(
                     bInfo.get_spell_id(), bInfo.get_trigger_effect_id(), 0, companion.getX(), companion.getY(), companion.getMapId());
             companion.add_trigger(trigger);
         }
@@ -224,26 +222,26 @@ public class L1CompanionInstance extends L1NpcInstance{
             master.sendPackets("펫에게 남아있는 엘릭서 갯수가 모자랍니다.");
             return;
         }
-        Ability ability = companion.getAbility();
-        if(ability.getAddedStr() + added_stats[0] > CompanionSettings.MAX_STAT ||
-                ability.getAddedCon() + added_stats[1] > CompanionSettings.MAX_STAT ||
-                ability.getAddedInt() + added_stats[2] > CompanionSettings.MAX_STAT
+        var ability = companion;
+        if(ability.getNonSkillAddedStatStr() + added_stats[0] > CompanionSettings.MAX_STAT ||
+                ability.getNonSkillAddedStatCon() + added_stats[1] > CompanionSettings.MAX_STAT ||
+                ability.getNonSkillAddedStatInt() + added_stats[2] > CompanionSettings.MAX_STAT
                 ){
             master.sendPackets(String.format("모든 스탯은 %d까지만 올릴 수 있습니다.", CompanionSettings.MAX_STAT));
             return;
         }
-        if(!master.getInventory().consumeItem(item_id, 1)){
+        if(!master.getInventory().DeleteItemInInventory(item_id, 1)){
             master.sendPackets("아이템 정보를 찾을 수 없습니다.");
             return;
         }
-        ability.addAddedStr(added_stats[0]);
-        ability.addAddedCon(added_stats[1]);
-        ability.addAddedInt(added_stats[2]);
+        ability.AddStatBonusStr(added_stats[0]);
+        ability.AddStatBonusCon(added_stats[1]);
+        ability.AddStatBonusInt(added_stats[2]);
         companion.set_elixir_use_count(companion.get_elixir_use_count() + 1);
         companion.update_stats();
         companion.update_elixir_use_count();
-        MJCompanionInstanceCache.update_cache(companion, true);
-        SC_COMPANION_STATUS_NOTI.send(master, companion, MJCompanionUpdateFlag.UPDATE_ALL);
+        CompanionInstanceCache.update_cache(companion, true);
+        SC_COMPANION_STATUS_NOTI.send(master, companion, CompanionUpdateFlag.UPDATE_ALL);
     }
     
     public static boolean use_item(L1PcInstance master, L1ItemInstance item){
@@ -262,7 +260,7 @@ public class L1CompanionInstance extends L1NpcInstance{
         if(use_name_change_initialized(master, item))
             return true;
         
-        MJCompanionClassInfo cInfo = MJCompanionClassInfo.from_item_id(item.getItemId());
+        CompanionClassInfo cInfo = CompanionClassInfo.from_item_id(item.getItemId());
         if(cInfo == null)
             return false;
         
@@ -274,18 +272,19 @@ public class L1CompanionInstance extends L1NpcInstance{
             return true;
         }
         
-        L1CompanionInstance companion = from_database(master, item.getId());
+        final LoadedCompanion loaded = from_database(master, item.getId());
+        L1CompanionInstance companion = loaded.companion;
         if(companion == null){
             companion = newInstance(master, cInfo, item.getId());
             companion.update_instance();
             companion.update_skills();
         }else{
-            if(companion.getCurrentHp() <= 0){
-                if(!master.getInventory().checkItem(41246, 1000)){
+            if(loaded.currentHp <= 0){
+                if(!master.getInventory().HaveItemByClassId(41246, 1000)){
                     master.sendPackets("결정체가 부족합니다.");
                     return true;
                 }
-                master.getInventory().consumeItem(41246, 1000);
+                master.getInventory().DeleteItemInInventory(41246, 1000);
                 companion.setDead(true);
                 companion.resurrect(companion.get_base_max_hp() / 4);
                 companion.setResurrect(true);
@@ -297,12 +296,13 @@ public class L1CompanionInstance extends L1NpcInstance{
 
         companion.update_skill_effect();
         companion.update_stats();
+        loaded.restoreVitals();
         master.set_companion(companion);
         companion.set_master(master);
         companion.set_master_id(master.getId());
         companion.set_master_name(master.getName());
-        companion.setX(master.getX() + (MJRnd.next(3) * (MJRnd.isBoolean() ? 1 : -1)));
-        companion.setY(master.getY() + (MJRnd.next(3) * (MJRnd.isBoolean() ? 1 : -1)));
+        companion.setX(master.getX() + (GameRandom.next(3) * (GameRandom.isBoolean() ? 1 : -1)));
+        companion.setY(master.getY() + (GameRandom.next(3) * (GameRandom.isBoolean() ? 1 : -1)));
         companion.setMap(master.getMapId());
         companion.setHeading(master.getHeading());
         companion.setLightSize(companion.getNpcTemplate().getLightSize());
@@ -310,29 +310,44 @@ public class L1CompanionInstance extends L1NpcInstance{
         SC_COMPANION_SKILL_NOTI.send(master, companion);
         SC_COMPANION_BUFF_NOTI.send(master, companion);
         companion.set_command_state(eCommand.TM_Aggressive);
-        MJCompanionInstanceCache.update_cache(companion, true);
+        CompanionInstanceCache.update_cache(companion, true);
         return true;
     }
     
-    private static L1CompanionInstance from_database(final L1PcInstance master, final int control_object_id){
-        final MJObjectWrapper<L1CompanionInstance> wrapper = new MJObjectWrapper<L1CompanionInstance>();
-        Selector.exec("select * from companion_instance where control_object_id=?", new SelectorHandler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, control_object_id);
-            }
+    private static final class LoadedCompanion {
+        L1CompanionInstance companion;
+        int currentHp;
+        int currentMp;
 
-            @Override
-            public void result(ResultSet rs) throws Exception {
+        void restoreVitals() {
+            if (companion == null) return;
+            // The saved current values can exceed the bare maximum until
+            // learned skills and buffs are restored. Keep a fresh resurrection.
+            if (currentHp > 0) companion.setCurrentHp(currentHp);
+            companion.setCurrentMp(currentMp);
+        }
+    }
+
+    private static LoadedCompanion from_database(final L1PcInstance master, final int control_object_id){
+        final LoadedCompanion loaded = new LoadedCompanion();
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("select * from companion_instance where control_object_id=?")) {
+            pstm.setInt(1, control_object_id);
+            try (var rs = pstm.executeQuery()) {
                 if(rs.next()){
-                    wrapper.value = newInstance(master, rs);
+                    final L1CompanionInstance restored = newInstance(master, rs);
+                    loaded.currentHp = rs.getInt("current_hp");
+                    loaded.currentMp = rs.getInt("current_mp");
+                    loaded.companion = restored;
                 }
             }
-        });
-        return wrapper.value;
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "from_database", failure);
+        }
+        return loaded;
     }
     
-    private static L1CompanionInstance newInstance(L1PcInstance master, MJCompanionClassInfo cInfo, int control_object_id){
+    private static L1CompanionInstance newInstance(L1PcInstance master, CompanionClassInfo cInfo, int control_object_id){
         L1CompanionInstance companion = newInstance();
         companion.setId(IdFactory.getInstance().nextId());
         companion.set_control_object_id(control_object_id);
@@ -350,7 +365,7 @@ public class L1CompanionInstance extends L1NpcInstance{
         companion.set_tier(1);
         companion.set_is_oblivion(false);
         companion.set_name_changed_count(0);
-        MJCompanionClassSkillInfo class_skill_info = MJCompanionClassSkillInfo.get_companion_skills(cInfo.get_class_name(), companion.get_tier());
+        CompanionClassSkillInfo class_skill_info = CompanionClassSkillInfo.get_companion_skills(cInfo.get_class_name(), companion.get_tier());
         companion.do_open_tier(class_skill_info);
         return companion;
     }
@@ -359,7 +374,7 @@ public class L1CompanionInstance extends L1NpcInstance{
         L1CompanionInstance companion = newInstance();
         companion.setId(rs.getInt("object_id"));
         companion.set_control_object_id(rs.getInt("control_object_id"));
-        MJCompanionClassInfo cInfo = MJCompanionClassInfo.from_class_name(rs.getString("class_name"));
+        CompanionClassInfo cInfo = CompanionClassInfo.from_class_name(rs.getString("class_name"));
         if(cInfo == null)
             throw new IllegalArgumentException(String.format("MJCompanionInstance::newInstance()...invalid class info %s", rs.getString("class_name")));
         companion.set_class_info(cInfo);
@@ -371,13 +386,11 @@ public class L1CompanionInstance extends L1NpcInstance{
         companion.set_friend_ship_marble(rs.getInt("friend_ship_marble"));
         companion.setMaxHp(rs.getInt("max_hp"));
         companion.setMaxMp(rs.getInt("max_mp"));
-        companion.setCurrentHp(rs.getInt("current_hp"));
-        companion.setCurrentMp(rs.getInt("current_mp"));
         companion.setLawful(rs.getInt("lawful"));
         companion.set_tier(rs.getInt("tier"));
-        companion.getAbility().addAddedStr(rs.getInt("str"));
-        companion.getAbility().addAddedCon(rs.getInt("con"));
-        companion.getAbility().addAddedInt(rs.getInt("intel"));
+        companion.AddStatBonusStr(rs.getInt("str"));
+        companion.AddStatBonusCon(rs.getInt("con"));
+        companion.AddStatBonusInt(rs.getInt("intel"));
         companion.set_elixir_use_count(rs.getInt("elixir_use_count"));
         companion.set_is_oblivion(rs.getInt("is_oblivion") != 0);
         companion.set_is_traning(rs.getInt("is_traning") != 0);
@@ -391,9 +404,12 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     private static final long serialVersionUID = 1L;
     private int m_control_object_id;
-    private MJCompanionClassInfo m_class_info;
-    private eCommand m_command_state;
-    private L1PcInstance m_master;
+    private CompanionClassInfo m_class_info;
+    private volatile eCommand m_command_state;
+    private volatile L1PcInstance m_master;
+    private volatile CIOThreadCallback.WheelTask pendingFollowTransfer;
+    private volatile long companionRegenerationAt;
+    private int companionRegenerationGeneration;
     private int m_master_id;
     private String m_master_name;
     private int m_tier;
@@ -404,17 +420,18 @@ public class L1CompanionInstance extends L1NpcInstance{
     private int m_pvp_dmg_ratio;
     private boolean m_is_oblivion;
     private boolean m_is_traning;
-    private boolean m_is_combo_time;
+    private static final int TIMER_COMBO_END = 0x434F4D42;
+    private volatile boolean m_is_combo_time;
+    private int comboGeneration;
     private int m_combo_count;
     private int m_name_changed_count;
     private ArrayList<Skill> m_exercise_skills;
     private ArrayList<Skill> m_non_exercise_skills;
-    private MJCompanionSkillEffect m_skill_effect;
-    private MJCompanionStatEffect m_stat_effect;
+    private volatile CompanionSkillEffect m_skill_effect;
+    private volatile CompanionStatEffect m_stat_effect;
     private boolean m_is_teleporting;
     private long m_pink_name_millis;
-    private Object m_death_lock;
-    private ConcurrentHashMap<Integer, MJEffectTriggerInstance> m_triggers;
+    private ConcurrentHashMap<Integer, EffectTriggerInstance> m_triggers;
     private L1CompanionInstance(){
         super(null);
     
@@ -424,10 +441,9 @@ public class L1CompanionInstance extends L1NpcInstance{
         m_is_teleporting = false;
         m_is_traning = false;
         m_pink_name_millis = 0;
-        m_death_lock = new Object();
         m_combo_count = 0;
         m_name_changed_count = 0;
-        m_triggers = new ConcurrentHashMap<Integer, MJEffectTriggerInstance>();
+        m_triggers = new ConcurrentHashMap<Integer, EffectTriggerInstance>();
     }
     
     public void set_control_object_id(int control_object_id){
@@ -436,30 +452,68 @@ public class L1CompanionInstance extends L1NpcInstance{
     public int get_control_object_id(){
         return m_control_object_id;
     }
-    public void set_class_info(MJCompanionClassInfo cInfo){
-        m_class_info = cInfo;
-        L1Npc npc = NpcTable.getInstance().getTemplate(cInfo.get_npc_id());
+    public void set_class_info(CompanionClassInfo cInfo){
+        L1Npc npc = CObjectDB.GetNPC(cInfo.get_npc_id());
         if(npc == null)
             throw new IllegalArgumentException(String.format("MJCompanionInstance::set_class_info()... found companion npc template...class name %s, npc id : %d ", cInfo.get_class_name(), cInfo.get_npc_id()));
-        setting_template(npc);
+        CopyFrom(npc);
+        m_class_info = cInfo;
     }
-    public MJCompanionClassInfo get_class_info(){
+    public CompanionClassInfo get_class_info(){
         return m_class_info;
     }
     public void set_command_state(eCommand command_state){
         m_command_state = command_state;
-        if(m_command_state.equals(eCommand.TM_GetItem)){
-            find_items();
-        }else{
-            if(!isAiRunning())
-                startAI();
+        final boolean collecting = command_state == eCommand.TM_GetItem;
+        // Publish the pickup command to the existing CIO owner. Before,
+        // find_items() only assigned _targetItem; CNpcAI required
+        // isPickupItem() and never entered ACTION_GET_ITEM.
+        if (!collecting) {
+            // Publish canceled item A before the pickup-mode flag changes,
+            // so a concurrent CIO owner cannot observe the new command
+            // while still finding the old pickup target.
+            _targetItem = null;
+        }
+        setPickupItem(collecting);
+        if (collecting) {
+            // Search must run on the CIO NPC owner, not the command thread.
+            _itemSearchCooldown = 0;
+        }
+        if (!isAiRunning()) {
+            startAI();
         }
     }
     public eCommand get_command_state(){
         return m_command_state;
     }
-    public void set_master(L1PcInstance master){
+
+    /** A temporary map mismatch may have stopped the existing follow action. */
+    public void resumeAfterFollowTeleport() {
+        startAI();
+    }
+
+    /** Keep a rejected wheel submission for the existing owner heartbeat. */
+    public void deferFollowTransferRetry(CIOThreadCallback.WheelTask transfer) {
+        for (;;) {
+            final var pending = pendingFollowTransfer;
+            if (transfer.isCancelled() || (pending != null && !pending.isCancelled())) return;
+            if (FOLLOW_TRANSFER.compareAndSet(this, pending, transfer)) {
+                if (transfer.isCancelled()) FOLLOW_TRANSFER.compareAndSet(this, transfer, null);
+                return;
+            }
+        }
+    }
+
+    public void repairFollowTransferRetry() {
+        if (pendingFollowTransfer == null) return;
+        final var transfer = FOLLOW_TRANSFER.getAndSet(this, null);
+        if (transfer != null && !transfer.isCancelled()) transfer.run();
+    }
+
+    public synchronized void set_master(L1PcInstance master){
         m_master = master;
+        final var pending = pendingFollowTransfer;
+        if (pending != null && pending.isCancelled()) FOLLOW_TRANSFER.compareAndSet(this, pending, null);
     }
     public L1PcInstance get_master(){
         return m_master;
@@ -545,7 +599,7 @@ public class L1CompanionInstance extends L1NpcInstance{
                 (get_is_combo_time() ? CompanionSettings.COMBO_MOVE_DELAY_REDUCE : 0D);
     }
     public int get_pvp_dmg_ratio(){
-        return m_pvp_dmg_ratio + MJCompanionBuffInfo.get_pvp_melee_offense_bonus(this);
+        return m_pvp_dmg_ratio + CompanionBuffInfo.get_pvp_melee_offense_bonus(this);
     }
     public void set_pvp_dmg_ratio(int pvp_dmg_ratio){
         m_pvp_dmg_ratio = pvp_dmg_ratio;
@@ -571,12 +625,12 @@ public class L1CompanionInstance extends L1NpcInstance{
     public ArrayList<Skill> get_exercise_skills(){
         return m_exercise_skills;
     }
-    public MJCompanionSkillInfo select_exercise_skills(){
+    public CompanionSkillInfo select_exercise_skills(){
         if(m_exercise_skills == null || m_exercise_skills.size() <= 0)
             return null;
         
-        Skill sk = m_exercise_skills.get(MJRnd.next(m_exercise_skills.size()));
-        return sk == null ? null : MJCompanionSkillInfo.get_companion_skills(sk.get_id(), sk.get_enchant());
+        Skill sk = m_exercise_skills.get(GameRandom.next(m_exercise_skills.size()));
+        return sk == null ? null : CompanionSkillInfo.get_companion_skills(sk.get_id(), sk.get_enchant());
     }
     public void set_non_exercise_skills(ArrayList<Skill> non_exercise_skills){
         m_non_exercise_skills = non_exercise_skills;
@@ -604,7 +658,7 @@ public class L1CompanionInstance extends L1NpcInstance{
         return null;
     }
     
-    public MJCompanionSkillEffect get_skill_effect(){
+    public CompanionSkillEffect get_skill_effect(){
         return m_skill_effect;
     }
     public int get_melee_dmg(){
@@ -680,26 +734,26 @@ public class L1CompanionInstance extends L1NpcInstance{
     public long get_pink_name_millis(){
         return m_pink_name_millis;
     }
-    public void add_trigger(MJEffectTriggerInstance trigger){
+    public void add_trigger(EffectTriggerInstance trigger){
         m_triggers.put(trigger.get_identity(), trigger);
     }
     public void remove_trigger(int identity){
-        MJEffectTriggerInstance trigger = m_triggers.remove(identity);
+        EffectTriggerInstance trigger = m_triggers.remove(identity);
         if(trigger != null){
             trigger.dispose();
         }
     }
     public void remove_triggers(){
-         ArrayList<MJEffectTriggerInstance> triggers = get_triggers();
+         ArrayList<EffectTriggerInstance> triggers = get_triggers();
          m_triggers.clear();
          if(triggers != null){
-             for(MJEffectTriggerInstance trigger : triggers){
+             for(EffectTriggerInstance trigger : triggers){
                     trigger.dispose();
                 }
          }
     }
-    public ArrayList<MJEffectTriggerInstance> get_triggers(){
-        return m_triggers.size() <= 0 ? null : new ArrayList<MJEffectTriggerInstance>(m_triggers.values());
+    public ArrayList<EffectTriggerInstance> get_triggers(){
+        return m_triggers.size() <= 0 ? null : new ArrayList<EffectTriggerInstance>(m_triggers.values());
     }
     
     public int get_pink_name_remain_seconds(){
@@ -710,24 +764,22 @@ public class L1CompanionInstance extends L1NpcInstance{
     public void do_name_change(String replace_name){
         setName(replace_name);
         update_name();
-        byte[] data = SC_WORLD_PUT_OBJECT_NOTI.newInstance(this).encode();
-
-        try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-                     SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE);
-             var sharedPut = l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(data)) {
-            for (L1PcInstance visible : L1World.getInstance().getRecognizePlayer(this)) {
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedRemove, visible);
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedPut, visible);
+        CAsyncSendConstBuffer sharedPut = SC_WORLD_PUT_OBJECT_NOTI.openNpcBroadcast(this);
+        try (sharedPut;
+             var sharedRemove = new CAsyncSendConstBuffer(
+                     SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+            for (L1PcInstance visible : CWorld.getInstance().getRecognizePlayer(this)) {
+                CSharedBroadcast.sendRecipientBestEffort(sharedRemove, visible);
+                CSharedBroadcast.sendRecipientBestEffort(sharedPut, visible);
             }
         } catch (RuntimeException noticeFailure) {
-            java.util.logging.Logger.getLogger(L1CompanionInstance.class.getName()).log(
-                    java.util.logging.Level.WARNING, "Companion rename visual notice failed", noticeFailure);
+            COMPANION_LOG.log(Level.WARNING, "Companion rename visual notice failed", noticeFailure);
         }
         if(m_master != null)
-            SC_COMPANION_STATUS_NOTI.send(m_master, this, MJCompanionUpdateFlag.UPDATE_NAME);
+            SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_NAME);
     }
     
-    public void do_open_tier(MJCompanionClassSkillInfo class_skill_info){
+    public void do_open_tier(CompanionClassSkillInfo class_skill_info){
         set_tier(class_skill_info.get_tier());
         ArrayList<Skill> skills = new ArrayList<Skill>();
         for(int skill_id : class_skill_info.get_skills_id()){
@@ -735,7 +787,7 @@ public class L1CompanionInstance extends L1NpcInstance{
             sk.set_id(skill_id);
             sk.set_enchant(0);
             skills.add(sk);
-            if(MJCompanionSkillInfo.is_exercise_skill(skill_id))
+            if(CompanionSkillInfo.is_exercise_skill(skill_id))
                 add_exercise_skills(sk);
             else
                 add_non_exercise_skills(sk);
@@ -745,12 +797,8 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     public int get_remain_stats(){
         int level = getLevel();
-        Ability ability = getAbility();
-        int total_added_stats = 
-                ability.getAddedStr() + 
-                ability.getAddedCon() + 
-                ability.getAddedInt() -
-                get_elixir_use_count();
+        int total_added_stats = getNonSkillAddedStatStr() + getNonSkillAddedStatCon()
+                + getNonSkillAddedStatInt() - get_elixir_use_count();
         
         int added_stat = (Math.min(level, 50)) / 10;
         if(level > 50)
@@ -800,8 +848,8 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     public void do_store_object(){
-        L1World.getInstance().storeAndEnterWorld(this);
-        for (L1PcInstance pc : L1World.getInstance().getRecognizePlayer(this)) {
+        CWorld.getInstance().storeAndEnterWorld(this);
+        for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
             onPerceive(pc);
         }
     }
@@ -812,8 +860,8 @@ public class L1CompanionInstance extends L1NpcInstance{
             return;
         
         if(m_master != null && 
-                m_master.getInventory().checkItem(CompanionSettings.EXP_SAFETY_ITEMID) &&
-                m_master.getInventory().consumeItem(CompanionSettings.EXP_SAFETY_ITEMID, 1)){
+                m_master.getInventory().HaveItemByClassId(CompanionSettings.EXP_SAFETY_ITEMID) &&
+                m_master.getInventory().DeleteItemInInventory(CompanionSettings.EXP_SAFETY_ITEMID, 1)){
             m_master.sendPackets("가호로 인해 펫의 경험치가 보호되었습니다.");
             return;
         }
@@ -854,51 +902,110 @@ public class L1CompanionInstance extends L1NpcInstance{
         }
         if(!is_pass_needed){
             if(CompanionSettings.EXP_RESTORE_NEED_ADENA > 0){
-                if(!m_master.getInventory().checkItem(L1ItemId.ADENA, CompanionSettings.EXP_RESTORE_NEED_ADENA) ||
-                        !m_master.getInventory().consumeItem(L1ItemId.ADENA, CompanionSettings.EXP_RESTORE_NEED_ADENA))
+                if(!m_master.getInventory().HaveItemByClassId(L1ItemId.ADENA, CompanionSettings.EXP_RESTORE_NEED_ADENA) ||
+                        !m_master.getInventory().DeleteItemInInventory(L1ItemId.ADENA, CompanionSettings.EXP_RESTORE_NEED_ADENA))
                 m_master.sendPackets(String.format("경험치 복구를 위해서는 최소 아데나 %d(이)가 필요합니다.", CompanionSettings.EXP_RESTORE_NEED_ADENA));
                 return;
             }
         }
         
         set_keep_exp(0);
-        update_exp(getExp() + keep_exp, MJCompanionUpdateFlag.UPDATE_EXP);
+        update_exp(getExp() + keep_exp, CompanionUpdateFlag.UPDATE_EXP);
         update_keep_exp();
     }
     
     public void do_combo_run(){
-        set_is_combo_time(true);
-        set_friend_ship_guage(0);
-        add_friend_ship_marble(CompanionSettings.FRIEND_SHIP_TO_MARBLE);
-        update_friend_ship_marble();
-        ThreadPool.getInstance().scheduleRequired(new Runnable(){
-            @Override
-            public void run(){
-                if(!get_is_combo_time())
-                    return;
-                
-                set_is_combo_time(false);
-                if(m_master != null){
-                    SC_COMPANION_STATUS_NOTI.send(m_master, L1CompanionInstance.this, 
-                            MJCompanionUpdateFlag.UPDATE_FRIEND_SHIP | MJCompanionUpdateFlag.UPDATE_DELAY_REDUCE | MJCompanionUpdateFlag.UPDATE_COMBO_TIME);	
-                }
+        synchronized (this) {
+            int generation = comboGeneration + 1;
+            if (generation == 0) generation = 1;
+            if (!CIOThreadCallback.getInstance().tryScheduleNpcTimer(
+                    this, TIMER_COMBO_END, generation, Math.max(1L, CompanionSettings.COMBO_DURATION_MILLIS))) {
+                throw new RejectedExecutionException("Companion combo timer unavailable: " + getId());
             }
-        }, CompanionSettings.COMBO_DURATION_MILLIS);
+            comboGeneration = generation;
+            set_is_combo_time(true);
+            set_friend_ship_guage(0);
+            add_friend_ship_marble(CompanionSettings.FRIEND_SHIP_TO_MARBLE);
+        }
+        update_friend_ship_marble();
     }
 
-    public void do_update_regen_tick(){
-        int hpr = m_skill_effect.get_regen_hp();
-        hpr += m_stat_effect.get_hpr();
-        hpr = Math.max(hpr, 1);
-        applyNpcHpDelta(hpr);
-        setCurrentMp(getCurrentMp() + 1);
+    @Override
+    public void TimerExpired(int timerId, int generation) {
+        if (timerId != TIMER_COMBO_END) {
+            super.TimerExpired(timerId, generation);
+            return;
+        }
+        final L1PcInstance master;
+        synchronized (this) {
+            if (comboGeneration != generation || isDestroyed() || !get_is_combo_time()) return;
+            set_is_combo_time(false);
+            master = m_master;
+        }
+        if (master != null) {
+            SC_COMPANION_STATUS_NOTI.send(master, this, CompanionUpdateFlag.UPDATE_FRIEND_SHIP
+                    | CompanionUpdateFlag.UPDATE_DELAY_REDUCE | CompanionUpdateFlag.UPDATE_COMBO_TIME);
+        }
+    }
+
+    private static long companionRegenerationIntervalMs() {
+        // A nonpositive setting used to trigger on every second of the game clock.
+        return Math.max(1, CompanionSettings.REGENERATION_TICK_SECONDS) * 1_000L;
+    }
+
+    // The NPC monitor serializes registration, ticks, and retirement.
+    final long startCompanionRegeneration(long nowMs) {
+        ++companionRegenerationGeneration;
+        // Spread newly registered companions across their first configured interval.
+        companionRegenerationAt = nowMs + 1L + GameRandom.nextLong(companionRegenerationIntervalMs());
+        return companionRegenerationAt;
+    }
+
+    final void stopCompanionRegeneration() {
+        ++companionRegenerationGeneration;
+        companionRegenerationAt = 0L;
+    }
+
+    final long companionRegenerationDeadlineMs() {
+        return companionRegenerationAt;
+    }
+
+    final int companionRegenerationGeneration() {
+        return companionRegenerationGeneration;
+    }
+
+    final boolean hasCompanionRegeneration(long smartId, L1Npc template, int generation) {
+        return companionRegenerationGeneration == generation && getNpcTemplate() == template
+                && CWorld.getInstance().smartIdOf(this) == smartId;
+    }
+
+    private boolean canRecover(L1PcInstance master) {
+        return master != null && !master.isLogoutStarted()
+                && !isDestroyed() && !isDead() && !isDeathProcessing() && getCurrentHp() > 0;
+    }
+
+    final void tickCompanionRegeneration(long nowMs, long smartId, L1Npc template, int generation) {
+        if (companionRegenerationAt == 0L || nowMs < companionRegenerationAt
+                || !hasCompanionRegeneration(smartId, template, generation)) return;
+        companionRegenerationAt = nowMs + companionRegenerationIntervalMs();
+
+        final L1PcInstance master = m_master;
+        if (!canRecover(master)) return;
+        if (getCurrentHp() < getMaxHp()) {
+            final int hpr = Math.max(m_skill_effect.get_regen_hp() + m_stat_effect.get_hpr(), 1);
+            applyNpcHpDelta(hpr);
+            if (m_master != master || !canRecover(master) || !hasCompanionRegeneration(smartId, template, generation)) {
+                return;
+            }
+        }
+        if (getCurrentMp() < getMaxMp()) changeNpcMp(1L);
     }
     
     public void do_oblivion(boolean is_pass_needed){
         if(!is_pass_needed){
             if(CompanionSettings.OBLIVION_NEED_ADENA > 0){
-                if(!m_master.getInventory().checkItem(L1ItemId.ADENA, CompanionSettings.OBLIVION_NEED_ADENA) ||
-                        !m_master.getInventory().consumeItem(L1ItemId.ADENA, CompanionSettings.OBLIVION_NEED_ADENA))
+                if(!m_master.getInventory().HaveItemByClassId(L1ItemId.ADENA, CompanionSettings.OBLIVION_NEED_ADENA) ||
+                        !m_master.getInventory().DeleteItemInInventory(L1ItemId.ADENA, CompanionSettings.OBLIVION_NEED_ADENA))
                 m_master.sendPackets(String.format("망각하기 위해서는 최소 아데나 %d(이)가 필요합니다.", CompanionSettings.OBLIVION_NEED_ADENA));
                 return;
             }			
@@ -906,14 +1013,11 @@ public class L1CompanionInstance extends L1NpcInstance{
         
         m_master.sendPackets(String.format("펫 %s(이)를 망각시켰습니다.", getName()));
         set_is_oblivion(true);
-        Ability ability = getAbility();
-        ability.addAddedStr(-ability.getAddedStr());
-        ability.addAddedCon(-ability.getAddedCon());
-        ability.addAddedInt(-ability.getAddedInt());
+        resetAllocatedStats();
         oblivion_buffs();
         oblivion_skills();
         set_tier(1);		
-        MJCompanionClassSkillInfo class_skill_info = MJCompanionClassSkillInfo.get_companion_skills(get_class_info().get_class_name(), get_tier());
+        CompanionClassSkillInfo class_skill_info = CompanionClassSkillInfo.get_companion_skills(get_class_info().get_class_name(), get_tier());
         do_open_tier(class_skill_info);
         setName(m_class_info.get_class_npc_name());
         set_name_changed_count(0);
@@ -924,13 +1028,16 @@ public class L1CompanionInstance extends L1NpcInstance{
         if(m_master == null)
             return;
         
-        Ability ability = getAbility();
-        ability.addAddedStr(-ability.getAddedStr());
-        ability.addAddedCon(-ability.getAddedCon());
-        ability.addAddedInt(-ability.getAddedInt());
+        resetAllocatedStats();
         update_stats();
         update_instance();
-        SC_COMPANION_STATUS_NOTI.send(m_master, this, MJCompanionUpdateFlag.UPDATE_ALL);		
+        SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_ALL);		
+    }
+
+    private void resetAllocatedStats() {
+        AddStatBonusStr(-getNonSkillAddedStatStr());
+        AddStatBonusCon(-getNonSkillAddedStatCon());
+        AddStatBonusInt(-getNonSkillAddedStatInt());
     }
     
     public void do_traning(boolean is_pass_needed){
@@ -953,8 +1060,8 @@ public class L1CompanionInstance extends L1NpcInstance{
                 return;
             }
             
-            if(!m_master.getInventory().checkItem(CompanionSettings.TRANING_NEED_ITEM_ID, CompanionSettings.TRANING_NEED_ITEM_COUNT) ||
-                    !m_master.getInventory().consumeItem(CompanionSettings.TRANING_NEED_ITEM_ID, CompanionSettings.TRANING_NEED_ITEM_COUNT)){
+            if(!m_master.getInventory().HaveItemByClassId(CompanionSettings.TRANING_NEED_ITEM_ID, CompanionSettings.TRANING_NEED_ITEM_COUNT) ||
+                    !m_master.getInventory().DeleteItemInInventory(CompanionSettings.TRANING_NEED_ITEM_ID, CompanionSettings.TRANING_NEED_ITEM_COUNT)){
                 m_master.sendPackets(String.format("훈련 시키기 위해서는 환생의 보석이 %d개 필요합니다.", CompanionSettings.TRANING_NEED_ITEM_COUNT));
                 return;
             }
@@ -963,79 +1070,70 @@ public class L1CompanionInstance extends L1NpcInstance{
         set_is_traning(true);
         update_traning();
         double exp = CompanionSettings.TRANING_PERCENT_BY_EXP * ExpTable.getNeedExpNextLevel(CompanionSettings.TRANING_EXP_BY_LEVEL);
-        update_exp((int)(getExp() + exp), MJCompanionUpdateFlag.UPDATE_EXP);
+        update_exp((int)(getExp() + exp), CompanionUpdateFlag.UPDATE_EXP);
         m_master.sendPackets(String.format("펫 %s(을)를 훈련시켰습니다.", getName()));
     }
     
-    private void find_items(){
-        if(m_master == null)
-            return;
-        
-        ArrayList<L1GroundInventory> ground_inventories = new ArrayList<L1GroundInventory>();
-        for(L1Object obj : L1World.getInstance().getVisibleObjects(this, 10)){
-            if(obj != null && obj instanceof L1GroundInventory)
-                ground_inventories.add((L1GroundInventory)obj);
-        }
+    @Override
+    public void searchTargetItem() {
+        if (m_master == null) return;
+        CGetItemAction.searchTarget(this, 10);
+    }
 
-        for(L1GroundInventory inventory : ground_inventories){
-            for(L1ItemInstance item : inventory.getItems()){
-                if(item.getItemOwner() != null && item.getItemOwner().getId() != m_master.getId())
-                    continue;
-                
-                if(_inventory.checkAddItem(item, item.getCount()) == L1Inventory.OK){
-                    _targetItem = item;
-                }
-            }
-        }
+    private void find_items() {
+        searchTargetItem();
     }
     
     private void do_drain_items(){
-        L1PcInventory master_inventory = m_master.getInventory();
-        List<L1ItemInstance> items = _inventory.getItems();
+        final CInventory source = getInventoryIfPresent();
+        if (source == null) return;
+        CUserInventory master_inventory = m_master.getInventory();
+        List<L1ItemInstance> items = source.getItems();
         for(L1ItemInstance item : items){
-            if(master_inventory.checkAddItem(item, item.getCount()) == L1Inventory.OK){
-                _inventory.tradeItem(item,  item.getCount(), master_inventory);
+            if(master_inventory.CheckAddable(item, item.getCount()) == CInventory.OK){
+                source.tradeItem(item,  item.getCount(), master_inventory);
                 SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
             }else{
-                _inventory.tradeItem(item,  item.getCount(), L1World.getInstance().getInventory(getX(), getY(), getMapId()));
+                source.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
             }
         }
     }
     
-    private L1Inventory find_drop_inventory(){
+    private CInventory find_drop_inventory(){
         if(m_master != null){
             return m_master.getInventory();
         }
-        L1Object obj = L1World.getInstance().findObject(m_master_id);
+        CWorldObject obj = CWorld.getInstance().findObject(m_master_id);
         if(obj != null && obj instanceof L1PcInstance){
             L1PcInstance pc = (L1PcInstance)obj;
             if(pc.getNetConnection() != null && pc.getNetConnection().isConnected())
                 return pc.getInventory();
         }
-        return MySqlCharacterStorage.isValidUserObjectId(m_master_id) ? 
+        return CUserDb.getInstance().GetCharNameById(m_master_id) != null ?
                 null : 
-                L1World.getInstance().getInventory(getX(), getY(), getMapId());
+                CWorld.getInstance().getInventory(getX(), getY(), getMapId());
     }
     
     private void do_drop_items(){
-        List<L1ItemInstance> items = _inventory.getItems();
+        final CInventory source = getInventoryIfPresent();
+        if (source == null) return;
+        List<L1ItemInstance> items = source.getItems();
         if(items == null || items.size() <= 0)
             return;
 
-        L1Inventory target_inventory = find_drop_inventory();		
+        CInventory target_inventory = find_drop_inventory();		
         if(target_inventory == null){
-            CharactersItemStorage storage = CharactersItemStorage.create();
             for(L1ItemInstance item : items){
                 try {
-                    storage.storeItem(m_master_id, item);
+                    CItem.Store(m_master_id, item);
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
             }
-            _inventory.clearItems();
+            source.clearItems();
         }else{
             for(L1ItemInstance item : items){
-                _inventory.tradeItem(item, item.getCount(), target_inventory);
+                source.tradeItem(item, item.getCount(), target_inventory);
             }
         }
     }
@@ -1053,14 +1151,14 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     public boolean on_buff_stopped(int skill_id){
-        MJCompanionBuffInfo bInfo = MJCompanionBuffInfo.from_spell_id(skill_id);
+        CompanionBuffInfo bInfo = CompanionBuffInfo.from_spell_id(skill_id);
         if(bInfo == null)
             return false;
         
         if(m_master != null){
             SC_COMPANION_BUFF_NOTI.send(m_master, skill_id, 0);
             if(bInfo.get_pvp_offense() > 0)
-                SC_COMPANION_STATUS_NOTI.send(m_master, this, MJCompanionUpdateFlag.UPDATE_PVP_DAMAGE);
+                SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_PVP_DAMAGE);
         }
         if(bInfo.get_trigger_effect_id() > 0){
             remove_trigger(bInfo.get_spell_id());
@@ -1070,73 +1168,79 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     @Override
     protected void onDeath(L1Character last_attacker) {
-        synchronized(m_death_lock){
-            if(isDead())
-                return;
-            setDead(true);
-        }
+        if (!Die()) return;
+        final int lifeEpoch = npcEventEpoch();
+        final long smartId = CWorld.getInstance().smartIdOf(this);
+        try {
+            setStatus(ActionCodes.ACTION_Die);
+            send_action(ActionCodes.ACTION_Die);
+            releaseNpcTileNow();
 
-        setCurrentHp(0);
-        setStatus(ActionCodes.ACTION_Die);
-        send_action(ActionCodes.ACTION_Die);
-        releaseNpcTileNow();
-
-        if (getZoneType() != 1 && getZoneType() != -1){
-            if(last_attacker instanceof L1PcInstance && get_pink_name_remain_seconds() <= 0){
-                L1PcInstance pc = (L1PcInstance)last_attacker;
-                int lawful = MJKDA.calculate_lawful(pc);
-                pc.setLawful(lawful);
-                pc.send_lawful();
+            if (getZoneType() != 1 && getZoneType() != -1) {
+                if (last_attacker instanceof L1PcInstance pc && get_pink_name_remain_seconds() <= 0) {
+                    int lawful = CUserKillDeathInfo.calculate_lawful(pc);
+                    pc.setLawful(lawful);
+                    pc.send_lawful();
+                }
+                if (getMap().isEnabledDeathPenalty()) do_death_penalty();
             }
-
-            if(getMap().isEnabledDeathPenalty())
-                do_death_penalty();
+            if (get_is_combo_time()) set_is_combo_time(false);
+            CompanionInstanceCache.update_cache(this, true);
+            if (m_master != null)
+                SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_ALL);
+        } finally {
+            DeathFinished(false);
+            // Keep the existing 60-second one-shot worker: removal persists
+            // companion/inventory data, so it must not block the NPC owner.
+            CWorldWork.scheduleRequired(() -> {
+                if (!CWorld.getInstance().contains_companion(getId())
+                        || !ClaimDeathRemoval(lifeEpoch, smartId)) return;
+                // Delete this exact companion, never whatever the master
+                // happens to have summoned when the old deadline expires.
+                deleteMe();
+            }, 60000);
         }
-
-        if(get_is_combo_time())
-            set_is_combo_time(false);
-
-        MJCompanionInstanceCache.update_cache(this, true);
-        if(m_master != null)
-            SC_COMPANION_STATUS_NOTI.send(m_master, this, MJCompanionUpdateFlag.UPDATE_ALL);
-
-        ThreadPool.getInstance().scheduleRequired(() -> {
-            if(isDead() && getCurrentHp() <= 0 && L1World.getInstance().contains_companion(getId())){
-                if(m_master != null)
-                    m_master.remove_companion();
-                else
-                    deleteMe();
-            }else{
-                MJCompanionInstanceCache.update_cache(this, false);
-            }
-        }, 60000);
     }
 
     @Override
-    public void deleteMe(){
+    public synchronized void resurrect(int hp) {
+        final boolean wasDead = isDead();
+        super.resurrect(hp);
+        if (wasDead && !isDead() && m_master != null
+                && CWorld.getInstance().smartIdOf(this) != 0L) {
+            CompanionInstanceCache.update_cache(this, true);
+        }
+    }
+
+    @Override
+    public synchronized void deleteMe(){
+        if (isDestroyed()) return;
         if(get_is_combo_time()){
             set_is_combo_time(false);
         }
-        MJCompanionInstanceCache.update_cache(this, false);
+        CompanionInstanceCache.update_cache(this, false);
         update_instance();
         update_skills();
         update_buffs();
         do_drop_items();
         if(m_master != null){
-            m_master.set_companion(null);
+            if (m_master.get_companion() == this) m_master.set_companion(null);
             m_master = null;
         }
+        pendingFollowTransfer = null;
         remove_triggers();
         super.deleteMe();
     }
     
     @Override
     public void onPerceive(L1PcInstance perceivedFrom) {
-        perceivedFrom.addKnownObject(this);
+		if (perceivedFrom == null) return;
         
-        SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this);
+        
+        if (!SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(perceivedFrom, this)) return;
+		perceivedFrom.addKnownObject(this);
         if(perceivedFrom.getId() == get_master_id()){
-            SC_COMPANION_STATUS_NOTI.send(perceivedFrom, this, MJCompanionUpdateFlag.UPDATE_ALL);
+            SC_COMPANION_STATUS_NOTI.send(perceivedFrom, this, CompanionUpdateFlag.UPDATE_ALL);
         }
 //        if(isDead()){
 //            SC_DoActionGFX.send(perceivedFrom.getNetConnection(), getId(), ActionCodes.ACTION_Die);
@@ -1157,12 +1261,12 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     @Override
     protected void on_moved(){
-        for(MJEffectTriggerInstance trigger : m_triggers.values())
+        for(EffectTriggerInstance trigger : m_triggers.values())
             trigger.do_move(getX(), getY(), getHeading());
     }
     
     public void on_attacked(){
-//		for(MJEffectTriggerInstance trigger : m_triggers.values())
+//		for(EffectTriggerInstance trigger : m_triggers.values())
 //			trigger.do_action(0);
     }
     
@@ -1173,9 +1277,11 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     @Override
     public void setCurrentHp(int i){
-        super.setCurrentHp(i);
+        synchronized (this) {
+            super.setCurrentHp(i);
+        }
         if(m_master != null){
-            SC_COMPANION_STATUS_NOTI.send(m_master, this, MJCompanionUpdateFlag.UPDATE_HP);
+            SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_HP);
             SC_HPMeter.send(m_master, this);
         }
     }
@@ -1183,7 +1289,7 @@ public class L1CompanionInstance extends L1NpcInstance{
     @Override
     protected void onNpcAtomicHpChanged(int hp) {
         if (m_master != null) {
-            SC_COMPANION_STATUS_NOTI.send(m_master, this, MJCompanionUpdateFlag.UPDATE_HP);
+            SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_HP);
             SC_HPMeter.send(m_master, this);
         }
     }
@@ -1199,21 +1305,27 @@ public class L1CompanionInstance extends L1NpcInstance{
             deleteMe();
             return true;
         }
-        if(m_master.getMapId() != getMapId())
+        if (m_master.getMapId() != getMapId()) {
+            // A map-changing owner must not leave an obsolete follow goal.
+            dPetDefault.follow(this, m_master);
             return true;
-        
-        if(m_command_state.equals(eCommand.TM_GetItem)){
-            find_items();
-            if(_targetItem != null)
-                return false;
         }
-        
-        if(getLocation().getTileLineDistance(m_master.getLocation()) > 2){
-            dFollow.follow(this, m_master);
 
-            if(m_command_state.equals(eCommand.TM_GetItem)){
-                do_drain_items();
+        if (m_command_state.equals(eCommand.TM_GetItem)) {
+            find_items();
+            if (_targetItem != null) {
+                // Item collection has its own CGetItemAction destination.
+                // Stop carrying a stale pet-default follow goal into it.
+                dFollow.clear(this);
+                return false;
             }
+        }
+
+        final boolean awayFromMaster =
+                getTileLineDistance(m_master) > 2;
+        dPetDefault.follow(this, m_master);
+        if (awayFromMaster && m_command_state.equals(eCommand.TM_GetItem)) {
+            do_drain_items();
         }
         return false;
     }
@@ -1224,13 +1336,22 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     @Override
-    public void receiveDamage(L1Character attacker, int damage){
+    public void receiveDamage(L1Character attacker, int damage) {
+        receiveDamage(attacker, damage, false);
+    }
+
+    @Override
+    public void receiveDamageWithMotion(L1Character attacker, int damage) {
+        receiveDamage(attacker, damage, true);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) {
         if(attacker instanceof L1PcInstance){
             if(m_master == null){
                 deleteMe();
                 return;
             }
-            L1PinkName.onAction(m_master, attacker);
+            L1PcInstance.OnVioletAction(m_master, attacker);
         }
         
         if(getCurrentHp() <= 0) return;
@@ -1242,7 +1363,7 @@ public class L1CompanionInstance extends L1NpcInstance{
         
         int reduction = get_dmg_reduction();
         damage -= reduction;
-        damage -= MJCompanionBuffInfo.get_pvp_melee_defense_bonus(this);
+        damage -= CompanionBuffInfo.get_pvp_melee_defense_bonus(this);
         if(damage <= 0)
             return;
         
@@ -1251,7 +1372,7 @@ public class L1CompanionInstance extends L1NpcInstance{
             damage = (int)(damage * CompanionSettings.MAGNIFICATION_BY_PC_TO_PET);
             set_target_by_defensive(attacker);
         }
-        int new_hp = applyNpcHpDelta(-(long) damage);
+        int new_hp = applyNpcHpDelta(-(long) damage, showDamageMotion);
         if (new_hp == 0) onDeath(attacker);
     }
     
@@ -1281,13 +1402,14 @@ public class L1CompanionInstance extends L1NpcInstance{
     public void onGetItem(L1ItemInstance item){
         if(item == null || item.getItem() == null || m_master == null)
             return;
-        
-        L1PcInventory master_inventory = m_master.getInventory();
-        if(master_inventory.checkAddItem(item, item.getCount()) == L1Inventory.OK){
-            _inventory.tradeItem(item,  item.getCount(), master_inventory);
+        final CInventory source = getInventoryIfPresent();
+        if (source == null) return;
+        CUserInventory master_inventory = m_master.getInventory();
+        if(master_inventory.CheckAddable(item, item.getCount()) == CInventory.OK){
+            source.tradeItem(item,  item.getCount(), master_inventory);
             SC_ServerMessage.send(m_master, 143, getName(), item.getLogName());
         }else{
-            _inventory.tradeItem(item,  item.getCount(), L1World.getInstance().getInventory(getX(), getY(), getMapId()));
+            source.tradeItem(item,  item.getCount(), CWorld.getInstance().getInventory(getX(), getY(), getMapId()));
         }
     }
     
@@ -1307,7 +1429,7 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     private void update_friend_ship_by_exp(int exp){
         double guage = exp * CompanionSettings.FRIEND_SHIP_BY_EXP;
-        double guage_bonus = MJCompanionBuffInfo.get_friend_ship_bonus_percent(this);
+        double guage_bonus = CompanionBuffInfo.get_friend_ship_bonus_percent(this);
         if(guage_bonus > 0)
             guage += (exp * guage_bonus);
         add_friend_ship_guage((int)guage);
@@ -1325,19 +1447,19 @@ public class L1CompanionInstance extends L1NpcInstance{
             return;
         
         if(exp > 0){
-            double bonus_percent = MJCompanionBuffInfo.get_exp_bonus_percent(this);
+            double bonus_percent = CompanionBuffInfo.get_exp_bonus_percent(this);
             if(bonus_percent > 0)
                 exp += (exp * bonus_percent);
-            exp *= MJCompanionExpPenalty.get_companion_penalty_rate(getLevel());
+            exp *= CompanionExpPenalty.get_companion_penalty_rate(getLevel());
         }
         
-        int update_flag = MJCompanionUpdateFlag.UPDATE_EXP;
+        int update_flag = CompanionUpdateFlag.UPDATE_EXP;
         int total_exp = calculate_total_exp(exp);
         if(exp > 0){
-            update_flag |= MJCompanionUpdateFlag.UPDATE_FRIEND_SHIP;
+            update_flag |= CompanionUpdateFlag.UPDATE_FRIEND_SHIP;
             update_friend_ship_by_exp(exp);
             if(!get_is_combo_time() && m_friend_ship_guage >= CompanionSettings.FRIEND_SHIP_MAX_GUAGE){
-                update_flag |= MJCompanionUpdateFlag.UPDATE_COMBO_TIME | MJCompanionUpdateFlag.UPDATE_DELAY_REDUCE;
+                update_flag |= CompanionUpdateFlag.UPDATE_COMBO_TIME | CompanionUpdateFlag.UPDATE_DELAY_REDUCE;
                 do_combo_run();
             }
         }
@@ -1353,14 +1475,14 @@ public class L1CompanionInstance extends L1NpcInstance{
             int gap = getLevel() - before_level;
             if(gap > 0){
                 for(int i = gap - 1; i>=0; --i){
-                    addMaxHp(MJRnd.next(m_stat_effect.get_add_min_hp(), m_stat_effect.get_add_max_hp()));
-                    addMaxMp(getAbility().getTotalWis() / 2);
+                    addMaxHp(GameRandom.next(m_stat_effect.get_add_min_hp(), m_stat_effect.get_add_max_hp()));
+                    addMaxMp(GetTotalStatWis() / 2);
                 }
                 SC_SkillSound.broadcast(this, getId(), 6353);
                 SC_ServerMessage.send(m_master, 320, getName());
                 update_instance();
-                MJCompanionInstanceCache.update_cache(this, true);
-                SC_COMPANION_STATUS_NOTI.send(m_master, this, MJCompanionUpdateFlag.UPDATE_ALL | update_flag);
+                CompanionInstanceCache.update_cache(this, true);
+                SC_COMPANION_STATUS_NOTI.send(m_master, this, CompanionUpdateFlag.UPDATE_ALL | update_flag);
                 SC_UPDATE_INVENTORY_NOTI.send_companion_control_item_name(m_master, get_control_object_id(), get_class_info().get_class_npc_name_id(), getLevel());
             }
         }else{
@@ -1370,37 +1492,36 @@ public class L1CompanionInstance extends L1NpcInstance{
     public void load_skills(){
         ArrayList<Skill> exercise = new ArrayList<Skill>();
         ArrayList<Skill> non_exercise = new ArrayList<Skill>();
-        Selector.exec("select * from companion_instance_skills where object_id=?", new SelectorHandler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-
-            @Override
-            public void result(ResultSet rs) throws Exception {
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("select * from companion_instance_skills where object_id=?")) {
+            pstm.setInt(1, getId());
+            try (var rs = pstm.executeQuery()) {
                 while(rs.next()){
                     Skill sk = Skill.newInstance();
                     sk.set_id(rs.getInt("skill_id"));
                     sk.set_enchant(rs.getInt("enchant"));
-                    if(MJCompanionSkillInfo.is_exercise_skill(sk.get_id())){
+                    if(CompanionSkillInfo.is_exercise_skill(sk.get_id())){
                         exercise.add(sk);
                     }else{
                         non_exercise.add(sk);
                     }
                 }
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "load_skills", failure);
+        }
         set_exercise_skills(exercise);
         set_non_exercise_skills(non_exercise);
     }
     
     private void oblivion_skills(){
-        Updator.exec("delete from companion_instance_skills where object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("delete from companion_instance_skills where object_id=?")) {
+            pstm.setInt(1, getId());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "oblivion_skills", failure);
+        }
         m_exercise_skills.clear();
         m_non_exercise_skills.clear();
     }
@@ -1411,32 +1532,27 @@ public class L1CompanionInstance extends L1NpcInstance{
     }
     
     public void update_skills(ArrayList<Skill> skills){
-        Updator.batch("insert into companion_instance_skills set object_id=?, skill_id=?, enchant=? "
-                + "on duplicate key update "
-                + "enchant=?", 
-                new BatchHandler(){
-                    @Override
-                    public void handle(PreparedStatement pstm, int callNumber) throws Exception {
-                        int idx = 0;
-                        Skill sk = skills.get(callNumber);
-                        pstm.setInt(++idx, getId());
-                        pstm.setInt(++idx, sk.get_id());
-                        pstm.setInt(++idx, sk.get_enchant());
-                        pstm.setInt(++idx, sk.get_enchant());
-                    }
-                }, skills.size());
+        try {
+            DatabaseFactory.executeBatch("insert into companion_instance_skills set object_id=?, skill_id=?, enchant=? "
+                    + "on duplicate key update "
+                    + "enchant=?", skills.size(), (pstm, callNumber) -> {
+                int idx = 0;
+                Skill sk = skills.get(callNumber);
+                pstm.setInt(++idx, getId());
+                pstm.setInt(++idx, sk.get_id());
+                pstm.setInt(++idx, sk.get_enchant());
+                pstm.setInt(++idx, sk.get_enchant());
+            });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_skills", failure);
+        }
     }
     
     public void load_buffs(){
-        Selector.exec("select * from companion_instance_buff where object_id=?", new SelectorHandler(){
-
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-
-            @Override
-            public void result(ResultSet rs) throws Exception {
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("select * from companion_instance_buff where object_id=?")) {
+            pstm.setInt(1, getId());
+            try (var rs = pstm.executeQuery()) {
                 while(rs.next()){
                     int spell_id = rs.getInt("spell_id");
                     int remain_seconds = rs.getInt("remain_seconds");
@@ -1444,18 +1560,20 @@ public class L1CompanionInstance extends L1NpcInstance{
                         setSkillEffect(spell_id, remain_seconds * 1000);
                 }
             }
-        });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "load_buffs", failure);
+        }
     }
     
     public void update_skill_effect(){
         if(m_skill_effect != null){
-            getAC().addAc(-m_skill_effect.get_ac());
-            getResistance().addMr(-m_skill_effect.get_mr());
+            addAc(-m_skill_effect.get_ac());
+            AddMDefend(-m_skill_effect.get_mr());
         }
         
-        MJCompanionSkillEffect buff_effect = MJCompanionSkillEffect.newInstance();
+        CompanionSkillEffect buff_effect = CompanionSkillEffect.newInstance();
         for(Skill skInfo : get_non_exercise_skills()){
-            MJCompanionSkillInfo cskInfo = MJCompanionSkillInfo.get_companion_skills(skInfo.get_id(), skInfo.get_enchant());
+            CompanionSkillInfo cskInfo = CompanionSkillInfo.get_companion_skills(skInfo.get_id(), skInfo.get_enchant());
             if(cskInfo == null)
                 continue;
             
@@ -1484,19 +1602,20 @@ public class L1CompanionInstance extends L1NpcInstance{
             .add_spell_dmg_add(cskInfo.get_spell_dmg_add());
         }
         m_skill_effect = buff_effect;
-        getAC().addAc(m_skill_effect.get_ac());
-        getResistance().addMr(m_skill_effect.get_mr());
+        clampCurrentHp();
+        addAc(m_skill_effect.get_ac());
+        AddMDefend(m_skill_effect.get_mr());
     }
     
     public void update_stats(){
         if(m_stat_effect != null){
-            getAC().addAc(-m_stat_effect.get_ac());
-            getResistance().addMr(-m_stat_effect.get_mr());
+            addAc(-m_stat_effect.get_ac());
+            AddMDefend(-m_stat_effect.get_mr());
         }
-        Ability ability = getAbility();
-        m_stat_effect = MJCompanionStatEffect.createInstance(ability.getTotalStr(), ability.getTotalCon(), ability.getTotalInt());
-        getAC().addAc(m_stat_effect.get_ac());
-        getResistance().addMr(m_stat_effect.get_mr());
+        var ability = this;
+        m_stat_effect = CompanionStatEffect.createInstance(ability.GetTotalStatStr(), ability.GetTotalStatCon(), ability.GetTotalStatInt());
+        addAc(m_stat_effect.get_ac());
+        AddMDefend(m_stat_effect.get_mr());
     }
     
     private void oblivion_buffs(){
@@ -1506,12 +1625,13 @@ public class L1CompanionInstance extends L1NpcInstance{
             
             removeSkillEffect(spell_id);
         }
-        Updator.exec("delete from companion_instance_buff where object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, getId());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("delete from companion_instance_buff where object_id=?")) {
+            pstm.setInt(1, getId());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "oblivion_buffs", failure);
+        }
     }
     
     public void update_buffs(){
@@ -1528,151 +1648,161 @@ public class L1CompanionInstance extends L1NpcInstance{
     
     private void update_buffs(final ArrayList<Integer[]> store_items){
         final int object_id = getId();
-        Updator.batch("insert into companion_instance_buff set object_id=?, spell_id=?, remain_seconds=? "
-                + "on duplicate key update "
-                + "remain_seconds=?", 
-                new BatchHandler(){
-                    @Override
-                    public void handle(PreparedStatement pstm, int callNumber) throws Exception {
-                        int idx = 0;
-                        Integer[] integers = store_items.get(callNumber);
-                        pstm.setInt(++idx, object_id);
-                        pstm.setInt(++idx, integers[0]);
-                        pstm.setInt(++idx, integers[1]);
-                        pstm.setInt(++idx, integers[1]);
-                    }
-                }, store_items.size());
+        try {
+            DatabaseFactory.executeBatch("insert into companion_instance_buff set object_id=?, spell_id=?, remain_seconds=? "
+                    + "on duplicate key update "
+                    + "remain_seconds=?", store_items.size(), (pstm, callNumber) -> {
+                int idx = 0;
+                Integer[] integers = store_items.get(callNumber);
+                pstm.setInt(++idx, object_id);
+                pstm.setInt(++idx, integers[0]);
+                pstm.setInt(++idx, integers[1]);
+                pstm.setInt(++idx, integers[1]);
+            });
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_buffs", failure);
+        }
     }
     
     public void update_elixir_use_count(){
-        MJCompanionInstanceCache.update_cache(this, true);
-        Updator.exec("update companion_instance set elixir_use_count=?, str=?, con=?, intel=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                Ability ability = getAbility();
-                pstm.setInt(1, get_elixir_use_count());
-                pstm.setInt(2, ability.getAddedStr());
-                pstm.setInt(3, ability.getAddedCon());
-                pstm.setInt(4, ability.getAddedInt());
-                pstm.setInt(5, get_control_object_id());
-            }
-        });
+        CompanionInstanceCache.update_cache(this, true);
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set elixir_use_count=?, str=?, con=?, intel=? where control_object_id=?")) {
+            pstm.setInt(1, get_elixir_use_count());
+            pstm.setInt(2, getNonSkillAddedStatStr());
+            pstm.setInt(3, getNonSkillAddedStatCon());
+            pstm.setInt(4, getNonSkillAddedStatInt());
+            pstm.setInt(5, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_elixir_use_count", failure);
+        }
     }
     
     public void update_friend_ship_marble(){
-        Updator.exec("update companion_instance set friend_ship_marble=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_friend_ship_marble());
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set friend_ship_marble=? where control_object_id=?")) {
+            pstm.setInt(1, get_friend_ship_marble());
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_friend_ship_marble", failure);
+        }
     }
     
     public void update_name(){
-        MJCompanionInstanceCache.update_cache(this, true);
-        Updator.exec("update companion_instance set companion_name=?, name_changed_count=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setString(1, getName());
-                pstm.setInt(2, get_name_changed_count());
-                pstm.setInt(3, get_control_object_id());
-            }
-        });
+        CompanionInstanceCache.update_cache(this, true);
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set companion_name=?, name_changed_count=? where control_object_id=?")) {
+            pstm.setString(1, getName());
+            pstm.setInt(2, get_name_changed_count());
+            pstm.setInt(3, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_name", failure);
+        }
     }
     
     public void update_tier(){
-        Updator.exec("update companion_instance set tier=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_tier());
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set tier=? where control_object_id=?")) {
+            pstm.setInt(1, get_tier());
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_tier", failure);
+        }
     }
     
     public void update_name_changed_count(){
-        Updator.exec("update companion_instance set name_changed_count=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_keep_exp());
-                pstm.setInt(2, get_name_changed_count());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set name_changed_count=? where control_object_id=?")) {
+            pstm.setInt(1, get_keep_exp());
+            pstm.setInt(2, get_name_changed_count());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_name_changed_count", failure);
+        }
     }
     
     public void update_keep_exp(){
-        Updator.exec("update companion_instance set keep_exp=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_keep_exp());
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set keep_exp=? where control_object_id=?")) {
+            pstm.setInt(1, get_keep_exp());
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_keep_exp", failure);
+        }
     }
     
     public void update_traning(){
-        Updator.exec("update companion_instance set is_traning=? where control_object_id=?", new Handler(){
-            @Override
-            public void handle(PreparedStatement pstm) throws Exception {
-                pstm.setInt(1, get_is_traning() ? 1 : 0);
-                pstm.setInt(2, get_control_object_id());
-            }
-        });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("update companion_instance set is_traning=? where control_object_id=?")) {
+            pstm.setInt(1, get_is_traning() ? 1 : 0);
+            pstm.setInt(2, get_control_object_id());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_traning", failure);
+        }
     }
     
     public void update_instance(){
-        Updator.exec("insert into companion_instance set object_id=?, control_object_id=?, class_name=?, companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=? "
-                + "on duplicate key update "
-                + "companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=?", 
-                new Handler(){
-                    @Override
-                    public void handle(PreparedStatement pstm) throws Exception {
-                        MJCompanionClassInfo cInfo = get_class_info();
-                        int idx = 0;
-                        pstm.setInt(++idx, getId());
-                        pstm.setInt(++idx, get_control_object_id());
-                        pstm.setString(++idx, cInfo.get_class_name());
-                        pstm.setString(++idx, getName());
-                        pstm.setInt(++idx, get_friend_ship_guage());
-                        pstm.setInt(++idx, get_friend_ship_marble());
-                        pstm.setInt(++idx, getLevel());
-                        pstm.setInt(++idx, getExp());
-                        pstm.setInt(++idx, get_keep_exp());
-                        pstm.setInt(++idx, getCurrentHp());
-                        pstm.setInt(++idx, getCurrentMp());
-                        pstm.setInt(++idx, get_base_max_hp());
-                        pstm.setInt(++idx, getMaxMp());
-                        pstm.setInt(++idx, getLawful());
-                        pstm.setInt(++idx, get_tier());
-                        pstm.setInt(++idx, getAbility().getAddedStr());
-                        pstm.setInt(++idx, getAbility().getAddedCon());
-                        pstm.setInt(++idx, getAbility().getAddedInt());
-                        pstm.setInt(++idx, get_elixir_use_count());
-                        pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
-                        pstm.setInt(++idx, get_is_traning() ? 1 : 0);
-                        pstm.setInt(++idx, get_name_changed_count());
-                        
-                        pstm.setString(++idx, getName());
-                        pstm.setInt(++idx, get_friend_ship_guage());
-                        pstm.setInt(++idx, get_friend_ship_marble());
-                        pstm.setInt(++idx, getLevel());
-                        pstm.setInt(++idx, getExp());
-                        pstm.setInt(++idx, get_keep_exp());
-                        pstm.setInt(++idx, getCurrentHp());
-                        pstm.setInt(++idx, getCurrentMp());
-                        pstm.setInt(++idx, get_base_max_hp());
-                        pstm.setInt(++idx, getMaxMp());
-                        pstm.setInt(++idx, getLawful());
-                        pstm.setInt(++idx, get_tier());
-                        pstm.setInt(++idx, getAbility().getAddedStr());
-                        pstm.setInt(++idx, getAbility().getAddedCon());
-                        pstm.setInt(++idx, getAbility().getAddedInt());
-                        pstm.setInt(++idx, get_elixir_use_count());
-                        pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
-                        pstm.setInt(++idx, get_is_traning() ? 1 : 0);
-                        pstm.setInt(++idx, get_name_changed_count());
-                    }
-                });
+        try (var connection = DatabaseFactory.getInstance().getConnection();
+                var pstm = connection.prepareStatement("insert into companion_instance set object_id=?, control_object_id=?, class_name=?, companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=? "
+                    + "on duplicate key update "
+                    + "companion_name=?, friend_ship_guage=?, friend_ship_marble=?, level=?, exp=?, keep_exp=?, current_hp=?, current_mp=?, max_hp=?, max_mp=?, lawful=?, tier=?, str=?, con=?, intel=?, elixir_use_count=?, is_oblivion=?, is_traning=?, name_changed_count=?")) {
+            CompanionClassInfo cInfo = get_class_info();
+            final int currentHp = getCurrentHp(), currentMp = getCurrentMp();
+            final int maxHp = getBaseAndAddedMaxHp(), maxMp = getBaseAndAddedMaxMp();
+            final int growthStr = getNonSkillAddedStatStr(), growthCon = getNonSkillAddedStatCon();
+            final int growthInt = getNonSkillAddedStatInt();
+            int idx = 0;
+            pstm.setInt(++idx, getId());
+            pstm.setInt(++idx, get_control_object_id());
+            pstm.setString(++idx, cInfo.get_class_name());
+            pstm.setString(++idx, getName());
+            pstm.setInt(++idx, get_friend_ship_guage());
+            pstm.setInt(++idx, get_friend_ship_marble());
+            pstm.setInt(++idx, getLevel());
+            pstm.setInt(++idx, getExp());
+            pstm.setInt(++idx, get_keep_exp());
+            pstm.setInt(++idx, currentHp);
+            pstm.setInt(++idx, currentMp);
+            pstm.setInt(++idx, maxHp);
+            pstm.setInt(++idx, maxMp);
+            pstm.setInt(++idx, getLawful());
+            pstm.setInt(++idx, get_tier());
+            pstm.setInt(++idx, growthStr);
+            pstm.setInt(++idx, growthCon);
+            pstm.setInt(++idx, growthInt);
+            pstm.setInt(++idx, get_elixir_use_count());
+            pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
+            pstm.setInt(++idx, get_is_traning() ? 1 : 0);
+            pstm.setInt(++idx, get_name_changed_count());
+
+            pstm.setString(++idx, getName());
+            pstm.setInt(++idx, get_friend_ship_guage());
+            pstm.setInt(++idx, get_friend_ship_marble());
+            pstm.setInt(++idx, getLevel());
+            pstm.setInt(++idx, getExp());
+            pstm.setInt(++idx, get_keep_exp());
+            pstm.setInt(++idx, currentHp);
+            pstm.setInt(++idx, currentMp);
+            pstm.setInt(++idx, maxHp);
+            pstm.setInt(++idx, maxMp);
+            pstm.setInt(++idx, getLawful());
+            pstm.setInt(++idx, get_tier());
+            pstm.setInt(++idx, growthStr);
+            pstm.setInt(++idx, growthCon);
+            pstm.setInt(++idx, growthInt);
+            pstm.setInt(++idx, get_elixir_use_count());
+            pstm.setInt(++idx, get_is_oblivion() ? 1 : 0);
+            pstm.setInt(++idx, get_is_traning() ? 1 : 0);
+            pstm.setInt(++idx, get_name_changed_count());
+            pstm.executeUpdate();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(L1CompanionInstance.class, "update_instance", failure);
+        }
     }
 }

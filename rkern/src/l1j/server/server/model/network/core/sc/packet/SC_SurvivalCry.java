@@ -6,10 +6,9 @@ import java.util.Collection;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.AdenShopTable;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.templates.L1AdenShopItem;
 
 public final class SC_SurvivalCry {
@@ -31,11 +30,10 @@ public final class SC_SurvivalCry {
         return pc != null && send(pc.getNetConnection(), pc, value);
     }
 
-    public static boolean send(CIOClient client, L1PcInstance pc, int value) {
+    public static boolean send(CUserSocket client, L1PcInstance pc, int value) {
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client.getConnection();
+        final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final int ncoin = pc != null ? pc.getNcoin() : 0;
         final Collection<L1AdenShopItem> collection = value == LIST
                 ? AdenShopTable.getInstance().toArray() : null;
         final L1AdenShopItem[] list = collection == null ? null : collection.toArray(new L1AdenShopItem[0]);
@@ -85,7 +83,7 @@ public final class SC_SurvivalCry {
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             switch (value) {
                 case 0:
                     buffer.writeC(Opcodes.S_EXTENDED);
@@ -120,7 +118,7 @@ public final class SC_SurvivalCry {
                     buffer.writeH(3);
                     buffer.writeH(1);
                     buffer.writeH(4);
-                    buffer.writeD(ncoin);
+                    buffer.writeD(0); // Keep the original four-byte packet field.
                     buffer.writeH(0);
                     break;
                 case 3:

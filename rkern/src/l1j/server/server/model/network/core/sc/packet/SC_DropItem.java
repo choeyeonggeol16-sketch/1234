@@ -1,19 +1,18 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.sql.Timestamp;
+import java.nio.ByteBuffer;
+import java.nio.charset.Charset;
 import java.util.Calendar;
 
-import l1j.server.MJINNSystem.MJINNHelper;
-import l1j.server.PrideSystem.PrideLoadManager;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1World;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.item.pride.PrideLoadManager;
+import l1j.server.server.model.network.buffer.Assemble;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.model.network.utill.ConnectionConfig;
+import l1j.server.server.model.world.instance.inn.InnHelper;
 
 public final class SC_DropItem {
 
@@ -26,7 +25,7 @@ public final class SC_DropItem {
 	 */
 	private static final int FIXED_PAYLOAD_BYTES = 43;
 	private static final int FIXED_WIRE_BYTES =
-			ConnectionConfig.HEADER_SIZE + FIXED_PAYLOAD_BYTES;
+			CIOConfig.HEADER_SIZE + FIXED_PAYLOAD_BYTES;
 
 	/*
 	 * Reused only when the visible ground name needs decoration.
@@ -42,7 +41,7 @@ public final class SC_DropItem {
 	}
 
 	public static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			L1ItemInstance item) {
 
 		if (item == null) {
@@ -129,7 +128,7 @@ public final class SC_DropItem {
 		final int count = (int) item.getCount();
         final String frozenName=itemName==null?"":itemName;
         if(!fitsNativeGroundItemWire(frozenName))return 0;
-        return l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendWrittenGroundItem(item,addKnownObject,
+        return CSharedBroadcast.sendWrittenGroundItem(item,addKnownObject,
                 b -> writeNativeGroundItem(b,x,y,objectId,groundGfxId,
                         lightRange,count,frozenName));
 
@@ -139,14 +138,14 @@ public final class SC_DropItem {
     private static boolean fitsNativeGroundItemWire(String name) {
         final String text=name==null?"":name;
         final long reserve=(long)FIXED_WIRE_BYTES+((long)text.length()<<1);
-        if(reserve>ConnectionConfig.MAX_WIRE_PACKET_SIZE)return false;
+        if(reserve>CIOConfig.MAX_WIRE_PACKET_SIZE)return false;
         if(reserve<=16384L)return true;
         return (long)FIXED_WIRE_BYTES+text.getBytes(
-                java.nio.charset.Charset.forName("MS949")).length<=16384L;
+                Charset.forName("MS949")).length<=16384L;
     }
 
 	private static boolean send(
-			CIOClient client,
+			CUserSocket client,
 			int x,
 			int y,
 			int objectId,
@@ -167,11 +166,11 @@ public final class SC_DropItem {
 				(long) FIXED_WIRE_BYTES
 						+ ((long) itemName.length() << 1);
 
-		if (reserveLong > ConnectionConfig.MAX_WIRE_PACKET_SIZE) {
+		if (reserveLong > CIOConfig.MAX_WIRE_PACKET_SIZE) {
 			return false;
 		}
 
-		final CUserSocket connection = client.getConnection();
+		final CUserSocket connection = client;
 		if (connection == null || !connection.isClientConnected()) {
 			return false;
 		}
@@ -184,7 +183,7 @@ public final class SC_DropItem {
 			return false;
 		}
 
-		final WriteBuffer buffer = frame.buffer();
+		final Assemble buffer = frame.buffer();
 		boolean committed = false;
 
 		try {
@@ -258,10 +257,10 @@ public final class SC_DropItem {
 				|| itemId == 140006
 				|| itemId == 140008) && identified) {
 			specialSuffix = true;
-		} else if (itemId == MJINNHelper.INN_KEYID) {
-			specialSuffix = item.getEndTime() != null;
+		} else if (itemId == InnHelper.INN_KEYID) {
+			specialSuffix = item.HasEndTime();
 		} else if (itemId == 80500) {
-			specialSuffix = item.getEndTime() != null;
+			specialSuffix = item.HasEndTime();
 		} else {
 			specialSuffix =
 					item.getItem().getLightRange() != 0
@@ -339,11 +338,11 @@ public final class SC_DropItem {
 			return sb.toString();
 		}
 
-		if (itemId == MJINNHelper.INN_KEYID) {
-			final Timestamp endTime = item.getEndTime();
+		if (itemId == InnHelper.INN_KEYID) {
+			final var endTime = item.GetEndTimeValue();
 			if (endTime != null) {
 				final Calendar cal = DATE_CALENDAR.get();
-				cal.setTimeInMillis(endTime.getTime());
+				cal.setTimeInMillis(endTime.epochMillis());
 
 				sb.append(" [");
 				append2(sb, cal.get(Calendar.MONTH) + 1);
@@ -359,10 +358,10 @@ public final class SC_DropItem {
 		}
 
 		if (itemId == 80500) {
-			final Timestamp endTime = item.getEndTime();
+			final var endTime = item.GetEndTimeValue();
 			if (endTime != null) {
 				sb.append(" [")
-						.append(endTime.getTime())
+						.append(endTime.epochMillis())
 						.append(']');
 			}
 			return sb.toString();
@@ -387,14 +386,14 @@ public final class SC_DropItem {
 	}
 
 
-    private static void writeNativeGroundItem(java.nio.ByteBuffer b,
+    private static void writeNativeGroundItem(ByteBuffer b,
             int x,int y,int objectId,int groundGfxId,int lightRange,int count,
             String frozenName) {
         b.put((byte)Opcodes.S_PUT_OBJECT).putShort((short)x)
          .putShort((short)y).putInt(objectId).putShort((short)groundGfxId);
         b.put((byte)0).put((byte)0).put((byte)lightRange).put((byte)0);
         b.putInt(count).put((byte)0).put((byte)0);
-        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.writeMS949(b,frozenName);
+        CSharedBroadcast.writeMS949(b,frozenName);
         b.put((byte)0).put((byte)0).putInt(0).putInt(0);
         b.put((byte)255).put((byte)0).put((byte)0).put((byte)0);
         b.putShort((short)65535).putInt(0).put((byte)8).put((byte)0);

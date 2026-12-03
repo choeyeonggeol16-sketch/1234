@@ -1,34 +1,33 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.network.buffer.WriteBuffer;
+import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOFrame;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 public final class SC_SPMR {
     private SC_SPMR() {}
 
     public static boolean send(L1PcInstance pc) {
-        if (pc == null || pc.getAbility() == null || pc.getResistance() == null) return false;
-        int sp = pc.getAbility().getSp() - pc.getAbility().getTrueSp();
+        if (pc == null || !pc.IsResistanceActive()) return false;
+        int sp = pc.GetStatSp() - pc.GetStatBaseSp();
         if (pc.hasSkillEffect(l1j.server.server.model.character.skill.L1SkillId.STATUS_WISDOM_POTION)) sp -= 2;
         if (sp < -128) sp = -128;
         if (sp > 300) sp = 300;
-        final int mr = pc.getResistance().getMr() - pc.getResistance().getBaseMr();
+        final int mr = pc.GetMDefend() - pc.GetOrgMDefend();
         return sendRaw(pc.getNetConnection(), sp, mr);
     }
-    private static boolean sendRaw(CIOClient client, int sp, int mr) {
+    private static boolean sendRaw(CUserSocket client, int sp, int mr) {
 
         if (client == null || !client.isConnected()) return false;
-        final CUserSocket conn = client.getConnection();
+        final CUserSocket conn = client;
         if (conn == null || !conn.isClientConnected()) return false;
         final CIOFrame frame = conn.beginDirectFrame(7);
         if (frame == null) return false;
         boolean committed = false;
         try {
-            final WriteBuffer buffer = frame.buffer();
+            final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_MAGIC_STATUS);
             buffer.writeC(sp);
             buffer.writeH(mr);

@@ -20,42 +20,51 @@ package l1j.server.server.model.npc.action;
 
 import java.util.function.Consumer;
 
-import l1j.server.server.model.L1Object;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.npc.L1NpcHtml;
+import l1j.server.server.model.npc.dialog.L1NpcHtml;
 
 public interface L1NpcAction {
 
-	public boolean acceptsRequest(String actionName, L1PcInstance pc, L1Object obj);
+	public boolean acceptsRequest(String actionName, L1PcInstance pc, CWorldObject obj);
 
-	public L1NpcHtml execute(String actionName, L1PcInstance pc, L1Object obj, byte args[]);
+	public L1NpcHtml execute(String actionName, L1PcInstance pc, CWorldObject obj, byte args[]);
 
-	public L1NpcHtml executeWithAmount(String actionName, L1PcInstance pc, L1Object obj, int amount);
+	public L1NpcHtml executeWithAmount(String actionName, L1PcInstance pc, CWorldObject obj, int amount);
 
     /** Internal identity marker, never sent as a packet. A deferred action
      * calls completion exactly once on confirmed success or rejection, never
      * on an unknown receipt outcome. Immediate actions return their result. */
     L1NpcHtml DEFERRED = new L1NpcHtml("");
+    /** Failed prerequisite; propagate through nested lists without executing their tail. */
+    L1NpcHtml ABORTED = new L1NpcHtml("");
 
-    default L1NpcHtml executeDeferred(String name, L1PcInstance pc, L1Object obj,
+    default L1NpcHtml executeDeferred(String name, L1PcInstance pc, CWorldObject obj,
             byte[] args, Consumer<L1NpcHtml> completion) {
         return execute(name, pc, obj, args);
     }
 
-    default L1NpcHtml executeAmountDeferred(String name, L1PcInstance pc, L1Object obj,
+    default L1NpcHtml executeAmountDeferred(String name, L1PcInstance pc, CWorldObject obj,
             int amount, Consumer<L1NpcHtml> completion) {
         return executeWithAmount(name, pc, obj, amount);
     }
 
     /** Shared entry for talk, HTML command and amount packets. */
-    default void dispatch(String name, L1PcInstance pc, L1Object obj, byte[] args, int amount) {
+    default void dispatch(String name, L1PcInstance pc, CWorldObject obj, byte[] args, int amount) {
         final int objectId = obj.getId();
-        Consumer<L1NpcHtml> send = html -> {
-            if (html != null && html != DEFERRED) SC_NPCTalkReturn.send(pc, objectId, html);
+        final var client = pc.getNetConnection();
+        final int dialogueVersion = client == null ? 0 : client.npcDialogueVersion();
+        final long dialogueTarget = client == null ? 0 : CWorld.getInstance().smartIdOf(obj);
+        Consumer<L1NpcHtml> sendDeferred = html -> {
+            if (html != null && html != DEFERRED
+                    && client != null && client.canReplyToNpcDialogue(pc, dialogueTarget, dialogueVersion))
+                SC_NPCTalkReturn.send(pc, objectId, html == ABORTED ? L1NpcHtml.HTML_CLOSE : html);
         };
-        L1NpcHtml result = amount == 0 ? executeDeferred(name, pc, obj, args, send)
-                : executeAmountDeferred(name, pc, obj, amount, send);
-        if (result != DEFERRED) send.accept(result);
+        L1NpcHtml result = amount == 0 ? executeDeferred(name, pc, obj, args, sendDeferred)
+                : executeAmountDeferred(name, pc, obj, amount, sendDeferred);
+        if (result != null && result != DEFERRED)
+            SC_NPCTalkReturn.send(pc, objectId, result == ABORTED ? L1NpcHtml.HTML_CLOSE : result);
     }
 }

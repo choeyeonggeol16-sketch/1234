@@ -19,28 +19,23 @@
 
 package l1j.server.server.templates;
 
-public class L1CharName {
-	public L1CharName() {
+public final class L1CharName {
+	private final int id;
+	private final String name;
+	private final String accountName;
+
+	public L1CharName(int id, String name) {
+		this(id, name, null);
 	}
 
-	private int _id;
-
-	public int getId() {
-		return _id;
+	public L1CharName(int id, String name, String accountName) {
+		this.id = id;
+		this.name = name;
+		this.accountName = accountName;
 	}
 
-	public void setId(int i) {
-		_id = i;
-	}
+	public int getId() { return id; }
 
-	private String _name;
-
-	public String getName() {
-		return _name;
-	}
-
-	public void setName(String s) {
-		_name = s;
-	}
-
+	public String getName() { return name; }
+	public String getAccountName() { return accountName; }
 }

@@ -1,13 +1,8 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.network.core.session.CIOClient;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 
 /**
@@ -38,16 +33,17 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
 
     /** 로더 설정값으로 캐시 구축. 서버 시작/리로드 시 호출 */
     public static void load(){
+        final var settings = AttendanceLoadManager.settings();
         _cached = new SC_ATTENDANCE_BONUS_INFO_EXTEND(
-                AttendanceLoadManager.ATTEN_CHECK_INTERVAL,
-                AttendanceLoadManager.ATTEN_RESET_PERIOD_SECOND,
-                AttendanceLoadManager.ATTEN_DAILY_MAX_COUNT + 1,   
-                AttendanceLoadManager.ATTEN_WEEKEND_MAX_COUNT,
+                settings.checkInterval(),
+                settings.resetSeconds(),
+                settings.dailyMax() + 1,
+                settings.weekendMax(),
                 AttendanceGroupType.values().length
                 ).encode();
     }
 
-    /** MJ send() 이관 — 캐시 공유 전송 */
+    /** server send() 이관 — 캐시 공유 전송 */
     public static void send(L1PcInstance pc){
         l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _cached);
     }
@@ -79,7 +75,7 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            CIOClient recipient, int _checkInterval, int _resetPeriod, int _dailyMaxCount, int _weekendMaxCount,
+            CUserSocket recipient, int _checkInterval, int _resetPeriod, int _dailyMaxCount, int _weekendMaxCount,
             int _totalBonusGroupCount) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_ATTENDANCE_BONUS_INFO_EXTEND, Proto.capacityBound(1024L));
         if (writer == null) return false;
@@ -98,7 +94,7 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
     }
 
     private static boolean sendCtor(
-            CIOClient protoRecipient, int checkInterval, int resetPeriod, int dailyMaxCount, int weekendMaxCount,
+            CUserSocket protoRecipient, int checkInterval, int resetPeriod, int dailyMaxCount, int weekendMaxCount,
             int totalBonusGroupCount) {
         int proto14_checkInterval = 0;
         int proto14_resetPeriod = 0;
@@ -117,7 +113,7 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
                 proto14_totalBonusGroupCount);
     }
     public static boolean sendConstructed(
-            CIOClient protoRecipient, int checkInterval, int resetPeriod, int dailyMaxCount, int weekendMaxCount,
+            CUserSocket protoRecipient, int checkInterval, int resetPeriod, int dailyMaxCount, int weekendMaxCount,
             int totalBonusGroupCount) { return sendCtor(protoRecipient, checkInterval, resetPeriod, dailyMaxCount, weekendMaxCount, totalBonusGroupCount); }
 
     public static boolean sendConstructed(

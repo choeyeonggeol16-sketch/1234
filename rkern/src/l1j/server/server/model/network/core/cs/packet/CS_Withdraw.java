@@ -1,17 +1,14 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.MJWarSystem.MJCastleWar;
-import l1j.server.MJWarSystem.MJCastleWarBusiness;
-import l1j.server.server.datatables.ItemTable;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Inventory;
-import l1j.server.server.model.L1World;
-import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.network.core.session.CIOClient;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.siege.CCastle;
+import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
 public final class CS_Withdraw {
 
@@ -19,7 +16,7 @@ public final class CS_Withdraw {
     }
 
     public static void handle(
-            CIOClient client,
+            CUserSocket client,
             int drawAmount) {
 
         if (client == null) {
@@ -44,8 +41,8 @@ public final class CS_Withdraw {
                 return;
             }
 
-            final L1World world =
-                    L1World.getInstance();
+            final CWorld world =
+                    CWorld.getInstance();
 
             final L1Clan clan =
                     world.getClan(
@@ -62,8 +59,8 @@ public final class CS_Withdraw {
                 return;
             }
 
-            final MJCastleWarBusiness business =
-                    MJCastleWarBusiness
+            final CCastleSiegeManager business =
+                    CCastleSiegeManager
                             .getInstance();
 
             /*
@@ -89,7 +86,7 @@ public final class CS_Withdraw {
                 return;
             }
 
-            final MJCastleWar war =
+            final CCastle war =
                     business.get(castleId);
 
             if (war == null) {
@@ -105,8 +102,8 @@ public final class CS_Withdraw {
                 return;
             }
 
-            try (l1j.server.server.model.L1InventoryTransaction tx =
-                    l1j.server.server.model.L1InventoryTransaction.begin(pc, MJCastleWarBusiness.TREASURY_ORDER_KEY)) {
+            try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
+                    l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
                 if (tx.grant(L1ItemId.ADENA, drawAmount) == null) return;
                 final Runnable treasury = business.stageTreasury(tx, castleId, -drawAmount);
                 tx.commit(() -> {

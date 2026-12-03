@@ -1,40 +1,35 @@
 
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.HateInfoList;
 
-import java.util.ArrayList;
-import java.util.Random;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
+
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.ThreadPool;
-import l1j.server.server.datatables.DropTable;
-import l1j.server.server.datatables.NPCTalkDataTable;
+import l1j.server.server.model.item.drop.CContributeData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1NpcTalkData;
-import l1j.server.server.model.L1Object;
-import l1j.server.server.model.L1World;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.CWorldObject;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.item.Exp.CalcExp;
+import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-
+import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Npc;
-
-import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
-import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 public class L1GuardianInstance extends L1NpcInstance {
 	/**
 	 * 
 	 */
 	private static final long serialVersionUID = 1L;
 
-	private Random _random = new Random(System.nanoTime());
 	private L1GuardianInstance _npc = this;
 
 	/**
@@ -42,7 +37,6 @@ public class L1GuardianInstance extends L1NpcInstance {
 	 */
 	public L1GuardianInstance(L1Npc template) {
 		super(template);
-		_restCallCount = new AtomicInteger(0);
 	}
 
 	/**
@@ -99,15 +93,6 @@ public class L1GuardianInstance extends L1NpcInstance {
 		return true;
 	}
 
-	// 링크의 설정
-	@Override
-	public void setLink(L1Character cha) {
-		if (cha != null && _hateList.isEmpty()) { // 타겟이 없는 경우만 추가
-			_hateList.add(cha, 0);
-			checkTarget();
-		}
-	}
-
 	@Override
 	public void onNpcAI() {
 		if (isAiRunning()) {
@@ -126,34 +111,34 @@ public class L1GuardianInstance extends L1NpcInstance {
 		}
 	}
 
-	/** Called only after the NC-style executor confirms a barehanded elf hit. */
+	/** Called only after the reference design executor confirms a barehanded elf hit. */
 	public boolean onGuardianBarehandedHit(L1PcInstance player) {
 		if (getNpcTemplate().get_npcId() == 70848) { // tree
-			int chance = _random.nextInt(100) + 1;
+			int chance = GameRandom.nextInt(100) + 1;
 			if (chance <= 10) {
-				player.getInventory().storeItem(40506, 1);
+				player.getInventory().CreateOrAddItem(40506, 1);
 				SC_ServerMessage.send(player, 143, "$755", "$794");
 			} else if (chance <= 20) {
-				player.getInventory().storeItem(40507, 1);
+				player.getInventory().CreateOrAddItem(40507, 1);
 				SC_ServerMessage.send(player, 143, "$755", "$763");
 			} else if (chance <= 30) {
-				player.getInventory().storeItem(40505, 1);
+				player.getInventory().CreateOrAddItem(40505, 1);
 				SC_ServerMessage.send(player, 143, "$755", "$770");
 			} else {
 				return false; // original path skips swing and commit when no tree reward
 			}
 		}
 		if (getNpcTemplate().get_npcId() == 70850) {
-			int chance = _random.nextInt(100) + 1;
+			int chance = GameRandom.nextInt(100) + 1;
 			if (chance <= 30) {
-				player.getInventory().storeItem(40519, 5);
+				player.getInventory().CreateOrAddItem(40519, 5);
 				SC_ServerMessage.send(player, 143, "$753", "$760" + " (" + 5 + ")");
 			}
 		}
 		if (getNpcTemplate().get_npcId() == 70846) {
-			int chance = _random.nextInt(100) + 1;
+			int chance = GameRandom.nextInt(100) + 1;
 			if (chance <= 30) {
-				player.getInventory().storeItem(40503, 1);
+				player.getInventory().CreateOrAddItem(40503, 1);
 				SC_ServerMessage.send(player, 143, "$752", "$769");
 			}
 		}
@@ -167,7 +152,7 @@ public class L1GuardianInstance extends L1NpcInstance {
 		int objid = getId();
 		L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(
 				getNpcTemplate().get_npcId());
-		L1Object object = L1World.getInstance().findObject(getId());
+		CWorldObject object = CWorld.getInstance().findObject(getId());
 		if (object == null)
 			return;
 		L1NpcInstance target = (L1NpcInstance) object;
@@ -203,17 +188,21 @@ public class L1GuardianInstance extends L1NpcInstance {
 				SC_NPCTalkReturn.send(player, talking, objid, 1);
 			}
 			
-			if( _restCallCount.getAndIncrement() == 0 )
-			{
-				setRest(true);
-			}
-
-			ThreadPool.getInstance().scheduleRequired(new RestMonitor(), REST_MILLISEC);
+			pauseForDialog();
 		}
 	}
 
 	@Override
-	public void receiveDamage(L1Character attacker, int damage) { 
+	public void receiveDamage(L1Character attacker, int damage) {
+        receiveDamage(attacker, damage, false);
+    }
+
+    @Override
+    public void receiveDamageWithMotion(L1Character attacker, int damage) {
+        receiveDamage(attacker, damage, true);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) { 
 		
 		if(attacker == null) return;
 		 
@@ -235,12 +224,12 @@ public class L1GuardianInstance extends L1NpcInstance {
 						}
 					}
 					onNpcAI();
-					serchLink(pc, getNpcTemplate().get_family());
+					NpcEventFactory.OnClanAwareness(this, pc);
 					if (damage > 0) {
 						pc.set_pet_target(this);
 					}
 
-					int newHp = applyNpcHpDelta(-(long) damage);
+					int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion);
 					if (newHp == 0 && !isDead()) {
 						onDeath(attacker);
 					}
@@ -262,39 +251,41 @@ public class L1GuardianInstance extends L1NpcInstance {
 
 	@Override
 	protected void onDeath(final L1Character lastAttacker) {
-	    if (isDead()) {
-	        return;
-	    }  
-		// 사망 상태와 죽음 모션은 공격 처리 흐름에서 즉시 확정한다.
-		setDeathProcessing(true);
-		setCurrentHp(0);
-		setDead(true);
-		setStatus(ActionCodes.ACTION_Die);
-		releaseNpcTileNow();
-		SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Die);
+        final int deathLifeEpoch;
+        synchronized (this) {
+            if (!Die()) return;
+            deathLifeEpoch = npcEventEpoch();
+        }
 
-		// 보상 분배만 기존 ThreadPool에서 처리한다.
-		// 완료 전에는 hate 목록을 지우지 않는다.
-		final Runnable deathContinuation = () -> {
-			try {
-				processDeathRewards(lastAttacker);
-			} finally {
-				setDeathProcessing(false);
-				setKarma(0);
-				setLawful(0);
-				setExp(0);
-				allTargetClear();
-				startDeleteTimer();
-			}
-		};
-		try {
-			ThreadPool.getInstance().execute(deathContinuation);
-		} catch (RejectedExecutionException rejected) {
-			// Already marked dead. Do not lose rewards or leave the corpse
-			// permanently pending when the instant pool refuses the job.
-			deathContinuation.run();
-		}
-	}
+        final Runnable deathContinuation = () -> {
+            try {
+                if (npcEventEpoch() == deathLifeEpoch && isDead()
+                        && !isDestroyed() && isDeathProcessing()) {
+                    processDeathRewards(lastAttacker);
+                }
+            } finally {
+                synchronized (this) {
+                    if (npcEventEpoch() == deathLifeEpoch && isDead() && !isDestroyed()) {
+                        setKarma(0);
+                        setLawful(0);
+                        setExp(0);
+                        try {
+                            allTargetClear();
+                        } finally {
+                            DeathFinished(true);
+                        }
+                    }
+                }
+            }
+        };
+        try {
+            setStatus(ActionCodes.ACTION_Die);
+            releaseNpcTileNow();
+            SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Die);
+        } finally {
+            SubmitDeathSettlement(deathContinuation);
+        }
+    }
 
 	private void processDeathRewards(L1Character lastAttacker) {
 		L1PcInstance player = null;
@@ -302,8 +293,6 @@ public class L1GuardianInstance extends L1NpcInstance {
 			player = (L1PcInstance) lastAttacker;
 		} else if (lastAttacker instanceof L1CompanionInstance) {
 			player = ((L1CompanionInstance) lastAttacker).get_master();
-		} else if (lastAttacker instanceof L1PetInstance) {
-			player = (L1PcInstance) ((L1PetInstance) lastAttacker).getMaster();
 		} else if (lastAttacker instanceof L1SummonInstance) {
 			player = (L1PcInstance) ((L1SummonInstance) lastAttacker).getMaster();
 		}
@@ -311,20 +300,19 @@ public class L1GuardianInstance extends L1NpcInstance {
 			return;
 		}
 
-		ArrayList<L1Character> targetList = _hateList.toTargetArrayList();
-		ArrayList<Integer> hateList = _hateList.toHateArrayList();
-		CalcExp.calcExp(player, getId(), targetList, hateList, getExp());
+		CalcExp.calcExp(player, getId(), GetHateInfoListOrEmpty().CopySnapshot(), getExp());
 
-		ArrayList<L1Character> dropTargetList = _dropHateList.toTargetArrayList();
-		ArrayList<Integer> dropHateList = _dropHateList.toHateArrayList();
+		final HateInfoList.Snapshot dropHate = GetDropHateInfoListOrEmpty().CopySnapshot();
 		try {
-			DropTable.getInstance().dropShare(_npc, dropTargetList, dropHateList, player);
+			// Guardian still uses the legacy untagged hate input; do not reinterpret it as HP damage.
+			DropItemOnDying(CContributeData.Distribute(this, dropHate, false),
+					player, null, null, CopyPosition());
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 
 		// 펫/소환수로 죽인 경우에도 해당 플레이어에게 카르마를 지급한다.
-		player.addKarma((int) (getKarma() * Config.RATE_KARMA));
+		player.ChangeKarmaByDelta((int) (getKarma() * Config.RATE_KARMA));
 		SC_Karma.send(player);
 	}
 
@@ -335,17 +323,4 @@ public class L1GuardianInstance extends L1NpcInstance {
 	public void doFinalAction(L1PcInstance player) {
 	}
 
-	private static final long REST_MILLISEC = 10000;
-
-	private AtomicInteger _restCallCount;
-
-	public class RestMonitor implements Runnable {
-		@Override
-		public void run() {
-			if( _restCallCount.decrementAndGet() == 0 )
-			{
-				setRest(false);
-			}
-		}
-	}
 }
