@@ -129,11 +129,9 @@ public final class DamageReductionHelper {
         // LUCIFER is applied once by the PC victim's GotDamage(), including
         // non-attack damage. Do not reduce the same physical hit twice here.
         // =========================================================
-        if (!targetPc.hasSkillEffect(L1SkillId.LUCIFER)) {
-            final double rate = targetPc.getImmuneReduction();
-            if (rate > 0.0) {
-                out -= (int) Math.round(out * rate);
-            }
+        final double rate = targetPc.getImmuneReduction();
+        if (rate > 0.0) {
+            out -= (int) Math.round(out * rate);
         }
         return (out > 0) ? out : 0;
     }

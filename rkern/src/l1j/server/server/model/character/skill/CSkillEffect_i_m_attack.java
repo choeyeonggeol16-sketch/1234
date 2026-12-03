@@ -61,9 +61,9 @@ public final class CSkillEffect_i_m_attack {
         final long hitWithoutInt = (long) caster.getBaseMagicHitByLevelClass()
                 + caster.getBaseMagicHitUp() + caster.getMagicHit();
         final long additionalSp = ((long) caster.GetStatSp() - caster.GetStatBaseSp()) * spWeightPercent / 100L;
-        // Coefficient A already uses total INT. Only the MR coefficient receives the intrinsic INT hit bonus.
+        // Magic hit offsets MR in coefficient B.
         final int a100 = SpellDamageFormula.spellCoefficientA100(caster.GetTotalStatInt(), additionalSp,
-                hitWithoutInt, elementalResistance(target, element, balance));
+                elementalResistance(target, element, balance));
         long effectiveMr = (long) displayedMr - hitWithoutInt;
         int added = 0;
         if (caster instanceof L1PcInstance pc) {
@@ -134,26 +134,10 @@ public final class CSkillEffect_i_m_attack {
                 damage -= damage * 0.1;
             }
             if (defender.hasSkillEffect(잠재력pvp마법감소2)) {
-                damage -= damage * 0.02;
+                damage -= damage * 0.05;
             }
             if (defender.hasSkillEffect(잠재력pvp마법감소3)) {
-                damage -= damage * 0.05;
-            }
-        }
-
-        if (defender.hasSkillEffect(아머데스티니) && defender.hasSkillEffect(SHADOW_ARMOR)) {
-            if (defender.getLevel() == 85 || defender.getLevel() == 86) {
-                damage -= damage * 0.05;
-            } else if (defender.getLevel() == 87 || defender.getLevel() == 88) {
-                damage -= damage * 0.06;
-            } else if (defender.getLevel() == 89 || defender.getLevel() == 90) {
-                damage -= damage * 0.07;
-            } else if (defender.getLevel() == 91 || defender.getLevel() == 92) {
-                damage -= damage * 0.08;
-            } else if (defender.getLevel() == 93 || defender.getLevel() == 94) {
-                damage -= damage * 0.09;
-            } else if (defender.getLevel() >= 95) {
-                damage -= damage * 0.1;
+                damage -= damage * 0.02;
             }
         }
 

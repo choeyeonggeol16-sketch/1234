@@ -225,15 +225,9 @@ public final class TomahawkBleedService {
 
             dmg -= targetPc.getDamageReductionByArmor();
 
-            if (targetPc.hasSkillEffect(L1SkillId.LUCIFER)) {
-                dmg -= (int) Math.round(dmg * 0.10D);
-            } else {
-                final double rate =
-                        targetPc.getImmuneReduction();
-
-                if (rate > 0.0D) {
-                    dmg -= (int) Math.round(dmg * rate);
-                }
+            final double rate = targetPc.getImmuneReduction();
+            if (rate > 0.0D) {
+                dmg -= (int) Math.round(dmg * rate);
             }
 
             if (dmg < 0) {

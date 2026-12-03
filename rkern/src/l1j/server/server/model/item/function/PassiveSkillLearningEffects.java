@@ -58,11 +58,6 @@ final class PassiveSkillLearningEffects {
                 }
                 SC_SystemMessage.send(pc, "\\aH무빙악셀레이션 사용 시 공격속도가 증가됩니다.");
             };
-            case 70705 -> () -> {
-                finishPassive(pc, L1SkillId.아머데스티니);
-                SC_SystemMessage.send(pc, "\\aH[쉐도우 아머:데스티니]를 습득하였습니다.");
-                SC_SystemMessage.send(pc, "\\aH쉐도우 아머를 사용 시 데스티니의 효과가 지속됩니다.");
-            };
             case 50512 -> () -> {
                 pc.엠파이어오버로드(true);
                 finishPassive(pc, L1SkillId.엠파이어오버로드);

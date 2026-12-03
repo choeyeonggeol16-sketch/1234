@@ -2667,11 +2667,6 @@ public class L1PcInstance extends L1Character {
 			return -1L;
 		}
 	
-		if (!unarmedPhysical && hasSkillEffect(L1SkillId.LUCIFER) && damage > 0) {
-			damage -= (damage * 0.10);
-            if (weaponProcDamage > 0) baseWithoutProc -= (baseWithoutProc * 0.10);
-		}
-
 		if (hasSkillEffect(L1SkillId.DARK_BLIND)) {
 			removeSkillEffect(L1SkillId.DARK_BLIND);
 		}
@@ -2762,6 +2757,11 @@ public class L1PcInstance extends L1Character {
             if (divinePvpReduction != 0) {
                 if (damage > 0) damage = Math.max(0, damage - divinePvpReduction);
                 if (weaponProcDamage > 0) baseWithoutProc = Math.max(0, baseWithoutProc - divinePvpReduction);
+            }
+            if (!unarmedPhysical && damage > 0 && hasSkillEffect(L1SkillId.LUCIFER)
+                    && getImmuneReduction() <= 0.0) {
+                damage = (int) (damage * 9L / 10L);
+                if (weaponProcDamage > 0) baseWithoutProc = (int) (baseWithoutProc * 9L / 10L);
             }
             if (applyMagicStack && damage > 0) {
                 // Attacker-side capping would reduce an overkill spell before

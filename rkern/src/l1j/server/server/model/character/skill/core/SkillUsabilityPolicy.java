@@ -250,31 +250,7 @@ public enum SkillUsabilityPolicy {
 			return false;
 		}
 
-		// -----------------------------------------------------
-		// 쉐도우 아머 : 데스티니 (흑요석 2개)
-		// -----------------------------------------------------
-		if (skillId == L1SkillId.SHADOW_ARMOR && pc.hasSkillEffect(L1SkillId.아머데스티니)) {
-			if (!pc.getInventory().HaveItemByClassId(40321, 2)) {
-				SC_SystemMessage.send(pc, "쉐도우 아머:데스티니 효과를 받기 위해서는 흑요석 2개가 필요합니다.");
-				return false;
-			}
-			sendArmorDestinyInfo(pc);
-		}
-
 		return true;
-	}
-
-	// =========================================================
-	// 아머 데스티니 안내
-	// =========================================================
-	private void sendArmorDestinyInfo(L1PcInstance pc) {
-		final int level = pc.getLevel();
-
-		// 85레벨부터 적용, 2레벨마다 1% 증가 (최대 10%)
-		if (level >= 85) {
-			int percent = Math.min(10, (level - 85) / 2 + 5);
-			pc.sendPackets(String.format("\\aH현재 레벨 : %d   마법데미지감소: %d%% 적용", level, percent));
-		}
 	}
 
 	// =========================================================

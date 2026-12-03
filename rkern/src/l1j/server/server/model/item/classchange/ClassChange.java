@@ -47,7 +47,7 @@ public final class ClassChange {
     
     // 스킬 효과만 삭제 대상 (아이콘 처리 없음)
     private static final int[] skillsOnly = {
-            L1SkillId.어드밴스, L1SkillId.에볼루션, L1SkillId.아머데스티니, 
+            L1SkillId.어드밴스, L1SkillId.에볼루션,
             L1SkillId.카배마스터, L1SkillId.프라임, L1SkillId.포텐셜, 
             L1SkillId.세인트, L1SkillId.리덕션베테랑
         };

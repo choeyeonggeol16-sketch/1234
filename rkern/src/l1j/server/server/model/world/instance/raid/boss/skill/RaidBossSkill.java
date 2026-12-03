@@ -9,7 +9,6 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
@@ -159,31 +158,6 @@ public abstract class RaidBossSkill{
 			dmg -= r;
 		}
 
-		/*수호성 아툰 추가하기
-		if(pc.getAccount().getTree_cri() == 1){
-			
-		}
-		*/
-		/**수호성 아툰**/
-		if(pc.getAccount().getTree_select4() != 0){
-			int a = pc.getAccount().getTree_select4();
-			int r = GameRandom.nextInt(100) + 1;
-			if(r <= 2){
-				switch(a){
-				case 20796:
-					dmg -= dmg/20;
-					break;
-				case 19052:
-					dmg -= dmg/10;
-					break;
-				case 19055:
-					dmg -= dmg/5;
-					break;
-				}
-				SC_SkillSound.send(pc, pc.getId(), a);
-				SC_SkillSound.broadcast(pc, pc.getId(), a);
-			}
-		}
 		if (pc.hasSkillEffect(L1SkillId.IllUSION_AVATAR))
 			dmg += dmg / 5;
 

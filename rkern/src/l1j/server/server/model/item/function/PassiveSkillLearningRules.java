@@ -35,9 +35,6 @@ final class PassiveSkillLearningRules {
     private static final ItemLearningRule 맥시멈 = passive(L1SkillId.맥시멈, 0, Gate.DARK_ELF_1, Requirement.NONE,
             "이미 습득한 패시브입니다.", "현재 [무빙 악셀레이션:맥시멈] 패시브를 배울 수 없는 상태입니다");
 
-    private static final ItemLearningRule 아머데스티니 = passive(L1SkillId.아머데스티니, 0, Gate.DARK_ELF_1, Requirement.NONE,
-            "이미 습득한 패시브입니다.", "현재 [쉐도우 아머:데스티니] 패시브를 배울 수 없는 상태입니다");
-
     private static final ItemLearningRule 엠파이어오버로드 = passive(L1SkillId.엠파이어오버로드, 0, Gate.CROWN_1, Requirement.NONE,
             "이미 습득한 패시브입니다.", "현재 [엠파이어:오버로드] 패시브를 배울 수 없는 상태입니다");
 
@@ -81,7 +78,6 @@ final class PassiveSkillLearningRules {
             case 80804 -> 에볼루션;
             case 70716 -> 네메시스;
             case 70704 -> 맥시멈;
-            case 70705 -> 아머데스티니;
             case 50512 -> 엠파이어오버로드;
             case 70712 -> 포스스턴;
             case 70713 -> 레이징포스;

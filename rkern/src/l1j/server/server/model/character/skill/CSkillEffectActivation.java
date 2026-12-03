@@ -1237,7 +1237,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startCasterTimer(L1PcInstance pc, int skillId, int duration) {
 		resetEffect(pc, skillId);
-		if (skillId == L1SkillId.LUCIFER) resetEffect(pc, L1SkillId.IMMUNE_TO_HARM);
 		applySkillEffectSec(pc, skillId, duration);
 		if (skillId == L1SkillId.CYCLONE) {
 			sendRestatBuffNoti(pc, skillId, duration, 9190, 9192, 10, 5446, 5446, 5450, true);
@@ -1617,7 +1616,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startImmuneToHarm(L1PcInstance pc, int skillId, int duration, int casterOptions, int casterId, boolean partyMember) {
 		final boolean mass = (casterOptions & MASS_IMMUNE) != 0;
-		if (!mass || partyMember) pc.skillEffectRemoveFromOwner(L1SkillId.LUCIFER, true);
 		pc.skillEffectRemoveFromOwner(skillId, true);
 
 		final boolean saint = mass && pc.hasSkillEffect(L1SkillId.세인트);

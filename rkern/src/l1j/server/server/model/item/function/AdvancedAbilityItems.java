@@ -30,7 +30,7 @@ final class AdvancedAbilityItems {
             return;
         }
         switch (itemId) {
-            case 70701, 70702, 80805, 80804, 70716, 70704, 70705, 50512, 70712, 70713, 70717, 70718,
+            case 70701, 70702, 80805, 80804, 70716, 70704, 50512, 70712, 70713, 70717, 70718,
                     70719, 10889, 10888, 70732, 70720, 40224 -> PassiveSkillBooks.use(pc, l1iteminstance, itemId);
             case 90905, 80889, 70707, 70734, 70709, 70711, 70715, 70722, 44002, 70730, 220013, 70731, 707778, 707780, 707782, 70741 -> SkillLearningItems.use(pc, l1iteminstance, itemId);
             case 70706 -> BerserkSkillConsumable.use(pc);

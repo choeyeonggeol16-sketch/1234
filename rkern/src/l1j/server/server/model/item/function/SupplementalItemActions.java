@@ -3,6 +3,7 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 
 final class SupplementalItemActions {
@@ -152,6 +153,9 @@ final class SupplementalItemActions {
 		case 887700:
 			WorldItemActions.use(client, pc, l1iteminstance, itemId, l1iteminstance1);
 			break;
+		case 70705:
+			SC_ServerMessage.send(pc, 79);
+			break;
 		case 70701:
 		case 70702:
 		case 90905:
@@ -160,7 +164,6 @@ final class SupplementalItemActions {
 		case 80804:
 		case 70716:
 		case 70704:
-		case 70705:
 		case 70706:
 		case 70707:
 		case 70708:

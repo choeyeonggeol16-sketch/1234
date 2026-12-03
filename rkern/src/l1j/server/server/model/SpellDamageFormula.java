@@ -40,14 +40,15 @@ public final class SpellDamageFormula {
         final int er = Math.min(100, elementResist);
         // SP includes MB+ML. Remove them exactly once, as confirmed by Ability.
         // A*100 = 100 + floor(75*(INT+bonusSP-12)/8) - ER.
-        final long stat = (long) totalInt + totalSp - trueSp - 12L;
-        final long hundredths = 100L + Math.floorDiv(75L * stat, 8L) - er;
-        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, hundredths));
+        return coefficientA100((long) totalInt + totalSp - trueSp, er);
     }
 
-    public static int spellCoefficientA100(int totalInt, long additionalSp, long magicHit, int elementResist) {
-        final long stat = totalInt + additionalSp - 2L * magicHit;
-        final long hundredths = 100L + Math.floorDiv(75L * stat, 8L) - Math.clamp(elementResist, -100, 100);
+    public static int spellCoefficientA100(int totalInt, long additionalSp, int elementResist) {
+        return coefficientA100(totalInt + additionalSp, Math.clamp(elementResist, -100, 100));
+    }
+
+    private static int coefficientA100(long intWithAdditionalSp, int elementResist) {
+        final long hundredths = 100L + Math.floorDiv(75L * (intWithAdditionalSp - 12L), 8L) - elementResist;
         return Math.clamp(hundredths, 0, Integer.MAX_VALUE);
     }
 

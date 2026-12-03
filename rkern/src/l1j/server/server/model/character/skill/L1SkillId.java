@@ -135,7 +135,6 @@ public class L1SkillId {
 	public static final int 버서크대기 = 72388;
 	//public static final int 버서크 = 7445;
 	public static final int 버서크 = 2762;
-	public static final int 아머데스티니 = 3300;
 	public static final int 래스트 = 3303;
 	public static final int 램페이지 = 7447;
 	//public static final int 맥시멈 = 6547;

@@ -174,7 +174,6 @@ public final class BuffRestoreRegistryInit {
 
         // ================= 11. 빈 case 5개 =================
         BuffRestoreRegistry.register(L1SkillId.버서크대기,    NO_OP);
-        BuffRestoreRegistry.register(L1SkillId.아머데스티니,   NO_OP);
         BuffRestoreRegistry.register(L1SkillId.리덕션베테랑,   NO_OP);
         BuffRestoreRegistry.register(L1SkillId.카배마스터,    NO_OP);
         BuffRestoreRegistry.register(L1SkillId.세인트,       NO_OP);
