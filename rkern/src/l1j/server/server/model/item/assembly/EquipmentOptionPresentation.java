@@ -7,10 +7,8 @@ import java.util.Arrays;
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
-import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.inventory.CSetItem;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.inventory.EquipmentTraits;
@@ -212,12 +210,12 @@ final class EquipmentOptionPresentation {
         final int sharedPotionBonus = bonuses[ItemStat.POTION_AMT.ordinal()];
         out.writeNativePair(65, sharedPotionBonus + bonuses[ItemStat.POTION_RECOVERY_AMOUNT.ordinal()],
                 sharedPotionBonus + bonuses[ItemStat.POTION_RECOVERY_RATE.ordinal()]);
-        final boolean describedTrigger = !weapon && writeTriggeredEffects(item, enchant, out);
+        final boolean describedTrigger = !weapon
+                && (writeDragonArmorEffects(template, out) || writeTriggeredEffects(item, enchant, out));
         final var windbladeProc = itemId == WINDBLADE_DAGGER_ID ? template.getEnchantMagic() : null;
         final boolean nativeHpDrain = windbladeProc != null
                 && windbladeProc.kind() == CWeaponEnchantMagic.Kind.HP_DRAIN && windbladeProc.allows(enchant);
         if (nativeHpDrain) out.writeHpDrain();
-        if (!weapon) writeDragonArmorEffects(itemId, out);
         out.writeNativeOption(96, bonuses[ItemStat.HEAL_DEF.ordinal()]);
         if (template.isHasteItem()) out.writeHaste();
         final int minLevel = template.getMinLevel();
@@ -235,14 +233,15 @@ final class EquipmentOptionPresentation {
         }
     }
 
-    private static void writeDragonArmorEffects(int itemId, ItemPresentOutStream out) {
-        if (CItemTriggerSkills.isValakasArmorItem(itemId)) {
-            out.writeRequiredText("발라카스의 가호: " + CRegenController.VALAKAS_MP_REGEN_SECONDS
-                    + "초마다 MP " + CRegenController.VALAKAS_MP_REGEN_AMOUNT + " 회복");
-        }
+    private static boolean writeDragonArmorEffects(L1Item template, ItemPresentOutStream out) {
+        final int itemId = template.getItemId();
         if (itemId >= 22196 && itemId <= 22199 && PoisonEffect.grantsItemPoisonImmunity(itemId)) {
-            out.writeRequiredText("장착 시 독 면역");
+            out.writePoisonImmunity();
+            return true;
         }
+        if (itemId < 22200 || itemId > 22211) return false;
+        out.writeMagic2(template.getMagicName());
+        return true;
     }
 
     private static boolean writeTriggeredEffects(L1ItemInstance item, int enchant, ItemPresentOutStream out) {

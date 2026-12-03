@@ -187,7 +187,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
     private static int nativeWidth(int opcode) {
         return switch (opcode) {
             case 2, 5, 6, 8, 9, 10, 11, 12, 13, 17, 24, 27, 28, 29, 30, 35, 36, 37, 38,
-                 40, 47, 48, 56, 59, 60, 63, 87, 88, 94, 96, 97, 99, 100, 101, 102, 103, 109,
+                 40, 47, 48, 56, 59, 60, 63, 70, 87, 88, 94, 96, 97, 99, 100, 101, 102, 103, 109,
                  117, 118, 119, 120, 121, 122, 123, 124, 125, 126 -> 1;
             case 14, 15, 32, 50, 90, 116 -> 2;
             case 89 -> 4;
@@ -661,6 +661,10 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 	// TODO 세트 아이템
 	public void writeSetItem() {
 		writeC(69);
+	}
+
+	public void writePoisonImmunity() {
+		writeNativeOption(70, 2);
 	}
 
 	// TODO 세트 아이템 옵션
