@@ -520,7 +520,6 @@ public final class Config {
 	public static int Crown_Level;
 	public static double 성혈경험치;
 	public static int 라던입장레벨;
-	public static double 마법사마법대미지; // 마법사추타
 
 	/** 새로추가 **/
 	public static int 경험치지급단;
@@ -944,7 +943,6 @@ public final class Config {
 			ALT_BASETOWN_MAX_ID = Integer.parseInt(altSettings.getProperty("BaseTownMaxID", "0xffffffff"));
 			ALT_BEGINNER_BONUS = Boolean.parseBoolean(altSettings.getProperty("BeginnerEvent", "false"));
 			라던입장레벨 = Integer.parseInt(altSettings.getProperty("LarvaLevel", "70"));
-			마법사마법대미지 = Double.parseDouble(altSettings.getProperty("Wizdmg", "1.0"));
 			신규혈맹보호레벨 = Integer.parseInt(altSettings.getProperty("NewClanLevel", "50"));
 			신규혈맹클랜 = Integer.parseInt(altSettings.getProperty("NewClanid", "1"));
 			신규혈맹엠블런 = Integer.parseInt(altSettings.getProperty("NewClanEMB", "1"));

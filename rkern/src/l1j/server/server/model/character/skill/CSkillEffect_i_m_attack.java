@@ -9,7 +9,6 @@ import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.SpellDamageFormula;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
@@ -119,27 +118,10 @@ public final class CSkillEffect_i_m_attack {
             damage -= (Math.max(50, defender.getLevel()) - 50) / 5 + 1;
         }
 
-        if (defender.getAccount().getTree_select4() != 0) {
-            final int guardian = defender.getAccount().getTree_select4();
-            if (GameRandom.nextInt(100) + 1 <= 2) {
-                switch (guardian) {
-                    case 20796 -> damage -= damage / 20;
-                    case 19052 -> damage -= damage / 10;
-                    case 19055 -> damage -= damage / 5;
-                    default -> { }
-                }
-                SC_SkillSound.send(defender, defender.getId(), guardian);
-                SC_SkillSound.broadcast(defender, defender.getId(), guardian);
-            }
-        }
-
         if (player != null) {
             damage = applyEquippedMagicDamage(player, damage);
         } else if (isControlledSummonOutsideWar(caster, defender)) {
             damage /= 8;
-        }
-        if (player != null && player.getType() == 3) {
-            damage *= Config.마법사마법대미지;
         }
         if (damage > 0 && defender.hasSkillEffect(IMMUNE_TO_HARM)) {
             damage -= damage * defender.getImmuneReduction();
@@ -172,24 +154,6 @@ public final class CSkillEffect_i_m_attack {
                 damage -= damage * 0.09;
             } else if (defender.getLevel() >= 95) {
                 damage -= damage * 0.1;
-            }
-        }
-
-        if (player != null) {
-            if (player.getClanid() != 0 && player.getClan().getEmblemId() == 0) {
-                player.sendPackets("\\fY혈맹에 마크가 없으면 대인 공격이 불가합니다.");
-                defender.sendPackets("\\fY[공격 무효:" + player.getName() + "][원인 : 혈맹 마크 부재]");
-                damage = 0;
-            }
-            if (player.getMapId() == 612) {
-                player.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-                defender.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-                damage = 0;
-            }
-            if (player.getMapId() == 63) {
-                player.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-                defender.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-                damage = 0;
             }
         }
 
