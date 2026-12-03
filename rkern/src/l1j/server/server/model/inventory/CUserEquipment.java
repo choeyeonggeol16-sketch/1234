@@ -12,6 +12,7 @@ import java.util.List;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.BraveSpeedEffects;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
@@ -20,6 +21,7 @@ import l1j.server.server.model.item.EquipmentBlessing;
 import l1j.server.server.model.item.ItemEffectRegistry;
 import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.model.item.function.ItemBonusHooks;
+import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_DelSkill;
@@ -61,6 +63,41 @@ public final class CUserEquipment {
 
 	private long invisibleGearRemovedAtMs;
 	private volatile long equipmentSpellMask;
+    private volatile CItemTriggerSkills itemTriggerSkills;
+    // Read and written by the existing victim controller; gear changes do not reset it.
+    private long lindviorReuseDeadline;
+    private long halphasBlessingReuseDeadline;
+
+    public CItemTriggerSkills getItemTriggerSkills() {
+        return itemTriggerSkills;
+    }
+
+    public boolean isLindviorReuseReady(long now) {
+        return lindviorReuseDeadline == 0L || now - lindviorReuseDeadline >= 0L;
+    }
+
+    public void startLindviorReuse(long now, long millis) {
+        lindviorReuseDeadline = now + millis * 1_000_000L;
+    }
+
+    public boolean isHalphasBlessingReuseReady(long now) {
+        return halphasBlessingReuseDeadline == 0L || now - halphasBlessingReuseDeadline >= 0L;
+    }
+
+    public void startHalphasBlessingReuse(long now, long millis) {
+        halphasBlessingReuseDeadline = now + millis * 1_000_000L;
+    }
+
+    private void ValidateItemSkills(int changedItemId) {
+        final var catalog = CItemTriggerSkill.current();
+        if (!catalog.definitionsFor(changedItemId).isEmpty()) {
+            itemTriggerSkills = CItemTriggerSkills.validate(catalog, _armors, accessorySlots);
+            if (EquipmentTraits.forItem(changedItemId).has(HALPHAS)) {
+                try { _owner.refreshHalphasDivineIcon(); }
+                catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
+            }
+        }
+    }
 
 	private static final List<CSetItem> EMPTY_ACTIVE_SETS = List.of();
 	private List<CSetItem> activeSets = EMPTY_ACTIVE_SETS;
@@ -99,11 +136,18 @@ public final class CUserEquipment {
         try {
             // Reject a stale request before it can retire the currently worn item.
             if (inventory.GetByServerID(item.getId()) != item || item.getItem() != template) return;
+            if (!canChangeEquipmentByRequest()) return;
             if (type == 1) useWeapon(inventory, item);
             else useArmor(inventory, item);
         } finally {
             inventory.endEquipmentChange();
         }
+    }
+
+    public boolean canChangeEquipmentByRequest() {
+        if (!_owner.hasSkillEffect(L1SkillId.DESPERADO)) return true;
+        SC_SystemMessage.send(_owner, "데스페라도 중에는 장비를 변경할 수 없습니다.");
+        return false;
     }
 
     private boolean checkLevel(L1Item template) {
@@ -442,6 +486,7 @@ public final class CUserEquipment {
 
         final int previous = accessorySlots[index];
         accessorySlots[index] = equipped ? itemId : 0;
+        if (previous != accessorySlots[index]) ValidateItemSkills(item.getItemId());
         if (lastSentAccessories != null) {
             syncAccessoryWindow();
             return;
@@ -520,6 +565,7 @@ public final class CUserEquipment {
     }
 
     void clearEquipmentWindow() {
+        itemTriggerSkills = null;
         accessorySlots = null;
         resetSlotTracking();
     }
@@ -692,15 +738,6 @@ public final class CUserEquipment {
         final EquipmentTraits traits = EquipmentTraits.forItem(itemId);
         final int enchant = armor.getEnchantLevel();
 
-        if (traits.has(HALPHAS)) {
-            final int seconds = _owner.getSkillEffectTimeSec(L1SkillId.할파스의신의);
-            try {
-                if (seconds >= 60) SC_InventoryIcon.icoNew(_owner, L1SkillId.할파스의신의, 3942, seconds, true);
-                else SC_InventoryIcon.iconNewUnLimit(_owner, L1SkillId.할파스의신의1, 3943, true);
-            } catch (RuntimeException notice) {
-                equipmentNoticeFailed(notice);
-            }
-        }
         EquipmentBlessing.applyArmor(_owner, armor, 1);
         final int classBonus = applyArmorVitalBonus(armor, item, traits);
         if (traits.equippedSkill() != 0) _owner.setSkillEffect(traits.equippedSkill(), -1);
@@ -778,12 +815,6 @@ public final class CUserEquipment {
         final EquipmentTraits traits = EquipmentTraits.forItem(itemId);
         final int enchant = armor.getEnchantLevel();
 
-        if (traits.has(HALPHAS)) {
-            try { SC_InventoryIcon.icoEnd(_owner, L1SkillId.할파스의신의1); }
-            catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
-            try { SC_InventoryIcon.icoEnd(_owner, L1SkillId.할파스의신의); }
-            catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
-        }
         final int classBonus = removeArmorVitalBonus(armor.getId());
         if (traits.equippedSkill() != 0) _owner.removeSkillEffect(traits.equippedSkill());
         final boolean blessingChangedSpMr = EquipmentBlessing.applyArmor(_owner, armor, -1);
@@ -884,6 +915,7 @@ public final class CUserEquipment {
 			equipment.setChargeCount(equipment.getChargeCount() - 1);
 			_owner.getInventory().updateItem(equipment, CUserInventory.COL_CHARGE_COUNT);
 		}
+        if (type == 2 && equipment.isEquipped()) ValidateItemSkills(item.getItemId());
 	}
 
 	void unequipItem(L1ItemInstance equipment) {
@@ -924,6 +956,7 @@ public final class CUserEquipment {
 		onEquipmentChanged(equipment, item, false, equipmentClass);
 		ValidateSetItem(item.getItemId(), false, false, true);
 		if (!equipment.isEquipped()) updateSetItemDisplay(equipment, false);
+        if (type == 2) ValidateItemSkills(item.getItemId());
 	}
 
     private void applyRecoveryStats(L1Item template, int sign) {
@@ -1114,6 +1147,7 @@ public final class CUserEquipment {
 				&& definition.addEnchantDelta(_owner.getType(), oldEnchant, enchant, changes);
 		final boolean statChanged = EquipmentEnchantOptions.applyDelta(_owner, changes);
 		ItemBonusHooks.onEnchantChanged(_owner, equipment);
+        if (item.getType2() == 2) ValidateItemSkills(itemId);
 		return statChanged || registered;
 	}
 

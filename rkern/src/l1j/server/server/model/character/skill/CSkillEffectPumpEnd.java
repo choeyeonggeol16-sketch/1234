@@ -2002,22 +2002,14 @@ public final class CSkillEffectPumpEnd {
 	}
 
 	private static StopResult offHalpasGod(L1Character cha, int skillId) {
-		if (!(cha instanceof L1PcInstance)) return StopResult.NOT_HANDLED;
-		L1PcInstance pc = (L1PcInstance) cha;
-
-		if (pc.getInventory().IsEquippedByClassID(123111)
-				|| pc.getInventory().IsEquippedByClassID(123112)
-				|| pc.getInventory().IsEquippedByClassID(123113)) {
-
-			SC_InventoryIcon.icoEnd(pc, L1SkillId.할파스의신의);
-			SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.할파스의신의1, 3943, true);
-		}
+		if (!(cha instanceof L1PcInstance pc)) return StopResult.NOT_HANDLED;
+		pc.onHalphasDivineReuseTimerEnd();
 		return StopResult.HANDLED;
 	}
 
 	private static StopResult offHalpasGodPvp(L1Character cha, int skillId) {
-		if (!(cha instanceof L1PcInstance)) return StopResult.NOT_HANDLED;
-		L1PcInstance pc = (L1PcInstance) cha;
+		if (!(cha instanceof L1PcInstance pc)) return StopResult.NOT_HANDLED;
+		pc.clearHalphasDivinePvpReduction();
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f3상승된 PVP대미지리덕션이 원래대로 돌아왔습니다");
 		return StopResult.HANDLED;
 	}

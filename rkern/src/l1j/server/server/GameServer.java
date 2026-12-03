@@ -100,6 +100,7 @@ import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.effects.ItemEffectBootstrap;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.function.L1HealingPotion;
+import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.item.proc.ItemSkillModelLoader;
 import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
 import l1j.server.server.model.map.L1WorldMap;
@@ -212,6 +213,7 @@ public class GameServer {
 		NpcCashShopSpawnTable.getInstance();
 		NpcCashShopSpawnTable.getInstance().Start();
 		ItemSkillModelLoader.getInstance();
+        CItemTriggerSkill.initialize();
 		CNpcMakerDB.getInstance();
 		MobGroupTable.getInstance();
 		CSkillDB.getInstance();

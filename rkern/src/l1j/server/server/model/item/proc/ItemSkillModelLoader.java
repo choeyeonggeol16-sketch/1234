@@ -29,9 +29,6 @@ import l1j.server.server.model.item.proc.model.attack.Atk_Silence;
 import l1j.server.server.model.item.proc.model.attack.Atk_TargetWideAttack;
 import l1j.server.server.model.item.proc.model.attack.Atk_TurnUndead;
 import l1j.server.server.model.item.proc.model.attack.Atk_WideAttack;
-import l1j.server.server.model.item.proc.model.defence.Def_HpRegen;
-import l1j.server.server.model.item.proc.model.defence.Def_MpRegen;
-import l1j.server.server.model.item.proc.model.defence.Def_ProbReduction;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.SQLUtil;
 
@@ -60,7 +57,6 @@ public class ItemSkillModelLoader {
 	}
 	
 	private FastMap<Integer, ItemSkillModel> _models_atk;
-	private FastMap<Integer, ItemSkillModel> _models_def;
 	
 	private ItemSkillModelLoader(){
 		Connection 			con 	= null;
@@ -72,7 +68,6 @@ public class ItemSkillModelLoader {
 			rs			= pstm.executeQuery();
 			int rows	= SQLUtil.calcRows(rs);
 			_models_atk = new FastMap<Integer, ItemSkillModel>(rows);
-			_models_def = new FastMap<Integer, ItemSkillModel>(rows);
 			while(rs.next()){
 				ItemSkillModel model = parseType(rs.getString("type"));
 				if(model == null)
@@ -96,8 +91,6 @@ public class ItemSkillModelLoader {
 				
 				if(model.isAttack())
 					_models_atk.put(model.itemId, model);
-				else
-					_models_def.put(model.itemId, model);
 			}
 		}catch(Exception e){
 			e.printStackTrace();
@@ -110,19 +103,10 @@ public class ItemSkillModelLoader {
 		return _models_atk.get(i);
 	}
 	
-	public ItemSkillModel getDef(int i){
-		return _models_def.get(i);		
-	}
-	
 	public void clear(){
 		if(_models_atk != null){
 			_models_atk.clear();
 			_models_atk = null;
-		}
-		
-		if(_models_def != null){
-			_models_def.clear();
-			_models_def = null;
 		}
 	}
 	
@@ -198,12 +182,6 @@ public class ItemSkillModelLoader {
 			return new Atk_CriticalAttack();
 		else if(type.equalsIgnoreCase("무기-확률치명타(검귀)"))
 			return new Atk_CriticalAttack2();
-		else if(type.equalsIgnoreCase("방어구-체력회복"))
-			return new Def_HpRegen();
-		else if(type.equalsIgnoreCase("방어구-마나회복"))
-			return new Def_MpRegen();
-		else if(type.equalsIgnoreCase("방어구-확률리덕션"))
-			return new Def_ProbReduction();
 		return null;
 	}
 }

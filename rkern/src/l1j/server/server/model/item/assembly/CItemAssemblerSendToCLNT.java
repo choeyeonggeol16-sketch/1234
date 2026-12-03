@@ -1,10 +1,18 @@
 package l1j.server.server.model.item.assembly;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.assembly.CItem.TooltipView;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 public final class CItemAssemblerSendToCLNT {
+    private static final Logger LOG = Logger.getLogger(CItemAssemblerSendToCLNT.class.getName());
+    private static final int MAX_LEGACY_TOOLTIP = 255;
+    private static final byte[] EMPTY = new byte[0];
+
     private CItemAssemblerSendToCLNT() {}
 
     public static void initialize() {
@@ -20,34 +28,32 @@ public final class CItemAssemblerSendToCLNT {
     }
 
     public static byte[] AssembleItemInfo(L1ItemInstance item) {
-        try (ItemPresentOutStream out = borrowItemInfo(item, item._cha, false)) {
-            return out.getBytes();
+        try (ItemPresentOutStream out = borrowItemInfo(item, item._cha, TooltipView.FULL, false)) {
+            return out == null ? EMPTY : out.getBytes();
         }
     }
 
     public static byte[] AssembleBriefItemInfo(L1ItemInstance item) {
-        try (ItemPresentOutStream out = item.getItem().getType2() == 0
-                ? borrowBriefItemInfo(item) : borrowItemInfo(item, item._cha, true)) {
-            return out.getBytes();
+        try (ItemPresentOutStream out = borrowItemInfo(item, item._cha, TooltipView.BRIEF, false)) {
+            return out == null ? EMPTY : out.getBytes();
         }
     }
 
     public static byte[] assembleInventoryStatus(L1ItemInstance item) {
         try (ItemPresentOutStream out = BorrowInventoryStatus(item)) {
-            return out.getBytes();
+            return out == null ? null : out.getBytes();
         }
     }
 
     public static ItemPresentOutStream BorrowInventoryStatus(L1ItemInstance item) {
-        if (item.getItem().getType2() == 0 && EtcItemPresentation.hasBrief(item.getItemId())) {
-            return borrowBriefItemInfo(item);
-        }
-        return borrowItemInfo(item, item._cha, false);
+        final TooltipView view = item.getItem().getType2() == 0 && EtcItemPresentation.hasBrief(item.getItemId())
+                ? TooltipView.BRIEF : TooltipView.FULL;
+        return borrowItemInfo(item, item._cha, view, false);
     }
 
     public static byte[] AssembleItemForPc(L1ItemInstance item, L1PcInstance pc) {
-        try (ItemPresentOutStream out = borrowItemInfo(item, pc, true)) {
-            return out.getBytes();
+        try (ItemPresentOutStream out = borrowItemInfo(item, pc, TooltipView.COMPACT, false)) {
+            return out == null ? EMPTY : out.getBytes();
         }
     }
 
@@ -60,35 +66,43 @@ public final class CItemAssemblerSendToCLNT {
 
     public static ItemPresentOutStream BorrowLegacyStatus(L1ItemInstance item, L1PcInstance pc) {
         if (item == null || !item.isIdentified()) return null;
-        final ItemPresentOutStream full = borrowItemInfo(item, item._cha != null ? item._cha : pc, false);
-        if (full.size() <= 255) return full;
-        full.close();
-        if (pc == null) return null;
-        final ItemPresentOutStream compact = borrowItemInfo(item, pc, true);
-        if (compact.size() <= 255) return compact;
-        compact.close();
-        return null;
+        return borrowBounded(item, item._cha != null ? item._cha : pc);
     }
 
-    private static ItemPresentOutStream borrowItemInfo(L1ItemInstance item, L1PcInstance owner, boolean compact) {
-        final ItemPresentOutStream out = ItemPresentOutStream.borrow();
-        try {
-            CItem.AssembleItemInfoImpl(item, owner, compact, out);
-            return out;
-        } catch (RuntimeException | Error failure) {
-            out.close();
-            throw failure;
+    /** Shop entries are public template previews, including unidentified dummy instances. */
+    public static byte[] AssembleShopStatus(L1ItemInstance preview) {
+        try (ItemPresentOutStream out = borrowBounded(preview, preview._cha)) {
+            return out == null ? EMPTY : out.getBytes();
         }
     }
 
-    private static ItemPresentOutStream borrowBriefItemInfo(L1ItemInstance item) {
-        final ItemPresentOutStream out = ItemPresentOutStream.borrow();
+    private static ItemPresentOutStream borrowBounded(L1ItemInstance item, L1PcInstance owner) {
+        final ItemPresentOutStream full = borrowItemInfo(item, owner, TooltipView.FULL, true);
+        if (full == null) return null;
+        if (full.fitToBudget(MAX_LEGACY_TOOLTIP)) return full;
+        full.close();
+        final ItemPresentOutStream compact = borrowItemInfo(item, owner, TooltipView.COMPACT, true);
+        if (compact == null) return null;
+        if (compact.fitToBudget(MAX_LEGACY_TOOLTIP)) return compact;
+        compact.close();
+        LOG.log(Level.WARNING, "Item tooltip exceeds legacy packet budget: {0}", item.getItemId());
+        return null;
+    }
+
+    private static ItemPresentOutStream borrowItemInfo(L1ItemInstance item, L1PcInstance owner,
+            TooltipView view, boolean legacy) {
+        final int type = item.getItem().getType2();
+        final ItemPresentOutStream out = legacy ? ItemPresentOutStream.borrowLegacy() : ItemPresentOutStream.borrow();
+        boolean complete = false;
         try {
-            CItem.AssembleBriefItemInfoImpl(item, out);
+            CItem.writeTooltip(item, type, owner, view, out);
+            complete = true;
             return out;
-        } catch (RuntimeException | Error failure) {
-            out.close();
-            throw failure;
+        } catch (RuntimeException failure) {
+            LOG.log(Level.WARNING, "Item tooltip assembly failed for " + item.getItemId(), failure);
+            return null;
+        } finally {
+            if (!complete) out.close();
         }
     }
 }

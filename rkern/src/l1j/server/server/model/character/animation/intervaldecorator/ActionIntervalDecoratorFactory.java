@@ -8,6 +8,7 @@ import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 
 public class ActionIntervalDecoratorFactory {
@@ -87,7 +88,8 @@ public class ActionIntervalDecoratorFactory {
 			// Spell, damage and other animations retain their existing Focus multiplier.
 			interval *= THIRD_ACCELERATION;
 		}
-		if (owner.isFruit() && owner.isPassive(PassiveID.DARK_HORSE.toInt())) {
+		if (weaponAttack && owner.isFruit() && owner.isPassive(PassiveID.DARK_HORSE.toInt())
+				&& SkillUseHelper.weaponTypeIs(owner.getWeapon(), 17)) {
 			interval *= THIRD_ACCELERATION;
 		}
 		if (owner.isBrave() || owner.isBlood_lust() || owner.isElfBraveMagicShort() || owner.isElfBraveMagicLong()) {

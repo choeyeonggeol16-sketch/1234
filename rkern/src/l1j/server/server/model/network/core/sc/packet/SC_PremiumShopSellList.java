@@ -12,6 +12,7 @@ import java.util.List;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1TaxCalculator;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -90,7 +91,7 @@ public final class SC_PremiumShopSellList {
                 final L1ItemInstance dummy = new L1ItemInstance();
                 dummy.setItem(template);
                 dummy.setEnchantLevel(shopItem.getEnchant());
-                status = dummy.getStatusBytes();
+                status = CItemAssemblerSendToCLNT.AssembleShopStatus(dummy);
             }
             if (status == null) status = EMPTY;
             if (status.length > 255 || count >= 65535) return false;

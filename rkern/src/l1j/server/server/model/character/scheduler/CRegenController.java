@@ -361,7 +361,9 @@ public final class CRegenController {
     }
 
     private static void applyValakasMpTick(L1PcInstance pc) {
-        if (pc == null || !pc.getInventory().isEquippedAny(22208, 22209, 22210, 22211)) return;
+        if (pc == null) return;
+        final var triggers = pc.getEquipment().getItemTriggerSkills();
+        if (triggers == null || !triggers.hasValakasArmor()) return;
         if (pc.getCurrentMp() >= pc.getMaxMp()) return;
 
         int newMp = Math.min(pc.getMaxMp(), pc.getCurrentMp() + VALA_MP_ADD);
@@ -371,9 +373,11 @@ public final class CRegenController {
     private static void playDragonArmorFxIfNeeded(L1PcInstance pc) {
         if (pc == null) return;
 
-        if (pc.getInventory().isEquippedAny(22204, 22205, 22206, 22207)) {
+        final var triggers = pc.getEquipment().getItemTriggerSkills();
+        if (triggers == null) return;
+        if (triggers.hasLindviorArmor()) {
             sendMeSkillSound(pc, pc.getId(), LIND_ARMOR_FX_GFX);
-        } else if (pc.getInventory().isEquippedAny(22200, 22201, 22202, 22203)) {
+        } else if (triggers.hasFafurionArmor()) {
             sendMeSkillSound(pc, pc.getId(), PAPU_ARMOR_FX_GFX);
         }
     }

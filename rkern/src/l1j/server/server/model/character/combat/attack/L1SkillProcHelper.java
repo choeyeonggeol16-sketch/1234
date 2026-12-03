@@ -140,7 +140,7 @@ public final class L1SkillProcHelper {
         }
         if (pc.isPassive(PassiveID.DOUBLE_BREAK_DESTINY.toInt())
                 && lvl >= rates.doubleBreakDestinyStartLevel()) {
-            chance += (lvl - rates.doubleBreakDestinyStartLevel()) * rates.doubleBreakDestinyPerLevel();
+            chance += (lvl - rates.doubleBreakDestinyStartLevel() + 1) * rates.doubleBreakDestinyPerLevel();
         }
 
 		if (chance <= 0) return false;

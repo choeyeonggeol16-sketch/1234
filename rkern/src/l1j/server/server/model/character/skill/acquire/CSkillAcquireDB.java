@@ -65,7 +65,7 @@ public final class CSkillAcquireDB {
         for (Book book : families) {
             Map<String, List<L1Skills>> names = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             for (int skillId = book.first; skillId <= book.last; skillId++) {
-                if (skillId == L1SkillId.FINAL_BURN) continue;
+                if (L1SkillId.isRetiredPlayerActiveSkill(skillId)) continue;
                 L1Skills definition = definitions.getTemplate(skillId);
                 if (definition == null) continue;
                 String key = book.prefix + definition.getName() + ")";

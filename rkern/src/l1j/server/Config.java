@@ -304,10 +304,6 @@ public final class Config {
 	public static int Fishchance;
 	public static boolean 캐릭터시작점;
 	public static int Fishchance1;
-	public static int 할파스쿨타임;
-	public static int 할파스PVP쿨타임;
-	public static int 할파스가호;
-	public static int 할파스신의;
 	public static int 아인하사드인챈트;
 	public static int 아인하사드인챈트트;
 	public static int 아인하사드인챈트트1;
@@ -1228,10 +1224,6 @@ public final class Config {
 			Counter = Double.parseDouble(Magic.getProperty("CounterR", "1"));
 
 			약점노출 = Integer.parseInt(Magic.getProperty("Sworld12", "2"));
-			할파스쿨타임 = Integer.parseInt(Magic.getProperty("Halpasenchant", "5"));
-			할파스PVP쿨타임 = Integer.parseInt(Magic.getProperty("Halpascoolpvp", "5"));
-			할파스가호 = Integer.parseInt(Magic.getProperty("Halpascool1", "5"));
-			할파스신의 = Integer.parseInt(Magic.getProperty("Halpas2", "5"));
 			아인하사드인챈트 = Integer.parseInt(Magic.getProperty("Inenchant", "2"));
 			아인데미지인챈트 = Integer.parseInt(Magic.getProperty("Inenchantdmg", "2"));
 			아인데미지인챈트1 = Integer.parseInt(Magic.getProperty("Inenchantdmg1", "2"));

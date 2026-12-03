@@ -1,11 +1,15 @@
 package l1j.server.server.model.character.combat.attack;
 
+import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.inventory.EquipmentEnchantOptions;
+import l1j.server.server.model.item.ItemStat;
 
 public final class DamageReductionHelper {
+    private static final int GAIA = 202011;
 
     private DamageReductionHelper() {}
 
@@ -31,6 +35,17 @@ public final class DamageReductionHelper {
     public static int applyAllDamageReductions(L1PcInstance targetPc,
             L1Character attacker, boolean ranged, boolean magic, int dmg,
             boolean burning, boolean fury) {
+        return applyDamageReductions(targetPc, magic, dmg, burning, fury, 0);
+    }
+
+    public static int applyPcPhysicalDamageReductions(L1PcInstance targetPc, int weaponId,
+            int weaponEnchant, boolean ranged, int dmg, boolean burning, boolean fury) {
+        final int gaiaIgnore = ranged && weaponId == GAIA ? gaiaArmorIgnore(weaponEnchant) : 0;
+        return applyDamageReductions(targetPc, false, dmg, burning, fury, gaiaIgnore);
+    }
+
+    private static int applyDamageReductions(L1PcInstance targetPc, boolean magic, int dmg,
+            boolean burning, boolean fury, int gaiaIgnore) {
         if (targetPc == null || dmg <= 0) return dmg;
 
         int out = dmg;
@@ -95,8 +110,8 @@ public final class DamageReductionHelper {
         // =========================================================
         final int armorDr = targetPc.getDamageReductionByArmor();
         if (armorDr != 0) {
-            final int ignore = Math.max(0, targetPc.getDamageReductionIgnore()); 
-            final int effDr  = armorDr - ignore;
+            final int ignore = armorIgnore(targetPc, gaiaIgnore);
+            final int effDr = armorDr - ignore;
 
             if (effDr > 0) {
                 out -= effDr;
@@ -120,5 +135,23 @@ public final class DamageReductionHelper {
             }
         }
         return (out > 0) ? out : 0;
+    }
+
+    private static int armorIgnore(L1PcInstance target, int gaiaIgnore) {
+        int legacyIgnore = Math.max(0, target.getDamageReductionIgnore());
+        if (legacyIgnore > 0) {
+            final L1ItemInstance weapon = target.getWeapon();
+            if (weapon != null && weapon.isEquipped() && weapon.getItemId() == GAIA) {
+                legacyIgnore = Math.max(0, legacyIgnore - gaiaArmorIgnore(weapon.getEnchantLevel()));
+            }
+        }
+        if (gaiaIgnore == 0) return legacyIgnore;
+        // The new attacker contribution can only consume the remaining non-skill armor DR.
+        final int armor = Math.max(0, target.getBaseArmorDamageReduction());
+        return legacyIgnore + Math.min(gaiaIgnore, Math.max(0, armor - legacyIgnore));
+    }
+
+    private static int gaiaArmorIgnore(int enchant) {
+        return Math.max(0, EquipmentEnchantOptions.legendaryWeaponModifier(GAIA, enchant, ItemStat.DMG_RED_IGNORE));
     }
 }

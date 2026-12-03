@@ -17,7 +17,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 public final class TitanProcEngine {
     public enum Mode { ROCK, BLITZ, MAGIC }
 
-    private static final int RING_ITEM_ID = 202014;
+    public static final int TITAN_WEAPON_ID = 202014;
+    public static final int TITAN_WEAPON_HP_THRESHOLD_BONUS = 5;
     private static final int CATALYST_ITEM_ID = 41246;
     private static final int CATALYST_COUNT = 10;
     private static final int BASE_HP_THRESHOLD = 40;
@@ -52,9 +53,9 @@ public final class TitanProcEngine {
         final int maxHp = defender.getMaxHp();
         final int hp = defender.getCurrentHp();
         if (maxHp <= 0 || hp <= 0 || defender.getInventory() == null) return false;
-        final int ringCount = defender.getInventory().checkEquippedcount(RING_ITEM_ID);
-        final int ringBonus = ringCount >= 2 ? 10 : ringCount == 1 ? 5 : 0;
-        final int threshold = Math.min(100, BASE_HP_THRESHOLD + ringBonus
+        final int weaponCount = defender.getInventory().checkEquippedcount(TITAN_WEAPON_ID);
+        final int threshold = Math.min(100, BASE_HP_THRESHOLD
+                + Math.min(weaponCount, 2) * TITAN_WEAPON_HP_THRESHOLD_BONUS
                 + Math.max(0, defender.getRisingUp()));
         // src22 evaluates the integer HP percentage before comparison.
         final int hpPercent = (int) (((long) hp * 100L) / maxHp);
@@ -81,7 +82,8 @@ public final class TitanProcEngine {
         int damage = 0;
         if (weapon != null) {
             damage = (int) Math.round((weapon.getItem().getDmgLarge()
-                    + weapon.getEnchantLevel() + weapon.getItem().getDmgModifier()) * 2.0);
+                    + weapon.getItem().getWeaponEnchantDamage(weapon.getEnchantLevel())
+                    + weapon.getItem().getDmgModifier()) * 2.0);
             if (damage < 0) damage = 0;
         }
         if (attacker instanceof L1PcInstance pc) {

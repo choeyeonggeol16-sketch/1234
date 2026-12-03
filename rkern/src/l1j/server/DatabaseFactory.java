@@ -21,6 +21,7 @@ import java.util.logging.Logger;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.pool.HikariPool;
 import l1j.server.server.model.network.core.execution.CIOShardContext;
 
 /**
@@ -204,6 +205,10 @@ public class DatabaseFactory {
     }
 
     public static Connection getConnectionInstance() {
+        return getConnectionInstance(0L);
+    }
+
+    private static Connection getConnectionInstance(long timeoutMillis) {
         final long startNs = JDBC_TRACE ? System.nanoTime() : 0L;
         try {
             HikariDataSource pool = DATABASE_POOL;
@@ -211,7 +216,14 @@ public class DatabaseFactory {
                 throw new SQLException("HikariDataSource is closed or not initialized.");
             }
 
-            final Connection con = pool.getConnection();
+            final Connection con;
+            if (timeoutMillis == 0L) {
+                con = pool.getConnection();
+            } else if (pool.getHikariPoolMXBean() instanceof HikariPool initializedPool) {
+                con = initializedPool.getConnection(timeoutMillis);
+            } else {
+                throw new SQLException("HikariDataSource cannot honor a bounded checkout.");
+            }
             if (!JDBC_TRACE) {
                 return con;
             }
@@ -238,6 +250,11 @@ public class DatabaseFactory {
 
     public Connection getConnection() {
         return getConnectionInstance();
+    }
+
+    public Connection getConnection(long timeoutMillis) {
+        if (timeoutMillis <= 0L) throw new IllegalArgumentException("Connection timeout must be positive.");
+        return getConnectionInstance(timeoutMillis);
     }
 
     public static void logOperationFailure(Class<?> source, String operation, Exception failure) {

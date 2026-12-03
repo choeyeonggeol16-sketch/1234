@@ -1057,7 +1057,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startGuardBreak(L1PcInstance pc, int skillId, int duration) {
 		resetEffect(pc, skillId);
-		pc.applySkillModifierFromOwner(skillId, 10);
+		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		sendSkillSoundOnce(pc, 9801);
 		applySkillEffectSec(pc, skillId, duration);
 		sendRestatBuffNoti(pc, skillId, duration, 3187, 10, 5109, 5111, 5110, true);
@@ -1188,8 +1188,8 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startScalesEvasion(L1PcInstance pc, int skillId, int duration) {
 		resetScalesEffectIfPresent(pc, skillId);
-		pc.applySkillModifierFromOwner(skillId, 10);
 		final boolean water = skillId == L1SkillId.SCALES_WATER_DRAGON;
+		pc.applySkillModifierFromOwner(skillId, water ? 10 : 7);
 		if (water) SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
 		applySkillEffectSec(pc, skillId, duration);
 		if (water) {
@@ -1247,6 +1247,26 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return controller != null && controller.addExecutableCastBuff(pc, id, duration, option, gfx, party);
 	}
 
+	static HandlerResult castArmorBreak(L1SkillUse su, L1Character target, L1Magic magic, int undeadType, Iterator<?> targets) {
+		if (!(su.hdUser() instanceof L1PcInstance caster)) return HandlerResult.NOT_HANDLED;
+		if (!(target instanceof L1PcInstance victim) || victim == caster) return HandlerResult.HANDLED_WITHOUT_TIMER;
+		final long source = CWorld.getInstance().smartIdOf(caster);
+		if (source == 0L || !submitContextBuff(victim, L1SkillId.ARMOR_BRAKE, 10_000,
+				(int) source, (int) (source >>> 32), null)) {
+			throw new java.util.concurrent.RejectedExecutionException("Armor Break target admission failed");
+		}
+		return HandlerResult.HANDLED_WITHOUT_TIMER;
+	}
+
+	static void startArmorBreakFromOwner(L1PcInstance victim, int skillId, int durationMs,
+			int sourceObjectId, int sourceGeneration, boolean partyMember) {
+		final long source = (long) sourceGeneration << 32 | Integer.toUnsignedLong(sourceObjectId);
+		if (!(CWorld.getInstance().findObjectBySmartId(source) instanceof L1PcInstance caster)
+				|| caster.isLogoutStarted() || victim.isDead() || victim.isLogoutStarted()
+				|| caster.getMap() != victim.getMap()) return;
+		victim.applyArmorBreakFromOwner(durationMs, source);
+	}
+
 	private static boolean submitPartyBuff(L1PcInstance caster, int id, int duration, int option, int gfx) {
 		if (!submitContextBuff(caster, id, duration, option, gfx, null)) return false;
 		final CParty party = caster.getParty();
@@ -1274,18 +1294,17 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			boolean partyMember, int icon, int tooltip) {
 		final boolean blocked = (skillId == L1SkillId.CUBE_RICH && pc.hasSkillEffect(L1SkillId.IllUSION_LICH))
 				|| (skillId == L1SkillId.CUBE_GOLEM && pc.hasSkillEffect(L1SkillId.IllUSION_DIAMONDGOLEM));
-		if (!blocked) {
-			resetEffect(pc, skillId);
-			if (skillId == L1SkillId.CUBE_OGRE) resetEffect(pc, L1SkillId.IllUSION_OGRE);
-			if (skillId == L1SkillId.CUBE_AVATAR) {
-				if (partyMember) resetEffect(pc, L1SkillId.IllUSION_AVATAR);
-			} else {
-				pc.applySkillModifierFromOwner(skillId, 0);
-				if (skillId == L1SkillId.CUBE_RICH) SC_SPMR.send(pc);
-				if (skillId == L1SkillId.CUBE_GOLEM) SC_OwnCharAttrDef.send(pc);
-			}
-			if (partyMember) pc._CubeEffect = true;
+		if (blocked) return;
+		resetEffect(pc, skillId);
+		if (skillId == L1SkillId.CUBE_OGRE) resetEffect(pc, L1SkillId.IllUSION_OGRE);
+		if (skillId == L1SkillId.CUBE_AVATAR) {
+			resetEffect(pc, L1SkillId.IllUSION_AVATAR);
+		} else {
+			pc.applySkillModifierFromOwner(skillId, 0);
+			if (skillId == L1SkillId.CUBE_RICH) SC_SPMR.send(pc);
+			if (skillId == L1SkillId.CUBE_GOLEM) SC_OwnCharAttrDef.send(pc);
 		}
+		if (partyMember) pc._CubeEffect = true;
 		pc.send_effect(gfx);
 		applySkillEffectSec(pc, skillId, duration);
 		sendRestatBuffNoti(pc, skillId, iconDuration, icon, 10, tooltip, tooltip, 0, true);
@@ -1606,7 +1625,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			SC_SkillSound.broadcast(pc, pc.getId(), 231);
 		}
 		if (!mass) sendSkillSoundOnce(pc, 15959);
-		pc.setLastImmuneLevel(casterOptions & Integer.MAX_VALUE, casterId);
+		pc.setLastImmuneLevel(casterOptions & Integer.MAX_VALUE, casterId, mass);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 		sendRestatBuffNoti(pc, skillId, duration, saint ? 2788 : 1562, 10, 966, 314, 315, true);
 		if (mass) {

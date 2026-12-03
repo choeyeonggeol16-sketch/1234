@@ -1141,8 +1141,7 @@ public final class CMoveToTargetAction {
                 && !target.isDead()
                 && target.getCurrentHp() > 0
                 && target.getMapId() == creature.getMapId()
-                && (!target.isInvisble()
-                        || creature.getNpcTemplate().is_agrocoi());
+                && creature.canSeeCombatTarget(target);
     }
 
     public static boolean tryMoveToTargetTeleport(

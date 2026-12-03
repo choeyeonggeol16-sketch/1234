@@ -2,6 +2,7 @@ package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.item.Exp.ExpBonusState;
@@ -41,6 +42,9 @@ public final class SkillEffectContainer {
 	private int timedCount;
 	// Trigger, experience and restriction bits share the active-ID revision.
 	private volatile long activeSkillMask;
+	private volatile long armorBreakSource;
+	// Legacy casts have no source generation. Real world identities always have one.
+	private static final long UNATTRIBUTED_ARMOR_BREAK = 1L;
 
 	private int heartbeatGeneration;
 	private boolean heartbeatArmed;
@@ -220,6 +224,10 @@ public final class SkillEffectContainer {
 
         public static boolean CanReactBySkill(L1Character creature) {
             return !creature.hasIndexedSkillEffect(REACTION);
+        }
+
+        public static CItemTriggerSkills GetItemTriggerSkills(L1PcInstance owner) {
+            return owner.getEquipment().getItemTriggerSkills();
         }
 
         public static boolean CanGetDamageHP(L1Character creature) {
@@ -611,6 +619,18 @@ public final class SkillEffectContainer {
 	 * CIO owner only.
 	 */
 	public void put(int skillId, int timeMillis) {
+		put(skillId, timeMillis, UNATTRIBUTED_ARMOR_BREAK);
+	}
+
+	public void putArmorBreak(int timeMillis, long source) {
+		put(ARMOR_BRAKE, timeMillis, source);
+	}
+
+	public long armorBreakSource() {
+		return armorBreakSource;
+	}
+
+	private void put(int skillId, int timeMillis, long source) {
 		beginWrite();
 		try {
 			final int newRemaining =
@@ -635,6 +655,7 @@ public final class SkillEffectContainer {
 
 				remainingSeconds[index] = newRemaining;
 				nextTickAtMillis[index] = nextTick;
+				if (skillId == ARMOR_BRAKE) armorBreakSource = source;
 				return;
 			}
 
@@ -646,6 +667,7 @@ public final class SkillEffectContainer {
 			size++;
 			activeSkillMask = CCreatureSkillMod.PumpStart(
 					CCreatureTrigger.PumpStart(activeSkillMask, skillId), skillId) | experienceSkillBit(skillId);
+			if (skillId == ARMOR_BRAKE) armorBreakSource = source;
 
 			if (newRemaining >= 0) {
 				timedCount++;
@@ -707,6 +729,7 @@ public final class SkillEffectContainer {
 			size = 0;
 			timedCount = 0;
 			activeSkillMask = 0;
+			armorBreakSource = 0L;
 			invalidateHeartbeat();
 		} finally {
 			endWrite();
@@ -931,6 +954,7 @@ public final class SkillEffectContainer {
 	private void removeAt(int index) {
 		// Both explicit removal and timer expiry use this path before publishing the revision.
 		final int skillId = skillIds[index];
+		if (skillId == ARMOR_BRAKE) armorBreakSource = 0L;
 		if (skillId == L1SkillId.IMMUNE_TO_HARM && owner instanceof L1PcInstance pc) pc.setLastImmuneLevel(0, 0);
 		activeSkillMask = CCreatureSkillMod.PumpEnd(
 				CCreatureTrigger.PumpEnd(activeSkillMask, skillId), skillId) & ~((long) experienceSkillBit(skillId));

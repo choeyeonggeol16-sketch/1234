@@ -1,6 +1,7 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
@@ -21,7 +22,8 @@ public enum RecastPolicy {
         }
 
         final int skillId =  su.hdSkillId();
-        if (SkillUseHelper.isRecastSkipRefresh(skillId)) {
+        if ((skillId == L1SkillId.ARMOR_BRAKE && su.hdUser() instanceof L1PcInstance)
+                || SkillUseHelper.isRecastSkipRefresh(skillId)) {
             return false;
         }
 

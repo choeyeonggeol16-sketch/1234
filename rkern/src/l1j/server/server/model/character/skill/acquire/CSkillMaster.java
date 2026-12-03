@@ -59,7 +59,7 @@ public final class CSkillMaster {
             List<L1Skills> skills = new ArrayList<>();
             for (int i = 0; i < ranges.length; i += 2) {
                 for (int id = ranges[i]; id <= ranges[i + 1]; id++) {
-                    if (id == L1SkillId.FINAL_BURN) continue;
+                    if (L1SkillId.isRetiredPlayerActiveSkill(id)) continue;
                     L1Skills skill = definitions.getTemplate(id);
                     if (skill != null && !pc.HaveSkill(id)) skills.add(skill);
                 }
@@ -101,7 +101,8 @@ public final class CSkillMaster {
             case 0 -> SC_AddSkill.send(pc, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             case 1 -> SC_AddSkill.send(pc, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 192,
                     7 | learnedSkillBit(pc, L1SkillId.PRIDE), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-            case 2 -> SC_AddSkill.send(pc, 255, 255, 127, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 127, 3, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, elfAttr);
+            // Element group 18 keeps Clear Mind and omits retired active spell 138 (bit 2).
+            case 2 -> SC_AddSkill.send(pc, 255, 255, 127, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 127, 1, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, elfAttr);
             case 3 -> SC_AddSkill.send(pc, 255, 255, 127, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             // Dark Elf group 14 excludes retired active spell 108 (bit 8).
             case 4 -> SC_AddSkill.send(pc, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 119, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);

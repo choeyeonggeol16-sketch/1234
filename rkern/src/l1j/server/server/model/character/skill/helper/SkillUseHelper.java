@@ -10,6 +10,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.L1BuffUtil;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -26,7 +27,6 @@ public final class SkillUseHelper {
 	// =========================
 	// Hybrid Skill Sets
 	// =========================
-	private static final SkillIdSet S_CAST_WITH_INVIS = new SkillIdSet(LOW_MAX);
 	private static final SkillIdSet S_EXCEPT_COUNTER_MAGIC = new SkillIdSet(LOW_MAX);
 
 	private static final SkillIdSet S_ICE_LANCE_BLOCK = new SkillIdSet(LOW_MAX);
@@ -96,23 +96,6 @@ public final class SkillUseHelper {
 	};
 
 	static {
-		// =========================
-		// (1) 인비 상태에서 스크롤/스킬 사용 가능 목록
-		// =========================
-		int[] castWithInvis = {
-				L1SkillId.HEAL, L1SkillId.LIGHT, L1SkillId.SHIELD, L1SkillId.TELEPORT, 
-				L1SkillId.HOLY_WEAPON, L1SkillId.CURE_POISON, L1SkillId.ENCHANT_WEAPON,
-				L1SkillId.DETECTION, L1SkillId.DECREASE_WEIGHT, L1SkillId.EXTRA_HEAL, 
-				L1SkillId.BLESSED_ARMOR, L1SkillId.PHYSICAL_ENCHANT_STR,
-				L1SkillId.COUNTER_MAGIC, L1SkillId.MEDITATION, L1SkillId.GREATER_HEAL,
-				L1SkillId.HASTE, L1SkillId.IMMUNE_TO_HARM, L1SkillId.MOVING_ACCELERATION,
-				L1SkillId.PHYSICAL_ENCHANT_DEX, L1SkillId.HEAL_ALL, L1SkillId.HOLY_WALK, 
-				L1SkillId.GREATER_HASTE, L1SkillId.BERSERKERS, L1SkillId.CANCELLATION,
-				L1SkillId.FULL_HEAL, L1SkillId.LIFE_STREAM, L1SkillId.MASS_TELEPORT,
-				L1SkillId.COUNTER_DETECTION, L1SkillId.ABSOLUTE_BARRIER, L1SkillId.ADVANCE_SPIRIT
-		};
-		S_CAST_WITH_INVIS.addAll(castWithInvis);
-
 		// =========================
 		// (2) 카운터매직 예외
 		// =========================
@@ -488,7 +471,25 @@ public final class SkillUseHelper {
 	// =========================
 	// exposed queries
 	// =========================
-	public static boolean canCastWithInvis(int skillId) { return S_CAST_WITH_INVIS.contains(skillId); }
+    public static boolean isInvisibilityRevealSkill(int skillId) {
+        return skillId == DETECTION || skillId == IZE_BREAK || skillId == EYE_OF_DRAGON;
+    }
+
+    public static boolean isInvisibilityBlockingSpell(L1PcInstance pc, int skillId) {
+        if (pc.isInvisble()) return !isInvisibilityRevealSkill(skillId);
+        if (!pc.isInvisDelay()) return false;
+        return isHostileDuringInvisibilityRecovery(CSkillDB.getInstance().getTemplate(skillId));
+    }
+
+    public static boolean isHostileDuringInvisibilityRecovery(L1Skills skill) {
+        if (skill == null) return true;
+        final int id = skill.getSkillId();
+        if (id == FREEZEENG_ARMOR || id == ENCHANT_ACURUCY) return false;
+        final int type = skill.getType();
+        return id == COUNTER_DETECTION || "attack".equals(skill.getTarget())
+                || type == L1Skills.TYPE_ATTACK || type == L1Skills.TYPE_CURSE
+                || type == L1Skills.TYPE_PROBABILITY || type == L1Skills.TYPE_DEATH;
+    }
 	public static boolean isExceptCounterMagic(int skillId) { return S_EXCEPT_COUNTER_MAGIC.contains(skillId); }
 
 	public static boolean isIceLanceBlockedDebuff(int skillId) { return S_ICE_LANCE_BLOCK.contains(skillId); }

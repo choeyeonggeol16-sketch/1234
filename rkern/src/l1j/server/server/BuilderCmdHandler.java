@@ -177,6 +177,7 @@ import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader
 import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
 import l1j.server.server.model.character.fishing.CFishingDB;
+import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.item.proc.ItemSkillModelLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidCompensatorLoader;
 import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
@@ -1307,19 +1308,19 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
 
 
 	public static void 할파스의신의(L1PcInstance gm, String param) {
-		if (!(gm.getInventory().IsEquippedByClassID(123111) || gm.getInventory().IsEquippedByClassID(123112)
-				|| gm.getInventory().IsEquippedByClassID(123113))) {
+		final var triggers = gm.getEquipment().getItemTriggerSkills();
+		if (triggers == null || triggers.divineItemObjectId() == 0) {
 			gm.sendPackets("\\fY할파스의 갑옷을 착용하고 있지 않습니다.");
 			return;
+		}
+		final int seconds = gm.getHalphasDivineRemainingSec();
+		if (seconds < 0) {
+			SC_SystemMessage.send(gm, "할파스의 신의 재사용 대기시간을 확인할 수 없습니다.");
+		} else if (seconds == 0) {
+			SC_SystemMessage.send(gm, "할파스의 신의를 사용할 수 있습니다.");
 		} else {
-
-			if (gm.hasSkillEffect(L1SkillId.할파스의신의)) {
-				int n = gm.getSkillEffectTimeSec(L1SkillId.할파스의신의) / 60;
-				SC_SystemMessage.send(gm, String.format("\\fY할파스의 신의 : %d분 후에 활성화됩니다.", n));
-			} else {
-				gm.sendPackets("\\fY할파스의 신의는 활성화 상태입니다.");
-
-			}
+			SC_SystemMessage.send(gm, String.format("할파스의 신의는 %d시간 %d분 %d초 후 활성화됩니다.",
+					seconds / 3600, (seconds / 60) % 60, seconds % 60));
 		}
 	}
 	private void Event(L1PcInstance gm, String param) {
@@ -6134,6 +6135,21 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		} else if(arg.equalsIgnoreCase("제작엔피씨")){
 			SC_CRAFT_LIST_ALL_ACK.buildNpcCaches();
 			gm.sendPackets("craftlist 테이블이 리로드 되었습니다.");
+        } else if (arg.equalsIgnoreCase("방어구발동")) {
+            final var session = gm.getNetConnection();
+            if (!CWorldWork.tryExecute(() -> {
+                String result;
+                try {
+                    CItemTriggerSkill.reload();
+                    result = "방어구 발동 스크립트를 리로드했습니다.";
+                } catch (RuntimeException invalid) {
+                    java.util.logging.Logger.getLogger(BuilderCmdHandler.class.getName())
+                            .log(java.util.logging.Level.WARNING, "Armor trigger script reload failed", invalid);
+                    result = "방어구 발동 리로드에 실패했습니다. 기존 설정을 유지합니다.";
+                }
+                final String message = result;
+                CIOThreadCallback.getInstance().completeSession(session, () -> gm.sendPackets(message));
+            })) gm.sendPackets("방어구 발동 리로드를 시작하지 못했습니다.");
 		} else if(arg.equalsIgnoreCase("아이템스킬")){
 			ItemSkillModelLoader.reload();
 			gm.sendPackets("tb_itemskill_model 테이블이 리로드 되었습니다.");
@@ -6353,7 +6369,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			gm.sendPackets("세트아이템.로봇.제작엔피씨.자동공지.북시스템");
 			gm.sendPackets("맵아인");
 			gm.sendPackets("SPR .변신레벨 .마법딜 .광역마법 .엔피씨마크 .아인증폭 .노드랍");
-			gm.sendPackets("아이템스킬 .크레프트인포 .인형인포 .제작인형컨픽");
+			gm.sendPackets("아이템스킬 .방어구발동 .크레프트인포 .인형인포 .제작인형컨픽");
 			gm.sendPackets("액션리스너 .제작확률 .인형확률 .엔피씨다운");
 			gm.sendPackets("텔주문서 .푸쉬시스템 .참시스템");
 			gm.sendPackets("신규보호몬스터 .자존심 .커스시간 .버경 .회복률");

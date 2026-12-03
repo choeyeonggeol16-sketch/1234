@@ -291,6 +291,7 @@ public final class CSkillInfo {
         // target's existing 32-slot controller FIFO. NPC admission remains on NpcServer.
         registerContextual(SHAPE_CHANGE, CSkillEffectActivation::onShapeChange, CSkillEffectActivation::PumpStartTransformSkill);
         registerContextual(TOMAHAWK, CSkillEffectActivation::onTomahawk, CSkillEffectActivation::startTomahawkFromOwner);
+        registerContextual(ARMOR_BRAKE, CSkillEffectActivation::castArmorBreak, CSkillEffectActivation::startArmorBreakFromOwner);
         registerContextual(POWERRIP, CSkillEffectActivation::onPowerRip, CSkillEffectActivation::startPowerRipFromOwner);
         registerContextual(DESPERADO, CSkillEffectActivation::onDesperado, CSkillEffectActivation::startDesperadoFromOwner);
         registerContextual(THUNDER_GRAB, CSkillEffectActivation::onThunderGrab, CSkillEffectActivation::startThunderGrabFromOwner);
@@ -554,6 +555,7 @@ public final class CSkillInfo {
             case ENCHANT_ACURUCY -> 5;
             case BOUNCE_ATTACK -> 6;
             case PATIENCE -> 2;
+            case GUARD_BREAK -> 10;
             case BERSERKERS -> (2L << 32) | 8;
             case WEAKNESS, MOB_WEAKNESS_1 -> (-5L << 32) | Integer.toUnsignedLong(-1);
             case DISEASE, MOB_DISEASE_1, MOB_DISEASE_30 -> Integer.toUnsignedLong(-6);
@@ -585,7 +587,8 @@ public final class CSkillInfo {
     }
 
     public record FixedItemBonuses(int hp, int mp, int meleeDamage, int meleeHit,
-            int rangedDamage, int rangedHit, int sp, int magicHit, int pvpReduction) {}
+            int rangedDamage, int rangedHit, int sp, int magicHit, int pvpReduction,
+            int ac, int mr, int pvpDamage, int allResistance, int allPierce, long primaryStats) {}
 
     /** Resolves fixed scroll stats without applying them to a live character. */
     public static FixedItemBonuses fixedItemBonuses(int skillId) {
@@ -603,7 +606,9 @@ public final class CSkillInfo {
         return new FixedItemBonuses(stats.hp, stats.mp, stats.meleeDamage + stats.weaponDamageRate,
                 stats.meleeHit + stats.weaponHitRate, stats.rangedDamage + stats.bowDamageRate,
                 stats.rangedHit + stats.bowHitRate, stats.sp, stats.magicHit + stats.baseMagicHit,
-                stats.pvpReduction);
+                stats.pvpReduction, stats.ac, stats.mr, stats.pvpDamage,
+                (int) ((stats.specialResistance >>> ((eKind.ALL.value() - 1) << 3)) & 0xffL),
+                (int) ((stats.specialResistance >>> 48) & 0xffL), stats.effectivePrimaryStats());
     }
 
     boolean hasCast() {

@@ -645,6 +645,10 @@ public final class CS_EnterWorld {
 
         List<BuffInfo> buffList = data.buffs;
         processBuff(pc, buffList);
+        final var wornTriggers = pc.getEquipment().getItemTriggerSkills();
+        if (wornTriggers != null && wornTriggers.divineItemObjectId() != 0) {
+            pc.refreshHalphasDivineIcon();
+        }
 
 
         // 기억의 구슬 목록 전송
@@ -1122,11 +1126,14 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	    for (BuffInfo buffInfo : buffList) {
 
 	        final int skillid = buffInfo.skillId;
+	        if (skillid == L1SkillId.할파스의신의 || skillid == L1SkillId.할파스의신의PVP) continue;
 	        int remaining_time = buffInfo.remainTime;
 	        // Zero is a legitimate persisted permanent buff. Negative values are not:
 	        // a stale -1 or an overflowing millisecond conversion must not resurrect
 	        // an invalid row as a permanent status on this character.
-	        if (skillid <= 0 || remaining_time < 0 || L1SkillId.isRemovedPassiveConversion(skillid)) continue;
+	        if (skillid <= 0 || remaining_time < 0 || L1SkillId.isRemovedPassiveConversion(skillid)
+	                || L1SkillId.isRetiredPlayerActiveSkill(skillid)) continue;
+	        if (skillid == L1SkillId.BLOW_ATTACK && !pc.getEquipment().hasAppliedArmor(7)) continue;
 	        if (remaining_time == 0 && L1SkillId.restoredActiveSkillClass(skillid) >= 0) continue;
 	        if (skillid == L1SkillId.SHAPE_CHANGE) {
 	            shape = buffInfo;

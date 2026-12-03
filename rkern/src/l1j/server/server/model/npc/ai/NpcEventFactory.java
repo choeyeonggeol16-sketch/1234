@@ -21,6 +21,8 @@ import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.model.npc.ai.action.CGetItemAction;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.types.Point;
 
 public final class NpcEventFactory {
 
@@ -1151,28 +1153,73 @@ public final class NpcEventFactory {
     }
 
 
-	public static void onPlayerInvisibility(final L1PcInstance pc) {
-		if (pc == null || !pc.isInvisble()) {
-			return;
-		}
+    private static final int CLOAK_FOCUS_RADIUS = 4;
 
-		for (CWorldObject obj : pc.getKnownObjects()) {
-			if (!(obj instanceof L1MonsterInstance)) {
-				continue;
-			}
+    public static void onPlayerInvisibility(L1PcInstance pc) {
+        if (pc != null) pc.clearCloakInvisibility();
+        notifyPlayerInvisibility(pc, false);
+    }
 
-			final L1MonsterInstance monster = (L1MonsterInstance) obj;
-			if (monster._target != pc
-					|| monster.isDead()
-					|| monster.isDestroyed()
-					|| monster.getMapId() != pc.getMapId()) {
-				continue;
-			}
+    public static void onPlayerCloakInvisibility(L1PcInstance pc) {
+        notifyPlayerInvisibility(pc, true);
+    }
 
-			CNPCServer.getInstance().HandleEvent(monster,
-					CreateInvisibilityEvent(monster, pc));
-		}
-	}
+    private static void notifyPlayerInvisibility(L1PcInstance pc, boolean cloak) {
+        if (pc == null || !pc.isInvisble()) return;
+        var nearby = pc.borrowKnownObjects();
+        try {
+            for (int i = 0; i < nearby.size(); i++) {
+                if (!(nearby.get(i) instanceof L1MonsterInstance monster)
+                        || monster.isDead() || monster.isDestroyed()
+                        || monster.getMap() != pc.getMap()) continue;
+                if (monster.getTarget() == pc) {
+                    CNPCServer.getInstance().HandleEvent(monster, CreateInvisibilityEvent(monster, pc));
+                } else if (cloak) {
+                    postCloakFocus(monster, pc);
+                }
+            }
+        } finally {
+            pc.releaseKnownObjects(nearby);
+        }
+    }
+
+    /** Only a confirmed walk in an active cloak revisits already known nearby NPCs. */
+    public static void onCloakedPlayerWalk(L1PcInstance pc) {
+        var nearby = pc.borrowKnownObjects();
+        try {
+            for (int i = 0; i < nearby.size(); i++) {
+                if (nearby.get(i) instanceof L1MonsterInstance monster) postCloakFocus(monster, pc);
+            }
+        } finally {
+            pc.releaseKnownObjects(nearby);
+        }
+    }
+
+    private static void postCloakFocus(L1MonsterInstance monster, L1PcInstance pc) {
+        final L1Character target = monster.getTarget();
+        if (target == null || target == pc || !isCloakFocusCandidate(monster, pc)) return;
+        CNPCServer.getInstance().HandleEvent(monster,
+                CNPCEvent.Create(pc, L1NpcInstance.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+    }
+
+    static boolean isCloakFocusCandidate(L1MonsterInstance npc, L1PcInstance pc) {
+        if (!pc.isCloakInvisible() || pc.isGhost() || pc.isPrivateShop() || pc.isLogoutStarted()
+                || pc.isDead() || pc.getCurrentHp() <= 0 || pc.get_teleport()
+                || npc.isDead() || npc.isDestroyed() || npc.getCurrentHp() <= 0
+                || npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE) return false;
+        final L1Map terrain = npc.getMap();
+        if (pc.getMap() != terrain) return false;
+        final long from = npc.publishedTileOn(terrain);
+        final long to = pc.publishedTileOn(terrain);
+        if (from == CWorldObject.NO_PUBLISHED_TILE || to == CWorldObject.NO_PUBLISHED_TILE) return false;
+        final int sx = CWorldObject.tileX(from), sy = CWorldObject.tileY(from);
+        final int tx = CWorldObject.tileX(to), ty = CWorldObject.tileY(to);
+        if (Math.max(Math.abs(sx - tx), Math.abs(sy - ty)) > CLOAK_FOCUS_RADIUS
+                || !Point.isInScreen(sx, sy, tx, ty)) return false;
+        final CWorld world = CWorld.getInstance();
+        return world.findObject(pc.getId()) == pc && world.findObject(npc.getId()) == npc
+                && terrain.isRayTraceable(sx, sy, tx, ty);
+    }
 
 	/**
 	 * Re-issue the one-shot SEE event only when invisibility really ends.
@@ -1180,11 +1227,10 @@ public final class NpcEventFactory {
 	 * No periodic scan or off-owner NPC state mutation is introduced.
 	 */
 	public static void onPlayerVisibilityRestored(final L1PcInstance pc) {
-		if (pc == null || pc.isInvisble() || pc.isGmInvis()
-				|| pc.isGhost() || pc.isDead()
-				|| pc.isPrivateShop() || pc.getCurrentHp() <= 0) {
-			return;
-		}
+        if (pc == null || pc.isInvisble()) return;
+        pc.clearCloakInvisibility();
+        if (pc.isGmInvis() || pc.isGhost() || pc.isDead()
+                || pc.isPrivateShop() || pc.getCurrentHp() <= 0) return;
 
 		for (CWorldObject obj : pc.getKnownObjects()) {
 			if (!(obj instanceof L1MonsterInstance)) {
@@ -1197,6 +1243,10 @@ public final class NpcEventFactory {
 					|| !monster.isInScreen(pc)) {
 				continue;
 			}
+            if (CDesirePQ.hasCloakFocus(monster, pc)) {
+                CNPCServer.getInstance().HandleEvent(monster,
+                        CNPCEvent.Create(pc, L1NpcInstance.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+            }
 			onSeePlayer(monster, pc);
 		}
 	}
@@ -1251,6 +1301,8 @@ public final class NpcEventFactory {
 		if (npc == null || pc == null) {
 			return;
 		}
+
+        if (pc.isCloakInvisible()) postCloakFocus(npc, pc);
 
 		/*
 		 * Most ordinary monsters enter warrior_aggressive::SEE_CREATURE only

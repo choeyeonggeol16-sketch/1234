@@ -134,8 +134,7 @@ public final class SetMoving {
                 || creature.getX() != sx || creature.getY() != sy
                 || creature.isDead() || creature.getCurrentHp() <= 0
                 || target.isDead() || target.getCurrentHp() <= 0
-                || (target.isInvisble()
-                        && !creature.getNpcTemplate().is_agrocoi())
+                || !creature.canSeeCombatTarget(target)
                 || target.getMapId() != creature.getMapId()
                 || target.getX() != tx || target.getY() != ty
                 || CCreatureController.currentAction(creature)
@@ -265,8 +264,7 @@ public final class SetMoving {
                 || creature.isDead() || creature.getCurrentHp() <= 0
                 || target == null || target.isDead()
                 || target.getCurrentHp() <= 0
-                || (target.isInvisble()
-                        && !creature.getNpcTemplate().is_agrocoi())
+                || !creature.canSeeCombatTarget(target)
                 || creature.getTarget() != target
                 || creature.getMapId() != target.getMapId()
                 || target.getX() != targetX || target.getY() != targetY

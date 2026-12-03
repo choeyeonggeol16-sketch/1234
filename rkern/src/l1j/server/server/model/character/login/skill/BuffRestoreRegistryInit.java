@@ -132,7 +132,7 @@ public final class BuffRestoreRegistryInit {
         });
         BuffRestoreRegistry.register(L1SkillId.GUARD_BREAK, (pc, sid, polyId, rt, icon) -> {
             icon[27] = rt / 4;
-            pc.applySkillModifierFromOwner(sid, 15);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
         });
 
         // ================= 10. 혈맹버프 8종 + 회복 =================
@@ -229,16 +229,6 @@ public final class BuffRestoreRegistryInit {
             pc.경험치보너스20(true);
         });
 
-        // ================= 14. 할파스의신의 (장비 착용 조건) =================
-        BuffRestoreRegistry.register(L1SkillId.할파스의신의, (pc, sid, polyId, rt, icon) -> {
-            if (pc.getInventory().IsEquippedByClassIDCached(123111)
-                    || pc.getInventory().IsEquippedByClassIDCached(123112)
-                    || pc.getInventory().IsEquippedByClassIDCached(123113)) {
-                SC_InventoryIcon.icoEnd(pc, L1SkillId.할파스의신의1);
-                SC_InventoryIcon.icoNew(pc, L1SkillId.할파스의신의, 3942, rt, true);
-            }
-        });
-
         // ================= 15. COMA_A / COMA_B =================
         BuffRestoreRegistry.register(L1SkillId.COMA_A, (pc, sid, polyId, rt, icon) -> {
             icon[30] = (rt + 16) / 32;
@@ -325,7 +315,7 @@ public final class BuffRestoreRegistryInit {
         });
         BuffRestoreRegistry.register(L1SkillId.HORROR_OF_DEATH, (pc, sid, polyId, rt, icon) -> {
             icon[24] = rt / 4;
-            pc.applySkillModifierFromOwner(sid, 0x0a000aL);
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
         });
 
         // ================= 19. STATUS_FRUIT (다크호스 분기) =================
@@ -346,10 +336,6 @@ public final class BuffRestoreRegistryInit {
         BuffRestoreRegistry.register(L1SkillId.RESIST_MAGIC, (pc, sid, polyId, rt, icon) -> {
             CSkillInfo.applyFixedModifierFromOwner(pc, sid);
             SC_ElfIcon.send(pc, rt / 16, 0, 0, 0);
-        });
-        BuffRestoreRegistry.register(L1SkillId.RESIST_ELEMENTAL, (pc, sid, polyId, rt, icon) -> {
-            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
-            SC_ElfIcon.send(pc, 0, 0, rt / 16, 0);
         });
         BuffRestoreRegistry.register(L1SkillId.ELEMENTAL_PROTECTION, (pc, sid, polyId, rt, icon) -> {
             CSkillInfo.applyFixedModifierFromOwner(pc, sid);

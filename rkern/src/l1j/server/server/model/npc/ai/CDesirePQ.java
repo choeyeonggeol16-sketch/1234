@@ -7,10 +7,12 @@ import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.npc.ai.action.CCreatureController;
 
 /**
  * Verified retail behavior used here:
@@ -139,6 +141,11 @@ public final class CDesirePQ {
     // separately from its primitive heap key so reused IDs never alias.
     private L1ItemInstance getItemDesire;
     private L1ItemInstance getItemAction;
+
+    // Temporary target override uses the already allocated desire queue.
+    // Neither actor is inserted into the ordinary hate or attack ledgers here.
+    private volatile L1PcInstance cloakFocus;
+    private L1Character cloakOriginal;
 
     private long lastDecayAt;
 
@@ -735,6 +742,74 @@ public final class CDesirePQ {
         }
     }
 
+    public static boolean beginCloakFocus(L1MonsterInstance npc, L1PcInstance wearer, long nowMs) {
+        final CDesirePQ pq = npc._desirePQ;
+        final L1Character original = npc.getTarget();
+        if (pq == null || pq.cloakOriginal != null || original == wearer
+                || npc.isCastingSkill() || !canResumeCloakOriginal(npc, original)
+                || !NpcEventFactory.isCloakFocusCandidate(npc, wearer)) return false;
+        if (!CCreatureController.isCombatAction(CCreatureController.currentAction(npc))
+                && pq.activateTop(npc, nowMs) != PS_ATTACK) return false;
+        pq.cloakOriginal = original;
+        pq.cloakFocus = wearer;
+        npc._target = wearer;
+        return true;
+    }
+
+    public static boolean hasCloakFocus(L1MonsterInstance npc, L1PcInstance wearer) {
+        final CDesirePQ pq = npc._desirePQ;
+        return pq != null && pq.cloakFocus == wearer;
+    }
+
+    public static boolean isCloakFocus(L1MonsterInstance npc, L1Character target) {
+        return target instanceof L1PcInstance wearer && hasCloakFocus(npc, wearer)
+                && npc.getTarget() == wearer && NpcEventFactory.isCloakFocusCandidate(npc, wearer);
+    }
+
+    /** The next attack consumes the resume after the original target is chosen. */
+    public static boolean refreshCloakFocus(L1MonsterInstance npc) {
+        final CDesirePQ pq = npc._desirePQ;
+        if (pq == null || pq.cloakFocus == null) return false;
+        if (npc.getTarget() == pq.cloakFocus && canResumeCloakOriginal(npc, pq.cloakOriginal)
+                && NpcEventFactory.isCloakFocusCandidate(npc, pq.cloakFocus)) return false;
+        return releaseCloakFocus(npc);
+    }
+
+    public static boolean releaseCloakFocus(L1MonsterInstance npc) {
+        final CDesirePQ pq = npc._desirePQ;
+        if (pq == null || pq.cloakFocus == null) return false;
+        final L1PcInstance former = pq.cloakFocus;
+        pq.cloakFocus = null;
+        if (npc.getTarget() != former) {
+            pq.cloakOriginal = null;
+            return false;
+        }
+        if (!canResumeCloakOriginal(npc, pq.cloakOriginal)) pq.cloakOriginal = null;
+        npc._target = pq.cloakOriginal;
+        return true;
+    }
+
+    public static void completeCloakResume(L1MonsterInstance npc, L1Character target) {
+        final CDesirePQ pq = npc._desirePQ;
+        if (pq != null && pq.cloakFocus == null && pq.cloakOriginal == target) pq.cloakOriginal = null;
+    }
+
+    private static boolean canResumeCloakOriginal(L1MonsterInstance npc, L1Character original) {
+        if (!validActorTarget(npc, original) || original.getMap() != npc.getMap()
+                || CWorld.getInstance().findObject(original.getId()) != original) return false;
+        if (original instanceof L1NpcInstance actor && actor.isDestroyed()) return false;
+        return !(original instanceof L1PcInstance pc)
+                || (!pc.get_teleport() && !pc.isGhost() && !pc.isPrivateShop() && !pc.isLogoutStarted());
+    }
+
+    private L1Character cloakAttackTarget(L1MonsterInstance npc) {
+        if (cloakOriginal == null) return null;
+        if (cloakFocus != null) return isCloakFocus(npc, cloakFocus) ? cloakFocus : null;
+        if (canResumeCloakOriginal(npc, cloakOriginal)) return cloakOriginal;
+        cloakOriginal = null;
+        return null;
+    }
+
     public static byte topState(
             final L1MonsterInstance npc,
             final long nowMs) {
@@ -744,6 +819,7 @@ public final class CDesirePQ {
             return -1;
         }
 
+        if (pq.cloakAttackTarget(npc) != null) return PS_ATTACK;
         return pq.activateTop(npc, nowMs);
     }
 
@@ -763,6 +839,8 @@ public final class CDesirePQ {
             return null;
         }
 
+        final L1Character cloakTarget = pq.cloakAttackTarget(npc);
+        if (cloakTarget != null) return cloakTarget;
         for (int guard = pq.size; guard >= 0; guard--) {
             if (pq.activateTop(npc, nowMs) != PS_ATTACK) {
                 return null;

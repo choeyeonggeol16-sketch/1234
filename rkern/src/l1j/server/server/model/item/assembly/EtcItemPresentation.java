@@ -13,9 +13,11 @@ import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.attack.L1WeaponAttrEnchantHelper;
+import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.function.CashScrollPotionEffects;
+import l1j.server.server.model.item.function.SpellBookItems;
 import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.ItemPresentOutStream;
 
@@ -24,50 +26,41 @@ final class EtcItemPresentation {
     private enum Phase { BEFORE_DOLL, BEFORE_POTENTIAL, DETAIL, BRIEF }
 
     private enum NumericOption {
-        ARMOR_CLASS(ItemPresentOutStream::writeAddAc),
-        DAMAGE(ItemPresentOutStream::writeAddDMG),
-        EXP(ItemPresentOutStream::writeAddEXP),
-        HP_RECOVERY(ItemPresentOutStream::writeAddHPPrecovery),
-        MP_RECOVERY(ItemPresentOutStream::writeAddMPPrecovery),
-        MAX_HP(ItemPresentOutStream::writeAddMaxHP, 65535),
-        SP(ItemPresentOutStream::writeAddSP),
-        CLASS_MASK(ItemPresentOutStream::writeClass),
-        REDUCTION(ItemPresentOutStream::writeDMGdown),
-        ALIGNMENT(ItemPresentOutStream::writeLawful),
-        RANGED_DAMAGE(ItemPresentOutStream::writeLongDMG),
-        RANGED_HIT(ItemPresentOutStream::writeLongHIT),
-        MAGIC_HIT(ItemPresentOutStream::writeMagicHIT),
-        MAX_MP(ItemPresentOutStream::writeMaxMP, 65535),
-        PVP_DAMAGE(ItemPresentOutStream::writePVPAddDMG),
-        PVP_REDUCTION(ItemPresentOutStream::writePVPAddDMGdown),
-        MELEE_DAMAGE(ItemPresentOutStream::writeShortDMG),
-        MELEE_HIT(ItemPresentOutStream::writeShortHIT),
-        SKILL_STEP(ItemPresentOutStream::writeStep),
-        USE_LEVEL(ItemPresentOutStream::writeUseLevel),
-        CON(ItemPresentOutStream::writeaCON_Bu),
-        DEX(ItemPresentOutStream::writeaDEX_Bu),
-        INT(ItemPresentOutStream::writeaINT_Bu),
-        STR(ItemPresentOutStream::writeaSTR_Bu),
-        SPIRIT_RESIST(ItemPresentOutStream::writeaspirit_resis);
+        WEAPON_HIT(5), DAMAGE(6), CLASS_MASK(7, ItemPresentOutStream::writeClass),
+        STR(8), DEX(9), CON(10), WIS(11), INT(12), CHA(13), MAX_HP(14), MR(15), SP(17),
+        RANGED_HIT(24), FIRE_RESIST(27), WATER_RESIST(28), WIND_RESIST(29), EARTH_RESIST(30),
+        MAX_MP(32), RANGED_DAMAGE(35), EXP(36), HP_RECOVERY(37), MP_RECOVERY(38), MAGIC_HIT(40),
+        MELEE_DAMAGE(47), MELEE_HIT(48), MAGIC_CRITICAL(50), ARMOR_CLASS(56), PVP_DAMAGE(59),
+        PVP_REDUCTION(60), REDUCTION(63), ALIGNMENT(75, ItemPresentOutStream::writeLawful),
+        SKILL_STEP(77, ItemPresentOutStream::writeStep), USE_LEVEL(79, ItemPresentOutStream::writeUseLevel),
+        ABSOLUTE_HP_RECOVERY(87), ABSOLUTE_MP_RECOVERY(88), MAGIC_DODGE(89), WEIGHT(90),
+        PENETRATE(94), HEAL_DEFENCE(96), REDUCTION_IGNORE(97), BOW_CRITICAL(99), MELEE_CRITICAL(100),
+        FOUSLAYER(101), TITAN(102), PERCENT_DAMAGE(103), ATTR_DAMAGE(109), BLESS_EFFICIENCY(116),
+        ABILITY_RESIST(117), SPIRIT_RESIST(118), DRAGON_RESIST(119), FEAR_RESIST(120), ALL_RESIST(121),
+        ABILITY_PIERCE(122), SPIRIT_PIERCE(123), DRAGON_PIERCE(124), FEAR_PIERCE(125), ALL_PIERCE(126);
 
-        private final ObjIntConsumer<ItemPresentOutStream> writer;
-        private final int max;
+        private final int opcode;
+        private final ObjIntConsumer<ItemPresentOutStream> metadataWriter;
 
-        NumericOption(ObjIntConsumer<ItemPresentOutStream> writer) {
-            this(writer, 255);
+        NumericOption(int opcode) {
+            this(opcode, null);
         }
 
-        NumericOption(ObjIntConsumer<ItemPresentOutStream> writer, int max) {
-            this.writer = writer;
-            this.max = max;
+        NumericOption(int opcode, ObjIntConsumer<ItemPresentOutStream> metadataWriter) {
+            this.opcode = opcode;
+            this.metadataWriter = metadataWriter;
         }
 
-        private Action parse(String value) {
+        Action parse(String value) {
             final int amount = Integer.parseInt(value);
-            if (amount < 0 || amount > max) {
-                throw new IllegalArgumentException(name() + " must be between 0 and " + max);
+            if (metadataWriter != null) {
+                if (amount < 0 || amount > 255) throw new IllegalArgumentException(name() + " exceeds one byte");
+                return (id, out) -> metadataWriter.accept(out, amount);
             }
-            return (itemId, out) -> writer.accept(out, amount);
+            if (!ItemPresentOutStream.isNativeOptionValue(opcode, amount)) {
+                throw new IllegalArgumentException(name() + " cannot represent " + amount);
+            }
+            return (id, out) -> out.writeNativeOption(opcode, amount);
         }
     }
 
@@ -76,7 +69,10 @@ final class EtcItemPresentation {
         void write(int itemId, ItemPresentOutStream out);
     }
 
-    private record Rule(int classType, Action action) {}
+    private record Rule(int classType, int opcode, Action action) {
+        boolean isNumeric() { return opcode != 0; }
+        boolean appliesTo(int viewerClass) { return classType == -1 || classType == viewerClass; }
+    }
 
     private static final Phase[] PHASES = Phase.values();
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^{}]+)}");
@@ -94,34 +90,57 @@ final class EtcItemPresentation {
     }
 
     static void writeBrief(L1ItemInstance item, ItemPresentOutStream out) {
-        writeRules(DEFINITIONS.get(item.getItemId()), Phase.BRIEF, item.getItemId(), classType(item._cha), out);
+        final int itemId = item.getItemId();
+        final int classType = classType(item._cha);
+        final Rule[][] rules = DEFINITIONS.get(itemId);
+        writeOptions(item, classType, rules, out, true);
+        final Rule[] briefRules = rules == null ? null : rules[Phase.BRIEF.ordinal()];
+        if (briefRules != null) {
+            for (Rule entry : briefRules) {
+                if (!entry.isNumeric() && entry.appliesTo(classType)) entry.action.write(itemId, out);
+            }
+        }
     }
 
     static void writeFull(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
-        final L1Item template = item.getItem();
-        final int itemId = template.getItemId();
-        final int classType = classType(viewer);
-        final Rule[][] rules = DEFINITIONS.get(itemId);
-        writeBase(item, out);
-        writeRules(rules, Phase.BEFORE_DOLL, itemId, classType, out);
-        DollOptionPresentation.write(out, itemId);
-        writeRules(rules, Phase.BEFORE_POTENTIAL, itemId, classType, out);
-        CashScrollPotionEffects.writeTooltip(itemId, out);
-        DollOptionPresentation.writePotential(item, out);
-        writeRules(rules, Phase.DETAIL, itemId, classType, out);
-        CookingRegistry.writeItemOptions(out, itemId);
+        write(item, viewer, out, false);
+    }
 
-        if (template.getMinLevel() != 0) out.writeUseLevel(template.getMinLevel());
-        if (template.getMaxLevel() != 0) out.writeLimitLevel(template.getMinLevel(), template.getMaxLevel());
-        out.writeLongDMG(template.getDmgModifier());
-        out.writeLongHIT(template.getHitModifier());
-        out.writeAttrDmg(L1WeaponAttrEnchantHelper.arrowElementalBonus(itemId));
+    static void writeCompact(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
+        write(item, viewer, out, true);
+    }
+
+    private static void write(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out, boolean compact) {
+        writeBase(item, out);
+        writeOptions(item, classType(viewer), DEFINITIONS.get(item.getItemId()), out, compact);
         if (item.isUndeadDmg()) {
             out.writeC(114);
             out.writeD(1);
         }
         out.writeC(130);
-        out.writeD(template.isTradable() ? 7 : 6);
+        out.writeD(item.getItem().isTradable() ? 7 : 6);
+    }
+
+    private static void writeOptions(L1ItemInstance item, int classType, Rule[][] rules,
+                                     ItemPresentOutStream out, boolean numericOnly) {
+        final L1Item template = item.getItem();
+        final int itemId = template.getItemId();
+        writeRules(rules, Phase.BEFORE_DOLL, itemId, classType, out, numericOnly);
+        DollOptionPresentation.write(out, itemId, !numericOnly);
+        writeRules(rules, Phase.BEFORE_POTENTIAL, itemId, classType, out, numericOnly);
+        CashScrollPotionEffects.writeTooltip(itemId, out, !numericOnly);
+        PcClanBuffEffects.writeItemTooltip(itemId, out);
+        if (!numericOnly) DollOptionPresentation.writePotential(item, out);
+        writeRules(rules, Phase.DETAIL, itemId, classType, out, numericOnly);
+        writeRules(rules, Phase.BRIEF, itemId, classType, out, true);
+        CookingRegistry.writeItemOptions(out, itemId);
+
+        if (!SpellBookItems.writeRestoredTooltip(itemId, template.getMinLevel(), out)
+                && template.getMinLevel() != 0) out.writeUseLevel(template.getMinLevel());
+        if (template.getMaxLevel() != 0) out.writeLimitLevel(template.getMinLevel(), template.getMaxLevel());
+        out.writeNativeOption(35, template.getDmgModifier());
+        out.writeNativeOption(24, template.getHitModifier());
+        out.writeNativeOption(109, L1WeaponAttrEnchantHelper.arrowElementalBonus(itemId));
     }
 
     static void writeBase(L1ItemInstance item, ItemPresentOutStream out) {
@@ -140,11 +159,14 @@ final class EtcItemPresentation {
         return viewer == null ? -1 : viewer.getType();
     }
 
-    private static void writeRules(Rule[][] rules, Phase phase, int itemId, int classType, ItemPresentOutStream out) {
+    private static void writeRules(Rule[][] rules, Phase phase, int itemId, int classType,
+                                   ItemPresentOutStream out, boolean numericOnly) {
         final Rule[] entries = rules == null ? null : rules[phase.ordinal()];
         if (entries == null) return;
         for (Rule entry : entries) {
-            if (entry.classType == -1 || entry.classType == classType) entry.action.write(itemId, out);
+            if ((!numericOnly || entry.isNumeric()) && entry.appliesTo(classType)) {
+                entry.action.write(itemId, out);
+            }
         }
     }
 
@@ -156,6 +178,7 @@ final class EtcItemPresentation {
             profiles.forEachEntry((id, phases) -> {
                 final Rule[][] entries = new Rule[PHASES.length][];
                 phases.forEach((phase, rules) -> entries[phase.ordinal()] = rules.toArray(Rule[]::new));
+                validateUniqueOpcodes(id, entries);
                 compiled.put(id, entries);
                 return true;
             });
@@ -172,7 +195,7 @@ final class EtcItemPresentation {
         if (selector.length == 2 && (classType < 0 || classType > 7)) {
             throw new IllegalArgumentException("Invalid class " + classType);
         }
-        final Rule rule = new Rule(classType, parseAction(selector[0], row));
+        final Rule rule = parseRule(classType, selector[0], row);
         for (String entry : row[1].split(",", -1)) {
             final String[] ends = entry.split("\\.\\.", -1);
             if (ends.length > 2) throw new IllegalArgumentException("Invalid item ID range " + entry);
@@ -192,14 +215,62 @@ final class EtcItemPresentation {
         }
     }
 
-    private static Action parseAction(String option, String[] row) {
+    private static void validateUniqueOpcodes(int itemId, Rule[][] phases) {
+        final long[] seen = new long[16];
+        for (Rule[] rules : phases) {
+            if (rules == null) continue;
+            for (Rule rule : rules) {
+                if (!rule.isNumeric()) continue;
+                final int firstClass = rule.classType == -1 ? 0 : rule.classType;
+                final int lastClass = rule.classType == -1 ? 7 : rule.classType;
+                final long bit = 1L << (rule.opcode & 63);
+                for (int type = firstClass; type <= lastClass; type++) {
+                    final int index = (type << 1) | (rule.opcode >>> 6);
+                    if ((seen[index] & bit) != 0) {
+                        throw new IllegalArgumentException("Duplicate tooltip opcode " + rule.opcode
+                                + " on ETC item " + itemId + " for class " + type);
+                    }
+                    seen[index] |= bit;
+                }
+            }
+        }
+    }
+
+    private static Rule parseRule(int classType, String option, String[] row) {
         if (option.equals("COOKING_DURATION")) {
             ItemScript.requireFields(row, 3);
-            return (id, out) -> CookingRegistry.writeItemDuration(out, id);
+            return new Rule(classType, 0, (id, out) -> CookingRegistry.writeItemDuration(out, id));
         }
         ItemScript.requireFields(row, 4);
-        if (option.equals("TEXT")) return textAction(row[3]);
-        return NumericOption.valueOf(option).parse(row[3]);
+        final String value = row[3];
+        if (option.equals("TEXT")) return new Rule(classType, 0, textAction(value));
+        return switch (option) {
+            case "MP_DRAIN" -> parseFlag(classType, 16, value);
+            case "HP_DRAIN" -> parseFlag(classType, 34, value);
+            case "PROBABILITY_REDUCTION" -> parsePair(classType, 64, value);
+            case "POTION_RECOVERY" -> parsePair(classType, 65, value);
+            case "PROBABILITY_DAMAGE" -> parsePair(classType, 95, value);
+            default -> {
+                final NumericOption numeric = NumericOption.valueOf(option);
+                yield new Rule(classType, numeric.opcode, numeric.parse(value));
+            }
+        };
+    }
+
+    private static Rule parseFlag(int classType, int opcode, String value) {
+        if (!value.equals("1")) throw new IllegalArgumentException("Flag opcode " + opcode + " must be 1");
+        return new Rule(classType, opcode, (id, out) -> out.writeNativeFlag(opcode));
+    }
+
+    private static Rule parsePair(int classType, int opcode, String value) {
+        final String[] parts = value.split(",", -1);
+        if (parts.length != 2) throw new IllegalArgumentException("Expected two values for opcode " + opcode);
+        final int first = Integer.parseInt(parts[0].strip());
+        final int second = Integer.parseInt(parts[1].strip());
+        if (!ItemPresentOutStream.isNativePairValue(opcode, first, second)) {
+            throw new IllegalArgumentException("Invalid pair " + value + " for opcode " + opcode);
+        }
+        return new Rule(classType, opcode, (id, out) -> out.writeNativePair(opcode, first, second));
     }
 
     private static Action textAction(String source) {

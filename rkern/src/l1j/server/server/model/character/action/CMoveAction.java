@@ -17,6 +17,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.trap.CWorldTrapDB;
+import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.instance.inn.InnRoom;
 import l1j.server.server.model.world.instance.inn.loader.InnMapInfoLoader;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
@@ -137,6 +138,7 @@ public final class CMoveAction extends CNewAction {
                 cadence.recordStep(stamp, moveMap, sx, sy, nextX, nextY, nowNanos, interval);
             pc.setLastMoveActionMillis(nowMs);
             publishStep(pc, session, sx, sy, heading, predictedByClient);
+            if (pc.isCloakInvisible()) NpcEventFactory.onCloakedPlayerWalk(pc);
             return MOVED;
         } finally {
             if (!playSupportHunting && !committed) WORLD_COLLISION.cancelPcMove(map, nextX, nextY, pc.getId());

@@ -2,6 +2,7 @@ package l1j.server.server.model.character.effect;
 
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -11,6 +12,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.utils.ItemPresentOutStream;
 
 public final class PcClanBuffEffects {
 
@@ -50,12 +52,14 @@ public final class PcClanBuffEffects {
         private final int icon;
         private final String green;
         private final String notice;
+        private final CSkillInfo.FixedItemBonuses tooltipBonuses;
 
         Kind(int skillId, int icon, String green, String notice) {
             this.skillId = skillId;
             this.icon = icon;
             this.green = green;
             this.notice = notice;
+            tooltipBonuses = CSkillInfo.fixedItemBonuses(skillId);
         }
 
         public int skillId() { return skillId; }
@@ -64,6 +68,30 @@ public final class PcClanBuffEffects {
             final int index = itemId - 145001;
             return index >= 0 && index < BY_ITEM_ORDER.length ? BY_ITEM_ORDER[index] : null;
         }
+    }
+
+    public static void writeItemTooltip(int itemId, ItemPresentOutStream out) {
+        final Kind kind = Kind.fromItemId(itemId);
+        if (kind == null) return;
+        if (kind == Kind.혈맹버프회복) {
+            out.writeNativePair(65, 0, Config.혈맹버프회복);
+            return;
+        }
+        final var stats = kind.tooltipBonuses;
+        out.writeAddAc(-stats.ac());
+        out.writeAddMR(stats.mr());
+        out.writePVPAddDMG(stats.pvpDamage());
+        out.writePVPAddDMGdown(stats.pvpReduction());
+        out.writeAddMaxHP(stats.hp());
+        out.writeaAll_resis(stats.allResistance());
+        out.writeaAll_pierce(stats.allPierce());
+        final long primary = stats.primaryStats();
+        out.writeaSTR_Bu((byte) primary);
+        out.writeaDEX_Bu((byte) (primary >>> 8));
+        out.writeaINT_Bu((byte) (primary >>> 16));
+        out.writeaWIS_Bu((byte) (primary >>> 24));
+        out.writeaCON_Bu((byte) (primary >>> 32));
+        out.writeaCHA_Bu((byte) (primary >>> 40));
     }
 
     public static void apply(L1PcInstance pc, Kind kind) {

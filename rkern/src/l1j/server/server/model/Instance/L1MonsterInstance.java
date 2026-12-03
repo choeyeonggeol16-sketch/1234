@@ -28,6 +28,7 @@ import l1j.server.server.model.npc.dialog.L1NpcTalkData;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
@@ -337,6 +338,14 @@ public class L1MonsterInstance extends L1NpcInstance {
 
 	@Override
 	public void receiveDamage(L1Character attacker, int damage) {
+		receiveDamage(attacker, damage, 0L);
+	}
+
+	public final void receiveItemTriggerHit(L1PcInstance attacker, int damage, long itemSounds) {
+		receiveDamage(attacker, damage, itemSounds);
+	}
+
+	private void receiveDamage(L1Character attacker, int damage, long itemSounds) {
 		int _npcId = getNpcTemplate().get_npcId();
 		if (attacker == null || dMoveTo.isReturningHome(this))
 			return;
@@ -414,6 +423,9 @@ public class L1MonsterInstance extends L1NpcInstance {
 			}
             final int newHp = applyNpcHpDelta(-(long) damage);
             if (newHp < 0) return;
+            if (damage > 0 && itemSounds != 0L && attacker instanceof L1PcInstance player) {
+                CItemTriggerSkills.playAttackSounds(player, itemSounds);
+            }
             if (newHp == 0 && !isDead()) {
                 final L1Npc deathTemplate = getNpcTemplate();
                 final int deathNpcId = deathTemplate.get_npcId();

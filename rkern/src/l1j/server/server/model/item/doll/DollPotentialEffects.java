@@ -113,8 +113,7 @@ public final class DollPotentialEffects {
             } else if (line.contains("{IMMUNE_IGNORE}")) {
                 line = line.replace("{IMMUNE_IGNORE}", "+" + (int) (Config.잠재력이뮨 * 100d));
             }
-            out.writeC(39);
-            out.writeS(line);
+            out.writeText(line);
         }
     }
 

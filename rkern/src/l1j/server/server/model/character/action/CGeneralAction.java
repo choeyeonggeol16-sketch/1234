@@ -7,6 +7,8 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.animation.EActionCodes;
+import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
+import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -23,6 +25,7 @@ import l1j.server.server.utils.GameUtils;
 public final class CGeneralAction extends CNewAction {
 
     public static final int TYPE_WAND = 1;
+    private static final int EBONY_WAND_ITEM_ID = 40007;
 
     CGeneralAction(CCreatureController controller) {
         super(controller);
@@ -115,19 +118,24 @@ public final class CGeneralAction extends CNewAction {
         consumeWand(owner, item);
         sendWandEffect(owner, target.getId(), spriteId, tX, tY);
 
-        if (target.instanceOf(L1Type.L1TYPE_PC)) {
+        if (target instanceof L1PcInstance targetPc) {
             int dmg = 0;
 
-            if (!GameUtils.isCounterMagic(target)) {
-                dmg = 60 - (target.GetMDefendAndConsumeErase() / 10);
+            final boolean countered = GameUtils.isCounterMagic(targetPc);
+            if (!countered) {
+                dmg = 60 - (targetPc.GetMDefendAndConsumeErase() / 10);
                 dmg = (int) (dmg * damageRevision);
                 dmg += GameRandom.next(5);
             }
 
-            dmg = Math.max(1, dmg);
-
-            target.receiveDamage(owner, dmg);
-            L1PcInstance.OnVioletAction(target, owner);
+            // Ebony lightning applies damage directly, outside the ordinary spell path.
+            final boolean blockedByTitan = !countered && item.getItemId() == EBONY_WAND_ITEM_ID
+                    && TitanProcEngine.tryProc(owner, targetPc, TitanProcEngine.Mode.MAGIC,
+                            AttackSkillChanceConfig.get().titanMagicChance());
+            if (!blockedByTitan) {
+                targetPc.receiveDamage(owner, Math.max(1, dmg));
+            }
+            L1PcInstance.OnVioletAction(targetPc, owner);
             return;
         }
 

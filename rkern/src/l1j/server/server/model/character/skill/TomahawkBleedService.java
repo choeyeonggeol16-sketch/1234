@@ -221,25 +221,6 @@ public final class TomahawkBleedService {
             return;
         }
 
-        // 기존 동작: 2틱부터 데미지 모션.
-        if (showMotion) {
-            final int targetId = target.getId();
-
-            if (target instanceof L1PcInstance) {
-                final L1PcInstance targetPc =
-                        (L1PcInstance) target;
-
-                SC_DoActionGFX.send(
-                        targetPc.getNetConnection(),
-                        targetId,
-                        ActionCodes.ACTION_Damage);
-            }
-
-            SC_DoActionGFX.broadcast(
-                    target,
-                    ActionCodes.ACTION_Damage);
-        }
-
         if (target instanceof L1PcInstance) {
             final L1PcInstance targetPc =
                     (L1PcInstance) target;
@@ -261,9 +242,11 @@ public final class TomahawkBleedService {
                 dmg = 0;
             }
 
-            targetPc.receiveDamage(caster, dmg);
+            targetPc.receivePeriodicDamage(caster, dmg, showMotion);
             return;
         }
+
+        if (showMotion) SC_DoActionGFX.broadcast(target, ActionCodes.ACTION_Damage);
 
         if (target instanceof L1NpcInstance) {
             ((L1NpcInstance) target).receiveDamage(caster, dmg);

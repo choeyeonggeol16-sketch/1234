@@ -18,6 +18,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.L1Skills;
+import l1j.server.server.utils.ItemPresentOutStream;
 
 
 
@@ -56,6 +57,17 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class SpellBookItems {
     private SpellBookItems() {}
+
+    public static boolean writeRestoredTooltip(int itemId, int templateMinLevel,
+            ItemPresentOutStream out) {
+        final int skillId = AdvancedAbilityItems.restoredSpellBookSkill(itemId);
+        if (skillId == 0) return false;
+        final int classType = L1SkillId.restoredActiveSkillClass(skillId);
+        out.writeClass(1 << classType);
+        final int minimumLevel = Math.max(templateMinLevel, CSkillBook.minimumLearningLevel(skillId));
+        if (minimumLevel > 1) out.writeUseLevel(minimumLevel);
+        return true;
+    }
 
     static void learnRestored(L1PcInstance pc, L1ItemInstance item, int skillId) {
         if (pc.HaveSkill(skillId)) {

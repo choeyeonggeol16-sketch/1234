@@ -9,6 +9,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -247,14 +248,14 @@ public final class L1AttackHelper {
         return applyTargetPcStatusMultipliers(targetPc, dmg);
     }
 
-    /** The single Armor Break owner. Existing caster/other and ranged policies
-     * remain intact; the PC physical caller supplies the complete pre-DR hit. */
+    /** The PC physical caller supplies the complete hit before fixed reduction. */
     public static int applyArmorBreak(L1Character attacker, L1PcInstance targetPc,
                                       boolean ranged, int damage) {
-        if (attacker == null || targetPc == null || ranged || damage <= 0
-                || !targetPc.hasSkillEffect(L1SkillId.ARMOR_BRAKE)) return damage;
+        if (attacker == null || targetPc == null || ranged || damage <= 0) return damage;
+        final long source = targetPc.armorBreakSource();
+        if (source == 0L) return damage;
         final boolean caster = attacker instanceof L1PcInstance
-                && attacker.hasSkillEffect(L1SkillId.ARMOR_BRAKE_ATTACKER);
+                && CWorld.getInstance().findObjectBySmartId(source) == attacker;
         final long scaled = (long) damage * (caster ? 158L : 120L) / 100L;
         return (int) Math.min(Integer.MAX_VALUE, scaled);
     }
@@ -277,11 +278,12 @@ public final class L1AttackHelper {
 		return dmg;
 	}
 
-	public static int applyAvatarPhysicalAtkPlus10(final L1PcInstance attackerPc, int dmg) {
+	public static int applyAvatarPhysicalAtkPlus10(final L1PcInstance attackerPc, boolean ranged, int dmg) {
 		if (dmg <= 0) return dmg;
 		if (attackerPc == null) return dmg;
-		if (attackerPc.hasSkillEffect(L1SkillId.IllUSION_AVATAR)
-				|| attackerPc.hasSkillEffect(L1SkillId.CUBE_AVATAR)) {
+		// Illusion Avatar already supplies its melee +10 through the character's skill modifiers.
+		if (attackerPc.hasSkillEffect(L1SkillId.CUBE_AVATAR)
+				|| (ranged && attackerPc.hasSkillEffect(L1SkillId.IllUSION_AVATAR))) {
 			dmg += 10; // 물리공격력 +10 -> 고정 대미지 +10
 		}
 		return dmg;

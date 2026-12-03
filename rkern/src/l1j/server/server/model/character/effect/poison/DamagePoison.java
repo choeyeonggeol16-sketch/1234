@@ -61,7 +61,7 @@ public final class DamagePoison extends PoisonEffect {
                 || target.hasSkillEffect(L1SkillId.EARTH_BIND)) return STOP;
 
         if (target instanceof L1PcInstance pc) {
-            pc.receiveDamage(attacker, damage);
+            pc.receivePeriodicDamage(attacker, damage, false);
             if (pc.isDead()) return STOP;
         } else if (target instanceof L1MonsterInstance monster) {
             monster.receiveDamage(attacker, damage);

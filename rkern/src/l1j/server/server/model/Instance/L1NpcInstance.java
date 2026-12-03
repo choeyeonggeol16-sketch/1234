@@ -111,6 +111,7 @@ public class L1NpcInstance extends L1Character {
     public static final int HATE_EVENT_HIDE_ANTHARAS = Integer.MIN_VALUE + 6;
     public static final int HATE_EVENT_HIDE_FLY = Integer.MIN_VALUE + 7;
     public static final int HATE_EVENT_HIDE_DRAGON_FLY = Integer.MIN_VALUE + 8;
+    public static final int HATE_EVENT_CLOAK_FOCUS = Integer.MIN_VALUE + 9;
 
     /*
      * ATTACKED / CLAN_ATTACKED도 pooled CNPCEvent를 그대로 사용한다.
@@ -631,6 +632,8 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void checkTarget() {
+        if (this instanceof L1MonsterInstance monster && CDesirePQ.refreshCloakFocus(monster)
+                && _target != null) return;
         while (true) {
             if (isValidTarget(_target)) {
                 return;
@@ -654,6 +657,7 @@ public class L1NpcInstance extends L1Character {
                     _target = null;
                 } else {
                     tagertClear();
+                    if (_target != null) return; // A temporary cloak action restored its original.
                 }
             }
 
@@ -716,8 +720,7 @@ public class L1NpcInstance extends L1Character {
             return false;
         }
 
-        if (t.isInvisble()
-                && !getNpcTemplate().is_agrocoi()) {
+        if (!canSeeCombatTarget(t)) {
             return false;
         }
 
@@ -733,6 +736,12 @@ public class L1NpcInstance extends L1Character {
         }
 
         return true;
+    }
+
+    public final boolean canSeeCombatTarget(L1Character target) {
+        if (this instanceof L1MonsterInstance monster && target instanceof L1PcInstance pc
+                && CDesirePQ.hasCloakFocus(monster, pc)) return CDesirePQ.isCloakFocus(monster, pc);
+        return !target.isInvisble() || getNpcTemplate().is_agrocoi();
     }
 
     /**
@@ -1156,7 +1165,9 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void tagertClear() {
-        if (_target != null) {
+        final boolean wasCloak = this instanceof L1MonsterInstance monster
+                && CDesirePQ.releaseCloakFocus(monster);
+        if (!wasCloak && _target != null) {
             if (this instanceof L1MonsterInstance) {
                 CDesirePQ.removeAttack(
                         (L1MonsterInstance) this,
@@ -1164,7 +1175,7 @@ public class L1NpcInstance extends L1Character {
             }
             GetHateInfoListOrEmpty().RemoveByCreature(_target);
         }
-        _target = null;
+        if (!wasCloak) _target = null;
         clearNativeMoveState();
         _aiEventFlags = 0;
         _aiBlockedTargetId = 0;

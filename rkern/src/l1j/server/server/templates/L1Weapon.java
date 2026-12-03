@@ -32,6 +32,20 @@ public class L1Weapon extends L1Item {
 	}
 
 	private int _doubleDmgChance;
+
+	private boolean doubleEnchantDamage;
+
+	public void setEnchantDamagePerLevel(int damagePerLevel) {
+		doubleEnchantDamage = damagePerLevel == 2;
+	}
+
+	@Override
+	public int getWeaponEnchantDamage(int enchant) {
+		if (!doubleEnchantDamage || enchant <= 0) return enchant;
+		// The 2018 enhancement bonus applies through +10.
+		return (int) Math.min(Integer.MAX_VALUE, (long) enchant + Math.min(enchant, 10));
+	}
+
 	@Override
 	public int getDoubleDmgChance() {
 		return _doubleDmgChance;

@@ -77,6 +77,9 @@ public final class CCreatureController {
     private static final int EXEC_VIOLET_TIMER = 21;
     private static final int EXEC_OBSERVER_TIMER = 22;
     private static final int EXEC_CANCELLED = 0;
+    private static final int DAMAGE_DIRECT = 1;
+    private static final int DAMAGE_PERIODIC = 2;
+    private static final int DAMAGE_BLEED_MOTION = 4;
 
     private static final VarHandle EXEC_TAIL;
     private static final VarHandle EXEC_WORK;
@@ -125,17 +128,21 @@ public final class CCreatureController {
     private static final class DamageOverflow extends OverflowEvent {
         final L1Character attacker;
         final int damage, kind;
+        final long itemTriggerSounds;
+        final int flags;
 
-        DamageOverflow(L1Character attacker, int damage, int kind,
-                       int session, int epoch, long afterTicket) {
+        DamageOverflow(L1Character attacker, int damage, int kind, long itemTriggerSounds,
+                       int flags, int session, int epoch, long afterTicket) {
             super(session, epoch, afterTicket);
             this.attacker = attacker;
             this.damage = damage;
             this.kind = kind;
+            this.itemTriggerSounds = itemTriggerSounds;
+            this.flags = flags;
         }
 
         @Override void apply(CCreatureController owner, L1PcInstance pc) {
-            owner.OnDamagedMessage(pc, kind, attacker, damage);
+            owner.OnDamagedMessage(pc, kind, attacker, damage, flags, itemTriggerSounds);
         }
     }
 
@@ -204,13 +211,28 @@ public final class CCreatureController {
 
     public boolean OnDamaged(L1Character attacker, int damage, boolean counter,
                              boolean applyMagicStack, boolean unarmedPhysical) {
+        return publishDamage(attacker, damage, counter, applyMagicStack, unarmedPhysical, 0, 0L);
+    }
+
+    public boolean OnItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
+                                    long itemTriggerSounds) {
+        return publishDamage(attacker, damage, false, applyMagicStack, false, DAMAGE_DIRECT, itemTriggerSounds);
+    }
+
+    public boolean OnPeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
+        final int flags = DAMAGE_PERIODIC | (showBleedMotion ? DAMAGE_BLEED_MOTION : 0);
+        return publishDamage(attacker, damage, false, false, false, flags, 0L);
+    }
+
+    private boolean publishDamage(L1Character attacker, int damage, boolean counter,
+            boolean applyMagicStack, boolean unarmedPhysical, int flags, long itemTriggerSounds) {
         final int epoch = actorEpoch;
         final L1PcInstance pc = actor;
         if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
         return executeOrPublish(counter ? EXEC_COUNTER_DAMAGE
                 : applyMagicStack ? EXEC_MAGIC_DAMAGE
                 : unarmedPhysical ? EXEC_UNARMED_DAMAGE : EXEC_DAMAGE,
-                0, damage, 0, 0, 0, 0L, 0L, 0, attacker, null,
+                0, damage, 0, 0, 0, itemTriggerSounds, 0L, flags, attacker, null,
                 pc.getSessionStamp(), epoch);
     }
 
@@ -462,7 +484,8 @@ public final class CCreatureController {
                             || current.getSessionStamp() != expectedSession) return false;
                     final OverflowEvent overflow = kind == EXEC_CAST_BUFF
                             ? new BuffOverflow(a0, a1, a2, a3, (CParty) o0, expectedSession, expectedEpoch, tail)
-                            : new DamageOverflow((L1Character) o0, a0, kind, expectedSession, expectedEpoch, tail);
+                            : new DamageOverflow((L1Character) o0, a0, kind, l0, flags,
+                                    expectedSession, expectedEpoch, tail);
                     executionOverflow.offer(overflow);
                     signalAndDrain();
                     return true;
@@ -621,12 +644,16 @@ public final class CCreatureController {
         }
     }
 
-    private void OnDamagedMessage(L1PcInstance victim, int kind,
-                                               L1Character attacker, int damage) {
+    private void OnDamagedMessage(L1PcInstance victim, int kind, L1Character attacker, int damage,
+                                  int flags, long itemTriggerSounds) {
         if (kind == EXEC_COUNTER_DAMAGE) {
             victim.GotCounterBarrierDamage(attacker, damage);
         } else if (kind == EXEC_UNARMED_DAMAGE) {
             victim.GotUnarmedPhysicalDamage(attacker, damage);
+        } else if ((flags & DAMAGE_PERIODIC) != 0) {
+            victim.GotPeriodicDamage(attacker, damage, (flags & DAMAGE_BLEED_MOTION) != 0);
+        } else if ((flags & DAMAGE_DIRECT) != 0) {
+            victim.GotItemTriggerHit(attacker, damage, kind == EXEC_MAGIC_DAMAGE, itemTriggerSounds);
         } else {
             victim.GotDamage(attacker, damage, kind == EXEC_MAGIC_DAMAGE);
         }
@@ -646,7 +673,7 @@ public final class CCreatureController {
         case EXEC_COUNTER_DAMAGE: {
             final L1PcInstance victim = actor;
             if (victim != null) {
-                OnDamagedMessage(victim, kind, (L1Character) o0, a0);
+                OnDamagedMessage(victim, kind, (L1Character) o0, a0, flags, l0);
             }
             break;
         }

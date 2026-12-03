@@ -223,6 +223,10 @@ public final class CNpcAI {
 
         // Legacy per-AI-tick default. Individual actions overwrite this.
         npc.setSleepTime(300L);
+        if (npc instanceof L1MonsterInstance monster && CDesirePQ.refreshCloakFocus(monster)) {
+            CCreatureController.think(npc);
+            return PRE_RETHINK;
+        }
         npc.checkTarget();
 
         final byte runningAction = CCreatureController.currentAction(npc);
@@ -246,8 +250,7 @@ public final class CNpcAI {
                         && !winner.isDead()
                         && winner.getCurrentHp() > 0
                         && winner.getMapId() == npc.getMapId()
-                        && (!winner.isInvisble()
-                                || npc.getNpcTemplate().is_agrocoi())
+                        && npc.canSeeCombatTarget(winner)
                         && monster._desireBlockedAttackTargetId
                                 != winner.getId()) {
                     npc._target = winner;
@@ -501,6 +504,7 @@ public final class CNpcAI {
                     return;
                 }
                 creature._target = target;
+                CDesirePQ.completeCloakResume(monster, target);
                 CDesirePQ.leaveMoveAround(monster);
             }
         }
@@ -781,7 +785,8 @@ public final class CNpcAI {
         boolean attackDesireChanged = false;
         boolean sightDesireChanged = false;
         boolean interruptMoveAround = false;
-        boolean invisibilityRetarget = false;
+        boolean invisibilityRetarget =
+                npc instanceof L1MonsterInstance monster && CDesirePQ.refreshCloakFocus(monster);
         boolean airFoodScanned = false;
 
         /*
@@ -942,6 +947,14 @@ public final class CNpcAI {
                     continue;
                 }
 
+                if (eventValue == L1NpcInstance.HATE_EVENT_CLOAK_FOCUS) {
+                    if (npc instanceof L1MonsterInstance monster && cha instanceof L1PcInstance wearer
+                            && CDesirePQ.beginCloakFocus(monster, wearer, nowMs)) {
+                        invisibilityRetarget = true;
+                    }
+                    continue;
+                }
+
                 if (eventValue == L1NpcInstance.HATE_EVENT_INVISIBILITY) {
                     if (!(npc instanceof L1MonsterInstance)
                             || cha != npc._target
@@ -952,6 +965,10 @@ public final class CNpcAI {
                     final L1MonsterInstance monster =
                             (L1MonsterInstance) npc;
 
+                    if (cha instanceof L1PcInstance wearer && CDesirePQ.hasCloakFocus(monster, wearer)) {
+                        invisibilityRetarget |= CDesirePQ.refreshCloakFocus(monster);
+                        continue;
+                    }
                     if (monster.getNpcTemplate().is_agrocoi()) {
                         continue;
                     }

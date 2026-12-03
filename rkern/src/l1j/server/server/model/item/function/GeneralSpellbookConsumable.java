@@ -2,11 +2,13 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.acquire.CSkillBook;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.item.function.SpellBookItems.SpellBook;
 
-/** Phase 12: original SpellBookItems.java useSpellBook body, unchanged. */
+/** Admission for general spellbooks, before durable learning. */
 final class GeneralSpellbookConsumable {
     private GeneralSpellbookConsumable() {}
 
@@ -18,6 +20,16 @@ final class GeneralSpellbookConsumable {
 		// int pcY = pc.getY();
 		// int mapId = pc.getMapId();
 		int level = pc.getLevel();
+		final int skillId = switch (itemId) {
+			case 40195 -> L1SkillId.FREEZEENG_ARMOR;
+			case 40201 -> L1SkillId.ENCHANT_ACURUCY;
+			case 40221 -> L1SkillId.ICE_METEOR_STRIKE;
+			default -> 0;
+		};
+		if (skillId != 0 && !CSkillBook.meetsLearningRequirement(pc, skillId)) {
+			SC_ServerMessage.send(pc, pc.isWizard() ? 312 : 79);
+			return;
+		}
 		if (itemId == 45000 || itemId == 45008 || itemId == 45018 || itemId == 45021 || itemId == 40171
 				|| itemId == 40179 || itemId == 40180 || itemId == 40182 || itemId == 40194 || itemId == 40197
 				|| itemId == 40202 || itemId == 40206 || itemId == 40213 || itemId == 40220 || itemId == 40222) {

@@ -131,7 +131,8 @@ public enum SkillTargetFilter {
         }
 
         if (cha.hasSkillEffect(L1SkillId.ICE_LANCE) && SkillUseHelper.isIceLanceBlockedDebuff(skillId)) return false;
-        if (cha.hasSkillEffect(L1SkillId.EARTH_BIND) && skillId != L1SkillId.CANCELLATION) return false;
+        if (cha.hasSkillEffect(L1SkillId.EARTH_BIND) && skillId != L1SkillId.CANCELLATION
+                && !(skillId == L1SkillId.IMMUNE_TO_HARM && cha instanceof L1PcInstance)) return false;
 
         if (cha.hasSkillEffect(L1SkillId.MOB_BASILL) && skillId == L1SkillId.MOB_BASILL) return false;
         if (cha.hasSkillEffect(L1SkillId.MOB_COCA) && skillId == L1SkillId.MOB_COCA) return false;

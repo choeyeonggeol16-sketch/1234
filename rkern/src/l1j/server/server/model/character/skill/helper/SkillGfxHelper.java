@@ -244,8 +244,6 @@ public final class SkillGfxHelper {
                     return;
          
                 } else if (skillId == L1SkillId.ARMOR_BRAKE) {
-                    if (target != null) target.setSkillEffect(L1SkillId.ARMOR_BRAKE, 10 * 1000);
-
                     int sndGfx = castgfx;
                     if (player.isPassive(PassiveID.ARMOR_BREAK_DESTINY.toInt())) sndGfx = 17226;
 

@@ -48,7 +48,7 @@ public final class CSkillAction extends CNewAction {
         final int tY = controller.i3();
         final String message = controller.s0();
 
-        if (pc.isInvisble() || (pc.isInvisDelay() && !SkillUseHelper.canCastWithInvis(skillId))
+        if (SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)
                 || !validateSpellValidation(pc, skillId, tId, tX, tY)) {
             return true;
         }

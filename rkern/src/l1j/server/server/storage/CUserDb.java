@@ -447,6 +447,7 @@ public final class CUserDb {
 				pc = new L1PcInstance();
 				pc.setAccountName(rs.getString("account_name"));
 				pc.setId(rs.getInt("objid"));
+                pc.restoreHalphasDivineDeadline(CHalphasDivineReuse.load(rs));
 				pc.setName(rs.getString("char_name"));
 				int classId = rs.getInt("Class");
 				pc.setClassId(classId);

@@ -4,6 +4,7 @@
 # Every weapon and armor ID in the database requires a row in this file.
 # The database still provides template identity, item type, grade, restrictions and graphics.
 # Additional enchant and class effects are defined in equipment-options.txt.
+# enchant_damage_per_level opts a weapon into its documented damage per upgrade through +10.
 
 # weapon (576 definitions)
 weapon	1	dmg_small=2	dmg_large=3	safenchant=6	hitmodifier=2	canbedmg=1
@@ -17,7 +18,7 @@ weapon	8	dmg_small=6	dmg_large=5	safenchant=6	add_mpr=3	add_sp=1	canbedmg=1
 weapon	9	dmg_small=7	dmg_large=7	safenchant=6	dmgmodifier=2
 weapon	10	dmg_small=8	dmg_large=8	safenchant=6	hitmodifier=1	canbedmg=1
 weapon	11	dmg_small=10	dmg_large=4	safenchant=6	dmgmodifier=1	canbedmg=1
-weapon	12	dmg_small=25	dmg_large=19	hitmodifier=15	dmgmodifier=10	add_str=1	add_cha=1	add_hp=100	Magic_name=윈드 포스
+weapon	12	dmg_small=24	dmg_large=16	hitmodifier=13	dmgmodifier=10	add_hp=100	enchant_damage_per_level=2
 weapon	13	dmg_small=17	dmg_large=15	safenchant=6	hitmodifier=3	dmgmodifier=2	min_lvl=50
 weapon	14	dmg_small=18	dmg_large=2	dmgmodifier=2	canbedmg=1	min_lvl=45
 weapon	15	safenchant=6	canbedmg=1
@@ -66,7 +67,7 @@ weapon	57	dmg_small=16	dmg_large=13	safenchant=6	hitmodifier=2	dmgmodifier=3
 weapon	58	dmg_small=20	dmg_large=9	safenchant=6	hitmodifier=8	dmgmodifier=3	canbedmg=1	Magic_name=헬 파이어
 weapon	59	dmg_small=28	dmg_large=36	safenchant=6	hitmodifier=7	dmgmodifier=6	add_str=1	canbedmg=1
 weapon	60	dmg_small=99	dmg_large=100	safenchant=6	hitmodifier=100	dmgmodifier=120	add_str=10	add_dex=10	add_con=10	add_int=10	add_wis=10	add_cha=10	add_hp=100	add_mp=100	add_hpr=100	add_mpr=100	add_sp=10	m_def=10	min_lvl=52	Magic_name=헬 미티어
-weapon	61	dmg_small=35	dmg_large=46	hitmodifier=15	dmgmodifier=22	add_str=2	Magic_name=저지먼트 블로우	melee_critical_probability=1
+weapon	61	dmg_small=35	dmg_large=44	hitmodifier=12	dmgmodifier=20	add_str=2	melee_critical_probability=1	enchant_damage_per_level=2
 weapon	62	dmg_small=19	dmg_large=23	safenchant=6	hitmodifier=1	dmgmodifier=5	canbedmg=1
 weapon	63	dmg_small=17	dmg_large=9	safenchant=6	hitmodifier=4	haste_item=1
 weapon	64	dmg_small=20	dmg_large=17	safenchant=6	dmgmodifier=3	canbedmg=1
@@ -91,7 +92,7 @@ weapon	82	dmg_small=15	dmg_large=10	safenchant=6	double_dmg_chance=20
 weapon	83	dmg_small=15	dmg_large=11	safenchant=6	double_dmg_chance=20
 weapon	84	dmg_small=18	dmg_large=14	safenchant=6	hitmodifier=4	dmgmodifier=3	add_str=1	double_dmg_chance=25
 weapon	85	dmg_small=18	dmg_large=13	safenchant=6	hitmodifier=3	dmgmodifier=1	double_dmg_chance=20	haste_item=1
-weapon	86	dmg_small=32	dmg_large=22	hitmodifier=15	dmgmodifier=12	add_str=2	double_dmg_chance=20	Magic_name=스위프트
+weapon	86	dmg_small=32	dmg_large=22	hitmodifier=10	dmgmodifier=12	add_str=1	double_dmg_chance=20	enchant_damage_per_level=2
 weapon	87	canbedmg=1
 weapon	88	dmg_small=3	dmg_large=4	safenchant=6	canbedmg=1
 weapon	89	dmg_small=4	dmg_large=4	safenchant=6	canbedmg=1
@@ -139,7 +140,7 @@ weapon	130	dmg_small=8	dmg_large=8	safenchant=6	add_int=1	add_wis=1	add_mpr=5	mi
 weapon	131	dmg_small=9	dmg_large=9	safenchant=6	dmgmodifier=3	add_str=3	add_sp=-2
 weapon	132	dmg_small=9	dmg_large=9	safenchant=6
 weapon	133	dmg_small=10	dmg_large=10	safenchant=-1	min_lvl=50
-weapon	134	dmg_small=23	dmg_large=21	hitmodifier=13	dmgmodifier=4	add_int=2	add_sp=8	Magic_name=라이트닝 스트라이크
+weapon	134	dmg_small=15	dmg_large=10	hitmodifier=13	dmgmodifier=4	add_int=2	add_sp=7	Magic_name=라이트닝 스트라이크	enchant_damage_per_level=2
 weapon	135	safenchant=6
 weapon	136	dmg_small=3	dmg_large=5	safenchant=6
 weapon	137	dmg_small=4	dmg_large=4	safenchant=6	hitmodifier=2
@@ -504,10 +505,10 @@ weapon	202000	dmg_small=22	dmg_large=25	safenchant=6	hitmodifier=5	dmgmodifier=5
 weapon	202001	dmg_small=21	dmg_large=20	safenchant=6	hitmodifier=6	dmgmodifier=3	add_str=1	add_wis=2	Magic_name=레져넌스 쇼크
 weapon	202002	dmg_small=22	dmg_large=23	safenchant=6	hitmodifier=2	dmgmodifier=2	add_con=1
 weapon	202003	dmg_small=16	dmg_large=16	safenchant=6	hitmodifier=8	dmgmodifier=3	add_int=1	add_sp=5	Magic_name=크리티컬 선 버스트
-weapon	202011	dmg_small=29	dmg_large=27	hitmodifier=12	dmgmodifier=17	add_dex=3	Magic_name=어스 레인지	missile_critical_probability=1
-weapon	202012	dmg_small=38	dmg_large=38	add_int=3	add_hp=100	add_hpr=100	Magic_name=다크 미티어
-weapon	202013	dmg_small=34	dmg_large=26	hitmodifier=14	dmgmodifier=19	add_str=2	Magic_name=페이탈	melee_critical_probability=1
-weapon	202014	dmg_small=39	dmg_large=42	hitmodifier=15	dmgmodifier=20	add_str=2	Magic_name=타이탄의 분노	melee_critical_probability=3
+weapon	202011	dmg_small=28	dmg_large=26	hitmodifier=8	dmgmodifier=17	add_dex=3	missile_critical_probability=1	enchant_damage_per_level=2
+weapon	202012	dmg_small=33	dmg_large=33	add_int=3	add_hp=100	add_sp=2	Magic_name=다크 미티어	enchant_damage_per_level=2
+weapon	202013	dmg_small=34	dmg_large=26	hitmodifier=10	dmgmodifier=19	add_str=2	melee_critical_probability=1	enchant_damage_per_level=2
+weapon	202014	dmg_small=37	dmg_large=40	hitmodifier=4	dmgmodifier=13	add_str=2	melee_critical_probability=1	enchant_damage_per_level=2
 weapon	202015	dmg_small=1	dmg_large=1
 weapon	203002	dmg_small=22	dmg_large=23	safenchant=6	hitmodifier=2	dmgmodifier=2	add_con=1
 weapon	203003	dmg_small=25	dmg_large=25	safenchant=-1	hitmodifier=5	dmgmodifier=15	add_hp=250	m_def=25	Magic_name=헬 파이어

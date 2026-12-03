@@ -49,10 +49,10 @@ public class CharBuffTable {
 			PATIENCE, GUARD_BREAK, DRAGON_SKIN, 엠파이어오버로드, SHINING_ARMOR, MAJESTY, GIGANTIC, 카배마스터, 게일샷, hp300, mp300, ac5, mr15, 경험치10, 모든속성저항20, 힘3, 덱3, 콘3,
 			위즈3, 인트3, pvp대미지7, pvp감소7, 근거리대미지5, 원거리대미지5, sp5, 마법적중5, 기술내성8, 정령내성8, 용언내성3, 공포내성3, 모든내성3, 정령적중5, 용언적중5, 공포적중5, 기술적중5, 모든적중3, 경험치보너스20, 대미지감소5, 킬1, 킬2, 킬3, 킬4, 킬5, 엘리멘탈대기,
 			/** 드래곤 버프 **/
-			ANTA_BUFF, FAFU_BUFF, RIND_BUFF, 할파스의신의, 할파스의신의PVP,
+			ANTA_BUFF, FAFU_BUFF, RIND_BUFF,
 			
 			/** 요정 전용 버프 */
-			RESIST_MAGIC, CLEAR_MIND, RESIST_ELEMENTAL, ELEMENTAL_PROTECTION,
+			RESIST_MAGIC, CLEAR_MIND, ELEMENTAL_PROTECTION,
 			
 			/** 컬러풀 패키지 아이템 및 천상의 물약 */
 			EXP_POTION, EXP_BUFF,

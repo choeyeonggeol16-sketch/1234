@@ -552,6 +552,7 @@ public final class CObjectDB {
                     weapon.set_addsp(options.integer(Field.add_sp));
                     weapon.set_mdef(options.integer(Field.m_def));
                     weapon.setDoubleDmgChance(options.integer(Field.double_dmg_chance));
+                    weapon.setEnchantDamagePerLevel(options.integer(Field.enchant_damage_per_level));
                     weapon.setMagicDmgModifier(options.integer(Field.magicdmgmodifier));
                     weapon.set_canbedmg(options.integer(Field.canbedmg));
                     weapon.setMinLevel(options.integer(Field.min_lvl));

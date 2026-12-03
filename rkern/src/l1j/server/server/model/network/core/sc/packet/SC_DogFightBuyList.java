@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketInfo;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -27,7 +28,7 @@ public final class SC_DogFightBuyList {
             final DogFightTicketInfo info = tickets.get(i);
             final L1ItemInstance dummy = new L1ItemInstance();
             dummy.setItem(info.get_template());
-            final byte[] bytes = dummy.getStatusBytes();
+            final byte[] bytes = CItemAssemblerSendToCLNT.AssembleShopStatus(dummy);
             status[i] = bytes;
             capacity += 4L + 2 + 4 + 2L * info.get_template().getName().length() + 1 + 4 + 1 + bytes.length;
         }

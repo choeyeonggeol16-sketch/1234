@@ -106,7 +106,9 @@ public final class SwapSlotItems {
         final CUserInventory inventory = owner.getInventory();
         if (!inventory.tryBeginEquipmentChange()) return;
         try {
-            if (!swapping) applySlot(slotNum, desired, inventory);
+            if (!swapping && owner.getEquipment().canChangeEquipmentByRequest()) {
+                applySlot(slotNum, desired, inventory);
+            }
         } finally {
             inventory.endEquipmentChange();
         }

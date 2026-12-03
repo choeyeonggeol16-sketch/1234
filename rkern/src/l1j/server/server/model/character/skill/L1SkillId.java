@@ -22,6 +22,10 @@ public class L1SkillId {
         return normalSkillForRemovedPassive(skillId) != 0;
     }
 
+    public static boolean isRetiredPlayerActiveSkill(int skillId) {
+        return skillId == FINAL_BURN || skillId == RESIST_ELEMENTAL;
+    }
+
     public static int restoredActiveSkillClass(int skillId) {
         return switch (skillId) {
             case SHINING_ARMOR, MAJESTY -> 0;

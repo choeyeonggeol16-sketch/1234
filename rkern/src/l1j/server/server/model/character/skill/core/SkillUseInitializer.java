@@ -88,6 +88,13 @@ public enum SkillUseInitializer {
             return false;
         }
 
+        if (skillId == L1SkillId.ARMOR_BRAKE && attacker == null
+                && (!(su.hdTarget() instanceof L1PcInstance victim) || victim == player
+                    || victim.isDead() || victim.isInvisble() || victim.getMap() != player.getMap()
+                    || player.getTileLineDistance(victim) > 1)) {
+            return false;
+        }
+
         // calcType 결정
         su.determineCalcTypeAndTargetNpc(skillTarget);
 
@@ -110,7 +117,7 @@ public enum SkillUseInitializer {
         su.makeTargetList();
 
         if (su.exTargetsEmpty()
-                && su.hdUser() instanceof L1NpcInstance) {
+                && (su.hdUser() instanceof L1NpcInstance || skillId == L1SkillId.ARMOR_BRAKE)) {
 
             return false;
         }

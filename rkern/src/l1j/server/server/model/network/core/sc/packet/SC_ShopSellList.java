@@ -11,6 +11,7 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.L1TaxCalculator;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -79,7 +80,7 @@ public final class SC_ShopSellList {
             byte[] status = null;
             if (template != null) {
                 dummy.setItem(template);
-                status = dummy.getStatusBytes();
+                status = CItemAssemblerSendToCLNT.AssembleShopStatus(dummy);
             }
             if (status == null) status = new byte[0];
             if (status.length > 255 || count >= 65535) return false;

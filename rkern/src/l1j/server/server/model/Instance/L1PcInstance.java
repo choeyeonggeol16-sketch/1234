@@ -98,8 +98,9 @@ import l1j.server.server.model.character.slot.SwapSlotItems;
 import l1j.server.server.model.character.classinfo.EClassesType;
 import l1j.server.server.model.item.Card.L1CardCollection;
 import l1j.server.server.model.item.Exp.ExpBonusState;
-import l1j.server.server.model.item.proc.ItemSkillModelLoader;
-import l1j.server.server.model.item.proc.model.ItemSkillModel;
+import l1j.server.server.model.item.proc.CItemTriggerSkill;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
+import l1j.server.server.model.character.combat.CHalphasDivine;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -2418,102 +2419,19 @@ public class L1PcInstance extends L1Character {
 					damage *= 1.5;
 				}
 
-				final long hpChange = changeHpAtomicPair(-(long) damage);
-				if (hpChange < 0L) return;
-				final int oldHp = (int) (hpChange >>> 32);
-				final int newHp = (int) hpChange;
-				if (newHp > 0) {
-					if (newHp != oldHp) {
-						sendVitalUpdate(VITAL_HP);
-						if (isInParty()) getParty().refreshPartyMemberStatus(this);
-					}
-				} else {
-					try {
-					if ((getInventory().IsEquippedByClassID(123111) || getInventory().IsEquippedByClassID(123112)
-							|| getInventory().IsEquippedByClassID(123113))) {
-						if (!hasSkillEffect(L1SkillId.할파스의신의)) {
-
-							for (L1ItemInstance item : getInventory().GetEquippedItems()) {
-								if (item.isEquipped()) {
-									if (item.getEnchantLevel() >= 0 && (item.getItemId() == 123111
-											|| item.getItemId() == 123112 || item.getItemId() == 123113)) {
-										int gg = ((Config.할파스쿨타임 * 60 * 1000) * item.getEnchantLevel());
-										int hh = Config.할파스가호 * 60 * 1000;
-										int gh = hh - gg;
-										int aa = (12 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel());
-
-										this.setCurrentHp(getMaxHp());
-										setSkillEffect(L1SkillId.할파스의신의, gh);
-										setSkillEffect(L1SkillId.할파스의신의PVP,
-												(Config.할파스신의 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel()));
-										 SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
-										 SC_InventoryIcon.icoNew(this, L1SkillId.할파스의신의, 3942, getSkillEffectTimeSec(L1SkillId.할파스의신의), true);
-										SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE,
-												"\\f3할파스의 신의: PVP대미지리덕션 대폭상승 (" + aa / 1000 + "초)");
-										sendPackets("\\fY할파스의 신의가 발동되었습니다.");
-
-										if (this.isInParty()) {
-											var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-SC_SkillSound.nativeWriter(getId(),14446),Integer.MIN_VALUE,Integer.MAX_VALUE);
-try {
-for (L1PcInstance partymember : this.getParty().getMembers()) {
-												l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,partymember);
-											}
-} finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
-}
-										} else {
-											SC_SkillSound.send(this, getId(), 14446);
-										}
-									}
-
-								}
-							}
-						} else {
-							if (isGm()) {
-								setCurrentHp(getMaxHp());
-							} else {
-								if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-									int newMp = getCurrentMp() - damage;
-									this.setCurrentHp(10);
-									SC_SkillSound.send(this, getId(), 14541);
-									SC_SkillSound.broadcast(this, getId(), 14541);
-									if (newMp <= 0) {
-										death(attacker, true);
-										this.setCurrentHp(0);
-									}
-									this.setCurrentMp(newMp);
-								} else { 
-									death(attacker, true);
-								}
-									
-							}	
-						}
-					} else if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-						int newMp = getCurrentMp() - damage;
-						this.setCurrentHp(10);
-						SC_SkillSound.send(this, getId(), 14541);
-						SC_SkillSound.broadcast(this, getId(), 14541);
-						if (newMp <= 0) {
-							death(attacker, true);
-							this.setCurrentHp(0);
-						}
-						this.setCurrentMp(newMp);
-					} else {
-						if (isGm()) {
-							this.setCurrentHp(getMaxHp());
-						} else {
-							//카운터배리어, 타이탄데미지처리
-							death(attacker, false);
-						}
-					}
-					} finally {
-						if (getCurrentHp() == 0) {
-							sendVitalUpdate(VITAL_HP);
-							if (isInParty()) getParty().refreshPartyMemberStatus(this);
-						}
-					}
-				}
+                damage = applyHalphasDivinePvpDefense(attacker, damage);
+                final long hpChange = changeCombatHp(attacker, damage, true);
+                if (hpChange < 0L) return;
+                final int oldHp = (int) (hpChange >>> 32);
+                final int newHp = (int) (hpChange & HP_DIVINE_HP_MASK);
+                if (newHp > 0) {
+                    if (newHp != oldHp) {
+                        sendVitalUpdate(VITAL_HP);
+                        if (isInParty()) getParty().refreshPartyMemberStatus(this);
+                    }
+                } else {
+                    finishLethalDamage(attacker, damage, false);
+                }
 			} else if (!isDead()) {
 				// A successful lethal HP CAS has already claimed the transition.
 				// It may be resolving a shield/item before setting the dead flag.
@@ -2582,6 +2500,21 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
         receiveDamage(attacker, damage, false);
     }
 
+    public void receiveItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
+                                      long attackerProcSounds) {
+        if (applyMagicStack && damage <= 0) return;
+        if (attackerProcSounds == 0L && _equipment.getItemTriggerSkills() == null) {
+            if (applyMagicStack) receiveDamage(attacker, damage, true);
+            else receiveDamage(attacker, damage);
+        } else {
+            _creatureController.OnItemTriggerHit(attacker, damage, applyMagicStack, attackerProcSounds);
+        }
+    }
+
+    public void receivePeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
+        _creatureController.OnPeriodicDamage(attacker, damage, showBleedMotion);
+    }
+
     /** Bare-hand provenance is captured at the attack, never inferred from a
      * later weapon swap or from an ordinary spell's caster equipment. */
     public void receiveUnarmedPhysicalDamage(L1Character attacker, int damage) {
@@ -2606,15 +2539,36 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 
 
 	public void GotDamage(L1Character attacker, int damage, boolean applyMagicStack) {
-        applyReceivedDamage(attacker, damage, applyMagicStack, false);
+        applyReceivedDamage(attacker, damage, applyMagicStack, false, false, false, 0L);
+    }
+
+    public void GotItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
+                                  long attackerProcSounds) {
+        applyReceivedDamage(attacker, damage, applyMagicStack, false, true, false, attackerProcSounds);
     }
 
     public void GotUnarmedPhysicalDamage(L1Character attacker, int damage) {
-        applyReceivedDamage(attacker, damage, false, true);
+        applyReceivedDamage(attacker, damage, false, true, true, false, 0L);
+    }
+
+    public void GotPeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
+        if (showBleedMotion && !isDead() && !get_teleport()) {
+            SC_DoActionGFX.send(getNetConnection(), getId(), ActionCodes.ACTION_Damage);
+            if (!isInvisble() && !isGmInvis() && !isGhost()) {
+                SC_DoActionGFX.broadcast(this, ActionCodes.ACTION_Damage);
+            }
+        }
+        applyReceivedDamage(attacker, damage, false, false, false, true, 0L);
     }
 
     private void applyReceivedDamage(L1Character attacker, int damage,
-                                     boolean applyMagicStack, boolean unarmedPhysical) {
+                                     boolean applyMagicStack, boolean unarmedPhysical, boolean directHit,
+                                     boolean periodicDamage, long attackerProcSounds) {
+        final boolean triggerHit = directHit && damage > 0 && attacker != null && attacker != this;
+        CItemTriggerSkills armorTriggers = null;
+        CItemTriggerSkill.Snapshot triggerCatalog = null;
+        int reductionSound = 0;
+        int pumpkinSound = 0;
         if ((applyMagicStack || unarmedPhysical) && (hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
                 || !CCreatureSkillMod.CanGetDamageHP(this))) return;
 		if(get_teleport()) {
@@ -2652,7 +2606,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 			}
 
 			if (damage > 0) {
-				delInvis();
+				if (!periodicDamage) delInvis();
 				if (attacker instanceof L1PcInstance) {
 					L1PcInstance attacker_pc = (L1PcInstance) attacker;
 					OnVioletAction(this, attacker);
@@ -2676,19 +2630,22 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 						companion.do_pink_name();
 				}
 
-				for (L1ItemInstance item : _equipment.getArmors()) {
-					ItemSkillModel model = ItemSkillModelLoader.getInstance().getDef(item.getItemId());
-                    if (model != null) {
-                        final double reduction = model.get(attacker, this, item, damage);
-                        // Keep defense proc side effects; its DR cannot change
-                        // the confirmed bare-hand 1/2 damage component.
-                        if (!unarmedPhysical) damage -= reduction;
+                final CItemTriggerSkills equippedTriggers = triggerHit
+                        ? CCreatureSkillMod.GetItemTriggerSkills(this) : null;
+                if (equippedTriggers != null && !isGhost() && !isLogoutStarted()
+                        && getCurrentHp() > 0 && !isDead()
+                        && CCreatureSkillMod.CanGetDamageHP(this)
+                        && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
+                    armorTriggers = equippedTriggers;
+                    triggerCatalog = CItemTriggerSkill.current();
+                    // Bare-hand retains its existing 1/2 damage component.
+                    if (!unarmedPhysical) {
+                        final long reduction = armorTriggers.damageReduction(triggerCatalog);
+                        damage = Math.max(0, damage - (int) reduction);
+                        reductionSound = (int) (reduction >>> 32);
                     }
-				}
-
-                if (damage <= 0) {
-                    damage = 10; // Preserve the existing armor-proc minimum.
-                    applyMagicStack = false; // A blocked hit must not advance the window.
+                    if (damage > 0)
+                        pumpkinSound = armorTriggers.triggerLegacyPumpkin(triggerCatalog, this, attacker);
                 }
 
 				if (hasSkillEffect(L1SkillId.FOG_OF_SLEEPING)) {
@@ -2701,8 +2658,10 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 					OnVioletHelp(this, attacker);
 				}
 			}
-            if (applyMagicStack && damage > 0) {
+            if (applyMagicStack && damage > 0)
                 damage = applyMagicStackToDamage(damage, System.nanoTime());
+            damage = applyHalphasDivinePvpDefense(attacker, damage);
+            if (applyMagicStack && damage > 0) {
                 // Attacker-side capping would reduce an overkill spell before
                 // stacking. Cap after attenuation on the victim owner instead.
                 int limit = getCurrentHp();
@@ -2710,114 +2669,36 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
                     limit += getCurrentMp();
                 damage = Math.min(damage, Math.max(0, limit));
             }
-			// The attacker's controller is serialized, but two attackers can
-			// damage the same target on different completion threads. Reuse
-			// L1Character's existing primitive HP CAS instead of a volatile
-			// read followed by a blind set that loses one attack.
-			final long hpChange = changeHpAtomicPair(-(long) damage);
+            final long hpChange = changeCombatHp(attacker, damage, triggerHit);
 			if (hpChange < 0L) {
 				// Another attacker already claimed the lethal transition.
 				if (isGm()) setCurrentHp(getMaxHp());
 				return;
 			}
 			final int oldHp = (int) (hpChange >>> 32);
-			final int newHp = (int) hpChange;
-			if (newHp > 0) {
-				// The atomic update already changed HP, so calling setCurrentHp
-				// here would overwrite another attack. Notify HP and party status
-				// without a second store.
-				if (newHp != oldHp) {
-					sendVitalUpdate(VITAL_HP);
-					if (isInParty()) getParty().refreshPartyMemberStatus(this);
-				}
+			final int newHp = (int) (hpChange & HP_DIVINE_HP_MASK);
+            final boolean divine = (hpChange & HP_DIVINE_RECOVERED) != 0L;
+            if (reductionSound != 0) CItemTriggerSkills.playSound(this, reductionSound);
+            if (pumpkinSound != 0) CItemTriggerSkills.playSound(this, pumpkinSound);
+            if ((newHp < oldHp || divine) && attackerProcSounds != 0L && attacker instanceof L1PcInstance player
+                    && !isGhost() && !isLogoutStarted() && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
+                    && CCreatureSkillMod.CanGetDamageHP(this)) {
+                CItemTriggerSkills.playAttackSounds(player, attackerProcSounds);
+            }
+            if (newHp > 0) {
+                final boolean tookDamage = newHp < oldHp && armorTriggers != null;
+                final long blessing = tookDamage && !divine
+                        ? armorTriggers.recoverHalphasBlessing(triggerCatalog, this, attacker) : 0L;
+                final int blessingVitals = (int) blessing;
+                if (blessingVitals < 0) return; // Reversed recovery already resolved a lethal transition.
+                if (newHp != oldHp) {
+                    sendVitalUpdate(VITAL_HP | blessingVitals);
+                    if (isInParty()) getParty().refreshPartyMemberStatus(this);
+                }
+                if (blessing != 0L) CItemTriggerSkills.playSound(this, (int) (blessing >>> 32));
+                if (tookDamage) armorTriggers.recover(triggerCatalog, this, attacker);
 			} else {
-				try {
-				if ((getInventory().IsEquippedByClassID(123111) || getInventory().IsEquippedByClassID(123112)
-						|| getInventory().IsEquippedByClassID(123113))) {
-					if (!hasSkillEffect(L1SkillId.할파스의신의)) {
-
-						for (L1ItemInstance item : getInventory().GetEquippedItems()) {
-							if (item.isEquipped()) {
-								if (item.getEnchantLevel() >= 0 && (item.getItemId() == 123111
-										|| item.getItemId() == 123112 || item.getItemId() == 123113)) {
-									int gg = ((Config.할파스쿨타임 * 60 * 1000) * item.getEnchantLevel());
-									int hh = Config.할파스가호 * 60 * 1000;
-									int gh = hh - gg;
-									int aa = (12 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel());
-
-									this.setCurrentHp(getMaxHp());
-									setSkillEffect(L1SkillId.할파스의신의, gh);
-									setSkillEffect(L1SkillId.할파스의신의PVP,
-											(Config.할파스신의 * 1000) + (Config.할파스PVP쿨타임 * 1000 * item.getEnchantLevel()));
-									 SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
-									 SC_InventoryIcon.icoNew(this, L1SkillId.할파스의신의, 3942, getSkillEffectTimeSec(L1SkillId.할파스의신의), true);
-									SC_PacketBox.send(this, SC_PacketBox.GREEN_MESSAGE,
-											"\\f3할파스의 신의: PVP대미지리덕션 대폭상승 (" + aa / 1000 + "초)");
-									sendPackets("\\fY할파스의 신의가 발동되었습니다.");
-
-									if (this.isInParty()) {
-										var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-SC_SkillSound.nativeWriter(getId(),14446),Integer.MIN_VALUE,Integer.MAX_VALUE);
-try {
-for (L1PcInstance partymember : this.getParty().getMembers()) {
-											l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,partymember);
-										}
-} finally {
-    l1j.server.server.model.network.core.broadcast.CSharedBroadcast.closeOptional(shared);
-}
-									} else {
-										SC_SkillSound.send(this, getId(), 14446);
-									}
-								}
-
-							}
-						}
-					} else {
-						if (isGm()) {
-							setCurrentHp(getMaxHp());
-						} else {
-							if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-								int newMp = getCurrentMp() - damage;
-								this.setCurrentHp(10);
-								SC_SkillSound.send(this, getId(), 14541);
-								SC_SkillSound.broadcast(this, getId(), 14541);
-								if (newMp <= 0) {
-									death(attacker, true);
-									this.setCurrentHp(0);
-								}
-								this.setCurrentMp(newMp);
-							} else { 
-								death(attacker, true);
-							}
-								
-						}	
-					}
-				} else if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-					int newMp = getCurrentMp() - damage;
-					this.setCurrentHp(10);
-					SC_SkillSound.send(this, getId(), 14541);
-					SC_SkillSound.broadcast(this, getId(), 14541);
-					if (newMp <= 0) {
-						death(attacker, true);
-						this.setCurrentHp(0);
-					}
-					this.setCurrentMp(newMp);
-				} else { 
-					if (isGm()) {
-						setCurrentHp(getMaxHp());
-					} else {
-						death(attacker, true);
-					}
-				}
-				} finally {
-					// death() calls setCurrentHp(0), which now sees HP already
-					// zero. Publish that terminal value once, unless an item
-					// or skill has already restored positive HP.
-					if (getCurrentHp() == 0) {
-						sendVitalUpdate(VITAL_HP);
-						if (isInParty()) getParty().refreshPartyMemberStatus(this);
-					}
-				}
+                finishLethalDamage(attacker, damage, true);
 			}
 			
 		} else if (!isDead()) {
@@ -2825,6 +2706,143 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 			return;
 		}
 	}
+
+    private void finishLethalDamage(L1Character attacker, int damage, boolean deathPenalty) {
+        try {
+            if (isElf() && hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
+                final int mp = getCurrentMp() - damage;
+                setCurrentHp(10);
+                SC_SkillSound.send(this, getId(), 14541);
+                SC_SkillSound.broadcast(this, getId(), 14541);
+                if (mp <= 0) {
+                    death(attacker, true);
+                    setCurrentHp(0);
+                }
+                setCurrentMp(mp);
+            } else if (isGm()) {
+                setCurrentHp(getMaxHp());
+            } else {
+                death(attacker, deathPenalty);
+            }
+        } finally {
+            if (getCurrentHp() == 0) {
+                sendVitalUpdate(VITAL_HP);
+                if (isInParty()) getParty().refreshPartyMemberStatus(this);
+            }
+        }
+    }
+
+    private volatile CHalphasDivine halphasDivine;
+
+    /** Called while the character is being restored, before its equipment is applied. */
+    public void restoreHalphasDivineDeadline(long deadline) {
+        if (deadline != 0L) halphasDivine = new CHalphasDivine(deadline);
+    }
+
+    public int getHalphasDivineRemainingSec() {
+        final CHalphasDivine divine = halphasDivine;
+        if (divine == null) return 0;
+        return divine.isAvailable() ? divine.remainingSeconds(System.currentTimeMillis()) : -1;
+    }
+
+    public void refreshHalphasDivineIcon() {
+        final CItemTriggerSkills worn = _equipment.getItemTriggerSkills();
+        final var trigger = worn == null ? null : worn.divineDefinition(CItemTriggerSkill.current());
+        if (trigger != null && halphasDivine == null) {
+            halphasDivine = new CHalphasDivine(0L);
+        }
+        if (trigger == null && halphasDivine == null) return;
+
+        try {
+            final int remaining = getHalphasDivineRemainingSec();
+            if (trigger == null || remaining <= 0) {
+                killSkillEffectTimer(L1SkillId.할파스의신의);
+                SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의);
+                if (trigger != null && remaining == 0) {
+                    SC_InventoryIcon.iconNewUnLimit(this, L1SkillId.할파스의신의1, 3943, true);
+                } else {
+                    SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
+                }
+            } else {
+                final int duration = (int) Math.min(Integer.MAX_VALUE, remaining * 1000L);
+                setSkillEffect(L1SkillId.할파스의신의, duration);
+                SC_InventoryIcon.icoEnd(this, L1SkillId.할파스의신의1);
+                SC_InventoryIcon.icoNew(this, L1SkillId.할파스의신의, 3942, remaining, true);
+            }
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "Halphas Divine icon update failed for " + getId(), failure);
+        }
+    }
+
+    public void onHalphasDivineReuseTimerEnd() {
+        refreshHalphasDivineIcon();
+    }
+
+    public void clearHalphasDivinePvpReduction() {
+        final CHalphasDivine divine = halphasDivine;
+        if (divine != null) divine.clearPvpDefense();
+    }
+
+    private int applyHalphasDivinePvpDefense(L1Character attacker, int damage) {
+        final CHalphasDivine divine = halphasDivine;
+        if (divine == null || damage <= 0 || !(attacker instanceof L1PcInstance) || attacker == this)
+            return damage;
+        return Math.max(0, damage - divine.pvpDefense());
+    }
+
+    private boolean canUseHalphasDivine() {
+        return !isDead() && !isLogoutStarted() && !isGhost() && !get_teleport()
+                && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER) && CCreatureSkillMod.CanGetDamageHP(this);
+    }
+
+    /** Called on the victim controller for a confirmed incoming damage event. */
+    private long changeCombatHp(L1Character attacker, int damage, boolean directHit) {
+        final CHalphasDivine state = halphasDivine;
+        if (state == null || !directHit || damage <= 0 || attacker == null || attacker == this)
+            return changeHpAtomicPair(-(long) damage);
+        final CItemTriggerSkills worn = _equipment.getItemTriggerSkills();
+        if (worn == null) return changeHpAtomicPair(-(long) damage);
+        final long now = System.currentTimeMillis();
+        if (!state.isReady(now)) return changeHpAtomicPair(-(long) damage);
+        final var trigger = worn.divineDefinition(CItemTriggerSkill.current());
+        if (trigger == null || !canUseHalphasDivine()) return changeHpAtomicPair(-(long) damage);
+        final var divine = trigger.divine();
+        final int session = getSessionStamp();
+        final int life = _deathTaskGeneration;
+        final int teleportEpoch = teleportTimerEpoch;
+        final long probe = changeHpAtomicPairForDivine(damage, divine.hpThreshold(), false);
+        if (probe != HP_DIVINE_THRESHOLD) return probe;
+
+        final int ownerId = getId();
+        final int enchant = worn.divineEnchant();
+        final long reserved = state.claim(ownerId, now, divine.reuseMillis(enchant));
+        final long change;
+        // Use the existing death monitor only for the final live-state check and HP CAS.
+        // Persistence and notification are outside the monitor.
+        synchronized (this) {
+            final CItemTriggerSkills current = _equipment.getItemTriggerSkills();
+            if (ownerId != getId() || session != getSessionStamp() || life != _deathTaskGeneration
+                    || teleportEpoch != teleportTimerEpoch || !canUseHalphasDivine()) {
+                change = -1L;
+            } else if (reserved == 0L || current == null
+                    || current.divineItemObjectId() != worn.divineItemObjectId()
+                    || current.divineEnchant() != enchant) {
+                change = changeHpAtomicPair(-(long) damage);
+            } else {
+                change = changeHpAtomicPairForDivine(damage, divine.hpThreshold(), true);
+                if (change >= 0L && (change & HP_DIVINE_RECOVERED) != 0L)
+                    state.startPvpDefense(trigger, enchant);
+            }
+        }
+        if (reserved == 0L) {
+            if (getHalphasDivineRemainingSec() > 0 && !isLogoutStarted()) refreshHalphasDivineIcon();
+        } else if (change >= 0L && (change & HP_DIVINE_RECOVERED) != 0L) {
+            if (!isDead() && !isLogoutStarted()) state.publishActivation(this, trigger);
+        } else {
+            state.releaseUnused(ownerId, reserved);
+        }
+        return change;
+    }
 
 	// Reused PC objects can have an old Death runnable queued behind a restart.
 	// A primitive generation prevents that runnable from altering a newer life.
@@ -2838,6 +2856,7 @@ for (L1PcInstance partymember : this.getParty().getMembers()) {
 	            return;
 	        }
 	        setDead(true);
+            clearHalphasDivinePvpReduction();
 	        deathGeneration = ++_deathTaskGeneration;
 	        deathSession = getSessionStamp();
             if (teleport && !RaidSpace.getInstance().isInInstance(this)) finishTeleport(teleportTimerEpoch);
@@ -4339,6 +4358,50 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
         if (isInParty()) getParty().refreshPartyMemberStatus(this);
     }
 
+    /** Trigger recovery can be reversed by Death Heal. Do not re-enter the attack pipeline. */
+    public boolean ApplyItemTriggerHp(L1Character attacker, int delta) {
+        if (delta == 0 || isDead() || isLogoutStarted()) return false;
+        final long change = changeHpAtomicPair(delta);
+        if (change < 0L) return false;
+        final int before = (int) (change >>> 32);
+        final int after = (int) change;
+        if (before == after) return false;
+        if (after == 0) {
+            finishLethalDamage(attacker, -delta, true);
+        } else {
+            sendVitalUpdate(VITAL_HP);
+            if (isInParty()) getParty().refreshPartyMemberStatus(this);
+        }
+        return true;
+    }
+
+    /** The hit handler publishes both vitals together after recovery. */
+    public int ApplyHalphasBlessingRecovery(L1Character attacker, int hpDelta, int manaDelta) {
+        if (isDead() || getCurrentHp() <= 0 || isLogoutStarted()) return 0;
+        int changed = 0;
+        if (hpDelta != 0) {
+            final long hpChange = changeHpAtomicPair(hpDelta);
+            if (hpChange < 0L) return 0;
+            final int before = (int) (hpChange >>> 32);
+            final int after = (int) hpChange;
+            if (after == 0) {
+                finishLethalDamage(attacker, -hpDelta, true);
+                return -1;
+            }
+            if (after != before) changed |= VITAL_HP;
+        }
+        if (getCurrentHp() > 0 && !isDead() && !isLogoutStarted() && increaseMpAtomic(manaDelta))
+            changed |= VITAL_MP;
+        return changed;
+    }
+
+    public boolean ApplyItemTriggerMp(int amount) {
+        if (isDead() || getCurrentHp() <= 0 || isLogoutStarted() || !increaseMpAtomic(amount)) return false;
+        sendVitalUpdate(VITAL_MP);
+        if (isInParty()) getParty().refreshPartyMemberStatus(this);
+        return true;
+    }
+
 	@Override
 	public void addDg(int i) {
 		super.addDg(i);
@@ -5352,22 +5415,29 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		_elfAttrInitCount = count;
 	}
 
-	// Caster ID in the high word, level at cast time in the low word.
+	// Caster ID in the high word, cast level and mass cast flag in the low word.
+	private static final long MASS_IMMUNE_CAST = 1L << 31;
 	private volatile long _lastImmuneSource;
 
 	public double getImmuneReduction() {
 		final long source = _lastImmuneSource;
 		if (source == 0L || !hasSkillEffect(L1SkillId.IMMUNE_TO_HARM)) return 0.0;
 		final int casterId = (int) (source >>> 32);
-		if (casterId != 0 && casterId == getId()) return 0.40;
-		final int casterLevel = (int) source;
+		final int maximum = (source & MASS_IMMUNE_CAST) != 0 ? 40 : 50;
+		if (casterId != 0 && casterId == getId()) return maximum / 100.0;
+		final int casterLevel = (int) source & Integer.MAX_VALUE;
 		if (casterLevel < 72) return 0.0;
-		if (casterLevel >= 82) return 0.40;
-		return (15 + ((casterLevel - 72) / 2) * 5) / 100.0;
+		final int steps = Math.min((maximum - 15) / 5, (casterLevel - 72) / 2);
+		return (15 + steps * 5) / 100.0;
 	}
 
 	public void setLastImmuneLevel(int level, int casterId) {
-		_lastImmuneSource = ((long) casterId << 32) | Integer.toUnsignedLong(level);
+		setLastImmuneLevel(level, casterId, false);
+	}
+
+	public void setLastImmuneLevel(int level, int casterId, boolean mass) {
+		final int castLevel = Math.max(0, level);
+		_lastImmuneSource = ((long) casterId << 32) | castLevel | (mass ? MASS_IMMUNE_CAST : 0L);
 	}
 
 	private boolean _isBossNotify = true;
@@ -6564,6 +6634,16 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	public void setTargetId(int targetId) {
 		this.targetId = targetId;
 	}
+    private volatile boolean cloakInvisibility;
+
+    public boolean isCloakInvisible() {
+        return cloakInvisibility && hasSkillEffect(L1SkillId.INVISIBILITY) && !isGm() && !isGmInvis();
+    }
+
+    public void clearCloakInvisibility() {
+        cloakInvisibility = false;
+    }
+
 	/**
 	 * 투명 아이템 사용
 	 */
@@ -6573,7 +6653,8 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	    }
 	    removeSkillEffect(L1SkillId.BLIND_HIDING);
 	    setSkillEffect(L1SkillId.INVISIBILITY, 0);
-	
+        cloakInvisibility = true;
+
 	    invisible();
 	}
 
@@ -6584,7 +6665,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 
 	    // 본인
 	    SC_Invis.send(this, getId(), 1);
-		NpcEventFactory.onPlayerInvisibility(this);
+		NpcEventFactory.onPlayerCloakInvisibility(this);
 	    // 인형 제거
 	    for (L1DollInstance doll : getDollList().values()) {
 	        if (doll != null) doll.deleteDoll(false);
@@ -6649,8 +6730,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	 * 캐릭터 화면에 복구
 	 */
 	public void delInvisObject() {
-
-	    
+        if (!hasSkillEffect(L1SkillId.INVISIBILITY)) clearCloakInvisibility();
 
 	    // Preserve self-first then per-viewer put-object -> invisibility FIFO.
 	    final int objectId = getId();

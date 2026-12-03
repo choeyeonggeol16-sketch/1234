@@ -21,8 +21,17 @@ public enum SkillUsabilityPolicy {
 	INSTANCE;
 
 	public boolean checkUsabilityByType(L1SkillUse su, int type) {
-		// Legacy active spell 108 is retired for players. Final Burn uses passive 18.
-		if (su != null && su.hdSkillId() == L1SkillId.FINAL_BURN && su.hdUser() instanceof L1PcInstance) return false;
+		if (su != null && su.hdUser() instanceof L1PcInstance pc) {
+			final int skillId = su.hdSkillId();
+			if (L1SkillId.isRetiredPlayerActiveSkill(skillId)) return false;
+			if ((skillId == L1SkillId.EMPIRE || skillId == L1SkillId.BLOW_ATTACK)
+					&& !pc.getEquipment().hasAppliedArmor(7)) {
+				if (type == L1SkillUse.TYPE_NORMAL || type == L1SkillUse.TYPE_SPELLSC) {
+					SC_SystemMessage.send(pc, "방패를 착용해야 사용할 수 있습니다.");
+				}
+				return false;
+			}
+		}
 		if (type == L1SkillUse.TYPE_NORMAL) {
 			return canCastNormal(su);
 		}
@@ -43,7 +52,7 @@ public enum SkillUsabilityPolicy {
 		final L1PcInstance pc = su.hdPlayer();
 
 		if (!CCreatureSkillMod.CanSpell(pc)) return false;
-		if ((pc.isInvisble() || pc.isInvisDelay() && !SkillUseHelper.canCastWithInvis(su.hdSkillId()))) {
+		if (SkillUseHelper.isInvisibilityBlockingSpell(pc, su.hdSkillId())) {
 			return false;
 		}
 
@@ -63,6 +72,8 @@ public enum SkillUsabilityPolicy {
 		if (su.hdUser() instanceof L1PcInstance) {
 			final L1PcInstance pc = su.hdPlayer();
 			final int skillId = su.hdSkillId();
+
+            if (SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)) return false;
 
 			final int skillClass = L1SkillId.restoredActiveSkillClass(skillId);
 			if (skillClass >= 0 && pc.getType() != skillClass) return false;
@@ -230,16 +241,6 @@ public enum SkillUsabilityPolicy {
 				SC_SystemMessage.send(pc, "무빙 악셀레이션:맥시멈 효과를 받기 위해서는 흑요석 2개가 필요합니다.");
 				return false;
 			}
-		}
-
-		// -----------------------------------------------------
-		// 디스트로이로 대체
-		// -----------------------------------------------------
-		if (skillId == L1SkillId.FEAR || skillId == L1SkillId.HORROR_OF_DEATH) {
-			final String msg = "\\f3디스트로이 스킬로 대체되어서 해당 스킬은 사용할 수 없습니다.";
-			pc.sendPackets(msg);
-			SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, msg);
-			return false;
 		}
 
 		// -----------------------------------------------------

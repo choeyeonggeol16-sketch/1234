@@ -197,7 +197,6 @@ public final class CMoveToTargetWaitAction {
                 && !target.isDead()
                 && target.getCurrentHp() > 0
                 && target.getMapId() == creature.getMapId()
-                && (!target.isInvisble()
-                        || creature.getNpcTemplate().is_agrocoi());
+                && creature.canSeeCombatTarget(target);
     }
 }

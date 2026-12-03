@@ -26,6 +26,11 @@ public final class EquipmentEnchantOptions {
         }
     }
 
+    /** The selected Gaia or Hyperion weapon's own contribution to this modifier. */
+    public static int legendaryWeaponModifier(int itemId, int enchant, ItemStat stat) {
+        return EquipmentOptionTable.legendaryWeaponModifier(itemId, enchant, stat);
+    }
+
     private static final java.util.logging.Logger NOTICE_LOG =
             java.util.logging.Logger.getLogger(EquipmentEnchantOptions.class.getName());
 

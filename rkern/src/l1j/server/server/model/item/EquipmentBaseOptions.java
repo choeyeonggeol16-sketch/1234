@@ -12,7 +12,7 @@ public final class EquipmentBaseOptions {
         ac, add_einhasadper, weight_reduction, damage_reduction, hit_rate, dmg_rate, bow_hit_rate,
         bow_dmg_rate, defense_earth, defense_water, defense_wind, defense_fire, ability_resis, ability_pierce,
         spirit_resis, spirit_pierce, dragonS_resis, dragonS_pierce, fear_resis, fear_pierce, all_resis,
-        all_pierce, PVPcalcPcDefense, PVPweaponTotalDamage, magic_hit_up;
+        all_pierce, PVPcalcPcDefense, PVPweaponTotalDamage, magic_hit_up, enchant_damage_per_level;
 
         private boolean narrow() {
             return switch (this) {
@@ -23,7 +23,8 @@ public final class EquipmentBaseOptions {
 
         private boolean usableOn(boolean weapon) {
             return switch (this) {
-                case dmg_small, dmg_large, hitmodifier, dmgmodifier, double_dmg_chance, magicdmgmodifier, canbedmg -> weapon;
+                case dmg_small, dmg_large, hitmodifier, dmgmodifier, double_dmg_chance, magicdmgmodifier,
+                     canbedmg, enchant_damage_per_level -> weapon;
                 case ac, add_einhasadper, weight_reduction, damage_reduction, hit_rate, dmg_rate, bow_hit_rate,
                      bow_dmg_rate, defense_earth, defense_water, defense_wind, defense_fire, ability_resis, ability_pierce,
                      spirit_resis, spirit_pierce, dragonS_resis, dragonS_pierce, fear_resis, fear_pierce, all_resis,
@@ -111,6 +112,9 @@ public final class EquipmentBaseOptions {
                 magicName = unescape(raw);
             } else {
                 final int value = Integer.parseInt(raw);
+                if (field == Field.enchant_damage_per_level && (value < 1 || value > 2)) {
+                    throw new IllegalArgumentException("Invalid enchant damage per level on item " + id);
+                }
                 if (field.narrow() && (value < Byte.MIN_VALUE || value > Byte.MAX_VALUE)) {
                     throw new IllegalArgumentException(field + " outside signed byte range on item " + id);
                 }

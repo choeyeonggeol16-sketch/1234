@@ -659,6 +659,10 @@ public abstract class L1Item implements Serializable {
 		_dmgModifier = i;
 	}
 
+	public int getWeaponEnchantDamage(int enchant) {
+		return enchant;
+	}
+
 	public int getDoubleDmgChance() {
 		return 0;
 	}

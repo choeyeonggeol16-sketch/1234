@@ -46,11 +46,24 @@ final class EquipmentOptionTable {
     static final EquipmentOptionTable ARMOR_DODGE = load(Section.ARMOR_DODGE, false);
     static final EquipmentOptionTable ARMOR_CASTING = load(Section.ARMOR_CASTING, false);
 
+    private static final Profile GAIA_OPTIONS = WEAPON.findProfile(202011, 0);
+    private static final Profile HYPERION_OPTIONS = WEAPON.findProfile(202012, 0);
+
     private record Profile(int[] starts, int[] ends, int[][] steps) {
         private int[] forEnchant(int enchant) {
             final int match = Arrays.binarySearch(ends, enchant);
             final int index = match >= 0 ? match : -match - 1;
             return index < steps.length && enchant >= starts[index] ? steps[index] : null;
+        }
+
+        int modifier(int enchant, int stat) {
+            final int[] ops = forEnchant(enchant);
+            if (ops == null) return 0;
+            int amount = 0;
+            for (int i = 0; i < ops.length; i += OP_WIDTH) {
+                if (ops[i] == stat) amount += ops[i + 1] + enchant * ops[i + 2];
+            }
+            return amount;
         }
 
         void apply(L1PcInstance pc, int enchant, int sign, int[] changes) {
@@ -101,6 +114,15 @@ final class EquipmentOptionTable {
 
     int baseAccessoryArmorClass(L1Item item) {
         return baseArmorClass(item.getItemId(), accessoryVariant(item));
+    }
+
+    static int legendaryWeaponModifier(int itemId, int enchant, ItemStat stat) {
+        final Profile profile = switch (itemId) {
+            case 202011 -> GAIA_OPTIONS;
+            case 202012 -> HYPERION_OPTIONS;
+            default -> null;
+        };
+        return profile == null ? 0 : profile.modifier(enchant, stat.ordinal());
     }
 
     private int baseArmorClass(int itemId, int variant) {

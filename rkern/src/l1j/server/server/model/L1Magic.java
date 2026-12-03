@@ -13,9 +13,11 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
+import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
@@ -30,6 +32,8 @@ public class L1Magic {
 
     private final boolean ordinarySpell;
     private boolean applyMagicStack;
+    private int itemCriticalSound;
+    private int itemCriticalDamage;
     private boolean formula2016;
     private int formulaDefenderType, formulaDefenderWis;
     private long formulaEffectiveMr;
@@ -1358,9 +1362,7 @@ public class L1Magic {
 
 			// 아머 브레이크 데스티니 패시브 보너스 계산
 			if (_pc.isPassive(PassiveID.ARMOR_BREAK_DESTINY.toInt())) {
-			    // 60레벨부터 1씩 증가, 최대 10단계 (69레벨에서 MAX 10)
-			    int destinyBonus = Math.max(0, attacker.getLevel() - 59);
-			    probability += Math.min(10, destinyBonus);
+				probability += 3 * Math.max(0, attacker.getLevel() - 84);
 			}
 
 			// 공격자 추가 확률 (ImpactUp) 반영
@@ -1495,6 +1497,8 @@ public class L1Magic {
 
 	public int calcMagicDamage(int skillId) {
         _CriticalDamage = false;
+        itemCriticalSound = 0;
+        itemCriticalDamage = 0;
         applyMagicStack = ordinarySpell && skillId != MIND_BREAK
                 && (_calcType == PC_PC || _calcType == NPC_PC);
         formula2016 = uses2016Formula(skillId);
@@ -1619,6 +1623,7 @@ public class L1Magic {
         if (_calcType == PC_PC && _pc != null && _targetPc != null && damage > 0) {
             damage = MagicDollCombatProcs.applyOnHit(_pc, _targetPc, damage, false);
         }
+		itemCriticalDamage = damage;
 		return damage;
 	}
 
@@ -2265,10 +2270,12 @@ public class L1Magic {
 				propCritical += 1;
 			}
 			propCritical += (_pc.getBaseMagicCritical() * Config.CHARACTER_MAGICCRI_RATE);
-			if (criticalOccur(propCritical)) {
-                critical = true;
-                if (!formula2016) magicDamage *= 1.5;
-			}
+            critical = criticalOccur(propCritical);
+            if (!critical && ordinarySpell && skillId != MIND_BREAK) {
+                itemCriticalSound = CItemTriggerSkills.criticalSound(_pc, Kind.MAGIC_CRITICAL);
+                critical = itemCriticalSound != 0;
+            }
+            if (critical && !formula2016) magicDamage *= 1.5;
 		} else if (_calcType == NPC_PC || _calcType == NPC_NPC) {
 			if (rnd <= 15) {
                 critical = true;
@@ -2516,10 +2523,15 @@ public class L1Magic {
     }
 
 	public void commit(int damage, int drainMana) {
+		// Several skill handlers replace the rolled damage, so use its proc only with the same result.
+		final long itemSounds = damage > 0 && damage == itemCriticalDamage
+				? CItemTriggerSkills.packAttackSounds(itemCriticalSound, 0) : 0L;
+		itemCriticalSound = 0;
+		itemCriticalDamage = 0;
 		if (_calcType == PC_PC || _calcType == NPC_PC) {
-			commitPc(damage, drainMana);
+			commitPc(damage, drainMana, itemSounds);
 		} else if (_calcType == PC_NPC || _calcType == NPC_NPC) {
-			commitNpc(damage, drainMana);
+			commitNpc(damage, drainMana, itemSounds);
 		}
 
 		if (!Config.ALT_ATKMSG) {
@@ -2584,7 +2596,7 @@ public class L1Magic {
 		}
 	}*/
 	}
-	private void commitPc(int damage, int drainMana) {
+	private void commitPc(int damage, int drainMana, long itemSounds) {
 		if (_targetPc.hasSkillEffect(ABSOLUTE_BARRIER)) {
 			damage = 0;
 			drainMana = 0;
@@ -2615,13 +2627,15 @@ public class L1Magic {
 				_pc.setCurrentMp(newMp);
 			}
 			_targetPc.receiveManaDamage(_pc, drainMana);
-			_targetPc.receiveDamage(_pc, damage, applyMagicStack);
+			if (ordinarySpell) _targetPc.receiveItemTriggerHit(_pc, damage, applyMagicStack, itemSounds);
+			else _targetPc.receiveDamage(_pc, damage, applyMagicStack);
 		} else if (_calcType == NPC_PC) {
-			_targetPc.receiveDamage(_npc, damage, applyMagicStack);
+			if (ordinarySpell) _targetPc.receiveItemTriggerHit(_npc, damage, applyMagicStack, 0L);
+			else _targetPc.receiveDamage(_npc, damage, applyMagicStack);
 		}
 	}
 	
-	private void commitNpc(int damage, int drainMana) {
+	private void commitNpc(int damage, int drainMana, long itemSounds) {
 		if (_targetNpc.hasSkillEffect(ICE_LANCE)) {
 			damage = 0;
 			drainMana = 0;
@@ -2641,14 +2655,17 @@ public class L1Magic {
 		if (_targetNpc.getNpcTemplate().get_gfxid() == 7684 && _pc.hasSkillEffect(PAP_FIVEPEARLBUFF)) {
 			damage = 1;
 			drainMana = 0;
+			itemSounds = 0L;
 		}
 		if (_targetNpc.getNpcTemplate().get_gfxid() == 7805 && _pc.hasSkillEffect(PAP_MAGICALPEARLBUFF)) {
 			damage = 1;
 			drainMana = 0;
+			itemSounds = 0L;
 		}
 		if (_targetNpc.getNpcTemplate().get_gfxid() == 7720) {
 			damage = 1;
 			drainMana = 0;
+			itemSounds = 0L;
 		}
 
 		if (_calcType == PC_NPC) {
@@ -2664,7 +2681,11 @@ public class L1Magic {
                 }
                 _targetNpc.ReceiveManaDamage(_pc, drainMana);
             }
-			_targetNpc.receiveDamage(_pc, damage);
+			if (damage > 0 && itemSounds != 0L && _targetNpc.getClass() == L1MonsterInstance.class) {
+				((L1MonsterInstance) _targetNpc).receiveItemTriggerHit(_pc, damage, itemSounds);
+			} else {
+				_targetNpc.receiveDamage(_pc, damage);
+			}
 		} else if (_calcType == NPC_NPC) {
 			_targetNpc.receiveDamage(_npc, damage);
 		}

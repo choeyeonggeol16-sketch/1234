@@ -114,10 +114,18 @@ public class PassiveLoader{
             pc.sendPackets(String.format("해당 아이템은 %s만 사용할 수 있습니다.", CLASS_NAMES[passive.getClassType()]));
             return true;
         }
-        if (passive.getPassiveId() == PassiveID.FINAL_BURN.toInt()) {
-            final int minLevel = Math.max(60, passive.getUseMinLevel());
-            if (pc.getLevel() < minLevel) {
-                pc.sendPackets("파이널 번은 " + minLevel + "레벨부터 배울 수 있습니다.");
+        final int minimumLevel = switch (PassiveID.fromInt(passive.getPassiveId())) {
+            case RESIST_ELEMENT -> 30;
+            case FINAL_BURN, ARMOR_GUARD -> 60;
+            case TITAN_ROCK -> 75;
+            case TITAN_BLITZ, DOUBLE_BREAK_DESTINY, THUNDER_GRAP_BRAVE, AURAKIA, DARK_HORSE -> 80;
+            case COUNTER_BARRIER_VETERAN, ARMOR_BREAK_DESTINY, DESPERADO_ABSOLUTE, FOU_SLAYER_BRAVE -> 85;
+            case null, default -> 0;
+        };
+        if (minimumLevel > 0) {
+            final int requiredLevel = Math.max(minimumLevel, passive.getUseMinLevel());
+            if (pc.getLevel() < requiredLevel) {
+                pc.sendPackets(passive.getPassiveName() + "은 " + requiredLevel + "레벨부터 배울 수 있습니다.");
                 return true;
             }
         }

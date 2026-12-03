@@ -562,17 +562,20 @@ public class L1SkillUse {
 	}
 
 	private void executeByType(int type, int skillId) {
+        final boolean revealingSelf = _player != null && SkillUseHelper.isInvisibilityRevealSkill(skillId)
+                && _player.isInvisble();
 		switch (type) {
 		case TYPE_NORMAL:
-			executeNormal(skillId);
+			executeNormal(skillId, revealingSelf);
 			break;
 		case TYPE_LOGIN:
 			runSkill();
 			break;
 		case TYPE_SPELLSC:
+			cancelMoebiusForCast(skillId);
 			runSkill();
 			sendGrfx(true);
-			setDelay();
+			setDelay(revealingSelf);
 			break;
 		case TYPE_GMBUFF:
 			runSkill();
@@ -587,10 +590,11 @@ public class L1SkillUse {
 		}
 	}
 
-	private void executeNormal(int skillId) {
+	private void executeNormal(int skillId, boolean revealingSelf) {
 		if (!canRunNormal()) {
 			return;
 		}
+		cancelMoebiusForCast(skillId);
 
 		final boolean preGfx = isSpecialOrderSkill(skillId);
 
@@ -604,7 +608,11 @@ public class L1SkillUse {
 			sendGrfx(true);
 		}
 		sendFailMessageHandle();
-		setDelay();
+		setDelay(revealingSelf);
+	}
+
+	private void cancelMoebiusForCast(int skillId) {
+		if (skillId != L1SkillId.MOEBIUS && _user instanceof L1PcInstance pc) pc.cancelMoebius();
 	}
 
 	private boolean canRunNormal() {
@@ -981,7 +989,12 @@ public class L1SkillUse {
 	private void useConsume() { SkillConsumeService.INSTANCE.commitConsume(this); }
 	public void makeTargetList() { SkillTargetListBuilder.INSTANCE.build(this); }
 	private void sendGrfx(boolean isSkillAction) { SkillGfxFacade.INSTANCE.send(this, isSkillAction); }
-	private void setDelay() { SkillDelayPolicy.INSTANCE.applyAfterCast(this); }
+    private void setDelay(boolean revealingSelf) {
+        // A successful reveal already set the hostile-action window. A cast
+        // gate here would also delay beneficial spells.
+        if (!revealingSelf || _player.isInvisble() || !_player.isInvisDelay())
+            SkillDelayPolicy.INSTANCE.applyAfterCast(this);
+    }
 	private boolean isSpecialOrderSkill(int skillId) { return SkillUseHelper.isSpecialOrderSkill(skillId); }
 	public static boolean isNotCancelable(int skillNum) { return SkillUseHelper.isNotCancelable(skillNum); }
 }

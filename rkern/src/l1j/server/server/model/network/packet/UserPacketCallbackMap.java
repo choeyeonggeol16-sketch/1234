@@ -4316,7 +4316,7 @@ public final class UserPacketCallbackMap {
 			return;
 		}
 
-		if ((pc.isInvisble() || pc.isInvisDelay() && !SkillUseHelper.canCastWithInvis(skillId))) {
+		if (SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)) {
 			return;
 		}
 		pc.getCreatureController().Skill(skillId, targetId, targetX, targetY, message);

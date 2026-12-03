@@ -70,8 +70,7 @@ public final class CAttackAction {
         if (target.isDead()
                 || target.getCurrentHp() <= 0
                 || target.getMapId() != creature.getMapId()
-                || (target.isInvisble()
-                        && !creature.getNpcTemplate().is_agrocoi())) {
+                || !creature.canSeeCombatTarget(target)) {
             return CCreatureController.RESULT_INVALID;
         }
 

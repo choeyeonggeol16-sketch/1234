@@ -777,6 +777,25 @@ public class L1Character extends CWorldObject {
         }
     }
 
+    protected static final long HP_DIVINE_THRESHOLD = -2L;
+    protected static final long HP_DIVINE_RECOVERED = 1L << 31;
+    protected static final long HP_DIVINE_HP_MASK = HP_DIVINE_RECOVERED - 1;
+
+    /** Check the lethal boundary without writing HP until a recovery has been authorized. */
+    protected final long changeHpAtomicPairForDivine(int damage, int threshold, boolean commitRecovery) {
+        for (;;) {
+            final int before = CURRENT_HP.get(this);
+            if (before <= 0) return -1L;
+            final int max = getMaxHp();
+            final int projected = Math.clamp((long) before - damage, 0, max);
+            final boolean rescued = damage > 0 && projected < before && projected <= threshold;
+            if (rescued && !commitRecovery) return HP_DIVINE_THRESHOLD;
+            final int after = rescued ? max : projected;
+            if (CURRENT_HP.compareAndSet(this, before, after))
+                return ((long) before << 32) | after | (rescued ? HP_DIVINE_RECOVERED : 0L);
+        }
+    }
+
 	public int getCurrentMp() {
 		return _currentMp;
 	}
@@ -786,11 +805,18 @@ public class L1Character extends CWorldObject {
 	}
 
     protected final void restoreLoginMpOverflow(int amount) {
+        increaseMpAtomic(amount);
+    }
+
+    protected final boolean increaseMpAtomic(int amount) {
+        if (amount <= 0) return false;
         int oldMp, next;
         do {
-            oldMp = _currentMp;
+            oldMp = CURRENT_MP.get(this);
             next = Math.clamp((long) oldMp + amount, 0, getMaxMp());
-        } while (oldMp != next && !CURRENT_MP.compareAndSet(this, oldMp, next));
+            if (next == oldMp) return false;
+        } while (!CURRENT_MP.compareAndSet(this, oldMp, next));
+        return true;
     }
 
 	public boolean isSleeped() {
@@ -991,6 +1017,11 @@ public class L1Character extends CWorldObject {
 		return effects != null && effects.contains(skillId);
 	}
 
+	public final long armorBreakSource() {
+		final SkillEffectContainer effects = skillEffects(false);
+		return effects == null ? 0L : effects.armorBreakSource();
+	}
+
 	/** Experience rewards read each flag in their original order, including across owners. */
 	public final boolean hasExperienceBonusSkill(int bit) {
 		return hasIndexedSkillEffect(bit);
@@ -1084,6 +1115,11 @@ public class L1Character extends CWorldObject {
 	/** Replace the lifetime of a recast effect without running its expiration handler. */
 	public final void skillEffectRefreshFromOwner(int skillId, int timeMillis) {
 		putSkillEffectFromOwner(skillEffects(true), skillId, timeMillis);
+	}
+
+	public final void applyArmorBreakFromOwner(int timeMillis, long source) {
+		skillEffects(true).putArmorBreak(timeMillis, source);
+		CIOThreadCallback.getInstance().ensureCharacterSkillHeartbeatFromOwner(this);
 	}
 
 	private void putSkillEffectFromOwner(SkillEffectContainer effects, int skillId, int timeMillis) {
@@ -2440,6 +2476,10 @@ public class L1Character extends CWorldObject {
 	private int m_nDamageReduction;
 	public final int getDamageReductionByArmor() {
 		return m_nArmorDamageReduction + (short) (pumpedCarryArmorAndAccuracy >>> 16);
+	}
+
+	public final int getBaseArmorDamageReduction() {
+		return m_nArmorDamageReduction;
 	}
 
 	public final void addDamageReductionByArmor(int i) {

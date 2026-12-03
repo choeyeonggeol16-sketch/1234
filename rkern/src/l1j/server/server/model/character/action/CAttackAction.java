@@ -18,6 +18,7 @@ import l1j.server.server.model.Instance.L1ClanJoinInstance;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1GuardianInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.item.EquipmentBlessing;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -27,6 +28,7 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.character.transform.CTransformCombatData;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.character.combat.attack.CLegendaryWeaponMagic;
 import l1j.server.server.model.character.combat.attack.DamageReductionHelper;
 import l1j.server.server.model.character.combat.attack.HitEvasionModel;
 import l1j.server.server.model.character.combat.attack.KeylinkBalanceConfig;
@@ -40,6 +42,7 @@ import l1j.server.server.model.character.combat.attack.L1WeaponDurabilityHelper;
 import l1j.server.server.model.character.combat.attack.NpcStatusAttackHelper;
 import l1j.server.server.model.character.combat.attack.TargetSizeHelper;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.mortalbody.MortalBodyProcEngine;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.animation.EActionCodes;
@@ -50,6 +53,9 @@ import l1j.server.server.model.character.skill.helper.WeakExposeHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.gametime.CGameTime;
+import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
+import l1j.server.server.model.inventory.EquipmentEnchantOptions;
+import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.model.map.CGeoData;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -543,7 +549,7 @@ public final class CAttackAction extends CNewAction {
             }
         }
 
-        final boolean reducedPhysicalHit = attack.calculateDamage();
+        final boolean reducedPhysicalHit = attack.calculateDamage(true);
         if (type == AttackTargetDataType.PC_PC) {
             if (attack.bIsHit && attack._weaponType2 != 17)
                 attack.addPcPoisonAttack(attack._pc, attack._targetPc);
@@ -773,6 +779,7 @@ public final class CAttackAction extends CNewAction {
 
 	public boolean bIsCritical = false;
 
+	private long itemTriggerSounds;
 	private int nDamage = 0;
 	private int _effex = 0;
 
@@ -806,6 +813,7 @@ public final class CAttackAction extends CNewAction {
 	private int _weaponBless = 1;
 
 	private int _weaponEnchant = 0;
+    private int weaponEnchantDamage;
 
 
 	private int _weaponMaterial = 0;
@@ -872,13 +880,14 @@ public final class CAttackAction extends CNewAction {
         reactionGeometryInvalidated = false;
         _statusDamage = _hitRate = _calcType = 0;
         bIsHit = bIsCritical = false;
+        itemTriggerSounds = 0L;
         _edoryuDouble = _doubleBreak = _burning = _cycloneProc = false;
         _crash = _fury = _burningSlashProc = false;
         nDamage = _effex = _attckGrfxId = _attckActId = 0;
         _weaponId = _weaponType = _weaponType2 = 0;
         _weaponAddHit = _weaponAddDmg = _weaponSmall = _weaponLarge = weaponQuality = 0;
         _weaponBless = 1;
-        _weaponEnchant = _weaponMaterial = 0;
+        _weaponEnchant = weaponEnchantDamage = _weaponMaterial = 0;
         _weaponDoubleDmgChance = _weaponAttrLevel = _attackType = 0;
         _leverage = 10;
     }
@@ -919,6 +928,7 @@ public final class CAttackAction extends CNewAction {
 				_weaponLarge = weapon.getItem().getDmgLarge();
 				_weaponBless = weapon.getItem().getBless();
                 _weaponEnchant = _weaponType == 0 ? 0 : weapon.getEnchantLevel();
+                weaponEnchantDamage = weapon.getItem().getWeaponEnchantDamage(_weaponEnchant);
 				_weaponMaterial = weapon.getItem().getMaterial();
 				if (_weaponType == 20) { // 아로의 취득
 					_arrow = _pc.getInventory().getArrow();
@@ -1275,12 +1285,13 @@ public final class CAttackAction extends CNewAction {
 
 	
 	public int calcDamage() {
-		calculateDamage();
+		calculateDamage(false);
 		return nDamage;
 	}
 
     /** True when a confirmed physical hit computes zero damage without a calculation failure. */
-    private boolean calculateDamage() {
+    private boolean calculateDamage(boolean triggerItems) {
+        itemTriggerSounds = 0L;
         if (isUnarmedPcAttack()
                 && !CTransform.canAttackWithoutWeapon(_pc.getCurrentSpriteId())) {
             bIsHit = false;
@@ -1292,10 +1303,10 @@ public final class CAttackAction extends CNewAction {
 		try {
 			switch (calcType) {
 			case PC_PC:
-				dmg = calcPcPcDamage();
+				dmg = calcPcPcDamage(triggerItems);
 				break;
 			case PC_NPC:
-				dmg = calcPcNpcDamage();
+				dmg = calcPcNpcDamage(triggerItems);
 				break;
 			case NPC_PC:
 				dmg = (_npc instanceof L1CompanionInstance || _npc instanceof DogFightInstance) ? do_calc_damage_companion(_npc) : calcNpcPcDamage();
@@ -1313,6 +1324,7 @@ public final class CAttackAction extends CNewAction {
             // Never commit the last hit or send a success proc for a failed calculation.
             bIsHit = false;
             bIsCritical = false;
+            itemTriggerSounds = 0L;
             _edoryuDouble = _doubleBreak = _burning = _cycloneProc = false;
             _crash = _fury = _burningSlashProc = false;
             nDamage = 0;
@@ -1332,7 +1344,11 @@ public final class CAttackAction extends CNewAction {
 	}
 
 	/** 플레이어 -> 플레이어 대미지 판정 **/
-	public int calcPcPcDamage() {	
+	public int calcPcPcDamage() {
+        return calcPcPcDamage(false);
+    }
+
+    private int calcPcPcDamage(boolean triggerItems) {
 		if (_pc == null || _targetPc == null) return 0;
         if (isUnarmedPcAttack()) return rollUnarmedDamage();
 
@@ -1348,7 +1364,7 @@ public final class CAttackAction extends CNewAction {
             return Math.max(0, magicDamage);
         }
 
-		int dmg = calcPcDamageByTable(_targetPc, true);
+		int dmg = calcPcDamageByTable(_targetPc, true, triggerItems);
 		
 		 // PVP 변신 데미지
 	    // PvP polymorph bonus is already owned by current target receiveDamage.
@@ -1372,26 +1388,22 @@ public final class CAttackAction extends CNewAction {
 	    
 
 	    // 공통 DR (확률/고정/퍼센트)
-	    dmg = DamageReductionHelper.applyAllDamageReductions(
-	            _targetPc, _pc,
-	           false,
-	           false,
-	            dmg, _burning, _fury
-	    );
+	    dmg = DamageReductionHelper.applyPcPhysicalDamageReductions(_targetPc,
+	            _weaponId, _weaponEnchant, L1AttackHelper.isRangedByType1(_weaponType), dmg, _burning, _fury);
 	    if (dmg <= 0) { bIsHit = false; return 0; }
 	    return dmg;
 	}
 
 
 	/** 플레이어 -> 엔피시 대미지 판정 **/
-	private int calcPcNpcDamage() {
+	private int calcPcNpcDamage(boolean triggerItems) {
 		if (_pc == null || _targetNpc == null) return 0;
         if (isUnarmedPcAttack()) return rollUnarmedDamage();
 		
         // Keylink bypasses the STR/DEX physical damage table and its procs.
         int dmg = _weaponType2 == 17
                 ? calcKeylinkDamage(_targetNpc, false)
-                : calcPcDamageByTable(_targetNpc, false);
+                : calcPcDamageByTable(_targetNpc, false, triggerItems);
 		
 		// 몬스터 데미지 감소
 		dmg -= calcNpcDamageReduction();
@@ -1555,6 +1567,10 @@ public final class CAttackAction extends CNewAction {
         // Keylink magic critical is 1.25x, not the spell critical's 1.5x.
         int critChance = _pc.GetStatMCriticalProb()
                 + (int) (_pc.getBaseMagicCritical() * Config.CHARACTER_MAGICCRI_RATE);
+        if (_weaponId == 202012) {
+            critChance += EquipmentEnchantOptions.legendaryWeaponModifier(
+                    _weaponId, _weaponEnchant, ItemStat.MAGIC_CRITICAL_RATE);
+        }
         if (_pc.hasSkillEffect(L1SkillId.LIND_MAAN)
                 || _pc.hasSkillEffect(L1SkillId.SHAPE_MAAN)
                 || _pc.hasSkillEffect(L1SkillId.LIFE_MAAN)) {
@@ -1569,7 +1585,7 @@ public final class CAttackAction extends CNewAction {
                 + weapon.getItem().getMagicDmgModifier()
                 + _weaponAddDmg; // original weapon bonus + weapon_damage DB snapshot
         final int beforeMr = EquipmentBlessing.applyWeaponQuality(
-                Math.max(0, scaled + _weaponEnchant + magicBonus), weaponQuality);
+                Math.max(0, scaled + weaponEnchantDamage + magicBonus), weaponQuality);
         final int mh = _pc.getTotalMagicHitup();
         final int mrMinusMh = target.GetMDefendBySkill() - mh;
         final int defenderType = target instanceof L1PcInstance defender ? defender.getType() : -1;
@@ -1651,7 +1667,7 @@ public final class CAttackAction extends CNewAction {
         return Math.max(0.0, 0.6 - 0.01 * (effectiveMr / 10));
     }
 
-    private int calcPcDamageByTable(final L1Character target, final boolean pvp) {
+    private int calcPcDamageByTable(L1Character target, boolean pvp, boolean triggerItems) {
         if (_pc == null || target == null) return 0;
         
         // -------------------------
@@ -1677,7 +1693,7 @@ public final class CAttackAction extends CNewAction {
         // B: 무기 고유 추가 타격
         final int B = _weaponAddDmg;
         // C: 인챈트 수
-        final int C = _weaponEnchant;
+        final int C = weaponEnchantDamage;
         // E: 장비·버프 등 캐릭터의 추가 타격
         int E = _pc.GetPAttackBonus(ranged);
         
@@ -1704,11 +1720,12 @@ public final class CAttackAction extends CNewAction {
         // -------------------------		
 	    final int loss = (weapon != null) ? weapon.get_durability() : 0;
 		
-        final boolean hasSkill = _pc.hasSkillEffect(L1SkillId.QUAKE)
-        		|| _pc.hasSkillEffect(L1SkillId.ELEMENTAL_FIRE)
-        		|| _pc.hasSkillEffect(L1SkillId.BURNING_SPIRIT)
-        		|| _pc.hasSkillEffect(L1SkillId.BLOW_ATTACK)
-        		|| _pc.hasSkillEffect(L1SkillId.CYCLONE);
+        final boolean hasSkill = ranged
+                ? _pc.hasSkillEffect(L1SkillId.CYCLONE)
+                : _pc.hasSkillEffect(L1SkillId.QUAKE)
+                    || _pc.hasSkillEffect(L1SkillId.ELEMENTAL_FIRE)
+                    || _pc.hasSkillEffect(L1SkillId.BURNING_SPIRIT)
+                    || _pc.hasSkillEffect(L1SkillId.BLOW_ATTACK);
         
         final int flags = L1SkillProcHelper.rollAllFlags(
                 _pc, ranged, type1, itemId, _weaponDoubleDmgChance, hasSkill
@@ -1732,7 +1749,10 @@ public final class CAttackAction extends CNewAction {
         _edoryuDouble = (critMode == L1DamageCalcHelper.WeaponCritMode.DUAL_DOUBLE);
 
         final boolean soulFlameMax = L1SkillProcHelper.isSoulOfFlameMax(_pc, ranged);
-        final boolean forceMaxRandom = critProc || soulFlameMax;
+        final int armorCritical = triggerItems && !critProc && !soulFlameMax
+                ? CItemTriggerSkills.criticalSound(_pc, ranged ? Kind.RANGED_CRITICAL : Kind.MELEE_CRITICAL)
+                : 0;
+        final boolean forceMaxRandom = critProc || soulFlameMax || armorCritical != 0;
 
         int dmg = L1DamageCalcHelper.calcDamage(A_min, A_max, B, C, E, F, G, H,
                 loss, weaponAttr, critMode, _doubleBreak, false, forceMaxRandom, weapon != null
@@ -1740,7 +1760,7 @@ public final class CAttackAction extends CNewAction {
         dmg = EquipmentBlessing.applyWeaponQuality(dmg, weaponQuality);
 
         // 일루션 아바타, 큐브아바타 데미지 +10처리
-        dmg = L1AttackHelper.applyAvatarPhysicalAtkPlus10(_pc, dmg);
+        dmg = L1AttackHelper.applyAvatarPhysicalAtkPlus10(_pc, ranged, dmg);
 
         // 타겟 PC 배율 후처리
         dmg = L1AttackHelper.applyTargetPcStatusMultipliers(_targetPc, dmg);
@@ -1772,8 +1792,11 @@ public final class CAttackAction extends CNewAction {
         // 체인소드(약점노출) 
         dmg += WeakExposeHelper.applyPowExposeOnHit(_pc, target, weapon, type2, dmg);
 
-        
-       
+        if (triggerItems) {
+            final long accessory = CItemTriggerSkills.bonusPhysicalHit(_pc);
+            dmg += (int) accessory;
+            itemTriggerSounds = CItemTriggerSkills.packAttackSounds(armorCritical, (int) (accessory >>> 32));
+        }
         return dmg;
     }
     
@@ -1815,7 +1838,8 @@ public final class CAttackAction extends CNewAction {
 		}
 	}
     public boolean calculateReactionDamage(boolean inferno) {
-        final boolean reducedPhysicalHit = calculateDamage();
+        // Mortal Body and Inferno also commit the original hit after their retaliation.
+        final boolean reducedPhysicalHit = calculateDamage(true);
         if (inferno) nDamage = Math.max(0, nDamage / 2);
         return reducedPhysicalHit;
     }
@@ -2084,6 +2108,13 @@ public final class CAttackAction extends CNewAction {
                 // Damage reduction preserves the old miss visual. Validate this hit independently.
                 && (hit || (capturePcAttackTiles() && hasPcAttackSight() && isPcAttackInRange(false)));
         if (hit) {
+            final int magicEffect = normalAttack && nDamage > 0
+                    ? CLegendaryWeaponMagic.effectId(_weaponId) : 0;
+            final int magicDamage = magicEffect == 0 ? 0
+                    : CLegendaryWeaponMagic.rollDamage(_pc, _target, _weaponId, _weaponEnchant);
+            if (magicDamage > 0) {
+                nDamage = (int) Math.min(Integer.MAX_VALUE, (long) nDamage + magicDamage);
+            }
 			try {
 				if (_calcType == PC_PC || _calcType == NPC_PC) {
 					commitPc(0);
@@ -2094,6 +2125,13 @@ public final class CAttackAction extends CNewAction {
                 LOG.log(Level.SEVERE, "Attack HP commit failed: type=" + _calcType
                         + " target=" + nTargetId, e);
                 throw e;
+            }
+            if (magicDamage > 0 && nDamage > 0) {
+                try {
+                    SC_SkillSound.sendAndBroadcast(_target, magicEffect);
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Weapon magic effect failed: target=" + nTargetId, failure);
+                }
             }
 		}
 
@@ -2106,11 +2144,11 @@ public final class CAttackAction extends CNewAction {
 			if (!CCreatureSkillMod.CanGetDamageHP(_targetPc))
 				nDamage = 0;
             if (isUnarmedPcAttack()) _targetPc.receiveUnarmedPhysicalDamage(_pc, nDamage + dmg);
-            else _targetPc.receiveDamage(_pc, nDamage + dmg);
+            else _targetPc.receiveItemTriggerHit(_pc, nDamage + dmg, false, itemTriggerSounds);
 		} else if (_calcType == NPC_PC) {
 			if (!CCreatureSkillMod.CanGetDamageHP(_targetPc))
 				nDamage = 0;
-			_targetPc.receiveDamage(_npc, nDamage + dmg);
+			_targetPc.receiveItemTriggerHit(_npc, nDamage + dmg, false, 0L);
 		}
 	}
 
@@ -2119,7 +2157,12 @@ public final class CAttackAction extends CNewAction {
 			if (!CCreatureSkillMod.CanGetDamageHP(_targetNpc))
 				nDamage = 0;
 			damageNpcWeaponDurability(); // 무기를 손상시킨다.
-			_targetNpc.receiveDamage(_pc, nDamage + dmg);
+            final int damage = nDamage + dmg;
+            if (damage > 0 && itemTriggerSounds != 0L && _targetNpc.getClass() == L1MonsterInstance.class) {
+                ((L1MonsterInstance) _targetNpc).receiveItemTriggerHit(_pc, damage, itemTriggerSounds);
+            } else {
+                _targetNpc.receiveDamage(_pc, damage);
+            }
 		} else if (_calcType == NPC_NPC) {
 			if (!CCreatureSkillMod.CanGetDamageHP(_targetNpc))
 				nDamage = 0;
@@ -2288,7 +2331,8 @@ public final class CAttackAction extends CNewAction {
 		if (weapon != null) {
 			if (weapon.getItem().getType() == 3) {
 				damage = Math.round(
-						(weapon.getItem().getDmgLarge() + weapon.getEnchantLevel() + weapon.getItem().getDmgModifier())
+						(weapon.getItem().getDmgLarge() + weapon.getItem().getWeaponEnchantDamage(weapon.getEnchantLevel())
+                                + weapon.getItem().getDmgModifier())
 								* Config.Counter);
 			}
 
@@ -2297,7 +2341,8 @@ public final class CAttackAction extends CNewAction {
 		if (weapon != null && _targetPc.hasSkillEffect(L1SkillId.카배마스터)) {
 
 			int 회복 = (int) ((double) Math.round(
-					(weapon.getItem().getDmgLarge() + weapon.getEnchantLevel() + weapon.getItem().getDmgModifier())
+					(weapon.getItem().getDmgLarge() + weapon.getItem().getWeaponEnchantDamage(weapon.getEnchantLevel())
+                            + weapon.getItem().getDmgModifier())
 							* Config.카배회복량));
 			int 최종회복 = GameRandom.nextInt(30) + 회복;
 			_targetPc.setCurrentHp(_targetPc.getCurrentHp() + 최종회복);

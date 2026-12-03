@@ -981,32 +981,6 @@ public class L1ItemInstance extends CWorldObject {
 	}
 
 
-	public static boolean 추타2무기(int itemId) {
-		switch (itemId) {
-		case 12:
-		case 61:
-		case 66:
-		case 86:
-		case 134:		
-		case 202013:
-		case 202014:
-		case 202011:
-		case 202012:
-		case 14012:
-		case 14061:
-		case 14066:
-		case 14086:
-		case 14134:		
-		case 2202013:
-		case 2202014:
-		case 2202011:
-		case 2202012:
-	
-			return true;
-		}
-
-		return false;
-	}
 	public void 잠재력(ItemPresentOutStream 템) {
 		if (Config.잠재력활성화) DollPotentialEffects.writeTooltip(템, get_item_level());
 	}
