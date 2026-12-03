@@ -8,7 +8,6 @@ import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.character.combat.attack.L1AttackHelper;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
 import l1j.server.server.model.character.scheduler.CRegenController;
@@ -32,8 +31,6 @@ import l1j.server.server.utils.eKind;
 /** Builds weapon, armor and accessory tooltips from the equipped stat definitions. */
 final class EquipmentOptionPresentation {
     private static final int WINDBLADE_DAGGER_ID = 12;
-    private static final int CRIMSON_SHADOW_DUAL_BLADES_ID = 86;
-    private static final int KRONOS_FEAR_ID = 202013;
 
     private enum Line {
         STR(8, "힘"),
@@ -191,24 +188,22 @@ final class EquipmentOptionPresentation {
         writeHeader(item, out, weapon, enchant, enchantAc, bonuses[acIndex] - enchantAc);
         final boolean ranged = weapon && (template.getType1() == 20 || template.getType1() == 62);
         final int weaponEnchantDamage = weapon ? template.getWeaponEnchantDamage(enchant) : 0;
-        final boolean keylink = weapon && template.getType() == 17;
         final boolean extraEnchantDamage = weapon && enchant > 0 && weaponEnchantDamage != enchant;
-        final boolean exactWeaponHit = extraEnchantDamage && !keylink;
-        // A zero-base keylink has no native damage row on which to show its enhancement.
-        final boolean exactMeleeDamage = weapon && (itemId == TitanProcEngine.TITAN_WEAPON_ID
-                || itemId == CRIMSON_SHADOW_DUAL_BLADES_ID || itemId == KRONOS_FEAR_ID
-                || (keylink && extraEnchantDamage));
-        final Line weaponHitLine = ranged ? Line.BOW_HIT : Line.HIT;
+        final Line weaponDamageLine = ranged ? Line.BOW_DAMAGE : Line.MELEE_DAMAGE;
         final int configuredMagicCritical = (int) (bonuses[ItemStat.BASE_MAGIC_CRITICAL.ordinal()]
                 * Config.CHARACTER_MAGICCRI_RATE);
         for (Line line : LINES) {
             long value = line.base(item, owner, weapon, ranged, configuredMagicCritical);
             for (ItemStat stat : line.bonuses) value += bonuses[stat.ordinal()];
-            if (exactMeleeDamage && line == Line.MELEE_DAMAGE) {
-                writeWeaponModifier(out, line, value, weaponEnchantDamage);
-            } else if (exactWeaponHit && line == weaponHitLine) {
-                writeWeaponModifier(out, line, value, L1AttackHelper.weaponEnchantHitBonus(enchant));
-            } else if (line == Line.HIT || (value < 0 && line.exactTextLabel != null)) {
+            if (extraEnchantDamage && line == weaponDamageLine) {
+                // The native weapon damage record precedes its base damage option.
+                out.writeWeaponDmg(weaponEnchantDamage, weaponEnchantDamage);
+                if (value == 0) {
+                    out.writeNumericOption(line.opcode, 0, 1);
+                    continue;
+                }
+            }
+            if (line == Line.HIT || (value < 0 && line.exactTextLabel != null)) {
                 out.writeNativeOptionOrText(line.opcode, value, line.exactTextLabel, itemId, enchant);
             } else {
                 out.writeNativeOption(line.opcode, value);
@@ -237,13 +232,6 @@ final class EquipmentOptionPresentation {
         if (!compact) {
             writeDetails(item, out, registered, bonuses, describedTrigger, nativeHpDrain);
             CSetItem.writeTooltip(item, out);
-        }
-    }
-
-    private static void writeWeaponModifier(ItemPresentOutStream out, Line line, long base, int enchantBonus) {
-        if (base != 0 || enchantBonus != 0) {
-            out.writeRequiredText(line.exactTextLabel + ": " + base
-                    + (enchantBonus == 0 ? "" : signed(enchantBonus)));
         }
     }
 

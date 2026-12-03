@@ -255,7 +255,7 @@ public class ItemPresentOutStream extends BinaryOutputStream {
         if (first < 0 || first > 0xff || second < 0 || second > 0xff) return false;
         return switch (opcode) {
             case 64, 95 -> (first == 0) == (second == 0);
-            case 65 -> true;
+            case 65, 107 -> true;
             default -> false;
         };
     }
@@ -774,11 +774,9 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 		writePositiveC(103, Dmg);
 	}
 
-	// TODO 대미지 표기
+	// Native small/large weapon enhancement damage.
 	public void writeWeaponDmg(int SmallDmg, int LargeDmg) {
-		writeC(107);
-		writeC(SmallDmg);
-		writeC(LargeDmg);
+		writeNativePair(107, SmallDmg, LargeDmg);
 	}
 
 	// TODO 무기 속성 대미지
