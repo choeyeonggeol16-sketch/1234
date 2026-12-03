@@ -183,24 +183,21 @@ final class EquipmentOptionPresentation {
         } else {
             EquipmentBlessing.collectArmorTooltipModifiers(item, bonuses);
         }
-        writeHeader(item, out, weapon, enchant, enchantAc, bonuses[acIndex] - enchantAc);
         final int weaponEnchantDamage = weapon ? template.getWeaponEnchantDamage(enchant) : 0;
         final boolean extraEnchantDamage = weapon && enchant > 0 && weaponEnchantDamage != enchant;
+        writeHeader(item, out, weapon, enchant, enchantAc, bonuses[acIndex] - enchantAc,
+                extraEnchantDamage ? weaponEnchantDamage : 0);
         final Line weaponDamageLine = ranged ? Line.BOW_DAMAGE : Line.MELEE_DAMAGE;
         final int configuredMagicCritical = (int) (bonuses[ItemStat.BASE_MAGIC_CRITICAL.ordinal()]
                 * Config.CHARACTER_MAGICCRI_RATE);
         for (Line line : LINES) {
             long value = line.base(item, owner, weapon, ranged, configuredMagicCritical);
             for (ItemStat stat : line.bonuses) value += bonuses[stat.ordinal()];
-            if (extraEnchantDamage && line == weaponDamageLine) {
-                // The native weapon damage record precedes its base damage option.
-                out.writeWeaponDmg(weaponEnchantDamage, weaponEnchantDamage);
-                if (value == 0) {
-                    out.writeNumericOption(line.opcode, 0, 1);
-                    continue;
-                }
+            if (extraEnchantDamage && line == weaponDamageLine && value == 0) {
+                out.writeNumericOption(line.opcode, 0, 1);
+            } else {
+                out.writeNativeOption(line.opcode, value);
             }
-            out.writeNativeOption(line.opcode, value);
         }
         final int sharedPotionBonus = bonuses[ItemStat.POTION_AMT.ordinal()];
         out.writeNativePair(65, sharedPotionBonus + bonuses[ItemStat.POTION_RECOVERY_AMOUNT.ordinal()],
@@ -277,7 +274,7 @@ final class EquipmentOptionPresentation {
     }
 
     private static void writeHeader(L1ItemInstance item, ItemPresentOutStream out, boolean weapon,
-            int enchant, int enchantAc, int bonusAc) {
+            int enchant, int enchantAc, int bonusAc, int weaponEnchantDamage) {
         final L1Item template = item.getItem();
         final long displayedEnchant;
         if (weapon) {
@@ -293,8 +290,9 @@ final class EquipmentOptionPresentation {
         if (!weapon) out.writeH(-1);
         out.writeD(item.getWeight());
 
-        // Option 2 carries the weapon's enchant level or the armor defense delta.
+        // Keep the separate weapon damage pair directly after the raw enchant.
         out.writeNativeOption(2, displayedEnchant);
+        if (weaponEnchantDamage != 0) out.writeWeaponDmg(weaponEnchantDamage, weaponEnchantDamage);
         out.writeNativeOption(56, -(long) bonusAc);
         if (template.isTwohandedWeapon()) out.writeTwoHand();
         if (item.get_durability() != 0) out.writeDurability(item.get_durability());
