@@ -7,7 +7,6 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
-import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.inventory.CSetItem;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.inventory.EquipmentTraits;
@@ -234,9 +233,6 @@ final class EquipmentOptionPresentation {
         }
         if (itemId < 22200 || itemId > 22211) return false;
         out.writeMagic2(template.getMagicName());
-        if (itemId >= 22208) {
-            out.writeNativeOption(108, CRegenController.VALAKAS_MP_REGEN_AMOUNT);
-        }
         return true;
     }
 
