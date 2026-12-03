@@ -39,6 +39,7 @@
 | 운영 경고 3건 | 할파스 characters.halphas_divine_reuse_until DB 마이그레이션/로그인 로드, 툴팁 48(-3) 및 2(200) 실제 표현 원인 해결. 정상 능력치·쿨타임 보존, 경고 숨기기 금지. 5.15 참조 |
 | 타이탄 FX 및 피해0 모션 | 타이탄 락/블릿/매직 SELF 전용, 모탈바디/카베/인페르노 기존 주변 방송 유지. 물리·마법 최종 피해0 피격 모션 금지, 공격/시전 및 유효 타격 계약 보존. 5.16 참조 |
 | 마법인형 헬 파이어 FX | 데스나이트 인형 DeathKnightEffect=13576, 무기 헬 파이어 및 다른 인형 변경 금지. 5.17 참조 |
+| 여관 NPC 입장 FX | NPC enter 경로 showEffect=false 확인. 기존 텔레포트 169 활성화, 다른 무이펙트 입장 및 정상 열쇠/복제맵 동작 보존. 5.18 참조 |
 | 실행 구조 | NC식 기존 CCreatureTrigger/CItemTriggerSkills/CCreatureSkillMod, 현재 소유 실행 및 CIO Timing Wheel 활용. 기존 기능 보존, 신규 worker/queue/락/per-hit 객체 남발 금지 |
 
 위 발동 연계는 사용자가 지정한 본서버 재현 목표다. 모든 세부 상호작용이 2018년 NC 서버에서 동일했다는 독립 원본 증명까지 확보하지는 못했다. 아래의 blocked/다단/동시성 세부 순서는 안전한 구현안으로 명시하고 실제 역사적 증거/인게임 실험에서 확정한다.
@@ -1200,6 +1201,21 @@ ALTER TABLE characters
 - 실제 확인 기준 e7c952474b2a8d1945ba97458a1938032f0d121c의 [MagicDollCombatConfig.java L75~78](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/ItemSkill/Doll/MagicDollCombatConfig.java#L75-L78): DeathKnightEffect의 기존 기본값은 11660이다. 외부 설정 경로는 ./config/MagicDollProc.properties이다. 최신 소스와 실제 운영 설정을 대조하여 해당 기본값 및 배포/운영 설정의 DeathKnightEffect=13576을 일치시킨다. 신규 스크립트로 이미 이관된 경우 현재 단일 정의 원천만 수정하고 구 설정을 되살리지 않는다. 이미 13576이 정상 적용된 상태라면 변경하지 않는다.
 - [MagicDollCombatProcs.java L35~45, L87~95](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/ItemSkill/Doll/MagicDollCombatProcs.java#L35-L95): DEATH 발동은 rates.deathFx()를 읽어 기존 sendDollAndBroadcast 경로로 전송한다. 기존 발동 확률, 피해 산식, 이레이즈/치명타, 실제 유효 피해 판정, 인형 소유 및 방송 범위는 변경하지 않는다. 5.7의 사망 대상 발동 방지 및 유효한 마지막 타격 계약을 준수한다.
 - 강제 성공 및 실패 RNG, 일반/축복 등 실제 DEATH 프로필을 사용하는 인형, 유효 PC/NPC 타격 및 사망 대상, 설정 리로드/재시작에서 정상 발동 시 13576이 정확히 1회 전송되고 실패/무효 대상에는 발동하지 않는지 확인한다. 실제 클라이언트 화면에서 그래픽 확인. 무기 헬 파이어 및 흑장로/늑대인간/4대 용 인형 등 미관련 효과는 그대로 보존한다. 보고서만 갱신했으며 실제 설정·생산 코드 수정 및 인게임 검증은 아직 수행하지 않았다.
+
+### 5.18 여관 NPC 대화 입장 시 텔레포트 이펙트 누락 — 사용자 제보 및 실제 원인
+
+**여관 NPC에게 말을 걸어 방에 입장할 때 기존 텔레포트 이펙트 169가 정상적으로 나타나야 한다.** 현재 사용자는 실제 입장에는 성공하지만 이펙트가 나타나지 않는다고 제보했다.
+
+실제 소스 확인 기준 e7c952474b2a8d1945ba97458a1938032f0d121c:
+
+- [InnHelper.java L198~203](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/world/instance/inn/InnHelper.java#L198-L203): NPC 대화 명령 enter는 소지 여관 열쇠를 조회한 후 InnRoom.input(keys, pc)를 호출한다.
+- [InnRoom.java L71~110](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/world/instance/inn/InnRoom.java#L71-L110): 열쇠 직접 사용의 input(item, pc)는 room.in(item, pc, true)인 반면, NPC 대화 입장이 사용하는 input(items, pc)는 room.in(item, pc, false)이다. 이 false가 현재 소스에서 확인한 직접 원인이다.
+- [InnRoom.java L170~192](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/world/instance/inn/InnRoom.java#L170-L192): 유효 열쇠 및 입장 제한 검사 후 enterZone을 통해 pc.TeleportToLocation(..., 169, showEffect, false, false)를 호출한다.
+- [L1PcInstance.java L6139~6243](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L6139-L6243): startTeleport는 SC_Teleport 전송 이후 effectCheck && effectId>0일 때 기존 SC_SkillSound.sendPacked 및 broadcastFastPacked를 호출한다. NPC 대화 입장의 false로 인해 이 정상 경로가 생략된다.
+
+수정 지시: 최신 생산 SRC에서 동일 문제가 남아 있는지 먼저 확인한다. NPC enter 입장에만 showEffect=true를 전달하도록 최소 수정한다. 공용 배열 input은 다른 호출자가 사용할 수 있으므로 전역 false→true 일괄 치환하지 않는다. 필요하면 기존 InnRoom의 입장 helper에 boolean 인자를 전달하는 작은 overload/공통 내부 함수로 경로를 공유하고, 기존 silent 입장이 필요한 호출자의 동작은 유지한다. 이미 정상 구현되어 있다면 코드 변경 금지. 기존 텔레포트 파이프라인을 재사용하고 별도로 이펙트 패킷을 보내 중복 발동시키지 않는다. 정상 기존 여관 열쇠 직접 사용, 방/홀 임대, 키 만료·반납, 복제 맵/zone admission, 기존 스킬·맵 입장 금지, 세션·생명세대 및 타이밍 휠/ACK 처리를 보존한다. 공통 텔레포트/네트워크 구조 변경 금지.
+
+필수 검증: 일반 객실 및 혈맹 홀의 NPC 대화 입장에 성공할 때 본인과 기존 가시 범위에 정식 169 이펙트가 한 번만 전송되는지 패킷 및 실제 클라이언트로 확인한다. 기존 직접 열쇠 사용도 유지하고, 잘못된/만료된 키, 제한 스킬/맵, 닫힌 방, 중복 클릭/텔레포트 진행 중, 연결 종료 및 임대 만료 경계를 테스트한다. 입장 실패에 신규 이펙트가 생기거나 중복 입장/이펙트/텔레포트 잠금 잔류가 발생하지 않아야 한다. JDK21 전체 의존성 컴파일과 인게임 회귀 필수. 이번 커밋은 보고서만 갱신하며 생산 코드 및 실제 게임은 수정/검증하지 않았다.
 
 ## 6. 보존한 조사 원문 및 증거
 
