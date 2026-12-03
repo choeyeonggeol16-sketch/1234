@@ -140,16 +140,16 @@ public class L1SupportInstance extends L1NpcInstance {
 	//			boolean isMortalBody = false;
 	//			CAttackAction.attackPcNpc(attacker, this, false);
 	//			if (attack.calcHit()) {
-	//				L1Magic magic = null;
+	//				L1SkillFunc magic = null;
 	//				if (hasSkillEffect(L1SkillId.COUNTER_BARRIER)) {
-	//					magic = new L1Magic(this, attacker);
+	//					magic = new L1SkillFunc(this, attacker);
 	//					boolean isProbability = magic.calcProbabilityMagic(L1SkillId.COUNTER_BARRIER);
 	//					boolean isShortDistance = attack.isShortDistance();
 	//					if (isProbability && isShortDistance) {
 	//						isCounterBarrier = true;
 	//					}
 	//				} else if (hasSkillEffect(L1SkillId.MORTAL_BODY)) {
-	//					magic = new L1Magic(this, attacker);
+	//					magic = new L1SkillFunc(this, attacker);
 	//					boolean isProbability = magic.calcProbabilityMagic(L1SkillId.MORTAL_BODY);
 	//					boolean isShortDistance = attack.isShortDistance();
 	//					if (isProbability && isShortDistance) {

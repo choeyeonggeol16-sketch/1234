@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Magic;
+import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1TowerInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -76,7 +76,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Magic
         // =====================================================
-        final L1Magic magic = new L1Magic(user, target,
+        final L1SkillFunc magic = new L1SkillFunc(user, target,
                 su.hdSkillUseType() != L1SkillUse.TYPE_GMBUFF, su.skillSnapshot());
         magic.setLeverage(su.getLeverage());
 

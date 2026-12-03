@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.skill;
 
+import l1j.server.Config;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.SpellDamageFormula;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -15,6 +16,20 @@ public final class CSkillEffect_i_m_attack {
         for (int i = 0; i < skill.getDamageDiceCount(); ++i)
             damage += 1 + GameRandom.nextInt(skill.getDamageDice());
         return Math.clamp(damage, 0, Integer.MAX_VALUE);
+    }
+
+    /** Weapon magic uses the same character critical stats as ordinary spells. */
+    public static int characterMagicCriticalChance(L1PcInstance pc) {
+        return Math.clamp((long) characterMagicCriticalBase(pc, pc.GetStatMCriticalProb())
+                + pc.get_magic_critical_rate(), 0, 100);
+    }
+
+    public static int characterMagicCriticalBase(L1PcInstance pc, int chance) {
+        if (pc.hasSkillEffect(L1SkillId.LIND_MAAN) || pc.hasSkillEffect(L1SkillId.SHAPE_MAAN)
+                || pc.hasSkillEffect(L1SkillId.LIFE_MAAN)) {
+            chance++;
+        }
+        return (int) (chance + pc.getBaseMagicCritical() * Config.CHARACTER_MAGICCRI_RATE);
     }
 
     private static int elementalResistance(L1Character target, int element, MagicBalance balance) {

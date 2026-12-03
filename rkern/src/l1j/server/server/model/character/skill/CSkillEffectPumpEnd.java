@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.Config;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.L1Magic;
+import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -2126,7 +2126,7 @@ public final class CSkillEffectPumpEnd {
 			L1NpcInstance npc = (L1NpcInstance) cha;
 			SC_SkillSound.broadcastFast(npc, npc.getId(), 17872);
 
-			L1Magic magic = new L1Magic(npc, cha);
+			L1SkillFunc magic = new L1SkillFunc(npc, cha);
 			int damage = GameRandom.nextInt(
 					Config.이터이차최소,
 					Config.이터이차최대);

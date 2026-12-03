@@ -50,23 +50,34 @@ WHERE s.skill_id IN (20032, 20167, 30082, 40007, 707041, 707056)
 
 -- Missing casts recovered from the L1J-KR 3.80 skills table, db/anfro.sql.
 -- Earth breath uses the current 800 ms reuse shared by sibling IDs 21001-21003.
+-- Build the seed rows first so MySQL 5.7 can filter existing rows in the outer SELECT.
 INSERT INTO npc_skills (
     skill_id, name, skill_level, skill_number, mpConsume, hpConsume, itemConsumeId,
     itemConsumeCount, reuseDelay, buffDuration, target, target_to, type, lawful, ranged,
     area, through, id, nameid, action_id, action_id2, action_id3, castgfx, castgfx2,
     castgfx3, sysmsgID_happen, sysmsgID_stop, sysmsgID_fail
 )
-SELECT 20029, '(추가)파이어 스톰(테베호루스)19번모션', 9, 5, 48, 0, 0, 0, 400, 0,
-    'none', 3, 64, 0, 4, 4, 0, 32, '$1,975 ', 19, 0, 0, 1819, 0, 0, 0, 0, 0
-WHERE NOT EXISTS (SELECT 1 FROM npc_skills WHERE skill_id = 20029)
-UNION ALL
-SELECT 21000, '유니드래곤(땅-불뿜기)', 0, 0, 45, 0, 0, 0, 800, 0,
-    'attack', 3, 64, 0, 3, 3, 0, 0, '', 18, 0, 0, 2510, 0, 0, 0, 0, 0
-WHERE NOT EXISTS (SELECT 1 FROM npc_skills WHERE skill_id = 21000)
-UNION ALL
-SELECT 21018, '해츨링(여-불날리기)', 0, 0, 50, 0, 0, 0, 0, 0,
-    'attack', 3, 64, 0, 5, 1, 0, 0, '', 18, 0, 0, 7367, 0, 0, 0, 0, 0
-WHERE NOT EXISTS (SELECT 1 FROM npc_skills WHERE skill_id = 21018);
+SELECT seed.*
+FROM (
+    SELECT 20029 AS skill_id, '(추가)파이어 스톰(테베호루스)19번모션' AS name,
+        9 AS skill_level, 5 AS skill_number, 48 AS mpConsume, 0 AS hpConsume,
+        0 AS itemConsumeId, 0 AS itemConsumeCount, 400 AS reuseDelay, 0 AS buffDuration,
+        'none' AS target, 3 AS target_to, 64 AS type, 0 AS lawful, 4 AS ranged,
+        4 AS area, 0 AS through, 32 AS id, '$1,975 ' AS nameid, 19 AS action_id,
+        0 AS action_id2, 0 AS action_id3, 1819 AS castgfx, 0 AS castgfx2,
+        0 AS castgfx3, 0 AS sysmsgID_happen, 0 AS sysmsgID_stop, 0 AS sysmsgID_fail
+    FROM DUAL
+    UNION ALL
+    SELECT 21000, '유니드래곤(땅-불뿜기)', 0, 0, 45, 0, 0, 0, 800, 0,
+        'attack', 3, 64, 0, 3, 3, 0, 0, '', 18, 0, 0, 2510, 0, 0, 0, 0, 0
+    FROM DUAL
+    UNION ALL
+    SELECT 21018, '해츨링(여-불날리기)', 0, 0, 50, 0, 0, 0, 0, 0,
+        'attack', 3, 64, 0, 5, 1, 0, 0, '', 18, 0, 0, 7367, 0, 0, 0, 0, 0
+    FROM DUAL
+) AS seed
+LEFT JOIN npc_skills AS existing ON existing.skill_id = seed.skill_id
+WHERE existing.skill_id IS NULL;
 
 -- The hatchling has only this action. Move it to the vacant first slot so
 -- the existing ordered action loader can reach it.

@@ -1,7 +1,7 @@
 package l1j.server.server.model.Instance;
 
 import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Magic;
+import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
@@ -75,7 +75,7 @@ public class L1EffectInstance extends L1NpcInstance {
                     }
                 }
 
-                final int damage = new L1Magic(this, pc).calcPcFireWallDamage();
+                final int damage = new L1SkillFunc(this, pc).calcPcFireWallDamage();
                 if (damage > 0) pc.receiveDamageWithMotion(this, damage, true);
 
             } else if (obj instanceof L1MonsterInstance) {
@@ -85,7 +85,7 @@ public class L1EffectInstance extends L1NpcInstance {
                     continue;
                 }
 
-                final int damage = new L1Magic(this, mob).calcNpcFireWallDamage();
+                final int damage = new L1SkillFunc(this, mob).calcNpcFireWallDamage();
                 if (damage > 0) mob.receiveDamageWithMotion(this, damage);
             }
         }

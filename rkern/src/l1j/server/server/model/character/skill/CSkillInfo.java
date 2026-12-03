@@ -5,7 +5,7 @@ import java.util.Iterator;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Magic;
+import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -363,7 +363,7 @@ public final class CSkillInfo {
     private record ContextualCast(CSkillEffectActivation.SkillHandler cast, ContextStartEffect start)
             implements CSkillEffectActivation.SkillHandler {
         @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse su, L1Character target,
-                L1Magic magic, int undeadType, Iterator<?> targets) {
+                L1SkillFunc magic, int undeadType, Iterator<?> targets) {
             return cast != null ? cast.handle(su, target, magic, undeadType, targets)
                     : CSkillEffectActivation.HandlerResult.NOT_HANDLED;
         }
@@ -485,7 +485,7 @@ public final class CSkillInfo {
         SC_OwnCharStatus2.send(pc);
     }
 
-    CSkillEffectActivation.HandlerResult activateSkillEffects(L1SkillUse su, L1Character target, L1Magic magic,
+    CSkillEffectActivation.HandlerResult activateSkillEffects(L1SkillUse su, L1Character target, L1SkillFunc magic,
             int undeadType, Iterator<?> targets) {
         if (start != null) {
             final int skillId = su.hdSkillId();

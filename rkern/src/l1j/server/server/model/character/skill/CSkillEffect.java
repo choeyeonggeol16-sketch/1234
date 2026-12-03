@@ -4,12 +4,12 @@ import java.util.Iterator;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Magic;
+import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.character.effect.paralysis.CurseParalysis;
 
 /** Shared execution contract for the separate cast, lifetime and stat stages. */
 interface CSkillEffect {
-    default CSkillEffectActivation.HandlerResult instant(L1SkillUse cast, L1Character target, L1Magic magic,
+    default CSkillEffectActivation.HandlerResult instant(L1SkillUse cast, L1Character target, L1SkillFunc magic,
             int undeadType, Iterator<?> targets) {
         return CSkillEffectActivation.HandlerResult.NOT_HANDLED;
     }
@@ -182,7 +182,7 @@ interface CSkillEffect {
 
     record DamagePoison(int interval, int damage, boolean activeEffect, int duration) implements CSkillEffectActivation.SkillHandler {
         @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse cast, L1Character target,
-                L1Magic magic, int undeadType, Iterator<?> targets) {
+                L1SkillFunc magic, int undeadType, Iterator<?> targets) {
             if (target != null) l1j.server.server.model.character.effect.poison.DamagePoison.doInfection(cast.hdUser(), target, interval, damage, activeEffect, duration);
             return CSkillEffectActivation.HandlerResult.HANDLED;
         }
@@ -192,7 +192,7 @@ interface CSkillEffect {
         CURSE, PETRIFY;
 
         @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse cast, L1Character target,
-                L1Magic magic, int undeadType, Iterator<?> targets) {
+                L1SkillFunc magic, int undeadType, Iterator<?> targets) {
             if (target == null) return CSkillEffectActivation.HandlerResult.HANDLED;
             if (this == CURSE || (!target.hasSkillEffect(L1SkillId.MOB_COCA) && !target.hasSkillEffect(L1SkillId.MOB_BASILL))) {
                 CurseParalysis.curse(target, cast.hdSkillId());
@@ -203,7 +203,7 @@ interface CSkillEffect {
 
     record RestoreMana(int amount) implements CSkillEffectActivation.SkillHandler {
         @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse cast, L1Character target,
-                L1Magic magic, int undeadType, Iterator<?> targets) {
+                L1SkillFunc magic, int undeadType, Iterator<?> targets) {
             if (target instanceof L1PcInstance pc) pc.setCurrentMp(pc.getCurrentMp() + amount);
             return CSkillEffectActivation.HandlerResult.HANDLED;
         }

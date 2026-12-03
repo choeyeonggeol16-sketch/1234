@@ -6,7 +6,6 @@ import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 import l1j.server.Config;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
@@ -34,7 +33,8 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.eKind;
-public class L1Magic { 
+/** Per-target spell resolution shared by skill casts and NPC effects. */
+public class L1SkillFunc {
 
     private final boolean ordinarySpell;
     private final CSkillDB definitions;
@@ -95,15 +95,15 @@ public class L1Magic {
 	}
 	
     /** Legacy/direct/weapon effects retain their existing damage rules. */
-    public L1Magic(L1Character attacker, L1Character target) {
+    public L1SkillFunc(L1Character attacker, L1Character target) {
         this(attacker, target, false);
     }
 
-    public L1Magic(L1Character attacker, L1Character target, boolean ordinarySpell) {
+    public L1SkillFunc(L1Character attacker, L1Character target, boolean ordinarySpell) {
         this(attacker, target, ordinarySpell, CSkillDB.getInstance());
     }
 
-    public L1Magic(L1Character attacker, L1Character target, boolean ordinarySpell, CSkillDB definitions) {
+    public L1SkillFunc(L1Character attacker, L1Character target, boolean ordinarySpell, CSkillDB definitions) {
         this.ordinarySpell = ordinarySpell;
         this.definitions = definitions;
 		if (attacker instanceof L1PcInstance) {
@@ -1149,7 +1149,7 @@ public class L1Magic {
 			}
 		}
 		
-        // Original src22 L1Magic triggers doll procs on PC->PC magic hits.
+        // The src22 spell resolver triggers doll procs on PC->PC magic hits.
         // Werewolf procs are physical-melee only, and cannot trigger from a spell.
         if (!ordinarySpell && _calcType == PC_PC && damage > 0) {
             damage = MagicDollCombatProcs.applyOnHit(_pc, _targetPc, damage, false);
@@ -1740,7 +1740,7 @@ public class L1Magic {
             } else if (singleTarget && spellHitEvents == CWeaponProcHit.DIRECT_SPELL) {
                 itemCriticalSound = CItemTriggerSkills.criticalSound(_pc, Kind.MAGIC_CRITICAL);
                 _CriticalDamage = itemCriticalSound != 0
-                        || GameRandom.isWinning(100, characterMagicCriticalChance(_pc));
+                        || GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(_pc));
             }
             final boolean disintegrate = skillId == DISINTEGRATE;
             final int lawfulBonus = disintegrate && getLawful() > 0
@@ -1787,7 +1787,7 @@ public class L1Magic {
 				break;
 			}
 
-			propCritical = characterMagicCriticalBase(_pc, propCritical);
+			propCritical = CSkillEffect_i_m_attack.characterMagicCriticalBase(_pc, propCritical);
             if (criticalOccur(propCritical)) magicDamage *= 1.5;
 		} else if (rnd <= 15) {
             magicDamage *= criticalCoefficient;
@@ -1845,11 +1845,6 @@ public class L1Magic {
 		}
 		return magicDamage;
 	}
-
-    public int calcHealing(int skillId) {
-        return CSkillEffect_i_heal.calculate(definitions, _pc != null ? _pc : _npc,
-                _targetPc != null ? _targetPc : _targetNpc, skillId, getLeverage());
-    }
 
 	/**
 	 * MR에 의한 마법 대미지 감소를 처리 한다 수정일자 : 2013.02.22 수정자 : 메르키스
@@ -1937,20 +1932,6 @@ public class L1Magic {
 			dmg *= 1.05D;
 		}
 		return dmg;
-	}
-
-	/** Weapon magic uses actual character stats without the ordinary spell's skill override. */
-	public static int characterMagicCriticalChance(L1PcInstance pc) {
-		return Math.clamp((long) characterMagicCriticalBase(pc, pc.GetStatMCriticalProb())
-				+ pc.get_magic_critical_rate(), 0, 100);
-	}
-
-	private static int characterMagicCriticalBase(L1PcInstance pc, int prop) {
-		if (pc.hasSkillEffect(LIND_MAAN) || pc.hasSkillEffect(SHAPE_MAAN) || pc.hasSkillEffect(LIFE_MAAN)) {
-			prop += 1;
-		}
-		prop += pc.getBaseMagicCritical() * Config.CHARACTER_MAGICCRI_RATE;
-		return prop;
 	}
 
 	private boolean criticalOccur(int prop) {

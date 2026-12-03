@@ -8,7 +8,6 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Magic;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.CSkillDB;
@@ -301,7 +300,7 @@ public final class CEnchantedWeaponMagic {
                     ? GameRandom.next(minimum, maximum) : GameRandom.nextIntOrFixed(minimum, maximum);
         };
         final boolean critical = armorCritical || (definition.critical()
-                && GameRandom.isWinning(100, L1Magic.characterMagicCriticalChance(attacker)));
+                && GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(attacker)));
         final int addedEnchantDamage = Math.clamp((long) definition.damagePerEnchant() * Math.max(0, enchant),
                 0, Integer.MAX_VALUE);
         final int damage;

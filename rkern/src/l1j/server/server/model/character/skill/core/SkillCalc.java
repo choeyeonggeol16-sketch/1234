@@ -1,9 +1,10 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Magic;
+import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
@@ -16,7 +17,7 @@ public enum SkillCalc {
     // =========================================================
     // ATTACK / HEAL damage
     // =========================================================
-    public int calcDamage(final L1SkillUse su, final L1Magic magic, final L1Character target) {
+    public int calcDamage(final L1SkillUse su, final L1SkillFunc magic, final L1Character target) {
         if (su == null || magic == null || target == null) return 0;
 
         final L1Skills skill = su.exSkill();
@@ -46,7 +47,7 @@ public enum SkillCalc {
         // HEAL
         // =====================================================
         if (skillType == L1Skills.TYPE_HEAL) {
-            int dmg = -magic.calcHealing(skillId);
+            int dmg = -CSkillEffect_i_heal.calculate(su.skillSnapshot(), user, target, skillId, su.getLeverage());
 
             final boolean waterLife = target.hasSkillEffect(L1SkillId.WATER_LIFE);
             final boolean pollute = target.hasSkillEffect(L1SkillId.POLLUTE_WATER);
@@ -75,7 +76,7 @@ public enum SkillCalc {
     // =========================================================
     // CURSE / PROBABILITY
     // =========================================================
-    public boolean calcProbability(final L1SkillUse su, final L1Magic magic, final L1Character target) {
+    public boolean calcProbability(final L1SkillUse su, final L1SkillFunc magic, final L1Character target) {
         if (su == null || magic == null || target == null) return false;
 
         final L1Skills skill = su.exSkill();
