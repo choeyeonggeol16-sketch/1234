@@ -92,6 +92,7 @@
 | S39 | 직업별 기본 PvP DR | A | 2018-10 클래스 케어: Lv60 기본 +1 누락. 기존 직업별 증가 분모 2/3/4는 유지. |
 | S40 | 리듀스 웨이트 | A | 2016-02-17 본서버 +480인데 REDUCE_WEIGHT는 +180 등록. 기본 MP50 및 복원·해제 경로 검증. |
 | S41 | 언데드 주야간/축복 피해 | B | 일본 NC 공식 재질 1~20 주야 동일, 야간 받는 피해 약 12.5% 감소. RKern 재질 야간 1~10, 별도 피해 감쇠 미확인. 축복 난수 KR/JP 차이 및 대상 판정 독립 검증. |
+| S42 | 몬스터 자체 AC 랜덤 리덕션 | B | 대만 2016 서버 구현의 (10-AC)/7 랜덤 DR + 기존 DB 고정 DR. PC→몬스터 물리 피해 경로에 이관 검증. NC 공식으로 단정하지 않으며 PvP/플레이어 방어 제외. |
 
 ## 3. 실제 소스 및 재현 벡터 — 공격/치명타 (S01~S09)
 
@@ -341,6 +342,76 @@ C5 일본 공식 위키는 재질 추가 피해가 주야간 모두 1~20이라�
 | 기존 힐 마법 및 턴 언데드 | 사용자 지정 제외 사항 그대로 보존 |
 
 생산 메서드 고정 난수 테스트와 충분한 표본의 실제 공격 로그를 모두 검증한다. 범위 및 분포, 평균, 기본 피해·재질·축복·고정 DR·야간 감쇠·최종 배율의 성분별 값을 구분한다. 최소 변경으로 기존 CGameTime, CPCParamDB, CSkillInfo 및 전투 피해 소유 경로를 재사용하며 신규 워커·큐·캐릭터별 캐시를 추가하지 않는다. 소스 전체 Java 21 컴파일, 인게임 및 저장/복원 테스트는 구현 담당자가 수행할 것. 미확정 수치와 현재 코드 차이를 혼동해 완료 처리하지 말 것.
+
+## 7D. S42 — 피격 몬스터 자체 AC 기반 랜덤 피해 감소
+
+**2026-12-04 사용자 지정 요구:** 플레이어가 몬스터를 공격할 때 대상 몬스터 자신의 AC에 따른 랜덤 대미지 감소를 적용하는 대만 서버 구현을 검토하고 이관한다. 플레이어가 몬스터에게 받는 피해의 AC/직업 공식은 이 항목의 대상이 아니다. PvP, 직업별 PvP DR, 일반 PC 방어 계산은 변경하지 않는다. 기존 힐량·엘릭서 제외 조건 및 다른 보고서 항목을 유지한다.
+
+### 근거와 검수 범위
+
+- [대만 天堂私服123 — 關於天堂私服火妖烈焰之魂會浮動的說明。](https://playsf.net/article/157), 게시일 2016-10-13. 원문 63~84행에서 소울 오브 플레임으로 무기 기본 난수를 최대치로 고정해도 몬스터 AC에 의한 피해 감소 난수 때문에 실제 대미지가 변동한다는 설명과 몬스터 피해 감소 코드를 확인했다. 이 자료는 **대만 프리서버의 구현 공개**이며 NC 공식 소스/2018 한국 본서버 실측 결과가 아니다. 다른 구현에서는 DB 고정 DR만 사용하므로 /7을 NC 확정 공식으로 표현하지 않는다. 구현 담당자는 이 참고식을 사용자 지정 이관 대상으로 사용하되, 실제 밸런스 및 적용 범위를 검증한다.
+- 분석 기준: 별도 최신 SRC 브랜치 rkern/release-20261203-legendary-native-tooltips HEAD e7c952474b2a8d1945ba97458a1938032f0d121c. 이번 커밋은 보고서만 갱신한다. 실제 몬스터별 DB 값·전체 의존성 컴파일·인게임 피해 로그는 미확보/미실시.
+
+### 1. 대만 참고식
+
+피격 몬스터의 유효 AC를 A, 기존 NPC 템플릿의 고정 damagereduction을 D라 두면 다음과 같다.
+
+- M = floor(max(0, 10-A) / 7)
+- M=0이면 DR=D (추가 난수 없음).
+- M>0이면 L=max(1, floor(M/8)), R=L+U(0,M-1), DR=D+R.
+
+원문은 URandom.nextInt(M)을 사용한다. URandom 구현 원본은 확보하지 못했으므로 일반 Java의 상한 제외 균등 난수 의미라는 가정으로 범위를 산출한다. 실제 이관에서는 RKern GameRandom.nextInt(M)의 상한 제외 계약을 명시적으로 사용한다. floor(M/8)은 양수 정수 M에 대한 M >> 3과 같다.
+
+| 피격 몬스터 AC | M | 랜덤 추가 DR 범위 | 평균 추가 DR |
+|---:|---:|---:|---:|
+| +10 | 0 | 0 | 0 |
+| +4 | 0 | 0 | 0 |
+| +3 | 1 | 1 | 1 |
+| 0 | 1 | 1 | 1 |
+| -50 | 8 | 1~8 | 4.5 |
+| -100 | 15 | 1~15 | 8 |
+| -150 | 22 | 2~23 | 12.5 |
+| -200 | 30 | 3~32 | 17.5 |
+| -250 | 37 | 4~40 | 22 |
+| -300 | 44 | 5~48 | 26.5 |
+
+예: AC -150, DB 고정 DR 10의 몬스터는 참고식에서 총 DR 12~33이다. 피해 100이 이 단계에 들어오고 다른 감쇠·배율이 없다면 실제 결과 67~88(평균 77.5)이다. 현재 고정 DR만 계산하면 90이다. 이 수치는 산술 기대값이지 측정 결과가 아니다.
+
+### 2. 최신 RKern 실제 호출 경로
+
+- [model/character/action/CAttackAction.java L1493-L1495](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1493-L1495): calcNpcDamageReduction()은 _targetNpc.getNpcTemplate().get_damagereduction()만 반환. 대상 AC를 읽지 않는다.
+- [model/character/action/CAttackAction.java L1399-L1417](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1399-L1417): PC→NPC 일반 공격은 무기/스탯/장비/버프/발동 피해 계산 후 기존 고정 DR을 차감하고, 그 다음 물리 최종 배율을 적용한다. 키링크도 이 고정 DR을 차감하며 맨손은 기존 조기 반환 경로를 사용한다.
+- [model/character/action/CAttackAction.java L1459-L1472](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1459-L1472): NPC→NPC도 같은 calcNpcDamageReduction()을 사용한다. 무조건 공통 함수 전체를 변경하면 일반 몬스터 외 펫·서먼 등 타겟과 NPC 공격/키링크에도 영향이 생길 수 있다.
+- [model/character/action/CAttackAction.java L1309-L1316](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1309-L1316): 컴패니언/투견은 별도 do_calc_damage_companion 분기를 사용한다. 기존 동작을 구분한다.
+- [model/Instance/L1MonsterInstance.java L424-L428](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1MonsterInstance.java#L424-L428): 실제 HP 차감과 아이템 발동 사운드가 처리된다. 여기에서 모든 피해에 AC DR을 다시 적용하면 기존 공격 경로의 차감과 중복되거나 마법·독·스크립트 피해에 부작용이 생긴다.
+- [model/L1Character.java L2521-L2523](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L2521-L2523): getAc()가 유효 AC를 반환. 몬스터의 AC 버프/디버프와 장비 등이 반영된 유효값을 참조하고 초기 템플릿 AC만 고정 캐시하지 않는다.
+- [shared/GameRandom.java L19-L25](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/shared/GameRandom.java#L19-L25): nextInt(bound)는 0 이상 bound 미만이다. M=0에서 호출 금지. 기존 공용 primitive 난수 함수를 사용한다.
+- [templates/L1Npc.java L627-L635](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/templates/L1Npc.java#L627-L635): 기존 몬스터 고정 DR 템플릿 값. 삭제·초기화·별도 DB 컬럼 신설 금지.
+
+### 3. 구현 요구
+
+1. 우선 PC가 일반 무기/원거리 물리 공격으로 몬스터를 타격하는 경우를 대상으로 한다. 기존 AC 명중 판정과 기존 DB 고정 DR에 랜덤 DR이 더해지는 구조다. CAttackAction의 기존 피해 감소 지점을 재사용하고 확정된 적용 범위만 명시적으로 분기한다.
+2. primitive int 기반 산술 및 GameRandom으로 구현. M=0이면 기존 D 그대로 반환. M=1이면 상수 1로 처리 가능하나 기존 난수 소비를 유지해야 하는 테스트는 따로 구분한다. M>1에서는 1회만 균등 난수 추출. AC의 유효 범위/정수 오버플로를 검사하고 기존 음수 고정 DR 또는 특수 템플릿의 의미를 임의로 변경하지 않는다. 매 공격마다 새 객체·배열·Map·스레드·큐 생성 금지.
+3. 동일 타격에서 랜덤 DR은 한 번만 적용하고 피해 0 미만 clamp, bIsHit 및 실제 피해 0에 대한 피격 모션/발동 규칙을 기존 계약에 맞게 유지. 무기 난수 최대 고정(소울 오브 플레임), 크로우 크리티컬, 이도류 더블, 더블 브레이크, 버닝/퓨리, 언데드 재질·축복·야간 감쇠(S41), 속성 피해, 인형/무기 발동은 별도 성분이다. 기존 순서를 변경하기 전에 실제 피해 로그로 검증. 피해 미리보기나 재시도 경로에서 난수 DR을 별도로 다시 추첨해 실제 타격 결과와 엇갈리지 않도록 확인.
+4. 키링크는 마법 기반 일반 공격, 일반 공격마법/확률마법/독/직접 스크립트 피해는 별도 경로다. 대만 원문이 확정하는 것은 몬스터를 때리는 물리 공격의 변동이며, 그 외 범위까지 단정할 수 없다. 키링크·일반 마법·맨손·NPC→NPC·펫/서먼/컴패니언·비몬스터 NPC 등 기존 피해 규칙은 추가 근거 또는 사용자 지정 없이는 보존한다. 기존 공용 함수의 고정 DR 소유권을 지킨다.
+5. 2018 본서버 공식으로 위장하지 말고 변경 전후 실제 사냥 및 보스 전투 밸런스를 비교한다. 기존 NPC DB damagereduction이 이미 AC 효과를 포함한 보정값인지 확인하고, 같은 성분을 이중으로 적용하지 않는다. 기존 DB 일괄 수정 금지. 필요한 경우 별도 자료를 근거로 몬스터별 보정 검토를 보고.
+6. 보고서의 다른 항목과 혼동 금지: S39 직업별 PvP DR 및 S37 정상의 가호와 독립이며, 이번 S42 작업에서 해당 수치나 플레이어 AC/클래스 방어/ER/명중곡선을 변경하지 않는다.
+
+### 4. 구현 담당자 필수 검증
+
+| 테스트 | 기대 조건 |
+|---|---|
+| AC +10/+4/+3/0 및 -50/-100/-150/-200/-250/-300 | 위 난수 범위·최소·최대·평균 및 경계 일치 |
+| 동일 AC, DB DR 0/10/30 | 기존 고정 DR 정확히 한 번 합산 |
+| AC 디버프/복원 및 몬스터 교체 | 현재 피격 몬스터의 유효 AC를 즉시 반영, 이전 타겟 값 누수 없음 |
+| 고정 무기 난수(소울 오브 플레임), 동일 공격력 | AC DR만으로 피해 변동이 재현되며 일반 크리/발동 효과와 혼동하지 않음 |
+| 근거리/활·스팅 및 피해가 DR 이하 | 기존 명중 규칙·정상 HP 차감·0 clamp 및 0피해 표시 보존 |
+| 몬스터와 보스의 실제 전투 | 일반몹/고AC 보스 밸런스 및 사냥 시간 비교, 과도한 이중 감쇠 없음 |
+| 키링크/공격마법/맨손/독/펫·서먼/컴패니언/NPC→NPC | 적용 대상이 아닌 기존 피해 경로 수정 전후 동일 |
+| PC→PC 및 NPC→PC | 이번 변경 전후 동일 (PvP/플레이어 AC DR 변경 없음) |
+| 동시 다수 타격·재사용·사망 | 타격별 난수 1회, 실제 HP 반영과 데미지 표시 일관, 새 할당·락·교착 없음 |
+
+Java 21 전체 컴파일, 실제 생산 메서드의 고정 난수 경계 테스트, 난수 분포 및 평균 검증, 실제 인게임 공격 로그 비교를 필수로 한다. 단순히 공식만 옮겼다는 이유로 완료 처리하지 말 것. S42는 사용자 요청에 따른 보고서 추가이며 생산 소스와 DB는 이번 커밋에서 변경하지 않는다.
 
 ## 8. UI와 실제 처리 일치 및 구현 구조
 
