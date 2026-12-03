@@ -470,14 +470,10 @@ public final class CSkillEffectActivation {
 	static HandlerResult onShapeChange(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.NOT_HANDLED;
 
-		boolean isSameClan = false;
 		final L1PcInstance caster = su.hdPlayer();
 
 		if (cha instanceof L1PcInstance && caster != null) {
 			final L1PcInstance pc = (L1PcInstance) cha;
-			if (pc.getClanid() != 0 && caster.getClanid() == pc.getClanid()) {
-				isSameClan = true;
-			}
 			// 폴리링 마스터 보호 (타인 시전 차단)
 			if (pc.getId() != caster.getId() && pc.hasSkillEffect(L1SkillId.POLY_RING_MASTER)) {
 				sendSkillSoundBroadcast(pc, 15846);
@@ -491,15 +487,6 @@ public final class CSkillEffectActivation {
 			final L1MonsterInstance mon = (L1MonsterInstance) cha;
 			// 멀티타겟에서 전체 취소되는 문제 방지: 대상만 스킵
 			if (!mon.getNpcTemplate().isShapeChange()) {
-				return HandlerResult.CONTINUE;
-			}
-		}
-
-		// 타인/타클랜이면 확률 적용
-		if (caster != null && caster.getId() != cha.getId() && !isSameClan) {
-			final int probability = 80;
-			final int rnd = su.hdRandom().nextInt(100) + 1;
-			if (rnd > probability) {
 				return HandlerResult.CONTINUE;
 			}
 		}

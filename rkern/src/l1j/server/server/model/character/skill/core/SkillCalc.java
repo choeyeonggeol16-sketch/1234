@@ -43,30 +43,8 @@ public enum SkillCalc {
             return dmg;
         }
 
-        // =====================================================
-        // HEAL
-        // =====================================================
         if (skillType == L1Skills.TYPE_HEAL) {
-            int dmg = -CSkillEffect_i_heal.calculate(su.skillSnapshot(), user, target, skillId, su.getLeverage());
-
-            final boolean waterLife = target.hasSkillEffect(L1SkillId.WATER_LIFE);
-            final boolean pollute = target.hasSkillEffect(L1SkillId.POLLUTE_WATER);
-            final boolean papReduce = target.hasSkillEffect(L1SkillId.PAP_REDUCE_HELL);
-            final boolean deathHeal = target.hasSkillEffect(L1SkillId.BLACKELDER_DEATH_HELL) 
-                    || target.hasSkillEffect(L1SkillId.DEATH_HEAL) 
-                    || target.hasSkillEffect(L1SkillId.DEATH_HEAL_Mob);
-
-            if (waterLife) dmg <<= 1;
-            if (pollute) dmg >>= 1;
-            if (papReduce) dmg >>= 1;
-
-            if (deathHeal) {
-                dmg = -dmg;
-                if (waterLife) dmg <<= 1;
-                if (pollute) dmg >>= 1;
-            }
-
-            return dmg;
+            return CSkillEffect_i_heal.damageDelta(su.skillSnapshot(), user, target, skillId, su.getLeverage());
         }
 
         return 0;

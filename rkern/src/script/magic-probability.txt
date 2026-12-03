@@ -1,5 +1,6 @@
 # skillId = a,b,maximum percent,minimum percent,enabled
-# enabled=0 retains the corresponding legacy formula with scripted inputs.
+# enabled=1 uses the same MR-based formula for PC and NPC casters.
+# enabled=0 disables this probability roll without switching to the old formula.
 44=4,20,90,10,1     # CANCELLATION
 67=5,40,80,0,1      # SHAPE_CHANGE
 29=4,40,80,0,1      # SLOW

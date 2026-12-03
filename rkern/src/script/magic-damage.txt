@@ -1,6 +1,6 @@
 # Skill numeric catalog, tab-separated. Counts and dice use the former supplied operational values.
 # skill_id, fixed damage, dice sides, dice count, legacy probability value, legacy probability dice, element mask
-# The legacy probability columns are for spells not using enabled magic-probability or skill-trait definitions.
+# The legacy probability columns are for skills without a magic-probability row or dedicated trait formula.
 # Source for all rows below is the supplied operational snapshot. These are baseline values.
 # A zero-sided dormant legacy probability spell can carry an unused nonzero damage dice count.
 1	1	4	0	0	0	4
@@ -13,43 +13,43 @@
 8	0	0	0	0	0	0
 9	0	0	0	0	0	0
 10	10	10	1	0	0	4
-11	0	0	0	50	12	4
+11	0	0	0	0	0	4
 12	0	0	0	0	0	2
 13	0	0	0	0	0	0
 14	0	0	0	0	0	0
 15	10	5	1	0	0	2
 16	10	10	1	0	0	1
 17	15	7	1	0	0	8
-18	0	0	0	100	100	1
+18	0	0	0	0	0	1
 19	1	8	0	0	0	4
-20	0	0	0	17	10	0
+20	0	0	0	0	0	0
 21	0	0	0	0	0	0
 22	10	2	1	0	0	4
 23	0	0	0	0	0	0
 24	0	0	0	0	0	0
 25	15	5	2	0	0	2
 26	0	0	0	0	0	8
-27	0	0	0	32	10	2
+27	0	0	0	0	0	2
 28	10	10	3	0	0	4
-29	0	0	0	70	20	8
+29	0	0	0	0	0	8
 30	10	3	3	0	0	1
 31	0	0	0	0	0	0
 32	0	0	0	0	0	0
-33	0	0	0	18	8	1
+33	0	0	0	0	0	1
 34	15	4	3	0	0	8
 35	2	2	0	0	0	4
 36	0	0	0	0	3	0
 37	0	0	0	0	0	8
 38	20	7	4	0	0	4
-39	0	0	0	30	20	0
-40	0	0	0	2	0	0
+39	0	0	0	0	0	0
+40	0	0	0	0	0	0
 41	0	0	0	0	0	1
 42	0	0	0	0	0	2
 43	0	0	0	0	0	8
-44	0	0	5	5	15	8
+44	0	0	5	0	0	8
 45	24	10	5	0	0	1
 46	35	30	5	0	0	2
-47	0	0	0	58	14	0
+47	0	0	0	0	0	0
 48	0	0	0	0	0	0
 49	2	3	0	0	0	4
 50	20	10	6	14	9	4
@@ -66,16 +66,16 @@
 61	0	0	0	0	0	0
 62	30	25	5	0	0	1
 63	0	0	0	0	0	0
-64	0	0	0	50	30	0
+64	0	0	0	0	0	0
 65	30	25	5	0	0	8
-66	0	0	0	25	7	4
-67	0	0	0	35	35	0
+66	0	0	0	0	0	4
+67	0	0	0	0	0	0
 68	0	0	0	0	0	0
 69	0	0	0	0	0	0
 70	20	25	5	0	0	2
-71	0	0	0	30	30	0
+71	0	0	0	0	0	0
 72	30	10	4	0	0	0
-73	0	0	0	60	30	0
+73	0	0	0	0	0	0
 74	70	60	5	0	0	2
 75	0	0	0	0	0	0
 76	50	40	5	0	2	2
@@ -804,7 +804,7 @@
 707070	0	0	0	0	0	0
 707071	30	10	5	0	0	8
 707072	40	30	5	0	0	1
-707073	0	0	0	10	10	0
+707073	0	0	0	0	0	0
 707074	30	5	5	0	0	8
 707075	50	5	2	0	0	0
 707076	30	10	3	0	0	8

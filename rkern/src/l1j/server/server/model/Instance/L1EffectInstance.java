@@ -75,7 +75,7 @@ public class L1EffectInstance extends L1NpcInstance {
                     }
                 }
 
-                final int damage = new L1SkillFunc(this, pc).calcPcFireWallDamage();
+                final int damage = new L1SkillFunc(this, pc).calcFireWallDamage();
                 if (damage > 0) pc.receiveDamageWithMotion(this, damage, true);
 
             } else if (obj instanceof L1MonsterInstance) {
@@ -85,7 +85,7 @@ public class L1EffectInstance extends L1NpcInstance {
                     continue;
                 }
 
-                final int damage = new L1SkillFunc(this, mob).calcNpcFireWallDamage();
+                final int damage = new L1SkillFunc(this, mob).calcFireWallDamage();
                 if (damage > 0) mob.receiveDamageWithMotion(this, damage);
             }
         }

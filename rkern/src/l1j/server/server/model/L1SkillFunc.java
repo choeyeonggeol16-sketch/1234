@@ -9,7 +9,6 @@ import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
-import l1j.server.server.datatables.UserProtectMonsterTable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -19,20 +18,12 @@ import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.SkillTraitProbability;
-import l1j.server.server.model.character.skill.helper.SkillUseHelper;
-import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
-import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
-import l1j.server.server.utils.CommonUtil;
-import l1j.server.server.utils.eKind;
 /** Per-target spell resolution shared by skill casts and NPC effects. */
 public class L1SkillFunc {
 
@@ -41,7 +32,6 @@ public class L1SkillFunc {
     private boolean applyMagicStack;
     private int itemCriticalSound;
     private int itemCriticalDamage;
-    private boolean useSpellFormula;
     private int spellHitEvents;
 
 	private int _calcType;
@@ -62,18 +52,12 @@ public class L1SkillFunc {
 
 	private L1NpcInstance _targetNpc = null;
 	
-	private int _weaponAttrLevel = 0; // 속성 레벨
-
 	private int _leverage = 10;
 	
-	private L1ItemInstance weapon = null;
-
-	
-
-	public boolean _CriticalDamage = false;
+    private boolean criticalDamage;
 
 	public boolean isCriticalDamage() {
-		return _CriticalDamage;
+		return criticalDamage;
 	}
 
 	public void setLeverage(int i) {
@@ -139,35 +123,6 @@ public class L1SkillFunc {
 		return spellPower;
 	}
 
-	private int getMagicLevel() {
-		int magicLevel = 0;
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
-			magicLevel = _pc.GetStatMagicLevel();
-		} else if (_calcType == NPC_PC || _calcType == NPC_NPC) {
-			magicLevel = _npc.GetStatMagicLevel();
-		}
-		return magicLevel;
-	}
-	 private int getMagicHitupByArmor()
-	  {
-	    int HitupByArmor = 0;
-	    if ((this._calcType == 1) || (this._calcType == 2)) {
-	      HitupByArmor = this._pc.getMagicHit();
-	    } else if ((this._calcType == 3) || (this._calcType == 4)) {
-	      HitupByArmor = 0;
-	    }
-	    return HitupByArmor;
-	  }
-	private int getMagicBonus() {
-		int magicBonus = 0;
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
-			magicBonus = _pc.GetStatMagicBonus();
-		} else if (_calcType == NPC_PC || _calcType == NPC_NPC) {
-			magicBonus = _npc.GetStatMagicBonus();
-		}
-		return magicBonus;
-	}
-
 	private int getLawful() {
 		int lawful = 0;
 		if (_calcType == PC_PC || _calcType == PC_NPC) {
@@ -188,825 +143,11 @@ public class L1SkillFunc {
 		return mr;
 	}
 
-	/* ■■■■■■■■■■■■■■ 성공 판정[명중] ■■■■■■■■■■■■■ */
-	// ●●●● 확률계 마법의 성공 판정 ●●●●
-	// 계산방법
-	// 공격측 포인트：LV + ((MagicBonus * 3) * 마법 고유 계수)
-	// 방어측 포인트：((LV / 2) + (MR * 3)) / 2
-	// 공격 성공율：공격측 포인트 - 방어측 포인트
-	public boolean calcProbabilityMagic(int skillId) {
-		double probability = 0;
-		boolean isSuccess = false;
-		if ((_pc == null && _npc == null) || (_targetPc == null && _targetNpc == null)) return false;
-
-		if (_pc != null && _pc.isGm()) {
-			return true;
-		}
-
-		if ((_calcType == PC_PC || _calcType == NPC_PC) && _targetPc != null) {
-			if (_targetPc.getMagicDodgeProbability() > 0) {
-				if (GameRandom.isWinning(100, _targetPc.getMagicDodgeProbability())) {
-					SC_OnlyEffect.send(_targetPc, _targetPc.getId(), 10702);
-                    SC_OnlyEffect.broadcast(_targetPc, _targetPc.getId(), 10702);
-					return false;
-				}
-			}
-		}
-
-		if (_calcType == PC_NPC && _targetNpc != null) {//
-			int npcId = _targetNpc.getNpcTemplate().get_npcId();
-			if (npcId == 8500138)
-				return false;
-			if (npcId >= 45912 && npcId <= 45915 && !_pc.hasSkillEffect(STATUS_HOLY_WATER)) {
-				return false;
-			}
-			if (npcId == 45916 && !_pc.hasSkillEffect(STATUS_HOLY_MITHRIL_POWDER)) {
-				return false;
-			}
-			if (npcId == 45941 && !_pc.hasSkillEffect(STATUS_HOLY_WATER_OF_EVA)) {
-				return false;
-			}
-//			if (npcId == 45752 && !_pc.hasSkillEffect(STATUS_CURSE_BARLOG)) {
-//				return false;
-//			}
-//			if (npcId == 45753 && !_pc.hasSkillEffect(STATUS_CURSE_BARLOG)) {
-//				return false;
-//			}
-//			if (npcId == 45675 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-//				return false;
-//			}
-//			if (npcId == 81082 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-//				return false;
-//			}
-//			if (npcId == 45625 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-//				return false;
-	//		}
-		/*	if (npcId == 45674 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-				return false;
-			}
-			if (npcId == 45685 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-				return false;
-			}*/
-			if (npcId >= 46068 && npcId <= 46091 && _pc.getCurrentSpriteId() == 6035) {
-				return false;
-			}
-			if (npcId >= 46092 && npcId <= 46106 && _pc.getCurrentSpriteId() == 6034) {
-				return false;
-			}
-			if (_targetNpc.getNpcTemplate().get_gfxid() == 7684 && !_pc.hasSkillEffect(PAP_FIVEPEARLBUFF)) {
-				return false;
-			}
-			if (_targetNpc.getNpcTemplate().get_gfxid() == 7805 && !_pc.hasSkillEffect(PAP_MAGICALPEARLBUFF)) {
-				return false;
-			}
-			if (_targetNpc.getNpcTemplate().get_gfxid() == 7720) {
-				return false;
-			}
-		}
-
-		if (_calcType == NPC_NPC) {
-			if (_targetNpc.getNpcTemplate().get_npcId() == 8500138)
-				return false;
-		}
-
-		if (!checkZone(skillId)) {
-			return false;
-		}
-//		if ((_calcType == PC_PC) &&
-//				(_targetPc.hasSkillEffect(SHOCK_STUN) || _targetPc.hasSkillEffect(BONE_BREAK) || _targetPc.hasSkillEffect(EMPIRE))){
-//					if (skillId == SHOCK_STUN || skillId == BONE_BREAK  || skillId == EMPIRE) {
-//				if (Config.연스턴) {
-//					_pc.sendPackets(new SC_SystemMessage("111111111111"));
-//					        return false;
-//					      }
-//		}
-//				}
-		if (skillId == CANCELLATION) {
-			if (_calcType == PC_PC && _pc != null && _targetPc != null) {
-
-				if (_pc.getId() == _targetPc.getId()) {
-					return true;
-				}
-				
-				if (_pc.getClanid() > 0 && (_pc.getClanid() == _targetPc.getClanid())) {
-					SC_SystemMessage.send(_targetPc, "혈맹원 " + _pc.getName() + " 님이 캔슬레이션 마법을 시전했습니다.");
-					return true;
-				}
-				if (_pc.isInParty()) {
-					if (_pc.getParty().isMember(_targetPc)) {
-						SC_SystemMessage.send(_targetPc, "파티원 " + _pc.getName() + " 님이 캔슬레이션 마법을 시전했습니다.");
-						return true;
-					}
-				}
-				
-			
-				// 대상이 인비지 상태일땐 켄슬 무효
-				if (_targetPc.isInvisble()) {
-					return false;
-				}
-
-				if (_pc.getZoneType() == 1 || _targetPc.getZoneType() == 1) {
-					return false;
-				}
-			}
-			if (_calcType == PC_NPC || _calcType == NPC_PC || _calcType == NPC_NPC) {
-				return true;
-			}
-		}
-
-		// 50렙 이상 npc 에게 아래 마법 안걸림.
-		if (_calcType == PC_NPC && _targetNpc.getLevel() >= Config.몹레벨 && _targetNpc.getNpcTemplate().isCantResurrect()) {
-			if (skillId == WEAPON_BREAK || skillId == SLOW || skillId == CURSE_PARALYZE || skillId == MANA_DRAIN
-					|| skillId == WEAKNESS || skillId == DISEASE || skillId == DECAY_POTION  ||  skillId == DESPERADO
-					|| skillId == QUAKE || skillId == ERASE_MAGIC || skillId == AREA_OF_SILENCE ||  skillId == EMPIRE
-					|| skillId == WIND_SHACKLE || skillId == STRIKER_GALE || skillId == SHOCK_STUN
-					|| skillId == FOG_OF_SLEEPING || skillId == ICE_LANCE || skillId == POLLUTE_WATER
-					|| skillId == ELEMENTAL_FALL_DOWN || skillId == RETURN_TO_NATURE || skillId == THUNDER_GRAB
-					|| skillId == ARMOR_BRAKE || skillId == DARKNESS) {
-				return false;
-			}
-		}
-		
-		
-		 
-
-		/*** 신규레벨보호 ***/
-		// if (_calcType == PC_PC) {
-		// if (_targetPc.getLevel() < Config.AUTO_REMOVELEVEL || _pc.getLevel()
-		// < Config.AUTO_REMOVELEVEL && !_pc.IsGuilty()) {
-		// if (skillId != EXTRA_HEAL && skillId != HEAL && skillId !=
-		// GREATER_HEAL && skillId != HEAL_ALL && skillId != FULL_HEAL
-		// && skillId != NATURES_BLESSING) { // 버프계
-		// _pc.sendPackets(new SC_SystemMessage("신규보호로 상대방의 마법을 보호받고 있습니다"));
-		// _targetPc.sendPackets(new SC_SystemMessage("신규보호로 상대방의 마법을 보호받고
-		// 있습니다"));
-		// return false;
-		// }
-		// }
-		// }
-		/** 신규혈맹 공격안되게 **/
-		if (_calcType == PC_PC) {
-			if(!(_pc.is_combat_field() || _targetPc.is_combat_field())){
-			if (_pc.getClanid() == Config.신규혈맹클랜 || _targetPc.getClanid() == Config.신규혈맹클랜 && !_pc.IsGuilty()) {
-				if (skillId != EXTRA_HEAL && skillId != HEAL && skillId != GREATER_HEAL && skillId != HEAL_ALL && skillId != FULL_HEAL
-						&& skillId != NATURES_BLESSING) { // 버프계
-
-					boolean attack_ok = false;
-					for (CWorldObject obj : CWorld.getInstance().getVisibleObjects(_targetPc)) {
-						if (!(obj instanceof L1MonsterInstance)) {
-							continue;
-						}
-
-						if (obj instanceof L1MonsterInstance) {
-							L1MonsterInstance mon = (L1MonsterInstance) obj;
-							int monid = UserProtectMonsterTable.getInstance().getUserProtectMonsterId(mon.getNpcId());
-							if (monid != 0) {
-								attack_ok = true;
-								break;
-							}
-						}
-					}
-
-					if (!attack_ok) {
-						SC_SystemMessage.send(_pc, "중립유저는 상대방의 마법을 보호받고 있습니다");
-						SC_SystemMessage.send(_targetPc, "중립유저는 상대방의 마법을 보호받고 있습니다");
-						return false;
-					}
-				}
-			}
-			}
-		}
-
-		if (_calcType == PC_NPC && (_targetNpc.getNpcId() == 5042)) {
-			if (skillId == TAMING_MONSTER)
-				return false;
-		}
-
-		// if (_calcType == PC_NPC && (_targetNpc.getNpcId() == 45684 ||
-		// _targetNpc.getNpcId() == 45683 || _targetNpc.getNpcId() == 45682
-		// || _targetNpc.getNpcId() == 45681 || _targetNpc.getNpcId() == 81163
-		// || _targetNpc.getNpcId() == 81047 || _targetNpc.getNpcId() == 45653))
-		// {
-		// if (skillId == DARKNESS)
-		// return false;
-		// }
-
-		// 아스바인드중은 WB, 왈가닥 세레이션 이외 무효
-		if (_calcType == PC_PC || _calcType == NPC_PC) {
-			
-			 
-			if (_targetPc.hasSkillEffect(EARTH_BIND)) { //여기 추가 해야 어바 걸린 상태에서 스턴 안들어가는듯 EMPIRE
-				if (skillId != WEAPON_BREAK && skillId != CANCELLATION // 확률계
-						&& skillId != EXTRA_HEAL && skillId != HEAL && skillId != GREATER_HEAL && skillId != HEAL_ALL && skillId != FULL_HEAL
-						&& skillId != NATURES_BLESSING && skillId == MANA_DRAIN || skillId == CURSE_PARALYZE || skillId == THUNDER_GRAB
-						|| skillId == ERASE_MAGIC || skillId == SHOCK_STUN || skillId == EARTH_BIND || skillId == BONE_BREAK
-						|| skillId == EMPIRE) { // 버프계
-					return false;
-				}
-			}
-		} else {
-			if (_targetNpc.hasSkillEffect(EARTH_BIND)) {
-				if (skillId != WEAPON_BREAK && skillId != CANCELLATION) {
-					return false;
-				}
-			}
-		}
-
-		if (_calcType == PC_NPC || _calcType == NPC_NPC) {
-			if ((skillId == SILENCE || skillId == AREA_OF_SILENCE) && (_targetNpc.getNpcId() == 45684 || _targetNpc.getNpcId() == 45683
-					|| _targetNpc.getNpcId() == 45681 || _targetNpc.getNpcId() == 45682 || _targetNpc.getNpcId() == 900011 || _targetNpc.getNpcId() == 900012
-					|| _targetNpc.getNpcId() == 900013 || _targetNpc.getNpcId() == 900038 || _targetNpc.getNpcId() == 900039 || _targetNpc.getNpcId() == 900040
-					|| _targetNpc.getNpcId() == 5096 || _targetNpc.getNpcId() == 5097 || _targetNpc.getNpcId() == 5098 || _targetNpc.getNpcId() == 5099
-					|| _targetNpc.getNpcId() == 5100)) {
-				return false;
-			}
-		}
-
-		// 100% 확률을 가지는 스킬
-		if (skillId == MIND_BREAK || skillId == IllUSION_AVATAR) {
-			return true;
-		}
-
-		final CSkillDB skillDb = definitions;
-		final int chanceBasisPoints = configuredProbabilityBasisPoints(skillDb, skillId);
-		if (chanceBasisPoints == PROBABILITY_FORBIDDEN) return false;
-		int rnd;
-		final boolean rolledSuccess;
-		if (chanceBasisPoints >= 0) {
-			probability = chanceBasisPoints / 100.0;
-			rnd = GameRandom.nextInt(10_000);
-			rolledSuccess = rnd < chanceBasisPoints;
-		} else {
-			probability = calcProbability(skillDb, skillId, true);
-			rnd = CommonUtil.random(100);
-			switch (skillId) {
-			case DARK_BLIND:
-			case SHAPE_CHANGE:
-			case CANCELLATION:
-			case DECAY_POTION:
-			case SILENCE:
-			case CURSE_PARALYZE:
-			case SLOW:
-			case DEATH_HEAL:
-			case WEAKNESS:
-			case CURSE_POISON:
-			case CURSE_BLIND:
-			case WEAPON_BREAK:
-			case MANA_DRAIN:
-			case FOG_OF_SLEEPING:
-				if (_calcType == PC_PC || _calcType == PC_NPC) {
-					int cancellationMr;
-					if (_calcType == PC_PC && skillId == CANCELLATION && (cancellationMr = _targetPc.GetMDefendBySkill()) >= 150) { // -- 캔슬
-						probability = cancellationHighMrBasisPoints(cancellationMr) / 100.0;
-					} else {
-						if (_calcType == PC_PC) {
-							rnd += CommonUtil.random(_targetPc.GetMDefendBySkill() + 1);
-						} else if (_calcType == PC_NPC) {
-							rnd += CommonUtil.random(_targetNpc.GetMDefendBySkill() + 1);
-						}
-					}
-				}
-				break;
-			default:
-				probability = Math.min(probability, 90);
-				break;
-			}
-			if (skillId >= 1 && skillId <= 80) {
-				probability += getMagicHitupByArmor();
-			}
-			rolledSuccess = probability >= rnd;
-		}
-		if (rolledSuccess) { // 마법실패시에도 미쓰 뜨게
-			if (_calcType == PC_PC) {
-			L1Skills skill = skillDb.getTemplate(skillId);
-			if ((_targetPc.hasSkillEffect(L1SkillId.매직실드1) &&_targetPc.hasSkillEffect(L1SkillId.매직실드2))  && (skillId == L1SkillId.CANCELLATION || skillId == L1SkillId.CURSE_BLIND
-					|| skillId == L1SkillId.WEAPON_BREAK || skillId == L1SkillId.CURSE_PARALYZE || skillId == L1SkillId.DARKNESS || skillId == L1SkillId.WEAKNESS || skillId == L1SkillId.SHAPE_CHANGE
-					|| skillId == L1SkillId.FOG_OF_SLEEPING || skillId == L1SkillId.DECAY_POTION || skillId == L1SkillId.DEATH_HEAL || skillId == L1SkillId.STRIKER_GALE
-					|| skillId == L1SkillId.POLLUTE_WATER || skillId == L1SkillId.AREA_OF_SILENCE || skillId == L1SkillId.SILENCE || skillId == L1SkillId.EARTH_BIND 
-					|| skillId == L1SkillId.ELEMENTAL_FALL_DOWN )) {
-				isSuccess = false;
-				_targetPc.removeSkillEffect(L1SkillId.매직실드1);
-				SC_SystemMessage.send(_targetPc, "\\f9[매직실드] 시전자: "+_pc.getName()+" / 디버프면역: \\f3"+skill.getName());
-				SC_SkillSound.send(_targetPc, _targetPc.getId(), 14446);
-				SC_SkillSound.broadcast(_targetPc, _targetPc.getId(), 14446);
-				//System.out.println("444");
-				
-			} else if (_targetPc.hasSkillEffect(L1SkillId.매직실드2) && (skillId == L1SkillId.CANCELLATION || skillId == L1SkillId.CURSE_BLIND || skillId == L1SkillId.SHAPE_CHANGE
-					|| skillId == L1SkillId.WEAPON_BREAK || skillId == L1SkillId.CURSE_PARALYZE || skillId == L1SkillId.DARKNESS || skillId == L1SkillId.WEAKNESS
-					|| skillId == L1SkillId.FOG_OF_SLEEPING || skillId == L1SkillId.DECAY_POTION || skillId == L1SkillId.DEATH_HEAL || skillId == L1SkillId.STRIKER_GALE
-					|| skillId == L1SkillId.POLLUTE_WATER || skillId == L1SkillId.AREA_OF_SILENCE || skillId == L1SkillId.SILENCE || skillId == L1SkillId.EARTH_BIND 
-					|| skillId == L1SkillId.ELEMENTAL_FALL_DOWN )) {
-				
-				int rnd1 = GameRandom.nextInt(100) + 1;
-				if (rnd1 <= Config.매직실드확률) {
-					
-					SC_SkillSound.send(_targetPc, _targetPc.getId(), 14446);
-					SC_SkillSound.broadcast(_targetPc, _targetPc.getId(), 14446);
-					SC_SystemMessage.send(_targetPc, "\\f9[매직실드] 시전자: "+_pc.getName()+" / 디버프면역: \\f3"+skill.getName());
-					isSuccess = false;
-					//System.out.println("333");
-			} else {
-				SC_SkillSound.send(_targetPc, _targetPc.getId(), 14446);
-				SC_SkillSound.broadcast(_targetPc, _targetPc.getId(), 14446);
-				SC_SystemMessage.send(_targetPc, "\\f9[매직실드\\f3해제\\f9] 시전자: "+_pc.getName()+" / 디버프면역: \\f3"+skill.getName());
-				_targetPc.removeSkillEffect(L1SkillId.매직실드2);
-				isSuccess = false;
-				//System.out.println("222");
-			}
-				
-			} else {
-			
-			isSuccess = true;
-			//System.out.println("000");
-			}
-			
-			} else {
-				isSuccess = true;
-				//System.out.println("111");
-			}
-			
-	
-	} else {
-			if (_calcType == NPC_PC || _calcType == PC_PC) {
-				/*
-				 * _targetPc.sendPackets(new S_SkillSound(_targetPc.getId(),
-				 * 13418)); Broadcaster.broadcastPacket(_targetPc, new
-				 * S_SkillSound(_targetPc.getId(), 13418));
-				 */
-				isSuccess = false;
-			} else if (_calcType == PC_NPC) {
-				SC_SkillSound.send(_pc, _targetNpc.getId(), 13418);
-				// Broadcaster.broadcastPacket(_pc, new
-				// S_SkillSound(_targetNpc.getId(), 13418));// 이거는 다른 사람도 보게...
-				isSuccess = false;
-			}
-		}
-		if (!isSuccess & skillId == TURN_UNDEAD) {
-			if (_calcType == PC_NPC) {
-				_targetNpc.setHate(_pc, 1);
-				int ran = GameRandom.nextInt(100) + 1;
-				if (ran <= 50) {
-					SC_SkillSound.broadcast(_targetNpc, _targetNpc.getId(), 8987);
-					SC_SkillHaste.broadcast(_targetNpc, _targetNpc.getId(), 1, 0);
-					_targetNpc.setMoveSpeed(1);
-				}
-			}
-		}
-		 
-		if (!Config.ALT_ATKMSG) {
-			return isSuccess;
-		}
-		
-		
-		
-		if (_targetPc == null && _targetNpc == null)
-			return isSuccess;
-
-		String msg2 = "확률:" + probability + "%";
-		String msg3 = "";
-		String 찬스 = chanceBasisPoints >= 0 ? Double.toString(rnd / 100.0) : Integer.toString(rnd);
-		if (isSuccess == true) {
-			msg3 = "성공";
-		} else {
-			msg3 = "실패";
-		}
-
-		if (_pc != null && _pc.isGm()) {
-			SC_SystemMessage.send(_pc, "\\fD["+ _pc.getName()+ "] ==> ["+ (_targetPc == null ? _targetNpc.getName() : _targetPc
-							.getName()) + "][" + msg2 + "("+찬스+") [" + msg3 + "]");
-		}
-		if (_targetPc != null && _targetPc.isGm()) {
-			SC_SystemMessage.send(_targetPc, "\\fZ["+ _targetPc.getName() + "] <== ["+ (_pc == null ? _npc.getName() : _pc.getName()) + "]["
-					+ msg2 + "("+찬스+")] [" + msg3 + "]");
-		}
-		return isSuccess;
-	}
-		
-			
-			 
-
-	private static final int LEGACY_PROBABILITY = -1;
-	private static final int PROBABILITY_FORBIDDEN = -2;
-
-	private int configuredProbabilityBasisPoints(CSkillDB skillDb, int skillId) {
-		final eKind npcTrait = _npc == null ? null : skillDb.npcTrait(skillId);
-		final var trait = npcTrait == null ? skillDb.traits().definition(skillId) : null;
-		final var mrSpell = npcTrait == null && trait == null ? skillDb.probability().forSkill(skillId) : null;
-		if (npcTrait == null && trait == null && (mrSpell == null || !mrSpell.enabled())) return LEGACY_PROBABILITY;
-		final L1Character attacker = _pc != null ? _pc : _npc;
-		final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
-		if (attacker == null || target == null || attacker.isDead() || target.isDead()
-				|| attacker.getCurrentHp() <= 0 || target.getCurrentHp() <= 0
-				|| (target.hasSkillEffect(ABSOLUTE_BARRIER) && !SkillUseHelper.isAbsoluteBarrierAllowed(skillId))
-				|| (target.hasSkillEffect(ICE_LANCE) && SkillUseHelper.isIceLanceBlockedDebuff(skillId))) {
-			return PROBABILITY_FORBIDDEN;
-		}
-		if (npcTrait != null) {
-			final int base = calcProbability(skillDb, skillId, false);
-			return SkillTraitProbability.applyTraitBasisPoints(npcTrait, attacker, target, base * 100L, 0, 9000);
-		}
-		if (trait != null) {
-			int bonus = 0;
-			if (_pc != null) {
-				if (_calcType == PC_PC && (skillId == BONE_BREAK || skillId == CONFUSION || skillId == PHANTASM)) {
-					final L1ItemInstance equipped = _pc.getWeapon();
-					if (equipped == null) return PROBABILITY_FORBIDDEN;
-					if (skillId == BONE_BREAK && equipped.getItemId() == 202012) {
-						bonus = 5 * trait.levelRateBasisPoints();
-					}
-				}
-				switch (skillId) {
-				case THUNDER_GRAB, GUARD_BREAK, DESPERADO, POWERRIP -> bonus += 100 * _pc.getImpactUp();
-				case ARMOR_BRAKE -> {
-					bonus += 100 * _pc.getImpactUp();
-					if (_pc.isPassive(PassiveID.ARMOR_BREAK_DESTINY.toInt())) {
-						bonus += 300 * Math.max(0, attacker.getLevel() - 84);
-					}
-				}
-				default -> { }
-				}
-			}
-			return SkillTraitProbability.calculateBasisPoints(trait, attacker, target, bonus);
-		}
-		final int mr = target.GetMDefendBySkill();
-		if (skillId == CANCELLATION && _calcType == PC_PC && mr >= 150) {
-			return cancellationHighMrBasisPoints(mr);
-		}
-		int bonus = 0;
-		if (skillId == TURN_UNDEAD && _pc != null) {
-			final int map = _pc.getMapId();
-			if (map == 15403 || map == 111 || map == 12862) return PROBABILITY_FORBIDDEN;
-			if (!_pc.isWizard()) bonus -= 30;
-			if (map == 812) bonus += 5;
-		}
-		return mrSpell.basisPoints(attacker.GetStatBaseSp(), attacker.getTotalMagicHitup() + attacker.getMagicHit(),
-				attacker.getLevel(), target.getLevel(), mr, bonus);
-	}
-
-	private static int cancellationHighMrBasisPoints(int mr) {
-		// The hostile high-MR exception retains its own 5% to 1% curve.
-		if (mr >= 200) return 0;
-		return mr >= 190 ? 100 : 500 - ((mr - 150) / 2) * 20;
-	}
-
-	private boolean checkZone(int skillId) {
-		if (_pc != null && _targetPc != null) {
-			if (_pc.getZoneType() == 1 || _targetPc.getZoneType() == 1) {
-				if (skillId == CURSE_POISON || skillId == CURSE_BLIND || skillId == WEAPON_BREAK || skillId == SLOW || skillId == CURSE_PARALYZE
-						|| skillId == MANA_DRAIN || skillId == DARKNESS || skillId == WEAKNESS || skillId == DISEASE || skillId == SILENCE
-						|| skillId == FOG_OF_SLEEPING || skillId == DECAY_POTION || skillId == SHOCK_STUN || skillId == ERASE_MAGIC || skillId == EARTH_BIND
-						|| skillId == AREA_OF_SILENCE || skillId == WIND_SHACKLE || skillId == POLLUTE_WATER || skillId == STRIKER_GALE
-						|| skillId == GUARD_BREAK || skillId == FEAR || skillId == HORROR_OF_DEATH || skillId == ICE_LANCE || skillId == ELEMENTAL_FALL_DOWN
-						|| skillId == RETURN_TO_NATURE || skillId == PHANTASM || skillId == CONFUSION || skillId == DESPERADO || skillId == POWERRIP) {
-					return false;
-				}
-			}
-		}
-		return true;
-	}
-
-	private int calcProbability(CSkillDB skillDb, int skillId, boolean applyLegacyResistance) {
-		L1Skills l1skills = _npc != null ? skillDb.getNpcTemplate(skillId) : skillDb.getTemplate(skillId);
-		int attackLevel = 0;
-		int defenseLevel = 0;
-		int probability = 0;
-		int attackInt = 0;
-		int defenseMr = 0;
-		L1Character attacker = null;
-		L1Character receiver = null;
-
-		switch (_calcType) {
-		case PC_PC:
-			attacker = _pc;
-			receiver = _targetPc;
-			break;
-		case PC_NPC:
-			attacker = _pc;
-			receiver = _targetNpc;
-			break;
-		case NPC_PC:
-			attacker = _npc;
-			receiver = _targetPc;
-			break;
-		case NPC_NPC:
-			attacker = _npc;
-			receiver = _targetNpc;
-			break;
-		}
-
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
-			attackLevel = _pc.getLevel();
-			attackInt = _pc.GetTotalStatInt();
-		} else {
-			attackLevel = _npc.getLevel();
-			attackInt = _npc.GetTotalStatInt();
-		}
-
-		if (_calcType == PC_PC || _calcType == NPC_PC) {
-			defenseLevel = _targetPc.getLevel();
-			defenseMr = _targetPc.GetMDefendBySkill();
-		} else {
-			if (_targetNpc != null) {
-				defenseLevel = _targetNpc.getLevel();
-				defenseMr = _targetNpc.GetMDefendBySkill();
-				if (skillId == RETURN_TO_NATURE) {
-					if (_targetNpc instanceof L1SummonInstance) {
-						L1SummonInstance summon = (L1SummonInstance) _targetNpc;
-						defenseLevel = summon.getMaster().getLevel();
-					}
-				}
-			}
-		}
-		switch (skillId) {
-		/** 윈드세클 **/
-			/** 동레벨일경우 30% 레벨아래당 2% 성공확률 증가, 레벨높을때 3% 성공확률 감소 **/
-		case WIND_SHACKLE: {
-			int WINDSHACKLEPoint = attacker.GetSpecialPierce(eKind.SPIRIT) + attacker.GetSpecialPierce(eKind.ALL);
-			if (WINDSHACKLEPoint > 0) {
-				attackLevel += Math.round(((double) WINDSHACKLEPoint / (double) Config.WIND_SHACKLET));
-			}
-
-			if (attackLevel >= defenseLevel)
-				probability = (attackLevel - defenseLevel) * 2 + 30;
-			else if (attackLevel < defenseLevel) {
-				probability = (attackLevel - defenseLevel) * 3 + 30;
-			}
-//			if (probability > 70) {
-//			probability = 70;
-//		}
-		if (probability < 30) {
-			probability = 30;
-		}
-		}
-			break;
-		case SHAPE_CHANGE: // 셰이프 본섭 마방140에게 60% - 마방당 -1%
-		case CANCELLATION:// 켄슬 본섭 마방100에게 46% - 마방당 -1%
-		case SLOW: // 슬로우 본섭 마방100에게 58% - 마방당 -1%
-		case DISEASE: // 디지즈 본섭 마방100에게 68% - 마방당 -1%
-		case CURSE_PARALYZE:// 패럴라이즈 마방100에게 15%
-			// case ICE_LANCE: // 아이스랜스 마방100에게 30%
-		case WEAPON_BREAK:// 웨폰브레이크 마방100에게 30%
-		case DECAY_POTION: // 디케이포션 마방100에게 23%
-		case CURSE_BLIND: // 야매로 15로 설정함
-		case CURSE_POISON: // 야매로 50로 설정함
-		case SILENCE: // 야매로 35로 설정함
-		case FOG_OF_SLEEPING:// 야매로 25로 설정함
-		case DEATH_HEAL:
-		case DEATH_HEAL_Mob:
-//			if (attackInt > 25)
-//				attackInt = 25;
-//			probability = (int) (attackInt * 4 + l1skills.getProbabilityValue() - defenseMr);
-//			if (_pc != null && _pc.isElf() && (_calcType == PC_PC || _calcType == PC_NPC)) {
-//				probability -= 30;
-//			}
-//			if (probability < 1) {
-//				probability = 1;
-//			}
-//			if (probability > 80) {
-//				probability = 80;
-//			}
-			if (attackInt > 25)
-				attackInt = 25;
-			//probability = (int) (attackInt * 4 + l1skills.getProbabilityValue() - defenseMr);
-			probability = (int) (attackInt * 4 + l1skills.getProbabilityValue() - defenseMr);
-			if (_pc != null && _pc.isElf() && (_calcType == PC_PC || _calcType == PC_NPC)) {
-				probability -= 30;
-			}
-			if (probability < 1) {
-				probability = 1;
-			}
-			if (probability >= 100) {
-				probability = 100;
-			}
-			/*
-			 * SC_SystemMessage.send(_pc, "[확률] -> " + defenseMr + " "
-			 * + probability + "%"); System.out.println("[마법확률] -> " +
-			 * defenseMr + " " + probability + "%");
-			 */
-			break;
-		case WEAKNESS:
-		case ICE_LANCE:
-		case DARKNESS:
-			if (attackInt > 10)
-				attackInt = 10;
-			probability = (int) (attackInt * 4 + l1skills.getProbabilityValue() - defenseMr);
-			
-			if (_pc != null && _pc.isElf() && (_calcType == PC_PC)) {
-				probability -= 10;
-			}
-			if (probability < 5) {
-				probability = 5;
-			}
-			if (probability > 70) {
-				probability = 70;
-			}
-
-			// _pc.sendPackets(new SC_SystemMessage("[확률] -> " + defenseMr + " "
-			// + probability + "%"));
-			// System.out.println("[마법확률] -> " + defenseMr + " " + probability +
-			// "%");
-
-			break;
-		case RETURN_TO_NATURE:
-			probability = (int) (((l1skills.getProbabilityDice()) / 10D) * (attackLevel - defenseLevel)) + l1skills.getProbabilityValue();
-			break;
-		case MANA_DRAIN:
-			if (attackInt > 25)
-				attackInt = 25;
-			probability = (int) ((attackInt - (defenseMr / 5.95)) + l1skills.getProbabilityValue());
-			if (_pc != null && _pc.isElf() && (_calcType == PC_PC || _calcType == PC_NPC)) {
-				probability -= 50;
-			}
-			if (probability < 0)
-				probability = 0;
-			break;
-		/*case FINAL_BURN:
-			probability = (int) ((attackLevel) - (defenseMr / 5)); // 파이널 번
-			break;*/
-		case TURN_UNDEAD:
-			if (attackInt > 25)
-				attackInt = 25;
-			
-			int level_probability = 0;
-			switch (attackLevel) {
-			case 30:
-			case 31:
-			case 32:
-			case 33:
-			case 34:
-			case 35:
-			case 36:
-			case 37:
-			case 38:
-			case 39:
-				level_probability = Config.TurnChant64UP;
-				break;
-			case 40:
-			case 41:
-			case 42:
-			case 43:
-			case 44:
-			case 45:
-			case 46:
-			case 47:
-			case 48:
-			case 49:
-			case 50:
-				level_probability = Config.TurnChant65UP;
-				break;
-			case 51:
-			case 52:
-			case 53:
-			case 54:
-			case 55:
-			case 56:
-			case 57:
-			case 58:
-			case 59:
-			case 60:
-				level_probability = Config.TurnChant75UP;
-				break;
-			case 61:
-			case 62:
-			case 63:
-			case 64:
-			case 65:
-			case 66:
-			case 67:
-			case 68:
-			case 69:
-			case 70:
-				level_probability = Config.TurnChant80UP;
-				break;
-			case 71:
-			case 72:
-			case 73:
-			case 74:
-			case 75:
-			case 76:
-			case 77:
-			case 78:
-			case 79:
-			case 80:
-			case 81:
-			case 82:
-			case 83:
-			case 84:
-			case 85:
-			case 86:
-			case 87:
-			case 88:
-			case 89:
-			case 90:
-			case 91:
-			case 92:
-			case 93:
-			case 94:
-			case 95:
-			case 96:
-			case 97:
-			case 98:
-			case 99:
-				level_probability = Config.TurnChant80UP;
-				break;
-			default :
-				break;
-				
-					
-			}
-
-			probability = (int) ((attackInt * 3 + (level_probability * 3)) - (defenseMr + (defenseLevel / 2)) - 80);
-			if (_calcType == PC_PC || _calcType == PC_NPC) {
-				if (!_pc.isWizard()) {
-					probability -= 30;
-				}
-				if (_pc.getMapId() == 812){
-					probability += 5;
-				}
-				if (_pc.getMapId() == 15403 || _pc.getMapId() == 111 || _pc.getMapId() == 12862){
-					probability = 0;
-				}
-				/*
-				if (!_pc.isElf()) {
-					probability -= Config.TurnChantElf;
-				}
-				*/
-			}
-			break;
-		default: {
-			int dice1 = l1skills.getProbabilityDice();
-			int diceCount1 = 0;
-			if (_calcType == PC_PC || _calcType == PC_NPC) {
-				if (_pc.isWizard()) {
-					diceCount1 = getMagicBonus() + getMagicLevel() + 1;
-				} else if (_pc.isElf()) {
-					diceCount1 = getMagicBonus() + getMagicLevel() - 1;
-				} else if (_pc.isDragonknight()) {
-					diceCount1 = getMagicBonus() + getMagicLevel();
-				} else {
-					diceCount1 = getMagicBonus() + getMagicLevel() - 1;
-				}
-			} else {
-				diceCount1 = getMagicBonus() + getMagicLevel();
-			}
-			if (diceCount1 < 1) {
-				diceCount1 = 1;
-			}
-			if (dice1 > 0) {
-				for (int i = 0; i < diceCount1; i++) {
-					probability += (GameRandom.nextInt(dice1) + 1);
-				}
-			}
-
-			probability = probability * getLeverage() / 10;
-			probability -= getTargetMr();
-
-			if (skillId == TAMING_MONSTER) {
-				double probabilityRevision = 1;
-				if ((_targetNpc.getMaxHp() * 1 / 4) > _targetNpc.getCurrentHp()) {
-					probabilityRevision = 1.3;
-				} else if ((_targetNpc.getMaxHp() * 2 / 4) > _targetNpc.getCurrentHp()) {
-					probabilityRevision = 1.2;
-				} else if ((_targetNpc.getMaxHp() * 3 / 4) > _targetNpc.getCurrentHp()) {
-					probabilityRevision = 1.1;
-				}
-				probability *= probabilityRevision;
-			}
-		}
-			break;
-		}
-
-		if (!applyLegacyResistance) return probability;
-		// Only the inactive player Wind Shackle keeps its historical typed resistance path here.
-		final eKind kind = skillId == WIND_SHACKLE ? eKind.SPIRIT : null;
-		int resistance = (receiver.GetSpecialResistance(kind) + receiver.GetSpecialResistance(eKind.ALL)) / Config.내성배율;
-		if (resistance > 0) {
-			probability -= resistance;
-		}
-		return calc_character_magic_hit(skillId, probability);
-	}
-
-	// 마법적중 실제 적용
-	private int calc_character_magic_hit(int skill_id, int probability) {
-		if (_calcType != PC_PC && _calcType != PC_NPC) {
-			return probability;
-		}
-
-		double result = probability;
-		switch (skill_id) {
-		default: {
-			double p = Config.CHARACTER_MAGICHIT_RATE * _pc.getTotalMagicHitup();
-			if (_pc.isWizard() || _pc.isElf() && (skill_id == 44 || skill_id == 27 || skill_id == 29 || skill_id == 33 || skill_id == 36) ) {
-			result += p;
-			} else {
-				result += 0;
-			}
-			break;
-		}
-		}
-
-		return (int) result;
-	}
+    public boolean calcProbabilityMagic(int skillId) {
+        final L1Character caster = _pc != null ? _pc : _npc;
+        final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
+        return SpellProbabilityResolver.roll(definitions, caster, target, skillId, _leverage);
+    }
 
     public boolean isMagicStackEligible(int skillId) {
         // Player Howl deals a fixed hit through SkillCalc.
@@ -1015,32 +156,32 @@ public class L1SkillFunc {
     }
 
 	public int calcMagicDamage(int skillId) {
-        _CriticalDamage = false;
+        criticalDamage = false;
         itemCriticalSound = 0;
         itemCriticalDamage = 0;
         applyMagicStack = isMagicStackEligible(skillId);
         final L1Skills skill = _npc != null ? definitions.getNpcTemplate(skillId) : definitions.getTemplate(skillId);
-        useSpellFormula = ordinarySpell && skill.getType() == L1Skills.TYPE_ATTACK
+        final boolean scriptedAttack = ordinarySpell && skill.getType() == L1Skills.TYPE_ATTACK
                 && skillId != CONFUSION && skillId != MIND_BREAK && skillId != MAGMA_BREATH
                 && skillId != FIRE_WALL && skillId != FINAL_BURN && skillId != HOWL;
         spellHitEvents = 0;
         if (ordinarySpell && _pc != null
                 && CEnchantedWeaponMagic.isTargetAdmitted(_pc, _targetPc != null ? _targetPc : _targetNpc)) {
-            if (useSpellFormula && skill.getArea() == 0
+            if (scriptedAttack && skill.getArea() == 0
                     && (_targetPc != null || L1MonsterInstance.UsesStandardMonsterLifecycle(_targetNpc))) {
                 spellHitEvents = CWeaponProcHit.DIRECT_SPELL;
             } else if (_targetPc != null && applyMagicStack && _pc.getCombatProcDoll() != null) {
                 spellHitEvents = CWeaponProcHit.DIRECT_SPELL_DOLL_ONLY;
             }
         }
-		int damage = 0;
-		if (_calcType == PC_PC || _calcType == NPC_PC) {
-			damage = calcPcMagicDamage(skillId);
-		} else if (_calcType == PC_NPC || _calcType == NPC_NPC) {
-			damage = calcNpcMagicDamage(skillId);
-		}
+        final L1Character caster = _pc != null ? _pc : _npc;
+        final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
+        final int baseDamage = scriptedAttack
+                ? calcScriptedAttack(skill, caster, target) : calcSpecialAttack(skill);
+        int damage = _targetPc != null
+                ? applyPcMagicDefense(baseDamage) : applyNpcMagicDefense(baseDamage);
 
-		if (!useSpellFormula && skillId != CONFUSION && skillId != MIND_BREAK && skillId != MAGMA_BREATH) {
+		if (!scriptedAttack && skillId != CONFUSION && skillId != MIND_BREAK && skillId != MAGMA_BREATH) {
 			damage = calcMrDefense(damage);
 		}
 
@@ -1102,53 +243,10 @@ public class L1SkillFunc {
 		//린엠 neige
 			
 		
-		if (_pc != null && (!useSpellFormula || damage > 0)) {
+        if (_pc != null && (!scriptedAttack || damage > 0)) {
+            damage = applyEquippedSpellEffects(damage, target, scriptedAttack);
+        }
 
-			int chance3 = GameRandom.nextInt(100) + 1;
-			if(_pc.getWeaponSwap() != null){
-				weapon = _pc.getWeaponSwap();
-				_weaponAttrLevel = weapon.getAttrEnchantLevel();
-
-				if(weapon != null &&_weaponAttrLevel != 0 && chance3 <= 8){
-					if(_calcType == PC_PC){
-						if(_weaponAttrLevel == 5){SC_SkillSound.send(_pc, _targetPc.getId(), 416); damage += 15;}
-						else if(_weaponAttrLevel == 10){SC_SkillSound.send(_pc, _targetPc.getId(), 418); damage += 15;}
-						else if(_weaponAttrLevel == 15){SC_SkillSound.send(_pc, _targetPc.getId(), 414); damage += 15;}
-						else if(_weaponAttrLevel == 20){SC_SkillSound.send(_pc, _targetPc.getId(), 412); damage += 15;}
-					}else{
-						if(_weaponAttrLevel == 5){SC_SkillSound.send(_pc, _targetNpc.getId(), 416); damage += 15;}
-						else if(_weaponAttrLevel == 10){SC_SkillSound.send(_pc, _targetNpc.getId(), 418); damage += 15;}
-						else if(_weaponAttrLevel == 15){SC_SkillSound.send(_pc, _targetNpc.getId(), 414); damage += 15;}
-						else if(_weaponAttrLevel == 20){SC_SkillSound.send(_pc, _targetNpc.getId(), 412); damage += 15;}
-					}
-				}
-			}
-			if (_CriticalDamage && !useSpellFormula && itemCriticalSound == 0) {
-				if(_calcType == PC_PC){SC_SkillSound.send(_pc, _targetPc.getId(), 400);
-				}else{
-					SC_SkillSound.send(_pc, _targetNpc.getId(), 400);
-				}
-			} else if (!useSpellFormula && itemCriticalSound == 0) {
-				if(_calcType == PC_PC){
-					if(chance3 < 40){
-						damage += 10;
-						SC_SkillSound.send(_pc, _targetPc.getId(), 402);
-					}
-				}else{
-					if(chance3 < 40){
-						damage += 10;
-						SC_SkillSound.send(_pc, _targetNpc.getId(), 402);
-					}
-				}
-			}
-			if (_pc.getLevel() != 99 && _pc.getAccount().getTree_select() == 562
-					&& GameRandom.nextInt(100) < 2) {
-				damage += 15;
-				SC_SkillSound.send(_pc, _pc.getId(), 562);
-				SC_SkillSound.broadcast(_pc, _pc.getId(), 562);
-			}
-		}
-		
         // The src22 spell resolver triggers doll procs on PC->PC magic hits.
         // Werewolf procs are physical-melee only, and cannot trigger from a spell.
         if (!ordinarySpell && _calcType == PC_PC && damage > 0) {
@@ -1158,84 +256,60 @@ public class L1SkillFunc {
 		return damage;
 	}
 
-	public int calcPcFireWallDamage() {
-		int dmg = 0;
+    private int applyEquippedSpellEffects(int damage, L1Character target, boolean scriptedAttack) {
+        final int roll = GameRandom.nextInt(100) + 1;
+        final L1ItemInstance castWeapon = _pc.getWeaponSwap();
+        if (castWeapon != null && roll <= 8) {
+            final int sound = switch (castWeapon.getAttrEnchantLevel()) {
+                case 5 -> 416;
+                case 10 -> 418;
+                case 15 -> 414;
+                case 20 -> 412;
+                default -> 0;
+            };
+            if (sound != 0) {
+                SC_SkillSound.send(_pc, target.getId(), sound);
+                damage += 15;
+            }
+        }
+        if (!scriptedAttack && itemCriticalSound == 0) {
+            if (criticalDamage) {
+                SC_SkillSound.send(_pc, target.getId(), 400);
+            } else if (roll < 40) {
+                SC_SkillSound.send(_pc, target.getId(), 402);
+                damage += 10;
+            }
+        }
+        if (_pc.getLevel() != 99 && _pc.getAccount().getTree_select() == 562
+                && GameRandom.nextInt(100) < 2) {
+            damage += 15;
+            SC_SkillSound.send(_pc, _pc.getId(), 562);
+            SC_SkillSound.broadcast(_pc, _pc.getId(), 562);
+        }
+        return damage;
+    }
 
-		L1Skills l1skills = definitions.getTemplate(FIRE_WALL);
-		dmg = calcAttrDefence(l1skills.getDamageValue(), L1Skills.ATTR_FIRE);
-
-		if (_targetPc.hasSkillEffect(ABSOLUTE_BARRIER)) {
-			dmg = 0;
-		}
-		if (_targetPc.hasSkillEffect(ICE_LANCE)) {
-			dmg = 0;
-		}
-		if (_targetPc.hasSkillEffect(EARTH_BIND)) {
-			dmg = 0;
-		}
-		if (_targetPc.hasSkillEffect(MOB_BASILL)) { // 바실얼리기대미지0
-			dmg = 0;
-		}
-		if (_targetPc.hasSkillEffect(MOB_COCA)) { // 코카얼리기대미지0
-			dmg = 0;
-		}
-		if (dmg < 0) {
-			dmg = 0;
-		}
-
-		return dmg;
-	}
-
-	public int calcNpcFireWallDamage() {
-		int dmg = 0;
-
-		L1Skills l1skills = definitions.getTemplate(FIRE_WALL);
-		dmg = calcAttrDefence(l1skills.getDamageValue(), L1Skills.ATTR_FIRE);
-
-		if (_targetNpc.hasSkillEffect(ICE_LANCE)) {
-			dmg = 0;
-		}
-		if (_targetNpc.hasSkillEffect(EARTH_BIND)) {
-			dmg = 0;
-		}
-		if (_targetNpc.hasSkillEffect(MOB_BASILL)) { // 바실얼리기대미지0
-			dmg = 0;
-		}
-		if (_targetNpc.hasSkillEffect(MOB_COCA)) { // 코카얼리기대미지0
-			dmg = 0;
-		}
-		if (dmg < 0) {
-			dmg = 0;
-		}
-
-		return dmg;
-	}
+    public int calcFireWallDamage() {
+        final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
+        if ((_targetPc != null && target.hasSkillEffect(ABSOLUTE_BARRIER))
+                || target.hasSkillEffect(ICE_LANCE) || target.hasSkillEffect(EARTH_BIND)
+                || target.hasSkillEffect(MOB_BASILL) || target.hasSkillEffect(MOB_COCA)) {
+            return 0;
+        }
+        final L1Skills skill = definitions.getTemplate(FIRE_WALL);
+        return Math.max(0, calcAttrDefence(skill.getDamageValue(), L1Skills.ATTR_FIRE));
+    }
 
 	/** NPC -> PC (PC->PC) 마법 대미지 산출 **/
-	private int calcPcMagicDamage(int skillId) {
-		int dmg = 0;
-
-		/*if (skillId == FINAL_BURN) {
-			if (_calcType == PC_PC || _calcType == PC_NPC) {
-				dmg = _pc.getCurrentMp() / 2;
-				dmg = (int) ((dmg * getLeverage()) / Config.Finalburnpc);
-			} else {
-				dmg = _npc.getCurrentMp() / 2;
-				dmg = (int) ((dmg * getLeverage()) / Config.Finalburnpc);
-			}
-		} else {*/
-			dmg = calcMagicDiceDamage(skillId);
+	private int applyPcMagicDefense(int dmg) {
 			dmg = Math.clamp((long) dmg * getLeverage() / 10, Integer.MIN_VALUE, Integer.MAX_VALUE);
-		//}
-			
-			
+
 			if (_calcType == PC_PC){
 				if (_targetPc.getPVPMagicDamageReduction() > 0){
-				  //  dmg -= dmg /_targetPc.getPVPMagicDamageReduction();
 				    dmg -=   _targetPc.getPVPMagicDamageReduction() * 0.01 * dmg;
 				}
 			}
-		
+
 		if (_targetPc.hasSkillEffect(REDUCTION_ARMOR)) {
 			int targetPcLvl = _targetPc.getLevel();
 			if (targetPcLvl < 50) {
@@ -1243,25 +317,24 @@ public class L1SkillFunc {
 			}
 			dmg -= (targetPcLvl - 50) / 5 + 1;
 		}
-		
-		
+
 		if (_targetPc.hasSkillEffect(MAJESTY)) {
 			int targetPcLvl = _targetPc.getLevel();
 			if (targetPcLvl < 50) {
 				targetPcLvl = 50;
 			}
 			int r = (targetPcLvl - 50) / 5 + 1;
-			
+
 			dmg -= r;
 		}
 		/*수호성 아툰 추가하기
 		if(_targetPc.getAccount().getTree_cri() == 1){
-			
+
 		}
 		*/
 		/*
 		/**수호성 아툰**/
-		
+
 		if(_targetPc.getAccount().getTree_select4() != 0){
 			int a = _targetPc.getAccount().getTree_select4();
 			int r = GameRandom.nextInt(100) + 1;
@@ -1281,133 +354,9 @@ public class L1SkillFunc {
 				SC_SkillSound.broadcast(_targetPc, _targetPc.getId(), a);
 			}
 		}
-		
-		
-		if (_calcType == PC_PC) {
-			L1ItemInstance item = _pc.getInventory().GetFirstEquippedItemByClassID(123666);
-			L1ItemInstance item1 = _pc.getInventory().GetFirstEquippedItemByClassID(134);
-			if (item != null) {
-				if (item.getEnchantLevel() <= 0) {
-				dmg += dmg * 0.1;
-				} else {
-					dmg += dmg * (0.1 + item.getEnchantLevel() * 0.01);
-				}//////////// 100 = 10 
-		}
-			if (item1 != null) {
-				
-					dmg += dmg * (item1.getEnchantLevel() * 0.01);
-				
-		}
-			
-		}
-		
-		
-//		if (_calcType == PC_PC) {
-//			
-//
-//				if (skillId == DISINTEGRATE) {
-//					if (_pc.hasSkillEffect(L1SkillId.네메시스)) {
-//					int 랜덤 = GameRandom.nextInt(100) + 1;
-//					int 렙차 = _pc.getLevel() - _targetPc.getLevel();
-//					int 기본확률 = Config.이터기본;
-//					int 양렙차 = 기본확률 + (렙차 * Config.이터양);
-//					int 음렙차 = 기본확률 + (렙차 * Config.이터음);
-//
-//					if (렙차 >= 0) {
-//						if (랜덤 <= 양렙차) {
-//							if (양렙차 > 100) {
-//								양렙차 = 100;
-//							}
-//
-//							int 요정 = (int) ((double)Config.이터제약  * Config.리버레이션절감);
-//							
-//							  if (_targetPc.hasSkillEffect(L1SkillId.리버레이션)) {
-//							_targetPc.setSkillEffect(L1SkillId.이터디스, 요정);
-//							_targetPc.setSkillEffect(STATUS_FREEZE, 요정);
-//							L1EffectSpawn.getInstance().spawnEffect(991162, 요정,
-//									_targetPc.getX(), _targetPc.getY(), _targetPc.getMapId());
-//							  } else {
-//								  _targetPc.setSkillEffect(L1SkillId.이터디스, Config.이터제약);
-//									_targetPc.setSkillEffect(STATUS_FREEZE, Config.이터제약);  
-//									L1EffectSpawn.getInstance().spawnEffect(991162, Config.이터제약,
-//											_targetPc.getX(), _targetPc.getY(), _targetPc.getMapId());
-//							  }
-//							//_targetPc.sendPackets(new S_SkillSound(_targetPc.getId(), 13136));
-//							//_targetPc.broadcastPacket(new S_SkillSound(_targetPc.getId(), 13136));
-//							_targetPc.sendPackets(new S_SkillSound(_targetPc.getId(), 14453));
-//							_targetPc.broadcastPacket(new S_SkillSound(_targetPc.getId(), 14453));
-//							
-//							SC_Paralysis.send(_targetPc, SC_Paralysis.TYPE_BIND, true);
-//							_targetPc.sendPackets("창에 궤뚫려 행동에 제약을 받습니다");
-//							Broadcaster.broadcastPacketExceptTargetSight(_targetPc,
-//									new S_DoActionGFX(_targetPc.getId(), ActionCodes.ACTION_Damage), _pc);
-//
-//							Start();
-//							
-//
-//								
-//								
-//						
-//							
-//
-//						}else {
-//						_targetPc.sendPackets(new S_SkillSound(_targetPc.getId(), 14452));
-//						_targetPc.broadcastPacket(new S_SkillSound(_targetPc.getId(), 14452));
-//						}
-//						if (_pc.isGm()) {
-//							_pc.sendPackets("제약: 확률[" + 랜덤 + "]   렙차[" + 렙차 + "*" + Config.이터양 + "+" + 기본확률
-//									+ "] = 확률범위[1~" + 양렙차 + "]");
-//
-//						}
-//
-//					} else {
-//						if (랜덤 <= 음렙차) {
-//							if (음렙차 < 30) {
-//								음렙차 = 30;
-//							}
-//							
-//							int 요정 = (int) ((double)Config.이터제약  * Config.리버레이션절감);
-//							
-//							  if (_targetPc.hasSkillEffect(L1SkillId.리버레이션)) {
-//								  _targetPc.setSkillEffect(L1SkillId.이터디스, 요정);
-//									_targetPc.setSkillEffect(STATUS_FREEZE, 요정);
-//									L1EffectSpawn.getInstance().spawnEffect(991162, 요정,
-//											_targetPc.getX(), _targetPc.getY(), _targetPc.getMapId());
-//							  } else {
-//							_targetPc.setSkillEffect(L1SkillId.이터디스, Config.이터제약);
-//							_targetPc.setSkillEffect(STATUS_FREEZE, Config.이터제약);
-//							L1EffectSpawn.getInstance().spawnEffect(991162, Config.이터제약,
-//									_targetPc.getX(), _targetPc.getY(), _targetPc.getMapId());
-//							  }
-//							//_targetPc.sendPackets(new S_SkillSound(_targetPc.getId(), 13136));
-//							//_targetPc.broadcastPacket(new S_SkillSound(_targetPc.getId(), 13136));
-//							_targetPc.sendPackets(new S_SkillSound(_targetPc.getId(), 14453));
-//							_targetPc.broadcastPacket(new S_SkillSound(_targetPc.getId(), 14453));
-//							SC_Paralysis.send(_targetPc, SC_Paralysis.TYPE_BIND, true);
-//							_targetPc.sendPackets("창에 궤뚫려 행동에 제약을 받습니다");
-//							
-//							Start();
-//
-//						}else {
-//							
-//							_targetPc.sendPackets(new S_SkillSound(_targetPc.getId(), 14452));
-//							_targetPc.broadcastPacket(new S_SkillSound(_targetPc.getId(), 14452));
-//							}
-//						if (_pc.isGm()) {
-//							_pc.sendPackets("제약: 확률[" + 랜덤 + "]   렙차[-" + 렙차 + "*" + Config.이터음 + "+" + 기본확률
-//									+ "] = 확률범위[1~" + 음렙차 + "]");
-//						}
-//					}
-//
-//				}
-//			} 
-//				
-				
-				
-				
-				
-				
-		//}
+
+		if (_pc != null) dmg = applyEquippedMagicDamage(dmg);
+
 		if (_calcType == NPC_PC) {
 			boolean isNowWar = false;
 			int castleId = L1CastleLocation.getCastleIdByArea(_targetPc);
@@ -1436,74 +385,14 @@ public class L1SkillFunc {
 		if (_calcType == PC_PC) {
 		if (_pc.hasSkillEffect(L1SkillId.잠재력이뮨무시)) {
 			if (_targetPc.hasSkillEffect(L1SkillId.IMMUNE_TO_HARM)){
-				//dmg -= doll.getimmun();
 				dmg += (_targetPc.getImmuneReduction() * Config.잠재력이뮨 * dmg);
-			
+
 			}
 		}
 		}
 
-
 		/*** 신규레벨보호 ***/
-		// if (_calcType == PC_PC) {
-		// int castle_id = L1CastleLocation.getCastleIdByArea(_pc);
-		// if (castle_id == 0) {
-		// if (_targetPc.getLevel() < Config.AUTO_REMOVELEVEL
-		// || _pc.getLevel() < Config.AUTO_REMOVELEVEL && !_pc.IsGuilty()) {
-		// dmg /= 2;
-		// _pc.sendPackets(new SC_SystemMessage("신규유저는 대미지의 50%만 가해집니다."));
-		// _targetPc.sendPackets(new SC_SystemMessage("신규유저는 대미지를 50%만 받습니다."));
-		// }
-		// }
-		// }
 
-//		/** 신규혈맹 공격안되게 **/
-//		if (_calcType == PC_PC) {
-//			int castle_id = L1CastleLocation.getCastleIdByArea(_pc);
-//			if (castle_id == 0) {
-//				if(!(_pc.is_combat_field() || _targetPc.is_combat_field())){
-//				if (Config.신규혈맹보호처리) {
-//					boolean attack_ok = false;
-//					for (CWorldObject obj : CWorld.getInstance().getVisibleObjects(_targetPc)) {
-//						if (!(obj instanceof L1MonsterInstance)) {
-//							continue;
-//						}
-//
-//						if (obj instanceof L1MonsterInstance) {
-//							L1MonsterInstance mon = (L1MonsterInstance) obj;
-//							int monid = UserProtectMonsterTable.getInstance().getUserProtectMonsterId(mon.getNpcId());
-//							if (monid != 0) {
-//								attack_ok = true;
-//								break;
-//							}
-//						}
-//					}
-//
-//					if (!attack_ok) {
-//						if (_pc.getClanid() == Config.신규혈맹클랜 || _targetPc.getClanid() == Config.신규혈맹클랜) {
-//							if (skillId != EXTRA_HEAL && skillId != HEAL && skillId != GREATER_HEAL && skillId != HEAL_ALL && skillId != FULL_HEAL
-//									&& skillId != NATURES_BLESSING) { // 버프계
-//								
-//								_pc.sendPackets(new SC_SystemMessage("\\fY중립은 상호간에 마법대미지가 적용되지 않습니다."));
-//								_targetPc.sendPackets(new SC_SystemMessage("\\fY중립은 상호간에 마법공격이 적용되지 않습니다."));
-//								return 0;
-//							}
-//						}
-//					}
-//				} else {
-//					if (_pc.getClanid() == Config.신규혈맹클랜 || _targetPc.getClanid() == Config.신규혈맹클랜) {
-//						if (skillId != EXTRA_HEAL && skillId != HEAL && skillId != GREATER_HEAL && skillId != HEAL_ALL && skillId != FULL_HEAL
-//								&& skillId != NATURES_BLESSING) { // 버프계
-//							dmg /= 2;
-//							
-//							_pc.sendPackets(new SC_SystemMessage("\\fY중립은 상호간의 마법대미지 50%만 가해집니다."));
-//							_targetPc.sendPackets(new SC_SystemMessage("\\fY중립은 상호간의 마법대미지를 50%만 받습니다."));
-//						}
-//					}
-//				}
-//				}
-//			}
-//		}
 		if (_calcType == PC_PC) {
 		if (_targetPc.hasSkillEffect(L1SkillId.잠재력pvp마법감소1)) {
 			dmg -= dmg * 0.1;
@@ -1514,10 +403,9 @@ public class L1SkillFunc {
 			if (_targetPc.hasSkillEffect(L1SkillId.잠재력pvp마법감소3)) {
 				dmg -= dmg * 0.05;
 				}
-			
-		
+
 		}
-		
+
 		if (_calcType == PC_PC || _calcType == NPC_PC) {
 			if (_targetPc.hasSkillEffect(L1SkillId.아머데스티니) && _targetPc.hasSkillEffect(L1SkillId.SHADOW_ARMOR)) {
 				if (_targetPc.getLevel() == 85 || _targetPc.getLevel() == 86) {
@@ -1535,12 +423,10 @@ public class L1SkillFunc {
 				}
 			}
 		}
-		
-			
+
 		/** 특정지역 PK금지 **/
 		if (_calcType == PC_PC) {
-			//if (_pc.getMapId() == 254 || _pc.getMapId() == 612 || _pc.getMapId() == 1930) {
-			
+
 			if(_pc.getClanid() != 0){
 				if(_pc.getClan().getEmblemId() == 0){
 					_pc.sendPackets("\\fY혈맹에 마크가 없으면 대인 공격이 불가합니다.");
@@ -1559,7 +445,7 @@ public class L1SkillFunc {
 				dmg = 0;
 			}
 		}
-		
+
 		double total_reduction = 0;
 
 		total_reduction += _targetPc.getDamageReductionByArmor();
@@ -1574,26 +460,9 @@ public class L1SkillFunc {
 	}
 
 	/** 플레이어-> NPC에게 마법 대미지 산출 **/
-	private int calcNpcMagicDamage(int skillId) {
-		int dmg = 0;
-		/*if (skillId == FINAL_BURN) {
-			if (_calcType == PC_PC || _calcType == PC_NPC) {
-				dmg = _pc.getCurrentMp();
-				dmg = (int) ((dmg * getLeverage()) / Config.Finalburnnpc);
-			} else {
-				dmg = _npc.getCurrentMp();
-				dmg = (int) ((dmg * getLeverage()) / Config.Finalburnnpc);
-			}
-		} else {*/
-			dmg = calcMagicDiceDamage(skillId);
-			/** PC->NPC 마법 대미지 외부화 **/
-			if (_calcType == PC_NPC) {
-				dmg = Math.clamp((long) dmg * getLeverage() / Config.pcnpcmagicdmg, Integer.MIN_VALUE, Integer.MAX_VALUE);
-				dmg *= getSimSimLeverage();
-			} else {
-				dmg = Math.clamp((long) dmg * getLeverage() / Config.pcnpcmagicdmg, Integer.MIN_VALUE, Integer.MAX_VALUE);
-			}
-		//}
+	private int applyNpcMagicDefense(int dmg) {
+		dmg = Math.clamp((long) dmg * getLeverage() / Config.pcnpcmagicdmg, Integer.MIN_VALUE, Integer.MAX_VALUE);
+		if (_calcType == PC_NPC) dmg *= getSimSimLeverage();
 		if (_calcType == PC_NPC) {
 			boolean isNowWar = false;
 			int castleId = L1CastleLocation.getCastleIdByArea(_targetNpc);
@@ -1609,60 +478,9 @@ public class L1SkillFunc {
 				}
 			}
 		}
-		
-		if (_calcType == PC_NPC) {
-			L1ItemInstance item = _pc.getInventory().GetFirstEquippedItemByClassID(123666);
-			L1ItemInstance item1 = _pc.getInventory().GetFirstEquippedItemByClassID(134);
-			if (item != null) {
-				if (item.getEnchantLevel() <= 0) {
-				dmg += dmg * 0.1;
-				} else {
-					dmg += dmg * (0.1 + item.getEnchantLevel() * 0.01);
-				}//////////// 100 = 10 
-		}
-			if (item1 != null) {
-				
-					dmg += dmg * (item1.getEnchantLevel() * 0.01);
-				
-		}
-			
-		}
-		
-		
-//		if (_calcType == PC_NPC) {
-//			if (skillId == DISINTEGRATE) {
-//			if (_pc.hasSkillEffect(L1SkillId.네메시스)) {
-//
-//				int qq = Config.이터몬스터;
-//			
-//					int 랜덤 = GameRandom.nextInt(100) + 1;
-//
-//					if (랜덤 <= qq) {
-//
-//						_targetNpc.setSkillEffect(L1SkillId.이터디스, Config.이터제약);
-//						_targetNpc.setSkillEffect(STATUS_FREEZE, Config.이터제약);
-//						//_targetNpc.sendPackets(new S_SkillSound(_targetNpc.getId(), 13136));
-//						//_targetNpc.broadcastPacket(new S_SkillSound(_targetNpc.getId(), 13136));
-//						_targetNpc.sendPackets(new S_SkillSound(_targetNpc.getId(), 14453));
-//						_targetNpc.broadcastPacket(new S_SkillSound(_targetNpc.getId(), 14453));
-//						SC_Paralysis.send(_targetNpc, SC_Paralysis.TYPE_BIND, true);
-//						Start1();
-//						@SuppressWarnings("unused")
-//						L1EffectInstance eff12 = L1EffectSpawn.getInstance().spawnEffect(991162, Config.이터제약,
-//								_targetNpc.getX(), _targetNpc.getY(), _targetNpc.getMapId());
-//
-//					} else {
-//						
-//						_targetNpc.sendPackets(new S_SkillSound(_targetNpc.getId(), 14452));
-//						_targetNpc.broadcastPacket(new S_SkillSound(_targetNpc.getId(), 14452));
-//					}
-//					if (_pc.isGm()) {
-//						_pc.sendPackets("제약: 확률[" + 랜덤 + "]  확률범위[1~" + Config.이터몬스터 + "]");
-//					}
-//
-//				} 
-//			} 
-//		}
+
+		if (_pc != null) dmg = applyEquippedMagicDamage(dmg);
+
 		if (_calcType == PC_NPC && _targetNpc != null) {
 			int npcId = _targetNpc.getNpcTemplate().get_npcId();
 			if (npcId >= 45912 && npcId <= 45915 && !_pc.hasSkillEffect(STATUS_HOLY_WATER)) {
@@ -1674,18 +492,6 @@ public class L1SkillFunc {
 			if (npcId == 45941 && !_pc.hasSkillEffect(STATUS_HOLY_WATER_OF_EVA)) {
 				dmg = 0;
 			}
-//			if (npcId == 45752 && !_pc.hasSkillEffect(STATUS_CURSE_BARLOG)) {
-//				dmg = 0;
-//			}
-//			if (npcId == 45753 && !_pc.hasSkillEffect(STATUS_CURSE_BARLOG)) {
-//				dmg = 0;
-//			}
-//			if (npcId == 45675 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-//				dmg = 0;
-//			}
-//			if (npcId == 81082 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-//				dmg = 0;
-//			}
 		/*	if (npcId == 45625 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
 				dmg = 0;
 			}
@@ -1712,10 +518,21 @@ public class L1SkillFunc {
 				dmg *= 1.5;
 			} // 파푸리온 혈흔1.5뎀
 
-
 		}
 		return dmg;
 	}
+
+    private int applyEquippedMagicDamage(int damage) {
+        final var oath = _pc.getInventory().GetFirstEquippedItemByClassID(123666);
+        final var staff = _pc.getInventory().GetFirstEquippedItemByClassID(134);
+        if (oath != null) {
+            damage += damage * (0.1 + Math.max(0, oath.getEnchantLevel()) * 0.01);
+        }
+        if (staff != null) {
+            damage += damage * (staff.getEnchantLevel() * 0.01);
+        }
+        return damage;
+    }
 
     private int targetElementResist(int attr) {
         return switch (attr) {
@@ -1727,27 +544,26 @@ public class L1SkillFunc {
         };
     }
 
-	/** 플레이어->플레이어 에게 마법 대미지 산출 **/
-	private int calcMagicDiceDamage(int skillId) {
-		final L1Skills l1skills = _npc != null ? definitions.getNpcTemplate(skillId) : definitions.getTemplate(skillId);
-        if (useSpellFormula) {
-            final L1Character caster = _pc != null ? _pc : _npc;
-            final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
-            final boolean singleTarget = l1skills.getArea() == 0;
-            final int rolled = CSkillEffect_i_m_attack.rollBase(l1skills);
-            if (singleTarget && _pc == null) {
-                _CriticalDamage = GameRandom.isWinning(100, 15);
-            } else if (singleTarget && spellHitEvents == CWeaponProcHit.DIRECT_SPELL) {
-                itemCriticalSound = CItemTriggerSkills.criticalSound(_pc, Kind.MAGIC_CRITICAL);
-                _CriticalDamage = itemCriticalSound != 0
-                        || GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(_pc));
-            }
-            final boolean disintegrate = skillId == DISINTEGRATE;
-            final int lawfulBonus = disintegrate && getLawful() > 0
-                    ? getLawful() / Config.DISINT_LAWFUL_WEIGHT : 0;
-            return CSkillEffect_i_m_attack.calculate(definitions.magicBalance(), caster, target,
-                    rolled, l1skills.getAttr(), getTargetMr(), 100, _CriticalDamage, lawfulBonus, disintegrate);
+    private int calcScriptedAttack(L1Skills skill, L1Character caster, L1Character target) {
+        final int skillId = skill.getSkillId();
+        final boolean singleTarget = skill.getArea() == 0;
+        final int rolled = CSkillEffect_i_m_attack.rollBase(skill);
+        if (singleTarget && _pc == null) {
+            criticalDamage = GameRandom.isWinning(100, 15);
+        } else if (singleTarget && spellHitEvents == CWeaponProcHit.DIRECT_SPELL) {
+            itemCriticalSound = CItemTriggerSkills.criticalSound(_pc, Kind.MAGIC_CRITICAL);
+            criticalDamage = itemCriticalSound != 0
+                    || GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(_pc));
         }
+        final boolean disintegrate = skillId == DISINTEGRATE;
+        final int lawfulBonus = disintegrate && getLawful() > 0
+                ? getLawful() / Config.DISINT_LAWFUL_WEIGHT : 0;
+        return CSkillEffect_i_m_attack.calculate(definitions.magicBalance(), caster, target,
+                rolled, skill.getAttr(), target.GetMDefendBySkill(), 100, criticalDamage, lawfulBonus, disintegrate);
+    }
+
+    private int calcSpecialAttack(L1Skills l1skills) {
+        final int skillId = l1skills.getSkillId();
 		int dice = l1skills.getDamageDice();
 		int diceCount = l1skills.getDamageDiceCount();
 		int value = l1skills.getDamageValue();
@@ -1945,9 +761,9 @@ public class L1SkillFunc {
 			return false;
 		}
 		if (num <= prop) {
-			_CriticalDamage = true;
+			criticalDamage = true;
 		}
-		return _CriticalDamage;
+		return criticalDamage;
 	}
 
     private double calcAttrResistance(int attr) {

@@ -22,10 +22,9 @@ public final class CMagicProbability {
             }
         }
 
-        /** The spell's own adjustment is applied inside the configured final chance bounds. */
-        public int basisPoints(int spellPower, int magicHit, int casterLevel, int targetLevel, int mr, int ruleBonus) {
+        public int basisPoints(int spellPower, int magicHit, int casterLevel, int targetLevel, int mr) {
             final long chance = (long) coefficientA * spellPower + constantB + magicHit
-                    + (long) casterLevel - targetLevel - mr + ruleBonus;
+                    + (long) casterLevel - targetLevel - mr;
             return Math.clamp(chance, minimum, maximum) * 100;
         }
     }

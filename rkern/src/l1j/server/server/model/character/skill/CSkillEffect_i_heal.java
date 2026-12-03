@@ -15,4 +15,26 @@ public final class CSkillEffect_i_heal {
         if (caster instanceof L1NpcInstance) amount = amount * leverage / 10;
         return Math.clamp(amount, 0, HealFormula.MAX_HEAL);
     }
+
+    /** Signed damage for the skill pipeline. Healing is represented by a negative value. */
+    public static int damageDelta(CSkillDB definitions, L1Character caster, L1Character target,
+            int skillId, int leverage) {
+        int damage = -calculate(definitions, caster, target, skillId, leverage);
+        final boolean waterLife = target.hasSkillEffect(L1SkillId.WATER_LIFE);
+        final boolean polluted = target.hasSkillEffect(L1SkillId.POLLUTE_WATER);
+        final boolean reduced = target.hasSkillEffect(L1SkillId.PAP_REDUCE_HELL);
+        final boolean deathHeal = target.hasSkillEffect(L1SkillId.BLACKELDER_DEATH_HELL)
+                || target.hasSkillEffect(L1SkillId.DEATH_HEAL)
+                || target.hasSkillEffect(L1SkillId.DEATH_HEAL_Mob);
+
+        if (waterLife) damage <<= 1;
+        if (polluted) damage >>= 1;
+        if (reduced) damage >>= 1;
+        if (deathHeal) {
+            damage = -damage;
+            if (waterLife) damage <<= 1;
+            if (polluted) damage >>= 1;
+        }
+        return damage;
+    }
 }
