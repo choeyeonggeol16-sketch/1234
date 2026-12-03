@@ -3,7 +3,7 @@
 - 작성일: 2026-12-04 (KST)
 - 대상: **2018-12-31까지의 한국 리니지 1 본서버**. 일본 2016~2018 자료는 교차 검증용이며 2019 리마스터 이후 사양을 소급 적용하지 않는다.
 - 감사 기준: [최신 별도 누적 SRC 브랜치](https://github.com/choeyeonggeol16-sketch/1234/tree/rkern/release-20261203-legendary-native-tooltips), HEAD [e7c952474b2a8d1945ba97458a1938032f0d121c](https://github.com/choeyeonggeol16-sketch/1234/commit/e7c952474b2a8d1945ba97458a1938032f0d121c) (2026-12-03 10:59:06 UTC, Add verified cumulative SRC download ZIP). 문서 게시 위치는 main/reports이며 생산 코드는 변경하지 않는다.
-- 작업 목표: STR/DEX/INT/CON/WIS/CHA, 레벨/직업, 장비/버프, 물리/마법/자연회복/포션/저장/표시의 정확한 연결을 전수 수정한다. **사용자가 이미 맞춘 힐 마법의 회복량/분포는 절대 변경하지 말 것.**
+- 작업 목표: STR/DEX/INT/CON/WIS/CHA, 레벨/직업, 장비/버프, 물리/마법/자연회복/포션/저장/표시의 정확한 연결을 전수 수정한다. **사용자가 이미 맞춘 힐 마법의 회복량/분포는 절대 변경하지 말 것. 엘릭서 사용 조건·개수·상한·배분·저장·소모 정책도 이번 작업에서 제외하고 기존 동작을 유지한다. 정상의 가호 PvP 고정 DR +8 및 재접속 복원을 추가 수정 대상으로 지정한다.**
 - 본 문서는 실제 해당 커밋의 핵심 Java 소스를 정적 조회한 결과와 공개자료 비교를 정리한 구현 명세다. 전체 소스 로컬 빌드, 전 호출부 grep, DB·인게임 테스트, 2017~2018 전 업데이트 이력의 완전성은 아직 검증하지 못했다. 이 문서의 미검증 후보를 그대로 확정값으로 패치하지 말 것.
 
 ## 0. 근거 등급 및 앞선 설명의 정정 (필독)
@@ -81,12 +81,13 @@
 | S28 | 직업별 레벨 보너스 | B/C | 2015 모델과 2016 실험 차이 다수. 실제 실험 확인 없는 분모 일괄 교체 금지. |
 | S29 | 생성 직업 기본 스탯 | A/B | CheckInitStat 군주 WIS11 vs 공식 JP9; 생성 요청 자체에서 직업별 최소 검사 확인. |
 | S30 | 영구 스탯 상한 | A/B | 레벨90 이상 50 허용 vs 2015~2016 상한45 및 2019 확장 시점. 투자/receipt/reset 모두 통일. |
-| S31 | 엘릭서 | A/B | 55부터 6개 제한 두 경로, reset 마지막에만 재분배. KR 50부터 5레벨당 증가와 차이. |
+| S31 | 엘릭서 | EXCLUDED | 사용자 지시: 기존 사용 레벨·개수·개별 상한·초기화 배분·아이템 소모/저장 정책 변경 금지. |
 | S32 | CHA/펫/서먼 | C | 기본 CHA와 소환 조종 반지, 소환 가능 수, 숨은 직업 보너스, 인벤/패킷 추적. 2018 수치 확인 후 수정. |
 | S33 | 마법 회피(ME) | C | 확률마법 회피 경로 존재(L1Magic 194~199). 획득/표시/적용 순서 검증, 일반 MR과 구분. |
 | S34 | 캐릭터 정보창/리셋 미리보기 | A | SC_CHAR_STAT 중복 계산(동일 스탯 여러 모드), 순수/총 인자·레벨 성분 불일치. 실제 계산 공유하되 UI가 원래 제외하는 성분 구분. |
 | S35 | 저장·동시성·NPC/PC 분리 | A/C | 변경 시 초기화/장비/버프/엘릭서/클래스 체인지/로그아웃/레벨다운 일관성 보장. |
 | S36 | 힐량 | EXCLUDED | 사용자 지정 기존 힐 공식 유지. MB/SP/INT/공통 getter 변경 간접 영향까지 0차이 확인. |
+| S37 | 정상의 가호 | A | 아이템은 TOP_RANKER(40005) 타이머만 등록, 실제 modifier는 정상의가호(80004) 일반 DR +8, 복원도 ID 불일치. PvP 고정 DR +8의 실제 적용과 남은 시간 재접속 복원을 수정. |
 
 ## 3. 실제 소스 및 재현 벡터 — 공격/치명타 (S01~S09)
 
@@ -131,9 +132,53 @@
 - [utils/CPCParamDB.java L475-L523](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L475-L523) 및 [utils/CPCParamDB.java L568-L586](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L568-L586): 현재 레벨 보너스. R7 표에서 법사 근거리 명중 Lv/6, 원거리 Lv/8, 원거리 피해 Lv/40 등과 차이가 보이지만 R5 실험에서 물리 명중·근거리/마법 피해 계수가 사전 값과 다름. 예를 들어 기사/다엘/전사 근거리 피해 분모15 관찰 vs 코드10; 법사 마법 피해 분모15 vs 코드10; 환술 마법 피해 분모30 vs 코드25; 일부 범위만 실측. R7에서는 법사·환술 원거리 크리 없음으로 기록, RKern은 50 이후 /50; 기사·전사 마법 크리 없음 표기 vs /100(통상 레벨에서 0), 용기사 마법 크리 없음 vs /70. 8개 클래스 각각 Lv50/51,60,70,80,85,90,99,100으로 차이표를 생성하고 실측/한국 2018 근거가 있는 항목만 반영. 직업·레벨 공통 스탯 캐시 CPCParamDB flat table 유지.
 - MB: CPCParamDB 289~300은 법사/환술 보정과 상한 적용. R5 동일 INT 직업차 실측 존재; 기본 보정 제거 금지. INT 8~90 경계/직업, ML과 MB 분리 및 SP 산식, 장비 SP/INT 분리. 힐 공식 및 힐이 사용하는 입력값의 이전 출력 유지. MP 감소율은 [model/character/skill/core/SkillConsumeService.java L48-L86](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/core/SkillConsumeService.java#L48-L86)에서 순수 INT 사용. R1/R4의 최대30% 및 일반 총 INT 모델, UI 총 INT와 불일치. INT 순수40+장비5일 때 현재 26%, 후보 30%; 기본 MP100 기준 74 vs 70. 각 마법/기술 카테고리 적용 여부, 1 MP 최소, 절삭, 장비 반감, 패시브 예외, 체크/소비 동일성 검증. R4의 스킬 제외 범위는 2018 근거 필요.
 - [utils/CheckInitStat.java L29-L105](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CheckInitStat.java#L29-L105): 군주 WIS 최소 11 vs R1 JP 9. 생성/초기화/클래스 전환에서 공식 초기 스탯 및 추가 포인트 통일. [model/network/core/cs/packet/CS_CreateChar.java L87-L118](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_CreateChar.java#L87-L118)는 각 값 3 이상 20 이하 및 합계75만 보이는 경로. 클래스별 최소치가 요청 검증 이전에 보장되는지 확인(현재 보이는 직접 호출에서는 검증 없음). [model/network/core/cs/packet/CS_ReturnStatus.java L90-L110](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_ReturnStatus.java#L90-L110)도 함께 확인. packet byte wrap, 합계, class type, GM 예외, 기존 캐릭터 유지. 검증 실패 캐릭터가 로그인에서만 막히는 일이 없도록 생성 시 검증.
-- [model/Instance/L1PcInstance.java L5582-L5585](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L5582-L5585), [storage/mysql/CharacterStatReceipt.java L62-L72](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/storage/mysql/CharacterStatReceipt.java#L62-L72), [model/network/core/cs/packet/CS_ReturnStatus.java L344-L346](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_ReturnStatus.java#L344-L346): 레벨90 이상 순수50 허용, reset은 highLevel까지 반영. R1/R2 순수45; R9는 2019 확장 자료. 2018 KR에 동일 예외가 있었는지 추가 확인 후 공통 상한(신규 투자, DB guard, reset, 엘릭서, UI) 적용. 기존 운영 45 초과 기록은 별도 보존/이관 정책, 일괄 컷 금지.
-- [model/item/function/ElixirStatTransactions.java L23-L42](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/ElixirStatTransactions.java#L23-L42)와 [model/item/function/SupplementalElixirEligibility.java L14-L43](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/SupplementalElixirEligibility.java#L14-L43): 모두 Lv55/60/65/70/75/80에서 1~6, 55 미만 금지. R2 한국 2015는 Lv50부터 5레벨마다, R3 한국 초기 최대5, R1 일본 초기 최대5, R6 일본 후속 가이드 최대6(Lv75). 2018 KR 정확한 최대 개수는 해당 시기 원문 확인(2019 변경 및 테스트서버 10개 오인 금지). 두 경로의 eligibility, atomic receipt, 표시, reset 시점 같은 규칙. CS_ReturnStatus 161~198은 마지막에 엘릭서 선택; R3는 해당 레벨에 배분하는 방식. 성장 CON/WIS에 미치는 차이를 실제 클라이언트 패킷/재분배 진행 순서로 검증. 사용/DB 확정/아이템 소모/실패 롤백 기존 보존.
+- [model/Instance/L1PcInstance.java L5582-L5585](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L5582-L5585), [storage/mysql/CharacterStatReceipt.java L62-L72](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/storage/mysql/CharacterStatReceipt.java#L62-L72), [model/network/core/cs/packet/CS_ReturnStatus.java L344-L346](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_ReturnStatus.java#L344-L346): 레벨90 이상 순수50 허용, reset은 highLevel까지 반영. R1/R2 순수45; R9는 2019 확장 자료. 2018 KR에 동일 예외가 있었는지 추가 확인 후 일반 레벨업 투자·DB guard·reset·UI의 상한 일치를 검증. 단 엘릭서 전용 상한·배분·사용 제한을 바꾸지 말고, 상한 변경이 엘릭서 정책에 간접 영향을 주는 경우 해당 변경을 보류한다. 기존 운영 45 초과 기록은 별도 보존/이관 정책, 일괄 컷 금지.
+- **S31 제외(사용자 지시)**: 엘릭서의 사용 가능 레벨, 최대 복용 수, 스탯 상한, 초기화 배분 순서, 영속화 및 아이템 소모를 변경하지 않는다. 기존 엘릭서 소비·receipt 동작은 수정 대상이 아니라 회귀 보존 대상이다.
 - CHA: R1은 리뉴얼 시 기본 효과 변경 없음; R7 숨은 직업 보너스 및 펫 슬롯 연구표는 참조용. 실제 2018 소환조종반지 CHA+30, 직업 CHA, 일반 펫·레어 펫·서먼·컴패니언 별 조건 및 보유 장비/스탯 효과를 조사. 사용자가 앞서 지적한 반지 옵션 이상은 2018 아이템 원문과 DB/스크립트에서 별도 확인해야 한다. 무조건 CHA30 제거/추가 금지. ME: [model/L1Magic.java L194-L199](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Magic.java#L194-L199) 확률마법 회피 getter가 실제 적용됨. 획득/표시/스킬별 적용 대상 추가 추적.
+
+## 7A. S37 — 정상의 가호: PvP 고정 대미지 리덕션 +8 / 리스 후 남은 효과 복원
+
+**사용자 지정 요구(2026-12-04)**: 정상의 가호 사용 중 PvP 대미지 리덕션 +8을 실제로 적용하며, 리스(캐릭터 선택창 복귀 및 재입장)·로그아웃/재접속 후에도 유효한 남은 시간 동안 동일한 +8이 복원되어야 한다. 일반 대미지 리덕션 +8, PvP 마법 피해 감소 8%, 아이콘만 표시되는 버프로 대체하지 말 것. 현재 코드의 600초 효과 및 1시간 재사용 대기, 기존 랭킹 제한/아이템 소비 차이는 보존한다.
+
+### 최신 커밋에서 확인한 직접 원인
+
+| 경로 | 현행 동작 | 문제 |
+|---|---|---|
+| [model/item/function/ItemActionDispatcher.java L260-L261](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/ItemActionDispatcher.java#L260-L261) | 아이템 5558 / 55558을 정상의가호 / 정상의가호2에 dispatch | 두 경로 모두 확인 필요 |
+| [model/item/function/TopRankerBlessingItems.java L20-L40](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/TopRankerBlessingItems.java#L20-L40) / [model/item/function/TopRankerBlessingItems.java L43-L82](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/TopRankerBlessingItems.java#L43-L82) | TOP_RANKER만 600000ms setSkillEffect; 55558은 durable consume 이후 등록 | timer 등록만 하고 managed modifier를 명시적으로 시작하지 않음 |
+| [model/character/skill/L1SkillId.java L156-L157](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/L1SkillId.java#L156-L157) | TOP_RANKER=40005, 정상의가호=80004 | 동일 아이템 효과의 타이머와 능력치 ID 분리 |
+| [model/character/skill/CSkillInfo.java L214-L221](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/CSkillInfo.java#L214-L221) | 80004에 fixed(ARMOR_REDUCTION, 8) 등록 | 잘못된 능력치 종류: 일반 armor DR이며 PvP DR 아님 |
+| [model/character/skill/CSkillEffectActivation.java L2268-L2272](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/CSkillEffectActivation.java#L2268-L2272) | startNormalBlessing에서 modifier 적용 후 timer 시작 | 아이템 사용부는 이 start 경로를 직접 호출하지 않음 |
+| [datatables/CharBuffTable.java L85-L96](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/datatables/CharBuffTable.java#L85-L96) / [datatables/CharBuffTable.java L114-L115](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/datatables/CharBuffTable.java#L114-L115) | 저장 whitelist에 TOP_RANKER 포함 | 80004는 해당 whitelist에 없음 |
+| [model/character/login/skill/BuffRestoreRegistryInit.java L439-L445](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/login/skill/BuffRestoreRegistryInit.java#L439-L445) | 80004만 BUFFICON 12536 전송 등록 | 실제 modifier 복원 없음, 저장되는 40005 전용 복원 미등록 |
+| [model/network/core/cs/packet/CS_EnterWorld.java L1166-L1168](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_EnterWorld.java#L1166-L1168) | registry.restore 후 남은 시간 setSkillEffect | restore callback에서 능력치도 재적용되어야 함 |
+| [model/character/skill/CSkillEffectPumpEnd.java L141-L148](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/CSkillEffectPumpEnd.java#L141-L148) | 80004만 offPlayerModifier 등록 | 40005/80004 만료 소유권 일치 필요 |
+
+위 ID·능력치 타입·로그인 등록 불일치는 소스에서 직접 확인했다. 40005가 기본 복원 handler의 L1SkillUse.cast에서 어느 DB template/분기로 처리되는지는 전체 런타임 및 최신 DB를 추가 확인해야 한다. 두 ID가 다른 독립 효과로 사용되는 곳이 있는지 전체 grep 후, 같은 의미가 확인되면 기존 저장 ID 40005를 권위 ID로 채택하는 것을 우선한다. 80004 legacy row/클라 alias가 있다면 호환 복원 후 하나의 modifier로 정규화; 두 효과 중복 적용 금지. ID 변경 자체가 필요한 경우 기존 character_buff 저장값과 client icon 호환 검증을 먼저 수행한다.
+
+### 구현 명세
+
+1. 실제 스킬 효과는 기존 CSkillInfo/SkillEffectContainer의 managed modifier를 사용한다. [model/character/skill/CSkillEffect.java L114-L122](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/CSkillEffect.java#L114-L122)에서 PVP_REDUCTION의 pump는 captured의 상위 32비트를 읽으므로 정의는 `fixed(PVP_REDUCTION, 8L << 32)`로 한다. `fixed(ARMOR_REDUCTION, 8)`을 유지하거나 `fixed(PVP_REDUCTION, 8)`으로 잘못 패킹하면 안 된다. 기존 [model/character/skill/CSkillInfo.java L220-L221](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/CSkillInfo.java#L220-L221) 격전의 주문서가 같은 패킹을 사용한다.
+2. 두 아이템 사용 경로의 timer와 modifier를 동일한 owner skill ID로 등록한다. 5558의 랭킹 자격/재사용 정책, 55558의 durable receipt 커밋 후 소비/활성화/저장 순서를 유지. 거절·차감 실패는 버프 미적용. 기존 CIO owner 실행과 idempotent 적용을 재사용하고 timer만 있는 상태/능력치만 있는 상태 방지. 새 스레드/큐/중복 객체 금지.
+3. CharBuffTable의 실제 저장 키와 BuffRestoreRegistry의 복원 키, CSkillEffectPumpEnd의 만료 키를 통일한다. 복원 콜백에서 기존 `applySkillModifierFromOwner(canonicalId, 0)`를 호출해 남은 시간 기준 PvP DR +8을 정확히 한 번 적용한 후 아이콘 12536과 적절한 능력치 표시 갱신. 복원 시 새 아이템 사용 처리나 600초 재시작, 재사용 대기 갱신 금지. 만료/해제/재접속 정리에서 동일 modifier 제거. 저장 40005 또는 80004를 동시에 읽는 legacy 케이스는 유효한 단일 효과로 복원; 만료 값은 기존 시간 정책에 따라 처리하며 영구 버프로 바꾸지 않는다.
+4. [model/character/skill/SkillEffectContainer.java L498-L507](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/SkillEffectContainer.java#L498-L507)에서 PvP DR과 armor DR은 별도 publish lane이다. [model/L1Character.java L2392-L2394](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L2392-L2394)의 `GetPvpDamageReduction()`은 정상의 가호 사용 전 N, 사용 중 N+8, 재입장 N+8, 만료 N이어야 한다. `getDamageReductionByArmor()` 및 `getPVPMagicDamageReduction()`는 이 아이템만으로 증가하지 않아야 한다. 능력치 관련 패킷/정보창도 올바른 항목에 반영.
+5. 실제 무기 PvP 공격은 [model/character/action/CAttackAction.java L1372-L1383](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1372-L1383)에서 GetPvpDamageReduction을 차감한다. 현재 키링크 조기 반환(1355~1364), L1Magic(직접 getter 참조 없음), L1PcInstance.applyReceivedDamage의 별도 클래스 기본 PvP DR(2596~2599) 때문에 동일 고정 PvP DR이 모든 공격 유형에서 적용되는지 확인이 필요하다. 정상의 가호 +8이 해당 시기 PvP DR의 대상인 모든 공격에 정확히 한 번 작동하도록 실제 경로를 검증하고, 물리·원거리·키링크·공격마법의 적용 범위를 확인한다. 전역 PvP DR 정책을 임의로 바꾸거나 기존 차감과 중복시키지 말 것. PvE·자해·비대상 환경 피해에는 적용 금지. 피해 0 미만 방지 및 일반 방어구 DR·격전의 주문서·클래스 DR·할파스 등 기존 효과 보존.
+
+### 필수 실제 검증 (S37 완료 조건)
+
+| 시나리오 | 기대 결과 |
+|---|---|
+| 5558 정상 사용 / 55558 정상 소비 커밋 | PvP DR +8, 일반 DR 변화 0, 600초 유효 |
+| 무자격·쿨타임·실패 receipt | 기존 조건대로 거절; 추가 DR/소모 변화 없음 |
+| 600초 중 120초 경과 후 리스 및 재입장 | 기존 남은 시간 정책에 따른 약 480초 복원, PvP DR +8 유지 |
+| 종료 후 재접속 / 버프 저장 복원 / 서버 재시작 | 유효한 저장 버프에 한해 +8 재적용; 이미 만료된 효과 복원 금지 |
+| 연속 리스·중복 복원·legacy 두 ID | +16/+24 등 중복 없음, 새 지속시간으로 리셋 없음 |
+| 만료·강제 해제·로그아웃·재사용 | 해당 효과만 제거, 다른 장비/버프 DR 보존, 재사용 대기 유지 |
+| 동일 고정 난수 PvP 근거리/원거리 및 적용 대상 마법 | 리덕션 적용 지점에서 정확히 8 감소, 한 번만 적용; 후속 퍼센트 감쇠/절삭 영향 별도 기록 |
+| 같은 조건 NPC 공격 | 정상의 가호로 인한 피해 감소 0 |
+| 기존 DR N, 격전의 주문서 +5 동시 사용 | 정상의 가호 추가분만 +8, 제거 후 +5 보존 |
+
+테스트는 modifier 단위뿐 아니라 실제 ItemActionDispatcher -> durable commit -> owner pump -> 실제 PvP 피해 계산 -> character_buff 저장 -> CS_EnterWorld 복원 -> timer expiry 경로로 수행할 것. DB/클라/인게임 테스트 미실시 상태에서 수정 완료 표기 금지. 사용자 요구는 보고서에만 추가하며 생산 소스는 이번 커밋에서 수정하지 않는다.
 
 ## 8. UI와 실제 처리 일치 및 구현 구조
 
@@ -148,11 +193,11 @@
 3. 소스 단위 테스트뿐 아니라 실제 PC 공격·활/스팅·키링크·확률마법·공격마법·무기 발동·치명타·NPC 공격 경로 실행. 스탯 성분을 고정 난수로 분리 기록, 실제 확률 분포는 충분한 표본 및 신뢰구간 사용. 2016 R5와 충돌하는 공식은 2018 한국 자료/원본 클라이언트 실제 관찰을 추가 확보.
 4. 전투/이동/대기 회복, CON/WIS 무게 44/45 경계, 물약/버프 교체, MP 소모 카테고리, HP/MP 상한·0·사망·수중·식량·부활, 인형/장비별 추가 효과. HPR 난수 범위와 주기 모두 확인, 무게 240·마법 기본치명타 10% 등 사용자 보류 정책은 별도 승인 전 유지.
 5. 기존 힐 마법 전종(대상/시전자 클래스·레벨·INT·SP·MB·장비·디버프·고정 난수) 수정 전후 결과 0차이. 공통 getter가 달라져도 힐량/분포를 유지하는 회귀를 먼저 고정. 힐 마법 소스 직접 변경 금지.
-6. 장비 CON/WIS 0/+1/+2 여러 장비 장착 순서, 버프 취소/중첩, 장비 착용 상태에서 영구 스탯 투자/엘릭서/초기화, 교체/클래스 전환, 로그아웃/재접속·서버 재시작. 동일 최종 상태에서 동일 HP/MP·AC/MR/ER, 과거 장착값 드리프트와 영속 중복 없음. legacy growth baseline, 실제 MySQL/CacheD commit/rollback/ACK loss/receipt 재전송 유지. 엘릭서 거부 시 아이템 미소모 및 스탯 미변경.
+6. 장비 CON/WIS 0/+1/+2 여러 장비 장착 순서, 버프 취소/중첩, 장비 착용 상태에서 영구 스탯 투자/엘릭서/초기화, 교체/클래스 전환, 로그아웃/재접속·서버 재시작. 동일 최종 상태에서 동일 HP/MP·AC/MR/ER, 과거 장착값 드리프트와 영속 중복 없음. legacy growth baseline, 실제 MySQL/CacheD commit/rollback/ACK loss/receipt 재전송 유지. 엘릭서는 기존 승인/거부·소모·저장 결과가 그대로 유지되는지 회귀검증만 한다.
 7. UI packet golden vector: 신규 캐릭터, Ctrl+A stat-only/level/actual, 스탯 배분 미리보기, live 적용 후 갱신, 장비 tooltip, 무게·회복·명중·치명타·HP/MP. stat-only와 full 합계 의미를 일치. 서버 실제 입력값과 대조하여 패킷 형식 보존.
 8. JDK21 전체 타입 컴파일, 기존 tests 전체 및 신규 실제 생산 메서드 경계 테스트, 멀티클라이언트 인게임 전투, 계정 저장 무결성, 적어도 동시 다수 전투/회복 CPU·할당률(JFR) 및 p99 검증. 측정 없이 성능 개선/5천 명 가능을 주장하지 않는다.
 9. 결과표에는 ID별 PASS/FAIL/BLOCKED, 원문 근거와 기준 연도, 실제 테스트/명령 및 수정 파일·커밋·실패 사항 기록. C 후보와 보류를 근거 없이 수정하거나 완료로 표시하지 않는다. 모든 확정 불일치 수정 후 최신 전체 SRC ZIP 하나, CRC/SHA256/파일 수 및 검증 결과 제공. 기존 운영 DB 데이터 강제 변환 없이 별도 migration 검토.
 
 ## 10. 최종 결론
 
-순수/총 스탯 혼용, 마법 INT 기여의 실제 경로 누락, 최대 HP/MP 경계 오류, 파란 물약, ER 레벨 성분, MP 소모/UI, 장비 vital 및 생성/엘릭서 경로가 핵심이다. AC의 직업 분모 및 MR·성장 이력·무게 반감 같은 맞는 동작은 지키면서 오류를 종결한다. 2015 한국/2016 일본 초기 및 실제 검증의 충돌을 반영한 보고서이며 2018 한국 본서버 전체 수치의 확정표가 아님을 명확히 한다. **구현 담당자는 독립 검증하여 확정된 오류를 모두 수정할 것. 생산 코드 변경 및 실제 테스트는 이번 보고서 업로드 범위에 포함되지 않는다.**
+순수/총 스탯 혼용, 마법 INT 기여의 실제 경로 누락, 최대 HP/MP 경계 오류, 파란 물약, ER 레벨 성분, MP 소모/UI, 장비 vital 및 생성 경로가 핵심이다. 엘릭서는 제외하며 정상의 가호 PvP DR +8과 재접속 복원을 별도로 수정한다. AC의 직업 분모 및 MR·성장 이력·무게 반감 같은 맞는 동작은 지키면서 오류를 종결한다. 2015 한국/2016 일본 초기 및 실제 검증의 충돌을 반영한 보고서이며 2018 한국 본서버 전체 수치의 확정표가 아님을 명확히 한다. **구현 담당자는 독립 검증하여 확정된 오류를 모두 수정할 것. 생산 코드 변경 및 실제 테스트는 이번 보고서 업로드 범위에 포함되지 않는다.**
