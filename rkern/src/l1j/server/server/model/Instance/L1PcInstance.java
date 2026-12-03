@@ -2759,7 +2759,7 @@ public class L1PcInstance extends L1Character {
                 if (weaponProcDamage > 0) baseWithoutProc = Math.max(0, baseWithoutProc - divinePvpReduction);
             }
             if (!unarmedPhysical && damage > 0 && hasSkillEffect(L1SkillId.LUCIFER)
-                    && getImmuneReduction() <= 0.0) {
+                    && !hasSkillEffect(L1SkillId.IMMUNE_TO_HARM)) {
                 damage = (int) (damage * 9L / 10L);
                 if (weaponProcDamage > 0) baseWithoutProc = (int) (baseWithoutProc * 9L / 10L);
             }
