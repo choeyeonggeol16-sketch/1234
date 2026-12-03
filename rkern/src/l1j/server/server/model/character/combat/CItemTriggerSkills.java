@@ -42,14 +42,16 @@ public final class CItemTriggerSkills {
     private static final Worn[] NO_WORN = new Worn[0];
 
     private final Worn[] worn;
+    private final Worn[] spellReductions;
     private final Worn divineArmor;
     private final int blessingIndex;
     private final int mask;
     private final int dragonArmorMask;
 
-    private CItemTriggerSkills(Worn[] worn, Worn divineArmor, int blessingIndex, int mask,
-                               int dragonArmorMask) {
+    private CItemTriggerSkills(Worn[] worn, Worn[] spellReductions, Worn divineArmor,
+                               int blessingIndex, int mask, int dragonArmorMask) {
         this.worn = worn;
+        this.spellReductions = spellReductions;
         this.divineArmor = divineArmor;
         this.blessingIndex = blessingIndex;
         this.mask = mask;
@@ -59,6 +61,7 @@ public final class CItemTriggerSkills {
     public static CItemTriggerSkills validate(Snapshot catalog, List<L1ItemInstance> armors,
                                               int[] accessorySlots) {
         ArrayList<Worn> entries = null;
+        ArrayList<Worn> spellReductions = null;
         Worn divineArmor = null;
         int blessingIndex = -1;
         int mask = 0;
@@ -92,6 +95,11 @@ public final class CItemTriggerSkills {
                     halphas = entry;
                     continue;
                 }
+                if (definition.kind() == Kind.SPELL_DAMAGE_REDUCTION) {
+                    if (spellReductions == null) spellReductions = new ArrayList<>(1);
+                    spellReductions.add(entry);
+                    continue;
+                }
                 if (entries == null) entries = new ArrayList<>();
                 entries.add(entry);
                 mask |= bit(definition.kind());
@@ -103,13 +111,15 @@ public final class CItemTriggerSkills {
             }
         }
         dragonArmorMask |= valakasArmorIgnore << VALAKAS_IGNORE_SHIFT;
-        if (entries == null) {
-            return divineArmor == null ? null
-                    : new CItemTriggerSkills(NO_WORN, divineArmor, blessingIndex, mask, dragonArmorMask);
-        }
-        entries.sort(SLOT_ORDER);
-        return new CItemTriggerSkills(entries.toArray(Worn[]::new),
+        if (entries == null && spellReductions == null && divineArmor == null) return null;
+        if (entries != null) entries.sort(SLOT_ORDER);
+        return new CItemTriggerSkills(entries == null ? NO_WORN : entries.toArray(Worn[]::new),
+                spellReductions == null ? NO_WORN : spellReductions.toArray(Worn[]::new),
                 divineArmor, blessingIndex, mask, dragonArmorMask);
+    }
+
+    public boolean hasHitDeliveryTriggers() {
+        return worn.length != 0 || divineArmor != null;
     }
 
     public Definition divineDefinition(Snapshot catalog) {
@@ -157,6 +167,19 @@ public final class CItemTriggerSkills {
 
     private static Definition definition(Snapshot catalog, Worn entry) {
         return catalog.definitionsFor(entry.itemId()).get(entry.definitionIndex());
+    }
+
+    public static int applySpellDamageReduction(L1PcInstance owner, int skillId, int damage) {
+        final CItemTriggerSkills active = CCreatureSkillMod.GetItemTriggerSkills(owner);
+        if (active == null || active.spellReductions.length == 0) return damage;
+        final Snapshot catalog = CItemTriggerSkill.current();
+        int reduction = 0;
+        for (Worn entry : active.spellReductions) {
+            final Definition definition = definition(catalog, entry);
+            final int percent = definition.spellReductionPercent(skillId);
+            if (percent > reduction && roll(definition, entry.enchant())) reduction = percent;
+        }
+        return (int) ((long) damage * (100 - reduction) / 100);
     }
 
     public static int criticalSound(L1PcInstance owner, Kind kind) {

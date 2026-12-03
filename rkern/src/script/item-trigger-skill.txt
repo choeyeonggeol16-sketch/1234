@@ -1,5 +1,5 @@
 # Armor and accessory triggers. Enchant-gated weapon magic is in weapon-enchant-magic.txt.
-# Columns are tab-separated. chance=baseBasisPoints[:aboveEnchant:bonusBasisPoints].
+# Columns are tab-separated. chance=baseBasisPoints[:aboveEnchant:bonusBasisPoints[:maximumBasisPoints]].
 # amounts=*:min:max[,fromEnchant:min:max]. The default maximum is inclusive.
 # Damage reduction resolves one largest winner. Priority breaks equal results in slot order.
 # Valakas
@@ -19,6 +19,8 @@ active	22205	MP_RECOVERY	chance=500:4:100	amounts=*:10:15	reuse=5000	fx=2188	vis
 active	22206	MP_RECOVERY	chance=500:4:100	amounts=*:17:24	reuse=5000	fx=2188	visibility=SELF_AND_BROADCAST
 active	22207	MP_RECOVERY	chance=500:4:100	amounts=*:21:30	reuse=5000	fx=2188	visibility=SELF_AND_BROADCAST
 # Shields and helmet
+# Red Knight Shield applies a percentage only to Energy Bolt, Call Lightning and Disintegrate.
+active	20230	SPELL_DAMAGE_REDUCTION	chance=100:6:100:500	spells=4,34,77	reduction=20
 active	22263	DAMAGE_REDUCTION	chance=0:0:200	amounts=*:50:50	fx=6320	visibility=BROADCAST	priority=100
 active	900090	DAMAGE_REDUCTION	chance=0:0:100	amounts=*:20:20	fx=6320	visibility=BROADCAST	priority=200
 active	900046	DAMAGE_REDUCTION	chance=0:0:100	amounts=*:10:10	fx=14543	visibility=SELF_AND_BROADCAST	priority=100

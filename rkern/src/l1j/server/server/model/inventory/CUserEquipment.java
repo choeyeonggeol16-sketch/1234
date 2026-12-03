@@ -74,6 +74,11 @@ public final class CUserEquipment {
         return itemTriggerSkills;
     }
 
+    public boolean hasHitDeliveryTriggers() {
+        final CItemTriggerSkills triggers = itemTriggerSkills;
+        return triggers != null && triggers.hasHitDeliveryTriggers();
+    }
+
     public boolean isLindviorReuseReady(long now) {
         return lindviorReuseDeadline == 0L || now - lindviorReuseDeadline >= 0L;
     }

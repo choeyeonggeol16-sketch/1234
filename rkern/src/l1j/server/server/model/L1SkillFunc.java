@@ -10,7 +10,6 @@ import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack_mp;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
-import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -18,7 +17,6 @@ import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
@@ -90,7 +88,7 @@ public class L1SkillFunc {
         int damage = CSkillEffect_i_m_attack.calcFinalDamage(caster, target, baseDamage, _leverage);
 
         if (_targetPc != null) {
-            damage = applyRedKnightShield(damage, skillId);
+            damage = CItemTriggerSkills.applySpellDamageReduction(_targetPc, skillId, damage);
             if (!applyMagicStack && damage > _targetPc.getCurrentHp()) {
                 final int barrierMp = _targetPc.isElf() && _targetPc.hasSkillEffect(SOUL_BARRIER)
                         ? _targetPc.getCurrentMp() : 0;
@@ -103,10 +101,6 @@ public class L1SkillFunc {
         } else {
             damage = Math.min(damage, target.getCurrentHp());
         }
-        if (_pc != null && damage > 0) {
-            damage = applyEquippedSpellEffects(damage);
-        }
-
         // The src22 spell resolver triggers doll procs on PC->PC magic hits.
         // Werewolf procs are physical-melee only, and cannot trigger from a spell.
         if (!ordinarySpell && _pc != null && _targetPc != null && damage > 0) {
@@ -114,43 +108,6 @@ public class L1SkillFunc {
         }
 		return damage;
 	}
-
-    private int applyRedKnightShield(int damage, int skillId) {
-        if (skillId != ENERGY_BOLT && skillId != CALL_LIGHTNING && skillId != DISINTEGRATE) return damage;
-        for (L1ItemInstance armor : _targetPc.getEquipment().getArmors()) {
-            if (armor.getItemId() == 20230) {
-                final int enchant = armor.getEnchantLevel();
-                final int chance = enchant < 6 ? 1 : Math.min(5, enchant - 5);
-                return GameRandom.nextInt(100) < chance ? (int) (damage * 0.8D) : damage;
-            }
-        }
-        return damage;
-    }
-
-    private int applyEquippedSpellEffects(int damage) {
-        final int roll = GameRandom.nextInt(100) + 1;
-        final L1ItemInstance castWeapon = _pc.getWeaponSwap();
-        if (castWeapon != null && roll <= 8) {
-            final int sound = switch (castWeapon.getAttrEnchantLevel()) {
-                case 5 -> 416;
-                case 10 -> 418;
-                case 15 -> 414;
-                case 20 -> 412;
-                default -> 0;
-            };
-            if (sound != 0) {
-                SC_SkillSound.send(_pc, target.getId(), sound);
-                damage += 15;
-            }
-        }
-        if (_pc.getLevel() != 99 && _pc.getAccount().getTree_select() == 562
-                && GameRandom.nextInt(100) < 2) {
-            damage += 15;
-            SC_SkillSound.send(_pc, _pc.getId(), 562);
-            SC_SkillSound.broadcast(_pc, _pc.getId(), 562);
-        }
-        return damage;
-    }
 
     private int calcScriptedAttack(L1Skills skill) {
         final int skillId = skill.getSkillId();

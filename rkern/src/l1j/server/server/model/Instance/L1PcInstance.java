@@ -2523,7 +2523,7 @@ public class L1PcInstance extends L1Character {
     public void receiveItemTriggerHit(L1Character attacker, int damage, boolean applyMagicStack,
                                       long attackerProcSounds) {
         if (applyMagicStack && damage <= 0) return;
-        if (attackerProcSounds == 0L && _equipment.getItemTriggerSkills() == null) {
+        if (attackerProcSounds == 0L && !_equipment.hasHitDeliveryTriggers()) {
             if (applyMagicStack) receiveDamage(attacker, damage, true);
             else receiveDamage(attacker, damage);
         } else {
@@ -2538,7 +2538,7 @@ public class L1PcInstance extends L1Character {
             return;
         }
         if (applyMagicStack && damage <= 0) return;
-        final boolean direct = attackerProcSounds != 0L || _equipment.getItemTriggerSkills() != null;
+        final boolean direct = attackerProcSounds != 0L || _equipment.hasHitDeliveryTriggers();
         _creatureController.OnDamageWithMotion(attacker, damage, false, applyMagicStack, false, direct, attackerProcSounds);
     }
 
@@ -2554,7 +2554,7 @@ public class L1PcInstance extends L1Character {
 
     public void receivePhysicalAttackWithMotion(L1Character attacker, int damage,
             boolean unarmedPhysical, long itemTriggerSounds) {
-        final boolean direct = unarmedPhysical || itemTriggerSounds != 0L || _equipment.getItemTriggerSkills() != null;
+        final boolean direct = unarmedPhysical || itemTriggerSounds != 0L || _equipment.hasHitDeliveryTriggers();
         _creatureController.OnDamageWithMotion(attacker, damage, false, false, unarmedPhysical, direct, itemTriggerSounds);
     }
 
@@ -2726,7 +2726,8 @@ public class L1PcInstance extends L1Character {
 
                 final CItemTriggerSkills equippedTriggers = triggerHit
                         ? CCreatureSkillMod.GetItemTriggerSkills(this) : null;
-                if (equippedTriggers != null && !isGhost() && !isLogoutStarted()
+                if (equippedTriggers != null && equippedTriggers.hasHitDeliveryTriggers()
+                        && !isGhost() && !isLogoutStarted()
                         && getCurrentHp() > 0 && !isDead()
                         && CCreatureSkillMod.CanGetDamageHP(this)
                         && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {

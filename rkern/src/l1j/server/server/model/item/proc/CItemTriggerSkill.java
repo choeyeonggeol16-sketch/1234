@@ -3,6 +3,7 @@ package l1j.server.server.model.item.proc;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -33,7 +34,8 @@ public final class CItemTriggerSkill {
         DAMAGE_REDUCTION(Event.ON_TAKING_DAMAGE, Target.DAMAGE_RESULT),
         BONUS_PHYSICAL_DAMAGE(Event.ON_ATTACK, Target.ATTACK_RESULT),
         HALPHAS_BLESSING(Event.ON_TAKING_DAMAGE, Target.SELF),
-        HALPHAS_DIVINITY(Event.BEFORE_LOW_HP, Target.SELF);
+        HALPHAS_DIVINITY(Event.BEFORE_LOW_HP, Target.SELF),
+        SPELL_DAMAGE_REDUCTION(Event.ON_TAKING_DAMAGE, Target.DAMAGE_RESULT);
 
         private final Event event;
         private final Target target;
@@ -113,11 +115,12 @@ public final class CItemTriggerSkill {
     }
 
     private record AmountTier(int fromEnchant, AmountRange range) {}
-    private record Chance(int base, int aboveEnchant, int perLevel) {}
+    private record Chance(int base, int aboveEnchant, int perLevel, int maximum) {}
     private record Scale(int aboveEnchant, int basisPoints) {}
+    private record SpellReduction(int percent, int[] skillIds) {}
 
-    private static final Chance NEVER = new Chance(0, 0, 0);
-    private static final Chance ALWAYS = new Chance(FULL_CHANCE, 0, 0);
+    private static final Chance NEVER = new Chance(0, 0, 0, FULL_CHANCE);
+    private static final Chance ALWAYS = new Chance(FULL_CHANCE, 0, 0, FULL_CHANCE);
     private static final Scale NO_SCALE = new Scale(0, 0);
     private static final AmountTier ZERO_AMOUNT = new AmountTier(
             Integer.MIN_VALUE, new AmountRange(0, 0, true));
@@ -138,10 +141,12 @@ public final class CItemTriggerSkill {
         private final String disabledReason;
         private final Divine divine;
         private final Blessing blessing;
+        private final SpellReduction spellReduction;
 
         private Definition(int itemId, Kind kind, Profile profile, int minimumEnchant,
                 Chance chance, List<AmountTier> amounts, Scale scale, long reuseMillis,
-                int effectId, Visibility visibility, int priority, String disabledReason, Divine divine, Blessing blessing) {
+                int effectId, Visibility visibility, int priority, String disabledReason, Divine divine,
+                Blessing blessing, SpellReduction spellReduction) {
             this.itemId = itemId;
             this.kind = kind;
             this.profile = profile;
@@ -156,6 +161,7 @@ public final class CItemTriggerSkill {
             this.disabledReason = disabledReason;
             this.divine = divine;
             this.blessing = blessing;
+            this.spellReduction = spellReduction;
         }
 
         public int itemId() { return itemId; }
@@ -176,7 +182,12 @@ public final class CItemTriggerSkill {
             if (blessing != null) return blessing.chanceBasisPoints(enchant);
             if (enchant < minimumEnchant) return 0;
             final long extra = Math.max(0L, (long) enchant - chance.aboveEnchant());
-            return (int) Math.min(FULL_CHANCE, chance.base() + extra * chance.perLevel());
+            return (int) Math.min(chance.maximum(), chance.base() + extra * chance.perLevel());
+        }
+
+        public int spellReductionPercent(int skillId) {
+            return spellReduction != null && Arrays.binarySearch(spellReduction.skillIds(), skillId) >= 0
+                    ? spellReduction.percent() : 0;
         }
 
         public AmountRange amount(int enchant) {
@@ -315,7 +326,7 @@ public final class CItemTriggerSkill {
         PROFILE, MINIMUM_ENCHANT, CHANCE, AMOUNTS, AMOUNT_SCALE, MAXIMUM,
         REUSE, FX, VISIBILITY, PRIORITY, REASON,
         HP_THRESHOLD, DURATION, REUSE_PER_ENCHANT, MINIMUM_REUSE, PVP_REDUCTION, PVP_PER_ENCHANT,
-        HP, MP
+        HP, MP, SPELLS, REDUCTION
     }
 
     private static final EnumSet<Option> DIVINE_FIELDS = EnumSet.of(Option.HP_THRESHOLD, Option.DURATION,
@@ -323,6 +334,8 @@ public final class CItemTriggerSkill {
     private static final EnumSet<Option> DIVINE_OPTIONS = divineOptions();
     private static final EnumSet<Option> BLESSING_OPTIONS = EnumSet.of(Option.CHANCE,
             Option.HP, Option.MP, Option.REUSE, Option.FX, Option.VISIBILITY);
+    private static final EnumSet<Option> SPELL_REDUCTION_OPTIONS = EnumSet.of(
+            Option.CHANCE, Option.SPELLS, Option.REDUCTION);
 
     private static EnumSet<Option> divineOptions() {
         final EnumSet<Option> options = EnumSet.copyOf(DIVINE_FIELDS);
@@ -362,6 +375,10 @@ public final class CItemTriggerSkill {
         }
         if (!enabled || options.containsKey(Option.REASON)) {
             throw new IllegalArgumentException("Only Halphas Blessing may be disabled");
+        }
+        if (kind == Kind.SPELL_DAMAGE_REDUCTION) return parseSpellReduction(itemId, options);
+        if (options.containsKey(Option.SPELLS) || options.containsKey(Option.REDUCTION)) {
+            throw new IllegalArgumentException("spells and reduction require SPELL_DAMAGE_REDUCTION");
         }
         for (Option option : DIVINE_FIELDS) {
             if (options.containsKey(option)) throw new IllegalArgumentException(option + " requires Halphas Divine");
@@ -404,7 +421,29 @@ public final class CItemTriggerSkill {
             throw new IllegalArgumentException("Only reduction triggers have a positive priority");
         }
         return new Definition(itemId, kind, profile, minimumEnchant, chance, amounts,
-                scale, reuse, effectId, visibility, priority, null, null, null);
+                scale, reuse, effectId, visibility, priority, null, null, null, null);
+    }
+
+    private static Definition parseSpellReduction(int itemId, EnumMap<Option, String> options) {
+        if (!options.keySet().equals(SPELL_REDUCTION_OPTIONS)) {
+            throw new IllegalArgumentException("Spell damage reduction requires chance, spells and reduction");
+        }
+        final Chance chance = parseChance(require(options, Option.CHANCE));
+        final int percent = Integer.parseInt(require(options, Option.REDUCTION));
+        if (percent <= 0 || percent > 100) {
+            throw new IllegalArgumentException("reduction must be a percentage from 1 to 100");
+        }
+        final String[] values = require(options, Option.SPELLS).split(",", -1);
+        final int[] skillIds = new int[values.length];
+        for (int i = 0; i < values.length; i++) skillIds[i] = Integer.parseInt(values[i].strip());
+        Arrays.sort(skillIds);
+        if (skillIds[0] <= 0) throw new IllegalArgumentException("spells requires positive skill IDs");
+        for (int i = 1; i < skillIds.length; i++) {
+            if (skillIds[i - 1] == skillIds[i]) throw new IllegalArgumentException("Duplicate spell ID " + skillIds[i]);
+        }
+        return new Definition(itemId, Kind.SPELL_DAMAGE_REDUCTION, Profile.STANDARD, Integer.MIN_VALUE,
+                chance, NO_AMOUNT, NO_SCALE, 0L, 0, Visibility.NONE, 0, null, null, null,
+                new SpellReduction(percent, skillIds));
     }
 
     private static Definition parseBlessing(int itemId, boolean enabled, EnumMap<Option, String> options) {
@@ -414,7 +453,7 @@ public final class CItemTriggerSkill {
                 throw new IllegalArgumentException("Disabled Halphas Blessing requires only a reason");
             }
             return new Definition(itemId, Kind.HALPHAS_BLESSING, Profile.HALPHAS_UNVERIFIED, Integer.MIN_VALUE,
-                    NEVER, NO_AMOUNT, NO_SCALE, 0L, 0, Visibility.NONE, 0, reason, null, null);
+                    NEVER, NO_AMOUNT, NO_SCALE, 0L, 0, Visibility.NONE, 0, reason, null, null, null);
         }
         if (!options.keySet().equals(BLESSING_OPTIONS)) {
             throw new IllegalArgumentException("Active Halphas Blessing requires all Blessing options");
@@ -433,7 +472,7 @@ public final class CItemTriggerSkill {
         }
         final var blessing = new Blessing(chance, hp, mp, reuse, effects, visibility);
         return new Definition(itemId, Kind.HALPHAS_BLESSING, Profile.HALPHAS_BLESSING, Integer.MIN_VALUE,
-                NEVER, NO_AMOUNT, NO_SCALE, reuse, effects[0], visibility, 0, null, null, blessing);
+                NEVER, NO_AMOUNT, NO_SCALE, reuse, effects[0], visibility, 0, null, null, blessing, null);
     }
 
     private static BlessingAmount parseBlessingAmount(String raw, String option) {
@@ -481,7 +520,7 @@ public final class CItemTriggerSkill {
         final var divine = new Divine(threshold, duration, baseReuse, reusePerEnchant,
                 minimumReuse, pvpReduction, pvpPerEnchant);
         return new Definition(itemId, Kind.HALPHAS_DIVINITY, Profile.HALPHAS_DIVINE, Integer.MIN_VALUE,
-                ALWAYS, NO_AMOUNT, NO_SCALE, baseReuse, effectId, visibility, 0, null, divine, null);
+                ALWAYS, NO_AMOUNT, NO_SCALE, baseReuse, effectId, visibility, 0, null, divine, null, null);
     }
 
     private static String require(EnumMap<Option, String> options, Option option) {
@@ -503,9 +542,14 @@ public final class CItemTriggerSkill {
 
     private static Chance parseChance(String raw) {
         final String[] parts = raw.split(":", -1);
-        if (parts.length == 1) return new Chance(basisPoints(parts[0]), 0, 0);
-        if (parts.length != 3) throw new IllegalArgumentException("chance must be base or base:aboveEnchant:perLevel");
-        return new Chance(basisPoints(parts[0]), Integer.parseInt(parts[1]), basisPoints(parts[2]));
+        final int base = basisPoints(parts[0]);
+        if (parts.length == 1) return new Chance(base, 0, 0, FULL_CHANCE);
+        if (parts.length != 3 && parts.length != 4) {
+            throw new IllegalArgumentException("chance must be base or base:aboveEnchant:perLevel[:maximum]");
+        }
+        final int maximum = parts.length == 4 ? basisPoints(parts[3]) : FULL_CHANCE;
+        if (base > maximum) throw new IllegalArgumentException("chance base exceeds its maximum");
+        return new Chance(base, Integer.parseInt(parts[1]), basisPoints(parts[2]), maximum);
     }
 
     private static Scale parseScale(String raw) {
