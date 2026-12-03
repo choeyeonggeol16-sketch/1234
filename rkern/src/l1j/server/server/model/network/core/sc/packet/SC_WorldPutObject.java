@@ -312,7 +312,7 @@ public final class SC_WorldPutObject {
         try {
             // A speed update already queued on this socket must not be overwritten by an older snapshot.
             final int speedData = pc.isHaste() ? 1 : 0;
-            final int emotion = computePcEmotion(pc);
+            final int emotion = pcBraveMode(pc);
             writeHeader(b);
 
             writeBase(
@@ -1066,8 +1066,7 @@ public final class SC_WorldPutObject {
         return pc.getCurrentWeapon();
     }
 
-    private static int computePcEmotion(
-            L1PcInstance pc) {
+    public static int pcBraveMode(L1PcInstance pc) {
 
         if (pc.isBrave()
                 || pc.isBlood_lust()
@@ -1679,7 +1678,7 @@ public final class SC_WorldPutObject {
         final int lawful = pc.getLawful();
         final int level = pc.getLevel();
         final int speedData = pc.isHaste() ? 1 : 0;
-        final int emotion = computePcEmotion(pc);
+        final int emotion = pcBraveMode(pc);
 
         final boolean isGhost = pc.isGhost();
         final boolean isParalyzed = pc.isParalyzed();

@@ -9,6 +9,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
 import l1j.server.server.templates.L1Npc;
@@ -45,6 +46,40 @@ public final class CTripleArrowArcher extends L1MonsterInstance {
             case FORGOTTEN_ISLAND_DARK_ELF -> slot == 0;
             default -> false;
         };
+    }
+
+    public record ChanceCatalog(int darkArcher, int forgottenIslandDarkElf) {
+        public int chancePercent(int npcId) {
+            return switch (npcId) {
+                case DARK_ARCHER -> darkArcher;
+                case FORGOTTEN_ISLAND_DARK_ELF -> forgottenIslandDarkElf;
+                default -> 0;
+            };
+        }
+    }
+
+    public static ChanceCatalog loadTripleArrowChances() {
+        return ItemScript.load("npc-triple-arrow.txt", "rkern.npc.tripleArrow.path", (source, reader) -> {
+            final int[] chances = {-1, -1};
+            ItemScript.readRows(source, reader, row -> {
+                ItemScript.requireFields(row, 2);
+                final int npcId = Integer.parseInt(row[0]);
+                final int index = switch (npcId) {
+                    case DARK_ARCHER -> 0;
+                    case FORGOTTEN_ISLAND_DARK_ELF -> 1;
+                    default -> throw new IllegalArgumentException("Unsupported Triple Arrow NPC " + npcId);
+                };
+                final int chance = Integer.parseInt(row[1]);
+                if (chance < 0 || chance > 100 || chances[index] != -1) {
+                    throw new IllegalArgumentException("Duplicate NPC or chance outside 0..100: " + npcId);
+                }
+                chances[index] = chance;
+            });
+            if (chances[0] == -1 || chances[1] == -1) {
+                throw new IllegalStateException(source + ": missing chance for one or both Triple Arrow NPCs");
+            }
+            return new ChanceCatalog(chances[0], chances[1]);
+        });
     }
 
     public boolean beginTripleArrow(L1Character target, int range, int leverage) {

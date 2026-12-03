@@ -170,11 +170,23 @@ public final class CSkillAction2 {
                 continue;
             }
 
+            final CTripleArrowArcher tripleArcher = e.type == L1MobSkill.TYPE_PHYSICAL_ATTACK
+                    && attacker instanceof CTripleArrowArcher archer && archer.isTripleArrowSlot(i)
+                    ? archer : null;
+            final int chance;
+            if (tripleArcher == null) {
+                chance = e.triRnd;
+            } else {
+                if (definitions == null) definitions = CSkillDB.getInstance();
+                chance = definitions.npcTripleArrowChance(npcId);
+                if (chance == 0) continue;
+            }
             final L1Character realTarget =
                     resolveTargetByTriggers(
                             attacker,
                             i,
                             e,
+                            chance,
                             baseTarget);
 
             if (realTarget == null) {
@@ -185,7 +197,9 @@ public final class CSkillAction2 {
 
             switch (e.type) {
             case L1MobSkill.TYPE_PHYSICAL_ATTACK:
-                ok = physicalAttack(attacker, i, e, realTarget);
+                ok = tripleArcher == null
+                        ? physicalAttack(attacker, e, realTarget)
+                        : tripleArcher.beginTripleArrow(realTarget, e.range, e.leverage);
                 break;
 
             case L1MobSkill.TYPE_MAGIC_ATTACK:
@@ -715,13 +729,8 @@ public final class CSkillAction2 {
 
     private static boolean physicalAttack(
             final L1NpcInstance attacker,
-            final int slot,
             final SkillEntry e,
             final L1Character mainTarget) {
-
-        if (attacker instanceof CTripleArrowArcher archer && archer.isTripleArrowSlot(slot)) {
-            return archer.beginTripleArrow(mainTarget, e.range, e.leverage);
-        }
 
         final int dist =
                 attacker.getTileLineDistance(mainTarget);
@@ -919,16 +928,11 @@ public final class CSkillAction2 {
             final L1NpcInstance attacker,
             final int skillIdx,
             final SkillEntry e,
+            final int chance,
             L1Character target) {
 
-        if (e.triRnd > 0) {
-            final int chance =
-                    GameRandom.nextInt(100) + 1;
-
-            if (chance > e.triRnd) {
-
-                return null;
-            }
+        if (chance > 0 && GameRandom.nextInt(100) >= chance) {
+            return null;
         }
 
         if (e.triHp > 0) {

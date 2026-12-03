@@ -11,6 +11,7 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.HealFormula;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB;
+import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.eKind;
 
@@ -31,16 +32,21 @@ public final class CSkillDB {
     private final HealFormula.Catalog healing;
     private final SkillTraitProbability.Catalog traits;
     private final CNpcSkillDB npcSkills;
+    private final CTripleArrowArcher.ChanceCatalog npcTripleArrows;
+    private final DoppelgangerSkillChances doppelgangerChances;
 
     private CSkillDB(TIntObjectHashMap<L1Skills> skills, Connection con, MagicBalance magicBalance,
             CMagicProbability.Catalog probability, HealFormula.Catalog healing, SkillTraitProbability.Catalog traits,
-            CNpcSkillDB npcSkills) throws SQLException {
+            CNpcSkillDB npcSkills, CTripleArrowArcher.ChanceCatalog npcTripleArrows,
+            DoppelgangerSkillChances doppelgangerChances) throws SQLException {
         this.skills = skills;
         this.magicBalance = magicBalance;
         this.probability = probability;
         this.healing = healing;
         this.traits = traits;
         this.npcSkills = npcSkills;
+        this.npcTripleArrows = npcTripleArrows;
+        this.doppelgangerChances = doppelgangerChances;
         this.acquisition = new CSkillAcquireDB(this, con);
     }
 
@@ -70,12 +76,15 @@ public final class CSkillDB {
         final var healing = HealFormula.loadCatalog();
         final var traits = SkillTraitProbability.loadCatalog();
         final var npcActions = NpcMagicActions.loadCatalog();
+        final var npcTripleArrows = CTripleArrowArcher.loadTripleArrowChances();
+        final var doppelgangerChances = DoppelgangerSkillChances.load();
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             final var definitions = loadTemplates(con, METADATA + "FROM skills", numbers, healing, 1024);
             if (definitions.isEmpty()) throw new SQLException("Empty skill definitions");
             final var dedicated = loadTemplates(con, METADATA + "FROM npc_skills", numbers, healing, 32);
             final var npcSkills = new CNpcSkillDB(con, dedicated, npcActions, definitions);
-            return new CSkillDB(definitions, con, balance, probability, healing, traits, npcSkills);
+            return new CSkillDB(definitions, con, balance, probability, healing, traits, npcSkills,
+                    npcTripleArrows, doppelgangerChances);
         } catch (SQLException failure) {
             throw new IllegalStateException("Could not load skill definitions", failure);
         }
@@ -137,6 +146,14 @@ public final class CSkillDB {
 
     public eKind npcTrait(int skillId) {
         return npcSkills.trait(skillId);
+    }
+
+    public int npcTripleArrowChance(int npcId) {
+        return npcTripleArrows.chancePercent(npcId);
+    }
+
+    public int doppelgangerSkillChance(int classType) {
+        return doppelgangerChances.forClass(classType);
     }
 
     /** Negative identifies an action that cannot be executed. */

@@ -1,0 +1,7 @@
+# NPC template ID and Triple Arrow chance in percent, separated by a tab.
+# 0 disables Triple Arrow. 100 accepts every otherwise eligible roll.
+# Apply edits with the .리로드 스킬 command.
+# 어둠의 궁수
+8500118	50
+# 잊혀진 섬 다크 엘프
+707019	70

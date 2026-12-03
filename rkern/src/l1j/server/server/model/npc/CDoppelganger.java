@@ -1,5 +1,9 @@
 package l1j.server.server.model.npc;
 
+import static l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.BRAVE_ACCELERATION;
+import static l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.HASTE_ACCELERATION;
+import static l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory.HASTE_RETARDATION;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -14,6 +18,7 @@ import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.MovementSpeedEffects;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.transform.CTransformCombatData;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
@@ -28,30 +33,30 @@ import l1j.server.server.types.Point;
 public final class CDoppelganger extends L1MonsterInstance {
     private static final long serialVersionUID = 1L;
     private static final long TRANSFORM_DELAY_MS = 1000L;
-    private static final long IMITATION_INTERVAL_MS = 120L;
     private static final long ARROW_INTERVAL_MS = 100L;
     private static final int BOW_RANGE = 12;
 
     public record Form(int classType, int spriteId, int weaponAction, String name, String title,
                        int lawful, int moveSpeed, int braveSpeed, int attackRange) {}
 
-    private record ClassSkill(int id, int chance, int range, boolean skipActive) {}
+    private record Imitation(Form form, L1PcInstance source) {}
+
+    private record ClassSkill(int id, int range, boolean skipActive) {}
 
     // Class order is the local eight-class table, ending at Warrior.
     private static final ClassSkill[] CLASS_SKILLS = {
-        new ClassSkill(L1SkillId.EMPIRE, 5, 1, true),
-        new ClassSkill(L1SkillId.SHOCK_STUN, 5, 1, true),
-        new ClassSkill(L1SkillId.TRIPLE_ARROW, 7, BOW_RANGE, false),
-        new ClassSkill(L1SkillId.SUNBURST, 10, 4, false),
+        new ClassSkill(L1SkillId.EMPIRE, 1, true),
+        new ClassSkill(L1SkillId.SHOCK_STUN, 1, true),
+        new ClassSkill(L1SkillId.TRIPLE_ARROW, BOW_RANGE, false),
+        new ClassSkill(L1SkillId.SUNBURST, 4, false),
         null, // The reference uses normal weapon attacks for Dark Elf.
-        new ClassSkill(L1SkillId.GUARD_BREAK, 5, 4, true),
-        new ClassSkill(L1SkillId.PHANTASM, 5, 4, true),
-        new ClassSkill(L1SkillId.HOWL, 7, 4, false)
+        new ClassSkill(L1SkillId.GUARD_BREAK, 4, true),
+        new ClassSkill(L1SkillId.PHANTASM, 4, true),
+        new ClassSkill(L1SkillId.HOWL, 4, false)
     };
 
-    private volatile Form form;
+    private volatile Imitation imitation;
     private Form naturalAppearance;
-    private L1PcInstance copiedTarget;
     private int previousMoveSpeed;
     private int previousBraveSpeed;
     private volatile long transformReadyAt;
@@ -68,11 +73,12 @@ public final class CDoppelganger extends L1MonsterInstance {
     }
 
     public Form imitatedForm() {
-        return form;
+        final Imitation current = imitation;
+        return current == null ? null : current.form();
     }
 
     public synchronized Form appearanceForm() {
-        final Form current = form;
+        final Form current = imitatedForm();
         if (current != null) return current;
         final int sprite = super.getCurrentSpriteId();
         final int action = getStatus();
@@ -90,49 +96,88 @@ public final class CDoppelganger extends L1MonsterInstance {
 
     @Override
     public String getName() {
-        final Form current = form;
+        final Form current = imitatedForm();
         return current == null ? super.getName() : current.name();
     }
 
     @Override
     public String getNameId() {
-        final Form current = form;
+        final Form current = imitatedForm();
         return current == null ? super.getNameId() : current.name();
     }
 
     @Override
     public String getTitle() {
-        final Form current = form;
+        final Form current = imitatedForm();
         return current == null ? super.getTitle() : current.title();
     }
 
     @Override
     public int getTempLawful() {
-        final Form current = form;
+        final Form current = imitatedForm();
         return current == null ? super.getTempLawful() : current.lawful();
     }
 
     @Override
     public int getAttackRange() {
-        final Form current = form;
+        final Form current = imitatedForm();
         return current == null ? super.getAttackRange() : current.attackRange();
     }
 
     @Override
     public int getArrowGfxId() {
-        final Form current = form;
+        final Form current = imitatedForm();
         return current != null && current.attackRange() == BOW_RANGE
                 ? CAttackAction.getArrowGfxId(current.spriteId()) : super.getArrowGfxId();
     }
 
     @Override
     public long getCurrentSpriteInterval(EActionCodes action) {
-        final long delay = super.getCurrentSpriteInterval(action);
-        if (form != null && (action == EActionCodes.walk
-                || action == EActionCodes.attack || action == EActionCodes.attack_bow)) {
-            return delay + IMITATION_INTERVAL_MS;
+        final Imitation current = imitation;
+        if (current == null || action == null) return super.getCurrentSpriteInterval(action);
+        final EActionCodes motion;
+        final int weapon = current.form().weaponAction();
+        if (action.is_walk()) {
+            final EActionCodes equippedWalk = EActionCodes.fromInt(weapon);
+            motion = equippedWalk != null && equippedWalk.is_walk() ? equippedWalk : EActionCodes.walk;
+        } else if (action.is_attack()) {
+            final EActionCodes equippedAttack = EActionCodes.fromInt(weapon + 1);
+            motion = equippedAttack != null && equippedAttack.is_attack() ? equippedAttack : action;
+        } else if (action == EActionCodes.spell_dir || action == EActionCodes.spell_nodir) {
+            motion = action;
+        } else {
+            return super.getCurrentSpriteInterval(action);
         }
-        return delay;
+
+        final L1PcInstance source = current.source();
+        final double interval = getCurrentSprite().getInterval(source, motion);
+        if (interval <= 0) return super.getCurrentSpriteInterval(action);
+        return (long) applyOwnSpeedEffects(interval, source, action.is_walk());
+    }
+
+    @Override
+    public long getCurrentSpriteInterval(int action) {
+        return getCurrentSpriteInterval(EActionCodes.fromInt(action));
+    }
+
+    private double applyOwnSpeedEffects(double interval, L1PcInstance source, boolean moving) {
+        final boolean sourceHaste = source.isHaste();
+        final boolean sourceSlow = !sourceHaste && source.hasSkillEffect(L1SkillId.SLOW);
+        final boolean hasted = isHaste();
+        if (hasted && !sourceHaste) {
+            interval *= sourceSlow ? HASTE_ACCELERATION * HASTE_ACCELERATION : HASTE_ACCELERATION;
+        } else if (!hasted && !sourceSlow && MovementSpeedEffects.activeSlow(this, 0) != 0) {
+            interval *= sourceHaste ? HASTE_RETARDATION * HASTE_RETARDATION : HASTE_RETARDATION;
+        }
+        if (hasSkillEffect(L1SkillId.MOB_BERSERKERS)) {
+            final int sourceBrave = SC_WorldPutObject.pcBraveMode(source);
+            if (sourceBrave == 0 || !moving && sourceBrave == 4) interval *= BRAVE_ACCELERATION;
+        }
+        if (hasSkillEffect(L1SkillId.WIND_SHACKLE)
+                && (moving || !source.hasSkillEffect(L1SkillId.WIND_SHACKLE))) {
+            interval *= HASTE_RETARDATION;
+        }
+        return interval;
     }
 
     @Override
@@ -179,16 +224,16 @@ public final class CDoppelganger extends L1MonsterInstance {
                 ? candidate : null;
         synchronized (this) {
             if (target != getTarget() || isDead() || isDestroyed()) return;
-            final Form previous = form;
+            final Imitation before = imitation;
+            final Form previous = before == null ? null : before.form();
             if (pc == null) {
                 if (previous == null) return;
-                copiedTarget = null;
                 formRevision++;
                 transformReadyAt = 0L;
                 setCurrentSprite(getNpcTemplate().get_gfxid());
                 setMoveSpeed(previousMoveSpeed);
                 setBraveSpeed(previousBraveSpeed);
-                form = null;
+                imitation = null;
             } else {
                 final int type = pc.getType();
                 final int sprite = pc.getCurrentSpriteId();
@@ -196,13 +241,18 @@ public final class CDoppelganger extends L1MonsterInstance {
                 final String name = pc.getName();
                 final String title = pc.getTitle();
                 final int lawful = pc.getLawful();
-                final int speed = pc.getMoveSpeed();
-                final int brave = pc.getBraveSpeed();
+                final int speed = copiedMoveSpeed(pc);
+                final int sourceBrave = SC_WorldPutObject.pcBraveMode(pc);
+                final int brave = sourceBrave == 0 && hasSkillEffect(L1SkillId.MOB_BERSERKERS) ? 1 : sourceBrave;
                 final int range = copiedAttackRange(pc);
-                if (copiedTarget == pc && matches(previous, type, sprite, weapon, name, title,
-                        lawful, speed, brave, range)) return;
+                final boolean sameSource = before != null && before.source() == pc;
+                if (sameSource && matches(previous, type, sprite, weapon, name, title,
+                        lawful, speed, brave, range)) {
+                    if (getMoveSpeed() != speed) setMoveSpeed(speed);
+                    return;
+                }
 
-                final boolean changeShape = copiedTarget != pc || previous == null
+                final boolean changeShape = !sameSource
                         || previous.spriteId() != sprite || previous.weaponAction() != weapon;
                 if (previous == null) {
                     previousMoveSpeed = getMoveSpeed();
@@ -212,11 +262,11 @@ public final class CDoppelganger extends L1MonsterInstance {
                     formRevision++;
                     transformReadyAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TRANSFORM_DELAY_MS);
                 }
-                copiedTarget = pc;
                 setCurrentSprite(sprite);
                 setMoveSpeed(speed);
                 setBraveSpeed(brave);
-                form = new Form(type, sprite, weapon, name, title, lawful, speed, brave, range);
+                imitation = new Imitation(new Form(type, sprite, weapon, name, title, lawful,
+                        speed, brave, range), pc);
             }
         }
         publishAppearance();
@@ -228,6 +278,12 @@ public final class CDoppelganger extends L1MonsterInstance {
                 && previous.weaponAction() == weapon && previous.lawful() == lawful
                 && previous.moveSpeed() == speed && previous.braveSpeed() == brave && previous.attackRange() == range
                 && Objects.equals(previous.name(), name) && Objects.equals(previous.title(), title);
+    }
+
+    private int copiedMoveSpeed(L1PcInstance pc) {
+        if (MovementSpeedEffects.activeHaste(this, 0) != 0 || hasSkillEffect(L1SkillId.MOB_BERSERKERS)) return 1;
+        if (getMoveSpeed() == 2 && MovementSpeedEffects.activeSlow(this, 0) != 0) return 2;
+        return pc.isHaste() ? 1 : pc.getMoveSpeed();
     }
 
     private static int copiedAttackRange(L1PcInstance pc) {
@@ -267,20 +323,23 @@ public final class CDoppelganger extends L1MonsterInstance {
     }
 
     public boolean tryImitatedSkill(L1Character target) {
-        final Form current = form;
+        final Imitation current = imitation;
         final long now = System.nanoTime();
-        if (current == null || !(target instanceof L1PcInstance pc) || copiedTarget != pc
+        if (current == null || !(target instanceof L1PcInstance pc) || current.source() != pc
                 || !validOpponent(pc) || !CCreatureSkillMod.CanSpellNpcAction(this) || dMoveTo.isReturningHome(this)
                 || skillReadyAt != 0L && now - skillReadyAt < 0L) return false;
-        final int type = current.classType();
+        final Form form = current.form();
+        final int type = form.classType();
         if (type < 0 || type >= CLASS_SKILLS.length) return false;
         final ClassSkill skill = CLASS_SKILLS[type];
         if (skill == null || skill.skipActive() && pc.hasSkillEffect(skill.id())
-                || skill.range() == 1 && current.attackRange() != 1
-                || skill.id() == L1SkillId.TRIPLE_ARROW && current.attackRange() != BOW_RANGE
-                || !isAttackPosition(pc, skill.range()) || GameRandom.nextInt(100) >= skill.chance()) return false;
+                || skill.range() == 1 && form.attackRange() != 1
+                || skill.id() == L1SkillId.TRIPLE_ARROW && form.attackRange() != BOW_RANGE
+                || !isAttackPosition(pc, skill.range())) return false;
 
         final CSkillDB skills = CSkillDB.getInstance();
+        final int chance = skills.doppelgangerSkillChance(type);
+        if (chance == 0 || chance < 100 && GameRandom.nextInt(100) >= chance) return false;
         final var definition = skills.getNpcTemplate(skill.id());
         if (definition == null) return false;
         if (skill.id() == L1SkillId.TRIPLE_ARROW) {
