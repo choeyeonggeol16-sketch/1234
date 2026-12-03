@@ -2545,6 +2545,10 @@ public class L1Character extends CWorldObject {
     }
 
     public int drainWeaponProcMp(int amount) {
+        return takeCurrentMp(amount);
+    }
+
+    protected final int takeCurrentMp(int amount) {
         if (amount <= 0 || isDead() || getCurrentHp() <= 0) return 0;
         for (;;) {
             final int before = CURRENT_MP.get(this);

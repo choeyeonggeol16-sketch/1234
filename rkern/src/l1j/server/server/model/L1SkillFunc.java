@@ -7,13 +7,13 @@ import static l1j.server.server.model.character.skill.L1SkillId.*;
 import l1j.server.Config;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
+import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack_mp;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
@@ -21,7 +21,6 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
 /** Per-target spell resolution shared by skill casts and NPC effects. */
@@ -31,29 +30,15 @@ public class L1SkillFunc {
     private final CSkillDB definitions;
     private boolean applyMagicStack;
     private int itemCriticalSound;
-    private int itemCriticalDamage;
     private int spellHitEvents;
 
-	private int _calcType;
+    private final L1Character caster;
+    private final L1Character target;
+    private final L1PcInstance _pc;
+    private final L1PcInstance _targetPc;
+    private final L1NpcInstance _targetNpc;
+    private int _leverage = 10;
 
-	private final int PC_PC = 1;
-
-	private final int PC_NPC = 2;
-
-	private final int NPC_PC = 3;
-
-	private final int NPC_NPC = 4;
-
-	private L1PcInstance _pc = null;
-
-	private L1PcInstance _targetPc = null;
-
-	private L1NpcInstance _npc = null;
-
-	private L1NpcInstance _targetNpc = null;
-	
-	private int _leverage = 10;
-	
     private boolean criticalDamage;
 
 	public boolean isCriticalDamage() {
@@ -64,20 +49,6 @@ public class L1SkillFunc {
 		_leverage = i;
 	}
 
-	private int getLeverage() {
-		return _leverage;
-	}
-
-	private double _simsimLeverage = 1;
-
-	public void setSimSimLeverge(double i) {
-		_simsimLeverage = i;
-	}
-
-	private double getSimSimLeverage() {
-		return _simsimLeverage;
-	}
-	
     /** Legacy/direct/weapon effects retain their existing damage rules. */
     public L1SkillFunc(L1Character attacker, L1Character target) {
         this(attacker, target, false);
@@ -87,86 +58,36 @@ public class L1SkillFunc {
         this(attacker, target, ordinarySpell, CSkillDB.getInstance());
     }
 
-    public L1SkillFunc(L1Character attacker, L1Character target, boolean ordinarySpell, CSkillDB definitions) {
+    public L1SkillFunc(L1Character caster, L1Character target, boolean ordinarySpell, CSkillDB definitions) {
+        this.caster = caster;
+        this.target = target;
         this.ordinarySpell = ordinarySpell;
         this.definitions = definitions;
-		if (attacker instanceof L1PcInstance) {
-			if (target instanceof L1PcInstance) {
-				_calcType = PC_PC;
-				_pc = (L1PcInstance) attacker;
-				_targetPc = (L1PcInstance) target;
-			} else {
-				_calcType = PC_NPC; 
-				_pc = (L1PcInstance) attacker;
-				_targetNpc = (L1NpcInstance) target;
-			}
-		} else {
-			if (target instanceof L1PcInstance) {
-				_calcType = NPC_PC;
-				_npc = (L1NpcInstance) attacker;
-				_targetPc = (L1PcInstance) target;
-			} else {
-				_calcType = NPC_NPC;
-				_npc = (L1NpcInstance) attacker;
-				_targetNpc = (L1NpcInstance) target;
-			}
-		}
-	}
-
-	private int getSpellPower() {
-		int spellPower = 0;
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
-			spellPower = _pc.GetStatSp();
-		} else if (_calcType == NPC_PC || _calcType == NPC_NPC) {
-			spellPower = _npc.GetStatSp();
-		}
-		return spellPower;
-	}
-
-	private int getLawful() {
-		int lawful = 0;
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
-			lawful = _pc.getLawful();
-		} else if (_calcType == NPC_PC || _calcType == NPC_NPC) {
-			lawful = _npc.getLawful();
-		}
-		return lawful;
-	}
-
-	private int getTargetMr() {
-		int mr = 0;
-		if (_calcType == PC_PC || _calcType == NPC_PC) {
-			mr = _targetPc.GetMDefendBySkill();
-		} else {
-			mr = _targetNpc.GetMDefendBySkill();
-		}
-		return mr;
-	}
+        _pc = caster instanceof L1PcInstance player ? player : null;
+        _targetPc = target instanceof L1PcInstance player ? player : null;
+        _targetNpc = target instanceof L1NpcInstance npc ? npc : null;
+    }
 
     public boolean calcProbabilityMagic(int skillId) {
-        final L1Character caster = _pc != null ? _pc : _npc;
-        final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
         return SpellProbabilityResolver.roll(definitions, caster, target, skillId, _leverage);
     }
 
     public boolean isMagicStackEligible(int skillId) {
         // Player Howl deals a fixed hit through SkillCalc.
-        return ordinarySpell && skillId != MIND_BREAK && (skillId != HOWL || _pc == null)
-                && (_calcType == PC_PC || _calcType == NPC_PC);
+        return ordinarySpell && _targetPc != null && skillId != MIND_BREAK && (skillId != HOWL || _pc == null);
     }
 
-	public int calcMagicDamage(int skillId) {
+	public int calcMagicAttackDamage(int skillId) {
         criticalDamage = false;
         itemCriticalSound = 0;
-        itemCriticalDamage = 0;
         applyMagicStack = isMagicStackEligible(skillId);
-        final L1Skills skill = _npc != null ? definitions.getNpcTemplate(skillId) : definitions.getTemplate(skillId);
+        final L1Skills skill = _pc != null ? definitions.getTemplate(skillId) : definitions.getNpcTemplate(skillId);
         final boolean scriptedAttack = ordinarySpell && skill.getType() == L1Skills.TYPE_ATTACK
                 && skillId != CONFUSION && skillId != MIND_BREAK && skillId != MAGMA_BREATH
                 && skillId != FIRE_WALL && skillId != FINAL_BURN && skillId != HOWL;
         spellHitEvents = 0;
         if (ordinarySpell && _pc != null
-                && CEnchantedWeaponMagic.isTargetAdmitted(_pc, _targetPc != null ? _targetPc : _targetNpc)) {
+                && CEnchantedWeaponMagic.isTargetAdmitted(_pc, target)) {
             if (scriptedAttack && skill.getArea() == 0
                     && (_targetPc != null || L1MonsterInstance.UsesStandardMonsterLifecycle(_targetNpc))) {
                 spellHitEvents = CWeaponProcHit.DIRECT_SPELL;
@@ -174,87 +95,51 @@ public class L1SkillFunc {
                 spellHitEvents = CWeaponProcHit.DIRECT_SPELL_DOLL_ONLY;
             }
         }
-        final L1Character caster = _pc != null ? _pc : _npc;
-        final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
         final int baseDamage = scriptedAttack
                 ? calcScriptedAttack(skill, caster, target) : calcSpecialAttack(skill);
-        int damage = _targetPc != null
-                ? applyPcMagicDefense(baseDamage) : applyNpcMagicDefense(baseDamage);
+        int damage = CSkillEffect_i_m_attack.calcFinalDamage(caster, target, baseDamage, _leverage);
 
 		if (!scriptedAttack && skillId != CONFUSION && skillId != MIND_BREAK && skillId != MAGMA_BREATH) {
 			damage = calcMrDefense(damage);
 		}
 
-		if (_calcType == PC_PC || _calcType == NPC_PC) {
-
-			if (skillId == ENERGY_BOLT || skillId == CALL_LIGHTNING || skillId == DISINTEGRATE) {
-
-				for (L1ItemInstance armor : _targetPc.getEquipment().getArmors()) {
-					// 붉은 기사의 방패
-					if (armor.getItemId() == 20230) {
-						int probability = 1;
-
-						if (armor.getEnchantLevel() >= 10) {
-							probability = 5;
-						} else if (armor.getEnchantLevel() < 6) {
-							probability = 1;
-						} else {
-							probability = armor.getEnchantLevel() - 5;
-						}
-
-						if (GameRandom.nextInt(100) < probability) {
-							damage *= 0.8D;
-						}
-
-						break;
-					}
-				}
-			}
-			if (!applyMagicStack && damage > _targetPc.getCurrentHp()) {
-				if (_targetPc.isElf() && _targetPc.hasSkillEffect(L1SkillId.SOUL_BARRIER)) {
-					if (damage > _targetPc.getCurrentHp() + _targetPc.getCurrentMp()) {
-						damage = _targetPc.getCurrentHp() + _targetPc.getCurrentMp();
-					}
-				} else {
-					damage = _targetPc.getCurrentHp();
-				}
-			}
-            // src22 Titan/MortalBody reaction order: Titan Magic cancels the
-            // incoming magic hit; Mortal Body reflects but does not cancel it.
-            if (damage > 0 && CCreatureSkillMod.CanGetDamageHP(_targetPc)) {
-                final L1Character attacker = _pc != null ? _pc : _npc;
-                if (CCreatureTrigger.TriggerSkillByMagicDamage(attacker, _targetPc)) {
-                    return 0;
-                }
+        if (_targetPc != null) {
+            damage = applyRedKnightShield(damage, skillId);
+            if (!applyMagicStack && damage > _targetPc.getCurrentHp()) {
+                final int barrierMp = _targetPc.isElf() && _targetPc.hasSkillEffect(SOUL_BARRIER)
+                        ? _targetPc.getCurrentMp() : 0;
+                damage = Math.min(damage, _targetPc.getCurrentHp() + barrierMp);
             }
-
-		} else {
-			if (damage > _targetNpc.getCurrentHp()) {
-				damage = _targetNpc.getCurrentHp();
-			}
-			
-		}
-		
-		
-		
-		
-
-
-		//린엠 neige
-			
-		
+            if (damage > 0 && CCreatureSkillMod.CanGetDamageHP(_targetPc)
+                    && CCreatureTrigger.TriggerSkillByMagicDamage(caster, _targetPc)) {
+                return 0;
+            }
+        } else {
+            damage = Math.min(damage, target.getCurrentHp());
+        }
         if (_pc != null && (!scriptedAttack || damage > 0)) {
             damage = applyEquippedSpellEffects(damage, target, scriptedAttack);
         }
 
         // The src22 spell resolver triggers doll procs on PC->PC magic hits.
         // Werewolf procs are physical-melee only, and cannot trigger from a spell.
-        if (!ordinarySpell && _calcType == PC_PC && damage > 0) {
+        if (!ordinarySpell && _pc != null && _targetPc != null && damage > 0) {
             damage = MagicDollCombatProcs.applyOnHit(_pc, _targetPc, damage, false);
         }
-		itemCriticalDamage = damage;
 		return damage;
 	}
+
+    private int applyRedKnightShield(int damage, int skillId) {
+        if (skillId != ENERGY_BOLT && skillId != CALL_LIGHTNING && skillId != DISINTEGRATE) return damage;
+        for (L1ItemInstance armor : _targetPc.getEquipment().getArmors()) {
+            if (armor.getItemId() == 20230) {
+                final int enchant = armor.getEnchantLevel();
+                final int chance = enchant < 6 ? 1 : Math.min(5, enchant - 5);
+                return GameRandom.nextInt(100) < chance ? (int) (damage * 0.8D) : damage;
+            }
+        }
+        return damage;
+    }
 
     private int applyEquippedSpellEffects(int damage, L1Character target, boolean scriptedAttack) {
         final int roll = GameRandom.nextInt(100) + 1;
@@ -290,248 +175,11 @@ public class L1SkillFunc {
     }
 
     public int calcFireWallDamage() {
-        final L1Character target = _targetPc != null ? _targetPc : _targetNpc;
-        if ((_targetPc != null && target.hasSkillEffect(ABSOLUTE_BARRIER))
-                || target.hasSkillEffect(ICE_LANCE) || target.hasSkillEffect(EARTH_BIND)
-                || target.hasSkillEffect(MOB_BASILL) || target.hasSkillEffect(MOB_COCA)) {
+        if (blocksDamage(target)) {
             return 0;
         }
         final L1Skills skill = definitions.getTemplate(FIRE_WALL);
         return Math.max(0, calcAttrDefence(skill.getDamageValue(), L1Skills.ATTR_FIRE));
-    }
-
-	/** NPC -> PC (PC->PC) 마법 대미지 산출 **/
-	private int applyPcMagicDefense(int dmg) {
-			dmg = Math.clamp((long) dmg * getLeverage() / 10, Integer.MIN_VALUE, Integer.MAX_VALUE);
-
-			if (_calcType == PC_PC){
-				if (_targetPc.getPVPMagicDamageReduction() > 0){
-				    dmg -=   _targetPc.getPVPMagicDamageReduction() * 0.01 * dmg;
-				}
-			}
-
-		if (_targetPc.hasSkillEffect(REDUCTION_ARMOR)) {
-			int targetPcLvl = _targetPc.getLevel();
-			if (targetPcLvl < 50) {
-				targetPcLvl = 50;
-			}
-			dmg -= (targetPcLvl - 50) / 5 + 1;
-		}
-
-		if (_targetPc.hasSkillEffect(MAJESTY)) {
-			int targetPcLvl = _targetPc.getLevel();
-			if (targetPcLvl < 50) {
-				targetPcLvl = 50;
-			}
-			int r = (targetPcLvl - 50) / 5 + 1;
-
-			dmg -= r;
-		}
-		/*수호성 아툰 추가하기
-		if(_targetPc.getAccount().getTree_cri() == 1){
-
-		}
-		*/
-		/*
-		/**수호성 아툰**/
-
-		if(_targetPc.getAccount().getTree_select4() != 0){
-			int a = _targetPc.getAccount().getTree_select4();
-			int r = GameRandom.nextInt(100) + 1;
-			if(r <= 2){
-				switch(a){
-				case 20796:
-					dmg -= dmg/20;
-					break;
-				case 19052:
-					dmg -= dmg/10;
-					break;
-				case 19055:
-					dmg -= dmg/5;
-					break;
-				}
-				SC_SkillSound.send(_targetPc, _targetPc.getId(), a);
-				SC_SkillSound.broadcast(_targetPc, _targetPc.getId(), a);
-			}
-		}
-
-		if (_pc != null) dmg = applyEquippedMagicDamage(dmg);
-
-		if (_calcType == NPC_PC) {
-			boolean isNowWar = false;
-			int castleId = L1CastleLocation.getCastleIdByArea(_targetPc);
-			if (castleId > 0) {
-				isNowWar = CCastleSiegeManager.getInstance().isNowWar(castleId);
-			}
-			if (!isNowWar) {
-				if (_npc instanceof L1SummonInstance) {
-					L1SummonInstance summon = (L1SummonInstance) _npc;
-					if (summon.isExsistMaster()) {
-						dmg /= 8;
-					}
-				}
-			}
-		}
-		/** 마법사 일경우 대미지외부화 적용 */
-		if (_calcType == PC_PC) {
-			if (_pc.getType() == 3) {
-				dmg *= Config.마법사마법대미지;
-			}
-		}
-
-		if (dmg > 0 && _targetPc.hasSkillEffect(IMMUNE_TO_HARM))
-			dmg -= (dmg * _targetPc.getImmuneReduction());
-
-		if (_calcType == PC_PC) {
-		if (_pc.hasSkillEffect(L1SkillId.잠재력이뮨무시)) {
-			if (_targetPc.hasSkillEffect(L1SkillId.IMMUNE_TO_HARM)){
-				dmg += (_targetPc.getImmuneReduction() * Config.잠재력이뮨 * dmg);
-
-			}
-		}
-		}
-
-		/*** 신규레벨보호 ***/
-
-		if (_calcType == PC_PC) {
-		if (_targetPc.hasSkillEffect(L1SkillId.잠재력pvp마법감소1)) {
-			dmg -= dmg * 0.1;
-			}
-			if (_targetPc.hasSkillEffect(L1SkillId.잠재력pvp마법감소2)) {
-				dmg -= dmg * 0.02;
-				}
-			if (_targetPc.hasSkillEffect(L1SkillId.잠재력pvp마법감소3)) {
-				dmg -= dmg * 0.05;
-				}
-
-		}
-
-		if (_calcType == PC_PC || _calcType == NPC_PC) {
-			if (_targetPc.hasSkillEffect(L1SkillId.아머데스티니) && _targetPc.hasSkillEffect(L1SkillId.SHADOW_ARMOR)) {
-				if (_targetPc.getLevel() == 85 || _targetPc.getLevel() == 86) {
-					dmg -= dmg * 0.05;
-				} else if (_targetPc.getLevel() == 87 || _targetPc.getLevel() == 88) {
-					dmg -= dmg * 0.06;
-				}else if (_targetPc.getLevel() == 89 || _targetPc.getLevel() == 90) {
-					dmg -= dmg * 0.07;
-				}else if (_targetPc.getLevel() == 91 || _targetPc.getLevel() == 92) {
-					dmg -= dmg * 0.08;
-				}else if (_targetPc.getLevel() == 93 || _targetPc.getLevel() == 94) {
-					dmg -= dmg * 0.09;
-				}else if (_targetPc.getLevel() >= 95) {
-					dmg -= dmg * 0.1;
-				}
-			}
-		}
-
-		/** 특정지역 PK금지 **/
-		if (_calcType == PC_PC) {
-
-			if(_pc.getClanid() != 0){
-				if(_pc.getClan().getEmblemId() == 0){
-					_pc.sendPackets("\\fY혈맹에 마크가 없으면 대인 공격이 불가합니다.");
-					_targetPc.sendPackets("\\fY[공격 무효:"+_pc.getName()+"][원인 : 혈맹 마크 부재]");
-					dmg = 0;
-				}
-			}
-			if (_pc.getMapId() == 612) {
-				_pc.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-				_targetPc.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-				dmg = 0;
-			}
-			if (_pc.getMapId() == 63) {
-				_pc.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-				_targetPc.sendPackets("\\fY현재 사냥터에서는 PK가 불가능 합니다.");
-				dmg = 0;
-			}
-		}
-
-		double total_reduction = 0;
-
-		total_reduction += _targetPc.getDamageReductionByArmor();
-		total_reduction += _targetPc.getDamageReduction(); // 방어구에 의한 대미지 감소
-		total_reduction *= Config.MAGIC_REDUCTION_RATION;
-		dmg = (int) Math.max(dmg - total_reduction, 0);
-		if (dmg < 0) {
-			dmg = 0;
-		}
-
-		return dmg;
-	}
-
-	/** 플레이어-> NPC에게 마법 대미지 산출 **/
-	private int applyNpcMagicDefense(int dmg) {
-		dmg = Math.clamp((long) dmg * getLeverage() / Config.pcnpcmagicdmg, Integer.MIN_VALUE, Integer.MAX_VALUE);
-		if (_calcType == PC_NPC) dmg *= getSimSimLeverage();
-		if (_calcType == PC_NPC) {
-			boolean isNowWar = false;
-			int castleId = L1CastleLocation.getCastleIdByArea(_targetNpc);
-			if (castleId > 0) {
-				isNowWar = CCastleSiegeManager.getInstance().isNowWar(castleId);
-			}
-			if (!isNowWar) {
-				if (_targetNpc instanceof L1SummonInstance) {
-					L1SummonInstance summon = (L1SummonInstance) _targetNpc;
-					if (summon.isExsistMaster()) {
-						dmg /= 8;
-					}
-				}
-			}
-		}
-
-		if (_pc != null) dmg = applyEquippedMagicDamage(dmg);
-
-		if (_calcType == PC_NPC && _targetNpc != null) {
-			int npcId = _targetNpc.getNpcTemplate().get_npcId();
-			if (npcId >= 45912 && npcId <= 45915 && !_pc.hasSkillEffect(STATUS_HOLY_WATER)) {
-				dmg = 0;
-			}
-			if (npcId == 45916 && !_pc.hasSkillEffect(STATUS_HOLY_MITHRIL_POWDER)) {
-				dmg = 0;
-			}
-			if (npcId == 45941 && !_pc.hasSkillEffect(STATUS_HOLY_WATER_OF_EVA)) {
-				dmg = 0;
-			}
-		/*	if (npcId == 45625 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-				dmg = 0;
-			}
-			if (npcId == 45674 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-				dmg = 0;
-			}
-			if (npcId == 45685 && !_pc.hasSkillEffect(STATUS_CURSE_YAHEE)) {
-				dmg = 0;
-			}*/
-			if (npcId >= 46068 && npcId <= 46091 && _pc.getCurrentSpriteId() == 6035) {
-				dmg = 0;
-			}
-			if (npcId >= 46092 && npcId <= 46106 && _pc.getCurrentSpriteId() == 6034) {
-				dmg = 0;
-			}
-			if (_targetNpc.getNpcTemplate().get_gfxid() == 7684 && !_pc.hasSkillEffect(PAP_FIVEPEARLBUFF)) {
-				dmg = 0;
-			}
-			if (_targetNpc.getNpcTemplate().get_gfxid() == 7805 && !_pc.hasSkillEffect(PAP_MAGICALPEARLBUFF)) {
-				dmg = 0;
-			}
-			if ((_targetNpc.getNpcTemplate().get_gfxid() == 7864 || _targetNpc.getNpcTemplate().get_gfxid() == 7869
-					|| _targetNpc.getNpcTemplate().get_gfxid() == 7870)) {
-				dmg *= 1.5;
-			} // 파푸리온 혈흔1.5뎀
-
-		}
-		return dmg;
-	}
-
-    private int applyEquippedMagicDamage(int damage) {
-        final var oath = _pc.getInventory().GetFirstEquippedItemByClassID(123666);
-        final var staff = _pc.getInventory().GetFirstEquippedItemByClassID(134);
-        if (oath != null) {
-            damage += damage * (0.1 + Math.max(0, oath.getEnchantLevel()) * 0.01);
-        }
-        if (staff != null) {
-            damage += damage * (staff.getEnchantLevel() * 0.01);
-        }
-        return damage;
     }
 
     private int targetElementResist(int attr) {
@@ -556,8 +204,8 @@ public class L1SkillFunc {
                     || GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(_pc));
         }
         final boolean disintegrate = skillId == DISINTEGRATE;
-        final int lawfulBonus = disintegrate && getLawful() > 0
-                ? getLawful() / Config.DISINT_LAWFUL_WEIGHT : 0;
+        final int lawful = disintegrate ? caster.getLawful() : 0;
+        final int lawfulBonus = lawful > 0 ? lawful / Config.DISINT_LAWFUL_WEIGHT : 0;
         return CSkillEffect_i_m_attack.calculate(definitions.magicBalance(), caster, target,
                 rolled, skill.getAttr(), target.GetMDefendBySkill(), 100, criticalDamage, lawfulBonus, disintegrate);
     }
@@ -570,20 +218,20 @@ public class L1SkillFunc {
 		int magicDamage = 0;
 		double PowerMr = 0; // 마방
 
-		dice += getSpellPower() / 2;
+		dice += caster.GetStatSp() / 2;
 
 		for (int i = 0; i < diceCount; i++) {
 			int plus_dmg = (GameRandom.nextInt(dice) + 1);
 			magicDamage += plus_dmg;
 		}
 
-		magicDamage += value * (1 + getSpellPower() / 10);
+		magicDamage += value * (1 + caster.GetStatSp() / 10);
 
 		/** 치명타 발생 부분 */
 		double criticalCoefficient = 1.4;
 		int rnd = GameRandom.nextInt(100) + 1;
 
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
+		if (_pc != null) {
 			int propCritical = _pc.GetStatMCriticalProb();
 			switch (skillId) {
 			// 6레벨 이하 광역마법 제외한 공격마법
@@ -613,7 +261,7 @@ public class L1SkillFunc {
 		// : 카오틱수치가 높을수록 데미지 하향
 		/** 디스 본섭화 **/
 		if (skillId == DISINTEGRATE) {
-			int lawful = getLawful();
+			int lawful = caster.getLawful();
 			if (lawful > 0) {
 				// magicDamage += (magicDamage * (lawful * 0.000001));
 				magicDamage += (lawful / Config.DISINT_LAWFUL_WEIGHT);
@@ -623,11 +271,11 @@ public class L1SkillFunc {
 
 		}
 
-		if (getTargetMr() < 101) {
-			PowerMr = getTargetMr() / (double) 170; // 마방170되면 10당 (기본대미지*마법상수)의
+		if (target.GetMDefendBySkill() < 101) {
+			PowerMr = target.GetMDefendBySkill() / (double) 170; // 마방170되면 10당 (기본대미지*마법상수)의
 													// 5% 대미지 줄어들게 설정 총50%
 		} else {
-			PowerMr = 0.5 + (getTargetMr() - 100) / (double) 400; // 마방100초과분에
+			PowerMr = 0.5 + (target.GetMDefendBySkill() - 100) / (double) 400; // 마방100초과분에
 																	// 대해 10당
 																	// (기본대미지*마법상수)의
 																	// 1% 줄어들게
@@ -648,10 +296,10 @@ public class L1SkillFunc {
 		magicDamage -= magicDamage * attrDeffence; // 마방에 의한 대미지 감소후 속성방어에 의한
 		// 대미지 감소 처리
 
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
+		if (_pc != null) {
 			magicDamage += _pc.getBaseMagicDmg(); // 베이스 스탯 마법 대미지 보너스 추가
 		}
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
+		if (_pc != null) {
 			int weaponAddDmg = 0;
 			L1ItemInstance weapon = _pc.getWeapon();
 			if (weapon != null) {
@@ -669,13 +317,11 @@ public class L1SkillFunc {
 	 * @return dmg
 	 */
 
-	public int calcMrDefense(int dmg) {
-		final L1Character attacker = (_calcType == PC_PC || _calcType == PC_NPC) ? _pc : _npc;
-		final L1Character defender = (_calcType == PC_PC || _calcType == NPC_PC) ? _targetPc : _targetNpc;
-		final int PInt = attacker.GetStatSp() * 2;
-		final int mrs = (int) (defender.GetMDefendBySkill() * 1.7D - 20);
-		final int attackPcLvSp = attacker.getLevel();
-		final int targetPcLvMr = defender.getLevel();
+	private int calcMrDefense(int dmg) {
+		final int PInt = caster.GetStatSp() * 2;
+		final int mrs = (int) (target.GetMDefendBySkill() * 1.7D - 20);
+		final int attackPcLvSp = caster.getLevel();
+		final int targetPcLvMr = target.getLevel();
 		int ran1 = 0;
 		int mrset = 0;
 
@@ -783,209 +429,102 @@ public class L1SkillFunc {
         return Math.max(1, dmg - resist / 2);
     }
 
-	public void commit(int damage, int drainMana) {
-        commit(damage, drainMana, false);
-    }
-
-    public void commit(int damage, int drainMana, boolean showDamageMotion) {
-		// Several skill handlers replace the rolled damage, so use its proc only with the same result.
-        final boolean sameHit = damage > 0 && damage == itemCriticalDamage;
-        final int hitEvents = sameHit ? spellHitEvents : 0;
-		final long itemSounds = sameHit ? CItemTriggerSkills.packAttackSounds(itemCriticalSound, 0) : 0L;
-		itemCriticalSound = 0;
-		itemCriticalDamage = 0;
+    public void applyDamageToTarget(int damage, int drainMana, boolean showDamageMotion,
+            boolean appliesCalculatedAttack) {
+        final boolean useAttackEffects = appliesCalculatedAttack && damage > 0;
+        final int hitEvents = useAttackEffects ? spellHitEvents : 0;
+        final long sounds = useAttackEffects ? CItemTriggerSkills.packAttackSounds(itemCriticalSound, 0) : 0L;
+        itemCriticalSound = 0;
         spellHitEvents = 0;
-		if (_calcType == PC_PC || _calcType == NPC_PC) {
-			commitPc(damage, drainMana, itemSounds, hitEvents, showDamageMotion);
-		} else if (_calcType == PC_NPC || _calcType == NPC_NPC) {
-			commitNpc(damage, drainMana, itemSounds, hitEvents, showDamageMotion);
-		}
 
-		if (!Config.ALT_ATKMSG) {
-			return;
-		}
-		if (_targetPc == null && _targetNpc == null)
-			return;
-		if (_pc != null && _pc.isGm()) {
-			SC_SystemMessage.send(_pc, "\\fD["
-					+ _pc.getName()
-					+ "] ==> ["
-					+ (_targetPc == null ? _targetNpc.getName() : _targetPc
-							.getName())
-					+ "][== "
-					+ damage
-					+ " MAG ==][HP "
-					+ (_targetPc == null ? _targetNpc.getCurrentHp()
-							: _targetPc.getCurrentHp()) + "]");
-		}
-		if (_targetPc != null && _targetPc.isGm()) {
-			SC_SystemMessage.send(_targetPc, "\\fZ["
-							+ _targetPc.getName() + "] <== ["
-							+ (_pc == null ? _npc.getName() : _pc.getName())
-							+ "][== " + damage + " MAG ==][HP "
-							+ _targetPc.getCurrentHp() + "]");
-		}
-		/*if (Config.ALT_ATKMSG) {
-			if ((_calcType == PC_PC || _calcType == PC_NPC) && !_pc.isGm()) {
-				return;
-			}
-			if ((_calcType == PC_PC || _calcType == NPC_PC) && !_targetPc.isGm()) {
-				return;
-			}
-		}*/
-		
-		//String msg0 = "";
-		//String msg2 = "";
-	//	String msg3 = "";
-		//String msg4 = "";
+        applyDamageToTarget(caster, target, damage, drainMana, sounds, hitEvents, showDamageMotion,
+                ordinarySpell, applyMagicStack);
+    }
 
-		/*if (_calcType == PC_PC || _calcType == PC_NPC) {
-			msg0 = _pc.getName();
-		} else if (_calcType == NPC_PC) {
-			msg0 = _npc.getName();
-		}
+    /** Applies direct scripted damage without a spell roll or attacker proc. */
+    public static void applyDamageToTarget(L1Character caster, L1Character target, int damage) {
+        applyDamageToTarget(caster, target, damage, 0, 0L, 0, false, false, false);
+    }
 
-		if (_calcType == NPC_PC || _calcType == PC_PC) {
-			msg4 = _targetPc.getName();
-			msg2 = "HP:" + _targetPc.getCurrentHp();
-		} else if (_calcType == PC_NPC) {
-			msg4 = _targetNpc.getName();
-			msg2 = "HP:" + _targetNpc.getCurrentHp();
-		}
-
-		msg3 = "DMG:" + damage;
-
-		if (_calcType == PC_PC || _calcType == PC_NPC) {
-			SC_SystemMessage.send(_pc, "\\fR[" + msg0 + "->" + msg4 + "] " + msg3 + " / " + msg2);
-		}
-		if (_calcType == NPC_PC || _calcType == PC_PC) {
-			SC_SystemMessage.send(_targetPc, "\\fY[" + msg0 + "->" + msg4 + "] " + msg3 + " / " + msg2);
-		}
-	}*/
-	}
-	private void commitPc(int damage, int drainMana, long itemSounds, int hitEvents, boolean showDamageMotion) {
-		if (_targetPc.hasSkillEffect(ABSOLUTE_BARRIER)) {
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetPc.hasSkillEffect(ICE_LANCE)) {
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetPc.hasSkillEffect(EARTH_BIND)) {
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetPc.hasSkillEffect(MOB_BASILL)) { // 바실얼리기대미지0
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetPc.hasSkillEffect(MOB_COCA)) { // 코카얼리기대미지0
-			damage = 0;
-			drainMana = 0;
-		}
-
-		if (_calcType == PC_PC) {
-			if (drainMana > 0 && _targetPc.getCurrentMp() > 0) {
-				if (drainMana > _targetPc.getCurrentMp()) {
-					drainMana = _targetPc.getCurrentMp();
-				}
-				int newMp = _pc.getCurrentMp() + drainMana;
-				_pc.setCurrentMp(newMp);
-			}
-			_targetPc.receiveManaDamage(_pc, drainMana);
-            if (hitEvents != 0 && damage > 0) {
-                final int motion = showDamageMotion ? CWeaponProcHit.SHOW_DAMAGE_MOTION : 0;
-                _targetPc.getCreatureController().OnWeaponProcHit(_pc, null, 0, damage, itemSounds,
-                        L1PcInstance.focusWaveLifeOf(_targetPc), 0, hitEvents | motion);
-            } else {
-                commitPcDamage(_pc, damage, itemSounds, showDamageMotion);
-            }
-        } else if (_calcType == NPC_PC) {
-            commitPcDamage(_npc, damage, 0L, showDamageMotion);
-        }
-	}
-	
-    private void commitPcDamage(L1Character attacker, int damage, long itemSounds, boolean showDamageMotion) {
-        if (ordinarySpell) {
-            if (!applyMagicStack) damage = _targetPc.applyTopRankerBlessingDefense(attacker, damage);
-            _targetPc.receiveItemTriggerHit(attacker, damage, applyMagicStack, itemSounds, showDamageMotion);
-        } else if (showDamageMotion && damage > 0) {
-            _targetPc.receiveDamageWithMotion(attacker, damage, applyMagicStack);
+    private static void applyDamageToTarget(L1Character caster, L1Character target, int damage, int drainMana,
+            long sounds, int hitEvents, boolean showDamageMotion, boolean ordinarySpell, boolean magicStack) {
+        final boolean blocked = blocksDamage(target);
+        final int unblockedDamage = blocked ? 0 : damage;
+        if (target instanceof L1NpcInstance npc && forcesOneDamage(caster, npc)) {
+            // These encounter effects set damage to one after checking the target's normal protection.
+            gotDamageBy(npc, caster, 1, 0L, 0, showDamageMotion);
         } else {
-            _targetPc.receiveDamage(attacker, damage, applyMagicStack);
+            if (drainMana > 0 && !blocked) {
+                CSkillEffect_i_m_attack_mp.applyManaDrain(caster, target, drainMana);
+            }
+            if (target instanceof L1PcInstance pc) {
+                gotDamageBy(pc, caster, unblockedDamage, blocked ? 0L : sounds, hitEvents,
+                        showDamageMotion, ordinarySpell, magicStack);
+            } else if (target instanceof L1NpcInstance npc) {
+                gotDamageBy(npc, caster, unblockedDamage, sounds, hitEvents, showDamageMotion);
+            }
+        }
+        displayMagicAttack(caster, target, damage);
+    }
+
+    private static boolean blocksDamage(L1Character target) {
+        return (target instanceof L1PcInstance && target.hasSkillEffect(ABSOLUTE_BARRIER))
+                || target.hasSkillEffect(ICE_LANCE) || target.hasSkillEffect(EARTH_BIND)
+                || target.hasSkillEffect(MOB_BASILL) || target.hasSkillEffect(MOB_COCA);
+    }
+
+    private static boolean forcesOneDamage(L1Character caster, L1NpcInstance target) {
+        return switch (target.getNpcTemplate().get_gfxid()) {
+            case 7684 -> caster instanceof L1PcInstance && caster.hasSkillEffect(PAP_FIVEPEARLBUFF);
+            case 7805 -> caster instanceof L1PcInstance && caster.hasSkillEffect(PAP_MAGICALPEARLBUFF);
+            case 7720 -> true;
+            default -> false;
+        };
+    }
+
+    private static void gotDamageBy(L1PcInstance target, L1Character caster, int damage, long sounds,
+            int hitEvents, boolean showDamageMotion, boolean ordinarySpell, boolean magicStack) {
+        if (caster instanceof L1PcInstance player && hitEvents != 0 && damage > 0) {
+            final int motion = showDamageMotion ? CWeaponProcHit.SHOW_DAMAGE_MOTION : 0;
+            target.getCreatureController().OnWeaponProcHit(player, null, 0, damage, sounds,
+                    L1PcInstance.focusWaveLifeOf(target), 0, hitEvents | motion);
+        } else if (ordinarySpell) {
+            if (!magicStack) damage = target.applyTopRankerBlessingDefense(caster, damage);
+            target.receiveItemTriggerHit(caster, damage, magicStack, sounds, showDamageMotion);
+        } else if (showDamageMotion && damage > 0) {
+            target.receiveDamageWithMotion(caster, damage, magicStack);
+        } else {
+            target.receiveDamage(caster, damage, magicStack);
         }
     }
 
-	private void commitNpc(int damage, int drainMana, long itemSounds, int hitEvents, boolean showDamageMotion) {
-		if (_targetNpc.hasSkillEffect(ICE_LANCE)) {
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetNpc.hasSkillEffect(EARTH_BIND)) {
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetNpc.hasSkillEffect(MOB_BASILL)) { // 바실얼리기대미지0
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetNpc.hasSkillEffect(MOB_COCA)) { // 코카얼리기대미지0
-			damage = 0;
-			drainMana = 0;
-		}
-		if (_targetNpc.getNpcTemplate().get_gfxid() == 7684 && _pc != null && _pc.hasSkillEffect(PAP_FIVEPEARLBUFF)) {
-			damage = 1;
-			drainMana = 0;
-			itemSounds = 0L;
-            hitEvents = 0;
-		}
-		if (_targetNpc.getNpcTemplate().get_gfxid() == 7805 && _pc != null && _pc.hasSkillEffect(PAP_MAGICALPEARLBUFF)) {
-			damage = 1;
-			drainMana = 0;
-			itemSounds = 0L;
-            hitEvents = 0;
-		}
-		if (_targetNpc.getNpcTemplate().get_gfxid() == 7720) {
-			damage = 1;
-			drainMana = 0;
-			itemSounds = 0L;
-            hitEvents = 0;
-		}
-
-		if (_calcType == PC_NPC) {
-            if (_targetNpc instanceof L1MonsterInstance monster) {
-                if (drainMana > 0) {
-                    final int drainValue = monster.ReceiveManaDrain(_pc, drainMana);
-                    _pc.setCurrentMp(_pc.getCurrentMp() + drainValue);
-                }
-            } else {
-                if (drainMana > 0) {
-                    int drainValue = _targetNpc.drainMana(drainMana);
-                    _pc.setCurrentMp(_pc.getCurrentMp() + drainValue);
-                }
-                _targetNpc.ReceiveManaDamage(_pc, drainMana);
-            }
-            if (hitEvents != 0 && damage > 0 && L1MonsterInstance.UsesStandardMonsterLifecycle(_targetNpc)) {
+    private static void gotDamageBy(L1NpcInstance target, L1Character caster, int damage, long sounds,
+            int hitEvents, boolean showDamageMotion) {
+        if (caster instanceof L1PcInstance player && damage > 0
+                && (hitEvents != 0 || sounds != 0L) && L1MonsterInstance.UsesStandardMonsterLifecycle(target)) {
+            final L1MonsterInstance monster = (L1MonsterInstance) target;
+            if (hitEvents != 0) {
                 final int motion = showDamageMotion ? CWeaponProcHit.SHOW_DAMAGE_MOTION : 0;
-                ((L1MonsterInstance) _targetNpc).receiveWeaponProcHit(_pc, null, 0, damage, itemSounds,
-                        hitEvents | motion);
-            } else if (damage > 0 && itemSounds != 0L && L1MonsterInstance.UsesStandardMonsterLifecycle(_targetNpc)) {
-                ((L1MonsterInstance) _targetNpc).receiveItemTriggerHit(_pc, damage, itemSounds, showDamageMotion);
+                monster.receiveWeaponProcHit(player, null, 0, damage, sounds, hitEvents | motion);
             } else {
-                commitNpcDamage(_pc, damage, showDamageMotion);
+                monster.receiveItemTriggerHit(player, damage, sounds, showDamageMotion);
             }
-        } else if (_calcType == NPC_NPC) {
-            commitNpcDamage(_npc, damage, showDamageMotion);
-        }
-	}
-
-
-    private void commitNpcDamage(L1Character attacker, int damage, boolean showDamageMotion) {
-        if (showDamageMotion && damage > 0) {
-            _targetNpc.receiveDamageWithMotion(attacker, damage);
+        } else if (showDamageMotion && damage > 0) {
+            target.receiveDamageWithMotion(caster, damage);
         } else {
-            _targetNpc.receiveDamage(attacker, damage);
+            target.receiveDamage(caster, damage);
+        }
+    }
+
+    private static void displayMagicAttack(L1Character caster, L1Character target, int damage) {
+        if (!Config.ALT_ATKMSG) return;
+        if (caster instanceof L1PcInstance player && player.isGm()) {
+            SC_SystemMessage.send(player, "\\fD[" + caster.getName() + "] ==> [" + target.getName()
+                    + "][== " + damage + " MAG ==][HP " + target.getCurrentHp() + "]");
+        }
+        if (target instanceof L1PcInstance player && player.isGm()) {
+            SC_SystemMessage.send(player, "\\fZ[" + target.getName() + "] <== [" + caster.getName()
+                    + "][== " + damage + " MAG ==][HP " + target.getCurrentHp() + "]");
         }
     }
 }

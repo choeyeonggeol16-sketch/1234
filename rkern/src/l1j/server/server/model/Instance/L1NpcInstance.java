@@ -1644,7 +1644,8 @@ public class L1NpcInstance extends L1Character {
         }
     }
     
-    public void ReceiveManaDamage(L1Character attacker, int damageMp) {
+    public int receiveManaDrain(L1Character attacker, int amount) {
+        return drainWeaponProcMp(amount);
     }
 
     public void receiveCounterBarrierDamage(L1Character attacker, int damage) {

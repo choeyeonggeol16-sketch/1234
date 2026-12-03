@@ -93,17 +93,12 @@ public class L1CataInstance extends L1NpcInstance {
 	}
 
 	@Override
-	public void ReceiveManaDamage(L1Character attacker, int mpDamage) {
-		if (attacker == null) return;
-		if (mpDamage > 0 && !isDead()) {
-			onNpcAI();
-			int newMp = getCurrentMp() - mpDamage;
-			if (newMp < 0) {
-				newMp = 0;
-			}
-			setCurrentMp(newMp);
-		}
-	}
+    public int receiveManaDrain(L1Character attacker, int mpDamage) {
+        if (attacker == null || mpDamage <= 0 || isDead()) return 0;
+        final int drained = super.receiveManaDrain(attacker, mpDamage);
+        if (drained > 0) onNpcAI();
+        return drained;
+    }
 
 	@Override
 	public void receiveDamage(L1Character attacker, int damage) {

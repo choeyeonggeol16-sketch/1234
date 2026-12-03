@@ -1406,11 +1406,13 @@ public class L1PcInstance extends L1Character {
     public int drainWeaponProcMp(int amount) {
         if (isGm() || isLogoutStarted() || get_teleport()) return 0;
         final int drained = super.drainWeaponProcMp(amount);
-        if (drained > 0) {
-            sendVitalUpdate(VITAL_MP);
-            if (isInParty()) getParty().refreshPartyMemberStatus(this);
-        }
+        if (drained > 0) publishManaDrain();
         return drained;
+    }
+
+    private void publishManaDrain() {
+        sendVitalUpdate(VITAL_MP);
+        if (isInParty()) getParty().refreshPartyMemberStatus(this);
     }
 
 	@Override
@@ -2372,16 +2374,15 @@ public class L1PcInstance extends L1Character {
 		receiveDamage(attacker, damage);
 	}
 
-	public void receiveManaDamage(L1Character attacker, int mpDamage) {
-		if (mpDamage > 0 && !isDead()) {
-			delInvis();
-			if (attacker instanceof L1PcInstance) {
-				OnVioletAction(this, attacker);
-			}
-			int newMp = getCurrentMp() - mpDamage;
-			this.setCurrentMp(newMp);
-		}
-	}
+    public int receiveManaDamage(L1Character attacker, int mpDamage) {
+        if (isGm() || isLogoutStarted() || get_teleport()) return 0;
+        final int drained = takeCurrentMp(mpDamage);
+        if (drained == 0) return 0;
+        delInvis();
+        if (attacker instanceof L1PcInstance) OnVioletAction(this, attacker);
+        publishManaDrain();
+        return drained;
+    }
 
 	public boolean isInWarArea() {
 		boolean isNowWar = false;

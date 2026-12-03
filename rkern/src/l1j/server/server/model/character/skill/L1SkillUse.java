@@ -85,6 +85,7 @@ public class L1SkillUse {
 	private int _hdDamage = Integer.MIN_VALUE;
 	private int _hdDrainMana = Integer.MIN_VALUE;
 	private int _hdHeal = Integer.MIN_VALUE;
+	private boolean _hdDamageCalculated;
 
 	// =====================================================
 	// Fail reason
@@ -918,11 +919,21 @@ public class L1SkillUse {
 		_hdDamage = Integer.MIN_VALUE;
 		_hdDrainMana = Integer.MIN_VALUE;
 		_hdHeal = Integer.MIN_VALUE;
+		_hdDamageCalculated = false;
 	}
 
 	public void hdClearOverrides() { hdResetCommitValues(); }
-	public void hdSetDamage(int value) { _hdDamage = value; }
+	public void hdSetDamage(int value) {
+		_hdDamage = value;
+		_hdDamageCalculated = false;
+	}
+	/** Forwards the damage just calculated by this target's L1SkillFunc. */
+	public void hdSetCalculatedDamage(int value) {
+		_hdDamage = value;
+		_hdDamageCalculated = true;
+	}
 	public int hdGetDamage() { return _hdDamage; }
+	public boolean hdHasCalculatedDamage() { return _hdDamageCalculated; }
 	public void hdSetDrainMana(int value) { _hdDrainMana = value; }
 	public int hdGetDrainMana() { return _hdDrainMana; }
 	public void hdSetHeal(int value) { _hdHeal = value; }

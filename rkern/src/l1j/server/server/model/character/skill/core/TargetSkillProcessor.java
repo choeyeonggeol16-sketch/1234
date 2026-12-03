@@ -8,6 +8,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.CSkillEffectActivation;
+import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.helper.SkillGfxHelper;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.templates.L1Skills;
@@ -161,9 +162,13 @@ public enum TargetSkillProcessor {
         final int hdDrain = su.hdGetDrainMana();
         final int hdHeal = su.hdGetHeal();
 
-        final int finalDmg = hdDamage != Integer.MIN_VALUE ? hdDamage : dmg;
+        final boolean hasDamageOverride = hdDamage != Integer.MIN_VALUE;
+        final int finalDmg = hasDamageOverride ? hdDamage : dmg;
         final int finalDrain = hdDrain != Integer.MIN_VALUE ? hdDrain : 0;
         final int finalHeal = hdHeal != Integer.MIN_VALUE ? hdHeal : 0;
+        final boolean appliesCalculatedAttack = hasDamageOverride ? su.hdHasCalculatedDamage()
+                : isAttack && userId != targetId && (skillId != L1SkillId.HOWL || !(user instanceof L1PcInstance));
+        su.exSetCriticalDamage(appliesCalculatedAttack && magic.isCriticalDamage());
 
         // =====================================================
         // 단일 공격 hit/miss GFX
@@ -180,19 +185,10 @@ public enum TargetSkillProcessor {
         // Magic commit
         // =====================================================
         if ((finalDmg != 0 || finalDrain != 0) && !SkillUseHelper.isCommitSkipSkill(skillId)) {
-            magic.commit(finalDmg, finalDrain, showDamageMotion);
+            magic.applyDamageToTarget(finalDmg, finalDrain, showDamageMotion, appliesCalculatedAttack);
         }
 
-        // =====================================================
-        // 직접 heal
-        // =====================================================
-        if (finalHeal > 0) {
-            final int currentHp = user.getCurrentHp();
-            final int maxHp = user.getMaxHp();
-            final int nextHp = currentHp + finalHeal;
-
-            user.setCurrentHp(nextHp > maxHp ? maxHp : nextHp);
-        }
+        CSkillEffect_i_heal.increaseHpDiff(user, finalHeal);
 
         // =====================================================
         // PC 후처리

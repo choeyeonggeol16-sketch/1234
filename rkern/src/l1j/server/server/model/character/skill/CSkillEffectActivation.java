@@ -1383,25 +1383,15 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	private static HandlerResult onCounterDetection(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
 		final L1PcInstance caster = su.hdPlayer();
-		int dmg = 0;
-
-		if (cha instanceof L1PcInstance) {
-			if (magic != null) {	
-				dmg = caster.getId() != cha.getId() ? magic.calcMagicDamage(L1SkillId.COUNTER_DETECTION) : 0;
-			}	
-		} else if (cha instanceof L1MonsterInstance) {
-			final L1MonsterInstance npc = (L1MonsterInstance) cha;
-			if (npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_SINK) {
-				if (caster != null) 
-					npc.appearOnGround(caster);
-				dmg = 0;
-			} else {
-				dmg = 0;
-			}
-		} else {
-			dmg = 0;
+		if (cha instanceof L1PcInstance && caster != null && magic != null && caster.getId() != cha.getId()) {
+			su.hdSetCalculatedDamage(magic.calcMagicAttackDamage(L1SkillId.COUNTER_DETECTION));
+			return HandlerResult.HANDLED;
 		}
-		su.hdSetDamage(dmg);   
+		if (cha instanceof L1MonsterInstance npc && npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_SINK
+				&& caster != null) {
+			npc.appearOnGround(caster);
+		}
+		su.hdSetDamage(0);
 		return HandlerResult.HANDLED;
 	}
 
@@ -3149,7 +3139,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
     private static void applyBossDamageIfNeeded(L1SkillUse su, L1Character target, L1SkillFunc magic, int skillId) {
         // TargetSkillProcessor already resolved normal hostile attack damage.
         if (su.hdUser() == target || su.exSkill().getType() != L1Skills.TYPE_ATTACK) {
-            su.hdSetDamage(magic.calcMagicDamage(skillId));
+            su.hdSetCalculatedDamage(magic.calcMagicAttackDamage(skillId));
         }
     }
 

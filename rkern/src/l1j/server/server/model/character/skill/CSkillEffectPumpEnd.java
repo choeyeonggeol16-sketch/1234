@@ -2126,11 +2126,10 @@ public final class CSkillEffectPumpEnd {
 			L1NpcInstance npc = (L1NpcInstance) cha;
 			SC_SkillSound.broadcastFast(npc, npc.getId(), 17872);
 
-			L1SkillFunc magic = new L1SkillFunc(npc, cha);
 			int damage = GameRandom.nextInt(
 					Config.이터이차최소,
 					Config.이터이차최대);
-			magic.commit(damage, 0);
+			L1SkillFunc.applyDamageToTarget(npc, cha, damage);
 			return StopResult.HANDLED;
 		}
 

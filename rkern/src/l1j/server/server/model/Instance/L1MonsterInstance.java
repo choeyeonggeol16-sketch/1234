@@ -295,22 +295,14 @@ public class L1MonsterInstance extends L1NpcInstance {
 		}
 	}
 
-    @Override
-    public void ReceiveManaDamage(L1Character attacker, int mpDamage) {
-        applyManaDamage(attacker, mpDamage, false);
-    }
-
     /** Credit only MP actually available at the same commit as the debit. */
-    public int ReceiveManaDrain(L1Character attacker, int mpDamage) {
-        return applyManaDamage(attacker, mpDamage, true);
-    }
-
-    private int applyManaDamage(L1Character attacker, int mpDamage, boolean creditDrain) {
+    @Override
+    public int receiveManaDrain(L1Character attacker, int mpDamage) {
         if (attacker == null || mpDamage <= 0) return 0;
         final int credit;
         synchronized (this) {
             if (isDead() || isDestroyed() || dMoveTo.isReturningHome(this)) return 0;
-            credit = creditDrain ? drainMana(mpDamage) : 0;
+            credit = drainMana(mpDamage);
             changeNpcMp(-(long) mpDamage);
         }
         setHate(attacker, mpDamage);

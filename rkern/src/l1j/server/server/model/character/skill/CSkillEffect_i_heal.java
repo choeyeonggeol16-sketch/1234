@@ -8,6 +8,11 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 public final class CSkillEffect_i_heal {
     private CSkillEffect_i_heal() {}
 
+    /** Apply positive recovery using the recipient's own HP update. */
+    public static void increaseHpDiff(L1Character target, int amount) {
+        if (amount > 0) target.healHp(amount);
+    }
+
     public static int calculate(CSkillDB definitions, L1Character caster, L1Character target,
             int skillId, int leverage) {
         if (target.isDead() || target.getCurrentHp() <= 0) return 0;

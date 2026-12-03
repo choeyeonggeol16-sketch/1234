@@ -34,7 +34,7 @@ public enum SkillCalc {
         // =====================================================
         if (skillType == L1Skills.TYPE_ATTACK && user.getId() != target.getId()) {
             final int dmg = skillId == L1SkillId.HOWL && user instanceof L1PcInstance
-                    ? 50 : magic.calcMagicDamage(skillId);
+                    ? 50 : magic.calcMagicAttackDamage(skillId);
             su.exSetCriticalDamage(magic.isCriticalDamage());
 
             if (SkillUseHelper.shouldRemoveEraseOnAttack(skillId)) {
