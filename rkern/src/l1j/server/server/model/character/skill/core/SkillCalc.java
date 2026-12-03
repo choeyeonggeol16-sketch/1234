@@ -33,14 +33,18 @@ public enum SkillCalc {
         // ATTACK
         // =====================================================
         if (skillType == L1Skills.TYPE_ATTACK && user.getId() != target.getId()) {
-            final int dmg = skillId == L1SkillId.HOWL && user instanceof L1PcInstance
-                    ? 50 : magic.calcMagicAttackDamage(skillId);
-            su.exSetCriticalDamage(magic.isCriticalDamage());
+            final int damage = switch (skillId) {
+                // Counter Detection calculates affected player damage after Erase Magic is cleared.
+                case L1SkillId.COUNTER_DETECTION -> 0;
+                case L1SkillId.HOWL -> user instanceof L1PcInstance
+                        ? skill.getDamageValue() : magic.calcMagicAttackDamage(skillId);
+                default -> magic.calcMagicAttackDamage(skillId);
+            };
 
             if (SkillUseHelper.shouldRemoveEraseOnAttack(skillId)) {
                 SkillUseHelper.removeEraseMagicIfPresent(target);
             }
-            return dmg;
+            return damage;
         }
 
         if (skillType == L1Skills.TYPE_HEAL) {

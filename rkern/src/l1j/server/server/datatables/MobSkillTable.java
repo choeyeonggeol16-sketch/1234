@@ -42,9 +42,9 @@ public class MobSkillTable {
 	}
 
 	private void loadMobSkillData() {
-		// 몬스터별 스킬 개수를 산출
+		// Action numbers are stored slot IDs and may contain gaps.
 		TIntObjectMap<Integer> skillCounts = new TIntObjectHashMap<Integer>();
-		String sqlCount = "SELECT mobid, COUNT(*) as cnt FROM mobskill GROUP BY mobid";
+		String sqlCount = "SELECT mobid, MAX(actNo) + 1 AS cnt FROM mobskill GROUP BY mobid";
 
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sqlCount);

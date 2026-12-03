@@ -84,6 +84,20 @@ public final class CSkillEffect_i_m_attack {
         return damage;
     }
 
+    public static int calcFireWallDamage(CSkillDB definitions, L1Character target) {
+        if (blocksDamage(target)) return 0;
+        final int baseDamage = definitions.getTemplate(FIRE_WALL).getDamageValue();
+        if (baseDamage <= 0) return 0;
+        final int resistance = target instanceof L1PcInstance ? Math.min(100, target.GetFireResist()) : 0;
+        return Math.max(1, baseDamage - resistance / 2);
+    }
+
+    public static boolean blocksDamage(L1Character target) {
+        return (target instanceof L1PcInstance && target.hasSkillEffect(ABSOLUTE_BARRIER))
+                || target.hasSkillEffect(ICE_LANCE) || target.hasSkillEffect(EARTH_BIND)
+                || target.hasSkillEffect(MOB_BASILL) || target.hasSkillEffect(MOB_COCA);
+    }
+
     public static int calcFinalDamage(L1Character caster, L1Character target, int damage, int leverage) {
         final L1PcInstance player = caster instanceof L1PcInstance pc ? pc : null;
         if (target instanceof L1PcInstance defender) {

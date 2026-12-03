@@ -73,7 +73,7 @@ final class CNpcSkillDB {
                 final int skillId = rows.getInt("SkillId");
                 final String slot = npcId + "/" + action + " skill " + skillId;
                 if (actions.isDisabled(npcId, action, skillId)) {
-                    LOG.warning("Disabled NPC magic action " + slot);
+                    LOG.fine("NPC magic action disabled in the script: " + slot);
                     continue;
                 }
                 if (actions.leverage(npcId, action, skillId) < 0) {

@@ -147,7 +147,7 @@ public final class CSkillAction2 {
             final SkillEntry e = entries[i];
 
             if (e == null || e.type == L1MobSkill.TYPE_NONE) {
-                break;
+                continue;
             }
             if (selectedSkillId > 0 && e.skillId != selectedSkillId) {
                 continue;

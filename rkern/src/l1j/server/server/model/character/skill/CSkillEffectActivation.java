@@ -1383,15 +1383,15 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	private static HandlerResult onCounterDetection(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
 		final L1PcInstance caster = su.hdPlayer();
-		if (cha instanceof L1PcInstance && caster != null && magic != null && caster.getId() != cha.getId()) {
+		if (caster != null && cha instanceof L1PcInstance && caster.getId() != cha.getId() && magic != null) {
 			su.hdSetCalculatedDamage(magic.calcMagicAttackDamage(L1SkillId.COUNTER_DETECTION));
-			return HandlerResult.HANDLED;
+		} else {
+			if (caster != null && cha instanceof L1MonsterInstance npc
+					&& npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_SINK) {
+				npc.appearOnGround(caster);
+			}
+			su.hdSetDamage(0);
 		}
-		if (cha instanceof L1MonsterInstance npc && npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_SINK
-				&& caster != null) {
-			npc.appearOnGround(caster);
-		}
-		su.hdSetDamage(0);
 		return HandlerResult.HANDLED;
 	}
 
