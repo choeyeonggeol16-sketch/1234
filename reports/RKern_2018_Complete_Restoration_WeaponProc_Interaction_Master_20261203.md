@@ -29,6 +29,8 @@
 | 스킬 습득 아이템 툴팁 | 정령의 수정·일반 마법서 및 모든 직업/패시브 기술서의 기존 요구 레벨·직업·단계 등 정식 정보 누락 조사 및 복원. 실제 클라이언트 검증 필수(5.4 참조) |
 | 카오틱 무기 추가 타격 | 악몽의 장궁·진노의 크로우·붉은 기사의 대검·기르타스의 검의 성향별 물리 추가 피해 복원. +10 발동 마법 및 발동률과 분리. 스크립트 구간 정의 및 무기별 PC/NPC 실측 검증 필수(5.5 참조) |
 | 룸티스 귀걸이 발동·툴팁 | 검은빛 20 추가 피해/붉은빛 20 피해 감소의 실제 발동 누락 의심 및 확률 정정. 일반 +5/축복 +4부터 2%, 강화별 표 적용. 정식 opcode 95/64와 실제 HP 변화·FX까지 필수 검증(5.6 참조) |
+| 인형 발동·키링크 | 사망 대상 신규 인형 발동/이펙트 금지, 정상 막타 보존. 키링크에 검은빛 및 적격 인형 발동 필수, 늑대인간 제외. 실제 HP 확정·동시 공격 검증(5.7 참조) |
+| 추종·NPC AI 정지 | 인형/컴패니언 주인 추종 상실 및 몬스터 간헐적 행동 정지 제보. 기존 PC wheel·CNPCServer owner 실행/예약·타겟 전이를 별도 재현하여 수정(5.8 참조) |
 | 실행 구조 | NC식 기존 CCreatureTrigger/CItemTriggerSkills/CCreatureSkillMod, 현재 소유 실행 및 CIO Timing Wheel 활용. 기존 기능 보존, 신규 worker/queue/락/per-hit 객체 남발 금지 |
 
 위 발동 연계는 사용자가 지정한 본서버 재현 목표다. 모든 세부 상호작용이 2018년 NC 서버에서 동일했다는 독립 원본 증명까지 확보하지는 못했다. 아래의 blocked/다단/동시성 세부 순서는 안전한 구현안으로 명시하고 실제 역사적 증거/인게임 실험에서 확정한다.
@@ -72,7 +74,7 @@
 |---|---|---|---|---|
 | 유효 근거리 일반 본타 | 해당 무기 정의 | 기존 조건 | 기존 조건 | 기존 조건 |
 | 유효 원거리 일반 본타 | 해당 무기 정의 | 기존 조건 | 기존 조건 | 불가 |
-| 키링크 기본 공격 | 해당 무기 정의 | 원래 계약 검증 | 기존 적격 조건 | 불가 |
+| 키링크 기본 공격 | 해당 무기 정의 | **기존 강화별 확률로 발동 가능** | **기존 적격 조건/확률로 발동 가능** | 불가 |
 | 무기 발동 마법의 유효 피해 이벤트 | 재추첨 금지 | 별도 발동 판정 | 별도 발동 판정 | 불가 |
 | 직접 주문 | 무기 proc 재귀 금지 | 기존 주문 계약 유지 | 기존 주문 계약 유지 | 불가 |
 | 귀걸이/인형/반격의 생성 피해 | 연쇄 재귀 금지 | 자기·상호 무한 연쇄 금지 | 자기·상호 무한 연쇄 금지 | 불가 |
@@ -346,6 +348,69 @@
 6. 기존 공유 정의 및 활성 장착 배열, 실제 공격/피격 소유 실행을 재사용한다. 매 공격/툴팁 SQL, 전체 인벤토리 순회, 신규 worker/queue/전역 락, 불필요한 객체 할당 금지. 실제 인게임 발동 및 정식 표시가 모두 확인될 때만 구현 완료로 판정한다.
 
 이번 커밋은 보고서만 갱신한다. 생산 Java/스크립트/DB 및 실제 게임은 수정·검증하지 않았다.
+
+### 5.7 인형 사망 대상 발동 오류 및 키링크 검은빛·인형 발동 — 사용자 확정 요구
+
+**사용자 인게임 제보: 마법인형이 간헐적으로 이미 죽은 몬스터에게 발동 마법/이펙트를 사용한다. 키링크 공격에도 검은빛 귀걸이와 적격 마법인형 발동이 정상 작동하도록 반드시 연결한다.** 기존 3절·5.6절의 요구를 구체화한다. 늑대인간은 기존 근거리 물리 전용 계약을 유지하여 키링크/무기 발동 마법에는 적용하지 않는다. 사망한 대상에게 새 발동을 발생시키는 것과 살아 있는 대상에게 입장한 정상 막타의 인형 발동이 사망 연출과 함께 보이는 것을 구분한다.
+
+#### 확인된 소스 경로 및 수정 우선순위
+
+기존 생산 기준 e7c952474b2a8d1945ba97458a1938032f0d121c. 최신 운영 통합 SRC의 동일 경로와 재대조한다.
+
+- [MagicDollCombatProcs.java L26~33, L72~95](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/ItemSkill/Doll/MagicDollCombatProcs.java#L26-L95): applyOnHit의 최초 조건에는 target.isDead/HP<=0/삭제/생명세대/맵 유효성 검사가 없다. 활성 인형과 소유자만 검사한 후 RNG, 이레이즈 제거, MR 치명타, SC_UseAttackSkill.sendDollAndBroadcast를 피해 계산 중 즉시 실행한다. 따라서 실제 HP 피해 admission 전에 대상이 이미 사망하거나 그사이에 다른 공격자가 죽일 수 있는 경쟁 구간이 존재한다. 이는 정적 코드로 확인한 원인 후보이며 사용자 제보의 특정 인게임 사건을 재현한 결과는 아니다.
+- [CAttackAction.java L1287~1348](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1287-L1348): calcDamage()는 calculateDamage(false)를 호출하지만 인형 applyOnHit 조건은 triggerItems를 검사하지 않는다. 해당 경로의 실제 호출자를 전수 조사한다. 미리보기/비커밋/재계산에서 RNG/FX/이레이즈 소비가 실행되는 결함을 제거하고 오직 유효 실제 공격 이벤트에서만 발동을 판정한다. 단순 isDead 선행 검사 한 줄 추가만으로 동시 공격·재사용 경쟁을 해결했다고 보고하지 않는다.
+- [CAttackAction.java L1351~1418](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1351-L1418): PC_PC 키링크 분기는 calcKeylinkDamage 후 마법 감소를 적용하고 직접 반환한다. PC_NPC 키링크 분기 역시 calcPcDamageByTable을 우회한다. 따라서 물리 테이블 L1795~1799의 검은빛 bonusPhysicalHit 호출을 지나지 않는다. 반면 공통 calculateDamage의 인형 호출은 키링크도 포함할 수 있으며 melee=false가 전달된다. 이미 연결된 인형 경로를 다시 추가해 두 번 추첨하지 않는다. 실제 성공 여부를 검증한다.
+- [L1MonsterInstance.java L340~441](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1MonsterInstance.java#L340-L441)의 receiveItemTriggerHit/receiveDamage 및 실제 HP·사망 확정 경로, CAttackAction의 commit/receive 호출부, PC/기타 NPC의 대응 경로를 끝까지 추적한다. 기존 HP 원자 변경, death claim 및 생명세대 보호와 연결하고 실제 수신이 거절된 공격에서 인형 피해·FX·이레이즈 소비가 남지 않게 한다.
+
+#### 실행 계약
+
+| 실제 공격 이벤트 | 검은빛 귀걸이 | 적격 마법인형(데스나이트/흑장로 등) | 늑대인간 |
+|---|---|---|---|
+| 유효 근거리 일반 공격 | 기존 강화별 확률 | 기존 조건/확률 | 기존 조건/확률 |
+| 유효 원거리 일반 공격 | 기존 강화별 확률 | 기존 조건/확률 | 불가 |
+| 유효 키링크 기본 공격(PC/NPC) | **기존 강화별 확률로 발동 가능** | **기존 적격 조건/확률로 발동 가능** | 불가 |
+| 적격 무기 발동 마법 | 별도 유효 이벤트에서 판정(3절) | 별도 유효 이벤트에서 판정(3절) | 불가 |
+| 이미 사망/삭제·무효 대상, 취소/미리보기 | 불가 | 불가 | 불가 |
+| 귀걸이·인형 자체가 만든 피해 | 재귀 추첨 금지 | 재귀 추첨 금지 | 재귀 추첨 금지 |
+
+- 키링크 일반 공격의 기존 마법 피해/마법 치명타 1.25배, MR/MH/저항 및 카매·타이탄 매직·모탈 바디 등의 정당한 마법 반응 경로를 유지한다. 검은빛을 연결하려고 키링크를 물리 테이블로 되돌리거나 일반 물리 보너스를 전부 상속하지 않는다. 기존 귀걸이의 고유 추가20, 강화별 확률, 인형 고유 피해/치명타를 각각 동일 공유 데이터에서 가져온다.
+- 기존 실제 공격/피격 소유자에서 원시 값과 기존 피해 admission/commit 경로를 이용한다. 살아 있고 현재 유효한 동일 대상(맵/월드 인스턴스, 객체 및 life generation)이 실제 공격을 수락할 때만 인형/귀걸이 효과를 확정한다. 계산 단계와 확정 단계의 분리가 필요한 경우 기존 공격 상태에 최소 primitive 결과만 전달한다. 인형 활성/소유 세션/실제 장착 상태도 실행 시점에 유효해야 한다. 미리보기, 실패, 중복, 지연된 오래된 콜백에는 피해 및 이레이즈 소모/FX가 없어야 한다.
+- 정상 막타로 인형 보너스가 실제 피해에 기여하는 경우는 보존한다. 다른 공격으로 이미 사망한 뒤에는 신규 proc 금지. 실제 수락한 막타의 이펙트가 사망 뒤 새 공격처럼 전송되는 패킷 순서도 확인하고 기존 합법적 막타 연출은 유지한다. 단순 commit 후 isDead 검사로 모든 막타 인형 피해/연출을 삭제하지 않는다. 기존 데스나이트/흑장로 이레이즈 계약 및 HP/상태 원자성 보존, 불필요한 공통 lock/worker/queue/객체 추가 금지.
+
+#### 필수 재현·회귀
+
+강제 RNG로 1회 정상 발동, 실패, 키링크 PC/NPC 검은빛 단독/인형 단독/동시 성공, 늑대인간 제외, 무기 마법과의 연계 및 재귀 차단. 동일 RNG에서 미리보기 호출 전후 실제 효과 수/HP/이레이즈/FX가 변하지 않아야 한다. 두 명 이상이 같은 몬스터를 공격하여 인형 판정 전/계산 후/HP 확정 직전 다른 공격으로 사망시키는 interleaving을 재현한다. HP 1의 정상 막타, 사망 처리 중 HP0, corpse, 삭제, 변신·재스폰/ID 재사용, 맵 이동, 소환 해제/주인 로그아웃, delayed multi-hit, 무적/빗나감/보호와 카매·이레이즈를 테스트한다. 유효한 피해는 정확히 한 번, 사망 이후 신규 효과·피해·이레이즈 소비 0, 중복 사망/드랍/이펙트 0. 각 경로의 실제 인게임 및 패킷 순서를 확인하고 결과를 제출한다.
+
+### 5.8 인형·컴패니언 주인 추종 상실 및 몬스터 AI 정지 — 사용자 제보, 독립 재현 필수
+
+**사용자 인게임 제보: 마법인형과 컴패니언이 간헐적으로 살아 있는 주인을 잃은 것처럼 멈추고 계속 따라오지 않는다. 일반 몬스터도 간헐적으로 행동이 멈추는 것으로 보인다.** 실제 영구 정지, 정상 명령 대기/짧은 길막·랜덤워크 휴식, 일시적 과부하, 클라이언트 표시만 정지하는 현상을 구분한다. 세 객체가 하나의 원인으로 멈춘다고 단정하지 않는다. 실제 소유 실행·타이머·월드 상태 전이를 추적하여 원인별로 최소 수정한다.
+
+#### A. 마법인형: 기존 PC 소유자 wheel 및 활성 상태
+
+- [L1DollInstance.java L190~238](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1DollInstance.java#L190-L238): PC의 master와 sessionStamp, 단일 재사용 wheel task의 IDLE→WHEEL→OWNER→IDLE 상태를 사용한다. arm에서 scheduleCharacterEffectTick 실패 시 WHEEL→IDLE로 돌리고 즉시 재등록하지 않는다. run의 owner post 실패는 100ms 재등록을 시도하고 runOnController는 finally에서 다시 arm한다. 따라서 등록 실패 후 기존 repair 호출이 실제 도달하는지, 성공 응답과 실제 enqueue 일치 여부, 오래된 WHEEL/OWNER 상태가 남는지, cancel/재사용/세션 전환의 경합을 검증한다.
+- [CDollHandler.java L89~113](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/CDollHandler.java#L89-L113): followOnOwner는 follower teleport 중 40ms 재시도, 맵 불일치 시 despawn하며 repairTimers는 기존 PC heartbeat에서 활성 인형의 repairTimer를 호출하는 구조다. 실제 heartbeat 호출 및 재등록을 추적한다. 단순히 repairTimers 함수가 존재한다고 복구 보장으로 취급하지 않는다.
+- [L1DollInstance.java L239~310](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1DollInstance.java#L239-L310)의 followStep은 2칸 목표·40칸 catch-up·goal/pathfinder·월드 이동 및 방송을 사용한다. stale goal/anchor/map/path cache, 이동 거절 후 재시도, teleport/visibility publication의 불일치와 실제 주인 위치를 확인한다. 주인 참조를 임의로 다른 PC로 교체하거나 이동 실패마다 새 인형을 생성하지 않는다. 실제 소환 해제된 객체는 월드/주인 목록/활성 효과/타이머에서 완전히 정리되고 살아 있는 정상 인형만 재개한다. 기존 유효 소환 지속시간과 맵 제한을 유지한다.
+
+#### B. 컴패니언: owner identity, 추종 Action 및 NPC owner 등록
+
+- [L1CompanionInstance.java L290~310](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1CompanionInstance.java#L290-L310)은 master.set_companion, set_master, master ID/name, 위치·맵, world publication, command를 설정한다. m_master 필드와 상위 _master, 실제 주인 컴패니언 슬롯, control item ID/세션/생명세대/월드 등록이 일치하는지 생성·복원·이동·소환 해제·재접속마다 검증한다. 실제 주인 상실이면 기존 정리, 유효 주인의 일시적인 맵 이동이면 기존 추종 회복 경로를 사용한다.
+- [L1CompanionInstance.java L1271~1304](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1CompanionInstance.java#L1271-L1304): noTarget은 m_master==null일 때 deleteMe, 맵 ID 불일치에서 dPetDefault.follow 후 true 반환, 정상 맵에서는 dPetDefault.follow 후 false 반환이다. true/false를 CNpcAI가 실제로 어떤 다음 Action/deadline으로 변환하는지 확인한다. 유효한 주인이 있는데 추종 Action이 영구 종료되거나 teleport flag가 남아 무한 대기하지 않게 한다. 아이템 줍기, 명령 대기, 전투, 주인 방어, target 사망 후 추종 전환, dFollow goal 및 기존 길찾기/점유 해제까지 추적한다.
+
+#### C. 일반 몬스터 및 공통 NPC AI: 기존 CNPCServer의 등록·wake·deadline
+
+- [L1NpcInstance.java L524~537](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1NpcInstance.java#L524-L537)는 _aiRunning이 true이면 startAI에서 반환하고 최초 AI deadline을 CNPCServer.register로 전달한다. [L2255~2278](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1NpcInstance.java#L2255-L2278)의 aiEngineStep은 종료 조건에서 -1, 주인 teleport 중에는 now+40, 그 외 CNpcAI.tick의 반환 deadline을 사용한다.
+- [CNPCServer.java](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/npc/ai/CNPCServer.java)의 register/unregister/wake, intrusive wheel, queue/coalesced flag, owner 이벤트/lease 반환, deadline 재삽입·generation·취소/재시작·예외 처리·부하 시 admission을 끝까지 추적한다. _aiRunning=true이나 wheel/ready/실행 중 어디에도 없는 상태, deadline 소실/정지, queued bit 고착, stale unregister가 새 등록을 제거, teleport/blocked/THINK/ATTACK/MOVE 등의 상태 고착 여부를 조사한다. 위 가설은 아직 재현되지 않았다.
+- CNpcAI/CCreatureController/CDesirePQ/이동 Action/HateInfo/공격 자리 예약의 타겟 사망/소실, 재탐색, 주변 유효 타겟 변경, 좁은 자리 및 길막 해제 전환, idle/wake를 확인한다. 정상 비활성/휴식과 영구 고착을 구분한다. 기존 L1 2D 8방향 통행·점유 및 3~6칸 랜덤워크 후 6초 휴식, 정상 공격 자리 인계와 컴패니언 명령을 유지한다. sleep을 없애거나 전체 NPC를 무조건 wake시키는 식의 회피 수정 금지.
+- 유효한 활성 객체는 기존 owner에 정확히 하나의 실행/예약 권리를 유지하고, 실패 시 기존 coalesced retry/heartbeat/wheel을 통해 복구한다. 삭제·사망·정상 비활성은 그 계약에 맞춰 종료한다. 원인 미확정 상태에서 새 전역 감시 스레드/주기적 전체 월드 순회/무조건 AI 재시작/타이머 증식/대규모 신규 락을 추가하지 않는다. 기존 CIO/CNPCServer 소유 실행을 우선 사용한다.
+
+#### 필수 독립 재현·검증 (세 종류별 별도 결과 제출)
+
+1. 최신 전체 SRC/실제 실행 환경 고정. 실제 최신 코드의 등록/해제, wheel/owner 전달, 각 객체 Action/목표 및 last successful movement/tick을 제한된 진단/테스트로 수집한다. 멈춘 객체의 ID/generation, 주인 ID/session/맵, target, 명령/Action, timer state/deadline/queue flag, owner thread, 월드 등록 상태, 서버 및 클라이언트 위치를 확보한다. per-tick 상시 로그 폭주 금지. 먼저 멈춤을 재현하여 실제 원인과 수정 파일을 명시한다.
+2. 인형/컴패니언: 실제 맵 이동/텔레포트, 연속 이동, 2칸/40칸 인형 경계, 길막 해제, 주인 공격·타겟 사망, 명령 변경, 맵 인스턴스 이동, 소환 해제·재소환·로그아웃·재접속, 사망/부활 및 주인 세션 교체, owner 전달 실패/queue 포화 및 wheel 등록 실패, stale callback 경쟁을 강제로 재현한다. 유효 주인이 다시 이동하면 정상 추종이 재개되고 기존 텔레포트·소환 제한 준수. 주인 없는 유령 객체, 중복 인형/컴패니언, 타이머 누수/중복 등록 0.
+3. 몬스터: 1마리 및 20마리 이상 동시 추격·전투, 다중 타겟 변경/사망, 길막/1대1 진입/예약 반환, 정상 랜덤워크 휴식 후 재개, 맵 이동/스폰 삭제·재스폰, owner wake 포화/등록 해제 경합, callback exception과 clock/deadline 경계, NPC와 컴패니언의 공통 AI 회귀. 유효 대상과 실행 가능 상태인 객체가 다음 deadline을 잃은 채 영구 정지하지 않고 원래의 정상 AI 속도와 행동을 유지해야 한다.
+4. JDK21 전체 의존성 컴파일, 기존 회귀 및 deterministic failure injection, 실제 인게임 반복과 장시간 혼합 부하(인형·컴패니언·몬스터 동시), 목표 동접 1000/5000 및 실제 운영 부하 기준 CPU/JFR/할당률·p99·timer/queue 정체 비교. 정상 휴식/비활성·사망 대상에서 불필요한 tick이나 무한 재시도가 생기지 않는지 확인한다. 미검증 경로와 재현 실패는 명확히 보고하고 원인 미확정 상태로 해결 완료 처리 금지.
+
+이번 문서 갱신은 보고서만 변경한다. 위 실제 발동/AI 정지 현상을 아직 재현하지 않았으며 생산 SRC/스크립트/DB를 수정하거나 인게임 검증하지 않았다.
 
 ## 6. 보존한 조사 원문 및 증거
 
