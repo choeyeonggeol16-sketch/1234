@@ -14,6 +14,7 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.attack.L1WeaponAttrEnchantHelper;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
+import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.function.CashScrollPotionEffects;
@@ -32,7 +33,8 @@ final class EtcItemPresentation {
         MAX_MP(32), RANGED_DAMAGE(35), EXP(36), HP_RECOVERY(37), MP_RECOVERY(38), MAGIC_HIT(40),
         MELEE_DAMAGE(47), MELEE_HIT(48), MAGIC_CRITICAL(50), ARMOR_CLASS(56), PVP_DAMAGE(59),
         PVP_REDUCTION(60), REDUCTION(63), ALIGNMENT(75, ItemPresentOutStream::writeLawful),
-        SKILL_STEP(77, ItemPresentOutStream::writeStep), USE_LEVEL(79, ItemPresentOutStream::writeUseLevel),
+        SKILL_STEP(77, (out, tier) -> out.writeStep(Math.max(0, tier - 1))),
+        USE_LEVEL(79, ItemPresentOutStream::writeUseLevel),
         ABSOLUTE_HP_RECOVERY(87), ABSOLUTE_MP_RECOVERY(88), MAGIC_DODGE(89), WEIGHT(90),
         PENETRATE(94), HEAL_DEFENCE(96), REDUCTION_IGNORE(97), BOW_CRITICAL(99), MELEE_CRITICAL(100),
         FOUSLAYER(101), TITAN(102), PERCENT_DAMAGE(103), ATTR_DAMAGE(109), BLESS_EFFICIENCY(116),
@@ -76,6 +78,7 @@ final class EtcItemPresentation {
     }
 
     private static final Phase[] PHASES = Phase.values();
+    private static final int OPCODE_WORDS_PER_CLASS = 3;
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^{}]+)}");
     private static final TIntObjectHashMap<Rule[][]> DEFINITIONS = loadDefinitions();
 
@@ -129,7 +132,7 @@ final class EtcItemPresentation {
         int bookMetadata = writeRules(rules, Phase.BEFORE_DOLL, itemId, classType, out, numericOnly);
         DollOptionPresentation.write(out, itemId, !numericOnly);
         bookMetadata |= writeRules(rules, Phase.BEFORE_POTENTIAL, itemId, classType, out, numericOnly);
-        CashScrollPotionEffects.writeTooltip(itemId, out, !numericOnly);
+        CashScrollPotionEffects.writeTooltip(itemId, out);
         PcClanBuffEffects.writeItemTooltip(itemId, out);
         if (!numericOnly) DollOptionPresentation.writePotential(item, out);
         bookMetadata |= writeRules(rules, Phase.DETAIL, itemId, classType, out, numericOnly);
@@ -226,7 +229,7 @@ final class EtcItemPresentation {
     }
 
     private static void validateUniqueOpcodes(int itemId, Rule[][] phases) {
-        final long[] seen = new long[16];
+        final long[] seen = new long[8 * OPCODE_WORDS_PER_CLASS];
         for (Rule[] rules : phases) {
             if (rules == null) continue;
             for (Rule rule : rules) {
@@ -235,7 +238,7 @@ final class EtcItemPresentation {
                 final int lastClass = rule.classType == -1 ? 7 : rule.classType;
                 final long bit = 1L << (rule.opcode & 63);
                 for (int type = firstClass; type <= lastClass; type++) {
-                    final int index = (type << 1) | (rule.opcode >>> 6);
+                    final int index = type * OPCODE_WORDS_PER_CLASS + (rule.opcode >>> 6);
                     if ((seen[index] & bit) != 0) {
                         throw new IllegalArgumentException("Duplicate tooltip opcode " + rule.opcode
                                 + " on ETC item " + itemId + " for class " + type);
@@ -249,12 +252,15 @@ final class EtcItemPresentation {
     private static Rule parseRule(int classType, String option, String[] row) {
         if (option.equals("COOKING_DURATION")) {
             ItemScript.requireFields(row, 3);
-            return new Rule(classType, 0, (id, out) -> CookingRegistry.writeItemDuration(out, id));
+            return new Rule(classType, ItemPresentOutStream.EFFECT_DURATION_OPCODE,
+                    (id, out) -> CookingRegistry.writeItemDuration(out, id));
         }
         ItemScript.requireFields(row, 4);
         final String value = row[3];
         if (option.equals("TEXT")) return new Rule(classType, 0, textAction(value));
         return switch (option) {
+            case "EFFECT_DURATION" -> parseEffectDuration(classType, value);
+            case "SKILL_DURATION" -> parseSkillDuration(classType, value);
             case "MP_DRAIN" -> parseFlag(classType, 16, value);
             case "HP_DRAIN" -> parseFlag(classType, 34, value);
             case "PROBABILITY_REDUCTION" -> parsePair(classType, 64, value);
@@ -265,6 +271,30 @@ final class EtcItemPresentation {
                 yield new Rule(classType, numeric.opcode, numeric.parse(value));
             }
         };
+    }
+
+    private static Rule parseEffectDuration(int classType, String value) {
+        final Action duration = switch (value) {
+            case "${혈맹버프지속시간}분" -> (id, out) -> out.writeEffectDuration(60L * Config.혈맹버프지속시간);
+            case "${버서크시간}초" -> (id, out) -> out.writeEffectDuration(Config.버서크시간);
+            default -> {
+                final int seconds = Integer.parseInt(value);
+                if (!ItemPresentOutStream.isEffectDurationValue(seconds)) {
+                    throw new IllegalArgumentException("Effect duration must be 1..65535 seconds");
+                }
+                yield (id, out) -> out.writeEffectDuration(seconds);
+            }
+        };
+        return new Rule(classType, ItemPresentOutStream.EFFECT_DURATION_OPCODE, duration);
+    }
+
+    private static Rule parseSkillDuration(int classType, String value) {
+        final int skillId = Integer.parseInt(value);
+        if (skillId <= 0) throw new IllegalArgumentException("Invalid duration skill " + skillId);
+        return new Rule(classType, ItemPresentOutStream.EFFECT_DURATION_OPCODE, (id, out) -> {
+            final var skill = CSkillDB.getInstance().getTemplate(skillId);
+            if (skill != null) out.writeEffectDuration(skill.getBuffDuration());
+        });
     }
 
     private static Rule parseFlag(int classType, int opcode, String value) {

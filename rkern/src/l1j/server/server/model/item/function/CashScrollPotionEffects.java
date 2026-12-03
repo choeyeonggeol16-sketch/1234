@@ -68,10 +68,6 @@ public final class CashScrollPotionEffects {
     }
 
     public static void writeTooltip(int itemId, ItemPresentOutStream out) {
-        writeTooltip(itemId, out, true);
-    }
-
-    public static void writeTooltip(int itemId, ItemPresentOutStream out, boolean includeDescription) {
         final Scroll scroll = forItem(itemId);
         if (scroll == null) return;
         final var stats = scroll.bonuses;
@@ -84,6 +80,6 @@ public final class CashScrollPotionEffects {
         out.writeAddSP(stats.sp());
         out.writeMagicHIT(stats.magicHit());
         out.writePVPAddDMGdown(stats.pvpReduction());
-        if (includeDescription) out.writeText("\\fI사용 시간: \\aA" + DURATION_MINUTES + "분.");
+        out.writeEffectDuration(DURATION_MINUTES * 60);
     }
 }

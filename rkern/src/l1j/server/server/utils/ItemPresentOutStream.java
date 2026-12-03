@@ -664,6 +664,14 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 		writeC(Lawful);
 	}
 
+	public void writeSkillNumber(int number) {
+		if (number < 0 || number > 0xff) {
+			reportInvalidRecord(76, number, 0);
+			return;
+		}
+		writeNumericOption(76, number, 1);
+	}
+
 	// TODO 단계
 	public void writeStep(int Step) {
 		writeC(77);
@@ -778,6 +786,21 @@ public class ItemPresentOutStream extends BinaryOutputStream {
 	public void writeLimitTime(int Time) {
 		writeC(112);
 		writeD(Time);
+	}
+
+	public static final int EFFECT_DURATION_OPCODE = 140;
+
+	public static boolean isEffectDurationValue(long seconds) {
+		return seconds > 0 && seconds <= 0xffff;
+	}
+
+	public void writeEffectDuration(long seconds) {
+		if (!isEffectDurationValue(seconds)) {
+			if (seconds != 0) reportInvalidRecord(EFFECT_DURATION_OPCODE, seconds, 0);
+			return;
+		}
+		writeC(EFFECT_DURATION_OPCODE);
+		writeH((int) seconds);
 	}
 
 	// TODO 축복 소모 효율

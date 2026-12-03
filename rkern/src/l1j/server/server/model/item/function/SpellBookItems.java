@@ -108,6 +108,7 @@ public final class SpellBookItems {
             if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) return false;
             writeRequirements(1 << 7, Math.max(template.getMinLevel(),
                     CSkillBook.minimumLearningLevel(skill.getSkillId())), scripted, out);
+            out.writeSkillNumber(skill.getSkillNumber());
             return true;
         }
 
@@ -115,19 +116,37 @@ public final class SpellBookItems {
         if (matches.isEmpty()) return false;
         final L1Skills skill = matches.getLast();
         final int minimum = Math.max(template.getMinLevel(), CSkillBook.minimumLearningLevel(skill.getSkillId()));
-        writeRequirements(classMask(family, itemId), minimum, scripted, out);
-        if (family == Book.GENERAL && (scripted & DISPLAY_STEP) == 0) {
-            final int step = skill.getSkillLevel();
-            if (step >= 1 && step <= 10) out.writeStep(step == 1 ? 0 : step);
+        final int level = skill.getSkillLevel();
+        final boolean spiritCrystal = family == Book.ELF;
+
+        if ((scripted & DISPLAY_STEP) == 0) {
+            if (family == Book.GENERAL && level >= 1 && level <= 10) out.writeStep(level - 1);
+            if (spiritCrystal && level >= 17 && level <= 23) out.writeStep(level - 17);
         }
+        writeRequirements(classMask(family, level), spiritCrystal ? 0 : minimum, scripted, out);
+        if (spiritCrystal) {
+            final int attribute = switch (skill.getAttr()) {
+                case L1Skills.ATTR_FIRE -> 1;
+                case L1Skills.ATTR_WATER -> 2;
+                case L1Skills.ATTR_WIND -> 3;
+                case L1Skills.ATTR_EARTH -> 4;
+                default -> 0;
+            };
+            if (attribute != 0) out.writeAttr(attribute);
+        }
+        out.writeSkillNumber(skill.getSkillNumber());
+        if (spiritCrystal) writeRequirements(0, minimum, scripted, out);
         return true;
     }
 
-    private static int classMask(Book family, int itemId) {
+    private static int classMask(Book family, int level) {
         return switch (family) {
-            case GENERAL -> itemId >= 45000 && itemId <= 45007 ? 159
-                    : itemId >= 45008 && itemId <= 45015 ? 29
-                    : itemId >= 45016 && itemId <= 45022 || itemId >= 40170 && itemId <= 40193 ? 12 : 8;
+            case GENERAL -> switch (level) {
+                case 1 -> 159;
+                case 2 -> 29;
+                case 3, 4, 5, 6 -> 12;
+                default -> 8;
+            };
             case PRINCE -> 1;
             case KNIGHT -> 2;
             case ELF -> 4;
