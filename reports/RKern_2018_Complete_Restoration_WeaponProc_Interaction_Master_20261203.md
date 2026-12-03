@@ -26,6 +26,7 @@
 | **MP 흡수 무기** | **MP 흡수 효과가 정상 발동하면 대상의 이레이즈 매직을 반드시 해제한다. HP 피해가 없거나 MR 무시형 MP 흡수여도 해제 대상이다.** 순수 MP 흡수 및 피해+MP 흡수, 다단 MP 흡수 모두 동일 계약 적용. |
 | 사용자 제외 | 가이아 이블 트릭, 크로노스 HP흡수, 붉은 이도류 홀드 복원 금지. 마족/신묘 이블 트릭은 유지 |
 | 표기 | 마치50(2B), 리덕션 무시97(1B), 원치99, 근치100, 타이탄102, 특수내성117~121/적중122~126은 실제 정식 숫자 opcode 사용. TEXT 우회 금지 |
+| 스킬 습득 아이템 툴팁 | 정령의 수정·일반 마법서 및 모든 직업/패시브 기술서의 기존 요구 레벨·직업·단계 등 정식 정보 누락 조사 및 복원. 실제 클라이언트 검증 필수(5.4 참조) |
 | 실행 구조 | NC식 기존 CCreatureTrigger/CItemTriggerSkills/CCreatureSkillMod, 현재 소유 실행 및 CIO Timing Wheel 활용. 기존 기능 보존, 신규 worker/queue/락/per-hit 객체 남발 금지 |
 
 위 발동 연계는 사용자가 지정한 본서버 재현 목표다. 모든 세부 상호작용이 2018년 NC 서버에서 동일했다는 독립 원본 증명까지 확보하지는 못했다. 아래의 blocked/다단/동시성 세부 순서는 안전한 구현안으로 명시하고 실제 역사적 증거/인게임 실험에서 확정한다.
@@ -241,6 +242,27 @@
 - 카운터 매직·이레이즈, 캐릭터 고유 마법 치명타, 검은빛 귀걸이·적격 마법 인형 및 늑대인간 제외 계약은 본문 3절을 따른다. 기존 카배/타이탄/약점 노출/일반 공격/HP commit의 정상 동작을 보존한다. 실제 MR·속성 처리와 카매 소모 여부는 무기별 고유 효과의 적격성에 따라 확인한다.
 - 검증 담당자 필수: 실제 최신 전체 SRC와 스크립트에서 구 호출/신규 호출의 중복을 검사하고 JDK21 전체 의존성 컴파일. +0,+8,+9에서 강제 성공 RNG에도 발동 0회, +10,+11 이상에서 경계 RNG 테스트, 해당 무기 외 정상 무기 및 variant 회귀. 각 무기별 유효 공격 100,000회 이상으로 목표 3%를 통계 검증(예: 독립 Bernoulli 가정 99% 근사 허용범위 2.86~3.14%, 실제 seed와 횟수 기록; 빗나감·무효 공격을 분모에 혼입하지 않음). 강제 RNG로 발동/실패, INT/SP·MR·속성·마치, 카매/이레이즈, 적격 귀걸이·인형, NPC/PC 대상, 원거리/근거리, 피해/이펙트 1회 및 중복 사망 없음 검사. 실제 인게임에서 4종을 각각 착용·강화별로 검증하고 발동 횟수/최종 추가 피해의 분포를 제출한다.
 - 이번 문서 갱신은 구현 지시서에 한정한다. 생산 Java/스크립트/DB는 변경하지 않았다. 실제 구현과 인게임 검증이 완료되기 전에는 완료 처리 금지. 구 DB 두 테이블은 본문 5.1의 전수 이관·실검증을 통과한 이후에만 삭제한다.
+
+### 5.4 스킬 습득 아이템 툴팁 누락 복원 — 사용자 추가 요구
+
+**사용자 인게임 제보: 정령의 수정 및 기본 마법서 등 예전에 표시되던 습득 요구 레벨과 관련 툴팁 정보가 사라졌다. 모든 스킬 습득 아이템을 전수 조사해 원래 정보를 복원하고 실제 클라이언트에서 확인해야 한다.** 단순 아이템 이름/설명 TEXT 추가로 완료 처리하지 않는다.
+
+생산 기준은 기존 보고서의 e7c952474b2a8d1945ba97458a1938032f0d121c 릴리스이다. main의 소스 경로/버전과 동일하다고 가정하지 말고 구현 시 최신 통합 릴리스를 다시 확보한다. 아래는 해당 릴리스에서 실제 확인한 경로이며, 사용자 제보의 모든 누락을 인게임으로 재현한 것은 아니다.
+
+- [EtcItemPresentation.java L92~145](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/assembly/EtcItemPresentation.java#L92-L145): FULL/COMPACT/BRIEF가 공통 writeOptions를 사용. L138~140에서 SpellBookItems.writeRestoredTooltip이 false일 경우 template.getMinLevel()!=0일 때만 요구 레벨을 출력한다. 일반 책에서 template 최소 레벨이 0이면 이 경로로는 요구 레벨이 나오지 않는다. script 규칙의 별도 출력 여부까지 검사하고 실제 패킷에서 누락 원인을 확정한다.
+- [SpellBookItems.java L61~70](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/SpellBookItems.java#L61-L70): writeRestoredTooltip은 AdvancedAbilityItems.restoredSpellBookSkill(itemId)가 0이 아닌 복원 대상만 처리한다. 해당 대상에 writeClass와 max(templateMinLevel, CSkillBook.minimumLearningLevel)의 writeUseLevel을 출력한다. 일반 마법서/정령의 수정 전체를 자동 커버하는 구현이 아니다. 기존에 정상 표시되는 복원 스킬은 유지한다.
+- [CSkillAcquireDB.java L19~106](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/acquire/CSkillAcquireDB.java#L19-L106): GENERAL/ELF/DARK_ELF/KNIGHT/PRINCE/DRAGON_KNIGHT/ILLUSIONIST의 기존 스킬북 인덱스 및 findBook, 별도의 findWarriorBook이 존재한다. 기존 item ID 기반 매핑을 활용하고 누락된 패시브/특수 기술서도 실제 습득 경로로 식별한다. 매 툴팁마다 전체 스킬/아이템 조회나 SQL을 수행하지 않는다.
+- [CSkillBook.java L28~55](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/acquire/CSkillBook.java#L28-L55): minimumLearningLevel은 일부 고급 스킬만 명시하고 나머지 0을 반환한다. 0을 실제 모든 기본 스킬이 무제한 습득 가능하다는 의미로 사용하지 않는다. 일반 마법서·정령 수정의 클래스/마법 단계/정령 속성별 실제 습득 조건과 2018 기준을 대조한다. CSkillAcquireDB의 NPC 판매용 레벨 배열을 책의 습득 조건과 무조건 동일시하지 않는다.
+- [CItemAssemblerSendToCLNT.java](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/assembly/CItemAssemblerSendToCLNT.java)는 인벤토리 FULL/BRIEF, COMPACT 및 255바이트 legacy/상점 경로를 제공한다. 기존 ItemPresentOutStream의 writeClass, writeStep(77), writeUseLevel(79), writeLimitLevel 및 클라이언트가 실제 지원하는 다른 정식 필드의 정확한 인코딩/표시를 검증한다. 확인되지 않은 opcode나 임의 텍스트로 대체하지 않는다.
+
+**구현 범위 및 검증 지시:**
+1. 사용자 제보가 발생하기 이전의 정상 소스/스크립트/클라이언트 패킷과 최신 릴리스의 변경점을 대조하여 빠진 출력 호출 및 매핑을 찾는다. 일반 마법서, 군주 마법서, 정령의 수정, 흑정령의 수정, 기사 기술서, 용기사의 서판, 기억의 수정, 전사 기술서, 패시브 및 고급/고대/특수 스킬북과 실제 변형 ID 전수. 원래 표시되었던 습득 가능 직업, 최소/최대 레벨, 마법 단계, 정령 속성 등 실제 원본 지원 정보만 정확하게 복원한다.
+2. 표시 값의 단일 소유권을 기존 스킬 습득 정의/아이템 인덱스와 연결한다. 직업별 요구 레벨이 다르면 실제 지원되는 클라이언트 표현과 viewer 조건을 확인한다. 임의 공통 최소 레벨이나 동일 이름의 다른 스킬을 잘못 표시하지 않는다. 2018 확정 습득 조건 및 사용자 승인 운영 조건을 적용하며, 표시 전용 작업으로 실제 소비/습득 조건을 무단 변경하지 않는다. 표시와 실제 학습이 불일치하면 별도 결함으로 기록하고 확정된 조건을 기준으로 함께 검증한다.
+3. 일반 마법서의 isLawful 인자는 현재 GeneralSpellbookLearning에서 효과음 224/231 선택에 쓰인다. 실제 성향 제한이나 마법서 툴팁 요구 사항으로 해석하지 않는다. 악몽의 장궁 실험에서 관찰된 카오틱 평타 피해 변화와 발동 마법 피해/확률의 성향 의존성도 별개로 검증하며 근거 없는 공통 성향 보너스를 추가하지 않는다.
+4. 실제 최신 전체 SRC JDK21 의존성 컴파일, 모든 스킬북 item ID-스킬 ID-직업-습득 레벨-단계-속성-출력 경로 대조표, 누락/중복 opcode 0건, 정상 아이템 툴팁 byte 회귀. 인벤토리, 아이템 상세, 상점, 거래 등 실제 지원되는 FULL/COMPACT/BRIEF와 legacy 길이 경계에서 필수 정보 보존. 재접속/리로드 후에도 정확해야 한다. 8직업과 일반/전용/패시브 책의 실제 클라이언트 표시 및 레벨 N-1/N 학습 결과를 확인하고 화면·패킷·테스트 결과를 제출한다. 소비 실패 시 아이템 유실 없음 및 기존 CacheD 원자 습득 동작 보존. 새 스레드/큐/락, per-tooltip SQL 및 전체 순회 금지.
+5. 기존 정상 스킬 습득 및 장비/인형/ETC 툴팁을 깨뜨리지 않는다. 원본 레벨/정식 opcode를 찾지 못한 항목은 미확인 목록으로 남겨 추가 조사하며 임의 값을 확정으로 보고하지 않는다. 실제 클라이언트에서 사용자 제보가 해결될 때까지 완료 처리 금지.
+
+이번 갱신은 보고서만 수정한다. 생산 SRC/스크립트/DB 및 실제 게임 실행은 변경하지 않았다.
 
 ## 6. 보존한 조사 원문 및 증거
 
