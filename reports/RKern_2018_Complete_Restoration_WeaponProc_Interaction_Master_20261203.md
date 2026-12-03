@@ -36,6 +36,7 @@
 | 마법 데이터 스크립트 단일화 | 사용자 확률 18개 행 원값 보존, 공격 마법 dice/속성, 확률 a/b/min/max, 힐 X/Y/Z/capMax 스크립트 이관. 기존 skills DB 피해/확률/회복 수치 참조와 fallback 제거, 다른 DB 책임 보존. 최신 5.12 참조 |
 | 특수 적중·내성 스킬 | NC 실제 GetGeneralTraitBonus의 공격배율-방어배율+1 결합(0.05~2.0), L1 기술/공포/용언/정령 및 ALL 합산, 스킬별 초기 확률/레벨계수/상하한을 script로 관리. 앱솔루트 제외, NPC 공통 사용. 5.13 참조 |
 | 장비·인형·용 티셔츠 복원 | 2018-12-31 자료 기반 1866 ID 감사, 일반/축복 티셔츠·일반 장신구 강화표, 적중·내성 개편. **4대 용 인형 현행 보존, 일반 +10 지룡 HP100 유지·불필요한 MP4 제거**. 이미 정상 구현된 항목은 변경 금지, 누락/오류만 최소 수정(전체 보고서 공통). 5.14 참조 |
+| 운영 경고 3건 | 할파스 characters.halphas_divine_reuse_until DB 마이그레이션/로그인 로드, 툴팁 48(-3) 및 2(200) 실제 표현 원인 해결. 정상 능력치·쿨타임 보존, 경고 숨기기 금지. 5.15 참조 |
 | 실행 구조 | NC식 기존 CCreatureTrigger/CItemTriggerSkills/CCreatureSkillMod, 현재 소유 실행 및 CIO Timing Wheel 활용. 기존 기능 보존, 신규 worker/queue/락/per-hit 객체 남발 금지 |
 
 위 발동 연계는 사용자가 지정한 본서버 재현 목표다. 모든 세부 상호작용이 2018년 NC 서버에서 동일했다는 독립 원본 증명까지 확보하지는 못했다. 아래의 blocked/다단/동시성 세부 순서는 안전한 구현안으로 명시하고 실제 역사적 증거/인게임 실험에서 확정한다.
@@ -1078,6 +1079,64 @@ PC↔NPC 네 조합, NPC 쇼크 스턴30081 및 실제 추가 변형, 보스 면
 기존 스크립트 로더, 장비 장착/해제, EquipmentOptionPresentation, 세트/축복/고유 발동, CItem 및 기존 캐릭터 스탯 갱신을 재사용한다. 아이템 ID별 현재값·2018 근거·변경값·날짜·출처·검증 상태·예외 여부 전수표를 작성한다. 미확인 값은 그대로 두며 2018 전체 완료로 표시하지 않는다. 확인 자료 추가 후보: [2016년 용 갑옷 옵션](https://www.inven.co.kr/webzine/news/?news=166990), [2018년 9월 휘장 개편](https://www.inven.co.kr/webzine/news/?news=207761). 이번에는 해당 인벤 원문을 직접 재열람하지 못했으므로 실제 값 확인 전에는 적용 금지.
 
 반드시 실제 최신 SRC 및 운영 DB의 이름-ID join부터 수행한다. 일반 지룡 MP+4의 원인을 특정하고 해당 기여만 삭제; 일반 +10 HP100 유지; 용 인형 4개 profile과 실행 효과 유지. 강화 0~10 모든 단계(장신구 허용 최대치까지), 일반/축복/각인/기간제 변형, 아이템 장착·해제·강화·재접속·리로드·거래·창고·사망·직업별 착용 제한 테스트. 기본+강화+축복+세트+고유 발동 실제 능력치와 opcode/툴팁 일치. MP/HP 최대치 및 현재치 갱신, PvP 마법 감소 vs 고정 DR 구분, 물약 회복%/고정량 및 공포 상쇄 구분, 특수 적중 내성 중복 방지. 회복 tick/발동 효과, 아이템 교체 반복 시 스탯 누적/유실 없음. 기존 아이템 확정성·강화 성공률·일반 MR 마법 및 5.13 특수 확률 보존. JDK21 전체 의존성 컴파일 및 실제 인게임 독립 회귀 필수. 새 클래스/락/큐/매 타격 임시객체를 추가하지 말고 기존 스크립트 책임과 공유 데이터를 사용한다. 이번 커밋은 보고서만 변경하며 실제 구현/게임 검증은 수행하지 않았다.
+
+### 5.15 운영 중 발생한 할파스 재사용 DB 및 아이템 툴팁 경고 3건 — 원인 수정 필수
+
+사용자 제공 실제 운영 로그 (2026-12-03 KST):
+
+~~~text
+20:04:54 l1j.server.server.storage.CHalphasDivineReuse logMissingColumn
+WARNING: Halphas Divinity disabled for sessions loaded before the character reuse migration.
+21:19:07 l1j.server.server.utils.ItemPresentOutStream reportInvalidRecord
+WARNING: Unrepresentable item tooltip record 48 (-3, 0)
+23:08:40 l1j.server.server.utils.ItemPresentOutStream reportInvalidRecord
+WARNING: Unrepresentable item tooltip record 2 (200, 0)
+~~~
+
+최신 운영 증상이다. 분석 시 실제 소스는 기존 확인 기준 e7c952474b2a8d1945ba97458a1938032f0d121c를 다시 읽었다. 운영 중인 바이너리 및 실제 MySQL 스키마, 해당 아이템 ID는 아직 직접 확보하지 못했다. 구현 담당자는 최신 통합 SRC 및 운영 DB/클라이언트를 먼저 대조하고 이미 정상 수정된 항목은 변경하지 않는다. 경고 로거를 숨기거나 검증을 끄는 것은 수정으로 인정하지 않는다.
+
+#### A. 할파스 신의 재사용 영속화 마이그레이션
+
+[CHalphasDivineReuse.java L16~52](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/storage/CHalphasDivineReuse.java#L16-L52): 컬럼은 characters.halphas_divine_reuse_until이다. load(ResultSet)은 findColumn 실패 시 메타데이터로 실제 컬럼 부재를 확인하고 UNAVAILABLE_DEADLINE(Long.MAX_VALUE)을 반환해 해당 세션의 신의를 fail-closed 처리한다. [L58~103](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/storage/CHalphasDivineReuse.java#L58-L103)은 캐릭터별 절대 epoch milliseconds deadline을 조건부 UPDATE로 claim하고 정확한 예약값에만 release한다. [L132~143](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/storage/CHalphasDivineReuse.java#L132-L143)에서도 SQLState 42S22 또는 MySQL 1054를 만나면 동일 경고를 낸다.
+
+- 정확한 원인 후보: 운영 DB에 reuse 컬럼이 없거나, 실제 로그인 SELECT가 컬럼을 포함하지 않음, claim/release가 다른 스키마에 연결됨. 로그만으로 세 경우 중 하나를 확정하지 않는다. 운영 서버와 같은 접속 설정으로 스키마/쿼리 projection/DB 라우팅을 확인한다. 기존 마이그레이션 및 신규 설치 DDL을 찾아 누락 원인을 고친다. 확인한 기준 브랜치의 루트 database 디렉터리 5개 SQL에는 이름상 할파스 마이그레이션이 없다. 다른 위치 및 최신 배포본을 추가 확인한다.
+- 기존 정상 컬럼이 없을 때 적용할 DDL 후보(실제 MySQL 버전/설치 스키마와 비교하고 백업 및 migration runner의 존재 확인 후 적용):
+
+~~~sql
+SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'characters'
+  AND COLUMN_NAME = 'halphas_divine_reuse_until';
+
+-- 컬럼이 정말 없는 경우에만 1회 적용:
+ALTER TABLE characters
+  ADD COLUMN halphas_divine_reuse_until BIGINT NOT NULL DEFAULT 0;
+~~~
+
+- BIGINT는 Java long 절대 만료 timestamp(ms)를 손실 없이 저장하기 위한 타입이다. 기존 컬럼이 이미 올바르면 ALTER를 다시 하지 않는다. 기존 만료값은 절대 0으로 일괄 초기화하지 않는다. 기존 캐릭터의 유효한 재사용 deadline을 보존한다. 신규 설치 DDL/기존 설치 migration/캐릭터 생성 및 로그인 load가 일치해야 한다. 배포 절차에서 게임 진입 전에 스키마 호환성 확인; 필요한 DDL을 매 공격/로그인마다 실행하지 않는다.
+- 이미 UNAVAILABLE_DEADLINE으로 로딩된 세션은 컬럼 추가만으로 자동 정상화된다고 가정하지 않는다. 기존 authoritative 재로딩 경로가 없다면 정상 재접속 또는 점검 재시작을 통해 재사용값을 다시 읽는다. 임의로 메모리 cooldown=0을 대입하여 중복 신의 발동을 허용하지 않는다.
+- 기존 22시간 재사용 및 신의 발동/효과/가호/사망 경계 계약을 유지한다. DB 실패 시 무조건 발동 허용, 무한 재시도, 동기 DB 접근 증가, 새 worker/queue/lock으로 우회 금지. 실제 MySQL 신규 설치, 구 DB 업그레이드 반복 적용, 이미 존재하는 미래 deadline, 캐릭터 생성/재접속/재시작, 동시 claim exact-once, ACK loss, DB 연결 장애 및 복구, 캐릭터별 격리 및 효과 1회 검증. 기존 로그인 전체 및 성능도 회귀 테스트한다.
+
+#### B. 툴팁 record 48 (-3, 0): 실제 근거리 명중 음수 누락
+
+[ItemPresentOutStream.java L178~208](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/ItemPresentOutStream.java#L178-L208): opcode48은 1바이트 옵션으로 분류되나 현재 isNativeOptionValue는 opcode2 이외 모든 음수에 false를 반환한다. writeNativeOption은 거부하면 경고를 기록하고 옵션 자체를 기록하지 않는다. [EquipmentOptionPresentation.java L44~46, L94](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/assembly/EquipmentOptionPresentation.java#L44-L94)의 HIT(48, ItemStat.HIT)는 template.getHitRate()와 무기 보너스를 읽고 [L175~179](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/assembly/EquipmentOptionPresentation.java#L175-L179)에서 강화·등록 스탯까지 합산 후 writer로 보낸다. [equipment-base.txt L126~135](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/script/equipment-base.txt#L126-L135)의 무기 ID117,126에는 실제 hitmodifier=-3이 존재한다. 해당 운영 로그의 아이템이 이 두 ID라고 확정하지는 않는다.
+
+- 이 값은 정당한 장비 패널티일 수 있다. 실제 전투 근거리 명중 -3을 +3/0으로 바꾸거나 장비 스크립트에서 삭제하지 않는다. 현재 적용되는 signed hit와 실제 클라이언트 표시를 일치시킨다.
+- 실제 mjrin.bin/현재 클라이언트 item tooltip parser의 opcode48 signedness와 출력 서식을 확인한다. signed byte 지원이 입증되면 opcode별 signed 범위 정책으로 수정하고 -3(0xFD)을 정확히 표시한다. unsigned로 읽거나 부호 표시를 지원하지 않으면 253으로 잘못 전송하지 않는다. 실제 클라가 지원하는 정식 signed 표현을 우선하고, 없을 때 기존 opcode39 설명 텍스트 등 검증된 손실 없는 호환 표현으로 '근거리 명중 -3'을 한 번만 출력한다. compact/legacy item packets에서도 필수 패널티 표시가 optional description budget 때문에 조용히 사라지지 않도록 검증한다.
+- opcode48뿐 아니라 무기 명중/원거리 명중/SP/MR/각종 스탯의 합법적 음수 및 기존 정식 양수 형식도 전수 검사한다. 모든 opcode를 일괄 signed/unsigned로 바꾸거나 invalid validation을 무력화하지 않는다.
+
+#### C. 툴팁 record 2 (200, 0): 표시 필드 표현 범위 초과
+
+[EquipmentOptionPresentation.java L192~211](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/assembly/EquipmentOptionPresentation.java#L192-L211): opcode2는 무기의 template.getWeaponEnchantDamage(enchant) 또는 방어구의 baseDefense - CUserEquipment.armorDefense(item,enchant) - enchantAc를 출력한다. writer의 opcode2 정책은 signed byte -128~127로 제한되어 200을 거부한다. 현재 로그만으로 실제 강화값이 +200인지, 강화 피해가 200인지, 방어구 표시 차이가 200인지 알 수 없다. 일부 무기에는 enchant_damage_per_level=2가 있으므로 현재 실제 override 및 강화 표시 계약까지 확인한다.
+
+- 원인 추적 시 기존 rate-limited 진단에 itemId/유형/실제 enchant/표시값/기여값/경로를 포함하는 등 운영에 필요한 제한된 정보를 확보한다. 정상 공격/패킷마다 로그·추가 객체를 생성하지 않는다. 잘못된 DB/스크립트 입력이라면 원천을 수정하고 재발 검증; 유효한 큰 수치라면 실제 게임 값은 보존하고 클라이언트 표현만 정확히 수정한다.
+- 실제 클라이언트 opcode2 폭/부호/출력 의미, 무기별 강화 피해 vs UI 강화 표시, 방어구 AC 표기/opcode56 및 107을 검증한다. signed byte에 200(0xC8)을 무단 기록하면 -56으로 보일 수 있으므로 wrap/truncation/임의 clamp/무조건 unsigned 전환 금지. 단순히 writeC(200) 또는 임의의 writeH(200)로 레코드 폭을 바꾸면 뒤 레코드 파싱까지 깨질 수 있다. 일반 정식 강화값 및 음수 강화 계약 보존. 실제 클라의 올바른 native 표현이 없으면 검증된 별도 설명 표현으로 정확한 값과 의미를 보여 주고 native 헤더와 합산해서 효과가 중복 표시되지 않게 한다.
+- opcode2/48의 유효·무효 범위(-129/-128/-3/-1/0/1/127/128/200/255/256), 정상 +0~10 및 강화당 피해2 무기, 방어구 추가 AC, 부호 경계, 레코드 byte fixture와 실제 클라이언트 해석, 장착 전후 명중/피해/AC 및 표시 일치. 인벤토리 등록/상태 변경/상점/거래/창고/드랍 등 일반·compact·legacy 출력, 255바이트 예산/연속 옵션 alignment, 후속 패킷 정상성 검증. 앞서 구현된 정상 native tooltip 출력과 다른 아이템 옵션은 변경하지 않는다.
+
+#### D. 완료 조건
+
+운영에서 세 경고를 재현한 후 원인 수정으로 제거할 것. 로그 문구 삭제/레벨 변경/전역 유효성 검사 완화로 숨기기 금지. 해당 실제 아이템과 캐릭터 스키마 확인, JDK21 전체 의존성 컴파일, 실제 MySQL 및 클라이언트 테스트, 기존 정상 기능 회귀 결과를 제출한다. 다른 미관련 기능 및 4대 용 인형 예외는 그대로 보존. 이번 커밋은 보고서만 갱신하며 운영 DB/생산 Java는 변경하지 않았다.
 
 ## 6. 보존한 조사 원문 및 증거
 
