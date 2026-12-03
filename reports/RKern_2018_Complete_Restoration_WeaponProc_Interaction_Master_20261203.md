@@ -37,6 +37,7 @@
 | 특수 적중·내성 스킬 | NC 실제 GetGeneralTraitBonus의 공격배율-방어배율+1 결합(0.05~2.0), L1 기술/공포/용언/정령 및 ALL 합산, 스킬별 초기 확률/레벨계수/상하한을 script로 관리. 앱솔루트 제외, NPC 공통 사용. 5.13 참조 |
 | 장비·인형·용 티셔츠 복원 | 2018-12-31 자료 기반 1866 ID 감사, 일반/축복 티셔츠·일반 장신구 강화표, 적중·내성 개편. **4대 용 인형 현행 보존, 일반 +10 지룡 HP100 유지·불필요한 MP4 제거**. 이미 정상 구현된 항목은 변경 금지, 누락/오류만 최소 수정(전체 보고서 공통). 5.14 참조 |
 | 운영 경고 3건 | 할파스 characters.halphas_divine_reuse_until DB 마이그레이션/로그인 로드, 툴팁 48(-3) 및 2(200) 실제 표현 원인 해결. 정상 능력치·쿨타임 보존, 경고 숨기기 금지. 5.15 참조 |
+| 타이탄 FX 및 피해0 모션 | 타이탄 락/블릿/매직 SELF 전용, 모탈바디/카베/인페르노 기존 주변 방송 유지. 물리·마법 최종 피해0 피격 모션 금지, 공격/시전 및 유효 타격 계약 보존. 5.16 참조 |
 | 실행 구조 | NC식 기존 CCreatureTrigger/CItemTriggerSkills/CCreatureSkillMod, 현재 소유 실행 및 CIO Timing Wheel 활용. 기존 기능 보존, 신규 worker/queue/락/per-hit 객체 남발 금지 |
 
 위 발동 연계는 사용자가 지정한 본서버 재현 목표다. 모든 세부 상호작용이 2018년 NC 서버에서 동일했다는 독립 원본 증명까지 확보하지는 못했다. 아래의 blocked/다단/동시성 세부 순서는 안전한 구현안으로 명시하고 실제 역사적 증거/인게임 실험에서 확정한다.
@@ -1137,6 +1138,59 @@ ALTER TABLE characters
 #### D. 완료 조건
 
 운영에서 세 경고를 재현한 후 원인 수정으로 제거할 것. 로그 문구 삭제/레벨 변경/전역 유효성 검사 완화로 숨기기 금지. 해당 실제 아이템과 캐릭터 스키마 확인, JDK21 전체 의존성 컴파일, 실제 MySQL 및 클라이언트 테스트, 기존 정상 기능 회귀 결과를 제출한다. 다른 미관련 기능 및 4대 용 인형 예외는 그대로 보존. 이번 커밋은 보고서만 갱신하며 운영 DB/생산 Java는 변경하지 않았다.
+
+### 5.16 타이탄 3종 발동 이펙트 본인 전용 및 최종 피해 0 피격 모션 제거 — 사용자 확정
+
+사용자 실제 운영 제보: 타이탄 락·타이탄 매직·타이탄 블릿의 발동 이펙트는 다른 사람에게 보이지 않아야 한다. 모탈 바디·카운터 배리어·인페르노는 다른 사람에게 보이는 기존 계약을 유지한다. 물리/마법 공격이 회피되거나 대미지 리덕션 등으로 최종 피해 0이 되었는데도 현재 맞는 모션이 나타난다. 피해를 받지 않는 캐릭터에는 피격 모션이 없어야 한다. 아래 시각 처리만 수정하며 기존 정상 구현은 건드리지 않는다.
+
+#### A. 발동 이펙트의 수신 범위
+
+실제 확인 기준 e7c952474b2a8d1945ba97458a1938032f0d121c. 구현 시 최신 통합 SRC 및 실제 운영 클라이언트를 재확인한다.
+
+| 스킬 | 발동 이펙트 | 수신 정책 |
+|---|---:|---|
+| 타이탄 락 ROCK | 12555 | 발동한 방어자 본인에게만 1회 |
+| 타이탄 블릿 BLITZ | 12557 | 발동한 방어자 본인에게만 1회 |
+| 타이탄 매직 MAGIC | 12559 | 발동한 방어자 본인에게만 1회 |
+| 모탈 바디 | 기존 이펙트 | 기존 본인/주변/상대 수신 정책 유지 |
+| 카운터 배리어(카베) | 기존 이펙트 | 기존 본인/주변/상대 수신 정책 유지 |
+| 인페르노 | 기존 단계별 이펙트 | 기존 본인/주변/상대 수신 정책 유지 |
+
+- [TitanProcEngine.java L34~98](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/combat/titan/TitanProcEngine.java#L34-L98): 세 Mode가 각 이펙트 ID를 선택하고 반격 이후 defender.send_effect(effect)를 공통 호출한다. [L1Character.java L2744~2750](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L2744-L2750)의 send_effect는 SC_SkillSound.sendPacked와 broadcastFastPacked를 모두 호출하므로 주변에 타이탄 이펙트가 노출되는 직접 원인이 확인된다.
+- 기존 [SC_SkillSound.java L46~54, L70~105](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/sc/packet/SC_SkillSound.java#L46-L105)의 본인 전용 send 경로를 활용하여 TitanProcEngine의 해당 호출만 최소 변경한다. 예: SC_SkillSound.send(defender, defender.getId(), effect). 실제 overload의 수신 동작 확인 후 사용. 공통 L1Character.send_effect, 공통 방송 엔진의 동작을 변경하지 않는다.
+- [CCreatureTrigger.java L40~94](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/combat/CCreatureTrigger.java#L40-L94): 기존 카베→타이탄→모탈바디→인페르노 판정 우선순위 및 MAGIC 별도 경로를 보존한다. 타이탄 발동 확률, HP 임계, 라이징, 무기 임계 보너스, 촉매제 소비, 실제 반격 피해, 원래 피해 취소/재사용 조건을 바꾸지 않는다. 발동 이펙트의 방송만 제한한다. 반격으로 상대가 실제 피해를 받았다면 상대의 정상 피격 모션까지 숨기지 않는다.
+- 다른 스킬 이펙트, 타이탄 관련 장비 tooltip/상태 표시 및 기존 4대 용 인형 이펙트 보존. 숨은 중복 방송 호출을 감사하고 본인 이펙트 누락이나 중복 전송이 없게 한다.
+
+#### B. 최종 피해 0일 때 피격 모션 금지
+
+공격 자체의 동작, 발사체, 마법 시전/타격 이펙트와 피해자의 맞는 모션(ACTION_Damage 또는 공격/마법 패킷 내 피격 플래그)을 구분한다. 사용자 요구는 최종 실제 피해가 0으로 확정된 대상에 대해 피격 모션을 출력하지 않는 것이다. 공격 모션/공격 주기/소모품/MP 사용/기존 명중과 유효 타격 판정/보호 및 특수효과를 일괄 제거하는 요구가 아니다.
+
+| 실제 결과 | 공격자 모션 및 스킬 고유 효과 | 피해자 피격 모션 |
+|---|---|---|
+| 일반 물리 명중, 최종 피해>0 | 기존 유지 | 기존 유지 |
+| 일반 물리 빗나감/회피 | 공격 모션 유지 | 없음 |
+| 물리 명중 후 고정/확률 DR, PvP DR 등으로 최종 피해0 | 공격 모션/정상 DR 이펙트 유지 | 없음 |
+| 마법 공격 피해>0 | 기존 유지 | 기존 유지 |
+| 마법 회피/면역/DR 등으로 최종 피해0 | 기존 시전/발사체/정상 방어 이펙트 유지 | 없음 |
+| 카베/타이탄 등 원래 피해 차단 | 정상 고유 발동 및 반격 유지(타이탄 FX만 SELF) | 원래 방어자 없음, 반격 피해>0인 공격자는 정상 피격 |
+| 모탈 바디/인페르노 | 고유 발동 방송 및 반격 유지 | 각 방향의 확정 피해>0 여부로 독립 결정 |
+
+현재 실제 코드 근거:
+
+1. [CAttackAction.java L521~583](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L521-L583)는 GenerateAttackTargetData → ActionBroadcastAttack → commitOriginalAttack의 순서다. 선행 명중/피해 계산 결과만으로 방송한 이후에도 피격자 소유 처리에서 추가 DR 등이 적용되므로, 선행 bIsHit/nDamage만으로 최종 피격 모션을 확정할 수 없는 경로가 존재한다. 모든 공격을 단순히 commit→broadcast로 일괄 순서 변경하지 말고 기존 실행 소유권/타격 순서/전투 타이밍을 보존하면서 실제 최종 피해 결과를 피격 표시와 연결한다.
+2. [CAttackAction.java L1950~1988](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1950-L1988): PC의 !bIsHit는 명시적 miss 패킷을 사용하지만 hit 경로는 일반/치명타/키링크 패킷을 생성한다. 원거리/스팅도 bIsHit를 전달한다. 정상 명중의 내부 의미와 실제 피격 표시용 결과를 혼동하지 않는다. 특히 [L2093~2140](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L2093-L2140)의 포커스 웨이브는 DR로 피해0인 유효 물리 타격의 별도 누적 계약이 있으므로 단순 bIsHit=false 강제나 commit 생략으로 기존 포커스 웨이브 동작을 깨뜨리지 않는다.
+3. [CAttackAction.java L2017~2066](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L2017-L2066): NPC 원거리 활 분기는 bIsHit를 전달하지만 NPC 일반/공격스킬 분기의 SC_UseAttackSkill/SC_AttackPacketForNpc 호출에는 명시적 명중 결과가 없다. [SC_AttackPacketForNpc.java L55~63, L100~108](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/sc/packet/SC_AttackPacketForNpc.java#L55-L108)의 고정 필드 및 CSharedBroadcast FORMAT_ATTACKNPC 실제 직렬화, [SC_UseAttackSkill.java L157~264](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/sc/packet/SC_UseAttackSkill.java#L157-L264)의 기본값/명시적 isHit overload를 실제 클라 parser로 대조한다. hit=false일 때도 피격이 표시되는 직접 후보 경로다. 숫자 필드 의미는 실제 패킷/클라에서 확인한 뒤 최소 수정하며 모든 방송의 기본값을 일괄 바꾸지 않는다.
+4. [L1PcInstance.java L2563~2679](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L2563-L2679)의 applyReceivedDamage에는 LUCIFER, 피해자 기본 PvP DR, 장비 확률 DR, 마법 스택 및 할파스 방어 등 선행 방송 이후의 피해 감소 경로가 존재한다. 피해0 여부를 실제 최종 수락 결과로 확인한다. [L2554~2561](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L2554-L2561)의 GotPeriodicDamage도 showBleedMotion만으로 선행 ACTION_Damage를 보내므로 0피해 시 모션이 남는지 감사한다. 정상 출혈/독 지속 피해는 유지.
+5. [CAttackAction.java L2175~2265](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L2175-L2265)와 [L2373~2435](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L2373-L2435)의 카베/모탈바디/인페르노 분리 action/commit에도 반격 피해 확정 전 ACTION_Damage 호출이 있다. 반격 최종 피해가 0인 경우 불필요한 피격 모션만 제거하며 고유 발동 이펙트는 여전히 다른 사람에게 보이게 한다.
+6. 일반/광역 마법, 키링크, NPC 마법, 무기·인형 발동 피해에서 SC_UseAttackSkill/SC_UseArrowSkill/SC_DoActionGFX 및 각 광역 대상별 hit flag까지 실제 호출부를 전수 추적한다. 마법 전체의 실제 운영 재현은 아직 하지 못했으므로 모든 마법의 원인이 동일하다고 확정하지 않는다. 다수 대상 패킷에서는 대상별로 구분해 양수 피해 대상의 모션까지 없애지 않는다.
+
+피해 계산과 피격 결과는 기존 소유 실행 구조 및 primitive 결과/기존 상태를 이용하고, 피해/DR/발동 난수를 표시 때문에 두 번 계산하지 않는다. 단순 HP 전후 차이만으로 피해 여부를 판단하면 즉시 회복, 할파스, 소울 배리어/MP 대체 등의 별도 효과가 왜곡될 수 있으므로 실제 최종 적용 피해와 기존 특수 방어/생존 규칙을 기준으로 한다. 피해0에서 HP 피격 모션을 제거하는 것과 별개로 유효한 MP 피해/상태이상/흡수/헤이트/포커스 웨이브 등 기존 게임 계약을 보존한다. 사망·부활/재사용·세대 변경 및 비동기 소유자 경계를 유지한다. 새 worker/queue/락/매 타격 객체 또는 전역 방송 정책 변경 금지. 이미 정상 동작하는 경로는 건드리지 않는다.
+
+#### C. 구현 담당자 필수 테스트
+
+- 실제 타이탄 락/블릿/매직 발동 각각 방어자·공격자·제3 관찰자의 패킷과 클라이언트 화면을 비교: 방어자만 FX 12555/12557/12559 각 1회, 공격자 및 제3자 0회. 실패·촉매 부족 시 발동 FX 없음. 모탈 바디/카베/인페르노 기존 방송 및 실제 반격 HP/촉매/확률/우선순위 동일.
+- PC_PC, PC_NPC, NPC_PC, NPC_NPC 네 조합; 근거리/활/스팅/키링크/단일·광역 마법/무기 발동/인형/NPC 공격 및 마법. 빗나감, 회피, 기본 DR, 확률 DR, PvP DR, 면역, 무효 대상, 반격 0/양수, 감소 후 최종 피해 0/1/양수, 광역 혼합 대상, 보호 및 치명타/연속 공격. 피해0 대상 ACTION_Damage 및 hit indication 0건, 정상 양수 피해의 기존 피격 표시 유지. 공격/시전 모션, 발사체, 고유 정상 FX, 발동/소모·HP·MP·AI·상태이상 및 포커스 웨이브 계약 검증.
+- 기존 공격 처리/공유 방송 규격/대상별 패킷/데드라인 순서, 사망 및 동시 타격 회귀; 실제 클라이언트 화면과 패킷 캡처 비교; JDK21 전체 의존성 컴파일 및 실제 인게임 독립 검증. 실제 피해0 현상을 재현해서 수정한 뒤 완료 보고. 이번 커밋은 보고서만 변경했으며 생산 코드 및 게임은 수정/실행하지 않았다.
 
 ## 6. 보존한 조사 원문 및 증거
 
