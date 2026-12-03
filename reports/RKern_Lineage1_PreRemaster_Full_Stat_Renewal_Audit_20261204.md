@@ -1,0 +1,158 @@
+# RKern — 스탯 리뉴얼 이후 전 능력치 계산·실행·표시 통합 감사 및 수정 명세
+
+- 작성일: 2026-12-04 (KST)
+- 대상: **2018-12-31까지의 한국 리니지 1 본서버**. 일본 2016~2018 자료는 교차 검증용이며 2019 리마스터 이후 사양을 소급 적용하지 않는다.
+- 감사 기준: [최신 별도 누적 SRC 브랜치](https://github.com/choeyeonggeol16-sketch/1234/tree/rkern/release-20261203-legendary-native-tooltips), HEAD [e7c952474b2a8d1945ba97458a1938032f0d121c](https://github.com/choeyeonggeol16-sketch/1234/commit/e7c952474b2a8d1945ba97458a1938032f0d121c) (2026-12-03 10:59:06 UTC, Add verified cumulative SRC download ZIP). 문서 게시 위치는 main/reports이며 생산 코드는 변경하지 않는다.
+- 작업 목표: STR/DEX/INT/CON/WIS/CHA, 레벨/직업, 장비/버프, 물리/마법/자연회복/포션/저장/표시의 정확한 연결을 전수 수정한다. **사용자가 이미 맞춘 힐 마법의 회복량/분포는 절대 변경하지 말 것.**
+- 본 문서는 실제 해당 커밋의 핵심 Java 소스를 정적 조회한 결과와 공개자료 비교를 정리한 구현 명세다. 전체 소스 로컬 빌드, 전 호출부 grep, DB·인게임 테스트, 2017~2018 전 업데이트 이력의 완전성은 아직 검증하지 못했다. 이 문서의 미검증 후보를 그대로 확정값으로 패치하지 말 것.
+
+## 0. 근거 등급 및 앞선 설명의 정정 (필독)
+
+- A: 공식 규칙 또는 동일 커밋 내 명확한 로직/표시/실행 불일치. 구현 시 확정 규칙 적용, 실제 호출 경로 테스트.
+- B: 2016 일본 구현 후 실험 및 당시 연구 모델과의 차이. 해당 한국 클라 시기에서 유지되는지 확인 후 수정.
+- C: 자료 충돌/미확인/다른 곳에서 적용될 가능성. 독립 재현 후에만 수정.
+- KEEP: 이미 구현되어 있거나 근거가 충분하지 않아 변경 금지. 회귀검증 대상.
+
+**중요 정정**: 2016-03-21의 lineagewalker 자료는 AC의 레벨 감소를 모든 직업 6으로 설명하지만, Phil 검증팀의 2016-04-11(4/13 보완) 실측 보고는 군주/기사/다엘/용기사/전사=6, 요정=7, 법사/환술=8을 확인했다. 현재 RKern의 직업별 AC 분모는 후자와 일치한다. **전 직업 6으로 바꾸지 말 것.** 대신 기본 AC +10 누락을 실제 초기 캐릭터·장비 미착용과 DB 복원으로 검증한다. 또한 일본 실측에는 동일 INT에서도 법사와 요정 MB가 다르다는 관찰이 있어 MB의 직업 보정을 일괄 제거하면 안 된다. 2015 Phil 자료 본문은 2016-03-29에 일본 실제 구현이 사전 자료와 상당히 다르다고 명시했다. 클래스 분모, 마법 치명타 기본률, 피틱 분포, 마법 명중의 정확한 수치에 대한 앞선 대화의 단정은 이 문서로 대체한다.
+
+### 원문
+- R1: [NC Japan 공식 2016-03-16 스탯 리뉴얼](https://event2.ncsoft.jp/1.0/lineage/1603update/status/) — 순수 25/35/45, 효과, 초기 스탯, 당시 일본 엘릭서 기준, MP 감소 30%, 키링크 크리 1.25.
+- R2: [2015-04-01 KR 본서버 공식 공지 번역 보존](https://www.lineagenews.info/article/416677728.html) — 리뉴얼 적용, 50부터 5레벨당 엘릭서, 순수 상한 45.
+- R3: [2015-04-03 한국 공식 파워북 자료 번역 보존](https://www.lineagenews.info/article/416718801.html) — 공식 설명 및 순수/장비 스탯, 엘릭서 5개, 단계별 재분배, UI 범위.
+- R4: [Phil 2015-07-13 한국 리뉴얼 사전 계산 모델](https://recordgame.blogspot.com/2015/07/blog-post_13.html) — 2016-03-29 실제 구현과 다수 차이 경고 포함. R5보다 우선하지 않는다.
+- R5: [Phil 검증팀 2016-04-11 실제 적용 후 검증(4/13 보완)](https://recordgame.blogspot.com/2016/04/2.html) — AC 직업별 분모, 파란 물약, 장비 WIS 최대 MP, MB 클래스 차이, 물리 명중·마법 추가피해 재조사.
+- R6: [2016-03-21 캐릭터 리메이크 가이드](https://lineagewalker.blogspot.com/2016/03/character-making.html) — 일반 스탯/순수 보너스, HPR/MPR, MR, ER, 무게, 물약 등. R5와 충돌하는 항목은 R5 실측 우선, 한국 2018 여부 추가 검증.
+- R7: [2016-04-16 클래스 보너스 표](https://lineagewalker.blogspot.com/2016/04/class-bonus.html) — ER, 공격·명중·치명타 참고. 글 자체가 물리 명중 표의 불확실성을 경고한다.
+- R8: [Phil 스탯·HP/MP 연구 시트 안내](https://recordgame.blogspot.com/2015/07/blog-post_14.html) — 원본 스프레드시트 링크 포함. 이 작업에서 워크북 원본 전체를 다시 다운로드하지 못했다.
+- R9: [2019-10-30 KR 리마스터 스탯 확장 파워북 번역 보존](https://www.lineagenews.info/article/471274269.html) — 비교 시점 이후 변경을 구분하기 위한 자료. 50/55 확장과 신규 55 보너스는 이 시기의 자료이며 2018 기준에 혼입 금지.
+- R10: [2015-03-05 테스트서버 공지](https://www.inven.co.kr/board/lineage/3761/628?vtype=pc) / [인벤 사전 분석](https://www.inven.co.kr/webzine/news/?news=128285&site=lineage) — 테스트 수치(예: 엘릭서 10개)를 실제 라이브 최대치로 착각 금지.
+
+## 1. 순수/총 스탯 데이터 모델 (A)
+
+권위 있는 영구 값은 GetStatStr/Dex/Int/Con/Wis/Cha(), 생성 배분값은 GetOriginalStat*(), 총 스탯은 GetTotalStat*()이다. 임시 장비·버프·패시브 스탯은 GetAddedStat*() 등 실제 기존 소유 경로를 따른다. 초기 스탯 보너스를 되살리지 않는다. 계산 구조를 일반 총스탯 + 순수 경계 + 직업/레벨 + 장비/스킬의 독립 항목으로 정규화한다.
+
+순수 경계의 누적 기대값 (R1~R3, 2015~2016 기준):
+
+| 순수 스탯 | 24 이하 | 25~34 | 35~44 | 45 |
+|---|---:|---:|---:|---:|
+| STR 근거리 추가 피해/명중 각각 | 0 | 1 | 2 | 5 |
+| DEX 원거리 추가 피해/명중 각각 | 0 | 1 | 2 | 5 |
+| INT 마법 추가 피해/명중 각각 | 0 | 1 | 2 | 5 |
+| STR/DEX/INT 각각의 치명타 추가 %p | 0 | 0 | 0 | 1 |
+| CON HP 회복 추가 | 0 | 1 | 2 | 5 |
+| CON 물약 HP 회복 추가 %p | 0 | 0 | 1 | 3 |
+| CON 최대 HP 추가 | 0 | 50 | 150 | 300 |
+| WIS MP 회복/파란 물약 추가 각각 | 0 | 1 | 2 | 5 |
+| WIS 최대 MP 추가 | 0 | 50 | 150 | 300 |
+
+장비로 총 STR 45를 맞췄다고 순수 STR 45 치명타나 추가 피해 +5를 얻어서는 안 된다. 그러나 총 스탯에 의한 정상 선형 효과는 유지한다. 순수 24+장비1과 순수25+장비0의 동일 총스탯 비교; 34/35,44/45 동일 테스트. 영구 스탯이 높은 상태에서 디버프로 총 스탯이 내려가도 순수 경계 보너스를 잘못 잃지 않게 검증한다.
+
+## 2. 수정·검증 항목 전체
+
+| ID | 항목 | 판정 | 최신 코드에서 확인한 내용 / 수정 지시 |
+|---|---|---|---|
+| S01 | STR 근거리 대미지 | A | CPCParamDB 통합표에 순수 구간 점프, L1Character.GetStatPAttack가 총 STR로 통째 조회. 순수/총 분리. |
+| S02 | STR 근거리 명중 | A | L1AttackHelper가 총 STR 통합표. 경계 보너스 분리; 기존 명중 곡선 유지. |
+| S03 | STR 근거리 치명타 | A/B | stepCrit(total)에서 45 보너스와 75 추가 구간 혼재. 순수45 1%p 분리, 75는 당시 근거 확인. |
+| S04 | DEX 원거리 대미지 | A | S01과 동일. |
+| S05 | DEX 원거리 명중 | A | S02와 동일. |
+| S06 | DEX 원거리 치명타 | A/B | S03과 동일. |
+| S07 | INT 마법 추가 피해 | A | UI는 INT 테이블 사용, L1PcInstance.getBaseMagicDmg는 직업/레벨만 반환. INT 기여 연결 누락. 적용 위치는 검증. |
+| S08 | INT 마법 명중 | A | UI는 INT 계산, getTotalMagicHitup은 직업/레벨+추가 MH만 사용. INT 기여 연결 누락. |
+| S09 | INT 마법 치명타 | A/B | magicCrit(total)의 45 구간이 순수+일반 상승을 합쳐 적용. 기본 확률/클래스 적용은 실험 후 조정. |
+| S10 | MB/SP/ML | B/C | MB 직업 보정 실측 존재. 법사/환술 +1, 하한 및 21 상한, ML 직업 분모/상한을 확인. 힐 불변. |
+| S11 | MP 소모 감소 | A/B | SkillConsumeService가 순수 INT 사용, UI는 총 INT 사용. 총 INT 기준 30% 상한, 실제 비용/적용 대상 확인. |
+| S12 | AC | B | 기본 +10 누락 후보, 직업별 6/7/8은 일본 실제 검증과 일치(유지). |
+| S13 | ER | B | DEX/2 테이블 및 효과 ER/AC 보너스만 합산; 직업 레벨 ER 누락. |
+| S14 | DG/ER AC 추가분 | C | AC -100부터 +1, 이후 -10마다 +1을 두 스탯에 적용. 도입 시기와 중복 감산 여부 확인. |
+| S15 | MR | KEEP | 직업 기본 + WIS11부터 4씩 + Lv/2 저장 경로 있음. 재계산·상한 검증만. |
+| S16 | HP 자연 회복량 | A/B | 구형 CON 난수에 리뉴얼 HPR 테이블 가산, 순수 CON만 조회. 공식/실측으로 단일 산출 경로 확정. |
+| S17 | MP 자연 회복량 | KEEP/A | 실제 MPR 식은 2015 연구 모델 일치. UI 경로 혼용을 정리하고 실제 2018 시기 레벨항 검증. |
+| S18 | 파란 물약 | B | +1/+2 고정, WIS와 순수 경계 미반영. 일반 파란 물약 실측식 연결; 변형 물약 별도 확인. |
+| S19 | HP 물약 회복률 | A/C | CON 테이블과 실제 GetPotionRecRate 저장값 분리. 순수 경계 및 일반 CON 효과/장비율 연결 검증. |
+| S20 | 최대 HP 순수 보너스 | A | getMaxHp 및 reset projection이 총 CON 판정. |
+| S21 | 최대 MP 순수 보너스 | A | getMaxMp 및 reset projection이 총 WIS 판정, NPC에도 PC 순수 보너스 적용 위험. |
+| S22 | 장비·버프 CON/WIS 최대 HP·MP | A/B | 방어구 장착 시 계산·기록되나 순수 스탯 변경 때 재평가 필요, 툴팁 미장착 계산 인자 다름. 무기/버프 등 전체 소스 추적. |
+| S23 | 레벨업 HP/MP 증가 | KEEP/B | 기존 HP/MP 범위 함수 통합 및 영구 스탯 참조 확인. 초기 성장 모델·실측 회귀만. |
+| S24 | 레벨다운/재레벨업 | KEEP | HpMpGrowthHistory로 known 성장값 복구, legacy baseline 보존. 재추첨 방식으로 롤백 금지. |
+| S25 | 최대 소지 무게 | KEEP/C | 일본 연구식 일치. R1 설명의 STR60/CON40과 연구식 충돌. 무게 240% 정책은 별도 보류. |
+| S26 | 무게 초과 회복 | KEEP | 순수 CON/WIS45 독립 반감 이미 구현. 반올림·실제 무게 경계 회귀. |
+| S27 | HP/MP 회복 주기 | C | 666ms heartbeat 기반, 상태 변경 도중 카운트 갱신 검증. 당시 타이밍 실측 전 변경 금지. |
+| S28 | 직업별 레벨 보너스 | B/C | 2015 모델과 2016 실험 차이 다수. 실제 실험 확인 없는 분모 일괄 교체 금지. |
+| S29 | 생성 직업 기본 스탯 | A/B | CheckInitStat 군주 WIS11 vs 공식 JP9; 생성 요청 자체에서 직업별 최소 검사 확인. |
+| S30 | 영구 스탯 상한 | A/B | 레벨90 이상 50 허용 vs 2015~2016 상한45 및 2019 확장 시점. 투자/receipt/reset 모두 통일. |
+| S31 | 엘릭서 | A/B | 55부터 6개 제한 두 경로, reset 마지막에만 재분배. KR 50부터 5레벨당 증가와 차이. |
+| S32 | CHA/펫/서먼 | C | 기본 CHA와 소환 조종 반지, 소환 가능 수, 숨은 직업 보너스, 인벤/패킷 추적. 2018 수치 확인 후 수정. |
+| S33 | 마법 회피(ME) | C | 확률마법 회피 경로 존재(L1Magic 194~199). 획득/표시/적용 순서 검증, 일반 MR과 구분. |
+| S34 | 캐릭터 정보창/리셋 미리보기 | A | SC_CHAR_STAT 중복 계산(동일 스탯 여러 모드), 순수/총 인자·레벨 성분 불일치. 실제 계산 공유하되 UI가 원래 제외하는 성분 구분. |
+| S35 | 저장·동시성·NPC/PC 분리 | A/C | 변경 시 초기화/장비/버프/엘릭서/클래스 체인지/로그아웃/레벨다운 일관성 보장. |
+| S36 | 힐량 | EXCLUDED | 사용자 지정 기존 힐 공식 유지. MB/SP/INT/공통 getter 변경 간접 영향까지 0차이 확인. |
+
+## 3. 실제 소스 및 재현 벡터 — 공격/치명타 (S01~S09)
+
+- [utils/CPCParamDB.java L12-L112](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L12-L112), [utils/CPCParamDB.java L142-L214](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L142-L214): STR/DEX/INT 단일 테이블, 치명타 분기.
+- [model/L1Character.java L647-L670](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L647-L670), [model/character/combat/attack/L1AttackHelper.java L101-L111](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/combat/attack/L1AttackHelper.java#L101-L111), [model/character/combat/attack/L1SkillProcHelper.java L231-L240](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/combat/attack/L1SkillProcHelper.java#L231-L240), [model/character/action/CAttackAction.java L1708-L1759](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1708-L1759): 실제 전투 기여 경로.
+- R1/R4/R6의 일반 후보: 근거리 피해 floor(STR/2)-2, 근거리 명중 floor(STR*2/3), 원거리 피해 floor(DEX/3), 원거리 명중 DEX-10, 마법 피해 max(0,floor(INT/5)-2). 저스탯 하한과 2018 실제 변경 여부는 별도 확인. 일반 치명타는 STR/DEX40부터 10당 1%p, INT35부터 5당 1%p인 당시 참고 모델에 순수 45 +1%p 별도 합산. 각 계산 원점과 고스탯 75/80 경계는 원문/실측으로 확정. 기존 테이블을 무작정 전체 삭제하지 말고 총스탯 일반 기여와 순수 기여를 재분해한다.
+- 현재 테이블 사례: 총 STR45이면 피해 25, 명중 35. 순수45라면 초기 모델과 맞지만 순수44+장비1이라면 순수 구간 가산이 3만큼 과다. 총 DEX45 피해20/명중40 역시 같은 유형. total INT45 마법 피해12도 순수45 전제 수치. 두 캐릭터 순수44/45·동일 총45 비교에서 피해/명중 +3, 치명타 +1%p 차이를 보여야 한다.
+- [model/L1Character.java L289-L309](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L289-L309): getTotalMagicHitup() = classLevel + getBaseMagicHitUp(), 후자는 추가 필드와 pumped 값. INT MH 테이블 호출 없음. [model/Instance/L1PcInstance.java L3365-L3369](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L3365-L3369): getBaseMagicDmg() = getBaseMagicDmgByLevelClass() 뿐. [model/L1Magic.java L2288-L2298](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Magic.java#L2288-L2298)·[model/L1Magic.java L2342-L2347](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Magic.java#L2342-L2347) 및 [model/character/action/CAttackAction.java L1580-L1595](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/action/CAttackAction.java#L1580-L1595) 에서 실제 마법/키링크 피해에 연결. UI에서는 해당 INT 값이 존재한다. 무기·버프의 MD/MH와 INT 기여를 정확히 한 번만 더한다. 일반 공격마법, 확률마법, 키링크, 무기 발동 마법의 공통 계산 성분과 독립 효과를 검사한다. MH가 모든 마법의 MR을 동일하게 차감한다는 확정 근거는 없다. 기존 실험식(SpellDamageFormula, keylinkMrMultiplier)을 검증 없이 교체하지 않는다.
+- 마법명중 분기 [utils/CPCParamDB.java L270-L277](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L270-L277): INT21=1,24=2,25=3,35=7,45=12,50=13. R4/R6의 MH 기준점/절삭식도 다르므로 수치표를 원문 실측으로 다시 확정. 앞서 제시한 NC 확정 MH 표는 철회한다. [model/L1Magic.java L1476-L1490](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Magic.java#L1476-L1490)의 법사/특정 요정만 MH 적용 분기도 2018 스킬별 실험 확인. 기존 특수 내성/적중을 중복 적용하지 말 것.
+- 물리 크리 최대 무기 난수, 스펠 1.5배·키링크 1.25배는 R1과 현 코드의 방향이 일치. 무기 고유 발동/이도류/크로우, 방어구 발동, 별도 passive, 인형, 전설 장비를 삭제하거나 한데 섞지 않는다. 실제 proc 확률·이펙트·피해의 기존 정상 규칙 회귀.
+- R5는 2016 일본 마법 기본 크리 0%를 보고하나 기존 사용자가 조정한 마법 기본 치명타 10%는 보류 사항. 스킬별 기본률/별도 +1/설정값을 먼저 도식화하고 2018 검증 없이 전역 수정하지 않는다.
+- 80개 테이블은 총스탯 80을 넘어가면 80 값 고정, 45개 테이블은 45 초과 고정. total clamp는 127까지 허용. 2018 실제 상한 확인 후 일반 능력치의 고스탯 증가 규칙을 구현하고 45까지인 순수 보너스 상한과 혼동하지 않는다. NPC 공통 GetStatPAttack 경로를 PC 전용 순수/레벨 보너스로 오염시키지 말 것.
+
+## 4. AC/ER/MR/DG — S12~S15
+
+- [model/Instance/L1PcInstance.java L4570-L4604](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L4570-L4604): calculateBaseAc = CPCParamDB.물리방어력(totalDex) - Lv/div. CPCParamDB DEX 테이블은 DEX12=-4, DEX45=-15. R5 일본 실험 모델은 AC=10-floor(DEX/3)-floor(Lv/div); div는 [6,6,7,8,6,6,8,6] (RKern과 같음). 예를 들어 Lv80 DEX12 기사: 현재 -17 vs 모델 -7; 요정 -15 vs -5; 법사 -14 vs -4. 장비·버프·DB 초기 AC가 +10을 이미 보상하는지 신규/복원 케이스로 확인 후 **한 번만 +10 적용**. 기존 NPC 템플릿 AC·장비 AC·스킬 AC·CGeoData와 무관. projectEffectiveAc와 receipt 저장 동일.
+- [model/L1Character.java L692-L717](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L692-L717): 현재 ER = DEX테이블 + 효과 + AC 가산, gale/3. R6/R7에서 직업별 Lv divisor [6,4,6,10,4,5,9,4]. Lv80 예상 누락 [13,20,13,8,20,16,8,20]. 예: 기사 DEX12, AC>-100, 장비 없음은 현재6 vs 모델26. 별도 클래스 항목을 PC 한정 추가, DEX 저수치 하한·Gale 적용·회피률 입력까지 검증. AC -100부터 getPDefendEvasion 가산이 들어가는 시점 및 2018 적용은 확인 후 유지/조정. 기존 HitEvasionModel은 명중 실측에 기반한 별도 모델이므로 단순 ER=확률 1%로 교체 금지.
+- [model/L1Character.java L2587-L2605](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L2587-L2605) 및 [model/character/combat/attack/HitEvasionModel.java L114-L138](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/combat/attack/HitEvasionModel.java#L114-L138): AC 유효값, AC/DG/ER 입력. NPC 전용 AC 기반 랜덤 DR은 R6/R7에서 PvP 제외 조건, 정확한 직업 분모/전사 값 미확정. 현재 DamageReductionHelper/CAttackAction 호출을 추가 추적; 기존 PVP DR과 중복 금지.
+- MR: [utils/CPCParamDB.java L39-L56](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L39-L56) + RefreshBaseMDefend() + [model/L1Character.java L2353-L2363](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L2353-L2363) 존재. R5/R6의 클래스 기본 [10,0,25,15,10,18,20,0], WIS11부터 +4, Lv/2와 일치. resetBaseMr() 저장 누락이라는 앞선 지적은 철회한다. WIS9/10/11, 장비, 버프, 디버프, 레벨 변화 재검증.
+
+## 5. CON/WIS 자연회복·물약·무게 — S16~S19/S25~S27
+
+- [model/character/scheduler/CRegenController.java L219-L310](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/scheduler/CRegenController.java#L219-L310), [utils/CPCParamDB.java L228-L262](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L228-L262), [utils/CPCParamDB.java L388-L401](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L388-L401) 참조.
+- HP: 순수 CON 테이블(구간 내 일반·순수 혼합)을 고정 basebonus에 더하고 totalCon 기반 구형 1~maxBonus (CON-12, 25 초과 14)를 한 번 더 더함. 무보정 Lv12+, CON20은 11~18, CON25 14~26, CON35 20~33, CON45 28~41. R6 후보 최대치 CON/2 + 순수경계, R4 사전 모델에는 Lv/20 항도 있다. **R4/R6 간 차이 및 2016 실측 미확인으로 정확한 난수 범위·레벨항은 보류하고 단일 실제 회복 모델부터 독립 확정.** 장비 HPR, 버프, 장소, 식량, 수중 피해, 인형의 개별 회복, 최대 HP clamp 유지. 사용자가 보류했던 피틱 수치도 보고서에서 재현 후 확정 대상으로 두며 임의 변경 금지.
+- MP: 현재 max(1,floor(totalWIS/5)+floor(Lv/40)+pureWisRegenBonus(pureWis))는 R4 모델과 일치. Lv80 WIS20=6. R6는 WIS/5, R5는 UI에 Lv 의존분 제외라는 설명. UI가 stat-only 4를 표시하는 것 자체는 오류가 아닐 수 있다. 다만 SC_CHAR_STAT의 WIS 경로 중 엠회복틱(wis)와 naturalMpRegen(0,wis,pureWis)가 혼재, 동일 의미의 packet mode를 통일한다. 피틱/엠틱에서 기존 맞는 항목을 이중 가산하지 말 것.
+- 파란 물약: R5 검증식 max(1,floor((totalWis-8)/2))+pureWisBonus. 순수=총 WIS20/25/35/45 각각 6/9/15/23. 실제 일반 BLUE +2, BLUE2 +1 고정. ManaPotionEffects 60~98에서 변형별 상태를 확인. 일반 물약 스탯 효과 적용, BLUE2는 아이템 고유 규칙 확인. 총 WIS45/순수44=20 vs 순수45=23. 기존 버프·장비·스킬은 별도.
+- HP 물약: [model/item/function/L1HealingPotion.java L196-L211](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/L1HealingPotion.java#L196-L211)과 [model/L1Character.java L2461-L2467](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L2461-L2467). GetPotionRecRate는 m_nPotionRecoveryRate만 반환. R6 후보 일반 max(0,floor((totalCON-10)/10)) + 순수35/45 +1/+2(누적 +3). 현재 물약회복증가 함수는 20/30/35/40/45에서 +1/+1/+1/+1/+2, 45이상 정지. total CON50/순수45=7%,60/45=8% 후보. 실제 AddPotionRecRate 및 아이템 옵션 적용을 전체 grep한 뒤 누락이면 일반+순수 보너스를 단 한 번 추가, 기존 회복량/율 및 데스페라도/폴루트워터/게일/데스포션 순서 유지. XML min/max 난수 하한 제외(chance>0이면 min+1..max)도 별도로 당시 의도 확인. **힐 마법 회복량과 포션은 구분.**
+- 무게: CPCParamDB의 1000+floor((totalSTR+totalCON)/2)*100은 R4/R6 연구 모델과 일치. R1 설명 중 60/40 표기 충돌. 실제 사례를 확인 전 보존. [model/inventory/CUserInventory.java L304-L322](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/inventory/CUserInventory.java#L304-L322)의 240% 소지 허용과 50% 회복 제한은 서로 다른 정책. 사용자 보류 240% 변경 금지. CRegenController 432~442의 무게 예외 및 pure CON/WIS45 각각 반감 유지, 홀수 절삭 확인.
+- 회복 주기: [model/character/scheduler/CRegenController.java L28-L43](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/scheduler/CRegenController.java#L28-L43)에서 HP 3.330/5.994/11.988s, MP 15.984/31.968/63.936s(대기/이동/공격) 설정; 다음 틱 간격은 현재 틱 만료 시 상태를 샘플링(179~217). 첫 틱/이동→정지/전투 종료/피격만 한 경우/오너 지연/로그아웃·재접속을 실제 타이밍 테스트. 당시 본서버 주기 확인 전 임의 새 스레드·타이머 금지.
+
+## 6. 최대 HP/MP, 장비 효과, 성장 및 원자적 저장 — S20~S24
+
+- [model/L1Character.java L1388-L1404](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L1388-L1404) 및 [model/L1Character.java L1463-L1469](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L1463-L1469): max HP/MP의 pureHpMpBonus가 총스탯 인자 사용. projection도 stage 순수 + added stat를 인자로 사용. CON40+장비5는 순수 35 구간(+150)이어야 하지만 현재 +300. WIS 동일. NPC MP에도 이 PC 순수 보너스가 무조건 합산되는 경로가 존재한다. NPC/펫/서먼/컴패니언 템플릿 max를 보존하고 PC 영구 보너스만 분리한다.
+- [model/L1Character.java L1758-L1819](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L1758-L1819) 및 [model/L1Character.java L1854-L1868](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Character.java#L1854-L1868): current vital clamp와 알림이 총스탯 경계 기반. 순수 경계 변화, 별도 장비 파생 보너스, 감소 clamp, PARTY/SC_OwnCharStatus까지 함께 수정.
+- [model/inventory/CUserEquipment.java L988-L1010](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/inventory/CUserEquipment.java#L988-L1010), [model/inventory/CUserEquipment.java L1074-L1096](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/inventory/CUserEquipment.java#L1074-L1096): 현재 armorVital(pureStat, itemBonus)=floor(pure/2)*bonus, 양수만 기록/적용. 장착되지 않은 tooltip은 pure+itemBonus를 넣어 계산한다. 순수 CON20 + 방어구 CON2이면 실제 장착시 +20, 미장착 예상 +22. 순수 변경/스탯 초기화 시 과거 적용 스냅샷을 재평가해야 하는지 확인. R5 실측 WIS 임시 증가 1당 순수WIS/2; R6 CON 대응. 모든 장비·버프/룬/세트/마법인형/스킬 임시 스탯을 추적하고 중복 max 보너스를 제거하는 통합 파생 계산을 기존 소유 구조 안에서 설계. 방어구 경로를 무조건 누락이라고 보고 중복 더하면 안 된다. 직접 HP/MP 옵션은 별도. 동일 최종 순수/임시 스탯이면 장착 순서/재접속과 무관한 최대치.
+- [utils/CPCParamDB.java L328-L395](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L328-L395): 실제 increaseHp=PureHp+0/1, CON12 클래스 범위 [12~13,17~18,10~11,7~8,11~12,13~14,9~10,17~18]로 R7 일치. MP 실제 증가량은 Min/MaxincreaseMp의 동일 범위 사용. MP 클래스 계수는 [1,2/3,3/2,2,3/2,7/10,17/10,2/3], WIS를 먼저 5 또는 3으로 절삭, 고정값 [1,0,1,2,1,1,1,0]. Phil 2015 모델과 일치. 초기 HP/MP의 현재 배열은 구형 생성 baseline임이 주석에 명시되어 있고 R7 일본 초기값과 차이가 크므로 2018 KR 신규 생성 실측 후 결정. 기존 캐릭터 데이터 자동 재산출 금지.
+- [model/Instance/L1PcInstance.java L4069-L4090](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L4069-L4090): 성장 이력의 known 레벨을 빼고 재획득, legacy 기준 이전 이력은 보존. [model/network/core/cs/packet/CS_ReturnStatus.java L348-L356](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_ReturnStatus.java#L348-L356): 스탯 초기화에서도 성장 함수와 기록 사용. 기존 저장/receipt 구조 유지. 이전 2026-11-12 보고서의 성장식 이중 불일치, 레벨다운 재추첨, 무게 예외 누락은 최신 SRC에서 해결된 항목으로 구분. 단 순수 최대치 보너스 오류는 여전히 남음.
+- 캐릭터 수치 정정 시 기존 저장된 base HP/MP와 growth ledger, equip/skill added HP/MP, 순수 보너스 소유권 명확화. 운영 DB에서 일괄 HP/MP·순수 스탯/엘릭서 강제 삭감 금지. 기존 데이터는 별도 이관 검토.
+
+## 7. 직업·생성·성장 제한·CHA — S28~S33
+
+- [utils/CPCParamDB.java L475-L523](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L475-L523) 및 [utils/CPCParamDB.java L568-L586](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CPCParamDB.java#L568-L586): 현재 레벨 보너스. R7 표에서 법사 근거리 명중 Lv/6, 원거리 Lv/8, 원거리 피해 Lv/40 등과 차이가 보이지만 R5 실험에서 물리 명중·근거리/마법 피해 계수가 사전 값과 다름. 예를 들어 기사/다엘/전사 근거리 피해 분모15 관찰 vs 코드10; 법사 마법 피해 분모15 vs 코드10; 환술 마법 피해 분모30 vs 코드25; 일부 범위만 실측. R7에서는 법사·환술 원거리 크리 없음으로 기록, RKern은 50 이후 /50; 기사·전사 마법 크리 없음 표기 vs /100(통상 레벨에서 0), 용기사 마법 크리 없음 vs /70. 8개 클래스 각각 Lv50/51,60,70,80,85,90,99,100으로 차이표를 생성하고 실측/한국 2018 근거가 있는 항목만 반영. 직업·레벨 공통 스탯 캐시 CPCParamDB flat table 유지.
+- MB: CPCParamDB 289~300은 법사/환술 보정과 상한 적용. R5 동일 INT 직업차 실측 존재; 기본 보정 제거 금지. INT 8~90 경계/직업, ML과 MB 분리 및 SP 산식, 장비 SP/INT 분리. 힐 공식 및 힐이 사용하는 입력값의 이전 출력 유지. MP 감소율은 [model/character/skill/core/SkillConsumeService.java L48-L86](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/character/skill/core/SkillConsumeService.java#L48-L86)에서 순수 INT 사용. R1/R4의 최대30% 및 일반 총 INT 모델, UI 총 INT와 불일치. INT 순수40+장비5일 때 현재 26%, 후보 30%; 기본 MP100 기준 74 vs 70. 각 마법/기술 카테고리 적용 여부, 1 MP 최소, 절삭, 장비 반감, 패시브 예외, 체크/소비 동일성 검증. R4의 스킬 제외 범위는 2018 근거 필요.
+- [utils/CheckInitStat.java L29-L105](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/CheckInitStat.java#L29-L105): 군주 WIS 최소 11 vs R1 JP 9. 생성/초기화/클래스 전환에서 공식 초기 스탯 및 추가 포인트 통일. [model/network/core/cs/packet/CS_CreateChar.java L87-L118](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_CreateChar.java#L87-L118)는 각 값 3 이상 20 이하 및 합계75만 보이는 경로. 클래스별 최소치가 요청 검증 이전에 보장되는지 확인(현재 보이는 직접 호출에서는 검증 없음). [model/network/core/cs/packet/CS_ReturnStatus.java L90-L110](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_ReturnStatus.java#L90-L110)도 함께 확인. packet byte wrap, 합계, class type, GM 예외, 기존 캐릭터 유지. 검증 실패 캐릭터가 로그인에서만 막히는 일이 없도록 생성 시 검증.
+- [model/Instance/L1PcInstance.java L5582-L5585](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/Instance/L1PcInstance.java#L5582-L5585), [storage/mysql/CharacterStatReceipt.java L62-L72](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/storage/mysql/CharacterStatReceipt.java#L62-L72), [model/network/core/cs/packet/CS_ReturnStatus.java L344-L346](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/network/core/cs/packet/CS_ReturnStatus.java#L344-L346): 레벨90 이상 순수50 허용, reset은 highLevel까지 반영. R1/R2 순수45; R9는 2019 확장 자료. 2018 KR에 동일 예외가 있었는지 추가 확인 후 공통 상한(신규 투자, DB guard, reset, 엘릭서, UI) 적용. 기존 운영 45 초과 기록은 별도 보존/이관 정책, 일괄 컷 금지.
+- [model/item/function/ElixirStatTransactions.java L23-L42](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/ElixirStatTransactions.java#L23-L42)와 [model/item/function/SupplementalElixirEligibility.java L14-L43](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/item/function/SupplementalElixirEligibility.java#L14-L43): 모두 Lv55/60/65/70/75/80에서 1~6, 55 미만 금지. R2 한국 2015는 Lv50부터 5레벨마다, R3 한국 초기 최대5, R1 일본 초기 최대5, R6 일본 후속 가이드 최대6(Lv75). 2018 KR 정확한 최대 개수는 해당 시기 원문 확인(2019 변경 및 테스트서버 10개 오인 금지). 두 경로의 eligibility, atomic receipt, 표시, reset 시점 같은 규칙. CS_ReturnStatus 161~198은 마지막에 엘릭서 선택; R3는 해당 레벨에 배분하는 방식. 성장 CON/WIS에 미치는 차이를 실제 클라이언트 패킷/재분배 진행 순서로 검증. 사용/DB 확정/아이템 소모/실패 롤백 기존 보존.
+- CHA: R1은 리뉴얼 시 기본 효과 변경 없음; R7 숨은 직업 보너스 및 펫 슬롯 연구표는 참조용. 실제 2018 소환조종반지 CHA+30, 직업 CHA, 일반 펫·레어 펫·서먼·컴패니언 별 조건 및 보유 장비/스탯 효과를 조사. 사용자가 앞서 지적한 반지 옵션 이상은 2018 아이템 원문과 DB/스크립트에서 별도 확인해야 한다. 무조건 CHA30 제거/추가 금지. ME: [model/L1Magic.java L194-L199](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/model/L1Magic.java#L194-L199) 확률마법 회피 getter가 실제 적용됨. 획득/표시/스킬별 적용 대상 추가 추적.
+
+## 8. UI와 실제 처리 일치 및 구현 구조
+
+[packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java L61-L100](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java#L61-L100), [packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java L127-L166](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java#L127-L166), [packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java L617-L710](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/packets/Protocol/MainServer/Proto/SC_CHAR_STAT.java#L617-L710) 및 [utils/StatContext.java L32-L39](https://github.com/choeyeonggeol16-sketch/1234/blob/e7c952474b2a8d1945ba97458a1938032f0d121c/rkern/src/l1j/server/server/utils/StatContext.java#L32-L39). 일반 조회, 배분 미리보기, 스탯 상세 표시 등 중복 계산 경로마다 순수·총스탯 인자를 분리해야 한다. WIS의 일부 모드는 엠회복틱(wis), 다른 모드는 naturalMpRegen(0,wis,pc.GetStatWis())를 사용한다. reset preview에서 live pure 대신 stage pure를 써야 하는지를 확인. base HP/MP projection도 같은 원칙. 상태 UI에서 장비 고유 추가 명중/피해와 레벨 보너스가 의도적으로 제외되는 필드(2015 KR R3, 2016 JP R5)를 실제 총 전투 수치로 덮어쓰지 않는다. **표시 성분별 일치**를 증명한다. SC_OwnCharAttrDef/SC_SPMR/SC_Weight/SC_OwnCharStatus/SC_ReturnedStat/파티 갱신 등 모든 패킷 소비자 점검.
+
+기존 CPCParamDB, L1Character, L1PcInstance, CRegenController, CUserEquipment의 소유 구조를 이용한다. 일반식/순수 보너스 helper는 primitive 인자로 전달, 기존 공유 flat array 및 정수 산술 유지. 새로운 per-PC 객체/Map/worker/queue 불필요. 전체 컴파일 후 불필요한 중복 함수·오래된 테이블은 모든 호출이 이전된 것이 확인된 경우만 제거. 실제 전투의 기존 핵심 실행 순서, 장비/패시브·인형·PVP·NPC 균형, 기존 힐량, CIO/CacheD atomic receipt는 유지. 범위를 네트워크/NPC AI/DB 전체 개편으로 확대하지 않는다.
+
+## 9. 구현 담당자 필수 독립 검증 및 완료 기준
+
+1. 이 보고서 이후 최신 누적 SRC HEAD 확인. baseline Java 21 전체 의존성 컴파일 및 기존 회귀 실행, 생산 계산 함수/실행 콜스택과 위 항목 재현. 기존 보고서 숫자만 복사한 가짜 테스트 금지.
+2. 8클래스 × 6스탯 × 순수/총 독립 입력 × 레벨 범위(1,49,50,51,55,60,65,70,75,80,85,89,90,99,100 및 상한). 24/25/26,34/35/36,44/45/46,49/50,59/60,74/75,79/80/81,127 경계. 동일 총스탯/다른 순수 스탯과 동일 순수/다른 장비, 부정 added stat. 25/35/45의 순수 증가량이 정확히 한 번 적용되는지 확인.
+3. 소스 단위 테스트뿐 아니라 실제 PC 공격·활/스팅·키링크·확률마법·공격마법·무기 발동·치명타·NPC 공격 경로 실행. 스탯 성분을 고정 난수로 분리 기록, 실제 확률 분포는 충분한 표본 및 신뢰구간 사용. 2016 R5와 충돌하는 공식은 2018 한국 자료/원본 클라이언트 실제 관찰을 추가 확보.
+4. 전투/이동/대기 회복, CON/WIS 무게 44/45 경계, 물약/버프 교체, MP 소모 카테고리, HP/MP 상한·0·사망·수중·식량·부활, 인형/장비별 추가 효과. HPR 난수 범위와 주기 모두 확인, 무게 240·마법 기본치명타 10% 등 사용자 보류 정책은 별도 승인 전 유지.
+5. 기존 힐 마법 전종(대상/시전자 클래스·레벨·INT·SP·MB·장비·디버프·고정 난수) 수정 전후 결과 0차이. 공통 getter가 달라져도 힐량/분포를 유지하는 회귀를 먼저 고정. 힐 마법 소스 직접 변경 금지.
+6. 장비 CON/WIS 0/+1/+2 여러 장비 장착 순서, 버프 취소/중첩, 장비 착용 상태에서 영구 스탯 투자/엘릭서/초기화, 교체/클래스 전환, 로그아웃/재접속·서버 재시작. 동일 최종 상태에서 동일 HP/MP·AC/MR/ER, 과거 장착값 드리프트와 영속 중복 없음. legacy growth baseline, 실제 MySQL/CacheD commit/rollback/ACK loss/receipt 재전송 유지. 엘릭서 거부 시 아이템 미소모 및 스탯 미변경.
+7. UI packet golden vector: 신규 캐릭터, Ctrl+A stat-only/level/actual, 스탯 배분 미리보기, live 적용 후 갱신, 장비 tooltip, 무게·회복·명중·치명타·HP/MP. stat-only와 full 합계 의미를 일치. 서버 실제 입력값과 대조하여 패킷 형식 보존.
+8. JDK21 전체 타입 컴파일, 기존 tests 전체 및 신규 실제 생산 메서드 경계 테스트, 멀티클라이언트 인게임 전투, 계정 저장 무결성, 적어도 동시 다수 전투/회복 CPU·할당률(JFR) 및 p99 검증. 측정 없이 성능 개선/5천 명 가능을 주장하지 않는다.
+9. 결과표에는 ID별 PASS/FAIL/BLOCKED, 원문 근거와 기준 연도, 실제 테스트/명령 및 수정 파일·커밋·실패 사항 기록. C 후보와 보류를 근거 없이 수정하거나 완료로 표시하지 않는다. 모든 확정 불일치 수정 후 최신 전체 SRC ZIP 하나, CRC/SHA256/파일 수 및 검증 결과 제공. 기존 운영 DB 데이터 강제 변환 없이 별도 migration 검토.
+
+## 10. 최종 결론
+
+순수/총 스탯 혼용, 마법 INT 기여의 실제 경로 누락, 최대 HP/MP 경계 오류, 파란 물약, ER 레벨 성분, MP 소모/UI, 장비 vital 및 생성/엘릭서 경로가 핵심이다. AC의 직업 분모 및 MR·성장 이력·무게 반감 같은 맞는 동작은 지키면서 오류를 종결한다. 2015 한국/2016 일본 초기 및 실제 검증의 충돌을 반영한 보고서이며 2018 한국 본서버 전체 수치의 확정표가 아님을 명확히 한다. **구현 담당자는 독립 검증하여 확정된 오류를 모두 수정할 것. 생산 코드 변경 및 실제 테스트는 이번 보고서 업로드 범위에 포함되지 않는다.**
