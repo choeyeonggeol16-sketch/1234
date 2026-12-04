@@ -68,7 +68,8 @@ public final class CEnchantedWeaponMagic {
         if (definition.counterMagic() && target.consumeWeaponProcCounterMagic()) return 0L;
 
         final boolean consumesErase = definition.eraseMode() != EraseMode.NONE;
-        int effectiveMr = definition.magic() || definition.usesLegacyPhysicalMr() ? target.GetMDefend() : 0;
+        int effectiveMr = definition.formula() != Formula.MIND_BREAK
+                && (definition.magic() || definition.usesLegacyPhysicalMr()) ? target.GetMDefend() : 0;
         // Consume once even when the mana drain has no associated HP damage or the target has no mana.
         if (consumesErase && target.consumeWeaponProcErase()) effectiveMr /= 2;
 
@@ -294,7 +295,8 @@ public final class CEnchantedWeaponMagic {
         final int minimum = definition.minimumDamage();
         final int maximum = definition.maximumDamage();
         if (definition.kind() == Kind.FIXED) return GameRandom.nextIntOrFixed(minimum, maximum);
-        final int base = definition.diceCount() > 0 ? rollDice(definition) : switch (definition.formula()) {
+        final boolean mindBreak = definition.formula() == Formula.MIND_BREAK;
+        final int base = mindBreak ? 0 : definition.diceCount() > 0 ? rollDice(definition) : switch (definition.formula()) {
             case INT_ADDER, LEGENDARY_SP, STAT_SP -> GameRandom.next(minimum, maximum);
             default -> definition.kind() == Kind.HP_DRAIN_DAMAGE
                     ? GameRandom.next(minimum, maximum) : GameRandom.nextIntOrFixed(minimum, maximum);
@@ -304,7 +306,11 @@ public final class CEnchantedWeaponMagic {
         final int addedEnchantDamage = Math.clamp((long) definition.damagePerEnchant() * Math.max(0, enchant),
                 0, Integer.MAX_VALUE);
         final int damage;
-        if (definition.formula() == Formula.STAT_SP) {
+        if (mindBreak) {
+            // Displayed SP includes base SP, equipment and skill SP. Exact floor(SP * 3.8).
+            final long raw = Math.max(0L, (long) attacker.GetStatSp()) * 38L / 10L;
+            damage = Math.clamp(critical ? raw * 3L / 2L : raw, 0, Integer.MAX_VALUE);
+        } else if (definition.formula() == Formula.STAT_SP) {
             final int scaledBase = Math.clamp((long) base + addedEnchantDamage, 0, Integer.MAX_VALUE);
             final MagicBalance attackBalance = balance == null ? CSkillDB.getInstance().magicBalance() : balance;
             damage = CSkillEffect_i_m_attack.calculate(attackBalance, attacker, target,

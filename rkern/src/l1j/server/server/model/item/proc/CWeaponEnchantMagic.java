@@ -36,7 +36,7 @@ public final class CWeaponEnchantMagic {
         DICE, FIXED, SPECIAL
     }
 
-    public enum Formula { LEGACY_RANGE, RAW_RANGE, INT_ADDER, LEGENDARY_SP, STAT_SP, DICE }
+    public enum Formula { LEGACY_RANGE, RAW_RANGE, INT_ADDER, LEGENDARY_SP, STAT_SP, DICE, MIND_BREAK }
     public enum EffectTarget { ATTACKER, TARGET }
     public enum EffectType { SKILL_SOUND, ATTACK_SKILL }
     public enum Stat { NONE, STR, DEX, CON, WIS, INT, CHA }
@@ -124,6 +124,14 @@ public final class CWeaponEnchantMagic {
             }
             if ((kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE) && eraseMode != EraseMode.CONSUME_ON_EFFECT) {
                 throw new IllegalArgumentException("MP drain must consume Erase Magic on a valid effect");
+            }
+            if (formula == Formula.MIND_BREAK && (kind != Kind.MP_DRAIN_DAMAGE || !magic
+                    || element != L1Skills.ATTR_NONE || drainMrLimit != 0 || clampDamage
+                    || minimumDamage != 0 || maximumDamage != 0 || damageStat != Stat.NONE
+                    || damageStatWeightPercent != 0 || damagePerEnchant != 0 || damageEnchantFloor != 0
+                    || damageEnchantWeightPercent != 0 || spWeightPercent != 0
+                    || diceCount != 0 || diceSides != 0 || fixedDamage != 0)) {
+                throw new IllegalArgumentException("Mind Break uses displayed SP only and ignores MR and element");
             }
             if (kind == Kind.HP_DRAIN && drainDivisor > 0
                     && (magic || delayMillis != 0 || drainMinimum != 0 || drainMaximum != 0)) {
