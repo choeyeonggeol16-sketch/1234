@@ -1397,19 +1397,17 @@ public final class CUserEquipment {
     }
 
     private void refreshSetPolymorph(CSetItem newPolymorph) {
-        try {
-            if (_owner.getTransformEquipmentSource() instanceof CSetItem previous) {
-                final CSetItem replacement = findSet(activeSets, previous.id);
-                if (replacement != null && previous.polyId == replacement.polyId) {
-                    _owner.setTransformEquipmentSource(replacement);
-                } else {
-                    removeSetPolymorph(previous);
-                }
+        // Transform may synchronously unequip other items. A mutation or
+        // persistence failure must reach the enclosing equipment recovery.
+        if (_owner.getTransformEquipmentSource() instanceof CSetItem previous) {
+            final CSetItem replacement = findSet(activeSets, previous.id);
+            if (replacement != null && previous.polyId == replacement.polyId) {
+                _owner.setTransformEquipmentSource(replacement);
+            } else {
+                removeSetPolymorph(previous);
             }
-            if (newPolymorph != null && activeSets.contains(newPolymorph)) applySetPolymorph(newPolymorph);
-        } catch (RuntimeException notice) {
-            equipmentNoticeFailed(notice);
         }
+        if (newPolymorph != null && activeSets.contains(newPolymorph)) applySetPolymorph(newPolymorph);
     }
 
     private void refreshWornSetDisplays(CSetItem.Definitions previous, CSetItem.Definitions next) {

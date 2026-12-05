@@ -106,7 +106,7 @@ public final class CTransform {
         if (pc.isDead() || pc.isLogoutStarted()) return 0;
         int map = pc.getMapId();
         if (map == 5302 || map == 5490 || map == 5153) {
-            if (reply) SC_ServerMessage.send(pc, 1170);
+            if (reply) sendTransformRefusal(pc, 1170);
             return 0;
         }
         int current = pc.getCurrentSpriteId();
@@ -116,7 +116,7 @@ public final class CTransform {
         int resolved = legal ? (requested == null ? sprite : requested.resolveOption(pc, cause, ring)) : 0;
         CTransform target = data.find(resolved);
         if (!IsKnownSprite(resolved) || (target != null && !target.accepts(cause))) {
-            if (reply) SC_ServerMessage.send(pc, 181);
+            if (reply) sendTransformRefusal(pc, 181);
             return 0;
         }
         return resolved;
@@ -184,7 +184,10 @@ public final class CTransform {
                 boolean ringChanged = applyRing(pc, ring);
                 if (before != resolved) sendShape(pc, resolved, attackAction, 29);
                 if (ringChanged || ring) sendRingStats(pc);
-                if (ring || cause != TransformType.LOGIN) SC_SkillIconGFX.send(pc, 35, -1, ring);
+                if (ring || cause != TransformType.LOGIN) {
+                    try { SC_SkillIconGFX.send(pc, 35, -1, ring); }
+                    catch (RuntimeException failure) { transformNoticeFailed(pc, "icon", failure); }
+                }
                 return true;
             } finally {
                 if (reserve) pc.getInventory().endEquipmentChange();
@@ -280,25 +283,52 @@ public final class CTransform {
         }
     }
 
+    private static void transformNoticeFailed(L1PcInstance pc, String notice, RuntimeException failure) {
+        LOG.log(Level.WARNING, "Transform notice failed: " + notice + " actor=" + pc.getId(), failure);
+    }
+
+    private static void sendTransformRefusal(L1PcInstance pc, int message) {
+        try { SC_ServerMessage.send(pc, message); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "refusal", failure); }
+    }
+
     private static void sendShape(L1PcInstance pc, int sprite, int action, int broadcastAction) {
-        SC_ChangeShape.send(pc, pc.getId(), sprite, action);
-        broadcastShape(pc, sprite, broadcastAction);
+        try { SC_ChangeShape.send(pc, pc.getId(), sprite, action); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "shape-self", failure); }
+        try { broadcastShape(pc, sprite, broadcastAction); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "shape-broadcast", failure); }
         var weapon = pc.getWeapon();
         if (weapon != null) {
-            long visual = SC_CharVisualUpdate.pack(pc);
-            SC_CharVisualUpdate.sendPacked(pc, visual);
-            if (canBroadcastShape(pc)) SC_CharVisualUpdate.broadcastPacked(pc, visual);
+            // Packing is presentation only; keep the range update independent.
+            try {
+                long visual = SC_CharVisualUpdate.pack(pc);
+                try { SC_CharVisualUpdate.sendPacked(pc, visual); }
+                catch (RuntimeException failure) { transformNoticeFailed(pc, "weapon-self", failure); }
+                if (canBroadcastShape(pc)) {
+                    try { SC_CharVisualUpdate.broadcastPacked(pc, visual); }
+                    catch (RuntimeException failure) { transformNoticeFailed(pc, "weapon-broadcast", failure); }
+                }
+            } catch (RuntimeException failure) {
+                transformNoticeFailed(pc, "weapon-visual", failure);
+            }
         }
-        SC_PacketBox.send(pc, SC_PacketBox.공격가능거리, pc, weapon);
+        try { SC_PacketBox.send(pc, SC_PacketBox.공격가능거리, pc, weapon); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "attack-range", failure); }
     }
 
     private static void sendRingStats(L1PcInstance pc) {
-        SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-        SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
-        SC_OwnCharAttrDef.send(pc);
-        SC_OwnCharStatus2.send(pc);
-        SC_SPMR.send(pc);
-        if (pc.isInParty()) pc.getParty().refreshPartyMemberStatus(pc);
+        try { SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp()); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-hp", failure); }
+        try { SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp()); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-mp", failure); }
+        try { SC_OwnCharAttrDef.send(pc); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-defense", failure); }
+        try { SC_OwnCharStatus2.send(pc); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-status", failure); }
+        try { SC_SPMR.send(pc); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-spmr", failure); }
+        try { if (pc.isInParty()) pc.getParty().refreshPartyMemberStatus(pc); }
+        catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-party", failure); }
     }
 
     public static void handleCommands(L1PcInstance pc, String name) {
