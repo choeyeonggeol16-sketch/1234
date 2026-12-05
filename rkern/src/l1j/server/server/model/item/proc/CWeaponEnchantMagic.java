@@ -20,7 +20,7 @@ public final class CWeaponEnchantMagic {
     private static final Set<String> KEYS = Set.of("name", "kind", "formula", "source", "min_enchant",
             "effect", "effect_target", "effect_type", "base_chance", "chance_per_enchant",
             "min_damage", "max_damage", "element", "magic", "critical",
-            "counter_magic", "erase_mode", "damage_per_enchant",
+            "counter_magic", "erase_mode",
             "dice_count", "dice_sides", "fixed_damage", "status_skill", "status_ms",
             "status_chance",
             "delay_ms", "hits", "interval_ms", "radius", "drain_min", "drain_max", "drain_divisor",
@@ -42,7 +42,7 @@ public final class CWeaponEnchantMagic {
             int effectId, EffectTarget effectTarget, EffectType effectType, int baseChancePercent,
             int chancePerEnchantPercent, int minimumDamage, int maximumDamage,
             int element, boolean magic, boolean critical, boolean counterMagic, EraseMode eraseMode,
-            int damagePerEnchant, int diceCount, int diceSides,
+            int diceCount, int diceSides,
             int fixedDamage, int statusSkillId, int statusMillis, int delayMillis, int hitCount, int intervalMillis,
             int areaRadius, int drainMinimum, int drainMaximum, int drainDivisor,
             boolean drainStaffFormula, boolean drainMrChance, boolean dollEligible, boolean earringEligible,
@@ -50,17 +50,6 @@ public final class CWeaponEnchantMagic {
         @Serial private static final long serialVersionUID = 1L;
 
         public Definition {
-            // Older serialized records lack every field that describes the trigger kind and interactions.
-            if (kind == null && formula == null && source == null && effectType == null && eraseMode == null
-                    && hitCount == 0) {
-                kind = Kind.RANGE;
-                formula = magic ? Formula.STAT_SP : Formula.RAW_RANGE;
-                source = Source.EXISTING;
-                effectType = EffectType.SKILL_SOUND;
-                counterMagic = magic;
-                eraseMode = magic ? EraseMode.MR : EraseMode.NONE;
-                hitCount = 1;
-            }
             if (itemId <= 0 || name == null || name.isBlank() || name.chars().anyMatch(Character::isISOControl)
                     || kind == null || formula == null || source == null || effectTarget == null || effectType == null
                     || eraseMode == null) {
@@ -72,7 +61,6 @@ public final class CWeaponEnchantMagic {
             requireRange("chance_per_enchant", chancePerEnchantPercent, 0, 100);
             requireRange("min_damage", minimumDamage, 0, 1_000_000);
             requireRange("max_damage", maximumDamage, minimumDamage, 1_000_000);
-            requireRange("damage_per_enchant", damagePerEnchant, 0, 10_000);
             requireRange("dice_count", diceCount, 0, 100);
             requireRange("dice_sides", diceSides, 0, 10_000);
             requireRange("fixed_damage", fixedDamage, 0, 1_000_000);
@@ -103,12 +91,14 @@ public final class CWeaponEnchantMagic {
                 throw new IllegalArgumentException("Variable weapon proc damage requires STAT_SP or MIND_BREAK");
             }
             if (kind == Kind.FIXED && (formula != Formula.RAW_RANGE || magic
-                    || element != L1Skills.ATTR_NONE || diceCount != 0 || fixedDamage != 0
-                    || damagePerEnchant != 0)) {
+                    || element != L1Skills.ATTR_NONE || diceCount != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Fixed weapon damage uses only the configured min/max range");
             }
             if ((kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE) && eraseMode != EraseMode.CONSUME_ON_EFFECT) {
                 throw new IllegalArgumentException("MP drain must consume Erase Magic on a valid effect");
+            }
+            if (kind == Kind.MP_DRAIN_DAMAGE && (drainDivisor <= 0 || drainMinimum != 0 || drainMaximum != 0)) {
+                throw new IllegalArgumentException("Damage-based MP drain requires a positive divisor and no independent drain range");
             }
             if (kind == Kind.MP_DRAIN && (delayMillis != 0 || hitCount > 1)
                     && (hitCount < 2 || delayMillis == 0 || !magic || formula != Formula.RAW_RANGE
@@ -132,7 +122,7 @@ public final class CWeaponEnchantMagic {
             }
             if (formula == Formula.MIND_BREAK && (kind != Kind.MP_DRAIN_DAMAGE || !magic
                     || element != L1Skills.ATTR_NONE || drainStaffFormula || drainMrChance
-                    || minimumDamage != 0 || maximumDamage != 0 || damagePerEnchant != 0
+                    || minimumDamage != 0 || maximumDamage != 0
                     || diceCount != 0 || diceSides != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Mind Break uses displayed SP only and ignores MR and element");
             }
@@ -290,7 +280,6 @@ public final class CWeaponEnchantMagic {
                     element(values.getOrDefault("element", "NONE")), magic, flag(values, "critical"),
                     flag(values, "counter_magic"),
                     EraseMode.valueOf(values.getOrDefault("erase_mode", "NONE")),
-                    number(values, "damage_per_enchant"),
                     number(values, "dice_count"), number(values, "dice_sides"),
                     number(values, "fixed_damage"), number(values, "status_skill"), number(values, "status_ms"),
                     number(values, "delay_ms"), number(values, "hits", 1), number(values, "interval_ms"), number(values, "radius"),

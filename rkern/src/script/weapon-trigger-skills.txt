@@ -31,8 +31,8 @@ weapon	54	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405
 # 58: companion 2015 experimental 16D5+40, 1+E%, 500 ms
 weapon	58	name=헬 파이어	kind=DICE	formula=STAT_SP	source=HISTORICAL_MEASUREMENT	effect=11660	base_chance=1	chance_per_enchant=1	min_damage=56	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	dice_count=16	dice_sides=5	fixed_damage=40	delay_ms=500	doll=true	earring=true
 # 60: Existing Doom Blade visual, display name and single-target weapon_skill activation.
-# Doom Blade retains its prior base range and enchant scaling pending independent evidence.
-weapon	60	name=헬 미티어	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	effect=11473	effect_target=TARGET	base_chance=30	min_damage=120	max_damage=160	damage_per_enchant=2	magic=true	critical=true	counter_magic=true	erase_mode=MR
+# Doom Blade retains its prior base range; V51 removes separate per-enchant proc damage.
+weapon	60	name=헬 미티어	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	effect=11473	effect_target=TARGET	base_chance=30	min_damage=120	max_damage=160	magic=true	critical=true	counter_magic=true	erase_mode=MR
 # Revenge: 2016 +7 observed 25/500 and 23-46 actual damage; 5% flat and 24-46 base are provisional.
 weapon	76	name=리벤지	source=BALANCE_ESTIMATE	effect=10145	base_chance=5	min_damage=24	max_damage=46	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP
 # Cone of Cold: 2013 Taiwan mean base ~57.5; 48-67 approximation; 2016 +2% per enchant.
@@ -41,8 +41,8 @@ weapon	121	name=콘 오브 콜드	source=BALANCE_ESTIMATE	effect=1810	base_chanc
 weapon	124	name=레이징 이럽션	source=BALANCE_ESTIMATE	effect=7980	base_chance=8	chance_per_enchant=2	min_damage=55	max_damage=65	element=EARTH	magic=true	critical=false	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP
 weapon	126	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
 weapon	127	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
-# Crystal Staff: historical reverse estimate 101-135 (mean ~118); retain enchant damage. Provisional 15+E% proc; 2017 +1%/enchant documented, base is not certified.
-weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	chance_per_enchant=1
+# Crystal Staff: historical reverse estimate 101-135 (mean ~118); V51 removes separate per-enchant proc damage. Provisional 15+E% proc; 2017 +1%/enchant documented, base is not certified.
+weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	chance_per_enchant=1
 # 147 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	147	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Elven Arrow: 2012 INT23/MR102 actual mean ~30, INT12 official 13-15; provisional 25-40 base, no Erase consumption.
@@ -267,8 +267,8 @@ weapon	70002319	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=
 weapon	70002320	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 weapon	70002321	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 weapon	505002	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=1	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP
-weapon	505005	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	chance_per_enchant=1
-weapon	7000134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	chance_per_enchant=1
+weapon	505005	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	chance_per_enchant=1
+weapon	7000134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	chance_per_enchant=1
 weapon	7000137	name=일렉트릭 쇼크	source=BALANCE_ESTIMATE	effect=3940	base_chance=1	min_damage=29	max_damage=47	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	chance_per_enchant=1
 weapon	7000140	name=팬텀 쇼크	source=BALANCE_ESTIMATE	effect=5201	base_chance=1	chance_per_enchant=1	min_damage=32	max_damage=51	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	delay_ms=1000
 weapon	7000141	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=1	min_damage=24	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	chance_per_enchant=1

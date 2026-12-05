@@ -77,7 +77,7 @@ public final class CEnchantedWeaponMagic {
         final boolean armorCritical = rollsDamage && allowArmorMagicCritical && definition.magic() && definition.critical()
                 && CItemTriggerSkills.criticalSound(attacker, MAGIC_CRITICAL) != 0;
         final int damage = rollsDamage
-                ? resolveDamage(attacker, target, definition, enchant, effectiveMr, armorCritical, balance) : 0;
+                ? resolveDamage(attacker, target, definition, effectiveMr, armorCritical, balance) : 0;
         final boolean magicDamage = definition.magic() && damage > 0;
         // Resolve the weapon's added magic before it can credit drains or roll linked effects.
         // Mortal Body retaliates through the shared reaction without cancelling this hit.
@@ -88,8 +88,7 @@ public final class CEnchantedWeaponMagic {
             case MP_DRAIN -> definition.drainStaffFormula()
                     ? rollStaffDrain(enchant, effectiveMr) : rollDrain(definition);
             case HP_DRAIN -> weaponHpRecovery;
-            case MP_DRAIN_DAMAGE -> definition.drainDivisor() > 0
-                    ? damage / definition.drainDivisor() : rollDrain(definition);
+            case MP_DRAIN_DAMAGE -> damage / definition.drainDivisor();
             default -> 0;
         };
         final boolean valid = damage > 0 || drain > 0 || kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE;
@@ -354,7 +353,7 @@ public final class CEnchantedWeaponMagic {
         return GameRandom.isWinning(100, Math.clamp(effectiveMr, 0, 100)) ? amount / 2 : amount;
     }
 
-    private static int resolveDamage(L1PcInstance attacker, L1Character target, Definition definition, int enchant,
+    private static int resolveDamage(L1PcInstance attacker, L1Character target, Definition definition,
             int effectiveMr, boolean armorCritical, MagicBalance balance) {
         final int minimum = definition.minimumDamage();
         final int maximum = definition.maximumDamage();
@@ -367,18 +366,15 @@ public final class CEnchantedWeaponMagic {
                 : GameRandom.next(minimum, maximum);
         final boolean critical = armorCritical || (definition.critical()
                 && GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(attacker)));
-        final int addedEnchantDamage = Math.clamp((long) definition.damagePerEnchant() * Math.max(0, enchant),
-                0, Integer.MAX_VALUE);
         final int damage;
         if (mindBreak) {
             // Displayed SP includes base SP, equipment and skill SP. Exact floor(SP * 3.8).
             final long raw = Math.max(0L, (long) attacker.GetStatSp()) * 38L / 10L;
             damage = Math.clamp(critical ? raw * 3L / 2L : raw, 0, Integer.MAX_VALUE);
         } else {
-            final int scaledBase = Math.clamp((long) base + addedEnchantDamage, 0, Integer.MAX_VALUE);
             final MagicBalance attackBalance = balance == null ? CSkillDB.getInstance().magicBalance() : balance;
             damage = CSkillEffect_i_m_attack.calculate(attackBalance, attacker, target,
-                    scaledBase, definition.element(), effectiveMr, 100, critical, 0, false);
+                    base, definition.element(), effectiveMr, 100, critical, 0, false);
         }
         return definition.magic() && target instanceof L1PcInstance pc
                 ? DamageReductionHelper.applyAllDamageReductions(pc, attacker, false, true, damage)
