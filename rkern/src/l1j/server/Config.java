@@ -372,7 +372,6 @@ public final class Config {
 	private static final Logger _log = Logger.getLogger(Config.class.getName());
 	public static boolean IS_CHECKBOX_RULES_USE;
 	public static double CHARACTER_MAGICHIT_RATE;
-	public static double CHARACTER_MAGICCRI_RATE;
 
 	public static boolean IS_VALIDSHOP;
 	public static boolean IS_VALIDITEMID;
@@ -1196,7 +1195,6 @@ public final class Config {
 	
 			STUNHIT_TO_LEVELL = Double.parseDouble(Magic.getProperty("StunHitToLevell", "5"));
 			CHARACTER_MAGICHIT_RATE = Double.parseDouble(Magic.getProperty("CharacterMagicHitRate", "0.01"));
-			CHARACTER_MAGICCRI_RATE = Double.parseDouble(Magic.getProperty("CharacterMagicCriticalRate", "1.5"));
 			가드확률 = Double.parseDouble(Magic.getProperty("GUARDBREAKT1", "50.0"));
 			
 			

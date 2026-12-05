@@ -35,7 +35,7 @@ public final class CSkillEffect_i_m_attack {
                 || pc.hasSkillEffect(L1SkillId.LIFE_MAAN)) {
             chance++;
         }
-        return (int) (chance + pc.getBaseMagicCritical() * Config.CHARACTER_MAGICCRI_RATE);
+        return chance + pc.getBaseMagicCritical();
     }
 
     private static int elementalResistance(L1Character target, int element, MagicBalance balance) {

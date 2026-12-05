@@ -1634,8 +1634,7 @@ public final class CAttackAction extends CNewAction {
         int scaled = (int) Math.floor(dice * a);
 
         // Keylink magic critical is 1.25x, not the spell critical's 1.5x.
-        int critChance = _pc.GetStatMCriticalProb()
-                + (int) (_pc.getBaseMagicCritical() * Config.CHARACTER_MAGICCRI_RATE);
+        int critChance = _pc.GetStatMCriticalProb() + _pc.getBaseMagicCritical();
         if (_weaponId == 202012) {
             critChance += EquipmentEnchantOptions.legendaryWeaponModifier(
                     _weaponId, _weaponEnchant, ItemStat.MAGIC_CRITICAL_RATE);
