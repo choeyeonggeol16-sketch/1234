@@ -4,7 +4,6 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.action.CAttackAction;
@@ -20,8 +19,6 @@ import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
 import l1j.server.server.shared.GameRandom;
@@ -30,7 +27,6 @@ import l1j.server.server.utils.GameUtils;
 /** Status effects and splash damage that settle after the original hit is accepted. */
 public final class CWeaponProcSpecial {
     private static final int HOLD_GROUND_EFFECT = 81182;
-    private static final int MAX_DURATION_MILLIS = 300_000;
 
     private CWeaponProcSpecial() {}
 
@@ -63,21 +59,17 @@ public final class CWeaponProcSpecial {
         final var grid = world.getClusterGrid();
         final var candidates = grid.borrowRectangle(terrain, x - radius, y - radius, x + radius, y + radius);
         try {
-            AreaOrigin origin = null;
-            final var callback = CIOThreadCallback.getInstance();
             for (int i = 0; i < candidates.size(); i++) {
                 if (!(candidates.get(i) instanceof L1Character target) || target == primary
                         || !admitsAreaTarget(attacker, admitsPlayers, definition, terrain, x, y, target)) continue;
                 final long targetId = world.smartIdOf(target);
                 if (targetId == 0L) continue;
-                if (origin == null) {
-                    origin = new AreaOrigin(attacker, admitsPlayers, weapon, definition, enchant,
-                            terrain, x, y, attackerId, attackerLife, attackerSession,
-                            terrainRevision, weaponGeneration);
-                }
-                callback.postCharacterEffectOnOwner(target, new AreaHit(origin, target, targetId,
-                        L1PcInstance.focusWaveLifeOf(target), target.terrainPublicationRevision(),
-                        target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0));
+                final long targetLife = L1PcInstance.focusWaveLifeOf(target);
+                final int targetTerrain = target.terrainPublicationRevision();
+                final int targetSession = target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0;
+                CEnchantedWeaponMagic.postAreaImpact(attacker, target, weapon, definition, enchant,
+                        terrain, x, y, admitsPlayers, attackerId, targetId, attackerLife, targetLife,
+                        attackerSession, targetSession, terrainRevision, targetTerrain, weaponGeneration);
             }
         } finally {
             grid.releaseNearby(candidates);
@@ -164,8 +156,8 @@ public final class CWeaponProcSpecial {
             if (!(target instanceof L1MonsterInstance monster)
                     || !monster.receiveItemTriggerHit(attacker, monster.getCurrentHp(), 0L)) return;
         } else if (skill == L1SkillId.STATUS_POISON) {
-            if (!DamagePoison.doInfection(attacker, target, duration, definition.fixedDamage(), false,
-                    definition.statusMillis())) return;
+            if (!DamagePoison.doInfection(attacker, target, definition.poisonIntervalMillis(),
+                    definition.fixedDamage(), false, duration)) return;
         } else if (skill == L1SkillId.DISEASE && target instanceof L1PcInstance pc) {
             CSkillInfo.applyFixedModifierFromOwner(pc, skill);
             pc.skillEffectRefreshFromOwner(skill, duration);
@@ -182,16 +174,11 @@ public final class CWeaponProcSpecial {
     }
 
     private static int durationMillis(Definition definition) {
-        if (definition.maximumDamage() == 0) return definition.statusMillis();
-        // A fixed poison cadence is an interval, not a resistible duration.
-        if (definition.statusSkillId() == L1SkillId.STATUS_POISON
-                && definition.minimumDamage() == definition.maximumDamage())
-            return definition.minimumDamage();
-        final int base = GameRandom.nextIntOrFixed(definition.minimumDamage(), definition.maximumDamage());
-        return Math.clamp(base, 0, MAX_DURATION_MILLIS);
+        if (definition.statusMaxMillis() == 0) return definition.statusMillis();
+        return GameRandom.nextIntOrFixed(definition.statusMinMillis(), definition.statusMaxMillis());
     }
 
-    private static boolean admitsAreaTarget(L1PcInstance attacker, boolean admitsPlayers, Definition definition,
+    static boolean admitsAreaTarget(L1PcInstance attacker, boolean admitsPlayers, Definition definition,
             L1Map terrain, int x, int y, L1Character target) {
         if (!CEnchantedWeaponMagic.isTargetAdmitted(attacker, target) || target.getMap() != terrain
                 || target.getZoneType() == 1) return false;
@@ -207,47 +194,6 @@ public final class CWeaponProcSpecial {
         }
         return target instanceof L1MonsterInstance monster && !CAttackAction.isSpecialNpcImmune(attacker, monster)
                 && !L1AttackHelper.isSafeZoneAttackBlocked(attacker, monster);
-    }
-
-    private record AreaOrigin(L1PcInstance attacker, boolean admitsPlayers, L1ItemInstance weapon,
-            Definition definition, int enchant, L1Map terrain, int x, int y, long attackerId, long life,
-            int session, int terrainRevision, int weaponGeneration) {
-        private boolean isCurrent() {
-            return attacker.getMap() == terrain && !attacker.isLogoutStarted() && !attacker.isGhost()
-                    && !attacker.get_teleport() && attacker.getWeapon() == weapon && weapon.isEquipped()
-                    && weapon.getEnchantLevel() == enchant && life == L1PcInstance.focusWaveLifeOf(attacker)
-                    && session == attacker.getSessionStamp() && terrainRevision == attacker.terrainPublicationRevision()
-                    && weaponGeneration == attacker.getWeaponGeneration()
-                    && CWorld.getInstance().findObjectBySmartId(attackerId) == attacker
-                    && L1WorldMap.getInstance().findMap(terrain.getId()) == terrain;
-        }
-
-        private boolean admits(L1Character target) {
-            return admitsAreaTarget(attacker, admitsPlayers, definition, terrain, x, y, target);
-        }
-    }
-
-    /** Secondary targets resolve their own wards and HP exactly once, on their owners. */
-    private record AreaHit(AreaOrigin origin, L1Character target, long targetId, long life,
-            int terrainRevision, int session) implements WheelTask {
-        @Override public boolean isCancelled() {
-            return !origin.isCurrent() || life != L1PcInstance.focusWaveLifeOf(target)
-                    || terrainRevision != target.terrainPublicationRevision()
-                    || (target instanceof L1PcInstance pc && pc.getSessionStamp() != session)
-                    || CWorld.getInstance().findObjectBySmartId(targetId) != target || !origin.admits(target);
-        }
-
-        @Override public void run() {
-            // This is an immediate mailbox task and is never scheduled on a timer.
-        }
-
-        @Override public void runOnController(L1PcInstance actor) { apply(actor); }
-        @Override public void runOnNpc(L1NpcInstance actor) { apply(actor); }
-
-        private void apply(L1Character actor) {
-            if (actor != target || isCancelled()) return;
-            CWeaponProcHit.settleAreaSecondary(origin.attacker, target, origin.definition, origin.enchant);
-        }
     }
 
     private static boolean isNpcStatusCancelled(L1PcInstance attacker, L1MonsterInstance target,

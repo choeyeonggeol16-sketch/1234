@@ -156,9 +156,7 @@ public final class CEnchantedWeaponMagic {
         final long sourceId = world.smartIdOf(attacker);
         final long targetId = world.smartIdOf(target);
         if (sourceId == 0L || targetId == 0L) return false;
-        DelayedProc proc = DELAYED_PROC_POOL.poll();
-        if (proc == null) proc = new DelayedProc();
-        proc.references = 1; // The submitting stack owns the initial reference.
+        final ProcImpact proc = obtainImpact();
         try {
             proc.initialize(attacker, target, weapon, definition, enchant, sourceId, targetId);
             return CIOThreadCallback.getInstance().scheduleCharacterEffectTick(target, proc, definition.delayMillis());
@@ -167,13 +165,38 @@ public final class CEnchantedWeaponMagic {
         }
     }
 
-    // Bounded idle cache, not an execution queue. A miss preserves the old admission policy.
-    private static final MpmcArrayQueue<DelayedProc> DELAYED_PROC_POOL = new MpmcArrayQueue<>(2048);
+    /** One secondary target on its existing owner; no area-origin or per-hit wrapper. */
+    static void postAreaImpact(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
+            Definition definition, int enchant, L1Map terrain, int x, int y, boolean admitsPlayers,
+            long sourceId, long targetId, long sourceLife, long targetLife, int sourceSession,
+            int targetSession, int sourceTerrainRevision, int targetTerrainRevision, int weaponGeneration) {
+        final ProcImpact proc = obtainImpact();
+        try {
+            proc.initializeArea(attacker, target, weapon, definition, enchant, terrain, x, y,
+                    admitsPlayers, sourceId, targetId, sourceLife, targetLife, sourceSession,
+                    targetSession, sourceTerrainRevision, targetTerrainRevision, weaponGeneration);
+            // Same immediate admission/drop policy as the old AreaHit. No timer or retry.
+            CIOThreadCallback.getInstance().postCharacterEffectOnOwner(target, proc);
+        } finally {
+            proc.releaseWheelReference();
+        }
+    }
+
+    // Existing bounded idle cache, shared by delayed and immediate area impacts.
+    // A miss still allocates, so admission is not changed under concurrent load.
+    private static final MpmcArrayQueue<ProcImpact> PROC_IMPACT_POOL = new MpmcArrayQueue<>(2048);
+
+    private static ProcImpact obtainImpact() {
+        ProcImpact proc = PROC_IMPACT_POOL.poll();
+        if (proc == null) proc = new ProcImpact();
+        proc.references = 1; // Submitting stack owns the initial reference.
+        return proc;
+    }
 
     /** Every published wheel node or owner mailbox slot owns one reference. */
-    private static final class DelayedProc implements RetainedWheelTask {
-        private static final AtomicIntegerFieldUpdater<DelayedProc> REFERENCES =
-                AtomicIntegerFieldUpdater.newUpdater(DelayedProc.class, "references");
+    private static final class ProcImpact implements RetainedWheelTask {
+        private static final AtomicIntegerFieldUpdater<ProcImpact> REFERENCES =
+                AtomicIntegerFieldUpdater.newUpdater(ProcImpact.class, "references");
         private volatile int references;
         private L1PcInstance attacker;
         private L1Character target;
@@ -192,6 +215,9 @@ public final class CEnchantedWeaponMagic {
         private int remainingHits;
         private int retryCount;
         private boolean linkedProcsHandled;
+        // AREA definitions are immediate only. These fields are unused for delayed hits.
+        private int areaX, areaY, sourceTerrainRevision, targetTerrainRevision;
+        private boolean admitsPlayers;
 
         void initialize(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
                 Definition definition, int enchant, long sourceId, long targetId) {
@@ -215,12 +241,37 @@ public final class CEnchantedWeaponMagic {
             linkedProcsHandled = false;
         }
 
+        void initializeArea(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
+                Definition definition, int enchant, L1Map terrain, int x, int y, boolean admitsPlayers,
+                long sourceId, long targetId, long sourceLife, long targetLife, int sourceSession,
+                int targetSession, int sourceTerrainRevision, int targetTerrainRevision, int weaponGeneration) {
+            this.attacker = attacker;
+            this.target = target;
+            this.weapon = weapon;
+            this.definition = definition;
+            this.enchant = enchant;
+            this.terrain = terrain;
+            this.areaX = x;
+            this.areaY = y;
+            this.admitsPlayers = admitsPlayers;
+            this.sourceId = sourceId;
+            this.targetId = targetId;
+            this.sourceLife = sourceLife;
+            this.targetLife = targetLife;
+            this.sourceSession = sourceSession;
+            this.targetSession = targetSession;
+            this.sourceTerrainRevision = sourceTerrainRevision;
+            this.targetTerrainRevision = targetTerrainRevision;
+            this.weaponGeneration = weaponGeneration;
+            remainingHits = 1;
+        }
+
         @Override public void retainWheelReference() {
             int count;
             do {
                 count = references;
                 if (count <= 0 || count == Integer.MAX_VALUE)
-                    throw new IllegalStateException("Invalid delayed proc retain");
+                    throw new IllegalStateException("Invalid weapon proc retain");
             } while (!REFERENCES.compareAndSet(this, count, count + 1));
         }
 
@@ -228,7 +279,7 @@ public final class CEnchantedWeaponMagic {
             int count;
             do {
                 count = references;
-                if (count <= 0) throw new IllegalStateException("Invalid delayed proc release");
+                if (count <= 0) throw new IllegalStateException("Invalid weapon proc release");
             } while (!REFERENCES.compareAndSet(this, count, count - 1));
             if (count != 1) return;
 
@@ -243,10 +294,32 @@ public final class CEnchantedWeaponMagic {
             sourceId = targetId = sourceLife = targetLife = 0L;
             sourceSession = targetSession = weaponGeneration = remainingHits = retryCount = 0;
             linkedProcsHandled = false;
-            DELAYED_PROC_POOL.offer(this); // Full cache: allow the now-unreachable object to be collected.
+            areaX = areaY = sourceTerrainRevision = targetTerrainRevision = 0;
+            admitsPlayers = false;
+            PROC_IMPACT_POOL.offer(this); // Full cache: allow the now-unreachable object to be collected.
+        }
+
+        private boolean isAreaCancelled() {
+            return remainingHits <= 0 || terrain == null || attacker.getMap() != terrain
+                    || attacker.isLogoutStarted() || attacker.isGhost() || attacker.get_teleport()
+                    || attacker.getWeapon() != weapon || !weapon.isEquipped() || weapon.getEnchantLevel() != enchant
+                    || sourceLife != L1PcInstance.focusWaveLifeOf(attacker)
+                    || sourceSession != attacker.getSessionStamp()
+                    || sourceTerrainRevision != attacker.terrainPublicationRevision()
+                    || weaponGeneration != attacker.getWeaponGeneration()
+                    || CWorld.getInstance().findObjectBySmartId(sourceId) != attacker
+                    || L1WorldMap.getInstance().findMap(terrain.getId()) != terrain
+                    || targetLife != L1PcInstance.focusWaveLifeOf(target)
+                    || targetTerrainRevision != target.terrainPublicationRevision()
+                    || (target instanceof L1PcInstance pc && pc.getSessionStamp() != targetSession)
+                    || CWorld.getInstance().findObjectBySmartId(targetId) != target
+                    || !CWeaponProcSpecial.admitsAreaTarget(attacker, admitsPlayers, definition, terrain,
+                            areaX, areaY, target);
         }
 
         @Override public boolean isCancelled() {
+            if (definition == null) return true;
+            if (definition.kind() == Kind.AREA) return isAreaCancelled();
             if (remainingHits <= 0 || terrain == null || attacker.getMap() != terrain || target.getMap() != terrain
                     || attacker.getSessionStamp() != sourceSession || attacker.isLogoutStarted()
                     || attacker.getWeaponGeneration() != weaponGeneration
@@ -262,7 +335,7 @@ public final class CEnchantedWeaponMagic {
         }
 
         @Override public void run() {
-            if (isCancelled()) return;
+            if (isCancelled() || definition.kind() == Kind.AREA) return;
             final CIOThreadCallback callback = CIOThreadCallback.getInstance();
             if (!callback.postCharacterEffectOnOwner(target, this) && retryCount++ < 5) {
                 callback.scheduleCharacterEffectTick(target, this, 50L);
@@ -274,6 +347,11 @@ public final class CEnchantedWeaponMagic {
 
         private void apply(L1Character actor) {
             if (actor != target || isCancelled()) return;
+            if (definition.kind() == Kind.AREA) {
+                remainingHits = 0; // One accepted owner impact; never enqueue a timer.
+                CWeaponProcHit.settleAreaSecondary(attacker, target, definition, enchant);
+                return;
+            }
             if (target instanceof L1PcInstance pc) {
                 if (attacker.getZoneType() == 1 || pc.getZoneType() == 1 || pc.checkNonPvP(pc, attacker)) return;
             } else if (L1AttackHelper.isSafeZoneAttackBlocked(attacker, target)) {

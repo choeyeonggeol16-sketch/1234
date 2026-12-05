@@ -22,20 +22,21 @@ public final class CWeaponEnchantMagic {
             "min_damage", "max_damage", "element", "magic", "critical",
             "counter_magic", "erase_mode",
             "dice_count", "dice_sides", "fixed_damage", "status_skill", "status_ms",
+            "status_min_ms", "status_max_ms", "poison_interval_ms",
             "status_chance",
             "delay_ms", "hits", "interval_ms", "radius", "drain_min", "drain_max", "drain_divisor",
             "drain_staff_formula", "drain_mr_chance", "doll", "earring");
     private CWeaponEnchantMagic() {}
 
     public enum Kind {
-        RANGE, MP_DRAIN, MP_DRAIN_DAMAGE, HP_DRAIN, HP_DRAIN_DAMAGE, STATUS, AREA, MULTI_HIT,
-        DICE, FIXED, SPECIAL
+        RANGE, MP_DRAIN, MP_DRAIN_DAMAGE, HP_DRAIN, HP_DRAIN_DAMAGE, STATUS, AREA,
+        FIXED, SPECIAL
     }
 
     public enum Formula { RAW_RANGE, STAT_SP, MIND_BREAK }
     public enum EffectTarget { ATTACKER, TARGET }
     public enum EffectType { SKILL_SOUND, ATTACK_SKILL }
-    public enum EraseMode { NONE, MR, CONSUME_ON_EFFECT }
+    public enum EraseMode { NONE, APPLY }
     public enum Source { EXISTING, SUPPLIED_DB, BALANCE_ESTIMATE, HISTORICAL_MEASUREMENT }
 
     public record Definition(int itemId, String name, Kind kind, Formula formula, Source source, int minimumEnchant,
@@ -43,7 +44,8 @@ public final class CWeaponEnchantMagic {
             int chancePerEnchantPercent, int minimumDamage, int maximumDamage,
             int element, boolean magic, boolean critical, boolean counterMagic, EraseMode eraseMode,
             int diceCount, int diceSides,
-            int fixedDamage, int statusSkillId, int statusMillis, int delayMillis, int hitCount, int intervalMillis,
+            int fixedDamage, int statusSkillId, int statusMillis, int statusMinMillis, int statusMaxMillis,
+            int poisonIntervalMillis, int delayMillis, int hitCount, int intervalMillis,
             int areaRadius, int drainMinimum, int drainMaximum, int drainDivisor,
             boolean drainStaffFormula, boolean drainMrChance, boolean dollEligible, boolean earringEligible,
             int statusBaseChancePercent) implements Serializable {
@@ -66,6 +68,9 @@ public final class CWeaponEnchantMagic {
             requireRange("fixed_damage", fixedDamage, 0, 1_000_000);
             requireRange("status_skill", statusSkillId, 0, Integer.MAX_VALUE);
             requireRange("status_ms", statusMillis, 0, 300_000);
+            requireRange("status_min_ms", statusMinMillis, 0, 300_000);
+            requireRange("status_max_ms", statusMaxMillis, statusMinMillis, 300_000);
+            requireRange("poison_interval_ms", poisonIntervalMillis, 0, 300_000);
             requireRange("status_chance", statusBaseChancePercent, 0, 100);
             requireRange("delay_ms", delayMillis, 0, 30_000);
             requireRange("hits", hitCount, 1, 10);
@@ -94,7 +99,7 @@ public final class CWeaponEnchantMagic {
                     || element != L1Skills.ATTR_NONE || diceCount != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Fixed weapon damage uses only the configured min/max range");
             }
-            if ((kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE) && eraseMode != EraseMode.CONSUME_ON_EFFECT) {
+            if ((kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE) && eraseMode != EraseMode.APPLY) {
                 throw new IllegalArgumentException("MP drain must consume Erase Magic on a valid effect");
             }
             if (kind == Kind.MP_DRAIN_DAMAGE && (drainDivisor <= 0 || drainMinimum != 0 || drainMaximum != 0)) {
@@ -131,34 +136,34 @@ public final class CWeaponEnchantMagic {
                     || drainMinimum != 0 || drainMaximum != 0 || drainStaffFormula || drainMrChance)) {
                 throw new IllegalArgumentException("Heal-only HP drain requires immediate physical weapon damage");
             }
-            if (kind == Kind.DICE && (diceCount == 0 || diceSides == 0)) {
-                throw new IllegalArgumentException("Dice require a positive count and sides");
+            if ((diceCount == 0) != (diceSides == 0) || (diceCount > 0 && kind != Kind.RANGE)) {
+                throw new IllegalArgumentException("Dice require a RANGE trigger and positive count and sides");
             }
             if ((hitCount > 1) != (intervalMillis > 0) || (kind == Kind.AREA && areaRadius == 0)) {
                 throw new IllegalArgumentException("Incomplete repeat or area configuration");
             }
-            if (hitCount > 1 && (delayMillis == 0 || (kind != Kind.MULTI_HIT
+            if (hitCount > 1 && (delayMillis == 0 || (kind != Kind.RANGE
                     && kind != Kind.MP_DRAIN && kind != Kind.MP_DRAIN_DAMAGE && kind != Kind.HP_DRAIN_DAMAGE))) {
                 throw new IllegalArgumentException("Repeated hits need a delay and a supported damage kind");
-            }
-            if (kind == Kind.MULTI_HIT && hitCount < 2) {
-                throw new IllegalArgumentException("MULTI_HIT needs at least two hits");
             }
             if (statusBaseChancePercent > 0 && (kind != Kind.MP_DRAIN || statusSkillId != L1SkillId.DISEASE
                     || statusMillis == 0)) {
                 throw new IllegalArgumentException("Independent Disease needs an MP drain and a fixed duration");
             }
-            if (kind != Kind.STATUS && statusBaseChancePercent == 0 && (statusSkillId != 0 || statusMillis != 0)) {
+            if (kind != Kind.STATUS && statusBaseChancePercent == 0
+                    && (statusSkillId != 0 || statusMillis != 0 || statusMinMillis != 0
+                    || statusMaxMillis != 0 || poisonIntervalMillis != 0)) {
                 throw new IllegalArgumentException("An independent status needs an activation chance");
             }
-            if (kind == Kind.STATUS) {
-                final boolean validDuration = switch (statusSkillId) {
-                    case L1SkillId.TURN_UNDEAD -> statusMillis == 0 && maximumDamage == 0;
-                    case L1SkillId.STATUS_POISON -> statusMillis > 0 && minimumDamage > 0 && fixedDamage > 0;
-                    case 0 -> false;
-                    default -> statusMillis > 0 ? maximumDamage == 0 : minimumDamage > 0;
-                };
-                if (!validDuration) throw new IllegalArgumentException("Invalid duration for status " + statusSkillId);
+            if (kind == Kind.STATUS && (minimumDamage != 0 || maximumDamage != 0)) {
+                throw new IllegalArgumentException("Status timing must not use HP damage fields");
+            }
+            if (poisonIntervalMillis != 0 && statusSkillId != L1SkillId.STATUS_POISON) {
+                throw new IllegalArgumentException("Poison cadence requires poison");
+            }
+            if ((statusMinMillis == 0 && statusMaxMillis != 0)
+                    || (statusMillis != 0 && statusMaxMillis != 0)) {
+                throw new IllegalArgumentException("Use either a fixed status duration or an explicit positive range");
             }
             // Validate immutable execution contracts once, including reconstructed records.
             // Combat only needs the enchant gate and dynamic target/lifetime checks.
@@ -190,15 +195,14 @@ public final class CWeaponEnchantMagic {
                         || (effectId == 0 && statusSkillId != L1SkillId.STATUS_POISON)) {
                     throw new IllegalArgumentException("Unsupported weapon status trigger " + itemId);
                 }
-                final boolean hasInterval = minimumDamage > 0 && maximumDamage <= 300_000;
-                final boolean fixedDuration = statusMillis > 0 && maximumDamage == 0;
-                final boolean rangedDuration = statusMillis == 0 && hasInterval;
+                final boolean fixedDuration = statusMillis > 0 && statusMaxMillis == 0;
+                final boolean rangedDuration = statusMillis == 0 && statusMinMillis > 0;
                 final boolean supportedStatus = switch (itemId) {
-                    case 13, 44 -> statusSkillId == L1SkillId.STATUS_POISON && hasInterval
-                            && statusMillis > 0 && fixedDamage > 0;
+                    case 13, 44 -> statusSkillId == L1SkillId.STATUS_POISON && poisonIntervalMillis > 0
+                            && fixedDuration && fixedDamage > 0;
                     case 47 -> statusSkillId == L1SkillId.SILENCE && (fixedDuration || rangedDuration);
                     case 204, 544 -> statusSkillId == L1SkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
-                    case 603 -> statusSkillId == L1SkillId.TURN_UNDEAD && statusMillis == 0 && maximumDamage == 0;
+                    case 603 -> statusSkillId == L1SkillId.TURN_UNDEAD && statusMillis == 0 && statusMaxMillis == 0;
                     case 105, 147, 1010, 1011, 1013, 1014, 505013, 70002319, 70002320, 70002321 ->
                             statusSkillId == L1SkillId.DISEASE && fixedDuration;
                     case 1012 -> secondary && statusSkillId == L1SkillId.DISEASE && fixedDuration;
@@ -206,7 +210,7 @@ public final class CWeaponEnchantMagic {
                 };
                 if (!supportedStatus) throw new IllegalArgumentException("Unsupported weapon status trigger " + itemId);
             }
-            if (hitCount == 1 && delayMillis > 0 && kind != Kind.RANGE && kind != Kind.DICE
+            if (hitCount == 1 && delayMillis > 0 && kind != Kind.RANGE
                     && kind != Kind.HP_DRAIN_DAMAGE) {
                 throw new IllegalArgumentException("Unsupported delayed weapon trigger " + itemId);
             }
@@ -282,6 +286,7 @@ public final class CWeaponEnchantMagic {
                     EraseMode.valueOf(values.getOrDefault("erase_mode", "NONE")),
                     number(values, "dice_count"), number(values, "dice_sides"),
                     number(values, "fixed_damage"), number(values, "status_skill"), number(values, "status_ms"),
+                    number(values, "status_min_ms"), number(values, "status_max_ms"), number(values, "poison_interval_ms"),
                     number(values, "delay_ms"), number(values, "hits", 1), number(values, "interval_ms"), number(values, "radius"),
                     number(values, "drain_min"), number(values, "drain_max"), number(values, "drain_divisor"),
                     flag(values, "drain_staff_formula"), flag(values, "drain_mr_chance"), flag(values, "doll"), flag(values, "earring"),
@@ -296,8 +301,8 @@ public final class CWeaponEnchantMagic {
 
     private static boolean requiresMagic(Kind kind, boolean critical, boolean counterMagic, EraseMode erase,
             boolean doll, boolean earring) {
-        return critical || counterMagic || erase == EraseMode.MR || doll || earring
-                || (erase == EraseMode.CONSUME_ON_EFFECT && kind != Kind.MP_DRAIN && kind != Kind.MP_DRAIN_DAMAGE);
+        return critical || counterMagic || doll || earring
+                || (erase == EraseMode.APPLY && kind != Kind.MP_DRAIN && kind != Kind.MP_DRAIN_DAMAGE);
     }
 
     private static int number(Map<String, String> values, String key) {
