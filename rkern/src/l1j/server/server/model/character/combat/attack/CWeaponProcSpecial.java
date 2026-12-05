@@ -22,12 +22,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
+import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.GameUtils;
 
 /** Status effects and splash damage that settle after the original hit is accepted. */
-final class CWeaponProcSpecial {
+public final class CWeaponProcSpecial {
     private static final int HOLD_GROUND_EFFECT = 81182;
     private static final int MAX_DURATION_MILLIS = 300_000;
 
@@ -96,9 +97,29 @@ final class CWeaponProcSpecial {
             final long attackerId = world.smartIdOf(attacker);
             final long targetId = world.smartIdOf(target);
             if (attackerId == 0L || targetId == 0L || !rollStatus(definition, enchant)) return;
-            // Only a winning roll needs a task; revalidate the target and wards on its owner.
-            CIOThreadCallback.getInstance().postCharacterEffectOnOwner(monster,
-                    new MonsterStatus(attacker, monster, weapon, definition, enchant, attackerId, targetId));
+            // Capture exactly the same admission snapshot as the old owner task.
+            final long attackerLife = L1PcInstance.focusWaveLifeOf(attacker);
+            final long targetLife = L1PcInstance.focusWaveLifeOf(target);
+            final int session = attacker.getSessionStamp();
+            final int attackerTerrain = attacker.terrainPublicationRevision();
+            final int targetTerrain = target.terrainPublicationRevision();
+            final int weaponGeneration = attacker.getWeaponGeneration();
+            final L1Map terrain = attacker.getMap();
+            if (isNpcStatusCancelled(attacker, monster, weapon, definition, enchant,
+                    attackerId, targetId, attackerLife, targetLife, session,
+                    attackerTerrain, targetTerrain, weaponGeneration, terrain) || monster.isDestroyed()) return;
+
+            final CNPCServer server = CNPCServer.getInstance();
+            if (server.isOwnerThread(monster)) {
+                applyNpcStatusFromOwner(attacker, monster, weapon, definition, enchant,
+                        attackerId, targetId, attackerLife, targetLife, session,
+                        attackerTerrain, targetTerrain, weaponGeneration, terrain);
+            } else {
+                // Same NPC mailbox and admission policy, but no temporary WheelTask.
+                server.postNpcWeaponStatus(monster, attacker, weapon, definition, enchant,
+                        attackerId, targetId, attackerLife, targetLife, session,
+                        attackerTerrain, targetTerrain, weaponGeneration, terrain);
+            }
         }
     }
 
@@ -229,61 +250,32 @@ final class CWeaponProcSpecial {
         }
     }
 
-    /** Only successful rolls on an NPC need a handoff to its existing owner. */
-    private static final class MonsterStatus implements WheelTask {
-        private final L1PcInstance attacker;
-        private final L1MonsterInstance target;
-        private final L1ItemInstance weapon;
-        private final Definition definition;
-        private final int enchant;
-        private final long attackerId;
-        private final long targetId;
-        private final long attackerLife;
-        private final long targetLife;
-        private final int session;
-        private final int attackerTerrain;
-        private final int targetTerrain;
-        private final int weaponGeneration;
-        private final L1Map terrain;
+    private static boolean isNpcStatusCancelled(L1PcInstance attacker, L1MonsterInstance target,
+            L1ItemInstance weapon, Definition definition, int enchant, long attackerId, long targetId,
+            long attackerLife, long targetLife, int session, int attackerTerrain, int targetTerrain,
+            int weaponGeneration, L1Map terrain) {
+        if (terrain == null || attacker.getSessionStamp() != session || attacker.getMap() != terrain
+                || target.getMap() != terrain || attacker.terrainPublicationRevision() != attackerTerrain
+                || target.terrainPublicationRevision() != targetTerrain || attacker.getWeapon() != weapon
+                || attacker.getWeaponGeneration() != weaponGeneration
+                || !weapon.isEquipped() || weapon.getEnchantLevel() != enchant
+                || attackerLife != L1PcInstance.focusWaveLifeOf(attacker)
+                || targetLife != L1PcInstance.focusWaveLifeOf(target)
+                || !statusTargetAdmitted(attacker, target, definition.statusSkillId())) return true;
+        final CWorld world = CWorld.getInstance();
+        return world.findObjectBySmartId(attackerId) != attacker || world.findObjectBySmartId(targetId) != target
+                || L1WorldMap.getInstance().findMap(terrain.getId()) != terrain;
+    }
 
-        MonsterStatus(L1PcInstance attacker, L1MonsterInstance target, L1ItemInstance weapon,
-                Definition definition, int enchant, long attackerId, long targetId) {
-            this.attacker = attacker;
-            this.target = target;
-            this.weapon = weapon;
-            this.definition = definition;
-            this.enchant = enchant;
-            this.attackerId = attackerId;
-            this.targetId = targetId;
-            attackerLife = L1PcInstance.focusWaveLifeOf(attacker);
-            targetLife = L1PcInstance.focusWaveLifeOf(target);
-            session = attacker.getSessionStamp();
-            attackerTerrain = attacker.terrainPublicationRevision();
-            targetTerrain = target.terrainPublicationRevision();
-            weaponGeneration = attacker.getWeaponGeneration();
-            terrain = attacker.getMap();
-        }
-
-        @Override public boolean isCancelled() {
-            if (terrain == null || attacker.getSessionStamp() != session || attacker.getMap() != terrain
-                    || target.getMap() != terrain || attacker.terrainPublicationRevision() != attackerTerrain
-                    || target.terrainPublicationRevision() != targetTerrain || attacker.getWeapon() != weapon
-                    || attacker.getWeaponGeneration() != weaponGeneration
-                    || !weapon.isEquipped() || weapon.getEnchantLevel() != enchant
-                    || attackerLife != L1PcInstance.focusWaveLifeOf(attacker)
-                    || targetLife != L1PcInstance.focusWaveLifeOf(target)
-                    || !statusTargetAdmitted(attacker, target, definition.statusSkillId())) return true;
-            final CWorld world = CWorld.getInstance();
-            return world.findObjectBySmartId(attackerId) != attacker || world.findObjectBySmartId(targetId) != target
-                    || L1WorldMap.getInstance().findMap(terrain.getId()) != terrain;
-        }
-
-        @Override public void run() {
-            // This is an immediate mailbox task and is never scheduled on a timer.
-        }
-
-        @Override public void runOnNpc(L1NpcInstance npc) {
-            if (npc == target && !isCancelled()) applyStatusFromOwner(attacker, target, definition, enchant, true);
+    /** NPC owner-only completion of an already successful roll; never roll twice. */
+    public static void applyNpcStatusFromOwner(L1PcInstance attacker, L1MonsterInstance target,
+            L1ItemInstance weapon, Definition definition, int enchant, long attackerId, long targetId,
+            long attackerLife, long targetLife, int session, int attackerTerrain, int targetTerrain,
+            int weaponGeneration, L1Map terrain) {
+        if (!isNpcStatusCancelled(attacker, target, weapon, definition, enchant,
+                attackerId, targetId, attackerLife, targetLife, session,
+                attackerTerrain, targetTerrain, weaponGeneration, terrain)) {
+            applyStatusFromOwner(attacker, target, definition, enchant, true);
         }
     }
 }

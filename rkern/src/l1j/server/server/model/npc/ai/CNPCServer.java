@@ -13,6 +13,12 @@ import org.jctools.queues.MpscUnboundedArrayQueue;
 import org.jctools.queues.MpscArrayQueue;
 
 import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.character.combat.attack.CWeaponProcSpecial;
+import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
+import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.npc.ai.action.CCreatureController;
@@ -85,6 +91,36 @@ public final class CNPCServer {
         byte action;
         byte pendingAction;
         long delayMs;
+
+        // Successful weapon status admission snapshot. The existing npc and
+        // smartId fields carry the target and target smart ID.
+        L1PcInstance statusAttacker;
+        L1ItemInstance statusWeapon;
+        Definition statusDefinition;
+        L1Map statusTerrain;
+        long statusAttackerId;
+        long statusAttackerLife;
+        long statusTargetLife;
+        int statusEnchant;
+        int statusSession;
+        int statusAttackerTerrain;
+        int statusTargetTerrain;
+        int statusWeaponGeneration;
+
+        void clearWeaponStatus() {
+            statusAttacker = null;
+            statusWeapon = null;
+            statusDefinition = null;
+            statusTerrain = null;
+            statusAttackerId = 0L;
+            statusAttackerLife = 0L;
+            statusTargetLife = 0L;
+            statusEnchant = 0;
+            statusSession = 0;
+            statusAttackerTerrain = 0;
+            statusTargetTerrain = 0;
+            statusWeaponGeneration = 0;
+        }
     }
 
     private static final byte EVENT_CORPSE = 0;
@@ -95,6 +131,7 @@ public final class CNPCServer {
     private static final byte EVENT_WHEEL_NPC = 6;
     private static final byte EVENT_ACTION = 7;
     private static final byte EVENT_ARM_ACTION = 8;
+    private static final byte EVENT_WEAPON_STATUS = 9;
 
     private final MpmcArrayQueue<CorpseEvent> _corpseFree =
             new MpmcArrayQueue<>(CORPSE_POOL_CAPACITY);
@@ -562,6 +599,42 @@ public final class CNPCServer {
         }
     }
 
+    /** A successful weapon status roll crosses to the NPC owner in one existing lease.
+     * The caller captures and validates the snapshot before admission.
+     * Preserve the old WheelTask common-pool rejection policy (no skill reserve).
+     */
+    public boolean postNpcWeaponStatus(L1MonsterInstance npc, L1PcInstance attacker,
+            L1ItemInstance weapon, Definition definition, int enchant, long attackerId, long targetId,
+            long attackerLife, long targetLife, int session, int attackerTerrain, int targetTerrain,
+            int weaponGeneration, L1Map terrain) {
+        final Shard producer = beginPost();
+        if (producer == null) return false;
+        try {
+            if (npc == null || !_running || npc.isDestroyed()) return false;
+            final CorpseEvent e = _corpseFree.poll();
+            if (e == null) return false;
+            e.kind = EVENT_WEAPON_STATUS;
+            e.npc = npc;
+            e.smartId = targetId;
+            e.statusAttacker = attacker;
+            e.statusWeapon = weapon;
+            e.statusDefinition = definition;
+            e.statusTerrain = terrain;
+            e.statusAttackerId = attackerId;
+            e.statusAttackerLife = attackerLife;
+            e.statusTargetLife = targetLife;
+            e.statusEnchant = enchant;
+            e.statusSession = session;
+            e.statusAttackerTerrain = attackerTerrain;
+            e.statusTargetTerrain = targetTerrain;
+            e.statusWeaponGeneration = weaponGeneration;
+            publish(npc.getId(), e);
+            return true;
+        } finally {
+            endPost(producer);
+        }
+    }
+
     /** Existing pooled NPC completion transport also delivers rare effect ticks. */
     public boolean postNpcWheelTask(L1NpcInstance npc, CIOThreadCallback.WheelTask task) {
         final Shard producer = beginPost();
@@ -634,6 +707,10 @@ public final class CNPCServer {
             e.npc = null;
             e.maker = null;
             releaseWheelTaskReference(e);
+            if (e.kind == EVENT_WEAPON_STATUS) {
+                e.clearWeaponStatus();
+                e.smartId = 0L;
+            }
             e.skillOp = 0;
             e.skillId = 0;
             e.skillDuration = 0;
@@ -981,6 +1058,15 @@ public final class CNPCServer {
                                     event.skillOp, event.skillId, event.skillDuration);
                         }
                         break;
+                    case EVENT_WEAPON_STATUS:
+                        if (event.npc instanceof L1MonsterInstance monster) {
+                            CWeaponProcSpecial.applyNpcStatusFromOwner(event.statusAttacker, monster,
+                                    event.statusWeapon, event.statusDefinition, event.statusEnchant,
+                                    event.statusAttackerId, event.smartId, event.statusAttackerLife,
+                                    event.statusTargetLife, event.statusSession, event.statusAttackerTerrain,
+                                    event.statusTargetTerrain, event.statusWeaponGeneration, event.statusTerrain);
+                        }
+                        break;
                     case EVENT_WHEEL_NPC:
                         if (event.npc != null && event.wheelTask != null) {
                             event.wheelTask.runOnNpc(event.npc);
@@ -1032,6 +1118,7 @@ public final class CNPCServer {
                     event.npc = null;
                     event.maker = null;
                     releaseWheelTaskReference(event);
+                    if (event.kind == EVENT_WEAPON_STATUS) event.clearWeaponStatus();
                     event.action = 0;
                     event.pendingAction = 0;
                     event.delayMs = 0L;
@@ -1265,6 +1352,7 @@ public final class CNPCServer {
                 event.npc = null;
                 event.maker = null;
                 releaseWheelTaskReference(event);
+                if (event.kind == EVENT_WEAPON_STATUS) event.clearWeaponStatus();
                 event.generation = 0;
                 event.smartId = 0L;
                 event.timerId = 0;
