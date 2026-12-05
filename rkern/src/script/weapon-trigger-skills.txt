@@ -20,7 +20,7 @@ weapon	13	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=2	min_damage
 weapon	44	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=3	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
 # 47 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
 weapon	47	name=사일런스	source=BALANCE_ESTIMATE	effect=2177	base_chance=1	min_damage=500	max_damage=6000	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=64
-# 54 Estimated spread around the reported base mean of 97. Blessed spread and rate use its own source row.
+# 54 Estimated spread around the reported base mean of 97. V21 uses the identical normal profile for blessed 619.
 weapon	54	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=1	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 58: companion 2015 experimental 16D5+40, 1+E%, 500 ms
 weapon	58	name=헬 파이어	kind=DICE	formula=STAT_SP	source=HISTORICAL_MEASUREMENT	effect=11660	base_chance=1	chance_per_enchant=1	min_damage=56	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	sp_weight=100	dice_count=16	dice_sides=5	fixed_damage=40	delay_ms=500	doll=true	earring=true
@@ -83,16 +83,16 @@ weapon	614	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_cha
 # 615 Three hits, supplied per-hit range. The dedicated legacy graphic is 7179.
 weapon	615	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=4	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
 # 616: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	616	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=76	max_damage=99	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	616	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=54	max_damage=71	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 618: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	618	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
-# 619 Estimated spread around the reported base mean of 97. Blessed spread and rate use its own source row.
-weapon	619	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=1	chance_per_enchant=1	min_damage=87	max_damage=107	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	618	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=51	max_damage=67	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+# 619 Blessed Kurtz uses the same 85..109 range and chance as normal 54 (V21).
+weapon	619	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=1	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # Critical Sun Burst: 2014-15 Korean/Taiwan reverse estimate 86-121; 10%+E provisional for both variants.
 weapon	620	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=10	chance_per_enchant=1	min_damage=86	max_damage=121	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 weapon	621	name=마인드 브레이크	source=BALANCE_ESTIMATE	effect=6553	base_chance=1	chance_per_enchant=1	element=NONE	magic=true	critical=false	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=MIND_BREAK	drain_divisor=5
 # 622: master 5.2/5.3 flat rate; historical INT/SP dependence; supplied DB damage range is an estimate
-weapon	622	name=악몽	min_enchant=10	effect=13541	effect_target=TARGET	base_chance=3	min_damage=87	max_damage=113	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	622	name=악몽	min_enchant=10	effect=13541	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 625: shared Hell Fire estimate for the blessed variant; independent original tuning unverified
 weapon	625	name=헬 파이어	kind=DICE	formula=STAT_SP	source=BALANCE_ESTIMATE	effect=11660	base_chance=1	chance_per_enchant=1	min_damage=56	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	sp_weight=100	dice_count=16	dice_sides=5	fixed_damage=40	delay_ms=500	doll=true	earring=true
 # Blessed Revenge: same provisional profile as 76; independent blessed experiment not available.
@@ -189,7 +189,7 @@ weapon	203020	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	
 # 505010: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	505010	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=81	max_damage=106	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 505012: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	505012	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=108	max_damage=142	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	505012	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=81	max_damage=106	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 505013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	505013	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Soul Cutter: 2021 four-sample base mean estimate about 45; 35-55 and 1+E% are interim tuning, including blessed variant.
@@ -227,6 +227,7 @@ weapon	200002	name=악운	source=BALANCE_ESTIMATE	kind=SPECIAL	formula=RAW_RANGE
 # Normal Nightmare base 65..85 is a provisional joint relative-error fit under level80 Elf, pure INT=total INT, Illusionist WIS18, MR100, wind resist0, no extra gear DR/MH/SP/added damage beyond displayed SP; predicted means 39.76/194.06 (crit 0%/4%). Missing target and equipment data prevent an exact two-point inverse.
 # Other templates scale 65..85 by their previous base-range midpoint / 30, rounded, preserving relative weapon/blessing strength provisionally (not independent official measurements). All eight retain +10 gate and flat 3%, element and effect; STAT_SP, one existing magic DR/Immune pass, same magic interaction flags as Nightmare. No changes to fixed damage, protected series, or dagger.
 
+# V21: user-directed normal/blessed parity. Normal template is authoritative for proc damage and chance; overrides V20 blessing-specific midpoint ratios. 616=203006, 618=203017, 619=54, 622=1136, 505012=505010. All other identified normal/blessed or same-weapon variant pairs already match gameplay fields (58/625 differ in provenance only). Physical equipment, fixed damage, protected series and historical archive are unchanged.
 # Legacy source snapshot audit. These are comment-only and never parsed as live triggers.
 # Columns: item_id, disposition, exact tb_itemskill_model data fields, exact weapon_skill data fields.
 # Legacy columns follow their dump schema order after item ID. | separates columns and - means no row.
