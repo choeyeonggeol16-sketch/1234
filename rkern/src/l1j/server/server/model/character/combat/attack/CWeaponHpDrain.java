@@ -11,15 +11,10 @@ import l1j.server.server.utils.GameUtils;
 final class CWeaponHpDrain {
     private CWeaponHpDrain() {}
 
-    static int rollRecovery(L1PcInstance attacker, L1Character target, Definition definition, int effectiveMr) {
+    static int rollRecovery(L1Character target, Definition definition) {
         final int minimum = definition.drainMinimum();
         final int maximum = definition.drainMaximum();
         double recovery = GameRandom.nextIntOrFixed(minimum, maximum);
-        if (definition.magic()) {
-            // The heal-only magic profile used the old INT and MR formula before elemental resistance.
-            final double magicAmount = recovery + attacker.GetTotalStatInt() * GameUtils.MCS_STSSPELL_STATADDER;
-            recovery = GameUtils.getMagicDamage(magicAmount, effectiveMr);
-        }
         if (target.IsResistanceActive()) {
             final int resistance = switch (definition.element()) {
                 case L1Skills.ATTR_EARTH -> target.GetEarthResist();

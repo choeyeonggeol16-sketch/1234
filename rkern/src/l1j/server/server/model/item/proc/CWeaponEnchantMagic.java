@@ -19,10 +19,9 @@ public final class CWeaponEnchantMagic {
     private static final String PATH_PROPERTY = "rkern.weapon.enchantMagic";
     private static final Set<String> KEYS = Set.of("name", "kind", "formula", "source", "min_enchant",
             "effect", "effect_target", "effect_type", "base_chance", "chance_per_enchant", "chance_origin",
-            "chance_stat", "chance_stat_weight", "chance_stat_before_enchant", "min_damage", "max_damage",
-            "damage_stat", "damage_stat_weight", "element", "magic", "legacy_physical_mr", "critical",
-            "counter_magic", "erase_mode", "damage_enchant_floor", "damage_enchant_weight", "damage_per_enchant",
-            "sp_weight", "clamp_damage", "dice_count", "dice_sides", "fixed_damage", "status_skill", "status_ms",
+            "min_damage", "max_damage", "element", "magic", "critical",
+            "counter_magic", "erase_mode", "damage_per_enchant",
+            "sp_weight", "dice_count", "dice_sides", "fixed_damage", "status_skill", "status_ms",
             "status_chance",
             "delay_ms", "hits", "interval_ms", "radius", "drain_min", "drain_max", "drain_divisor",
             "drain_enhance_from", "drain_enhance_base", "drain_cap", "drain_mr_limit", "doll", "earring");
@@ -33,20 +32,17 @@ public final class CWeaponEnchantMagic {
         DICE, FIXED, SPECIAL
     }
 
-    public enum Formula { RAW_RANGE, LEGENDARY_SP, STAT_SP, DICE, MIND_BREAK }
+    public enum Formula { RAW_RANGE, STAT_SP, DICE, MIND_BREAK }
     public enum EffectTarget { ATTACKER, TARGET }
     public enum EffectType { SKILL_SOUND, ATTACK_SKILL }
-    public enum Stat { NONE, STR, DEX, CON, WIS, INT, CHA }
     public enum EraseMode { NONE, MR, CONSUME_ON_EFFECT }
     public enum Source { EXISTING, SUPPLIED_DB, BALANCE_ESTIMATE, HISTORICAL_MEASUREMENT }
 
     public record Definition(int itemId, String name, Kind kind, Formula formula, Source source, int minimumEnchant,
             int effectId, EffectTarget effectTarget, EffectType effectType, int baseChancePercent,
-            int chancePerEnchantPercent, int chanceEnchantOrigin, Stat chanceStat, int chanceStatWeightPercent,
-            boolean chanceStatBeforeEnchant, int minimumDamage, int maximumDamage, Stat damageStat,
-            int damageStatWeightPercent, int element, boolean magic, boolean usesLegacyPhysicalMr, boolean critical,
-            boolean counterMagic, EraseMode eraseMode, int damageEnchantFloor, int damageEnchantWeightPercent,
-            int damagePerEnchant, int spWeightPercent, boolean clampDamage, int diceCount, int diceSides,
+            int chancePerEnchantPercent, int chanceEnchantOrigin, int minimumDamage, int maximumDamage,
+            int element, boolean magic, boolean critical, boolean counterMagic, EraseMode eraseMode,
+            int damagePerEnchant, int spWeightPercent, int diceCount, int diceSides,
             int fixedDamage, int statusSkillId, int statusMillis, int delayMillis, int hitCount, int intervalMillis,
             int areaRadius, int drainMinimum, int drainMaximum, int drainDivisor, int drainEnhanceFrom,
             int drainEnhanceBase, int drainCap, int drainMrLimit, boolean dollEligible, boolean earringEligible,
@@ -65,12 +61,11 @@ public final class CWeaponEnchantMagic {
                 chanceEnchantOrigin = defaultChanceOrigin(minimumEnchant);
                 counterMagic = magic;
                 eraseMode = magic ? EraseMode.MR : EraseMode.NONE;
-                clampDamage = false;
                 hitCount = 1;
             }
             if (itemId <= 0 || name == null || name.isBlank() || name.chars().anyMatch(Character::isISOControl)
                     || kind == null || formula == null || source == null || effectTarget == null || effectType == null
-                    || chanceStat == null || damageStat == null || eraseMode == null) {
+                    || eraseMode == null) {
                 throw new IllegalArgumentException("Invalid weapon trigger identity or missing enum");
             }
             requireRange("min_enchant", minimumEnchant, 0, Byte.MAX_VALUE);
@@ -78,16 +73,8 @@ public final class CWeaponEnchantMagic {
             requireRange("base_chance", baseChancePercent, 0, 100);
             requireRange("chance_per_enchant", chancePerEnchantPercent, 0, 100);
             requireRange("chance_origin", chanceEnchantOrigin, 0, minimumEnchant);
-            requireRange("chance_stat_weight", chanceStatWeightPercent, 0, 100);
-            // Keep legacy record/script compatibility, but never retain an active chance stat bonus.
-            chanceStat = Stat.NONE;
-            chanceStatWeightPercent = 0;
-            chanceStatBeforeEnchant = false;
             requireRange("min_damage", minimumDamage, 0, 1_000_000);
             requireRange("max_damage", maximumDamage, minimumDamage, 1_000_000);
-            requireRange("damage_stat_weight", damageStatWeightPercent, 0, 100);
-            requireRange("damage_enchant_floor", damageEnchantFloor, 0, Byte.MAX_VALUE);
-            requireRange("damage_enchant_weight", damageEnchantWeightPercent, 0, 100);
             requireRange("damage_per_enchant", damagePerEnchant, 0, 10_000);
             requireRange("sp_weight", spWeightPercent, 0, 1_000);
             requireRange("dice_count", diceCount, 0, 100);
@@ -115,16 +102,12 @@ public final class CWeaponEnchantMagic {
             if (baseChancePercent == 0 && chancePerEnchantPercent == 0) {
                 throw new IllegalArgumentException("An enabled weapon trigger needs a nonzero chance");
             }
-            if ((!magic && requiresMagic(kind, critical, counterMagic, eraseMode, dollEligible, earringEligible))
-                    || (magic && usesLegacyPhysicalMr)) {
+            if (!magic && requiresMagic(kind, critical, counterMagic, eraseMode, dollEligible, earringEligible)) {
                 throw new IllegalArgumentException("Incompatible weapon attack flags");
             }
-            if (formula == Formula.STAT_SP && clampDamage) {
-                throw new IllegalArgumentException("STAT_SP must not clamp damage to its base range");
-            }
-            if (kind == Kind.FIXED && (formula != Formula.RAW_RANGE || magic || usesLegacyPhysicalMr
+            if (kind == Kind.FIXED && (formula != Formula.RAW_RANGE || magic
                     || element != L1Skills.ATTR_NONE || diceCount != 0 || fixedDamage != 0
-                    || damagePerEnchant != 0 || damageEnchantWeightPercent != 0 || damageStatWeightPercent != 0)) {
+                    || damagePerEnchant != 0)) {
                 throw new IllegalArgumentException("Fixed weapon damage uses only the configured min/max range");
             }
             if ((kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE) && eraseMode != EraseMode.CONSUME_ON_EFFECT) {
@@ -137,15 +120,16 @@ public final class CWeaponEnchantMagic {
                 throw new IllegalArgumentException("Repeated MP drain must be a pure delayed mana effect");
             }
             if (formula == Formula.MIND_BREAK && (kind != Kind.MP_DRAIN_DAMAGE || !magic
-                    || element != L1Skills.ATTR_NONE || drainMrLimit != 0 || clampDamage
-                    || minimumDamage != 0 || maximumDamage != 0 || damageStat != Stat.NONE
-                    || damageStatWeightPercent != 0 || damagePerEnchant != 0 || damageEnchantFloor != 0
-                    || damageEnchantWeightPercent != 0 || spWeightPercent != 0
+                    || element != L1Skills.ATTR_NONE || drainMrLimit != 0
+                    || minimumDamage != 0 || maximumDamage != 0 || damagePerEnchant != 0 || spWeightPercent != 0
                     || diceCount != 0 || diceSides != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Mind Break uses displayed SP only and ignores MR and element");
             }
+            if (kind == Kind.HP_DRAIN && magic) {
+                throw new IllegalArgumentException("Heal-only HP drain must be physical");
+            }
             if (kind == Kind.HP_DRAIN && drainDivisor > 0
-                    && (magic || delayMillis != 0 || drainMinimum != 0 || drainMaximum != 0)) {
+                    && (delayMillis != 0 || drainMinimum != 0 || drainMaximum != 0)) {
                 throw new IllegalArgumentException("Weapon damage based recovery needs an immediate physical hit");
             }
             if ((kind == Kind.DICE || formula == Formula.DICE) && (diceCount == 0 || diceSides == 0)) {
@@ -179,37 +163,17 @@ public final class CWeaponEnchantMagic {
             }
         }
 
-        public Definition(int itemId, String name, Kind kind, Formula formula, Source source, int minimumEnchant,
-                int effectId, EffectTarget effectTarget, EffectType effectType, int baseChancePercent,
-                int chancePerEnchantPercent, int chanceEnchantOrigin, Stat chanceStat, int chanceStatWeightPercent,
-                boolean chanceStatBeforeEnchant, int minimumDamage, int maximumDamage, Stat damageStat,
-                int damageStatWeightPercent, int element, boolean magic, boolean usesLegacyPhysicalMr, boolean critical,
-                boolean counterMagic, EraseMode eraseMode, int damageEnchantFloor, int damageEnchantWeightPercent,
-                int damagePerEnchant, int spWeightPercent, boolean clampDamage, int diceCount, int diceSides,
-                int fixedDamage, int statusSkillId, int statusMillis, int delayMillis, int hitCount, int intervalMillis,
-                int areaRadius, int drainMinimum, int drainMaximum, int drainDivisor, int drainEnhanceFrom,
-                int drainEnhanceBase, int drainCap, int drainMrLimit, boolean dollEligible, boolean earringEligible) {
-            this(itemId, name, kind, formula, source, minimumEnchant, effectId, effectTarget, effectType,
-                    baseChancePercent, chancePerEnchantPercent, chanceEnchantOrigin, chanceStat, chanceStatWeightPercent,
-                    chanceStatBeforeEnchant, minimumDamage, maximumDamage, damageStat, damageStatWeightPercent,
-                    element, magic, usesLegacyPhysicalMr, critical, counterMagic, eraseMode, damageEnchantFloor,
-                    damageEnchantWeightPercent, damagePerEnchant, spWeightPercent, clampDamage, diceCount, diceSides,
-                    fixedDamage, statusSkillId, statusMillis, delayMillis, hitCount, intervalMillis, areaRadius,
-                    drainMinimum, drainMaximum, drainDivisor, drainEnhanceFrom, drainEnhanceBase, drainCap, drainMrLimit,
-                    dollEligible, earringEligible, 0);
-        }
-
         public boolean allows(int enchant) {
             return minimumEnchant == 0 || enchant >= minimumEnchant;
         }
 
-        public int chancePercent(int enchant, int ignoredActorStat) {
+        public int chancePercent(int enchant) {
             if (!allows(enchant)) return 0;
             final long enchantChance = Math.max(0L, (long) enchant - chanceEnchantOrigin) * chancePerEnchantPercent;
             return (int) Math.clamp(baseChancePercent + enchantChance, 0L, 100L);
         }
 
-        public int statusChancePercent(int enchant, int ignoredActorStat) {
+        public int statusChancePercent(int enchant) {
             return allows(enchant) ? statusBaseChancePercent : 0;
         }
     }
@@ -261,16 +225,12 @@ public final class CWeaponEnchantMagic {
                     number(values, "effect"), EffectTarget.valueOf(values.getOrDefault("effect_target", "TARGET")),
                     EffectType.valueOf(values.getOrDefault("effect_type", "SKILL_SOUND")), number(values, "base_chance"),
                     number(values, "chance_per_enchant"), number(values, "chance_origin", defaultChanceOrigin(minimumEnchant)),
-                    Stat.valueOf(values.getOrDefault("chance_stat", "NONE")), number(values, "chance_stat_weight"),
-                    flag(values, "chance_stat_before_enchant"), number(values, "min_damage"), number(values, "max_damage"),
-                    Stat.valueOf(values.getOrDefault("damage_stat", "NONE")), number(values, "damage_stat_weight"),
-                    element(values.getOrDefault("element", "NONE")), magic,
-                    flag(values, "legacy_physical_mr"), flag(values, "critical"),
+                    number(values, "min_damage"), number(values, "max_damage"),
+                    element(values.getOrDefault("element", "NONE")), magic, flag(values, "critical"),
                     flag(values, "counter_magic"),
                     EraseMode.valueOf(values.getOrDefault("erase_mode", "NONE")),
-                    number(values, "damage_enchant_floor"),
-                    number(values, "damage_enchant_weight"), number(values, "damage_per_enchant"), number(values, "sp_weight"),
-                    flag(values, "clamp_damage"), number(values, "dice_count"), number(values, "dice_sides"),
+                    number(values, "damage_per_enchant"), number(values, "sp_weight"),
+                    number(values, "dice_count"), number(values, "dice_sides"),
                     number(values, "fixed_damage"), number(values, "status_skill"), number(values, "status_ms"),
                     number(values, "delay_ms"), number(values, "hits", 1), number(values, "interval_ms"), number(values, "radius"),
                     number(values, "drain_min"), number(values, "drain_max"), number(values, "drain_divisor"),

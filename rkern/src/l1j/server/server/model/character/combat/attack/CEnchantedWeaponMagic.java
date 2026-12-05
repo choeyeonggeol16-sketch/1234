@@ -25,7 +25,6 @@ import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EffectType;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EraseMode;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Formula;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Kind;
-import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Stat;
 
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -52,7 +51,7 @@ public final class CEnchantedWeaponMagic {
         if (definition == null || !definition.allows(enchant) || !supportsProc(definition)) return false;
         // Status effects combine the chance with resistance at the recipient's owner after the base hit.
         if (definition.kind() == Kind.STATUS) return true;
-        final int chance = definition.chancePercent(enchant, 0);
+        final int chance = definition.chancePercent(enchant);
         return GameRandom.isWinning(100, chance);
     }
 
@@ -72,7 +71,7 @@ public final class CEnchantedWeaponMagic {
 
         final boolean consumesErase = definition.eraseMode() != EraseMode.NONE;
         int effectiveMr = definition.formula() != Formula.MIND_BREAK
-                && (definition.magic() || definition.usesLegacyPhysicalMr()) ? target.GetMDefend() : 0;
+                && definition.magic() ? target.GetMDefend() : 0;
         // Consume once even when the mana drain has no associated HP damage or the target has no mana.
         if (consumesErase && target.consumeWeaponProcErase()) effectiveMr /= 2;
 
@@ -90,7 +89,7 @@ public final class CEnchantedWeaponMagic {
         final int drain = switch (kind) {
             case MP_DRAIN -> rollDrain(definition, enchant);
             case HP_DRAIN -> definition.drainDivisor() > 0
-                    ? weaponHpRecovery : CWeaponHpDrain.rollRecovery(attacker, target, definition, effectiveMr);
+                    ? weaponHpRecovery : CWeaponHpDrain.rollRecovery(target, definition);
             case MP_DRAIN_DAMAGE -> definition.drainDivisor() > 0
                     ? damage / definition.drainDivisor() : rollDrain(definition, enchant);
             default -> 0;
@@ -392,7 +391,7 @@ public final class CEnchantedWeaponMagic {
         if (definition.kind() == Kind.FIXED) return GameRandom.nextIntOrFixed(minimum, maximum);
         final boolean mindBreak = definition.formula() == Formula.MIND_BREAK;
         final int base = mindBreak ? 0 : definition.diceCount() > 0 ? rollDice(definition) : switch (definition.formula()) {
-            case LEGENDARY_SP, STAT_SP -> GameRandom.next(minimum, maximum);
+            case STAT_SP -> GameRandom.next(minimum, maximum);
             default -> definition.kind() == Kind.HP_DRAIN_DAMAGE
                     ? GameRandom.next(minimum, maximum) : GameRandom.nextIntOrFixed(minimum, maximum);
         };
@@ -411,26 +410,13 @@ public final class CEnchantedWeaponMagic {
             damage = CSkillEffect_i_m_attack.calculate(attackBalance, attacker, target,
                     scaledBase, definition.element(), effectiveMr, definition.spWeightPercent(), critical, 0, false);
         } else {
-            double raw = switch (definition.formula()) {
-                case LEGENDARY_SP -> base * (attacker.GetStatSp() * GameUtils.MCS_DYCSPELL_SPADDER)
-                        + attacker.GetStatMagicBonus() + attacker.GetTotalStatInt() * GameUtils.MCS_DYCSPELL_INTADDER;
-                default -> base;
-            };
-            raw += addedEnchantDamage;
-            if (definition.damageEnchantFloor() > 0 && enchant >= definition.damageEnchantFloor()) {
-                final long increments = (long) enchant - definition.damageEnchantFloor();
-                raw += raw * increments * definition.damageEnchantWeightPercent() * 0.01;
-            }
+            double raw = (double) base + addedEnchantDamage;
             raw = GameUtils.getAttrDamage(raw, elementalResistance(target, definition.element()));
-            raw += raw * stat(attacker, definition.damageStat()) * definition.damageStatWeightPercent() * 0.01;
             if (critical) raw = Math.floor(raw * 1.5);
             if (definition.magic()) {
                 raw = GameUtils.getMagicDamage(raw, effectiveMr);
-            } else if (definition.usesLegacyPhysicalMr()) {
-                raw = GameUtils.getLegacyItemMrDamage(raw, effectiveMr);
             }
-            damage = definition.clampDamage()
-                    ? (int) Math.clamp(raw, minimum, maximum) : Math.max(0, (int) raw);
+            damage = Math.max(0, (int) raw);
         }
         return definition.magic() && target instanceof L1PcInstance pc
                 ? DamageReductionHelper.applyAllDamageReductions(pc, attacker, false, true, damage)
@@ -443,18 +429,6 @@ public final class CEnchantedWeaponMagic {
             total += 1L + GameRandom.nextInt(definition.diceSides());
         }
         return Math.clamp(total, 0, Integer.MAX_VALUE);
-    }
-
-    static int stat(L1Character actor, Stat stat) {
-        return switch (stat) {
-            case NONE -> 0;
-            case STR -> actor.GetTotalStatStr();
-            case DEX -> actor.GetTotalStatDex();
-            case CON -> actor.GetTotalStatCon();
-            case WIS -> actor.GetTotalStatWis();
-            case INT -> actor.GetTotalStatInt();
-            case CHA -> actor.GetTotalStatCha();
-        };
     }
 
     private static int elementalResistance(L1Character target, int element) {

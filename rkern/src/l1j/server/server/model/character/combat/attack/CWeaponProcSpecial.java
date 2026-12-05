@@ -162,8 +162,8 @@ final class CWeaponProcSpecial {
         final int skill = definition.statusSkillId();
         if (!statusTargetAdmitted(attacker, target, skill)) return;
         final boolean secondary = definition.statusBaseChancePercent() > 0;
-        final int chance = secondary ? definition.statusChancePercent(enchant, 0)
-                : definition.chancePercent(enchant, 0);
+        final int chance = secondary ? definition.statusChancePercent(enchant)
+                : definition.chancePercent(enchant);
         if (chance <= 0) return;
         final int mr = definition.eraseMode() == EraseMode.MR ? target.GetMDefendBySkill() : target.GetMDefend();
         final boolean won = definition.magic() || secondary ? GameUtils.isMagicSuccess(attacker, target, chance, mr)
