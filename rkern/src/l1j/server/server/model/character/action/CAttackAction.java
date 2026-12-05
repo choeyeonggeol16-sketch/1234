@@ -49,14 +49,13 @@ import l1j.server.server.model.character.combat.mortalbody.MortalBodyProcEngine;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.CSpriteTiming;
 import l1j.server.server.model.character.companion.instance.CompanionAttackHandler;
+import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.helper.WeakExposeHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
-import l1j.server.server.model.inventory.EquipmentEnchantOptions;
-import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.model.map.CGeoData;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -1633,18 +1632,9 @@ public final class CAttackAction extends CNewAction {
                 Math.floor((1.0 + (3.0 / 32.0) * (intSp - 12)) * 100.0) / 100.0);
         int scaled = (int) Math.floor(dice * a);
 
-        // Keylink magic critical is 1.25x, not the spell critical's 1.5x.
-        int critChance = _pc.GetStatMCriticalProb() + _pc.getBaseMagicCritical();
-        if (_weaponId == 202012) {
-            critChance += EquipmentEnchantOptions.legendaryWeaponModifier(
-                    _weaponId, _weaponEnchant, ItemStat.MAGIC_CRITICAL_RATE);
-        }
-        if (_pc.hasSkillEffect(L1SkillId.LIND_MAAN)
-                || _pc.hasSkillEffect(L1SkillId.SHAPE_MAAN)
-                || _pc.hasSkillEffect(L1SkillId.LIFE_MAAN)) {
-            critChance++;
-        }
-        bIsCritical = critChance > 0 && GameRandom.nextInt(100) < Math.min(100, critChance);
+        // Keylink and spells share the chance, not the damage multiplier.
+        final int critChance = CSkillEffect_i_m_attack.characterMagicCriticalChance(_pc);
+        bIsCritical = critChance > 0 && GameRandom.nextInt(100) < critChance;
         if (bIsCritical) scaled = (int) Math.floor(scaled * 1.25);
 
         // 강화 및 추가 마법 데미지를 합산한 후 MR을 적용한다.
