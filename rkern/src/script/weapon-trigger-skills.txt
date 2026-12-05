@@ -164,7 +164,7 @@ weapon	123004	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchan
 weapon	123005	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
 weapon	123006	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
 weapon	123007	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
-weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=42	max_damage=61	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=47	max_damage=66	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
 weapon	123666	name=에바의 일격/분노	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
 # 123900 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	123900	name=실렌의 일격/분노	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=10	element=EARTH
@@ -193,8 +193,8 @@ weapon	505012	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	ba
 # 505013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	505013	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Soul Cutter: 2021 four-sample base mean estimate about 45; 35-55 and 1+E% are interim tuning, including blessed variant.
-weapon	505015	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=39	max_damage=58	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
-weapon	7000223	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=39	max_damage=58	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	505015	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=41	max_damage=61	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	7000223	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=41	max_damage=61	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 weapon	7000227	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
 
 # V14: 2012 Korean Halloween event archive rates, 7% fixed (variant parity provisional; permanent variants not independently certified).
@@ -234,6 +234,8 @@ weapon	200002	name=악운	source=BALANCE_ESTIMATE	kind=SPECIAL	formula=RAW_RANGE
 # V26: user-directed keylink progression. Phantom Shock 32..51 uses the 2016-02-19 Japanese-server forum samples (https://forum.gamer.com.tw/C.php?bsn=842&page=114&snA=649527): eight extra-hit estimates from INT42/SP29 and INT43/SP30 vs level73 wizard MR111. Under assumed WIS18, zero elemental resistance and no unknown extra gear/MH/DR, pooled inverse base mean 41.75, SD5.62, uniform endpoints rounded to 32..51.
 # V26 comparison at level70 illusionist INT43/SP30, same target, no critical/other defense: Phantom Shock delayed separate hit 99.4 after level DR4; Mind Break unchanged 114 marginal HP bonus (ignores MR); Soul Cutter 39..58 mean119.3; Lindvior soul 42..61 mean126.1. Soul/Lind ranges chosen by inverse solving approximate +5% tier means, not runtime multipliers or historical measurements. Actual ordering varies with MR, resistances and stats. 2014 low-MR sample is not reproduced by this fit (observed109.75 vs predicted82.75); prioritize later 2016 data.
 # All existing activation chances, effects, elements, delays, critical and linked-effect flags are retained; normal/blessed pairs share base damage. No changes to Mind Break, other dragon souls, or non-keylink profiles.
+
+# V27: user requests approximately 10% higher marginal proc damage per tier, superseding V26's 5% progression. Same reference: level70 illusionist INT43/SP30, level73 wizard MR111/WIS18, zero resistance and no critical/extra defense. Mind Break unchanged 114; Soul Cutter normal/blessed 41..61 mean124.9524 (+9.61%); Lindvior keylink 47..66 mean137.45 (+10.00% vs Soul Cutter). Integer base ranges fitted through existing STAT_SP; no runtime multipliers. Actual ratios depend on target and character stats.
 
 # Legacy source snapshot audit. These are comment-only and never parsed as live triggers.
 # Columns: item_id, disposition, exact tb_itemskill_model data fields, exact weapon_skill data fields.
