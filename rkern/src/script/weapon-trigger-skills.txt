@@ -216,6 +216,9 @@ weapon	200172	name=펌프킨 커스	source=BALANCE_ESTIMATE	kind=RANGE	formula=S
 # Teber Osiris staff and blessed staff: no-critical per 2014 report; Halloween staff and Ruler staff: conservative provisional no-critical (no independent pre-2019 critical test found). Other weapon types remain outside V15 scope.
 # Ordinary spell critical, damage, chance, enchant, MR/element and linked doll/earring flags remain unchanged.
 
+# V18: user-approved restoration of 2016 Dragon Slayer +10 proc. Flat 3%, supplied DB 50-120 FIRE, effect 15926; STAT_SP shared magic pipeline. Critical disabled provisionally (no historical sample). No stat/enchant chance weighting.
+weapon	66	name=드래곤의 일격	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	min_enchant=10	effect=15926	effect_target=TARGET	base_chance=3	min_damage=50	max_damage=120	element=FIRE	magic=true	critical=false	counter_magic=true	erase_mode=MR	doll=true	earring=true	sp_weight=100
+
 # Legacy source snapshot audit. These are comment-only and never parsed as live triggers.
 # Columns: item_id, disposition, exact tb_itemskill_model data fields, exact weapon_skill data fields.
 # Legacy columns follow their dump schema order after item ID. | separates columns and - means no row.
