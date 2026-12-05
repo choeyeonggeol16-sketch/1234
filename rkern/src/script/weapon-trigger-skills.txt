@@ -14,10 +14,10 @@
 # 12: Weapon roll + raw enchant + innate weapon bonus + effective element, divided by 8.
 # Apply on each landed hit as the server's initial configuration.
 weapon	12	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_divisor=8
-# 13 V34: retain supplied tick interval and elemental adjustment; no actor-stat duration scaling. Tick damage 30, lifetime 30s.
-weapon	13	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=2	min_damage=500	max_damage=8000	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
-# 44 V34: retain supplied tick interval and elemental adjustment; no actor-stat duration scaling. Tick damage 30, lifetime 30s.
-weapon	44	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=3	min_damage=500	max_damage=8000	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
+# 13: V35 user-approved legacy L1J comparison: fixed 3000 ms poison interval, 5 damage per tick, 30000 ms lifetime. Not certified official measurements.
+weapon	13	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=2	min_damage=3000	max_damage=3000	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=5
+# 44: V35 user-approved legacy L1J comparison: fixed 3000 ms poison interval, 5 damage per tick, 30000 ms lifetime. Not certified official measurements.
+weapon	44	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=3	min_damage=3000	max_damage=3000	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=5
 # 47 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
 weapon	47	name=사일런스	source=BALANCE_ESTIMATE	effect=2177	base_chance=1	min_damage=500	max_damage=6000	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=64
 # 54 Estimated spread around the reported base mean of 97. V21 uses the identical normal profile for blessed 619.
@@ -45,8 +45,8 @@ weapon	191	name=엘븐 애로우	source=BALANCE_ESTIMATE	effect=9361	base_chance
 weapon	203	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2	sp_weight=100
 # V17: normal Alice intentionally shares the complete stage-8 Meteor profile at user request.
 weapon	202	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2	sp_weight=100
-# 204 V34: retain supplied hold duration bounds and elemental adjustment; no actor-stat duration scaling. The status does not produce HP damage.
-weapon	204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	min_damage=500	max_damage=3000	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
+# 204 V35: fixed 5000 ms hold, based on reported Taiwanese player observation; retain existing activation and status checks.
+weapon	204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071	status_ms=5000
 weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	min_damage=5	max_damage=10
 weapon	315	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=4	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
 # 317 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
@@ -63,8 +63,8 @@ weapon	509	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=
 weapon	540	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=8
 # 542: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
 weapon	542	name=이블트릭	effect=8152	base_chance=5	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
-# 544 V34: retain supplied hold duration bounds and elemental adjustment; no actor-stat duration scaling. The status does not produce HP damage.
-weapon	544	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	chance_per_enchant=1	min_damage=500	max_damage=3000	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
+# 544 V35: fixed 5000 ms hold as user-approved comparison estimate, not a direct historical measurement.
+weapon	544	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=5	chance_per_enchant=1	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071	status_ms=5000
 # 545 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	545	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=8
 # Electric Shock: 2014 Taiwan reverse estimate 29-47; uniform range approximation.

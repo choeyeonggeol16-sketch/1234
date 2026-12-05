@@ -195,6 +195,10 @@ final class CWeaponProcSpecial {
 
     private static int durationMillis(L1Character target, Definition definition) {
         if (definition.maximumDamage() == 0) return definition.statusMillis();
+        // A fixed poison cadence is an interval, not a resistible duration.
+        if (definition.statusSkillId() == L1SkillId.STATUS_POISON
+                && definition.minimumDamage() == definition.maximumDamage())
+            return definition.minimumDamage();
         final int base = GameRandom.nextIntOrFixed(definition.minimumDamage(), definition.maximumDamage());
         final double resisted = GameUtils.getAttrDamage((double) base, resistance(target, definition.element()));
         return (int) Math.clamp(resisted, 0, MAX_DURATION_MILLIS);
