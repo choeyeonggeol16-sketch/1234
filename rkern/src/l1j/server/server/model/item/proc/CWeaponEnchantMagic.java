@@ -36,7 +36,7 @@ public final class CWeaponEnchantMagic {
         DICE, FIXED, SPECIAL
     }
 
-    public enum Formula { LEGACY_RANGE, RAW_RANGE, INT_ADDER, LEGENDARY_SP, STAT_SP, DICE, MIND_BREAK }
+    public enum Formula { LEGACY_RANGE, RAW_RANGE, LEGENDARY_SP, STAT_SP, DICE, MIND_BREAK }
     public enum EffectTarget { ATTACKER, TARGET }
     public enum EffectType { SKILL_SOUND, ATTACK_SKILL }
     public enum Stat { NONE, STR, DEX, CON, WIS, INT, CHA }

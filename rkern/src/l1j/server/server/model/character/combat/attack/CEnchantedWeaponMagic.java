@@ -308,7 +308,7 @@ public final class CEnchantedWeaponMagic {
         if (definition.kind() == Kind.FIXED) return GameRandom.nextIntOrFixed(minimum, maximum);
         final boolean mindBreak = definition.formula() == Formula.MIND_BREAK;
         final int base = mindBreak ? 0 : definition.diceCount() > 0 ? rollDice(definition) : switch (definition.formula()) {
-            case INT_ADDER, LEGENDARY_SP, STAT_SP -> GameRandom.next(minimum, maximum);
+            case LEGENDARY_SP, STAT_SP -> GameRandom.next(minimum, maximum);
             default -> definition.kind() == Kind.HP_DRAIN_DAMAGE
                     ? GameRandom.next(minimum, maximum) : GameRandom.nextIntOrFixed(minimum, maximum);
         };
@@ -330,7 +330,6 @@ public final class CEnchantedWeaponMagic {
             double raw = switch (definition.formula()) {
                 case LEGENDARY_SP -> base * (attacker.GetStatSp() * GameUtils.MCS_DYCSPELL_SPADDER)
                         + attacker.GetStatMagicBonus() + attacker.GetTotalStatInt() * GameUtils.MCS_DYCSPELL_INTADDER;
-                case INT_ADDER -> base + attacker.GetTotalStatInt() * GameUtils.MCS_STSSPELL_STATADDER;
                 case LEGACY_RANGE -> definition.magic()
                         ? base + attacker.GetTotalStatInt() * GameUtils.MCS_STSSPELL_STATADDER : base;
                 default -> base;
