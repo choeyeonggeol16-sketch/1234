@@ -11,6 +11,8 @@
 # 2017 PC-reference discussion quotes ~80%: https://www.inven.co.kr/board/lineagem/5056/1533 ; choose 75% from the 2014 PowerBook reference, not a certified per-item rate.
 # Keep existing recovery credit bounded by committed target HP loss; no extra-damage settlement or magical drain changes.
 # Pure MP_DRAIN drain_divisor > 0 divides the actual MP debit when crediting the attacker.
+# V43: mana-staff absorption = min(9, inclusive random 1..max(1,enchant+3)); halve on effective MR% resistance success.
+# Historical KR/JP/TW experimental reconstruction; shared balance estimate for Hero Staff, Eva and Knight Staff per user approval.
 # Hell Fire is one delayed owner hit. Chaser, Evil Trick and Evil Reverse use three scheduled hits.
 # The enabled weapon definitions above the ledger supply the executed configuration.
 # V13: weapon proc admission ignores actor stat weighting for all definitions; base/enchant and target resistance are retained. Legacy audit rows below are archival. Xeros 10+E% retained (2014 Taiwan +0 99/1000, +7 183/1000; Korean 2015 +1% per enchant; blessed parity provisional).
@@ -37,8 +39,8 @@ weapon	76	name=리벤지	source=BALANCE_ESTIMATE	effect=10145	base_chance=5	min_
 weapon	121	name=콘 오브 콜드	source=BALANCE_ESTIMATE	effect=1810	base_chance=7	chance_per_enchant=2	min_damage=48	max_damage=67	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # Raging Eruption: old 2013 Eruption base mean ~60, no critical observed; 2016 +2% per enchant. Approximate post-rework damage/critical.
 weapon	124	name=레이징 이럽션	source=BALANCE_ESTIMATE	effect=7980	base_chance=8	chance_per_enchant=2	min_damage=55	max_damage=65	element=EARTH	magic=true	critical=false	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
-weapon	126	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
-weapon	127	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
+weapon	126	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
+weapon	127	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
 # Crystal Staff: historical reverse estimate 101-135 (mean ~118); retain enchant damage. Provisional 15+E% proc; 2017 +1%/enchant documented, base is not certified.
 weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	sp_weight=100	chance_per_enchant=1
 # 147 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
@@ -52,7 +54,7 @@ weapon	202	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_d
 # 204 V35: fixed 5000 ms hold, based on reported Taiwanese player observation; retain existing activation and status checks.
 weapon	204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071	status_ms=5000
 weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	min_damage=5	max_damage=10
-weapon	315	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=4	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
+weapon	315	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
 # 317 V39: physical weapon-component HP recovery; actual accepted HP loss caps credit.
 weapon	317	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=75	drain_divisor=8
 # 506 Three hits. The interim 33–67 range has mean 50 and SD 10.10. Observed mean 50.08, SD 9.808.
@@ -170,7 +172,7 @@ weapon	123005	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchan
 weapon	123006	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
 weapon	123007	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
 weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=47	max_damage=66	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
-weapon	123666	name=에바의 일격/분노	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
+weapon	123666	name=에바의 일격/분노	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
 # 123900 V39: physical weapon-component HP recovery; actual accepted HP loss caps credit.
 weapon	123900	name=실렌의 일격/분노	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=75	drain_divisor=8
 # Resonance Shock: 2014 Taiwan reverse estimate 24-50; uniform range approximation.
@@ -201,7 +203,7 @@ weapon	505013	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10
 weapon	505015	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=41	max_damage=61	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 weapon	7000213	name=심판	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	effect=16020	base_chance=5	chance_per_enchant=1	min_damage=47	max_damage=66	element=NONE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	sp_weight=100
 weapon	7000223	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=41	max_damage=61	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
-weapon	7000227	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
+weapon	7000227	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
 
 # V14: 2012 Korean Halloween event archive rates, 7% fixed (variant parity provisional; permanent variants not independently certified).
 # Halloween 256 uses supplied model range/effect; 257/258/200172 use legacy weapon_skill fixed + exclusive random range and effect 2750 as provisional damage profiles.

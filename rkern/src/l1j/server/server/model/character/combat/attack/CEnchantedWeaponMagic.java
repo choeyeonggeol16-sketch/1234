@@ -72,7 +72,7 @@ public final class CEnchantedWeaponMagic {
 
         final boolean consumesErase = definition.eraseMode() != EraseMode.NONE;
         int effectiveMr = definition.formula() != Formula.MIND_BREAK
-                && definition.magic() ? target.GetMDefend() : 0;
+                && (definition.magic() || definition.drainStaffFormula()) ? target.GetMDefend() : 0;
         // Consume once even when the mana drain has no associated HP damage or the target has no mana.
         if (consumesErase && target.consumeWeaponProcErase()) effectiveMr /= 2;
 
@@ -88,10 +88,11 @@ public final class CEnchantedWeaponMagic {
                 && CCreatureTrigger.TriggerSkillByMagicDamage(attacker, pc)) return 0L;
 
         final int drain = switch (kind) {
-            case MP_DRAIN -> rollDrain(definition, enchant);
+            case MP_DRAIN -> definition.drainStaffFormula()
+                    ? rollStaffDrain(enchant, effectiveMr) : rollDrain(definition);
             case HP_DRAIN -> weaponHpRecovery;
             case MP_DRAIN_DAMAGE -> definition.drainDivisor() > 0
-                    ? damage / definition.drainDivisor() : rollDrain(definition, enchant);
+                    ? damage / definition.drainDivisor() : rollDrain(definition);
             default -> 0;
         };
         final boolean valid = damage > 0 || drain > 0 || kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE;
@@ -375,13 +376,15 @@ public final class CEnchantedWeaponMagic {
                         && npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE)));
     }
 
-    private static int rollDrain(Definition definition, int enchant) {
-        long drain = GameRandom.nextIntOrFixed(definition.drainMinimum(), definition.drainMaximum());
-        if (definition.drainEnhanceBase() > 0 && enchant >= definition.drainEnhanceFrom()) {
-            drain += (long) enchant - definition.drainEnhanceFrom() + definition.drainEnhanceBase();
-        }
-        if (definition.drainCap() > 0) drain = Math.min(drain, definition.drainCap());
-        return Math.clamp(drain, 0, DRAIN_MASK);
+    private static int rollDrain(Definition definition) {
+        return GameRandom.nextIntOrFixed(definition.drainMinimum(), definition.drainMaximum());
+    }
+
+    private static int rollStaffDrain(int enchant, int effectiveMr) {
+        // The cap applies after the inclusive roll: higher enchant increases the frequency of cap hits.
+        final int maximum = Math.clamp((long) enchant + 3L, 1, Integer.MAX_VALUE);
+        final int amount = Math.min(9, GameRandom.next(1, maximum));
+        return GameRandom.isWinning(100, Math.clamp(effectiveMr, 0, 100)) ? amount / 2 : amount;
     }
 
     private static int resolveDamage(L1PcInstance attacker, L1Character target, Definition definition, int enchant,

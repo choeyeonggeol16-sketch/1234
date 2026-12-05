@@ -24,7 +24,7 @@ public final class CWeaponEnchantMagic {
             "sp_weight", "dice_count", "dice_sides", "fixed_damage", "status_skill", "status_ms",
             "status_chance",
             "delay_ms", "hits", "interval_ms", "radius", "drain_min", "drain_max", "drain_divisor",
-            "drain_enhance_from", "drain_enhance_base", "drain_cap", "drain_mr_chance", "doll", "earring");
+            "drain_staff_formula", "drain_mr_chance", "doll", "earring");
     private CWeaponEnchantMagic() {}
 
     public enum Kind {
@@ -44,8 +44,8 @@ public final class CWeaponEnchantMagic {
             int element, boolean magic, boolean critical, boolean counterMagic, EraseMode eraseMode,
             int damagePerEnchant, int spWeightPercent, int diceCount, int diceSides,
             int fixedDamage, int statusSkillId, int statusMillis, int delayMillis, int hitCount, int intervalMillis,
-            int areaRadius, int drainMinimum, int drainMaximum, int drainDivisor, int drainEnhanceFrom,
-            int drainEnhanceBase, int drainCap, boolean drainMrChance, boolean dollEligible, boolean earringEligible,
+            int areaRadius, int drainMinimum, int drainMaximum, int drainDivisor,
+            boolean drainStaffFormula, boolean drainMrChance, boolean dollEligible, boolean earringEligible,
             int statusBaseChancePercent) implements Serializable {
         @Serial private static final long serialVersionUID = 1L;
 
@@ -90,9 +90,6 @@ public final class CWeaponEnchantMagic {
             requireRange("drain_min", drainMinimum, 0, 10_000);
             requireRange("drain_max", drainMaximum, drainMinimum, 10_000);
             requireRange("drain_divisor", drainDivisor, 0, 1_000);
-            requireRange("drain_enhance_from", drainEnhanceFrom, 0, Byte.MAX_VALUE);
-            requireRange("drain_enhance_base", drainEnhanceBase, 0, 1_000);
-            requireRange("drain_cap", drainCap, 0, 10_000);
             switch (element) {
                 case L1Skills.ATTR_NONE, L1Skills.ATTR_EARTH, L1Skills.ATTR_FIRE, L1Skills.ATTR_WATER,
                      L1Skills.ATTR_WIND -> { }
@@ -122,24 +119,29 @@ public final class CWeaponEnchantMagic {
                     || areaRadius != 0 || critical || dollEligible || earringEligible)) {
                 throw new IllegalArgumentException("Repeated MP drain must be a pure delayed mana effect");
             }
+            // Mana-staff absorption rolls an enchant-based range and then applies a target MR half-resist.
+            if (drainStaffFormula && (kind != Kind.MP_DRAIN || formula != Formula.RAW_RANGE || magic
+                    || element != L1Skills.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
+                    || delayMillis != 0 || hitCount != 1 || drainMinimum != 0 || drainMaximum != 0
+                    || drainDivisor != 0 || drainMrChance || statusBaseChancePercent != 0)) {
+                throw new IllegalArgumentException("Mana-staff absorption requires an immediate pure MP drain");
+            }
             // MR-sensitive mana absorption has exactly one target-side roll and one MP per success.
             if (drainMrChance && (kind != Kind.MP_DRAIN || formula != Formula.RAW_RANGE || magic
                     || element != L1Skills.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
                     || delayMillis != 0 || hitCount != 1 || drainMinimum != 1 || drainMaximum != 1
-                    || drainDivisor != 0 || drainEnhanceFrom != 0 || drainEnhanceBase != 0
-                    || drainCap != 0 || statusBaseChancePercent != 0)) {
+                    || drainDivisor != 0 || drainStaffFormula || statusBaseChancePercent != 0)) {
                 throw new IllegalArgumentException("MR-sensitive MP drain requires an immediate one-MP absorption");
             }
             if (formula == Formula.MIND_BREAK && (kind != Kind.MP_DRAIN_DAMAGE || !magic
-                    || element != L1Skills.ATTR_NONE || drainMrChance
+                    || element != L1Skills.ATTR_NONE || drainStaffFormula || drainMrChance
                     || minimumDamage != 0 || maximumDamage != 0 || damagePerEnchant != 0 || spWeightPercent != 0
                     || diceCount != 0 || diceSides != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Mind Break uses displayed SP only and ignores MR and element");
             }
             if (kind == Kind.HP_DRAIN && (magic || formula != Formula.RAW_RANGE
                     || element != L1Skills.ATTR_NONE || drainDivisor <= 0 || delayMillis != 0
-                    || drainMinimum != 0 || drainMaximum != 0 || drainEnhanceFrom != 0
-                    || drainEnhanceBase != 0 || drainCap != 0 || drainMrChance)) {
+                    || drainMinimum != 0 || drainMaximum != 0 || drainStaffFormula || drainMrChance)) {
                 throw new IllegalArgumentException("Heal-only HP drain requires immediate physical weapon damage");
             }
             if ((kind == Kind.DICE || formula == Formula.DICE) && (diceCount == 0 || diceSides == 0)) {
@@ -244,8 +246,7 @@ public final class CWeaponEnchantMagic {
                     number(values, "fixed_damage"), number(values, "status_skill"), number(values, "status_ms"),
                     number(values, "delay_ms"), number(values, "hits", 1), number(values, "interval_ms"), number(values, "radius"),
                     number(values, "drain_min"), number(values, "drain_max"), number(values, "drain_divisor"),
-                    number(values, "drain_enhance_from"), number(values, "drain_enhance_base"), number(values, "drain_cap"),
-                    flag(values, "drain_mr_chance"), flag(values, "doll"), flag(values, "earring"),
+                    flag(values, "drain_staff_formula"), flag(values, "drain_mr_chance"), flag(values, "doll"), flag(values, "earring"),
                     number(values, "status_chance"));
             if (definitions.putIfAbsent(id, definition) != null) {
                 throw new IllegalArgumentException("Duplicate trigger for weapon " + id);
