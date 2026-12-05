@@ -570,6 +570,13 @@ public final class CNPCServer {
         if (npc == null || task == null || !_running) return false;
         final CorpseEvent e = _corpseFree.poll();
         if (e == null) return false;
+        try {
+            if (task instanceof CIOThreadCallback.RetainedWheelTask retained)
+                retained.retainWheelReference();
+        } catch (RuntimeException | Error failure) {
+            _corpseFree.offer(e);
+            throw failure;
+        }
         e.kind = EVENT_WHEEL_NPC;
         e.npc = npc;
         e.wheelTask = task;
@@ -610,6 +617,13 @@ public final class CNPCServer {
         return event;
     }
 
+    private static void releaseWheelTaskReference(CorpseEvent event) {
+        final CIOThreadCallback.WheelTask task = event.wheelTask;
+        event.wheelTask = null;
+        if (task instanceof CIOThreadCallback.RetainedWheelTask retained)
+            retained.releaseWheelReference();
+    }
+
     private void publish(int objectId, CorpseEvent e) {
         final int index = objectId & (WORKERS - 1);
         final Shard shard = _shards[index];
@@ -619,7 +633,7 @@ public final class CNPCServer {
             // operation if the invariant is violated by a future producer.
             e.npc = null;
             e.maker = null;
-            e.wheelTask = null;
+            releaseWheelTaskReference(e);
             e.skillOp = 0;
             e.skillId = 0;
             e.skillDuration = 0;
@@ -1017,7 +1031,7 @@ public final class CNPCServer {
                 } finally {
                     event.npc = null;
                     event.maker = null;
-                    event.wheelTask = null;
+                    releaseWheelTaskReference(event);
                     event.action = 0;
                     event.pendingAction = 0;
                     event.delayMs = 0L;
@@ -1250,7 +1264,7 @@ public final class CNPCServer {
             while ((event = _corpse.poll()) != null) {
                 event.npc = null;
                 event.maker = null;
-                event.wheelTask = null;
+                releaseWheelTaskReference(event);
                 event.generation = 0;
                 event.smartId = 0L;
                 event.timerId = 0;

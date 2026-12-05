@@ -1061,6 +1061,15 @@ public final class CIOThreadCallback {
         default void runOnNpc(L1NpcInstance npc) { run(); }
 	}
 
+    /** Opt-in ownership for reusable tasks. A producer holds its reference until
+     * admission returns; every asynchronously published container owns another.
+     * Release only after execution/discard and after clearing its stored reference.
+     * Inline execution borrows the caller's reference. */
+    public interface RetainedWheelTask extends WheelTask {
+        void retainWheelReference();
+        void releaseWheelReference();
+    }
+
 	/**
 	 * One object per registered PC/session, reused for every heartbeat.
 	 * No per-heartbeat allocation. Game phases are intentionally wired in

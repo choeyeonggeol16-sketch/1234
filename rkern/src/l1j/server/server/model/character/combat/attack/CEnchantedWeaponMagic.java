@@ -2,6 +2,9 @@ package l1j.server.server.model.character.combat.attack;
 
 import static l1j.server.server.model.item.proc.CItemTriggerSkill.Kind.MAGIC_CRITICAL;
 
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
+import org.jctools.queues.MpmcArrayQueue;
+
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -29,7 +32,7 @@ import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
+import l1j.server.server.model.network.thread.CIOThreadCallback.RetainedWheelTask;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
@@ -157,31 +160,44 @@ public final class CEnchantedWeaponMagic {
         final long sourceId = world.smartIdOf(attacker);
         final long targetId = world.smartIdOf(target);
         if (sourceId == 0L || targetId == 0L) return false;
-        final DelayedProc proc = new DelayedProc(attacker, target, weapon, definition, enchant, sourceId, targetId);
-        return CIOThreadCallback.getInstance().scheduleCharacterEffectTick(target, proc, definition.delayMillis());
+        DelayedProc proc = DELAYED_PROC_POOL.poll();
+        if (proc == null) proc = new DelayedProc();
+        proc.references = 1; // The submitting stack owns the initial reference.
+        try {
+            proc.initialize(attacker, target, weapon, definition, enchant, sourceId, targetId);
+            return CIOThreadCallback.getInstance().scheduleCharacterEffectTick(target, proc, definition.delayMillis());
+        } finally {
+            proc.releaseWheelReference();
+        }
     }
 
-    /** Allocated only after a delayed weapon proc actually wins its activation roll. */
-    private static final class DelayedProc implements WheelTask {
-        private final L1PcInstance attacker;
-        private final L1Character target;
-        private final L1ItemInstance weapon;
-        private final Definition definition;
-        private final int enchant;
-        private final long sourceId;
-        private final long targetId;
-        private final long sourceLife;
-        private final long targetLife;
-        private final L1Map terrain;
-        private final int sourceSession;
-        private final int targetSession;
-        private final int weaponGeneration;
-        private final MagicBalance magicBalance;
+    // Bounded idle cache, not an execution queue. A miss preserves the old admission policy.
+    private static final MpmcArrayQueue<DelayedProc> DELAYED_PROC_POOL = new MpmcArrayQueue<>(2048);
+
+    /** Every published wheel node or owner mailbox slot owns one reference. */
+    private static final class DelayedProc implements RetainedWheelTask {
+        private static final AtomicIntegerFieldUpdater<DelayedProc> REFERENCES =
+                AtomicIntegerFieldUpdater.newUpdater(DelayedProc.class, "references");
+        private volatile int references;
+        private L1PcInstance attacker;
+        private L1Character target;
+        private L1ItemInstance weapon;
+        private Definition definition;
+        private int enchant;
+        private long sourceId;
+        private long targetId;
+        private long sourceLife;
+        private long targetLife;
+        private L1Map terrain;
+        private int sourceSession;
+        private int targetSession;
+        private int weaponGeneration;
+        private MagicBalance magicBalance;
         private int remainingHits;
         private int retryCount;
         private boolean linkedProcsHandled;
 
-        DelayedProc(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
+        void initialize(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
                 Definition definition, int enchant, long sourceId, long targetId) {
             this.attacker = attacker;
             this.target = target;
@@ -199,6 +215,39 @@ public final class CEnchantedWeaponMagic {
             // Keep one balance generation for the whole activation, including every repeat.
             magicBalance = definition.formula() == Formula.STAT_SP ? CSkillDB.getInstance().magicBalance() : null;
             remainingHits = definition.hitCount();
+            retryCount = 0;
+            linkedProcsHandled = false;
+        }
+
+        @Override public void retainWheelReference() {
+            int count;
+            do {
+                count = references;
+                if (count <= 0 || count == Integer.MAX_VALUE)
+                    throw new IllegalStateException("Invalid delayed proc retain");
+            } while (!REFERENCES.compareAndSet(this, count, count + 1));
+        }
+
+        @Override public void releaseWheelReference() {
+            int count;
+            do {
+                count = references;
+                if (count <= 0) throw new IllegalStateException("Invalid delayed proc release");
+            } while (!REFERENCES.compareAndSet(this, count, count - 1));
+            if (count != 1) return;
+
+            // No timer or owner slot can still use this activation. Do not retain world objects in the idle cache.
+            attacker = null;
+            target = null;
+            weapon = null;
+            definition = null;
+            terrain = null;
+            magicBalance = null;
+            enchant = 0;
+            sourceId = targetId = sourceLife = targetLife = 0L;
+            sourceSession = targetSession = weaponGeneration = remainingHits = retryCount = 0;
+            linkedProcsHandled = false;
+            DELAYED_PROC_POOL.offer(this); // Full cache: allow the now-unreachable object to be collected.
         }
 
         @Override public boolean isCancelled() {

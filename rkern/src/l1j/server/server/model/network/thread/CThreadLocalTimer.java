@@ -16,6 +16,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback.CIOThread;
 import l1j.server.server.model.network.thread.CIOThreadCallback.TaskHandle;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
+import l1j.server.server.model.network.thread.CIOThreadCallback.RetainedWheelTask;
 
 public final class CThreadLocalTimer {
     private static final Logger LOGGER = Logger.getLogger(CIOThreadCallback.class.getName());
@@ -212,6 +213,7 @@ public final class CThreadLocalTimer {
 				obtainNode(delayMs);
 
 		node.kind = KIND_GENERIC;
+        if (task instanceof RetainedWheelTask retained) retained.retainWheelReference();
 		node.payload = task;
 		node.handle = handle;
         publish(node);
@@ -605,7 +607,9 @@ public final class CThreadLocalTimer {
     }
 
 	private void recycleNode(Node node) {
+        final Object task = node.kind == KIND_GENERIC ? node.payload : null;
 		node.clear();
+        if (task instanceof RetainedWheelTask retained) retained.releaseWheelReference();
 		NODE_POOL.offer(node);
 	}
 

@@ -675,6 +675,8 @@ public final class CCreatureController {
             executionWords[offset + 1] |= (long) flags << 32;
             executionRefs[slot << 1] = o0;
             executionRefs[(slot << 1) + 1] = o1;
+            if (kind == EXEC_WHEEL_PC && o0 instanceof CIOThreadCallback.RetainedWheelTask retained)
+                retained.retainWheelReference();
         } catch (Throwable failure) {
             // A reserved ticket must always become consumable.
             executionWords[offset] = EXEC_CANCELLED;
@@ -776,10 +778,15 @@ public final class CCreatureController {
                 } catch (Throwable failure) {
                     EXECUTION_LOG.log(Level.SEVERE, "CCreatureController executable failed", failure);
                 } finally {
+                    // Also retire stale-session wheel deliveries that never execute.
+                    final Object wheelTask = (int) executionWords[offset] == EXEC_WHEEL_PC
+                            ? executionRefs[slot << 1] : null;
                     executionRefs[slot << 1] = null;
                     executionRefs[(slot << 1) + 1] = null;
                     EXEC_READY.setRelease(executionReady, slot, 0L);
                     executionHead = ticket + 1L;
+                    if (wheelTask instanceof CIOThreadCallback.RetainedWheelTask retained)
+                        retained.releaseWheelReference();
                 }
             }
 
