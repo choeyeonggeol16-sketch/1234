@@ -177,6 +177,8 @@ weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enc
 weapon	123666	name=에바의 일격/분노	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
 # 123900 V39: physical weapon-component HP recovery; actual accepted HP loss caps credit.
 weapon	123900	name=실렌의 일격/분노	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=75	drain_divisor=8
+# V48: user-approved post-2018 Reaper Sword estimate; base damage fitted to the earlier discussed MR=0 scenario. No STR scaling or unverified critical/linked-effect bonuses.
+weapon	123999	name=웨폰 어택	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	effect=18535	base_chance=3	chance_per_enchant=1	min_damage=158	max_damage=190	magic=true	counter_magic=true	erase_mode=MR
 # Resonance Shock: 2014 Taiwan reverse estimate 24-50; uniform range approximation.
 weapon	202001	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=1	min_damage=24	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	chance_per_enchant=1
 # Critical Sun Burst: same provisional range/rate as 620.
@@ -419,7 +421,7 @@ weapon	7000142	name=베놈 블레이즈	source=BALANCE_ESTIMATE	effect=9359	base
 # audit	123008	enabled	린드비오르의 키링크|무기-단일(근거리)|0|5|2|none|0|30|60|none|2|0|0|7576|none|true	-
 # audit	123666	enabled	에바의 서약|무기-마나흡수|0|0|0|none|0|1|3|none|0|10|0|0|water|false	-
 # audit	123900	enabled	실렌의 결의 |무기-체력흡수|0|0|0|none|0|3|10|none|0|0|0|0|earth|false	-
-# audit	123999	event_custom_or_later_variant_provenance_unverified	사신의 검|무기-단일(근거리)|0|5|0|none|0|35|55|str|1|0|0|18535|none|true	-
+# audit	123999	v48_user_approved_balance_estimate	사신의 검|무기-단일(근거리)|0|5|0|none|0|35|55|str|1|0|0|18535|none|true	-
 # audit	200002	event_custom_or_later_variant_provenance_unverified	(축)악운의 단검|무기-악운의 단검|0|5|1|none|0|0|0|none|0|1|4|0|fire|true	-
 # audit	200172	event_custom_or_later_variant_provenance_unverified	-	할로윈 지팡이|8|22|50|0|0|0|2750|0|0|1
 # audit	202000	dormant_weapon_skill_only_baseline	-	지휘의검|10|50|50|0|0|0|166|0|0|0
