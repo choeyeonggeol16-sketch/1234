@@ -49,7 +49,7 @@ public final class CEnchantedWeaponMagic {
 
     public static boolean shouldRoll(L1PcInstance attacker, Definition definition, int enchant) {
         if (definition == null || !definition.allows(enchant) || !supportsProc(definition)) return false;
-        // Status effects combine the chance with resistance at the recipient's owner after the base hit.
+        // Status effects roll their configured chance at the recipient's owner after the base hit.
         if (definition.kind() == Kind.STATUS) return true;
         final int chance = definition.chancePercent(enchant);
         return GameRandom.isWinning(100, chance);
@@ -354,7 +354,7 @@ public final class CEnchantedWeaponMagic {
             return kind == Kind.RANGE || kind == Kind.DICE || kind == Kind.HP_DRAIN_DAMAGE;
         }
         return switch (kind) {
-            case RANGE, SP_SCALE, MP_DRAIN, MP_DRAIN_DAMAGE, HP_DRAIN, HP_DRAIN_DAMAGE, DICE, FIXED -> true;
+            case RANGE, MP_DRAIN, MP_DRAIN_DAMAGE, HP_DRAIN, HP_DRAIN_DAMAGE, DICE, FIXED -> true;
             default -> false;
         };
     }
@@ -411,7 +411,7 @@ public final class CEnchantedWeaponMagic {
             final int scaledBase = Math.clamp((long) base + addedEnchantDamage, 0, Integer.MAX_VALUE);
             final MagicBalance attackBalance = balance == null ? CSkillDB.getInstance().magicBalance() : balance;
             damage = CSkillEffect_i_m_attack.calculate(attackBalance, attacker, target,
-                    scaledBase, definition.element(), effectiveMr, definition.spWeightPercent(), critical, 0, false);
+                    scaledBase, definition.element(), effectiveMr, 100, critical, 0, false);
         } else {
             double raw = (double) base + addedEnchantDamage;
             raw = GameUtils.getAttrDamage(raw, elementalResistance(target, definition.element()));

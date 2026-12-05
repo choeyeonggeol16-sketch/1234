@@ -18,17 +18,17 @@ public final class CWeaponEnchantMagic {
     private static final String FILE_NAME = "weapon-trigger-skills.txt";
     private static final String PATH_PROPERTY = "rkern.weapon.enchantMagic";
     private static final Set<String> KEYS = Set.of("name", "kind", "formula", "source", "min_enchant",
-            "effect", "effect_target", "effect_type", "base_chance", "chance_per_enchant", "chance_origin",
+            "effect", "effect_target", "effect_type", "base_chance", "chance_per_enchant",
             "min_damage", "max_damage", "element", "magic", "critical",
             "counter_magic", "erase_mode", "damage_per_enchant",
-            "sp_weight", "dice_count", "dice_sides", "fixed_damage", "status_skill", "status_ms",
+            "dice_count", "dice_sides", "fixed_damage", "status_skill", "status_ms",
             "status_chance",
             "delay_ms", "hits", "interval_ms", "radius", "drain_min", "drain_max", "drain_divisor",
             "drain_staff_formula", "drain_mr_chance", "doll", "earring");
     private CWeaponEnchantMagic() {}
 
     public enum Kind {
-        RANGE, SP_SCALE, MP_DRAIN, MP_DRAIN_DAMAGE, HP_DRAIN, HP_DRAIN_DAMAGE, STATUS, AREA, MULTI_HIT,
+        RANGE, MP_DRAIN, MP_DRAIN_DAMAGE, HP_DRAIN, HP_DRAIN_DAMAGE, STATUS, AREA, MULTI_HIT,
         DICE, FIXED, SPECIAL
     }
 
@@ -40,9 +40,9 @@ public final class CWeaponEnchantMagic {
 
     public record Definition(int itemId, String name, Kind kind, Formula formula, Source source, int minimumEnchant,
             int effectId, EffectTarget effectTarget, EffectType effectType, int baseChancePercent,
-            int chancePerEnchantPercent, int chanceEnchantOrigin, int minimumDamage, int maximumDamage,
+            int chancePerEnchantPercent, int minimumDamage, int maximumDamage,
             int element, boolean magic, boolean critical, boolean counterMagic, EraseMode eraseMode,
-            int damagePerEnchant, int spWeightPercent, int diceCount, int diceSides,
+            int damagePerEnchant, int diceCount, int diceSides,
             int fixedDamage, int statusSkillId, int statusMillis, int delayMillis, int hitCount, int intervalMillis,
             int areaRadius, int drainMinimum, int drainMaximum, int drainDivisor,
             boolean drainStaffFormula, boolean drainMrChance, boolean dollEligible, boolean earringEligible,
@@ -55,10 +55,8 @@ public final class CWeaponEnchantMagic {
                     && hitCount == 0) {
                 kind = Kind.RANGE;
                 formula = magic ? Formula.STAT_SP : Formula.RAW_RANGE;
-                spWeightPercent = magic ? 100 : 0;
                 source = Source.EXISTING;
                 effectType = EffectType.SKILL_SOUND;
-                chanceEnchantOrigin = defaultChanceOrigin(minimumEnchant);
                 counterMagic = magic;
                 eraseMode = magic ? EraseMode.MR : EraseMode.NONE;
                 hitCount = 1;
@@ -72,11 +70,9 @@ public final class CWeaponEnchantMagic {
             requireRange("effect", effectId, 0, 0xffff);
             requireRange("base_chance", baseChancePercent, 0, 100);
             requireRange("chance_per_enchant", chancePerEnchantPercent, 0, 100);
-            requireRange("chance_origin", chanceEnchantOrigin, 0, minimumEnchant);
             requireRange("min_damage", minimumDamage, 0, 1_000_000);
             requireRange("max_damage", maximumDamage, minimumDamage, 1_000_000);
             requireRange("damage_per_enchant", damagePerEnchant, 0, 10_000);
-            requireRange("sp_weight", spWeightPercent, 0, 1_000);
             requireRange("dice_count", diceCount, 0, 100);
             requireRange("dice_sides", diceSides, 0, 10_000);
             requireRange("fixed_damage", fixedDamage, 0, 1_000_000);
@@ -135,7 +131,7 @@ public final class CWeaponEnchantMagic {
             }
             if (formula == Formula.MIND_BREAK && (kind != Kind.MP_DRAIN_DAMAGE || !magic
                     || element != L1Skills.ATTR_NONE || drainStaffFormula || drainMrChance
-                    || minimumDamage != 0 || maximumDamage != 0 || damagePerEnchant != 0 || spWeightPercent != 0
+                    || minimumDamage != 0 || maximumDamage != 0 || damagePerEnchant != 0
                     || diceCount != 0 || diceSides != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Mind Break uses displayed SP only and ignores MR and element");
             }
@@ -181,7 +177,8 @@ public final class CWeaponEnchantMagic {
 
         public int chancePercent(int enchant) {
             if (!allows(enchant)) return 0;
-            final long enchantChance = Math.max(0L, (long) enchant - chanceEnchantOrigin) * chancePerEnchantPercent;
+            final long enchantChance = Math.max(0L, (long) enchant - Math.max(0, minimumEnchant - 1))
+                    * chancePerEnchantPercent;
             return (int) Math.clamp(baseChancePercent + enchantChance, 0L, 100L);
         }
 
@@ -236,12 +233,12 @@ public final class CWeaponEnchantMagic {
                     Source.valueOf(values.getOrDefault("source", "EXISTING")), minimumEnchant,
                     number(values, "effect"), EffectTarget.valueOf(values.getOrDefault("effect_target", "TARGET")),
                     EffectType.valueOf(values.getOrDefault("effect_type", "SKILL_SOUND")), number(values, "base_chance"),
-                    number(values, "chance_per_enchant"), number(values, "chance_origin", defaultChanceOrigin(minimumEnchant)),
+                    number(values, "chance_per_enchant"),
                     number(values, "min_damage"), number(values, "max_damage"),
                     element(values.getOrDefault("element", "NONE")), magic, flag(values, "critical"),
                     flag(values, "counter_magic"),
                     EraseMode.valueOf(values.getOrDefault("erase_mode", "NONE")),
-                    number(values, "damage_per_enchant"), number(values, "sp_weight"),
+                    number(values, "damage_per_enchant"),
                     number(values, "dice_count"), number(values, "dice_sides"),
                     number(values, "fixed_damage"), number(values, "status_skill"), number(values, "status_ms"),
                     number(values, "delay_ms"), number(values, "hits", 1), number(values, "interval_ms"), number(values, "radius"),
@@ -254,10 +251,6 @@ public final class CWeaponEnchantMagic {
         });
         if (definitions.isEmpty()) throw new IllegalStateException(source + ": no weapon trigger definitions");
         return definitions;
-    }
-
-    private static int defaultChanceOrigin(int minimumEnchant) {
-        return Math.max(0, minimumEnchant - 1);
     }
 
     private static boolean requiresMagic(Kind kind, boolean critical, boolean counterMagic, EraseMode erase,

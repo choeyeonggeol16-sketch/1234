@@ -29,7 +29,6 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.GameUtils;
 
 /** Status effects and splash damage that settle after the original hit is accepted. */
@@ -167,7 +166,7 @@ final class CWeaponProcSpecial {
         // Weapon status activation uses only the configured chance; no spell-stat or MR multiplier.
         if (!GameRandom.isWinning(100, chance)
                 || ((definition.counterMagic() || secondary) && target.consumeWeaponProcCounterMagic())) return;
-        final int duration = skill == L1SkillId.TURN_UNDEAD ? 0 : durationMillis(target, definition);
+        final int duration = skill == L1SkillId.TURN_UNDEAD ? 0 : durationMillis(definition);
         if (duration <= 0 && skill != L1SkillId.TURN_UNDEAD) return;
         if (definition.eraseMode() != EraseMode.NONE && !secondary) target.consumeWeaponProcErase();
         if (skill == L1SkillId.TURN_UNDEAD) {
@@ -191,26 +190,14 @@ final class CWeaponProcSpecial {
         if (definition.effectId() > 0) SC_SkillSound.sendAndBroadcast(target, definition.effectId());
     }
 
-    private static int durationMillis(L1Character target, Definition definition) {
+    private static int durationMillis(Definition definition) {
         if (definition.maximumDamage() == 0) return definition.statusMillis();
         // A fixed poison cadence is an interval, not a resistible duration.
         if (definition.statusSkillId() == L1SkillId.STATUS_POISON
                 && definition.minimumDamage() == definition.maximumDamage())
             return definition.minimumDamage();
         final int base = GameRandom.nextIntOrFixed(definition.minimumDamage(), definition.maximumDamage());
-        final double resisted = GameUtils.getAttrDamage((double) base, resistance(target, definition.element()));
-        return (int) Math.clamp(resisted, 0, MAX_DURATION_MILLIS);
-    }
-
-    private static int resistance(L1Character target, int element) {
-        if (!target.IsResistanceActive()) return 0;
-        return switch (element) {
-            case L1Skills.ATTR_EARTH -> target.GetEarthResist();
-            case L1Skills.ATTR_FIRE -> target.GetFireResist();
-            case L1Skills.ATTR_WATER -> target.GetWaterResist();
-            case L1Skills.ATTR_WIND -> target.GetWindResist();
-            default -> 0;
-        };
+        return Math.clamp(base, 0, MAX_DURATION_MILLIS);
     }
 
     private record AreaOrigin(L1PcInstance attacker, boolean admitsPlayers, L1ItemInstance weapon,
