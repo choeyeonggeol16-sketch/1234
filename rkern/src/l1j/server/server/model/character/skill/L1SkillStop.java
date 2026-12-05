@@ -10,6 +10,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.templates.L1Skills;
 
 public final class L1SkillStop {
+    private static final java.util.logging.Logger NOTICE_LOG =
+            java.util.logging.Logger.getLogger(L1SkillStop.class.getName());
+
+    private static void noticeFailed(L1PcInstance pc, int skillId, RuntimeException failure) {
+        NOTICE_LOG.log(java.util.logging.Level.WARNING,
+                "Skill stop notice failed: actor=" + pc.getId() + " skill=" + skillId, failure);
+    }
 
 	private L1SkillStop() {
 	}
@@ -31,8 +38,10 @@ public final class L1SkillStop {
 		CSkillEffectPumpEnd.dispatch(cha, skillId);
 
 		if (cha instanceof L1PcInstance pc) {
-			sendStopMessage(pc, skillId);
-			SC_OwnCharStatus.send(pc);
+			try { sendStopMessage(pc, skillId); }
+			catch (RuntimeException failure) { noticeFailed(pc, skillId, failure); }
+			try { SC_OwnCharStatus.send(pc); }
+			catch (RuntimeException failure) { noticeFailed(pc, skillId, failure); }
 		}
 	}
 

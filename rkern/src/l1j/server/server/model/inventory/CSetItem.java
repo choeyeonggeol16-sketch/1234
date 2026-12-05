@@ -12,7 +12,6 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.ItemStat;
-import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.templates.L1ArmorSets;
 import l1j.server.server.utils.ItemPresentOutStream;
 
@@ -191,7 +190,7 @@ public final class CSetItem {
         pc.AddStatBonuses(sign * str, sign * dex, sign * con, sign * intelligence, sign * wis,
                 sign * cha, mr != 0);
         // A set can alter defenses without reaching the DEX notification.
-        if (dex == 0 && (ac | water | earth | wind | fire) != 0) SC_OwnCharAttrDef.send(pc);
+        if (dex == 0 && (ac | water | earth | wind | fire) != 0) EquipmentEnchantOptions.sendArmorClass(pc);
     }
 
     static void replaceEffects(L1PcInstance pc, List<CSetItem> previous, List<CSetItem> next) {

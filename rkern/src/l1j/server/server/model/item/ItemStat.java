@@ -59,7 +59,7 @@ public enum ItemStat {
     MAGIC_CRITICAL_RATE(0, WType.NONE) { @Override public void apply(L1PcInstance p, int v) { p.add_magic_critical_rate(v); } },
     MELEE_CRITICAL_RATE(0, WType.NONE) { @Override public void apply(L1PcInstance p, int v) { p.add_melee_critical_rate(v); } },
     BOW_CRITICAL_RATE(0, WType.NONE) { @Override public void apply(L1PcInstance p, int v) { p.add_missile_critical_rate(v); } },
-    CHARISMA(0, WType.NONE) { @Override public void apply(L1PcInstance p, int v) { p.AddStatCha(v); } },
+    CHARISMA(0, WType.NONE) { @Override public void apply(L1PcInstance p, int v) { p.AddStatBonusCha(v); } },
     MAGIC_DODGE(0, WType.NONE) { @Override public void apply(L1PcInstance p, int v) { p.addMagicDodgeProbability(v); } },
     HEAL_DEF   (96,  WType.HEAL)   { @Override public void apply(L1PcInstance p, int v) { p.AddHealDefence(v); } },
     POTION_RECOVERY_AMOUNT(65, WType.POTION) { @Override public void apply(L1PcInstance p, int v) { p.AddPotionRecAmt(v); } },

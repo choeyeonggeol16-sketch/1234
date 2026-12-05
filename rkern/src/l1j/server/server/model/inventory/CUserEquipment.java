@@ -52,6 +52,22 @@ public final class CUserEquipment {
                 "Equipment notice failed: " + _owner.getId(), notice);
     }
 
+    /** A real mutation failure cannot be repaired by blindly applying the inverse:
+     * some effects (HP clamps, buff removal, committed receipts) are not reversible.
+     * Let login/receipt recovery own their failures; retire an ordinary live actor. */
+    private void equipmentMutationFailed(RuntimeException failure, boolean loaded) {
+        NOTICE_LOG.log(java.util.logging.Level.SEVERE,
+                "Equipment mutation failed: " + _owner.getId(), failure);
+        if (loaded || CacheD.isItemTransferReplaying()) return;
+        final var session = _owner.getNetConnection();
+        if (session == null) return;
+        try {
+            session.tryKickAndLogout(_owner, _owner.getSessionStamp());
+        } catch (RuntimeException closeFailure) {
+            if (closeFailure != failure) failure.addSuppressed(closeFailure);
+        }
+    }
+
 
 	private final L1PcInstance _owner;
 	// PC 전용 장비 슬롯 추적
@@ -287,10 +303,15 @@ public final class CUserEquipment {
             if (invisibleGear && isInvisibilityEquipCoolingDown()) return;
             if (type != 0 && !_owner.startEquipmentTimer(item)) return;
             try {
-                if (template.getType() != 4) clearArrowSelection(inventory);
                 setEquippedFlag(item, true, persistEquippedFlag);
-                inventory.SetEquippedCount(itemId, true);
-                equipItem(item);
+                try {
+                    if (template.getType() != 4) clearArrowSelection(inventory);
+                    inventory.SetEquippedCount(itemId, true);
+                    equipItem(item);
+                } catch (RuntimeException failure) {
+                    equipmentMutationFailed(failure, loaded);
+                    throw failure;
+                }
             } finally {
                 if (!item.isEquipped()) _owner.stopEquipmentTimer(item);
             }
@@ -301,11 +322,16 @@ public final class CUserEquipment {
                 catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
             }
         } else {
-            beforeUnequip(inventory, template, invisibleGear, loaded, weapon);
             setEquippedFlag(item, false, persistEquippedFlag);
-            _owner.stopEquipmentTimer(item);
-            inventory.SetEquippedCount(itemId, false);
-            unequipItem(item, equipmentClass);
+            try {
+                beforeUnequip(inventory, template, invisibleGear, loaded, weapon);
+                _owner.stopEquipmentTimer(item);
+                inventory.SetEquippedCount(itemId, false);
+                unequipItem(item, equipmentClass);
+            } catch (RuntimeException failure) {
+                equipmentMutationFailed(failure, loaded);
+                throw failure;
+            }
         }
         sendEquipmentChanged(inventory, item, loaded, changingWeapon, weapon);
     }
@@ -1013,15 +1039,11 @@ public final class CUserEquipment {
 		final int spellPower = item.get_addsp();
 		if (magicResistance != 0) ItemStat.MR.apply(_owner, sign * magicResistance);
 		if (spellPower != 0) ItemStat.SP.apply(_owner, sign * spellPower);
-		try {
-			final boolean excludeWis = item.get_addwis() != 0 && item.getType2() == 2
-					&& EquipmentTraits.forItem(item.getItemId()).has(NO_WIS_ARMOR_MP);
-			_owner.AddStatBonuses(sign * item.get_addstr(), sign * item.get_adddex(), sign * item.get_addcon(),
-					sign * item.get_addint(), sign * item.get_addwis(), sign * item.get_addcha(),
-					magicResistance != 0 || spellPower != 0, excludeWis);
-		} catch (RuntimeException notice) {
-			equipmentNoticeFailed(notice);
-		}
+		final boolean excludeWis = item.get_addwis() != 0 && item.getType2() == 2
+				&& EquipmentTraits.forItem(item.getItemId()).has(NO_WIS_ARMOR_MP);
+		_owner.AddStatBonuses(sign * item.get_addstr(), sign * item.get_adddex(), sign * item.get_addcon(),
+				sign * item.get_addint(), sign * item.get_addwis(), sign * item.get_addcha(),
+				magicResistance != 0 || spellPower != 0, excludeWis);
 	}
 
 	private int rememberClassArmorBonus(L1ItemInstance armor, EquipmentTraits traits) {
@@ -1320,6 +1342,9 @@ public final class CUserEquipment {
         if (!inventory.tryBeginEquipmentChange()) return;
         try {
             refreshSetDefinitions(current);
+        } catch (RuntimeException failure) {
+            equipmentMutationFailed(failure, false);
+            throw failure;
         } finally {
             inventory.endEquipmentChange();
         }
@@ -1349,14 +1374,11 @@ public final class CUserEquipment {
             }
         }
 
-        // Publish the receipt before an equipment polymorph can recursively unequip items.
+        // Commit the numeric replacement before publishing the receipt; publish
+        // before an equipment polymorph can recursively unequip items.
+        CSetItem.replaceEffects(_owner, previousSets, nextSets);
         activeSets = nextSets;
         setDefinitions = next;
-        try {
-            CSetItem.replaceEffects(_owner, previousSets, nextSets);
-        } catch (RuntimeException notice) {
-            equipmentNoticeFailed(notice);
-        }
         refreshSetPolymorph(newPolymorph);
         final boolean hasEva = hasEvaEquipment(null);
         if (hadEva && !hasEva) refreshEvaAfterRemoval(null);
@@ -1417,8 +1439,8 @@ public final class CUserEquipment {
 			if (equipping && activeIndex < 0 && set.isValid(this)
 					&& (!ring || !set.hasDuplicateEquippedRing(this))) {
 				if (activeSets == EMPTY_ACTIVE_SETS) activeSets = new ArrayList<>(4);
-				activeSets.add(set);
 				set.applyEffects(_owner, 1);
+				activeSets.add(set);
 				if (polymorph) applySetPolymorph(set);
 				if (activeSets.contains(set) && set.grantsEva) {
 					try { SC_SkillIconBlessOfEva.send(_owner, _owner.getId(), -1); }
@@ -1426,8 +1448,8 @@ public final class CUserEquipment {
 				}
 				changed = true;
 			} else if (!equipping && activeIndex >= 0 && !set.isValid(this)) {
-				activeSets.remove(activeIndex);
 				set.applyEffects(_owner, -1);
+				activeSets.remove(activeIndex);
 				if (polymorph) removeSetPolymorph(set);
 				if (set.grantsEva) refreshEvaAfterRemoval(null);
 				changed = true;

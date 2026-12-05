@@ -4663,7 +4663,8 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 
 	public void addWeightReduction(int i) {
 		_weightReduction += i;
-		SC_Weight.send(this);
+		try { SC_Weight.send(this); }
+        catch (RuntimeException failure) { statNoticeFailed("weight", failure); }
 	}
 
 	public int getHasteItemEquipped() {
@@ -5811,7 +5812,8 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	public void addMagicDodgeProbability(int i) {
 		_magicDodgeProb += i;
 
-		SC_ActionUI2.send(this, SC_ActionUI2.MAGICEVASION, _magicDodgeProb);
+		try { SC_ActionUI2.send(this, SC_ActionUI2.MAGICEVASION, _magicDodgeProb); }
+        catch (RuntimeException failure) { statNoticeFailed("magic-dodge", failure); }
 	}
 
 	private static int _instanceType = -1;
@@ -6200,7 +6202,8 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 
 	public void addEinhasadBlessper(int i) {
 		_EinhasadBlessper += i;
-		SC_REST_EXP_INFO_NOTI.send(this);
+		try { SC_REST_EXP_INFO_NOTI.send(this); }
+        catch (RuntimeException failure) { statNoticeFailed("ain", failure); }
 	}
 
 	

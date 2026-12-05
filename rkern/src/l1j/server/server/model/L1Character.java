@@ -58,6 +58,25 @@ import l1j.server.server.utils.eKind;
 import l1j.server.server.model.inventory.CInventory;
 public class L1Character extends CWorldObject {
 	private static final long serialVersionUID = 1L;
+    private static final java.util.logging.Logger STAT_NOTICE_LOG =
+            java.util.logging.Logger.getLogger(L1Character.class.getName());
+
+    /** Notification failure never reverses or interrupts an already applied stat. */
+    protected final void statNoticeFailed(String notice, RuntimeException failure) {
+        STAT_NOTICE_LOG.log(java.util.logging.Level.WARNING,
+                "Stat notice failed: " + notice + " actor=" + getId(), failure);
+    }
+
+    private void notifySpecialResistance(L1PcInstance pc) {
+        try { SC_SPECIAL_RESISTANCE_NOTI.sendConstructed(pc, pc); }
+        catch (RuntimeException failure) { statNoticeFailed("special-resistance", failure); }
+    }
+
+    private void notifyStatWeight(L1PcInstance pc) {
+        try { SC_Weight.send(pc); }
+        catch (RuntimeException failure) { statNoticeFailed("weight", failure); }
+    }
+
     private static final int[] NO_ACQUIRED_SKILLS = {};
     private static final AtomicReferenceFieldUpdater<L1Character, int[]> ACQUIRED_SKILLS =
             AtomicReferenceFieldUpdater.newUpdater(L1Character.class, int[].class, "acquiredSkills");
@@ -1415,8 +1434,8 @@ public class L1Character extends CWorldObject {
 	public final void NotifyPumpedSkillModifiers(int changedStats, boolean specialChanged, boolean carryChanged) {
 		if (!(this instanceof L1PcInstance pc)) return;
 		NotifyStatBonuses(changedStats);
-		if (specialChanged && !disposed) SC_SPECIAL_RESISTANCE_NOTI.sendConstructed(pc, pc);
-		if (carryChanged && (changedStats & (NOTIFY_STR | NOTIFY_CON)) == 0) SC_Weight.send(pc);
+		if (specialChanged && !disposed) notifySpecialResistance(pc);
+		if (carryChanged && (changedStats & (NOTIFY_STR | NOTIFY_CON)) == 0) notifyStatWeight(pc);
 	}
 
     public record StatResetVitals(int hp, int mp) {}
@@ -1976,26 +1995,45 @@ public class L1Character extends CWorldObject {
 	private void NotifyStatBonuses(int changed) {
         if (changed == 0 || disposed || !(this instanceof L1PcInstance pc)
                 || pc.getNetConnection() == null) return;
-        if ((changed & NOTIFY_PRIMARY) != 0) SC_OwnCharStatus2.send(pc);
-        if ((changed & (NOTIFY_STR | NOTIFY_CON)) != 0) {
-            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Str);
-            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Con);
-            SC_Weight.send(pc);
+        if ((changed & NOTIFY_PRIMARY) != 0) {
+            try { SC_OwnCharStatus2.send(pc); }
+            catch (RuntimeException failure) { statNoticeFailed("primary", failure); }
         }
-        if ((changed & (NOTIFY_DEX | NOTIFY_ER)) != 0)
-            SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
-        if ((changed & NOTIFY_DEX) != 0)
-            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Dex);
-        if ((changed & (NOTIFY_DEFENSE | NOTIFY_DEX | NOTIFY_ER)) != 0)
-            SC_OwnCharAttrDef.send(pc);
-        if ((changed & NOTIFY_INT) != 0)
-            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Int);
-        if ((changed & NOTIFY_WIS) != 0)
-            SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Wis);
-        if ((changed & (NOTIFY_INT | NOTIFY_WIS | NOTIFY_MAGIC)) != 0)
-            SC_SPMR.send(pc);
-        if ((changed & (NOTIFY_HP | NOTIFY_MP)) != 0)
-            pc.PublishVitalChanges((changed & NOTIFY_HP) != 0, (changed & NOTIFY_MP) != 0);
+        if ((changed & (NOTIFY_STR | NOTIFY_CON)) != 0) {
+            try { SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Str); }
+            catch (RuntimeException failure) { statNoticeFailed("str", failure); }
+            try { SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Con); }
+            catch (RuntimeException failure) { statNoticeFailed("con", failure); }
+            notifyStatWeight(pc);
+        }
+        if ((changed & (NOTIFY_DEX | NOTIFY_ER)) != 0) {
+            try { SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER()); }
+            catch (RuntimeException failure) { statNoticeFailed("er", failure); }
+        }
+        if ((changed & NOTIFY_DEX) != 0) {
+            try { SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Dex); }
+            catch (RuntimeException failure) { statNoticeFailed("dex", failure); }
+        }
+        if ((changed & (NOTIFY_DEFENSE | NOTIFY_DEX | NOTIFY_ER)) != 0) {
+            try { SC_OwnCharAttrDef.send(pc); }
+            catch (RuntimeException failure) { statNoticeFailed("defense", failure); }
+        }
+        if ((changed & NOTIFY_INT) != 0) {
+            try { SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Int); }
+            catch (RuntimeException failure) { statNoticeFailed("int", failure); }
+        }
+        if ((changed & NOTIFY_WIS) != 0) {
+            try { SC_CHAR_STAT.sendCreate(pc, pc, 8, SC_CHAR_STAT.Stat_Wis); }
+            catch (RuntimeException failure) { statNoticeFailed("wis", failure); }
+        }
+        if ((changed & (NOTIFY_INT | NOTIFY_WIS | NOTIFY_MAGIC)) != 0) {
+            try { SC_SPMR.send(pc); }
+            catch (RuntimeException failure) { statNoticeFailed("spmr", failure); }
+        }
+        if ((changed & (NOTIFY_HP | NOTIFY_MP)) != 0) {
+            try { pc.PublishVitalChanges((changed & NOTIFY_HP) != 0, (changed & NOTIFY_MP) != 0); }
+            catch (RuntimeException failure) { statNoticeFailed("vital", failure); }
+        }
     }
 
 	// Stat redistribution resets permanent allocations only; equipment and
@@ -2394,7 +2432,7 @@ public class L1Character extends CWorldObject {
             case ALL -> m_nResistAll += value;
         }
         if (!disposed && this instanceof L1PcInstance pc) {
-            SC_SPECIAL_RESISTANCE_NOTI.sendConstructed(pc, pc);
+            notifySpecialResistance(pc);
         }
     }
 
@@ -2419,7 +2457,7 @@ public class L1Character extends CWorldObject {
             case ALL -> m_nPierceAll += value;
         }
         if (!disposed && this instanceof L1PcInstance pc) {
-            SC_SPECIAL_RESISTANCE_NOTI.sendConstructed(pc, pc);
+            notifySpecialResistance(pc);
         }
     }
 
@@ -2475,7 +2513,7 @@ public class L1Character extends CWorldObject {
             int pierce, boolean notify) {
         if (ApplySkillCombatModifiers(pvp, specialResistance, penalty, pierce)
                 && notify && !disposed && this instanceof L1PcInstance pc)
-            SC_SPECIAL_RESISTANCE_NOTI.sendConstructed(pc, pc);
+            notifySpecialResistance(pc);
     }
 
     public final boolean ApplySkillCombatModifiers(int pvp, long specialResistance, int penalty, int pierce) {
@@ -2734,8 +2772,11 @@ public class L1Character extends CWorldObject {
 	}
 
 	private void NotifyPDefend() {
-		if (instanceOf(L1Type.L1TYPE_PC)) SC_OwnCharAttrDef.send((L1PcInstance) this);
-	}
+        if (instanceOf(L1Type.L1TYPE_PC)) {
+            try { SC_OwnCharAttrDef.send((L1PcInstance) this); }
+            catch (RuntimeException failure) { statNoticeFailed("defense", failure); }
+        }
+    }
 
 	public void sendPetCtrlMenu(L1NpcInstance npc, boolean type) {
 		if (npc instanceof L1SummonInstance) {

@@ -597,7 +597,10 @@ public class CUserInventory extends CInventory {
 	public void updateDurability(L1ItemInstance item, int previousDurability) {
 		final boolean defenseChanged = _owner.getEquipment().applyArmorDurabilityChange(item, previousDurability);
 		super.updateDurability(item, previousDurability);
-		if (defenseChanged) SC_OwnCharAttrDef.send(_owner);
+		if (defenseChanged) {
+            try { SC_OwnCharAttrDef.send(_owner); }
+            catch (RuntimeException failure) { receiptNoticeFailed("durability-defense", failure); }
+        }
 	}
 
 	@Override
