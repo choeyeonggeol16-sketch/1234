@@ -169,7 +169,7 @@ final class CWeaponProcSpecial {
         final boolean won = definition.magic() || secondary ? GameUtils.isMagicSuccess(attacker, target, chance, mr)
                 : GameRandom.isWinning(100, chance);
         if (!won || ((definition.counterMagic() || secondary) && target.consumeWeaponProcCounterMagic())) return;
-        final int duration = skill == L1SkillId.TURN_UNDEAD ? 0 : durationMillis(attacker, target, definition);
+        final int duration = skill == L1SkillId.TURN_UNDEAD ? 0 : durationMillis(target, definition);
         if (duration <= 0 && skill != L1SkillId.TURN_UNDEAD) return;
         if (definition.eraseMode() != EraseMode.NONE && !secondary) target.consumeWeaponProcErase();
         if (skill == L1SkillId.TURN_UNDEAD) {
@@ -193,13 +193,11 @@ final class CWeaponProcSpecial {
         if (definition.effectId() > 0) SC_SkillSound.sendAndBroadcast(target, definition.effectId());
     }
 
-    private static int durationMillis(L1PcInstance attacker, L1Character target, Definition definition) {
+    private static int durationMillis(L1Character target, Definition definition) {
         if (definition.maximumDamage() == 0) return definition.statusMillis();
         final int base = GameRandom.nextIntOrFixed(definition.minimumDamage(), definition.maximumDamage());
         final double resisted = GameUtils.getAttrDamage((double) base, resistance(target, definition.element()));
-        final int stat = CEnchantedWeaponMagic.stat(attacker, definition.damageStat());
-        final double scaled = resisted + resisted * stat * definition.damageStatWeightPercent() * 0.01;
-        return (int) Math.clamp(scaled, 0, MAX_DURATION_MILLIS);
+        return (int) Math.clamp(resisted, 0, MAX_DURATION_MILLIS);
     }
 
     private static int resistance(L1Character target, int element) {
