@@ -70,7 +70,7 @@ final class CWeaponProcSpecial {
                 || definition.delayMillis() != 0 || definition.hitCount() != 1
                 || definition.statusSkillId() != 0 || definition.statusMillis() != 0) return false;
         return switch (definition.itemId()) {
-            case 203, 546 -> definition.effectTarget() == EffectTarget.TARGET;
+            case 202, 203, 546 -> definition.effectTarget() == EffectTarget.TARGET;
             case 203003 -> definition.effectTarget() == EffectTarget.ATTACKER;
             default -> false;
         };

@@ -43,6 +43,8 @@ weapon	147	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	ma
 weapon	191	name=엘븐 애로우	source=BALANCE_ESTIMATE	effect=9361	base_chance=3	chance_per_enchant=1	min_damage=25	max_damage=40	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=NONE	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 203 Target-centered radius 2 from weapon_skill. Chance, base range and graphic from tb_itemskill_model.
 weapon	203	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2	sp_weight=100
+# V17: normal Alice intentionally shares the complete stage-8 Meteor profile at user request.
+weapon	202	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2	sp_weight=100
 # 204 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
 weapon	204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	min_damage=500	max_damage=3000	damage_stat=INT	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
 weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	min_damage=5	max_damage=10
@@ -199,7 +201,7 @@ weapon	7000227	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE
 # Halloween 256 uses supplied model range/effect; 257/258/200172 use legacy weapon_skill fixed + exclusive random range and effect 2750 as provisional damage profiles.
 # 543/546 use supplied model damage and element, STAT_SP, 5+E% provisional; 546 target-centered radius 2 mirrors the existing area engine (radius not historically certified).
 # 2/200002: historical initial 1% activation candidate; keep disabled pending atomic equipped-item consumption and accepted HP-damage receipt. Do not substitute repeatable area damage.
-# Alice 202 remains disabled: 2010 crafting guide only gives Meteor to the stage-8 item (203); 203 stays at 5%.
+# V14 historical reference: 2010 crafting guide gives Meteor only to stage-8 Alice (203). V17 explicitly enables 202 with identical settings as a requested balance override.
 weapon	256	name=펌프킨 락다운	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	effect=11107	base_chance=7	min_damage=20	max_damage=40	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	sp_weight=100
 weapon	257	name=펌프킨 락다운	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	effect=2750	base_chance=7	min_damage=20	max_damage=34	element=NONE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	sp_weight=100
 weapon	258	name=펌프킨 락다운	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	effect=2750	base_chance=7	min_damage=20	max_damage=34	element=NONE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	sp_weight=100
