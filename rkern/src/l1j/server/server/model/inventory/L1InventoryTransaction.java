@@ -525,6 +525,22 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
         if (e.image.getCount() <= 0) throw new IllegalStateException("Consumed inventory item");
         e.image.setChargeCount(charge);
     }
+    /** Consume the exact equipped Bad Luck dagger, never an interchangeable inventory item. */
+    public boolean stageDiceDaggerConsumption(L1ItemInstance item, int expectedEnchant) {
+        open();
+        if (item == null || (item.getItemId() != 2 && item.getItemId() != 200002)
+                || item.getItem().getType2() != 1 || primary.getWeapon() != item
+                || !item.isEquipped() || item.getCount() != 1 || item.getEnchantLevel() != expectedEnchant
+                || primary.getInventory().GetByServerID(item.getId()) != item
+                || findEntry(item.getId()) != null) return false;
+        final Entry target = entry(primary, item);
+        if (!target.image.isEquipped() || target.image.getCount() != 1) return false;
+        target.retireEquipped = true;
+        target.image.setEquipped(false);
+        target.image.setCount(0);
+        return true;
+    }
+
     /** Stage the equipment change in the same receipt as its scroll. */
     public void changeEnchantLevel(L1ItemInstance item, int expectedLevel, int nextLevel) {
         final long delta = (long) nextLevel - expectedLevel;

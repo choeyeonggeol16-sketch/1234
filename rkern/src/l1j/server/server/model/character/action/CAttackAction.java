@@ -1080,6 +1080,9 @@ public final class CAttackAction extends CNewAction {
         // 1) 탄/무기 조건
         final int type1 = _weaponType;
         final int itemId = _weaponId;
+        // A pending equipped-dagger receipt reserves the item preimage. Do not
+        // launch another hit (or mutate its durability) until the gate retires.
+        if (CEnchantedWeaponMagic.isDiceDagger(itemId) && _pc.isItemTransferBusy()) return false;
 
         if (type1 == 20) { // 활
             if (itemId != 190 && itemId != 10000 && itemId != 202011 && _arrow == null) return false;
@@ -2143,8 +2146,9 @@ public final class CAttackAction extends CNewAction {
                     && CEnchantedWeaponMagic.isTargetAdmitted(_pc, _target);
             final var definition = admitted ? weapon.getItem().getEnchantMagic() : null;
             final boolean proc = definition != null && CEnchantedWeaponMagic.shouldRoll(_pc, definition, _weaponEnchant);
-            final var activeProc = proc ? definition : null;
-            int events = !proc ? 0 : definition.delayMillis() > 0
+            final boolean diceDagger = proc && CEnchantedWeaponMagic.isDiceDagger(definition.itemId());
+            final var activeProc = proc && !diceDagger ? definition : null;
+            int events = !proc || diceDagger ? 0 : definition.delayMillis() > 0
                     ? CWeaponProcHit.DELAYED_BASE : CWeaponProcHit.WEAPON_LINKS;
             if (proc && weaponHpRecovery > 0)
                 events = CWeaponProcHit.withWeaponHpRecovery(events, weaponHpRecovery);
@@ -2156,7 +2160,10 @@ public final class CAttackAction extends CNewAction {
                 }
             }
             try {
-                if (events != 0 && _calcType == PC_PC) {
+                if (diceDagger && CWeaponProcHit.trySubmitDiceDagger(_pc, _target, weapon, definition,
+                        _weaponEnchant, nDamage, itemTriggerSounds, events | CWeaponProcHit.SHOW_DAMAGE_MOTION)) {
+                    // The original hit and special damage settle together after the debit receipt.
+                } else if (events != 0 && _calcType == PC_PC) {
                     _targetPc.getCreatureController().OnWeaponProcHit(_pc, activeProc, _weaponEnchant,
                             nDamage, itemTriggerSounds, L1PcInstance.focusWaveLifeOf(_targetPc), weapon.getId(),
                             events | CWeaponProcHit.SHOW_DAMAGE_MOTION);

@@ -61,7 +61,7 @@ public final class CEnchantedWeaponMagic {
             int weaponHpRecovery, boolean allowArmorMagicCritical, MagicBalance balance) {
         if (!isTargetAdmitted(attacker, target)) return 0L;
         final Kind kind = definition.kind();
-        if (kind == Kind.STATUS) return 0L;
+        if (kind == Kind.STATUS || kind == Kind.SPECIAL) return 0L;
         final int drainMrLimit = definition.drainMrLimit();
         if (drainMrLimit > 0 && target instanceof L1PcInstance && target.GetMDefendBySkill() >= drainMrLimit)
             return 0L;
@@ -253,8 +253,43 @@ public final class CEnchantedWeaponMagic {
         }
     }
 
+    public static boolean isDiceDagger(int itemId) {
+        return itemId == 2 || itemId == 200002;
+    }
+
+    static boolean supportsDiceDagger(Definition definition) {
+        return definition != null && isDiceDagger(definition.itemId())
+                && definition.kind() == Kind.SPECIAL && definition.formula() == Formula.RAW_RANGE
+                && definition.magic() && definition.counterMagic()
+                && definition.eraseMode() == EraseMode.NONE && !definition.critical()
+                && !definition.dollEligible() && !definition.earringEligible()
+                && definition.delayMillis() == 0 && definition.hitCount() == 1
+                && definition.areaRadius() == 0 && definition.statusSkillId() == 0
+                && definition.statusBaseChancePercent() == 0;
+    }
+
+    /** Only CWeaponProcHit's committed-consumption event may enter this branch. */
+    static long resolveCommittedDiceDagger(L1PcInstance attacker, L1Character target, Definition definition) {
+        if (!supportsDiceDagger(definition) || !isTargetAdmitted(attacker, target)) return 0L;
+        if (target instanceof L1PcInstance pc
+                && (attacker.getZoneType() == 1 || pc.getZoneType() == 1 || pc.checkNonPvP(pc, attacker))) return 0L;
+        // The dagger has already been consumed, including when Counter Magic wins.
+        if (target.consumeWeaponProcCounterMagic()) return 0L;
+        int damage = Math.max(0, target.getCurrentHp()) / 2;
+        if (target instanceof L1PcInstance pc) {
+            damage = L1AttackHelper.applyArmorBreak(attacker, pc, false, damage);
+            final int skillReduction = pc.hasSkillEffect(L1SkillId.REDUCTION_ARMOR)
+                    ? (Math.max(50, pc.getLevel()) - 50) / 5 + 1 : 0;
+            final long flat = Math.max(0L, (long) pc.getDamageReductionByArmor() + pc.getDamageReduction());
+            damage = Math.clamp((long) damage - skillReduction - flat, 0, Integer.MAX_VALUE);
+            damage = (int) (damage * (1.0 - Math.clamp(pc.getImmuneReduction(), 0.0, 1.0)));
+        }
+        return damage > 0 ? LANDED | MAGIC_DAMAGE_EVENT | Integer.toUnsignedLong(damage) : 0L;
+    }
+
     private static boolean supportsProc(Definition definition) {
         final Kind kind = definition.kind();
+        if (kind == Kind.SPECIAL) return supportsDiceDagger(definition);
         if (kind == Kind.AREA) return CWeaponProcSpecial.supportsArea(definition);
         if (definition.areaRadius() != 0) return false;
         if (kind == Kind.STATUS) return definition.hitCount() == 1 && definition.delayMillis() == 0

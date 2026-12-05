@@ -5,6 +5,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
@@ -14,6 +15,11 @@ import l1j.server.server.model.character.skill.MagicBalance;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Kind;
+import l1j.server.server.model.character.action.CAttackAction;
+import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 /** Resolves attack bonuses at the victim's existing HP admission point. */
 public final class CWeaponProcHit {
@@ -28,6 +34,8 @@ public final class CWeaponProcHit {
     public static final int DIRECT_SPELL_DOLL_ONLY = DIRECT_SPELL | ORDINARY_DOLL;
     public static final int SHOW_DAMAGE_MOTION = 128;
     private static final int WEAPON_HP_RECOVERY_SHIFT = 8;
+    // Bits 8..30 hold HP recovery. The sign bit is a committed dagger receipt marker.
+    private static final int DICE_DAGGER_COMMITTED = Integer.MIN_VALUE;
 
     /** Keep action flags in the low bits of the existing creature event word. */
     public static int withWeaponHpRecovery(int events, int recovery) {
@@ -36,6 +44,77 @@ public final class CWeaponProcHit {
     }
 
     private CWeaponProcHit() {}
+
+    /**
+     * Reserve the exact worn dagger on the attacker's existing CIO owner.
+     * Only a confirmed durable debit may publish the special hit. Confirmed
+     * rollback publishes the original hit without the proc; unknown outcomes
+     * use the inventory transaction's existing quarantine policy.
+     */
+    public static boolean trySubmitDiceDagger(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
+            Definition definition, int enchant, int baseDamage, long sounds, int events) {
+        if (!CEnchantedWeaponMagic.supportsDiceDagger(definition) || weapon == null
+                || attacker.getWeapon() != weapon || weapon.getItemId() != definition.itemId()
+                || !attacker.getCreatureController().IsExecutingActor(attacker)
+                || attacker.isItemTransferBusy() || !CEnchantedWeaponMagic.isTargetAdmitted(attacker, target)) return false;
+        final CWorld world = CWorld.getInstance();
+        final long sourceId = world.smartIdOf(attacker), targetId = world.smartIdOf(target);
+        final L1Map terrain = attacker.getMap();
+        if (sourceId == 0L || targetId == 0L || terrain == null || terrain != target.getMap()) return false;
+        final DiceDaggerImpact impact = new DiceDaggerImpact(attacker, target, definition, enchant, baseDamage,
+                sounds, events, weapon.getId(), weapon.getLogName(), sourceId, targetId, terrain,
+                attacker.getSessionStamp(), target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0,
+                L1PcInstance.focusWaveLifeOf(attacker), L1PcInstance.focusWaveLifeOf(target));
+        boolean submitted = false;
+        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(attacker, weapon.getId())) {
+            if (!tx.stageDiceDaggerConsumption(weapon, enchant)) return false;
+            tx.onFailure(() -> impact.complete(false));
+            tx.commitAfterInventoryRelease(() -> impact.complete(true));
+            submitted = true;
+        } catch (RuntimeException failure) {
+            LOG.log(Level.FINE, "Dice dagger receipt not admitted/completed", failure);
+        }
+        return submitted;
+    }
+
+    /** Immutable launch identity; allocated only on a successful probability roll. */
+    private record DiceDaggerImpact(L1PcInstance attacker, L1Character target, Definition definition,
+            int enchant, int baseDamage, long sounds, int events, int weaponObjectId, String weaponName,
+            long sourceId, long targetId, L1Map terrain, int attackerSession, int targetSession,
+            long attackerLife, long targetLife) {
+        void complete(boolean consumed) {
+            if (consumed) {
+                // Replay retires the equipped item and unregisters the object first.
+                if (attacker.getInventory().GetByServerID(weaponObjectId) != null) {
+                    LOG.severe("Committed dice dagger still in inventory: " + weaponObjectId);
+                    return;
+                }
+                try { SC_ServerMessage.send(attacker, 158, weaponName); }
+                catch (RuntimeException notice) { LOG.log(Level.FINE, "Dice dagger notice failed", notice); }
+            }
+            final CWorld world = CWorld.getInstance();
+            if (attacker.getSessionStamp() != attackerSession || attacker.isLogoutStarted()
+                    || attacker.isGhost() || attacker.get_teleport()
+                    || L1PcInstance.focusWaveLifeOf(attacker) != attackerLife
+                    || L1PcInstance.focusWaveLifeOf(target) != targetLife
+                    || world.findObjectBySmartId(sourceId) != attacker || world.findObjectBySmartId(targetId) != target
+                    || attacker.getMap() != terrain || target.getMap() != terrain
+                    || L1WorldMap.getInstance().findMap(terrain.getId()) != terrain
+                    || !CEnchantedWeaponMagic.isTargetAdmitted(attacker, target)) return;
+            final int hitEvents = consumed ? events | DICE_DAGGER_COMMITTED : events & ~WEAPON_LINKS;
+            final Definition active = consumed ? definition : null;
+            if (target instanceof L1PcInstance pc) {
+                if (pc.getSessionStamp() != targetSession || attacker.getZoneType() == 1
+                        || pc.getZoneType() == 1 || pc.checkNonPvP(pc, attacker)) return;
+                pc.getCreatureController().OnWeaponProcHit(attacker, active, enchant, baseDamage,
+                        sounds, targetLife, weaponObjectId, hitEvents);
+            } else if (target instanceof L1MonsterInstance monster
+                    && !CAttackAction.isSpecialNpcImmune(attacker, monster)
+                    && !L1AttackHelper.isSafeZoneAttackBlocked(attacker, monster)) {
+                monster.receiveWeaponProcHit(attacker, active, enchant, baseDamage, sounds, hitEvents);
+            }
+        }
+    }
 
     public static void settlePc(L1PcInstance attacker, L1PcInstance victim, Definition definition, int enchant,
             int baseDamage, long sounds, int attackerSession, long attackerLife, long victimLife,
@@ -55,9 +134,14 @@ public final class CWeaponProcHit {
             return;
         }
         final var weapon = attacker.getWeapon();
-        final boolean allowProc = sameCaster && weapon != null && weapon.getId() == weaponObjectId
+        final boolean committedDagger = (events & DICE_DAGGER_COMMITTED) != 0
+                && CEnchantedWeaponMagic.supportsDiceDagger(definition);
+        if (committedDagger && (!sameCaster || attacker.getZoneType() == 1
+                || victim.getZoneType() == 1 || victim.checkNonPvP(victim, attacker))) return;
+        final boolean allowProc = sameCaster && (committedDagger || (weapon != null
+                && weapon.getId() == weaponObjectId
                 && (definition == null || weapon.getItem().getEnchantMagic() == definition)
-                && weapon.getEnchantLevel() == enchant;
+                && weapon.getEnchantLevel() == enchant));
         settlePc(attacker, victim, allowProc ? definition : null, enchant, baseDamage, sounds,
                 allowProc ? events : events & SHOW_DAMAGE_MOTION, null, (events & KEYLINK_BASE) != 0);
     }
@@ -136,8 +220,12 @@ public final class CWeaponProcHit {
             int events, MagicBalance balance) {
         if (definition == null || definition.kind() == Kind.STATUS) return 0L;
         try {
+            if (definition.kind() == Kind.SPECIAL) {
+                return (events & DICE_DAGGER_COMMITTED) == 0 ? 0L
+                        : CEnchantedWeaponMagic.resolveCommittedDiceDagger(attacker, target, definition);
+            }
             return CEnchantedWeaponMagic.resolve(attacker, target, definition, enchant,
-                    events >>> WEAPON_HP_RECOVERY_SHIFT, (events & WEAPON_LINKS) != 0, balance);
+                    (events & Integer.MAX_VALUE) >>> WEAPON_HP_RECOVERY_SHIFT, (events & WEAPON_LINKS) != 0, balance);
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Weapon proc calculation failed: target=" + target.getId(), failure);
             return 0L;
