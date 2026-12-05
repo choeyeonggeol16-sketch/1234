@@ -2293,15 +2293,12 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 
 	static void startBerserkers(L1PcInstance pc, int skillId, int duration) {
-		if (duration < 0) {
-			resetEffect(pc, skillId);
-			applySkillEffectSec(pc, skillId, -duration);
-			pc.applySkillModifierFromOwner(skillId, (5L << 32) | 2);
-			SC_OwnCharAttrDef.send(pc);
-		} else {
-			CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
-			applySkillEffectSec(pc, skillId, duration);
-		}
+        if (duration == 0) return;
+        final boolean support = duration < 0;
+        if (support) resetEffect(pc, skillId);
+        final int millis = (int) Math.min(Integer.MAX_VALUE, Math.abs((long) duration) * 1000L);
+        pc.applyBerserkersFromOwner(millis, support);
+        if (support) SC_OwnCharAttrDef.send(pc);
 	}
 
 

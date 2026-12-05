@@ -128,7 +128,9 @@ public final class BuffRestoreRegistryInit {
         });
         BuffRestoreRegistry.register(L1SkillId.BERSERKERS, (pc, sid, polyId, rt, icon) -> {
             icon[7] = rt / 4;
-            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
+            // Old rows (poly_id=0) retain their legacy normal-spell interpretation.
+            pc.applyBerserkersFromOwner((int) Math.min(Integer.MAX_VALUE, rt * 1000L),
+                    polyId == CSkillInfo.BERSERKERS_SUPPORT_VARIANT);
         });
         BuffRestoreRegistry.register(L1SkillId.GUARD_BREAK, (pc, sid, polyId, rt, icon) -> {
             icon[27] = rt / 4;

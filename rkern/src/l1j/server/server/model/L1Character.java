@@ -1129,6 +1129,15 @@ public class L1Character extends CWorldObject {
 		putSkillEffectFromOwner(skillEffects(true), skillId, timeMillis);
 	}
 
+    /** Preserve the Berserkers source together with its existing owner timer. */
+    public final void applyBerserkersFromOwner(int timeMillis, boolean support) {
+        if (timeMillis < 0) throw new IllegalArgumentException("Negative Berserkers lifetime");
+        final SkillEffectContainer effects = skillEffects(true);
+        effects.putBerserkers(timeMillis, support);
+        effects.applySkillModifier(L1SkillId.BERSERKERS, CSkillInfo.berserkersModifier(support));
+        if (timeMillis > 0) CIOThreadCallback.getInstance().ensureCharacterSkillHeartbeatFromOwner(this);
+    }
+
 	public final void applyArmorBreakFromOwner(int timeMillis, long source) {
 		skillEffects(true).putArmorBreak(timeMillis, source);
 		CIOThreadCallback.getInstance().ensureCharacterSkillHeartbeatFromOwner(this);

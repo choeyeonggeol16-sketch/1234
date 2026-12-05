@@ -48,6 +48,8 @@ public final class SkillEffectContainer {
 	// Trigger, experience and restriction bits share the active-ID revision.
 	private volatile long activeSkillMask;
     private byte activeNpcStuns;
+    // The active Berserkers lifetime owns its support-NPC variant.
+    private boolean supportBerserkers;
 	private volatile long armorBreakSource;
     // A signed word per ward: negative while active, positive after one attacker claims it.
     private volatile long wards;
@@ -629,7 +631,10 @@ public final class SkillEffectContainer {
 
     private static final long[] NO_ACTIVE_EFFECTS = new long[0];
 
-    public record ActiveSnapshot(long[] effects, int spriteId) {
+    public record ActiveSnapshot(long[] effects, int spriteId, boolean supportBerserkers) {
+        public ActiveSnapshot(long[] effects, int spriteId) {
+            this(effects, spriteId, false);
+        }
         public static final ActiveSnapshot EMPTY = new ActiveSnapshot(NO_ACTIVE_EFFECTS, 0);
     }
 
@@ -659,9 +664,10 @@ public final class SkillEffectContainer {
             }
             final int transform = owner.getTransformId();
             final int sprite = includeSprite ? (transform == 0 ? owner.getCurrentSpriteId() : transform) : 0;
+            final boolean support = supportBerserkers;
             if (before != revision) continue;
             if (used == 0) return ActiveSnapshot.EMPTY;
-            return new ActiveSnapshot(used == matched.length ? matched : java.util.Arrays.copyOf(matched, used), sprite);
+            return new ActiveSnapshot(used == matched.length ? matched : java.util.Arrays.copyOf(matched, used), sprite, support);
         }
     }
 
@@ -695,18 +701,23 @@ public final class SkillEffectContainer {
 	 * CIO owner only.
 	 */
 	public void put(int skillId, int timeMillis) {
-		put(skillId, timeMillis, UNATTRIBUTED_ARMOR_BREAK);
+		put(skillId, timeMillis, UNATTRIBUTED_ARMOR_BREAK, -1);
 	}
 
 	public void putArmorBreak(int timeMillis, long source) {
-		put(ARMOR_BRAKE, timeMillis, source);
+		put(ARMOR_BRAKE, timeMillis, source, -1);
 	}
 
 	public long armorBreakSource() {
 		return armorBreakSource;
 	}
 
-	private void put(int skillId, int timeMillis, long source) {
+    /** Explicit source and timer are published in the same active revision. */
+    public void putBerserkers(int timeMillis, boolean support) {
+        put(BERSERKERS, timeMillis, UNATTRIBUTED_ARMOR_BREAK, support ? 1 : 0);
+    }
+
+	private void put(int skillId, int timeMillis, long source, int berserkersVariant) {
 		beginWrite();
 		try {
 			final int newRemaining =
@@ -722,6 +733,12 @@ public final class SkillEffectContainer {
 			final int index = indexOf(skillId);
 			if (index >= 0) {
 				final int oldRemaining = remainingSeconds[index];
+                if (skillId == BERSERKERS && berserkersVariant >= 0) {
+                    supportBerserkers = berserkersVariant == 1;
+                    // Normal casts keep the original extend-only timer policy.
+                    if (!supportBerserkers && timeMillis > 0 && oldRemaining >= 0
+                            && (long) oldRemaining * 1000L >= timeMillis) return;
+                }
 
 				if (oldRemaining >= 0 && newRemaining < 0) {
 					timedCount--;
@@ -746,6 +763,7 @@ public final class SkillEffectContainer {
 					CCreatureTrigger.PumpStart(activeSkillMask, skillId), skillId) | experienceSkillBit(skillId);
             activeNpcStuns |= CCreatureSkillMod.npcStunBit(skillId);
 			if (skillId == ARMOR_BRAKE) armorBreakSource = source;
+            if (skillId == BERSERKERS) supportBerserkers = berserkersVariant == 1;
 
 			if (newRemaining >= 0) {
 				timedCount++;
@@ -809,6 +827,7 @@ public final class SkillEffectContainer {
 			timedCount = 0;
 			activeSkillMask = 0;
             activeNpcStuns = 0;
+            supportBerserkers = false;
 			armorBreakSource = 0L;
             wards = 0L;
 			invalidateHeartbeat();
@@ -1038,6 +1057,7 @@ public final class SkillEffectContainer {
         final int wardShift = wardShift(skillId);
         if (wardShift >= 0) setWard(wardShift, 0);
 		if (skillId == ARMOR_BRAKE) armorBreakSource = 0L;
+        if (skillId == BERSERKERS) supportBerserkers = false;
 		if (skillId == L1SkillId.IMMUNE_TO_HARM && owner instanceof L1PcInstance pc) pc.setLastImmuneLevel(0, 0);
 		activeSkillMask = CCreatureSkillMod.PumpEnd(
 				CCreatureTrigger.PumpEnd(activeSkillMask, skillId), skillId) & ~((long) experienceSkillBit(skillId));

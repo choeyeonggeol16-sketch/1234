@@ -13,6 +13,7 @@ import gnu.trove.list.array.TIntArrayList;
 import gnu.trove.set.hash.TIntHashSet;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.SkillEffectContainer.ActiveSnapshot;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.storage.CacheD;
@@ -138,7 +139,10 @@ public class CharBuffTable {
             final int skillId = buffSkill[(int) (effect >>> 32)];
             rows[position++] = skillId;
             rows[position++] = (int) effect;
-            rows[position++] = (skillId == SHAPE_CHANGE || skillId == POLY_RING_MASTER) ? active.spriteId() : 0;
+            // For Berserkers alone, poly_id stores the source variant, not a sprite.
+            rows[position++] = skillId == BERSERKERS
+                    ? (active.supportBerserkers() ? CSkillInfo.BERSERKERS_SUPPORT_VARIANT : 0)
+                    : (skillId == SHAPE_CHANGE || skillId == POLY_RING_MASTER) ? active.spriteId() : 0;
         }
         return rows;
     }

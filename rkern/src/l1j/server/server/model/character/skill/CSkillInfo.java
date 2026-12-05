@@ -544,6 +544,13 @@ public final class CSkillInfo {
         return info != null && info.effects != null;
     }
 
+    /** The existing character_buff.poly_id field carries this marker for Berserkers only. */
+    public static final int BERSERKERS_SUPPORT_VARIANT = 1;
+
+    public static long berserkersModifier(boolean support) {
+        return support ? (5L << 32) | 2L : (2L << 32) | 8L;
+    }
+
     public static boolean submitSupportBerserkers(L1PcInstance target) {
         // The negative duration selects the support NPC's distinct attack bonuses.
         return target.submitSkillPumpStart(BERSERKERS, -320);
@@ -563,7 +570,7 @@ public final class CSkillInfo {
             case BOUNCE_ATTACK -> 6;
             case PATIENCE -> 2;
             case GUARD_BREAK -> 10;
-            case BERSERKERS -> (2L << 32) | 8;
+            case BERSERKERS -> berserkersModifier(false);
             case WEAKNESS, MOB_WEAKNESS_1 -> (-5L << 32) | Integer.toUnsignedLong(-1);
             case DISEASE, MOB_DISEASE_1, MOB_DISEASE_30 -> Integer.toUnsignedLong(-6);
             case FEAR -> -25;
