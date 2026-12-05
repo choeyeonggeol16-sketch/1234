@@ -105,6 +105,10 @@ public final class CWeaponEnchantMagic {
             if (!magic && requiresMagic(kind, critical, counterMagic, eraseMode, dollEligible, earringEligible)) {
                 throw new IllegalArgumentException("Incompatible weapon attack flags");
             }
+            if (magic && kind != Kind.STATUS && kind != Kind.MP_DRAIN && kind != Kind.HP_DRAIN
+                    && kind != Kind.SPECIAL && formula != Formula.STAT_SP && formula != Formula.MIND_BREAK) {
+                throw new IllegalArgumentException("Magic weapon damage requires STAT_SP or MIND_BREAK");
+            }
             if (kind == Kind.FIXED && (formula != Formula.RAW_RANGE || magic
                     || element != L1Skills.ATTR_NONE || diceCount != 0 || fixedDamage != 0
                     || damagePerEnchant != 0)) {

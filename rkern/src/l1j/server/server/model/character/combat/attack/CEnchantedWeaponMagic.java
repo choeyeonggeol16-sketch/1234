@@ -412,9 +412,6 @@ public final class CEnchantedWeaponMagic {
             double raw = (double) base + addedEnchantDamage;
             raw = GameUtils.getAttrDamage(raw, elementalResistance(target, definition.element()));
             if (critical) raw = Math.floor(raw * 1.5);
-            if (definition.magic()) {
-                raw = GameUtils.getMagicDamage(raw, effectiveMr);
-            }
             damage = Math.max(0, (int) raw);
         }
         return definition.magic() && target instanceof L1PcInstance pc
