@@ -34,8 +34,6 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.RetainedWheelTask;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Skills;
-import l1j.server.server.utils.GameUtils;
 
 /** Resolves a validated normal attack's weapon proc. The attack owns the HP commit. */
 public final class CEnchantedWeaponMagic {
@@ -393,11 +391,11 @@ public final class CEnchantedWeaponMagic {
         final int maximum = definition.maximumDamage();
         if (definition.kind() == Kind.FIXED) return GameRandom.nextIntOrFixed(minimum, maximum);
         final boolean mindBreak = definition.formula() == Formula.MIND_BREAK;
-        final int base = mindBreak ? 0 : definition.diceCount() > 0 ? rollDice(definition) : switch (definition.formula()) {
-            case STAT_SP -> GameRandom.next(minimum, maximum);
-            default -> definition.kind() == Kind.HP_DRAIN_DAMAGE
-                    ? GameRandom.next(minimum, maximum) : GameRandom.nextIntOrFixed(minimum, maximum);
-        };
+        if (!mindBreak && definition.formula() != Formula.STAT_SP) {
+            throw new IllegalArgumentException("Unsupported variable weapon proc damage formula");
+        }
+        final int base = mindBreak ? 0 : definition.diceCount() > 0 ? rollDice(definition)
+                : GameRandom.next(minimum, maximum);
         final boolean critical = armorCritical || (definition.critical()
                 && GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(attacker)));
         final int addedEnchantDamage = Math.clamp((long) definition.damagePerEnchant() * Math.max(0, enchant),
@@ -407,16 +405,11 @@ public final class CEnchantedWeaponMagic {
             // Displayed SP includes base SP, equipment and skill SP. Exact floor(SP * 3.8).
             final long raw = Math.max(0L, (long) attacker.GetStatSp()) * 38L / 10L;
             damage = Math.clamp(critical ? raw * 3L / 2L : raw, 0, Integer.MAX_VALUE);
-        } else if (definition.formula() == Formula.STAT_SP) {
+        } else {
             final int scaledBase = Math.clamp((long) base + addedEnchantDamage, 0, Integer.MAX_VALUE);
             final MagicBalance attackBalance = balance == null ? CSkillDB.getInstance().magicBalance() : balance;
             damage = CSkillEffect_i_m_attack.calculate(attackBalance, attacker, target,
                     scaledBase, definition.element(), effectiveMr, 100, critical, 0, false);
-        } else {
-            double raw = (double) base + addedEnchantDamage;
-            raw = GameUtils.getAttrDamage(raw, elementalResistance(target, definition.element()));
-            if (critical) raw = Math.floor(raw * 1.5);
-            damage = Math.max(0, (int) raw);
         }
         return definition.magic() && target instanceof L1PcInstance pc
                 ? DamageReductionHelper.applyAllDamageReductions(pc, attacker, false, true, damage)
@@ -431,14 +424,4 @@ public final class CEnchantedWeaponMagic {
         return Math.clamp(total, 0, Integer.MAX_VALUE);
     }
 
-    private static int elementalResistance(L1Character target, int element) {
-        if (!target.IsResistanceActive()) return 0;
-        return switch (element) {
-            case L1Skills.ATTR_EARTH -> target.GetEarthResist();
-            case L1Skills.ATTR_FIRE -> target.GetFireResist();
-            case L1Skills.ATTR_WATER -> target.GetWaterResist();
-            case L1Skills.ATTR_WIND -> target.GetWindResist();
-            default -> 0;
-        };
-    }
 }
