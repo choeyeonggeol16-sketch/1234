@@ -54,6 +54,8 @@ weapon	202	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_d
 # 204 V35: fixed 5000 ms hold, based on reported Taiwanese player observation; retain existing activation and status checks.
 weapon	204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071	status_ms=5000
 weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	min_damage=5	max_damage=10
+# V47: user-approved 283 damage parity with 123008; reuse its +10 gate and 3% chance as an explicit balance estimate, retaining Lightning Strike name/graphic.
+weapon	283	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	min_enchant=10	effect=10405	effect_target=TARGET	base_chance=3	min_damage=47	max_damage=66	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=MR
 weapon	315	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_staff_formula=true
 # 317 V39: physical weapon-component HP recovery; actual accepted HP loss caps credit.
 weapon	317	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=75	drain_divisor=8
@@ -461,7 +463,7 @@ weapon	7000142	name=베놈 블레이즈	source=BALANCE_ESTIMATE	effect=9359	base
 # audit	7000227	enabled	기사단의 지팡이|무기-마나흡수|0|0|0|none|0|1|2|none|0|7|0|0|water|false	-
 # label-only	7	플라즈마	no_source_proc_row
 # label-only	105	디지즈	no_source_proc_row
-# label-only	283	라이트닝 스트라이크	no_source_proc_row
+# restored-label	283	라이트닝 스트라이크	v47_user_approved_lindvior_keylink_parity
 # label-only	294	라이트닝 스트라이크	no_source_proc_row
 # label-only	9000	플라즈마	no_source_proc_row
 # label-only	9001	플라즈마	no_source_proc_row
