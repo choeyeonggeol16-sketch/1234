@@ -36,7 +36,7 @@ weapon	124	name=레이징 이럽션	source=BALANCE_ESTIMATE	effect=7980	base_cha
 weapon	126	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
 weapon	127	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
 # Crystal Staff: historical reverse estimate 101-135 (mean ~118); retain enchant damage. Provisional 15+E% proc; 2017 +1%/enchant documented, base is not certified.
-weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=false	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	sp_weight=100	chance_per_enchant=1
+weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	sp_weight=100	chance_per_enchant=1
 # 147 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	147	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Elven Arrow: 2012 INT23/MR102 actual mean ~30, INT12 official 13-15; provisional 25-40 base, no Erase consumption.
@@ -210,7 +210,7 @@ weapon	200172	name=펌프킨 커스	source=BALANCE_ESTIMATE	kind=RANGE	formula=S
 # V15 staff magic critical policy (2018-era reconstruction; staff rows only).
 # 2014 Xeros experiment https://forum.gamer.com.tw/Co.php?bsn=842&sn=5676220 reports Xeros and Ice Queen as the only critical-capable proc weapons at that time.
 # 2015 Ice Queen/Baphomet comparison https://forum.gamer.com.tw/C.php?bsn=842&snA=687717 confirms Ice Queen critical hits (~16%) but not old Eruption. Retain existing Raging Eruption no-critical policy; post-2016 variant not independently tested.
-# Crystal Staff 2013/2014 damage sample: https://forum.gamer.com.tw/Co.php?bsn=842&sn=5492369 ; https://home.gamer.com.tw/artwork.php?sn=2365014 . Disable proc critical as provisional historical inference, not a certified 2018 rate.
+# Crystal Staff 2013/2014 damage sample: https://forum.gamer.com.tw/Co.php?bsn=842&sn=5492369 ; https://home.gamer.com.tw/artwork.php?sn=2365014 . V16: enable proc critical as an explicit user-approved balance override; not a certified 2018 rate.
 # Teber Osiris staff and blessed staff: no-critical per 2014 report; Halloween staff and Ruler staff: conservative provisional no-critical (no independent pre-2019 critical test found). Other weapon types remain outside V15 scope.
 # Ordinary spell critical, damage, chance, enchant, MR/element and linked doll/earring flags remain unchanged.
 
