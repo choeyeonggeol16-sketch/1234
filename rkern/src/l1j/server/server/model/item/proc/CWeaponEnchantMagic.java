@@ -32,7 +32,7 @@ public final class CWeaponEnchantMagic {
         DICE, FIXED, SPECIAL
     }
 
-    public enum Formula { RAW_RANGE, STAT_SP, DICE, MIND_BREAK }
+    public enum Formula { RAW_RANGE, STAT_SP, MIND_BREAK }
     public enum EffectTarget { ATTACKER, TARGET }
     public enum EffectType { SKILL_SOUND, ATTACK_SKILL }
     public enum EraseMode { NONE, MR, CONSUME_ON_EFFECT }
@@ -144,7 +144,7 @@ public final class CWeaponEnchantMagic {
                     || drainMinimum != 0 || drainMaximum != 0 || drainStaffFormula || drainMrChance)) {
                 throw new IllegalArgumentException("Heal-only HP drain requires immediate physical weapon damage");
             }
-            if ((kind == Kind.DICE || formula == Formula.DICE) && (diceCount == 0 || diceSides == 0)) {
+            if (kind == Kind.DICE && (diceCount == 0 || diceSides == 0)) {
                 throw new IllegalArgumentException("Dice require a positive count and sides");
             }
             if ((hitCount > 1) != (intervalMillis > 0) || (kind == Kind.AREA && areaRadius == 0)) {
