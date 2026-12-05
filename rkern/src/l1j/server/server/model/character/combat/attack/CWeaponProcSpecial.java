@@ -58,7 +58,7 @@ final class CWeaponProcSpecial {
             case 204, 544 -> skill == L1SkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
             case 603 -> skill == L1SkillId.TURN_UNDEAD && definition.statusMillis() == 0
                     && definition.maximumDamage() == 0;
-            case 105, 147, 1010, 1011, 1013, 1014, 505013 -> skill == L1SkillId.DISEASE && fixedDuration;
+            case 105, 147, 1010, 1011, 1013, 1014, 505013, 70002319, 70002320, 70002321 -> skill == L1SkillId.DISEASE && fixedDuration;
             case 1012 -> secondary && skill == L1SkillId.DISEASE && fixedDuration;
             default -> false;
         };
