@@ -81,6 +81,10 @@ public final class CWeaponEnchantMagic {
             requireRange("chance_per_enchant", chancePerEnchantPercent, 0, 100);
             requireRange("chance_origin", chanceEnchantOrigin, 0, minimumEnchant);
             requireRange("chance_stat_weight", chanceStatWeightPercent, 0, 100);
+            // Keep legacy record/script compatibility, but never retain an active chance stat bonus.
+            chanceStat = Stat.NONE;
+            chanceStatWeightPercent = 0;
+            chanceStatBeforeEnchant = false;
             requireRange("min_damage", minimumDamage, 0, 1_000_000);
             requireRange("max_damage", maximumDamage, minimumDamage, 1_000_000);
             requireRange("damage_stat_weight", damageStatWeightPercent, 0, 100);
@@ -198,23 +202,14 @@ public final class CWeaponEnchantMagic {
             return minimumEnchant == 0 || enchant >= minimumEnchant;
         }
 
-        public int chancePercent(int enchant, int actorStat) {
+        public int chancePercent(int enchant, int ignoredActorStat) {
             if (!allows(enchant)) return 0;
             final long enchantChance = Math.max(0L, (long) enchant - chanceEnchantOrigin) * chancePerEnchantPercent;
-            final int stat = chanceStat == Stat.NONE || statusBaseChancePercent > 0 ? 0 : actorStat;
-            if (chanceStatBeforeEnchant) {
-                final long weightedBase = baseChancePercent + (long) baseChancePercent * stat * chanceStatWeightPercent / 100;
-                return (int) Math.clamp(weightedBase + enchantChance, 0L, 100L);
-            }
-            final long chance = baseChancePercent + enchantChance;
-            final double weight = stat * (chanceStatWeightPercent * 0.01D);
-            return (int) Math.clamp(chance + chance * weight, 0D, 100D);
+            return (int) Math.clamp(baseChancePercent + enchantChance, 0L, 100L);
         }
 
-        public int statusChancePercent(int enchant, int actorStat) {
-            if (!allows(enchant) || statusBaseChancePercent == 0) return 0;
-            final double weight = chanceStat == Stat.NONE ? 0D : actorStat * (chanceStatWeightPercent * 0.01D);
-            return (int) Math.clamp(statusBaseChancePercent + statusBaseChancePercent * weight, 0D, 100D);
+        public int statusChancePercent(int enchant, int ignoredActorStat) {
+            return allows(enchant) ? statusBaseChancePercent : 0;
         }
     }
 

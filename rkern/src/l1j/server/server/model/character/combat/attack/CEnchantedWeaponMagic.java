@@ -49,7 +49,7 @@ public final class CEnchantedWeaponMagic {
         if (definition == null || !definition.allows(enchant) || !supportsProc(definition)) return false;
         // Status effects combine the chance with resistance at the recipient's owner after the base hit.
         if (definition.kind() == Kind.STATUS) return true;
-        final int chance = definition.chancePercent(enchant, stat(attacker, definition.chanceStat()));
+        final int chance = definition.chancePercent(enchant, 0);
         return GameRandom.isWinning(100, chance);
     }
 
