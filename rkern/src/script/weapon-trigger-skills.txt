@@ -130,8 +130,8 @@ weapon	1116	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	so
 weapon	1117	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8150	base_chance=4	chance_per_enchant=1	min_damage=6	max_damage=11	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=1	hits=3	delay_ms=1000	interval_ms=1000	formula=STAT_SP	sp_weight=100	magic=true	critical=false
 # 1118: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
 weapon	1118	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
-# 1119 Report base range and 40 ms configured delay. Recovery is capped to the loss credited to this proc.
-weapon	1119	name=아이스 이럽션	source=BALANCE_ESTIMATE	effect=3687	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=12	max_damage=32	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=HP_DRAIN_DAMAGE	drain_divisor=5	formula=STAT_SP	delay_ms=40	sp_weight=100
+# 1119 Ice Eruption: 2012 measured proc 57-77, 2016 reported base ~50; midpoint-normalized 43-57 provisional range. Credit actual HP loss 1:1; retain 40 ms delay.
+weapon	1119	name=아이스 이럽션	source=BALANCE_ESTIMATE	effect=3687	base_chance=1	chance_per_enchant=1	min_damage=43	max_damage=57	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=HP_DRAIN_DAMAGE	drain_divisor=1	formula=STAT_SP	delay_ms=40	sp_weight=100
 weapon	1120	name=마인드 브레이크	source=BALANCE_ESTIMATE	effect=6553	base_chance=1	chance_per_enchant=1	chance_stat=NONE	chance_stat_weight=0	element=NONE	magic=true	critical=false	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=MIND_BREAK	drain_divisor=5
 # 1123 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	1123	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=7	element=EARTH
