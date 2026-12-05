@@ -286,7 +286,7 @@ public final class CWeaponProcHit {
                     case HP_DRAIN -> CWeaponHpDrain.creditRecovery(attacker, target,
                             CEnchantedWeaponMagic.drainAmount(result), hpLoss);
                     case HP_DRAIN_DAMAGE -> CWeaponHpDrain.creditDamageProc(attacker, target, procHpLoss,
-                            definition.drainDivisor());
+                            definition);
                     default -> { }
                 }
                 CEnchantedWeaponMagic.applyLanded(attacker, target, definition, result);

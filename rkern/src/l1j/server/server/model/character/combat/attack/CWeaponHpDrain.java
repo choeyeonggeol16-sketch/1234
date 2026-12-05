@@ -38,8 +38,17 @@ final class CWeaponHpDrain {
         return amount > 0 && attacker.ApplyItemTriggerHp(victim, amount);
     }
 
-    static boolean creditDamageProc(L1PcInstance attacker, L1Character victim, int appliedProcHpLoss, int divisor) {
-        return appliedProcHpLoss > 0 && divisor > 0
-                && creditRecovery(attacker, victim, appliedProcHpLoss / divisor, appliedProcHpLoss);
+    static boolean creditDamageProc(L1PcInstance attacker, L1Character victim, int appliedProcHpLoss,
+            Definition definition) {
+        final int divisor = definition.drainDivisor();
+        if (appliedProcHpLoss <= 0 || divisor <= 0) return false;
+        final int amount = Math.min(appliedProcHpLoss / divisor, appliedProcHpLoss);
+        if (amount <= 0) return false;
+        if (definition.itemId() == 1119) {
+            // Ice Eruption shares Papurion's armor recovery policy. Apply on
+            // the recovering PC's serializer, not the damaged victim's owner.
+            return attacker.getCreatureController().OnWeaponHpRecovery(attacker, victim, amount);
+        }
+        return creditRecovery(attacker, victim, amount, appliedProcHpLoss);
     }
 }

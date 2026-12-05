@@ -16,6 +16,7 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CNpcDeathExplosion;
+import l1j.server.server.model.character.skill.CItemTriggerRecovery;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
@@ -90,6 +91,7 @@ public final class CCreatureController {
     private static final int DAMAGE_BLEED_MOTION = 4;
     private static final int DAMAGE_MOTION = 8;
     private static final int DAMAGE_COUNTERED_SPELL = 16;
+    private static final int DAMAGE_WEAPON_HP_RECOVERY = 32;
 
     private static final VarHandle EXEC_TAIL;
     private static final VarHandle EXEC_WORK;
@@ -300,6 +302,20 @@ public final class CCreatureController {
         return executeOrPublish(EXEC_WEAPON_PROC_HIT, events, damage, enchant, attacker.getSessionStamp(),
                 L1PcInstance.focusWaveLifeOf(attacker), sounds, victimLife, weaponObjectId, attacker, definition,
                 pc.getSessionStamp(), epoch);
+    }
+
+    /** A committed weapon drain returns to the recovering player's existing damage FIFO. */
+    public boolean OnWeaponHpRecovery(L1PcInstance recipient, L1Character source, int amount) {
+        if (recipient == null || source == null || amount <= 0) return false;
+        final int epoch = actorEpoch;
+        final int session = recipient.getSessionStamp();
+        final long life = L1PcInstance.focusWaveLifeOf(recipient);
+        if (actor != recipient || (epoch & 1) != 0 || actorEpoch != epoch
+                || recipient.getSessionStamp() != session || recipient.isDead()
+                || recipient.getCurrentHp() <= 0 || recipient.isLogoutStarted()) return false;
+        // Reuse EXEC_DAMAGE and DamageOverflow, including full-ring handoff.
+        return executeOrPublish(EXEC_DAMAGE, 0, amount, 0, 0, 0,
+                life, 0L, DAMAGE_WEAPON_HP_RECOVERY, source, null, session, epoch);
     }
 
     public boolean OnPeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
@@ -779,7 +795,12 @@ public final class CCreatureController {
     private void OnDamagedMessage(L1PcInstance victim, int kind, L1Character attacker, int damage,
                                   int flags, long damagePayload) {
         final boolean showDamageMotion = (flags & DAMAGE_MOTION) != 0;
-        if ((flags & DAMAGE_COUNTERED_SPELL) != 0) {
+        if ((flags & DAMAGE_WEAPON_HP_RECOVERY) != 0) {
+            if (damage > 0 && damagePayload == L1PcInstance.focusWaveLifeOf(victim)
+                    && CWorld.getInstance().findObject(victim.getId()) == victim) {
+                CItemTriggerRecovery.ApplyHp(victim, attacker, damage, false);
+            }
+        } else if ((flags & DAMAGE_COUNTERED_SPELL) != 0) {
             victim.GotCounteredSpell(attacker, damagePayload);
         } else if (kind == EXEC_COUNTER_DAMAGE) {
             victim.GotCounterBarrierDamage(attacker, damage, showDamageMotion);
