@@ -247,6 +247,9 @@ weapon	318	name=필살	source=BALANCE_ESTIMATE	effect=16018	base_chance=5	min_da
 weapon	319	name=낙뢰	source=BALANCE_ESTIMATE	effect=16024	base_chance=5	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 weapon	7000136	name=폭풍	source=BALANCE_ESTIMATE	effect=16022	base_chance=5	chance_per_enchant=1	min_damage=25	max_damage=40	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=NONE	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 
+# V31: item 105 shares the existing Devil King chain sword (505013) Disease definition and managed status path; user-directed variant parity.
+weapon	105	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+
 # Legacy source snapshot audit. These are comment-only and never parsed as live triggers.
 # Columns: item_id, disposition, exact tb_itemskill_model data fields, exact weapon_skill data fields.
 # Legacy columns follow their dump schema order after item ID. | separates columns and - means no row.
