@@ -75,7 +75,8 @@ weapon	545	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANG
 weapon	600	name=일렉트릭 쇼크	source=BALANCE_ESTIMATE	effect=3940	base_chance=1	min_damage=29	max_damage=47	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100	chance_per_enchant=1
 # 601 V39: physical weapon-component HP recovery; actual accepted HP loss caps credit.
 weapon	601	name=HP 흡수	source=HISTORICAL_MEASUREMENT	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=75	drain_divisor=8
-weapon	602	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=1	drain_mr_limit=60
+# 602 V42: provisional historical mana dagger rule: successful absorption = 1 MP, chance = clamp(100 - effective target MR, 0, 100); preserve existing Erase and committed MP debit.
+weapon	602	name=MP 흡수	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=1	drain_mr_chance=true
 # 603 Legacy instant undead-only effect for undead classes 1 and 3, outside maps 15403 and 15430.
 weapon	603	name=턴 언데드	source=BALANCE_ESTIMATE	effect=754	base_chance=1	chance_per_enchant=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=18
 # Cold Chaser: 2014 Taiwan reverse estimate 32-50; uniform range approximation.

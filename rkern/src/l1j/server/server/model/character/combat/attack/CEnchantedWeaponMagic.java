@@ -64,9 +64,10 @@ public final class CEnchantedWeaponMagic {
         if (!isTargetAdmitted(attacker, target)) return 0L;
         final Kind kind = definition.kind();
         if (kind == Kind.STATUS || kind == Kind.SPECIAL) return 0L;
-        final int drainMrLimit = definition.drainMrLimit();
-        if (drainMrLimit > 0 && target instanceof L1PcInstance && target.GetMDefendBySkill() >= drainMrLimit)
-            return 0L;
+        if (definition.drainMrChance()) {
+            final int chance = (int) Math.clamp(100L - target.GetMDefendBySkill(), 0L, 100L);
+            if (!GameRandom.isWinning(100, chance)) return 0L;
+        }
         if (definition.counterMagic() && target.consumeWeaponProcCounterMagic()) return 0L;
 
         final boolean consumesErase = definition.eraseMode() != EraseMode.NONE;
