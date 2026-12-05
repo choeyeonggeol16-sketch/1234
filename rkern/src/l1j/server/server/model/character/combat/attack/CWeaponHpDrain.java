@@ -44,11 +44,11 @@ final class CWeaponHpDrain {
         if (appliedProcHpLoss <= 0 || divisor <= 0) return false;
         final int amount = Math.min(appliedProcHpLoss / divisor, appliedProcHpLoss);
         if (amount <= 0) return false;
-        if (definition.itemId() == 1119) {
-            // Ice Eruption shares Papurion's armor recovery policy. Apply on
-            // the recovering PC's serializer, not the damaged victim's owner.
-            return attacker.getCreatureController().OnWeaponHpRecovery(attacker, victim, amount);
-        }
-        return creditRecovery(attacker, victim, amount, appliedProcHpLoss);
+        // Reuse armor recovery only for Ice Eruption and Evil Reverse.
+        return switch (definition.itemId()) {
+            case 1108, 1109, 1113, 1115, 1117, 1119, 203011 ->
+                    attacker.getCreatureController().OnWeaponHpRecovery(attacker, victim, amount);
+            default -> creditRecovery(attacker, victim, amount, appliedProcHpLoss);
+        };
     }
 }
