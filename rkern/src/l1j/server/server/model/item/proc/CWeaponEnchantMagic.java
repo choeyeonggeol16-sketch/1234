@@ -17,9 +17,6 @@ import l1j.server.server.templates.L1Skills;
 public final class CWeaponEnchantMagic {
     private static final String FILE_NAME = "weapon-trigger-skills.txt";
     private static final String PATH_PROPERTY = "rkern.weapon.enchantMagic";
-    private static final Set<String> LEGACY_KEYS = Set.of("name", "min_enchant", "effect", "effect_target",
-            "base_chance", "chance_per_enchant", "chance_stat", "chance_stat_weight", "min_damage", "max_damage",
-            "damage_stat", "damage_stat_weight", "element", "magic", "legacy_physical_mr");
     private static final Set<String> KEYS = Set.of("name", "kind", "formula", "source", "min_enchant",
             "effect", "effect_target", "effect_type", "base_chance", "chance_per_enchant", "chance_origin",
             "chance_stat", "chance_stat_weight", "chance_stat_before_enchant", "min_damage", "max_damage",
@@ -36,7 +33,7 @@ public final class CWeaponEnchantMagic {
         DICE, FIXED, SPECIAL
     }
 
-    public enum Formula { LEGACY_RANGE, RAW_RANGE, LEGENDARY_SP, STAT_SP, DICE, MIND_BREAK }
+    public enum Formula { RAW_RANGE, LEGENDARY_SP, STAT_SP, DICE, MIND_BREAK }
     public enum EffectTarget { ATTACKER, TARGET }
     public enum EffectType { SKILL_SOUND, ATTACK_SKILL }
     public enum Stat { NONE, STR, DEX, CON, WIS, INT, CHA }
@@ -61,13 +58,14 @@ public final class CWeaponEnchantMagic {
             if (kind == null && formula == null && source == null && effectType == null && eraseMode == null
                     && hitCount == 0) {
                 kind = Kind.RANGE;
-                formula = Formula.LEGACY_RANGE;
+                formula = magic ? Formula.STAT_SP : Formula.RAW_RANGE;
+                spWeightPercent = magic ? 100 : 0;
                 source = Source.EXISTING;
                 effectType = EffectType.SKILL_SOUND;
                 chanceEnchantOrigin = defaultChanceOrigin(minimumEnchant);
                 counterMagic = magic;
                 eraseMode = magic ? EraseMode.MR : EraseMode.NONE;
-                clampDamage = true;
+                clampDamage = false;
                 hitCount = 1;
             }
             if (itemId <= 0 || name == null || name.isBlank() || name.chars().anyMatch(Character::isISOControl)
@@ -120,6 +118,9 @@ public final class CWeaponEnchantMagic {
             if ((!magic && requiresMagic(kind, critical, counterMagic, eraseMode, dollEligible, earringEligible))
                     || (magic && usesLegacyPhysicalMr)) {
                 throw new IllegalArgumentException("Incompatible weapon attack flags");
+            }
+            if (formula == Formula.STAT_SP && clampDamage) {
+                throw new IllegalArgumentException("STAT_SP must not clamp damage to its base range");
             }
             if (kind == Kind.FIXED && (formula != Formula.RAW_RANGE || magic || usesLegacyPhysicalMr
                     || element != L1Skills.ATTR_NONE || diceCount != 0 || fixedDamage != 0
@@ -250,10 +251,12 @@ public final class CWeaponEnchantMagic {
             }
             final int minimumEnchant = number(values, "min_enchant");
             final boolean magic = flag(values, "magic");
-            final boolean legacy = values.keySet().equals(LEGACY_KEYS);
+            final String formulaName = values.get("formula");
+            if (formulaName == null)
+                throw new IllegalArgumentException("Missing explicit weapon trigger formula");
             final Definition definition = new Definition(id, values.get("name"),
                     Kind.valueOf(values.getOrDefault("kind", "RANGE")),
-                    Formula.valueOf(values.getOrDefault("formula", "LEGACY_RANGE")),
+                    Formula.valueOf(formulaName),
                     Source.valueOf(values.getOrDefault("source", "EXISTING")), minimumEnchant,
                     number(values, "effect"), EffectTarget.valueOf(values.getOrDefault("effect_target", "TARGET")),
                     EffectType.valueOf(values.getOrDefault("effect_type", "SKILL_SOUND")), number(values, "base_chance"),
@@ -263,11 +266,11 @@ public final class CWeaponEnchantMagic {
                     Stat.valueOf(values.getOrDefault("damage_stat", "NONE")), number(values, "damage_stat_weight"),
                     element(values.getOrDefault("element", "NONE")), magic,
                     flag(values, "legacy_physical_mr"), flag(values, "critical"),
-                    legacy ? magic : flag(values, "counter_magic"),
-                    legacy && magic ? EraseMode.MR : EraseMode.valueOf(values.getOrDefault("erase_mode", "NONE")),
+                    flag(values, "counter_magic"),
+                    EraseMode.valueOf(values.getOrDefault("erase_mode", "NONE")),
                     number(values, "damage_enchant_floor"),
                     number(values, "damage_enchant_weight"), number(values, "damage_per_enchant"), number(values, "sp_weight"),
-                    legacy || flag(values, "clamp_damage"), number(values, "dice_count"), number(values, "dice_sides"),
+                    flag(values, "clamp_damage"), number(values, "dice_count"), number(values, "dice_sides"),
                     number(values, "fixed_damage"), number(values, "status_skill"), number(values, "status_ms"),
                     number(values, "delay_ms"), number(values, "hits", 1), number(values, "interval_ms"), number(values, "radius"),
                     number(values, "drain_min"), number(values, "drain_max"), number(values, "drain_divisor"),

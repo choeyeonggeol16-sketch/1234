@@ -157,14 +157,14 @@ weapon	101143	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	
 weapon	101144	name=콜드 체이서	source=BALANCE_ESTIMATE	effect=3704	base_chance=1	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100	chance_per_enchant=1
 weapon	101145	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=1	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100	chance_per_enchant=1
 # Dragon souls use the same +10 gate and flat 3% chance as the other +10 weapon skills.
-weapon	123001	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
-weapon	123002	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
-weapon	123003	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	effect_type=ATTACK_SKILL	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
-weapon	123004	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
-weapon	123005	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
-weapon	123006	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
-weapon	123007	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
-weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
+weapon	123001	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123002	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123003	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	effect_type=ATTACK_SKILL	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123004	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123005	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123006	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123007	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
+weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	sp_weight=100	counter_magic=true	erase_mode=MR
 weapon	123666	name=에바의 일격/분노	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
 # 123900 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	123900	name=실렌의 일격/분노	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=10	element=EARTH
@@ -229,6 +229,8 @@ weapon	200002	name=악운	source=BALANCE_ESTIMATE	kind=SPECIAL	formula=RAW_RANGE
 
 # V21: user-directed normal/blessed parity. Normal template is authoritative for proc damage and chance; overrides V20 blessing-specific midpoint ratios. 616=203006, 618=203017, 619=54, 622=1136, 505012=505010. All other identified normal/blessed or same-weapon variant pairs already match gameplay fields (58/625 differ in provenance only). Physical equipment, fixed damage, protected series and historical archive are unchanged.
 # V22: user-directed common Nightmare calibration for all four +10 families, normal/blessed 8 templates. Base 65..85 shared; supersedes V20 proportional extrapolation. Keep existing effects/elements, flat 3%, STAT_SP and magic interactions. Equal base is a balance choice, not independently measured parity.
+# V25: eight dragon-soul templates now use STAT_SP with full SP weight, without final base-range clamping. Original base 30..60, +10 gate, flat 3%, effect and interaction flags retained. Formula is explicit for every active definition.
+
 # Legacy source snapshot audit. These are comment-only and never parsed as live triggers.
 # Columns: item_id, disposition, exact tb_itemskill_model data fields, exact weapon_skill data fields.
 # Legacy columns follow their dump schema order after item ID. | separates columns and - means no row.

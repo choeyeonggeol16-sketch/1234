@@ -365,8 +365,6 @@ public final class CEnchantedWeaponMagic {
             double raw = switch (definition.formula()) {
                 case LEGENDARY_SP -> base * (attacker.GetStatSp() * GameUtils.MCS_DYCSPELL_SPADDER)
                         + attacker.GetStatMagicBonus() + attacker.GetTotalStatInt() * GameUtils.MCS_DYCSPELL_INTADDER;
-                case LEGACY_RANGE -> definition.magic()
-                        ? base + attacker.GetTotalStatInt() * GameUtils.MCS_STSSPELL_STATADDER : base;
                 default -> base;
             };
             raw += addedEnchantDamage;
