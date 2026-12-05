@@ -184,8 +184,8 @@ weapon	203011	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_cha
 weapon	203015	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=1	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100	chance_per_enchant=1
 # 203017: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	203017	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
-# 203020 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
-weapon	203020	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=5	drain_max=20	element=EARTH	magic=true	erase_mode=MR
+# 203020 V36: user-directed parity with Wind Blade Dagger (12). Reuse the same physical weapon-component / 8 HP recovery and actual HP-loss cap. No separate INT/MR/elemental-resistance scaling or legacy 5..20 clamp.
+weapon	203020	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_divisor=8
 # 505010: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	505010	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 505012: master 5.3 flat rate; existing active physical damage profile preserved
