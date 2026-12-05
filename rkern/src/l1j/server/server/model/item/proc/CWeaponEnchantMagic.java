@@ -170,6 +170,56 @@ public final class CWeaponEnchantMagic {
                 };
                 if (!validDuration) throw new IllegalArgumentException("Invalid duration for status " + statusSkillId);
             }
+            // Validate immutable execution contracts once, including reconstructed records.
+            // Combat only needs the enchant gate and dynamic target/lifetime checks.
+            if (kind == Kind.SPECIAL && ((itemId != 2 && itemId != 200002)
+                    || formula != Formula.RAW_RANGE || !magic || !counterMagic
+                    || eraseMode != EraseMode.NONE || critical || dollEligible || earringEligible
+                    || delayMillis != 0 || hitCount != 1 || areaRadius != 0
+                    || statusSkillId != 0 || statusBaseChancePercent != 0)) {
+                throw new IllegalArgumentException("Unsupported special weapon trigger " + itemId);
+            }
+            if (kind == Kind.AREA) {
+                final boolean validAnchor = switch (itemId) {
+                    case 202, 203, 546 -> effectTarget == EffectTarget.TARGET;
+                    case 203003 -> effectTarget == EffectTarget.ATTACKER;
+                    default -> false;
+                };
+                if (!validAnchor || areaRadius <= 0 || effectType != EffectType.SKILL_SOUND || effectId <= 0
+                        || delayMillis != 0 || hitCount != 1 || statusSkillId != 0 || statusMillis != 0) {
+                    throw new IllegalArgumentException("Unsupported area weapon trigger " + itemId);
+                }
+            } else if (areaRadius != 0) {
+                throw new IllegalArgumentException("Area radius requires an area weapon trigger");
+            }
+            if (kind == Kind.STATUS || statusBaseChancePercent > 0) {
+                final boolean secondary = itemId == 1012 && kind == Kind.MP_DRAIN && statusBaseChancePercent > 0;
+                if ((kind != Kind.STATUS && !secondary) || formula != Formula.RAW_RANGE
+                        || effectType != EffectType.SKILL_SOUND || delayMillis != 0 || hitCount != 1
+                        || areaRadius != 0 || critical || dollEligible || earringEligible
+                        || (effectId == 0 && statusSkillId != L1SkillId.STATUS_POISON)) {
+                    throw new IllegalArgumentException("Unsupported weapon status trigger " + itemId);
+                }
+                final boolean hasInterval = minimumDamage > 0 && maximumDamage <= 300_000;
+                final boolean fixedDuration = statusMillis > 0 && maximumDamage == 0;
+                final boolean rangedDuration = statusMillis == 0 && hasInterval;
+                final boolean supportedStatus = switch (itemId) {
+                    case 13, 44 -> statusSkillId == L1SkillId.STATUS_POISON && hasInterval
+                            && statusMillis > 0 && fixedDamage > 0;
+                    case 47 -> statusSkillId == L1SkillId.SILENCE && (fixedDuration || rangedDuration);
+                    case 204, 544 -> statusSkillId == L1SkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
+                    case 603 -> statusSkillId == L1SkillId.TURN_UNDEAD && statusMillis == 0 && maximumDamage == 0;
+                    case 105, 147, 1010, 1011, 1013, 1014, 505013, 70002319, 70002320, 70002321 ->
+                            statusSkillId == L1SkillId.DISEASE && fixedDuration;
+                    case 1012 -> secondary && statusSkillId == L1SkillId.DISEASE && fixedDuration;
+                    default -> false;
+                };
+                if (!supportedStatus) throw new IllegalArgumentException("Unsupported weapon status trigger " + itemId);
+            }
+            if (hitCount == 1 && delayMillis > 0 && kind != Kind.RANGE && kind != Kind.DICE
+                    && kind != Kind.HP_DRAIN_DAMAGE) {
+                throw new IllegalArgumentException("Unsupported delayed weapon trigger " + itemId);
+            }
         }
 
         public boolean allows(int enchant) {
@@ -178,6 +228,7 @@ public final class CWeaponEnchantMagic {
 
         public int chancePercent(int enchant) {
             if (!allows(enchant)) return 0;
+            if (chancePerEnchantPercent == 0) return baseChancePercent;
             final long enchantChance = Math.max(0L, (long) enchant - Math.max(0, minimumEnchant - 1))
                     * chancePerEnchantPercent;
             return (int) Math.clamp(baseChancePercent + enchantChance, 0L, 100L);

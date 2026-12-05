@@ -1,7 +1,5 @@
 package l1j.server.server.model.character.combat.attack;
 
-import java.util.ArrayList;
-
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -15,10 +13,7 @@ import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EffectTarget;
-import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EffectType;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.EraseMode;
-import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Formula;
-import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Kind;
 import l1j.server.server.model.map.CGeoData;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
@@ -38,45 +33,7 @@ final class CWeaponProcSpecial {
 
     private CWeaponProcSpecial() {}
 
-    static boolean supportsStatus(Definition definition) {
-        final boolean secondary = definition.itemId() == 1012 && definition.kind() == Kind.MP_DRAIN
-                && definition.statusBaseChancePercent() > 0;
-        if ((definition.kind() != Kind.STATUS && !secondary) || definition.formula() != Formula.RAW_RANGE
-                || definition.effectType() != EffectType.SKILL_SOUND
-                || definition.delayMillis() != 0 || definition.hitCount() != 1 || definition.areaRadius() != 0
-                || definition.critical() || definition.dollEligible() || definition.earringEligible()) return false;
-        final int skill = definition.statusSkillId();
-        if (definition.effectId() == 0 && skill != L1SkillId.STATUS_POISON) return false;
-        final boolean hasInterval = definition.minimumDamage() > 0 && definition.maximumDamage() <= MAX_DURATION_MILLIS;
-        final boolean fixedDuration = definition.statusMillis() > 0 && definition.maximumDamage() == 0;
-        final boolean rangedDuration = definition.statusMillis() == 0 && hasInterval;
-        return switch (definition.itemId()) {
-            case 13, 44 -> skill == L1SkillId.STATUS_POISON && hasInterval && definition.statusMillis() > 0
-                    && definition.fixedDamage() > 0;
-            case 47 -> skill == L1SkillId.SILENCE && (fixedDuration || rangedDuration);
-            case 204, 544 -> skill == L1SkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
-            case 603 -> skill == L1SkillId.TURN_UNDEAD && definition.statusMillis() == 0
-                    && definition.maximumDamage() == 0;
-            case 105, 147, 1010, 1011, 1013, 1014, 505013, 70002319, 70002320, 70002321 -> skill == L1SkillId.DISEASE && fixedDuration;
-            case 1012 -> secondary && skill == L1SkillId.DISEASE && fixedDuration;
-            default -> false;
-        };
-    }
-
-    static boolean supportsArea(Definition definition) {
-        if (definition.kind() != Kind.AREA || definition.areaRadius() <= 0
-                || definition.effectType() != EffectType.SKILL_SOUND || definition.effectId() <= 0
-                || definition.delayMillis() != 0 || definition.hitCount() != 1
-                || definition.statusSkillId() != 0 || definition.statusMillis() != 0) return false;
-        return switch (definition.itemId()) {
-            case 202, 203, 546 -> definition.effectTarget() == EffectTarget.TARGET;
-            case 203003 -> definition.effectTarget() == EffectTarget.ATTACKER;
-            default -> false;
-        };
-    }
-
     static void applyArea(L1PcInstance attacker, L1Character primary, Definition definition, int enchant) {
-        if (!supportsArea(definition)) return;
         final L1Map terrain = primary.getMap();
         if (terrain == null || attacker.getMap() != terrain || L1WorldMap.getInstance().findMap(terrain.getId()) != terrain) {
             return;
@@ -99,37 +56,47 @@ final class CWeaponProcSpecial {
             y = primary.getY();
         }
         final int radius = definition.areaRadius();
-        final var origin = new AreaOrigin(attacker, primary instanceof L1PcInstance, weapon, definition, enchant,
-                terrain, x, y, attackerId, L1PcInstance.focusWaveLifeOf(attacker), attacker.getSessionStamp(),
-                terrainRevision, weaponGeneration);
-        final var candidates = new ArrayList<CWorldObject>(16);
-        world.getClusterGrid().queryRectangle(terrain, x - radius, y - radius, x + radius, y + radius, candidates);
-        final var callback = CIOThreadCallback.getInstance();
-        for (int i = 0; i < candidates.size(); i++) {
-            if (!(candidates.get(i) instanceof L1Character target) || target == primary || !origin.admits(target)) {
-                continue;
+        final boolean admitsPlayers = primary instanceof L1PcInstance;
+        final long attackerLife = L1PcInstance.focusWaveLifeOf(attacker);
+        final int attackerSession = attacker.getSessionStamp();
+        final var grid = world.getClusterGrid();
+        final var candidates = grid.borrowRectangle(terrain, x - radius, y - radius, x + radius, y + radius);
+        try {
+            AreaOrigin origin = null;
+            final var callback = CIOThreadCallback.getInstance();
+            for (int i = 0; i < candidates.size(); i++) {
+                if (!(candidates.get(i) instanceof L1Character target) || target == primary
+                        || !admitsAreaTarget(attacker, admitsPlayers, definition, terrain, x, y, target)) continue;
+                final long targetId = world.smartIdOf(target);
+                if (targetId == 0L) continue;
+                if (origin == null) {
+                    origin = new AreaOrigin(attacker, admitsPlayers, weapon, definition, enchant,
+                            terrain, x, y, attackerId, attackerLife, attackerSession,
+                            terrainRevision, weaponGeneration);
+                }
+                callback.postCharacterEffectOnOwner(target, new AreaHit(origin, target, targetId,
+                        L1PcInstance.focusWaveLifeOf(target), target.terrainPublicationRevision(),
+                        target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0));
             }
-            final long targetId = world.smartIdOf(target);
-            if (targetId == 0L) continue;
-            callback.postCharacterEffectOnOwner(target, new AreaHit(origin, target, targetId,
-                    L1PcInstance.focusWaveLifeOf(target), target.terrainPublicationRevision(),
-                    target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0));
+        } finally {
+            grid.releaseNearby(candidates);
         }
     }
 
     static void applyStatus(L1PcInstance attacker, L1Character target, Definition definition, int enchant) {
-        if (!supportsStatus(definition) || !definition.allows(enchant)
+        if (!definition.allows(enchant)
                 || !statusTargetAdmitted(attacker, target, definition.statusSkillId())) return;
         final L1ItemInstance weapon = attacker.getWeapon();
         if (weapon == null || !weapon.isEquipped() || weapon.getItem().getEnchantMagic() != definition
                 || weapon.getEnchantLevel() != enchant) return;
         if (target instanceof L1PcInstance) {
-            applyStatusFromOwner(attacker, target, definition, enchant);
+            applyStatusFromOwner(attacker, target, definition, enchant, false);
         } else if (target instanceof L1MonsterInstance monster) {
             final CWorld world = CWorld.getInstance();
             final long attackerId = world.smartIdOf(attacker);
             final long targetId = world.smartIdOf(target);
-            if (attackerId == 0L || targetId == 0L) return;
+            if (attackerId == 0L || targetId == 0L || !rollStatus(definition, enchant)) return;
+            // Only a winning roll needs a task; revalidate the target and wards on its owner.
             CIOThreadCallback.getInstance().postCharacterEffectOnOwner(monster,
                     new MonsterStatus(attacker, monster, weapon, definition, enchant, attackerId, targetId));
         }
@@ -156,15 +123,18 @@ final class CWeaponProcSpecial {
                 && !L1AttackHelper.isSafeZoneAttackBlocked(attacker, target);
     }
 
+    private static boolean rollStatus(Definition definition, int enchant) {
+        final int chance = definition.statusBaseChancePercent() > 0
+                ? definition.statusChancePercent(enchant) : definition.chancePercent(enchant);
+        return GameRandom.isWinning(100, chance);
+    }
+
     private static void applyStatusFromOwner(L1PcInstance attacker, L1Character target, Definition definition,
-            int enchant) {
+            int enchant, boolean chanceAccepted) {
         final int skill = definition.statusSkillId();
         if (!statusTargetAdmitted(attacker, target, skill)) return;
         final boolean secondary = definition.statusBaseChancePercent() > 0;
-        final int chance = secondary ? definition.statusChancePercent(enchant)
-                : definition.chancePercent(enchant);
-        // Weapon status activation uses only the configured chance; no spell-stat or MR multiplier.
-        if (!GameRandom.isWinning(100, chance)
+        if ((!chanceAccepted && !rollStatus(definition, enchant))
                 || ((definition.counterMagic() || secondary) && target.consumeWeaponProcCounterMagic())) return;
         final int duration = skill == L1SkillId.TURN_UNDEAD ? 0 : durationMillis(definition);
         if (duration <= 0 && skill != L1SkillId.TURN_UNDEAD) return;
@@ -200,6 +170,24 @@ final class CWeaponProcSpecial {
         return Math.clamp(base, 0, MAX_DURATION_MILLIS);
     }
 
+    private static boolean admitsAreaTarget(L1PcInstance attacker, boolean admitsPlayers, Definition definition,
+            L1Map terrain, int x, int y, L1Character target) {
+        if (!CEnchantedWeaponMagic.isTargetAdmitted(attacker, target) || target.getMap() != terrain
+                || target.getZoneType() == 1) return false;
+        final int targetX = target.getX();
+        final int targetY = target.getY();
+        if (GameUtils.getDistance(x, y, targetX, targetY) > definition.areaRadius()
+                || !CGeoData.CanSee(terrain, x, y, targetX, targetY, false)) return false;
+        if (target instanceof L1PcInstance pc) {
+            final int clan = attacker.getClanid();
+            final var party = attacker.getParty();
+            return admitsPlayers && attacker.getZoneType() != 1 && !pc.checkNonPvP(pc, attacker)
+                    && (clan == 0 || clan != pc.getClanid()) && (party == null || party != pc.getParty());
+        }
+        return target instanceof L1MonsterInstance monster && !CAttackAction.isSpecialNpcImmune(attacker, monster)
+                && !L1AttackHelper.isSafeZoneAttackBlocked(attacker, monster);
+    }
+
     private record AreaOrigin(L1PcInstance attacker, boolean admitsPlayers, L1ItemInstance weapon,
             Definition definition, int enchant, L1Map terrain, int x, int y, long attackerId, long life,
             int session, int terrainRevision, int weaponGeneration) {
@@ -214,20 +202,7 @@ final class CWeaponProcSpecial {
         }
 
         private boolean admits(L1Character target) {
-            if (!CEnchantedWeaponMagic.isTargetAdmitted(attacker, target) || target.getMap() != terrain
-                    || target.getZoneType() == 1) return false;
-            final int targetX = target.getX();
-            final int targetY = target.getY();
-            if (GameUtils.getDistance(x, y, targetX, targetY) > definition.areaRadius()
-                    || !CGeoData.CanSee(terrain, x, y, targetX, targetY, false)) return false;
-            if (target instanceof L1PcInstance pc) {
-                final int clan = attacker.getClanid();
-                final var party = attacker.getParty();
-                return admitsPlayers && attacker.getZoneType() != 1 && !pc.checkNonPvP(pc, attacker)
-                        && (clan == 0 || clan != pc.getClanid()) && (party == null || party != pc.getParty());
-            }
-            return target instanceof L1MonsterInstance monster && !CAttackAction.isSpecialNpcImmune(attacker, monster)
-                    && !L1AttackHelper.isSafeZoneAttackBlocked(attacker, monster);
+            return admitsAreaTarget(attacker, admitsPlayers, definition, terrain, x, y, target);
         }
     }
 
@@ -308,7 +283,7 @@ final class CWeaponProcSpecial {
         }
 
         @Override public void runOnNpc(L1NpcInstance npc) {
-            if (npc == target && !isCancelled()) applyStatusFromOwner(attacker, target, definition, enchant);
+            if (npc == target && !isCancelled()) applyStatusFromOwner(attacker, target, definition, enchant, true);
         }
     }
 }

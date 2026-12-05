@@ -46,11 +46,10 @@ public final class CEnchantedWeaponMagic {
     private CEnchantedWeaponMagic() {}
 
     public static boolean shouldRoll(L1PcInstance attacker, Definition definition, int enchant) {
-        if (definition == null || !definition.allows(enchant) || !supportsProc(definition)) return false;
-        // Status effects roll their configured chance at the recipient's owner after the base hit.
-        if (definition.kind() == Kind.STATUS) return true;
-        final int chance = definition.chancePercent(enchant);
-        return GameRandom.isWinning(100, chance);
+        if (definition == null) return false;
+        // Status effects roll after base-hit acceptance; immutable contracts are constructor-validated.
+        if (definition.kind() == Kind.STATUS) return definition.allows(enchant);
+        return GameRandom.isWinning(100, definition.chancePercent(enchant));
     }
 
     public static long resolve(L1PcInstance attacker, L1Character target, Definition definition, int enchant) {
@@ -152,8 +151,8 @@ public final class CEnchantedWeaponMagic {
     /** The successful delayed proc reuses the existing character wheel and owner mailbox. */
     public static boolean scheduleDelayed(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
             Definition definition, int enchant) {
-        if (definition.delayMillis() <= 0 || !supportsProc(definition)
-                || weapon == null || !isTargetAdmitted(attacker, target)) return false;
+        if (definition.delayMillis() <= 0 || weapon == null
+                || !isTargetAdmitted(attacker, target)) return false;
         final CWorld world = CWorld.getInstance();
         final long sourceId = world.smartIdOf(attacker);
         final long targetId = world.smartIdOf(target);
@@ -305,14 +304,7 @@ public final class CEnchantedWeaponMagic {
     }
 
     static boolean supportsDiceDagger(Definition definition) {
-        return definition != null && isDiceDagger(definition.itemId())
-                && definition.kind() == Kind.SPECIAL && definition.formula() == Formula.RAW_RANGE
-                && definition.magic() && definition.counterMagic()
-                && definition.eraseMode() == EraseMode.NONE && !definition.critical()
-                && !definition.dollEligible() && !definition.earringEligible()
-                && definition.delayMillis() == 0 && definition.hitCount() == 1
-                && definition.areaRadius() == 0 && definition.statusSkillId() == 0
-                && definition.statusBaseChancePercent() == 0;
+        return definition != null && definition.kind() == Kind.SPECIAL && isDiceDagger(definition.itemId());
     }
 
     /** Only CWeaponProcHit's committed-consumption event may enter this branch. */
@@ -332,29 +324,6 @@ public final class CEnchantedWeaponMagic {
             damage = (int) (damage * (1.0 - Math.clamp(pc.getImmuneReduction(), 0.0, 1.0)));
         }
         return damage > 0 ? LANDED | MAGIC_DAMAGE_EVENT | Integer.toUnsignedLong(damage) : 0L;
-    }
-
-    private static boolean supportsProc(Definition definition) {
-        final Kind kind = definition.kind();
-        if (kind == Kind.SPECIAL) return supportsDiceDagger(definition);
-        if (kind == Kind.AREA) return CWeaponProcSpecial.supportsArea(definition);
-        if (definition.areaRadius() != 0) return false;
-        if (kind == Kind.STATUS) return definition.hitCount() == 1 && definition.delayMillis() == 0
-                && CWeaponProcSpecial.supportsStatus(definition);
-        if (definition.statusSkillId() != 0
-                && (kind != Kind.MP_DRAIN || definition.statusBaseChancePercent() <= 0)) return false;
-        if (definition.hitCount() > 1) {
-            return definition.delayMillis() > 0 && definition.intervalMillis() > 0
-                    && (kind == Kind.MULTI_HIT || kind == Kind.MP_DRAIN
-                            || kind == Kind.MP_DRAIN_DAMAGE || kind == Kind.HP_DRAIN_DAMAGE);
-        }
-        if (definition.delayMillis() > 0) {
-            return kind == Kind.RANGE || kind == Kind.DICE || kind == Kind.HP_DRAIN_DAMAGE;
-        }
-        return switch (kind) {
-            case RANGE, MP_DRAIN, MP_DRAIN_DAMAGE, HP_DRAIN, HP_DRAIN_DAMAGE, DICE, FIXED -> true;
-            default -> false;
-        };
     }
 
     public static boolean isTargetAdmitted(L1PcInstance attacker, L1Character target) {

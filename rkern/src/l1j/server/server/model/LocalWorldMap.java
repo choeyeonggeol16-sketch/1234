@@ -1046,6 +1046,18 @@ public final class LocalWorldMap {
         finishQuery(result, target);
     }
 
+    /** Borrow the same inclusive rectangle snapshot using the existing reentrant nearby frames. */
+    public List<CWorldObject> borrowRectangle(L1Map map, int minX, int minY, int maxX, int maxY) {
+        final ArrayList<CWorldObject> result = borrowObjects(_nearbyFrames.get());
+        try {
+            queryRectangle(map, minX, minY, maxX, maxY, result);
+            return result;
+        } catch (RuntimeException | Error failure) {
+            releaseNearby(result);
+            throw failure;
+        }
+    }
+
     ArrayList<CWorldObject> queryLine(L1Map map, CWorldObject source, CWorldObject target) {
         final ArrayList<CWorldObject> result = new ArrayList<>();
         collectLine(map, source, target, result, false);
