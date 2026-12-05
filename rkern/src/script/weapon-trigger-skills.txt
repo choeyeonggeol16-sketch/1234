@@ -9,15 +9,16 @@
 # Pure MP_DRAIN drain_divisor > 0 divides the actual MP debit when crediting the attacker.
 # Hell Fire is one delayed owner hit. Chaser, Evil Trick and Evil Reverse use three scheduled hits.
 # The enabled weapon definitions above the ledger supply the executed configuration.
+# V12: provisional remaining proc rates from Taiwan PC Lineage item archive and prior historical research; archive snapshot dates and Korean 2018 parity are unverified. Devil King axe/chain sword use series parity estimates. No INT/STR/DEX chance weighting on these edited rows. Doom Blade and eight post-2018 dragon weapons retain existing rates. Alice 202 remains disabled; 203 is the enabled stage-8 profile.
 # 12: Weapon roll + raw enchant + innate weapon bonus + effective element, divided by 8.
 # Apply on each landed hit as the server's initial configuration.
 weapon	12	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_divisor=8
 # 13 The supplied interval is scaled by the legacy stat and elemental formula. Tick damage 30, lifetime 30s.
-weapon	13	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
+weapon	13	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=2	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
 # 44 The supplied interval is scaled by the legacy stat and elemental formula. Tick damage 30, lifetime 30s.
-weapon	44	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
+weapon	44	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=3	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
 # 47 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
-weapon	47	name=사일런스	source=SUPPLIED_DB	effect=2177	base_chance=10	chance_per_enchant=1	min_damage=500	max_damage=6000	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=64
+weapon	47	name=사일런스	source=BALANCE_ESTIMATE	effect=2177	base_chance=1	min_damage=500	max_damage=6000	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=64
 # 54 Estimated spread around the reported base mean of 97. Blessed spread and rate use its own source row.
 weapon	54	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=1	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 58: companion 2015 experimental 16D5+40, 1+E%, 500 ms
@@ -33,16 +34,16 @@ weapon	121	name=콘 오브 콜드	source=BALANCE_ESTIMATE	effect=1810	base_chanc
 weapon	124	name=레이징 이럽션	source=BALANCE_ESTIMATE	effect=7980	base_chance=8	chance_per_enchant=2	min_damage=55	max_damage=65	element=EARTH	magic=true	critical=false	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 weapon	126	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
 weapon	127	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
-# Crystal Staff: historical reverse estimate 101-135 (mean ~118); retain enchant damage and chance.
-weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=5	chance_per_enchant=1	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	sp_weight=100
+# Crystal Staff: historical reverse estimate 101-135 (mean ~118); retain enchant damage. Provisional 15+E% proc; 2017 +1%/enchant documented, base is not certified.
+weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=15	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	sp_weight=100	chance_per_enchant=1
 # 147 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
-weapon	147	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+weapon	147	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Elven Arrow: 2012 INT23/MR102 actual mean ~30, INT12 official 13-15; provisional 25-40 base, no Erase consumption.
 weapon	191	name=엘븐 애로우	source=BALANCE_ESTIMATE	effect=9361	base_chance=3	chance_per_enchant=1	min_damage=25	max_damage=40	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=NONE	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 203 Target-centered radius 2 from weapon_skill. Chance, base range and graphic from tb_itemskill_model.
-weapon	203	name=미티어	source=SUPPLIED_DB	effect=762	base_chance=15	chance_per_enchant=1	chance_stat=STR	chance_stat_weight=1	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2	sp_weight=100
+weapon	203	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2	sp_weight=100
 # 204 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
-weapon	204	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	min_damage=500	max_damage=3000	damage_stat=INT	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
+weapon	204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	min_damage=500	max_damage=3000	damage_stat=INT	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
 weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	chance_stat=DEX	chance_stat_weight=1	min_damage=5	max_damage=10
 weapon	315	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=4	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
 # 317 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
@@ -94,15 +95,15 @@ weapon	625	name=헬 파이어	kind=DICE	formula=STAT_SP	source=BALANCE_ESTIMATE	
 # Blessed Revenge: same provisional profile as 76; independent blessed experiment not available.
 weapon	626	name=리벤지	source=BALANCE_ESTIMATE	effect=10145	base_chance=5	min_damage=24	max_damage=46	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 1010 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
-weapon	1010	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+weapon	1010	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # 1011 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
-weapon	1011	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
-# 1012 Independent 0–4 MP draw and chance-weighted Disease. The status has its own admission and graphic.
-weapon	1012	name=디지즈	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_max=5	status_chance=2	status_skill=70704	status_ms=64000	effect=13120
+weapon	1011	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+# 1012 Independent 0–4 MP draw and separate 10% Disease admission (provisional). Preserve MP drain and graphic.
+weapon	1012	name=디지즈	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_max=5	status_chance=10	status_skill=70704	status_ms=64000	effect=13120
 # 1013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
-weapon	1013	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+weapon	1013	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # 1014 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
-weapon	1014	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=DEX	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+weapon	1014	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # 1104 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	1104	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=9
 # 1108 Three hits. Recovery is capped to the actual loss credited to each hit.
@@ -165,7 +166,7 @@ weapon	123666	name=에바의 일격/분노	source=SUPPLIED_DB	kind=MP_DRAIN	form
 # 123900 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	123900	name=실렌의 일격/분노	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=10	element=EARTH
 # Resonance Shock: 2014 Taiwan reverse estimate 24-50; uniform range approximation.
-weapon	202001	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=5	min_damage=24	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	202001	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=1	min_damage=24	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100	chance_per_enchant=1
 # Critical Sun Burst: same provisional range/rate as 620.
 weapon	202003	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=10	chance_per_enchant=1	min_damage=86	max_damage=121	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 202012: 2021 comparable event-weapon estimate 95-105 and 5% base; STAT_SP and +1% per enchant.
@@ -187,7 +188,7 @@ weapon	505010	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	ba
 # 505012: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	505012	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=30	max_damage=70	damage_stat=STR	damage_stat_weight=4	element=EARTH	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
 # 505013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
-weapon	505013	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
+weapon	505013	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Soul Cutter: 2021 four-sample base mean estimate about 45; 35-55 and 1+E% are interim tuning, including blessed variant.
 weapon	505015	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=35	max_damage=55	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 weapon	7000223	name=소울 커터	source=BALANCE_ESTIMATE	effect=7004	base_chance=1	chance_per_enchant=1	min_damage=35	max_damage=55	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
