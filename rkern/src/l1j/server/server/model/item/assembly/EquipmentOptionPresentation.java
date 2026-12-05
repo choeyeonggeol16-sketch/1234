@@ -2,7 +2,6 @@ package l1j.server.server.model.item.assembly;
 
 import java.util.Arrays;
 
-import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
@@ -51,7 +50,7 @@ final class EquipmentOptionPresentation {
         MAGIC_HIT(40, ItemStat.MAGIC_HIT),
         MELEE_DAMAGE(47, ItemStat.DMG_RATE, ItemStat.MELEE_DAMAGE_UP),
         HIT(48, ItemStat.HIT),
-        MAGIC_CRITICAL(50, ItemStat.MAGIC_CRITICAL_RATE),
+        MAGIC_CRITICAL(50, ItemStat.BASE_MAGIC_CRITICAL, ItemStat.MAGIC_CRITICAL_RATE),
         PVP_DAMAGE(59, ItemStat.PVP_DMG),
         PVP_REDUCTION(60, ItemStat.PVP_DMG_RED),
         REDUCTION(63, ItemStat.DMG_RED),
@@ -82,8 +81,7 @@ final class EquipmentOptionPresentation {
             this.bonuses = bonuses;
         }
 
-        long base(L1ItemInstance item, L1PcInstance owner, boolean weapon, boolean ranged,
-                int configuredMagicCritical) {
+        long base(L1ItemInstance item, L1PcInstance owner, boolean weapon, boolean ranged) {
             final L1Item template = item.getItem();
             return switch (this) {
                 case STR -> template.get_addstr();
@@ -111,8 +109,7 @@ final class EquipmentOptionPresentation {
                 case REDUCTION -> template.get_damage_reduction();
                 case WEIGHT -> template.getWeightReduction();
                 case MAGIC_HIT -> template.getMagicHitup();
-                case MAGIC_DODGE, EVASION, REDUCTION_IGNORE -> 0;
-                case MAGIC_CRITICAL -> configuredMagicCritical;
+                case MAGIC_DODGE, EVASION, REDUCTION_IGNORE, MAGIC_CRITICAL -> 0;
                 case TITAN_HP_THRESHOLD -> item.getItemId() == TitanProcEngine.TITAN_WEAPON_ID
                         ? TitanProcEngine.TITAN_WEAPON_HP_THRESHOLD_BONUS : 0;
                 case MELEE_CRITICAL -> template.get_melee_critical_probability();
@@ -189,10 +186,8 @@ final class EquipmentOptionPresentation {
         writeHeader(item, out, weapon, enchant, enchantAc, bonuses[acIndex] - enchantAc,
                 extraEnchantDamage ? weaponEnchantDamage : 0);
         final Line weaponDamageLine = ranged ? Line.BOW_DAMAGE : Line.MELEE_DAMAGE;
-        final int configuredMagicCritical = (int) (bonuses[ItemStat.BASE_MAGIC_CRITICAL.ordinal()]
-                * Config.CHARACTER_MAGICCRI_RATE);
         for (Line line : LINES) {
-            long value = line.base(item, owner, weapon, ranged, configuredMagicCritical);
+            long value = line.base(item, owner, weapon, ranged);
             for (ItemStat stat : line.bonuses) value += bonuses[stat.ordinal()];
             if (extraEnchantDamage && line == weaponDamageLine && value == 0) {
                 out.writeNumericOption(line.opcode, 0, 1);
