@@ -164,11 +164,9 @@ final class CWeaponProcSpecial {
         final boolean secondary = definition.statusBaseChancePercent() > 0;
         final int chance = secondary ? definition.statusChancePercent(enchant)
                 : definition.chancePercent(enchant);
-        if (chance <= 0) return;
-        final int mr = definition.eraseMode() == EraseMode.MR ? target.GetMDefendBySkill() : target.GetMDefend();
-        final boolean won = definition.magic() || secondary ? GameUtils.isMagicSuccess(attacker, target, chance, mr)
-                : GameRandom.isWinning(100, chance);
-        if (!won || ((definition.counterMagic() || secondary) && target.consumeWeaponProcCounterMagic())) return;
+        // Weapon status activation uses only the configured chance; no spell-stat or MR multiplier.
+        if (!GameRandom.isWinning(100, chance)
+                || ((definition.counterMagic() || secondary) && target.consumeWeaponProcCounterMagic())) return;
         final int duration = skill == L1SkillId.TURN_UNDEAD ? 0 : durationMillis(target, definition);
         if (duration <= 0 && skill != L1SkillId.TURN_UNDEAD) return;
         if (definition.eraseMode() != EraseMode.NONE && !secondary) target.consumeWeaponProcErase();
