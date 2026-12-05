@@ -121,10 +121,8 @@ public class L1SkillFunc {
                     || GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(_pc));
         }
         final boolean disintegrate = skillId == DISINTEGRATE;
-        final int lawful = disintegrate ? caster.getLawful() : 0;
-        final int lawfulBonus = lawful > 0 ? lawful / Config.DISINT_LAWFUL_WEIGHT : 0;
         return CSkillEffect_i_m_attack.calculate(definitions.magicBalance(), caster, target,
-                rolled, skill.getAttr(), target.GetMDefendBySkill(), 100, criticalDamage, lawfulBonus, disintegrate);
+                rolled, skill.getAttr(), target.GetMDefendBySkill(), 100, criticalDamage, disintegrate);
     }
 
     public void applyDamageToTarget(int damage, int drainMana, boolean showDamageMotion,

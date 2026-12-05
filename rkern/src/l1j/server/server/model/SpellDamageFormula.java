@@ -86,13 +86,11 @@ public final class SpellDamageFormula {
     }
 
     public static int calculate(int rolledDice, int a100, int b100,
-            int addedMagicDamage, int damageReduction, int beforeMrBonus, boolean critical) {
+            int addedMagicDamage, int damageReduction, boolean critical) {
         if (a100 < 0 || b100 < 0 || b100 > MAX_COEFFICIENT)
             throw new IllegalArgumentException("Invalid formula coefficients");
         long base = ((long) Math.max(0, rolledDice) * a100) / 100L;
         if (critical) base = (base * 3L) / 2L;
-        // Existing DIS lawful adjustment is a separate pre-MR skill modifier.
-        base = Math.max(0L, base + beforeMrBonus);
         final long resisted = (base / 100L) * b100 + (base % 100L) * b100 / 100L;
         final long result = resisted + (long) addedMagicDamage - damageReduction;
         return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, result));

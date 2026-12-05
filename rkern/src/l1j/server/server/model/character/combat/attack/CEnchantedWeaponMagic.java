@@ -452,7 +452,7 @@ public final class CEnchantedWeaponMagic {
         } else {
             final MagicBalance attackBalance = balance == null ? CSkillDB.getInstance().magicBalance() : balance;
             damage = CSkillEffect_i_m_attack.calculate(attackBalance, attacker, target,
-                    base, definition.element(), effectiveMr, 100, critical, 0, false);
+                    base, definition.element(), effectiveMr, 100, critical, false);
         }
         return definition.magic() && target instanceof L1PcInstance pc
                 ? DamageReductionHelper.applyAllDamageReductions(pc, attacker, false, true, damage)

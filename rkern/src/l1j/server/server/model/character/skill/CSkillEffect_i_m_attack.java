@@ -57,7 +57,7 @@ public final class CSkillEffect_i_m_attack {
 
     public static int calculate(MagicBalance balance, L1Character caster, L1Character target,
             int rolledDamage, int element, int displayedMr, int spWeightPercent,
-            boolean critical, int lawfulBonus, boolean disintegrate) {
+            boolean critical, boolean disintegrate) {
         final long hitWithoutInt = (long) caster.getBaseMagicHitByLevelClass()
                 + caster.getBaseMagicHitUp() + caster.getMagicHit();
         final long additionalSp = ((long) caster.GetStatSp() - caster.GetStatBaseSp()) * spWeightPercent / 100L;
@@ -75,7 +75,7 @@ public final class CSkillEffect_i_m_attack {
         final int type = target instanceof L1PcInstance pc ? pc.getType() : -1;
         final int b100 = SpellDamageFormula.spellCoefficientB100(balance.defenderCoefficient100(type),
                 target.GetTotalStatWis(), effectiveMr);
-        int damage = SpellDamageFormula.calculate(rolledDamage, a100, b100, added, 0, lawfulBonus, critical);
+        int damage = SpellDamageFormula.calculate(rolledDamage, a100, b100, added, 0, critical);
         if (disintegrate && caster.getLawful() < 0) {
             final long chaotic = Math.min(32768L, -(long) caster.getLawful());
             damage = (int) (damage * (3276800L - 33L * chaotic) / 3276800L);
@@ -118,9 +118,7 @@ public final class CSkillEffect_i_m_attack {
             damage -= (Math.max(50, defender.getLevel()) - 50) / 5 + 1;
         }
 
-        if (player != null) {
-            damage = applyEquippedMagicDamage(player, damage);
-        } else if (isControlledSummonOutsideWar(caster, defender)) {
+        if (player == null && isControlledSummonOutsideWar(caster, defender)) {
             damage /= 8;
         }
         if (damage > 0 && defender.hasSkillEffect(IMMUNE_TO_HARM)) {
@@ -152,7 +150,6 @@ public final class CSkillEffect_i_m_attack {
         if (isControlledSummonOutsideWar(target, target)) {
             damage /= 8;
         }
-        damage = applyEquippedMagicDamage(player, damage);
         if (target instanceof L1NpcInstance npc) {
             final int npcId = npc.getNpcTemplate().get_npcId();
             if (npcId >= 45912 && npcId <= 45915 && !player.hasSkillEffect(STATUS_HOLY_WATER)) {
@@ -190,15 +187,4 @@ public final class CSkillEffect_i_m_attack {
         return !atWar && actor instanceof L1SummonInstance summon && summon.isExsistMaster();
     }
 
-    private static int applyEquippedMagicDamage(L1PcInstance player, int damage) {
-        final var oath = player.getInventory().GetFirstEquippedItemByClassID(123666);
-        final var staff = player.getInventory().GetFirstEquippedItemByClassID(134);
-        if (oath != null) {
-            damage += damage * (0.1 + Math.max(0, oath.getEnchantLevel()) * 0.01);
-        }
-        if (staff != null) {
-            damage += damage * (staff.getEnchantLevel() * 0.01);
-        }
-        return damage;
-    }
 }

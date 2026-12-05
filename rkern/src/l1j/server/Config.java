@@ -690,7 +690,6 @@ public final class Config {
 	 public static int ngmlvpoint;
 	public static double BONE_BREAK;
 	public static int DISINT_CHAOTIC_WEIGHT;
-	public static int DISINT_LAWFUL_WEIGHT;
 	public static int TurnChant80UP;
 	public static int TurnChant75UP;
 	public static int TurnChant65UP;
@@ -1204,7 +1203,6 @@ public final class Config {
 			게일디버프  = Double.parseDouble(Magic.getProperty("Gdbf", "0.5"));
 			BONE_BREAK = Double.parseDouble(Magic.getProperty("BONEBREAK", "1"));
 			DISINT_CHAOTIC_WEIGHT = Integer.parseInt(Magic.getProperty("DisInt_Chaotic_Weight", "5000"));
-			DISINT_LAWFUL_WEIGHT = Integer.parseInt(Magic.getProperty("DisInt_Lawful_Weight", "200"));
 			TurnChant80UP = Integer.parseInt(Magic.getProperty("turnchant80up", "1"));
 			TurnChant75UP = Integer.parseInt(Magic.getProperty("turnchant75up", "1"));
 			TurnChant65UP = Integer.parseInt(Magic.getProperty("turnchant65up", "1"));
