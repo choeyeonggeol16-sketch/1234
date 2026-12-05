@@ -83,9 +83,9 @@ weapon	614	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_cha
 # 615 Three hits, supplied per-hit range. The dedicated legacy graphic is 7179.
 weapon	615	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=4	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
 # 616: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	616	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=54	max_damage=71	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	616	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 618: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	618	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=51	max_damage=67	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	618	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 619 Blessed Kurtz uses the same 85..109 range and chance as normal 54 (V21).
 weapon	619	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=1	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # Critical Sun Burst: 2014-15 Korean/Taiwan reverse estimate 86-121; 10%+E provisional for both variants.
@@ -177,19 +177,19 @@ weapon	202012	name=다크 미티어	source=BALANCE_ESTIMATE	effect=12248	base_ch
 # 203003: Jin Hell Fire is a single area hit centered on the wielder, with a 60–100 starting range.
 weapon	203003	name=헬 파이어	source=BALANCE_ESTIMATE	kind=AREA	formula=STAT_SP	effect=11660	effect_target=ATTACKER	base_chance=5	min_damage=60	max_damage=100	element=FIRE	sp_weight=100	radius=4	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 203006: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	203006	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=54	max_damage=71	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	203006	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 203011 Three hits. Recovery is capped to the actual loss credited to each hit.
 # 203011: Evil Reverse: 2011 MR100 observed total mean ~30; provisional 6-11 per wave, STAT_SP; actual HP loss credited 1:1.
 weapon	203011	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=4	chance_per_enchant=1	min_damage=6	max_damage=11	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=1	hits=3	delay_ms=1000	interval_ms=1000	formula=STAT_SP	sp_weight=100	magic=true	critical=false
 weapon	203015	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=1	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100	chance_per_enchant=1
 # 203017: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	203017	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=51	max_damage=67	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	203017	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 203020 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	203020	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=5	drain_max=20	element=EARTH	magic=true	erase_mode=MR
 # 505010: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	505010	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=81	max_damage=106	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	505010	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 505012: master 5.3 flat rate; existing active physical damage profile preserved
-weapon	505012	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=81	max_damage=106	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	505012	name=싸울 혼	min_enchant=10	effect=8032	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=EARTH	magic=true	source=BALANCE_ESTIMATE	kind=SP_SCALE	formula=STAT_SP	sp_weight=100	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 505013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	505013	name=디지즈	source=BALANCE_ESTIMATE	effect=13120	base_chance=10	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Soul Cutter: 2021 four-sample base mean estimate about 45; 35-55 and 1+E% are interim tuning, including blessed variant.
@@ -228,6 +228,7 @@ weapon	200002	name=악운	source=BALANCE_ESTIMATE	kind=SPECIAL	formula=RAW_RANGE
 # Other templates scale 65..85 by their previous base-range midpoint / 30, rounded, preserving relative weapon/blessing strength provisionally (not independent official measurements). All eight retain +10 gate and flat 3%, element and effect; STAT_SP, one existing magic DR/Immune pass, same magic interaction flags as Nightmare. No changes to fixed damage, protected series, or dagger.
 
 # V21: user-directed normal/blessed parity. Normal template is authoritative for proc damage and chance; overrides V20 blessing-specific midpoint ratios. 616=203006, 618=203017, 619=54, 622=1136, 505012=505010. All other identified normal/blessed or same-weapon variant pairs already match gameplay fields (58/625 differ in provenance only). Physical equipment, fixed damage, protected series and historical archive are unchanged.
+# V22: user-directed common Nightmare calibration for all four +10 families, normal/blessed 8 templates. Base 65..85 shared; supersedes V20 proportional extrapolation. Keep existing effects/elements, flat 3%, STAT_SP and magic interactions. Equal base is a balance choice, not independently measured parity.
 # Legacy source snapshot audit. These are comment-only and never parsed as live triggers.
 # Columns: item_id, disposition, exact tb_itemskill_model data fields, exact weapon_skill data fields.
 # Legacy columns follow their dump schema order after item ID. | separates columns and - means no row.
