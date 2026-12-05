@@ -123,7 +123,10 @@ public final class CEnchantedWeaponMagic {
         if (mana != 0 && (definition.kind() == Kind.MP_DRAIN || definition.kind() == Kind.MP_DRAIN_DAMAGE)
                 && !target.isDead()) {
             final int debited = target.drainWeaponProcMp(mana);
-            if (debited > 0) attacker.ApplyItemTriggerMp(debited);
+            // A pure MP drain can destroy part of the actual debit; damage-based drains keep their existing receipt.
+            final int recovery = definition.kind() == Kind.MP_DRAIN && definition.drainDivisor() > 0
+                    ? debited / definition.drainDivisor() : debited;
+            if (recovery > 0) attacker.ApplyItemTriggerMp(recovery);
         }
         // A combined profile has its own status receipt and visual, independently of the MP debit.
         if (definition.statusBaseChancePercent() == 0) publishEffect(attacker, target, definition);
@@ -199,7 +202,7 @@ public final class CEnchantedWeaponMagic {
         }
 
         @Override public boolean isCancelled() {
-            if (terrain == null || attacker.getMap() != terrain || target.getMap() != terrain
+            if (remainingHits <= 0 || terrain == null || attacker.getMap() != terrain || target.getMap() != terrain
                     || attacker.getSessionStamp() != sourceSession || attacker.isLogoutStarted()
                     || attacker.getWeaponGeneration() != weaponGeneration
                     || attacker.isGhost() || attacker.get_teleport() || attacker.getWeapon() != weapon
@@ -232,12 +235,19 @@ public final class CEnchantedWeaponMagic {
                 return;
             }
             // Counter Magic blocks its own wave. Later waves can still land and see newly applied wards.
-            final boolean linked = CWeaponProcHit.settleTimed(attacker, target, definition, enchant,
-                    !linkedProcsHandled, magicBalance);
-            linkedProcsHandled |= linked;
+            if (definition.kind() == Kind.MP_DRAIN) {
+                // Pure mana waves must not enter a zero-HP attack or roll any linked damage effect.
+                if (!(target instanceof L1PcInstance) && !(target instanceof L1MonsterInstance)) return;
+                final long result = CWeaponProcHit.resolve(attacker, target, definition, enchant, 0, null);
+                applyLanded(attacker, target, definition, result);
+            } else {
+                final boolean linked = CWeaponProcHit.settleTimed(attacker, target, definition, enchant,
+                        !linkedProcsHandled, magicBalance);
+                linkedProcsHandled |= linked;
+            }
             if (--remainingHits > 0) {
                 retryCount = 0;
-                // Base the interval on settlement so a delayed owner cannot bunch up multiple HP commits.
+                // Base the interval on settlement so a delayed owner cannot bunch up multiple impacts.
                 CIOThreadCallback.getInstance().scheduleCharacterEffectTick(target, this, definition.intervalMillis());
             }
         }
@@ -253,7 +263,8 @@ public final class CEnchantedWeaponMagic {
                 && (kind != Kind.MP_DRAIN || definition.statusBaseChancePercent() <= 0)) return false;
         if (definition.hitCount() > 1) {
             return definition.delayMillis() > 0 && definition.intervalMillis() > 0
-                    && (kind == Kind.MULTI_HIT || kind == Kind.MP_DRAIN_DAMAGE || kind == Kind.HP_DRAIN_DAMAGE);
+                    && (kind == Kind.MULTI_HIT || kind == Kind.MP_DRAIN
+                            || kind == Kind.MP_DRAIN_DAMAGE || kind == Kind.HP_DRAIN_DAMAGE);
         }
         if (definition.delayMillis() > 0) {
             return kind == Kind.RANGE || kind == Kind.DICE || kind == Kind.HP_DRAIN_DAMAGE;

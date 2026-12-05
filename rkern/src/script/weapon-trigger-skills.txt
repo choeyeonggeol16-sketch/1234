@@ -6,6 +6,7 @@
 # BALANCE_ESTIMATE identifies report tuning proposals. SUPPLIED_DB identifies prior RKern data, not certified 2018 formulas.
 # Counter Magic, Erase Magic, character critical, and independent doll/earring eligibility are per definition.
 # Drain maxima model the former exclusive RNG upper bound; explicit equal endpoints are fixed values.
+# Pure MP_DRAIN drain_divisor > 0 divides the actual MP debit when crediting the attacker.
 # Hell Fire is one delayed owner hit. Chaser, Evil Trick and Evil Reverse use three scheduled hits.
 # The enabled weapon definitions above the ledger supply the executed configuration.
 # 12: Weapon roll + raw enchant + innate weapon bonus + effective element, divided by 8.
@@ -52,8 +53,8 @@ weapon	508	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=
 weapon	509	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula=STAT_SP	effect=6985	base_chance=4	min_damage=33	max_damage=67	element=EARTH	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 540 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	540	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=8
-# 542: one MP drain of 3 through 9 on a successful Evil Trick activation.
-weapon	542	name=이블트릭	effect=8152	base_chance=5	chance_per_enchant=1	chance_stat=DEX	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 542: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
+weapon	542	name=이블트릭	effect=8152	base_chance=5	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
 # 544 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
 weapon	544	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	chance_per_enchant=1	chance_stat=STR	chance_stat_weight=2	min_damage=500	max_damage=3000	damage_stat=STR	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
 # 545 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
@@ -100,27 +101,22 @@ weapon	1104	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	ba
 weapon	1108	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=5	max_damage=15	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
 # 1109 Three hits. Recovery is capped to the actual loss credited to each hit.
 weapon	1109	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=5	max_damage=15	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
-# 1110 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
-# 1110: one MP drain of 3 through 9 on a successful Evil Trick activation.
-weapon	1110	name=이블 트릭	effect=8194	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=4	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
-# 1111 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
-# 1111: one MP drain of 3 through 9 on a successful Evil Trick activation.
-weapon	1111	name=이블 트릭	effect=8194	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
-# 1112 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
-# 1112: one MP drain of 3 through 9 on a successful Evil Trick activation.
-weapon	1112	name=이블 트릭	effect=8194	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1110: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
+weapon	1110	name=이블 트릭	effect=8194	base_chance=4	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
+# 1111: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
+weapon	1111	name=이블 트릭	effect=8194	base_chance=4	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
+# 1112: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
+weapon	1112	name=이블 트릭	effect=8194	base_chance=4	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
 # 1113 Three hits. Recovery is capped to the actual loss credited to each hit.
 weapon	1113	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=3	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=5	max_damage=15	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
 # 1115 Three hits. Recovery is capped to the actual loss credited to each hit.
 weapon	1115	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8150	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=10	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
-# 1116 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
-# 1116: one MP drain of 3 through 9 on a successful Evil Trick activation.
-weapon	1116	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=4	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1116: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
+weapon	1116	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
 # 1117 Three hits. Recovery is capped to the actual loss credited to each hit.
 weapon	1117	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8150	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=10	max_damage=40	damage_stat=INT	damage_stat_weight=2	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=5	hits=3	delay_ms=1000	interval_ms=1000
-# 1118 MP absorption and damage per accepted hit. Repeat cadence is an interim estimate.
-# 1118: one MP drain of 3 through 9 on a successful Evil Trick activation.
-weapon	1118	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=3	drain_max=10
+# 1118: Three pure MP waves, provisional 1s cadence. Debit 5-7; credit floor(actual debit / 2).
+weapon	1118	name=이블 트릭	effect=8152	base_chance=5	chance_per_enchant=1	source=BALANCE_ESTIMATE	kind=MP_DRAIN	formula=RAW_RANGE	magic=true	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	drain_min=5	drain_max=8	drain_divisor=2	hits=3	delay_ms=1000	interval_ms=1000
 # 1119 Report base range and 40 ms configured delay. Recovery is capped to the loss credited to this proc.
 weapon	1119	name=아이스 이럽션	source=BALANCE_ESTIMATE	effect=3687	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=12	max_damage=32	damage_stat=INT	damage_stat_weight=2	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=HP_DRAIN_DAMAGE	drain_divisor=5	formula=INT_ADDER	delay_ms=40
 weapon	1120	name=마인드 브레이크	source=BALANCE_ESTIMATE	effect=6553	base_chance=1	chance_per_enchant=1	chance_stat=NONE	chance_stat_weight=0	element=NONE	magic=true	critical=false	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=MIND_BREAK	drain_divisor=5

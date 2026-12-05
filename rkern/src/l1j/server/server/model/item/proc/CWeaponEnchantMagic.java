@@ -125,6 +125,12 @@ public final class CWeaponEnchantMagic {
             if ((kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE) && eraseMode != EraseMode.CONSUME_ON_EFFECT) {
                 throw new IllegalArgumentException("MP drain must consume Erase Magic on a valid effect");
             }
+            if (kind == Kind.MP_DRAIN && (delayMillis != 0 || hitCount > 1)
+                    && (hitCount < 2 || delayMillis == 0 || !magic || formula != Formula.RAW_RANGE
+                    || statusBaseChancePercent != 0 || statusSkillId != 0 || statusMillis != 0
+                    || areaRadius != 0 || critical || dollEligible || earringEligible)) {
+                throw new IllegalArgumentException("Repeated MP drain must be a pure delayed mana effect");
+            }
             if (formula == Formula.MIND_BREAK && (kind != Kind.MP_DRAIN_DAMAGE || !magic
                     || element != L1Skills.ATTR_NONE || drainMrLimit != 0 || clampDamage
                     || minimumDamage != 0 || maximumDamage != 0 || damageStat != Stat.NONE
@@ -144,7 +150,7 @@ public final class CWeaponEnchantMagic {
                 throw new IllegalArgumentException("Incomplete repeat or area configuration");
             }
             if (hitCount > 1 && (delayMillis == 0 || (kind != Kind.MULTI_HIT
-                    && kind != Kind.MP_DRAIN_DAMAGE && kind != Kind.HP_DRAIN_DAMAGE))) {
+                    && kind != Kind.MP_DRAIN && kind != Kind.MP_DRAIN_DAMAGE && kind != Kind.HP_DRAIN_DAMAGE))) {
                 throw new IllegalArgumentException("Repeated hits need a delay and a supported damage kind");
             }
             if (kind == Kind.MULTI_HIT && hitCount < 2) {
