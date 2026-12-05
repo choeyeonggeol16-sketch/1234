@@ -13,13 +13,13 @@
 # Apply on each landed hit as the server's initial configuration.
 weapon	12	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_divisor=8
 # 13 The supplied interval is scaled by the legacy stat and elemental formula. Tick damage 30, lifetime 30s.
-weapon	13	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
+weapon	13	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
 # 44 The supplied interval is scaled by the legacy stat and elemental formula. Tick damage 30, lifetime 30s.
-weapon	44	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
+weapon	44	name=커스 포이즌	source=SUPPLIED_DB	base_chance=5	min_damage=500	max_damage=8000	damage_stat=INT	damage_stat_weight=4	element=WATER	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=30
 # 47 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
-weapon	47	name=사일런스	source=SUPPLIED_DB	effect=2177	base_chance=10	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=3	min_damage=500	max_damage=6000	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=64
+weapon	47	name=사일런스	source=SUPPLIED_DB	effect=2177	base_chance=10	chance_per_enchant=1	min_damage=500	max_damage=6000	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=64
 # 54 Estimated spread around the reported base mean of 97. Blessed spread and rate use its own source row.
-weapon	54	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=7	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	54	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=7	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 58: companion 2015 experimental 16D5+40, 1+E%, 500 ms
 weapon	58	name=헬 파이어	kind=DICE	formula=STAT_SP	source=HISTORICAL_MEASUREMENT	effect=11660	base_chance=1	chance_per_enchant=1	min_damage=56	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	sp_weight=100	dice_count=16	dice_sides=5	fixed_damage=40	delay_ms=500	doll=true	earring=true
 # 60: Existing Doom Blade visual, display name and single-target weapon_skill activation.
@@ -34,7 +34,7 @@ weapon	124	name=레이징 이럽션	source=BALANCE_ESTIMATE	effect=7980	base_cha
 weapon	126	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=7
 weapon	127	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=3	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
 # Crystal Staff: historical reverse estimate 101-135 (mean ~118); retain enchant damage and chance.
-weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=5	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=2	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	chance_stat_before_enchant=true	damage_per_enchant=2	sp_weight=100
+weapon	134	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=5	chance_per_enchant=1	min_damage=101	max_damage=135	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=RANGE	damage_per_enchant=2	sp_weight=100
 # 147 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	147	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # Elven Arrow: 2012 INT23/MR102 actual mean ~30, INT12 official 13-15; provisional 25-40 base, no Erase consumption.
@@ -42,7 +42,7 @@ weapon	191	name=엘븐 애로우	source=BALANCE_ESTIMATE	effect=9361	base_chance
 # 203 Target-centered radius 2 from weapon_skill. Chance, base range and graphic from tb_itemskill_model.
 weapon	203	name=미티어	source=SUPPLIED_DB	effect=762	base_chance=15	chance_per_enchant=1	chance_stat=STR	chance_stat_weight=1	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2	sp_weight=100
 # 204 Supplied legacy duration bounds and skill effect. The status does not produce HP damage.
-weapon	204	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=500	max_damage=3000	damage_stat=INT	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
+weapon	204	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	min_damage=500	max_damage=3000	damage_stat=INT	damage_stat_weight=4	element=EARTH	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=10071
 weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	chance_stat=DEX	chance_stat_weight=1	min_damage=5	max_damage=10
 weapon	315	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=4	drain_enhance_from=7	drain_enhance_base=4	drain_cap=10
 # 317 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
@@ -64,26 +64,26 @@ weapon	544	name=홀드	source=SUPPLIED_DB	effect=4184	base_chance=5	chance_per_e
 # 545 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	545	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=4	drain_max=8
 # Electric Shock: 2014 Taiwan reverse estimate 29-47; uniform range approximation.
-weapon	600	name=일렉트릭 쇼크	source=BALANCE_ESTIMATE	effect=3940	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=29	max_damage=47	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	600	name=일렉트릭 쇼크	source=BALANCE_ESTIMATE	effect=3940	base_chance=5	min_damage=29	max_damage=47	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 601 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	601	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=2	drain_max=5	element=EARTH
 weapon	602	name=MP 흡수	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_min=1	drain_max=2	drain_enhance_from=7	drain_enhance_base=4	drain_cap=1	drain_mr_limit=60
 # 603 Legacy instant undead-only effect for undead classes 1 and 3, outside maps 15403 and 15430.
-weapon	603	name=턴 언데드	source=SUPPLIED_DB	effect=754	base_chance=10	chance_per_enchant=1	chance_stat=INT	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=18
+weapon	603	name=턴 언데드	source=SUPPLIED_DB	effect=754	base_chance=10	chance_per_enchant=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=18
 # Cold Chaser: 2014 Taiwan reverse estimate 32-50; uniform range approximation.
-weapon	604	name=콜드 체이서	source=BALANCE_ESTIMATE	effect=3704	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	604	name=콜드 체이서	source=BALANCE_ESTIMATE	effect=3704	base_chance=5	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # Dark Lightning: 2014 Taiwan reverse estimate 32-50; uniform range approximation.
-weapon	605	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	605	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=5	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 614 Three hits, supplied per-hit range. The dedicated legacy graphic is 7179.
-weapon	614	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
+weapon	614	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=5	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
 # 615 Three hits, supplied per-hit range. The dedicated legacy graphic is 7179.
-weapon	615	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
+weapon	615	name=쿠쿨칸 체이서	source=BALANCE_ESTIMATE	effect=7179	base_chance=5	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	kind=MULTI_HIT	formula=STAT_SP	sp_weight=100	hits=3	delay_ms=1000	interval_ms=1000
 # 616: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	616	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=30	max_damage=40	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
 # 618: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	618	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=20	max_damage=40	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
 # 619 Estimated spread around the reported base mean of 97. Blessed spread and rate use its own source row.
-weapon	619	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=10	chance_per_enchant=1	chance_stat=INT	chance_stat_weight=1	min_damage=87	max_damage=107	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	619	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=10	chance_per_enchant=1	min_damage=87	max_damage=107	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # Critical Sun Burst: 2014-15 Korean/Taiwan reverse estimate 86-121; 10%+E provisional for both variants.
 weapon	620	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=10	chance_per_enchant=1	min_damage=86	max_damage=121	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 weapon	621	name=마인드 브레이크	source=BALANCE_ESTIMATE	effect=6553	base_chance=1	chance_per_enchant=1	chance_stat=NONE	chance_stat_weight=0	element=NONE	magic=true	critical=false	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=MIND_BREAK	drain_divisor=5
@@ -98,7 +98,7 @@ weapon	1010	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_
 # 1011 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	1011	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # 1012 Independent 0–4 MP draw and chance-weighted Disease. The status has its own admission and graphic.
-weapon	1012	name=디지즈	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_max=5	status_chance=2	status_skill=70704	status_ms=64000	effect=13120	chance_stat=INT	chance_stat_weight=1
+weapon	1012	name=디지즈	source=SUPPLIED_DB	kind=MP_DRAIN	formula=RAW_RANGE	base_chance=100	erase_mode=CONSUME_ON_EFFECT	drain_max=5	status_chance=2	status_skill=70704	status_ms=64000	effect=13120
 # 1013 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
 weapon	1013	name=디지즈	source=SUPPLIED_DB	effect=13120	base_chance=2	chance_stat=STR	chance_stat_weight=1	magic=true	counter_magic=true	erase_mode=MR	kind=STATUS	formula=RAW_RANGE	status_skill=70704	status_ms=64000
 # 1014 The legacy Disease implementation uses a fixed 64s duration and target stat modifiers.
@@ -135,8 +135,8 @@ weapon	1119	name=아이스 이럽션	source=BALANCE_ESTIMATE	effect=3687	base_ch
 weapon	1120	name=마인드 브레이크	source=BALANCE_ESTIMATE	effect=6553	base_chance=1	chance_per_enchant=1	chance_stat=NONE	chance_stat_weight=0	element=NONE	magic=true	critical=false	counter_magic=true	erase_mode=CONSUME_ON_EFFECT	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=MIND_BREAK	drain_divisor=5
 # 1123 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	1123	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=7	element=EARTH
-weapon	1124	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
-weapon	1125	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	1124	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	1125	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 1135 Phantom Shock: 2016 model base mean about 45; 35-55 estimate, STAT_SP, 1+E%, 1s delay.
 weapon	1135	name=팬텀 쇼크	source=BALANCE_ESTIMATE	effect=5201	base_chance=1	chance_per_enchant=1	min_damage=35	max_damage=55	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	delay_ms=1000	sp_weight=100
 # 1136: master 5.2/5.3 flat rate; historical INT/SP dependence; supplied DB damage range is an estimate
@@ -146,12 +146,12 @@ weapon	1509	name=테베 체이서	source=BALANCE_ESTIMATE	kind=MULTI_HIT	formula
 # 101137 Same Phantom Shock profile as 1135; variant-specific historical damage is unverified.
 weapon	101137	name=팬텀 쇼크	source=BALANCE_ESTIMATE	effect=5201	base_chance=1	chance_per_enchant=1	min_damage=35	max_damage=55	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	delay_ms=1000	sp_weight=100
 weapon	101138	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	chance_stat=DEX	chance_stat_weight=1	min_damage=5	max_damage=10
-weapon	101140	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
-weapon	101141	name=일렉트릭 쇼크	source=BALANCE_ESTIMATE	effect=3940	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=29	max_damage=47	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	101140	name=베놈 블레이즈	source=SUPPLIED_DB	effect=9359	base_chance=5	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	101141	name=일렉트릭 쇼크	source=BALANCE_ESTIMATE	effect=3940	base_chance=5	min_damage=29	max_damage=47	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 101143 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	101143	name=HP 흡수	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=2	drain_max=5	element=EARTH
-weapon	101144	name=콜드 체이서	source=BALANCE_ESTIMATE	effect=3704	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
-weapon	101145	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	101144	name=콜드 체이서	source=BALANCE_ESTIMATE	effect=3704	base_chance=5	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	101145	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=5	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # Dragon souls use the same +10 gate and flat 3% chance as the other +10 weapon skills.
 weapon	123001	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
 weapon	123002	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	clamp_damage=true	formula=LEGACY_RANGE	counter_magic=true	erase_mode=MR
@@ -165,19 +165,19 @@ weapon	123666	name=에바의 일격/분노	source=SUPPLIED_DB	kind=MP_DRAIN	form
 # 123900 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
 weapon	123900	name=실렌의 일격/분노	source=SUPPLIED_DB	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=100	drain_min=3	drain_max=10	element=EARTH
 # Resonance Shock: 2014 Taiwan reverse estimate 24-50; uniform range approximation.
-weapon	202001	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=24	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	202001	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=5	min_damage=24	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # Critical Sun Burst: same provisional range/rate as 620.
 weapon	202003	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=10	chance_per_enchant=1	min_damage=86	max_damage=121	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 202012: 2021 comparable event-weapon estimate 95-105 and 5% base; STAT_SP and +1% per enchant.
 weapon	202012	name=다크 미티어	source=BALANCE_ESTIMATE	effect=12248	base_chance=5	chance_per_enchant=1	min_damage=95	max_damage=105	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	kind=SP_SCALE	sp_weight=100
 # 203003: Jin Hell Fire is a single area hit centered on the wielder, with a 60–100 starting range.
-weapon	203003	name=헬 파이어	source=BALANCE_ESTIMATE	kind=AREA	formula=STAT_SP	effect=11660	effect_target=ATTACKER	base_chance=5	chance_stat=INT	chance_stat_weight=2	min_damage=60	max_damage=100	element=FIRE	sp_weight=100	radius=4	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
+weapon	203003	name=헬 파이어	source=BALANCE_ESTIMATE	kind=AREA	formula=STAT_SP	effect=11660	effect_target=ATTACKER	base_chance=5	min_damage=60	max_damage=100	element=FIRE	sp_weight=100	radius=4	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true
 # 203006: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	203006	name=나락	min_enchant=10	effect=7977	effect_target=TARGET	base_chance=3	min_damage=20	max_damage=30	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
 # 203011 Three hits. Recovery is capped to the actual loss credited to each hit.
 # 203011: Evil Reverse: 2011 MR100 observed total mean ~30; provisional 6-11 per wave, STAT_SP; actual HP loss credited 1:1.
 weapon	203011	name=이블 리버스	source=BALANCE_ESTIMATE	effect=8192	base_chance=4	chance_per_enchant=1	min_damage=6	max_damage=11	element=WATER	kind=HP_DRAIN_DAMAGE	drain_divisor=1	hits=3	delay_ms=1000	interval_ms=1000	formula=STAT_SP	sp_weight=100	magic=true	critical=false
-weapon	203015	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=5	chance_stat=INT	chance_stat_weight=1	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
+weapon	203015	name=다크 라이트닝	source=BALANCE_ESTIMATE	effect=5524	base_chance=5	min_damage=32	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=MR	doll=true	earring=true	formula=STAT_SP	sp_weight=100
 # 203017: master 5.3 flat rate; existing active physical damage profile preserved
 weapon	203017	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_chance=3	min_damage=12	max_damage=35	damage_stat=STR	damage_stat_weight=3	element=WIND	magic=false	legacy_physical_mr=true	clamp_damage=true	source=BALANCE_ESTIMATE
 # 203020 Pure HP recovery with the supplied bounds, capped to the target HP lost by the accepted hit.
