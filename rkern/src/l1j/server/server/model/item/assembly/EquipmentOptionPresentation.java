@@ -26,6 +26,7 @@ import l1j.server.server.utils.eKind;
 /** Builds weapon, armor and accessory tooltips from the equipped stat definitions. */
 final class EquipmentOptionPresentation {
     private static final int WINDBLADE_DAGGER_ID = 12;
+    private static final int LIFE_DAGGER_ID = 203020;
 
     private enum Line {
         STR(8),
@@ -204,9 +205,10 @@ final class EquipmentOptionPresentation {
                 sharedPotionBonus + bonuses[ItemStat.POTION_RECOVERY_RATE.ordinal()]);
         final boolean describedTrigger = !weapon
                 && (writeDragonArmorEffects(template, out) || writeTriggeredEffects(item, enchant, out));
-        final var windbladeProc = itemId == WINDBLADE_DAGGER_ID ? template.getEnchantMagic() : null;
-        final boolean nativeHpDrain = windbladeProc != null
-                && windbladeProc.kind() == CWeaponEnchantMagic.Kind.HP_DRAIN && windbladeProc.allows(enchant);
+        final var hpDrainProc = (itemId == WINDBLADE_DAGGER_ID || itemId == LIFE_DAGGER_ID)
+                ? template.getEnchantMagic() : null;
+        final boolean nativeHpDrain = hpDrainProc != null
+                && hpDrainProc.kind() == CWeaponEnchantMagic.Kind.HP_DRAIN && hpDrainProc.allows(enchant);
         if (nativeHpDrain) out.writeHpDrain();
         out.writeNativeOption(96, bonuses[ItemStat.HEAL_DEF.ordinal()]);
         if (template.isHasteItem()) out.writeHaste();
