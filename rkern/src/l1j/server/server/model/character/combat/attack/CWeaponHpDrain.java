@@ -3,30 +3,10 @@ package l1j.server.server.model.character.combat.attack;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
-import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Skills;
-import l1j.server.server.utils.GameUtils;
 
-/** Rolls recovery for heal-only weapons and credits HP after the victim's damage commits. */
+/** Credits HP after the victim's damage commits. */
 final class CWeaponHpDrain {
     private CWeaponHpDrain() {}
-
-    static int rollRecovery(L1Character target, Definition definition) {
-        final int minimum = definition.drainMinimum();
-        final int maximum = definition.drainMaximum();
-        double recovery = GameRandom.nextIntOrFixed(minimum, maximum);
-        if (target.IsResistanceActive()) {
-            final int resistance = switch (definition.element()) {
-                case L1Skills.ATTR_EARTH -> target.GetEarthResist();
-                case L1Skills.ATTR_FIRE -> target.GetFireResist();
-                case L1Skills.ATTR_WATER -> target.GetWaterResist();
-                case L1Skills.ATTR_WIND -> target.GetWindResist();
-                default -> 0;
-            };
-            recovery = GameUtils.getAttrDamage(recovery, resistance);
-        }
-        return (int) Math.clamp(recovery, minimum, maximum);
-    }
 
     static boolean creditRecovery(L1PcInstance attacker, L1Character victim, int recovery, int appliedHitHpLoss) {
         final int amount = Math.min(recovery, appliedHitHpLoss);

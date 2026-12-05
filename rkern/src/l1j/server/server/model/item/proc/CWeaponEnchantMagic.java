@@ -125,12 +125,11 @@ public final class CWeaponEnchantMagic {
                     || diceCount != 0 || diceSides != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Mind Break uses displayed SP only and ignores MR and element");
             }
-            if (kind == Kind.HP_DRAIN && magic) {
-                throw new IllegalArgumentException("Heal-only HP drain must be physical");
-            }
-            if (kind == Kind.HP_DRAIN && drainDivisor > 0
-                    && (delayMillis != 0 || drainMinimum != 0 || drainMaximum != 0)) {
-                throw new IllegalArgumentException("Weapon damage based recovery needs an immediate physical hit");
+            if (kind == Kind.HP_DRAIN && (magic || formula != Formula.RAW_RANGE
+                    || element != L1Skills.ATTR_NONE || drainDivisor <= 0 || delayMillis != 0
+                    || drainMinimum != 0 || drainMaximum != 0 || drainEnhanceFrom != 0
+                    || drainEnhanceBase != 0 || drainCap != 0 || drainMrLimit != 0)) {
+                throw new IllegalArgumentException("Heal-only HP drain requires immediate physical weapon damage");
             }
             if ((kind == Kind.DICE || formula == Formula.DICE) && (diceCount == 0 || diceSides == 0)) {
                 throw new IllegalArgumentException("Dice require a positive count and sides");

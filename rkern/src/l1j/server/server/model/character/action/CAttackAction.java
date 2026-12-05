@@ -1824,10 +1824,11 @@ public final class CAttackAction extends CNewAction {
         final int weaponRoll = L1DamageCalcHelper.rollWeaponDamage(A_min, A_max, critMode, forceMaxRandom);
         if (triggerItems && weapon != null) {
             final var definition = weapon.getItem().getEnchantMagic();
-            if (definition != null && definition.kind() == CWeaponEnchantMagic.Kind.HP_DRAIN && definition.drainDivisor() > 0) {
-                final long weaponPart = (long) weaponRoll + Math.max(0, _weaponEnchant)
+            if (definition != null && definition.kind() == CWeaponEnchantMagic.Kind.HP_DRAIN) {
+                // Use the actual weapon enchant damage (including per-level bonuses), not the raw enchant level.
+                final long weaponPart = (long) weaponRoll + Math.max(0, weaponEnchantDamage)
                         + Math.max(0, weapon.getItem().getDmgModifier()) + Math.max(0, weaponAttr);
-                weaponHpRecovery = (int) Math.min(Integer.MAX_VALUE, weaponPart / definition.drainDivisor());
+                weaponHpRecovery = (int) Math.min(Integer.MAX_VALUE, 1L + weaponPart / definition.drainDivisor());
             }
         }
         int dmg = L1DamageCalcHelper.calcDamageFromWeaponRoll(weaponRoll, B, C, E, F, G, H,

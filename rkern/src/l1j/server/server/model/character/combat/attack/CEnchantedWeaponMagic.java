@@ -88,8 +88,7 @@ public final class CEnchantedWeaponMagic {
 
         final int drain = switch (kind) {
             case MP_DRAIN -> rollDrain(definition, enchant);
-            case HP_DRAIN -> definition.drainDivisor() > 0
-                    ? weaponHpRecovery : CWeaponHpDrain.rollRecovery(target, definition);
+            case HP_DRAIN -> weaponHpRecovery;
             case MP_DRAIN_DAMAGE -> definition.drainDivisor() > 0
                     ? damage / definition.drainDivisor() : rollDrain(definition, enchant);
             default -> 0;
