@@ -561,7 +561,7 @@ weapon	7000141	dmg_small=21	dmg_large=20	safenchant=-1	hitmodifier=6	dmgmodifier
 weapon	7000142	dmg_small=16	dmg_large=10	safenchant=-1	hitmodifier=6	dmgmodifier=1	add_str=1	add_wis=2	double_dmg_chance=21	Magic_name=베놈 블레이즈
 weapon	7000143	dmg_small=15	dmg_large=15	safenchant=-1	hitmodifier=3	dmgmodifier=6	add_str=3	add_sp=3
 weapon	7000144	dmg_small=19	dmg_large=23	safenchant=-1	hitmodifier=1	dmgmodifier=1
-weapon	7000213	dmg_small=35	dmg_large=35	add_int=1	add_sp=3	magicdmgmodifier=5	Magic_name=심판
+weapon	7000213	dmg_small=35	dmg_large=35	add_int=1	add_sp=3	Magic_name=심판
 weapon	7000214	dmg_small=23	dmg_large=35	safenchant=6	hitmodifier=7	dmgmodifier=6	Magic_name=블레이즈 쇼크
 weapon	7000215	dmg_small=4	dmg_large=4	safenchant=6	hitmodifier=5	dmgmodifier=3	add_int=1	add_sp=5	Magic_name=블레이즈 쇼크
 weapon	7000216	dmg_small=23	dmg_large=25	safenchant=6	hitmodifier=8	dmgmodifier=4	add_str=1	add_con=2	Magic_name=블레이즈 쇼크
