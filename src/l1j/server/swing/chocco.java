@@ -93,6 +93,7 @@ public class chocco extends JFrame {
     private JScrollPane spGlobalChat, spClanChat, spPartyChat, spWhisper, spShop, spTrade, spWarehouse, spEnchant, spPickup, spUserList;
 
     public static JTextArea txtGlobalChat, txtClanChat, txtPartyChat, txtWhisper, txtShop, txtTrade, txtWarehouse, txtEnchant, txtPickup;
+    public static JTextArea txtHistory;
     public static java.awt.List userlist, iplist;
     private javax.swing.JPopupMenu popmenu1, popmenu2;
     private JMenuItem menu1, menu2, menu3, menu4, menu5, menu6, menu7;
@@ -202,6 +203,7 @@ public class chocco extends JFrame {
         spWarehouse = addLogTab("창고", txtWarehouse = createLogArea());
         spEnchant = addLogTab("인챈트", txtEnchant = createLogArea());
         spPickup = addLogTab("아이템", txtPickup = createLogArea());
+        addLogTab("기록", txtHistory = createLogArea());
 
         JPanel logPanel = new JPanel(new BorderLayout());
         logPanel.setBackground(WIN_FACE);
@@ -809,7 +811,7 @@ public class chocco extends JFrame {
 		if (serverstart) {
 			txtGlobalChat.setText(""); txtClanChat.setText(""); txtPartyChat.setText("");
 			txtWhisper.setText(""); txtShop.setText(""); txtTrade.setText("");
-			txtWarehouse.setText(""); txtEnchant.setText(""); txtPickup.setText("");
+			txtWarehouse.setText(""); txtEnchant.setText(""); txtPickup.setText(""); txtHistory.setText("");
 		} else JOptionPane.showMessageDialog(this, "서버가 실행되지 않았습니다.", "Server Message", JOptionPane.ERROR_MESSAGE);
 	}
 

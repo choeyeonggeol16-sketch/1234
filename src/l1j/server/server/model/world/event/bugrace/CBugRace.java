@@ -103,7 +103,7 @@ public final class CBugRace extends CEvent {
 
     @Override
     protected long DoTickAction(long now) {
-        persistence.trySubmit();
+        persistence.trySubmit(_executeStatus != EXECUTE_STATUS_PROGRESS || _complete);
         long due = Math.min(nextRunAtMs, Math.min(countdownAt, winnerAt));
         final RunBug[] runners = activeRunners;
         for (RunBug runner : runners) {
@@ -750,7 +750,7 @@ public final class CBugRace extends CEvent {
         if (racer == null) return;
         if (winner) racer.setWinCount(racer.getWinCount() + 1);
         else racer.setLoseCount(racer.getLoseCount() + 1);
-        persistence.saveRacer(racerId, racer.getWinCount(), racer.getLoseCount());
+        persistence.saveRacer(racerId, racer.getWinCount(), racer.getLoseCount(), false);
     }
 
     public synchronized void SaveAllRacer(L1Racer racer, int num) {

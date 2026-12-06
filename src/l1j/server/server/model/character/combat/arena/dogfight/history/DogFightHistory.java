@@ -183,25 +183,11 @@ public class DogFightHistory {
             CacheD.getInstance().submitDbJob(() -> {
                 try (Connection con = DatabaseFactory.getInstance().getConnection();
                      PreparedStatement pstm = con.prepareStatement(
-                             "REPLACE INTO dogfight_history SET "
-                                     + "game_number=?, game_id=?, game_name=?, winner_id=?, "
-                                     + "winner_members=?, winner_ticket_count=?, winner_dividend=?, "
-                                     + "winner_price=?, winner_item_id=?, total_ticket_count=?, "
-                                     + "total_price=?, recovery_rate=?, recovery_price=?, ticket_price=?")) {
+                             "REPLACE INTO dogfight_history SET game_number=?, winner_dividend=?, winner_item_id=?, ticket_price=?")) {
                     pstm.setInt(1, gameNumber);
-                    pstm.setInt(2, gameId);
-                    pstm.setString(3, gameName);
-                    pstm.setInt(4, winnerId);
-                    pstm.setString(5, winnerMembers);
-                    pstm.setInt(6, winnerTicketCount);
-                    pstm.setString(7, winnerDividend);
-                    pstm.setInt(8, winnerPrice);
-                    pstm.setInt(9, winnerItemId);
-                    pstm.setInt(10, totalTicketCount);
-                    pstm.setInt(11, totalPrice);
-                    pstm.setString(12, recoveryRate);
-                    pstm.setInt(13, recoveryPrice);
-                    pstm.setInt(14, ticketPrice);
+                    pstm.setString(2, winnerDividend);
+                    pstm.setInt(3, winnerItemId);
+                    pstm.setInt(4, ticketPrice);
                     pstm.executeUpdate();
                 } catch (SQLException e) {
                     throw new IllegalStateException("DogFight history write failed: round=" + gameNumber, e);
@@ -213,6 +199,9 @@ public class DogFightHistory {
             //  DB 실패와 무관하게 당첨 티켓 판매 정보는 등록 — DB만 터져도 유저 티켓이 죽지 않게
             m_winners_item_id.put(info.get_winner_item_id(), info.get_winner_dividend(), info.get_ticket_price());
             m_current_history_info = null;
+            CLogD.getInstance().addDogFightResult(gameNumber, gameId, gameName, winnerId, winnerMembers,
+                    winnerTicketCount, winnerDividend, winnerPrice, winnerItemId, totalTicketCount,
+                    totalPrice, recoveryRate, recoveryPrice, ticketPrice);
         }
     }
 

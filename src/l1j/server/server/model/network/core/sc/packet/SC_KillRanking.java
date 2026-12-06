@@ -1,17 +1,11 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.Calendar;
 import java.util.TimeZone;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
+import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -22,7 +16,6 @@ import java.nio.charset.Charset;
 
 public final class SC_KillRanking {
 
-	private static final Logger _log = Logger.getLogger(SC_KillRanking.class.getName());
 
 	private static final String[] BOARD_TITLES = {
 		"   KILL [1위 ~ 10위]",
@@ -57,26 +50,9 @@ public final class SC_KillRanking {
 	
 
 	private static void loadRankData(int number, String[] names, int[] kills) {
-		int limitStart = (number >= 1 && number <= 8) ? (number - 1) * 10 : 0;
-		String sql = "SELECT killing, name FROM tb_kda WHERE name NOT IN ('메티스', '미소피아', '카시오페아', '운영자') ORDER BY killing DESC LIMIT ?, 10";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-
-			pstm.setInt(1, limitStart);
-
-			try (ResultSet rs = pstm.executeQuery()) {
-				int idx = 0;
-				while (rs.next() && idx < 10) {
-					kills[idx] = rs.getInt(1);
-					names[idx] = rs.getString(2);
-					idx++;
-				}
-			}
-		} catch (SQLException e) {
-			_log.log(Level.SEVERE, e.getLocalizedMessage(), e);
-		}
-	}
+        final int offset = number >= 1 && number <= 8 ? (number - 1) * 10 : 0;
+        CUserKillDeathDB.getInstance().fillKillRanking(offset, names, kills);
+    }
 
 	private static String formatDate() {
 		TimeZone tz = TimeZone.getTimeZone(Config.TIME_ZONE);

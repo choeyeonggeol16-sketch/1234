@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.L1UltimateBattle;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.utils.SQLUtil;
@@ -197,39 +198,62 @@ public class UBTable {
 	 * 디비에 UB의 랭킹등록
 	 */
 	public void writeUbScore(int ubId, L1PcInstance pc) {
-		java.sql.Connection con = null;
-		PreparedStatement pstm1 = null;
-		PreparedStatement pstm2 = null;
-		ResultSet rs = null;
-		int score = 0;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm1 = con.prepareStatement("SELECT * FROM ub_rank WHERE ub_id=? AND char_name=?");
-			pstm1.setInt(1, ubId);
-			pstm1.setString(2, pc.getName());
-			rs = pstm1.executeQuery();
-			if (rs.next()) {
-				score = rs.getInt("score");
-				pstm2 = con.prepareStatement("UPDATE ub_rank SET score=? WHERE ub_id=? AND char_name=?");
-				pstm2.setInt(1, score + pc.getUbScore());
-				pstm2.setInt(2, ubId);
-				pstm2.setString(3, pc.getName());
-				pstm2.execute();
-			} else {
-				pstm2 = con.prepareStatement("INSERT INTO ub_rank SET ub_id=?, char_name=?, score=?");
-				pstm2.setInt(1, ubId);
-				pstm2.setString(2, pc.getName());
-				pstm2.setInt(3, pc.getUbScore());
-				pstm2.execute();
-			}
-			pc.setUbScore(0);
-		} catch (SQLException e) {
-			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm1);
-			SQLUtil.close(pstm2);
-			SQLUtil.close(con);
-		}
-	}
+        if (pc != null) writeUbScores(ubId, new L1PcInstance[] {pc});
+    }
+
+    /** One transaction per completed round, not one connection/commit per member.
+     * Keep the legacy lookup/update semantics; ub_rank has no unique composite key. */
+    public void writeUbScores(int ubId, L1PcInstance[] members) {
+        if (members == null || members.length == 0) return;
+        final int[] deltas = new int[members.length];
+        final int[] totals = new int[members.length];
+        final String[] names = new String[members.length];
+        final int[] ids = new int[members.length];
+        for (int i = 0; i < members.length; i++) {
+            final L1PcInstance pc = members[i];
+            if (pc == null) continue;
+            deltas[i] = pc.getUbScore();
+            names[i] = pc.getName();
+            ids[i] = pc.getId();
+        }
+        try (java.sql.Connection con = DatabaseFactory.getInstance().getConnection()) {
+            con.setAutoCommit(false);
+            try (PreparedStatement select = con.prepareStatement("SELECT score FROM ub_rank WHERE ub_id=? AND char_name=?");
+                 PreparedStatement update = con.prepareStatement("UPDATE ub_rank SET score=? WHERE ub_id=? AND char_name=?");
+                 PreparedStatement insert = con.prepareStatement("INSERT INTO ub_rank SET ub_id=?, char_name=?, score=?")) {
+                for (int i = 0; i < members.length; i++) {
+                    if (members[i] == null) continue;
+                    select.setInt(1, ubId);
+                    select.setString(2, names[i]);
+                    boolean existing;
+                    try (ResultSet rs = select.executeQuery()) {
+                        existing = rs.next();
+                        totals[i] = (existing ? rs.getInt(1) : 0) + deltas[i];
+                    }
+                    if (existing) {
+                        if (deltas[i] == 0) continue;
+                        update.setInt(1, totals[i]); update.setInt(2, ubId); update.setString(3, names[i]);
+                        update.executeUpdate();
+                    } else {
+                        insert.setInt(1, ubId); insert.setString(2, names[i]); insert.setInt(3, totals[i]);
+                        insert.executeUpdate();
+                    }
+                }
+                con.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try { con.rollback(); }
+                catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                throw failure;
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return;
+        }
+        final CLogD log = CLogD.getInstance();
+        for (int i = 0; i < members.length; i++) {
+            if (members[i] == null) continue;
+            members[i].setUbScore(0);
+            if (deltas[i] != 0) log.addUbScore(ubId, ids[i], names[i], deltas[i], totals[i]);
+        }
+    }
 }

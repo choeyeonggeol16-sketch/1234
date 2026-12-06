@@ -6,6 +6,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -14,6 +16,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.storage.CacheD;
 
 /** Keeps at most one unsaved history and one set of totals per configured racer. */
@@ -45,12 +48,16 @@ final class BugRacePersistence {
     }
 
     synchronized void saveRacer(int racerId, int wins, int losses) {
+        saveRacer(racerId, wins, losses, true);
+    }
+
+    synchronized void saveRacer(int racerId, int wins, int losses, boolean submitNow) {
         final RacerTotals previous = racers.get(racerId);
         if (previous == null || wins > previous.wins || losses > previous.losses) {
             racers.put(racerId, previous == null ? new RacerTotals(racerId, wins, losses)
                     : new RacerTotals(racerId, Math.max(wins, previous.wins), Math.max(losses, previous.losses)));
         }
-        trySubmit();
+        if (submitNow) trySubmit();
     }
 
     synchronized void saveHistory(History result) {
@@ -59,13 +66,16 @@ final class BugRacePersistence {
         trySubmit();
     }
 
-    synchronized void trySubmit() {
-        if (inFlight || isDrained()) return;
+    synchronized void trySubmit() { trySubmit(true); }
+
+    synchronized void trySubmit(boolean racersAllowed) {
+        if (inFlight || isDrained() || history == null && !racersAllowed) return;
         final History pendingHistory = history;
-        final RacerTotals pendingRacer = pendingHistory == null ? racers.firstEntry().getValue() : null;
+        final List<RacerTotals> pendingRacers = pendingHistory == null
+                ? new ArrayList<>(racers.values()) : List.of();
         inFlight = true;
         try {
-            submit.accept(() -> persist(pendingHistory, pendingRacer));
+            submit.accept(() -> persist(pendingHistory, pendingRacers));
         } catch (RejectedExecutionException rejected) {
             // The clock and shutdown drain retry admission without running JDBC.
             inFlight = false;
@@ -84,28 +94,51 @@ final class BugRacePersistence {
         return true;
     }
 
-    private void persist(History pendingHistory, RacerTotals pendingRacer) {
-        final boolean valid;
+    private void persist(History pendingHistory, List<RacerTotals> pendingRacers) {
+        boolean valid = true;
+        final boolean[] confirmed = new boolean[pendingRacers.size()];
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-            valid = pendingHistory == null ? pendingRacer.save(con) : pendingHistory.save(con);
+            if (pendingHistory != null) {
+                valid = pendingHistory.save(con);
+            } else {
+                con.setAutoCommit(false);
+                try {
+                    for (int i = 0; i < pendingRacers.size(); i++) {
+                        confirmed[i] = pendingRacers.get(i).save(con);
+                        valid &= confirmed[i];
+                    }
+                    con.commit();
+                } catch (SQLException | RuntimeException failure) {
+                    try { con.rollback(); }
+                    catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                    throw failure;
+                }
+            }
         } catch (SQLException e) {
-            // The CacheD job retains FIFO ownership and repeats these idempotent writes.
+            // FIFO retry retains the immutable snapshot. Racer totals are idempotent.
             throw new IllegalStateException("BugRace result persistence failed", e);
         }
         synchronized (this) {
-            if (pendingHistory == null) racers.remove(pendingRacer.racerId, pendingRacer);
-            else history = null;
+            if (pendingHistory == null) {
+                for (RacerTotals row : pendingRacers) racers.remove(row.racerId, row);
+            } else history = null;
             failed |= !valid;
             inFlight = false;
             notifyAll();
         }
-        if (!valid) {
-            if (pendingHistory == null) {
-                LOG.log(Level.SEVERE, "BugRace racer {0} is missing from storage; further races are suspended",
-                        pendingRacer.racerId);
-            } else {
-                LOG.log(Level.SEVERE, "BugRace round {0} conflicts with stored history; further races are suspended",
-                        pendingHistory.round);
+        final CLogD log = CLogD.getInstance();
+        if (pendingHistory != null) {
+            if (valid) log.addBugRaceResult(pendingHistory.round, pendingHistory.winnerId,
+                    pendingHistory.winnerName, pendingHistory.totalTickets, pendingHistory.winnerTickets,
+                    pendingHistory.winnerRate, pendingHistory.totalPrice, pendingHistory.winnerPrice);
+            else LOG.log(Level.SEVERE, "BugRace round {0} conflicts with stored history; further races are suspended",
+                    pendingHistory.round);
+        } else {
+            for (int i = 0; i < pendingRacers.size(); i++) {
+                final RacerTotals row = pendingRacers.get(i);
+                if (confirmed[i]) log.addRacerTotals(row.racerId, row.wins, row.losses);
+                else LOG.log(Level.SEVERE, "BugRace racer {0} is missing from storage; further races are suspended",
+                        row.racerId);
             }
         }
     }
@@ -133,19 +166,23 @@ final class BugRacePersistence {
     record History(int round, int winnerId, String winnerName, int totalTickets, int winnerTickets,
                    double winnerRate, int totalPrice, int winnerPrice) {
         boolean save(Connection con) throws SQLException {
+            // A checkpoint, not an ever-growing event log. Never overwrite a newer round.
+            try (PreparedStatement statement = con.prepareStatement(
+                    "UPDATE bug_history SET round=?, winner_id=?, winner_name=?, total_ticket_count=?, "
+                    + "winner_ticket_count=?, winner_ration=?, total_price=?, winner_price=? "
+                    + "WHERE round < ? AND round=(SELECT last_round FROM "
+                    + "(SELECT MAX(round) AS last_round FROM bug_history) AS checkpoint)")) {
+                bind(statement);
+                statement.setInt(9, round);
+                if (statement.executeUpdate() == 1) return true;
+            }
+            // Insert only into an empty checkpoint. Existing rows are verified below.
             try (PreparedStatement statement = con.prepareStatement(
                     "INSERT INTO bug_history (round, winner_id, winner_name, total_ticket_count, winner_ticket_count, "
-                            + "winner_ration, total_price, winner_price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
-                statement.setInt(1, round);
-                statement.setInt(2, winnerId);
-                statement.setString(3, winnerName);
-                statement.setInt(4, totalTickets);
-                statement.setInt(5, winnerTickets);
-                statement.setDouble(6, winnerRate);
-                statement.setInt(7, totalPrice);
-                statement.setInt(8, winnerPrice);
-                statement.executeUpdate();
-                return true;
+                            + "winner_ration, total_price, winner_price) "
+                            + "SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM bug_history)")) {
+                bind(statement);
+                if (statement.executeUpdate() == 1) return true;
             } catch (SQLException e) {
                 if (e.getErrorCode() != 1062) throw e;
             }
@@ -160,7 +197,7 @@ final class BugRacePersistence {
                             + "FROM bug_history WHERE round=?")) {
                 statement.setInt(1, round);
                 try (ResultSet row = statement.executeQuery()) {
-                    if (!row.next()) throw new SQLException("Duplicate BugRace history disappeared: " + round);
+                    if (!row.next()) return false;
                     final BigDecimal storedRate = row.getBigDecimal(5);
                     return sameStoredRate(storedRate, row.getObject(8, Integer.class))
                             && Integer.valueOf(winnerId).equals(row.getObject(1, Integer.class))
@@ -171,6 +208,17 @@ final class BugRacePersistence {
                             && Integer.valueOf(winnerPrice).equals(row.getObject(7, Integer.class));
                 }
             }
+        }
+
+        private void bind(PreparedStatement statement) throws SQLException {
+            statement.setInt(1, round);
+            statement.setInt(2, winnerId);
+            statement.setString(3, winnerName);
+            statement.setInt(4, totalTickets);
+            statement.setInt(5, winnerTickets);
+            statement.setDouble(6, winnerRate);
+            statement.setInt(7, totalPrice);
+            statement.setInt(8, winnerPrice);
         }
 
         private boolean sameStoredRate(BigDecimal storedRate, Integer scale) {

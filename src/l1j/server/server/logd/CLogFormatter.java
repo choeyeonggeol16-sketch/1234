@@ -10,6 +10,7 @@ import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.logd.CLogRecord.Chat;
 import l1j.server.server.logd.CLogRecord.DirectedChat;
 import l1j.server.server.logd.CLogRecord.DogFightTicket;
+import l1j.server.server.logd.CLogRecord.Pvp;
 import l1j.server.server.logd.CLogRecord.FileKey;
 import l1j.server.server.logd.CLogRecord.ItemAction;
 import l1j.server.server.logd.CLogRecord.ItemOutcome;
@@ -42,6 +43,7 @@ final class CLogFormatter {
                 case DirectedChat value -> appendDirectedChat(out, value);
                 case Shop value -> appendShop(out, value);
                 case DogFightTicket value -> appendDogFightTicket(out, value);
+                case Pvp value -> appendPvp(out, value);
                 case Level value -> {
                     appendCharacter(out.append('\t'), value.account(), value.character());
                     out.append("\tLevelUp ").append(value.level());
@@ -94,6 +96,14 @@ final class CLogFormatter {
         out.append("\t수량:").append(value.count());
         out.append("\t기준단가:").append(value.ticketPrice());
         out.append("\t총액:").append(value.totalPrice());
+    }
+
+    private static void appendPvp(StringBuilder out, Pvp value) {
+        out.append("\t공격자ID=").append(value.killerId());
+        appendSingleLine(out.append("\t공격자="), value.killer());
+        out.append("\tKill=").append(value.killCount()).append("\t피해자ID=").append(value.victimId());
+        appendSingleLine(out.append("\t피해자="), value.victim());
+        out.append("\tDeath=").append(value.deathCount());
     }
 
     private static void appendOutcome(StringBuilder out, ItemOutcome value) {

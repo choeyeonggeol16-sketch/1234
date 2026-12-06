@@ -20,6 +20,7 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.Account;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.ReportTable;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
@@ -331,22 +332,16 @@ public final class CS_Channel {
         try {
             CacheD.getInstance().submitDbJobOrdered(ownerId, () -> {
                 boolean inserted = false;
-                try (Connection con = DatabaseFactory.getInstance().getConnection();
-                     PreparedStatement ps = con.prepareStatement(
-                         "SELECT object_name FROM report WHERE object_name=? LIMIT 1")) {
-                    ps.setString(1, targetName);
-                    boolean already;
-                    try (ResultSet rs = ps.executeQuery()) {
-                        already = rs.next();
-                    }
-                    if (!already) {
-                        ReportTable.getInstance().reportUpdate(con, targetName, reporterName,
+                final ReportTable reports = ReportTable.getInstance();
+                if (!reports.isReport(targetName)) {
+                    try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+                        inserted = reports.reportUpdate(con, targetName, reporterName,
                                 new Timestamp(System.currentTimeMillis()));
-                        inserted = true;
+                    } catch (Exception ex) {
+                        throw new IllegalStateException("Report DB save failed: " + targetName, ex);
                     }
-                } catch (Exception ex) {
-                    throw new IllegalStateException("Report DB save failed: " + targetName, ex);
                 }
+                CLogD.getInstance().addReport(reporterName, targetName, inserted);
                 final boolean notifyNew = inserted;
                 CIOThreadCallback.getInstance().completeSession(socket, () -> {
                     if (socket.getActiveChar() != pc) return;

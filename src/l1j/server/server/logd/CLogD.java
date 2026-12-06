@@ -8,6 +8,7 @@ import l1j.server.Server;
 import l1j.server.server.logd.CLogRecord.Chat;
 import l1j.server.server.logd.CLogRecord.DirectedChat;
 import l1j.server.server.logd.CLogRecord.DogFightTicket;
+import l1j.server.server.logd.CLogRecord.Pvp;
 import l1j.server.server.logd.CLogRecord.ItemAction;
 import l1j.server.server.logd.CLogRecord.ItemOutcome;
 import l1j.server.server.logd.CLogRecord.Kind;
@@ -55,6 +56,70 @@ public final class CLogD {
         try {
             writer.offer(new DogFightTicket(selling, pc.getId(), name(pc.getName()), itemId,
                     name(itemName), count, ticketPrice, totalPrice, System.currentTimeMillis()));
+        } catch (RuntimeException failure) {
+            writer.captureFailed(failure);
+        }
+    }
+
+    /** Gameplay event audit. Authoritative counters and receipts remain in CacheD. */
+    public void addPvp(int killerId, String killer, int kills, int victimId, String victim, int deaths) {
+        try {
+            writer.offer(new Pvp(killerId, name(killer), kills, victimId, name(victim),
+                    deaths, System.currentTimeMillis()));
+        } catch (RuntimeException failure) {
+            writer.captureFailed(failure);
+        }
+    }
+
+    public void addDogFightResult(int round, int gameId, String gameName, int winnerId,
+            String winnerMembers, int winnerTickets, String dividend, int winnerPrice,
+            int winnerItemId, int totalTickets, int totalPrice, String recoveryRate,
+            int recoveryPrice, int ticketPrice) {
+        try {
+            writeText(Kind.DOGFIGHT_RESULT, "회차=" + round + " 경기ID=" + gameId
+                    + " 경기=" + name(gameName) + " 우승ID=" + winnerId
+                    + " 우승팀=" + bound(winnerMembers, 256) + " 당첨수량=" + winnerTickets
+                    + " 배당=" + dividend + " 당첨금=" + winnerPrice + " 티켓ID=" + winnerItemId
+                    + " 총수량=" + totalTickets + " 총액=" + totalPrice
+                    + " 회수율=" + recoveryRate + " 회수액=" + recoveryPrice + " 단가=" + ticketPrice);
+        } catch (RuntimeException failure) {
+            writer.captureFailed(failure);
+        }
+    }
+
+    public void addBugRaceResult(int round, int winnerId, String winnerName, int totalTickets,
+            int winnerTickets, double rate, int totalPrice, int winnerPrice) {
+        try {
+            writeText(Kind.BUG_RACE, "회차=" + round + " 우승ID=" + winnerId
+                    + " 우승=" + name(winnerName) + " 총수량=" + totalTickets
+                    + " 당첨수량=" + winnerTickets + " 배당=" + rate
+                    + " 총액=" + totalPrice + " 당첨금=" + winnerPrice);
+        } catch (RuntimeException failure) {
+            writer.captureFailed(failure);
+        }
+    }
+
+    public void addRacerTotals(int racerId, int wins, int losses) {
+        try {
+            writeText(Kind.BUG_RACE, "레이서ID=" + racerId + " 누적승=" + wins + " 누적패=" + losses);
+        } catch (RuntimeException failure) {
+            writer.captureFailed(failure);
+        }
+    }
+
+    public void addReport(String reporter, String target, boolean inserted) {
+        try {
+            writeText(Kind.REPORT, "신고자=" + name(reporter) + " 피신고자=" + name(target)
+                    + (inserted ? " 신규" : " 중복"));
+        } catch (RuntimeException failure) {
+            writer.captureFailed(failure);
+        }
+    }
+
+    public void addUbScore(int ubId, int charId, String character, int delta, int total) {
+        try {
+            writeText(Kind.UB_SCORE, "대전ID=" + ubId + " 캐릭터ID=" + charId
+                    + " 캐릭명=" + name(character) + " 획득=" + delta + " 누적=" + total);
         } catch (RuntimeException failure) {
             writer.captureFailed(failure);
         }
@@ -202,6 +267,7 @@ public final class CLogD {
             case TRADE -> chocco.txtTrade;
             case WAREHOUSE -> chocco.txtWarehouse;
             case PICKUP -> chocco.txtPickup;
+            case HISTORY -> chocco.txtHistory;
             case NONE -> null;
         };
         ManagerLogBuffer.append(area, line);

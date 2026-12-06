@@ -459,9 +459,7 @@ for (L1PcInstance pc : getMembersArray()) {
             }
             spawns = null;
             if (getMembersCount() > 0) spawnSupplies(round);
-            for (L1PcInstance pc : getMembersArray()) {
-                UBTable.getInstance().writeUbScore(getUbId(), pc);
-            }
+            UBTable.getInstance().writeUbScores(getUbId(), getMembersArray());
             phase = Phase.NEXT_ROUND;
             AddTimer(roundWaits[round - 1] * 1_000L);
         }

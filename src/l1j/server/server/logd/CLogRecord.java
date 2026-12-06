@@ -7,11 +7,16 @@ sealed interface CLogRecord {
     Kind kind();
     long timestamp();
 
-    enum View { NONE, SHOP, CLAN, GLOBAL, PARTY, WHISPER, ENCHANT, TRADE, WAREHOUSE, PICKUP }
+    enum View { NONE, SHOP, CLAN, GLOBAL, PARTY, WHISPER, ENCHANT, TRADE, WAREHOUSE, PICKUP, HISTORY }
 
     enum Kind {
         SHOP(true, "NPC상점.txt", View.SHOP),
         DOGFIGHT(true, "투견.txt", View.SHOP),
+        DOGFIGHT_RESULT(true, "투견.txt", View.HISTORY),
+        BUG_RACE(true, "경주.txt", View.HISTORY),
+        REPORT(true, "신고.txt", View.HISTORY),
+        PVP(true, "킬데스.txt", View.HISTORY),
+        UB_SCORE(true, "무한대전.txt", View.HISTORY),
         CLAN(false, "채팅.txt", View.CLAN),
         CLAN_CHANNEL(false, "채팅.txt", View.CLAN),
         GLOBAL(false, "채팅.txt", View.GLOBAL),
@@ -57,6 +62,11 @@ sealed interface CLogRecord {
             String itemName, int count, int ticketPrice, int totalPrice, long timestamp)
             implements CLogRecord {
         @Override public Kind kind() { return Kind.DOGFIGHT; }
+    }
+
+    record Pvp(int killerId, String killer, int killCount, int victimId, String victim,
+            int deathCount, long timestamp) implements CLogRecord {
+        @Override public Kind kind() { return Kind.PVP; }
     }
 
     record Level(String account, String character, int level, long timestamp) implements CLogRecord {

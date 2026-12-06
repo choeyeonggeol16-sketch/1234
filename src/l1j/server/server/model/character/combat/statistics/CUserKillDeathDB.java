@@ -11,6 +11,7 @@ import java.util.concurrent.RejectedExecutionException;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
 import l1j.server.server.model.gametime.CDateTime;
@@ -29,9 +30,10 @@ public final class CUserKillDeathDB implements CTimeListener {
     private static volatile CUserKillDeathDB instance;
 
     private final ConcurrentHashMap<Integer, CUserKillDeathInfo> records;
-    // Only rows rejected before CacheD admission. Admitted rows keep their
-    // FIFO position and immutable image until CacheD confirms persistence.
-    private final Int2ObjectLinkedOpenHashMap<Row> pendingSaves = new Int2ObjectLinkedOpenHashMap<>();
+    // One dirty reference per character. Capture immutable rows only on admission.
+    // Admitted snapshots retain their FIFO ordering with paid reset/rename.
+    private final Int2ObjectLinkedOpenHashMap<CUserKillDeathInfo> pendingSaves = new Int2ObjectLinkedOpenHashMap<>();
+    private boolean batchInFlight;
     private boolean erasing;
 
     public static CUserKillDeathDB getInstance() {
@@ -80,6 +82,39 @@ public final class CUserKillDeathDB implements CTimeListener {
         return new ArrayList<>(records.values());
     }
 
+    /** Live non-bot ranking; equal scores use object ID for stable paging. */
+    public synchronized void fillKillRanking(int offset, String[] names, int[] kills) {
+        if (offset < 0 || offset > 70 || names.length != kills.length || names.length != 10) return;
+        final int limit = offset + names.length;
+        final int[] topKills = new int[limit];
+        final int[] topIds = new int[limit];
+        final String[] topNames = new String[limit];
+        int size = 0;
+        for (CUserKillDeathInfo record : records.values()) {
+            final String name = record.getName();
+            if (record.isBot() || name == null || name.equals("메티스") || name.equals("미소피아")
+                    || name.equals("카시오페아") || name.equals("운영자")) continue;
+            final int count = record.getKillCount(), id = record.getObjectId();
+            int pos = size;
+            while (pos > 0 && (count > topKills[pos - 1]
+                    || count == topKills[pos - 1] && id < topIds[pos - 1])) pos--;
+            if (pos >= limit) continue;
+            final int move = Math.min(size, limit - 1) - pos;
+            if (move > 0) {
+                System.arraycopy(topKills, pos, topKills, pos + 1, move);
+                System.arraycopy(topIds, pos, topIds, pos + 1, move);
+                System.arraycopy(topNames, pos, topNames, pos + 1, move);
+            }
+            topKills[pos] = count; topIds[pos] = id; topNames[pos] = name;
+            if (size < limit) size++;
+        }
+        final int count = Math.max(0, Math.min(names.length, size - offset));
+        if (count > 0) {
+            System.arraycopy(topNames, offset, names, 0, count);
+            System.arraycopy(topKills, offset, kills, 0, count);
+        }
+    }
+
     public void install(L1PcInstance pc, boolean bot) {
         if (pc == null) return;
         CUserKillDeathInfo record;
@@ -111,8 +146,11 @@ public final class CUserKillDeathDB implements CTimeListener {
         if (erasing || attacker.saveState >= DELETING || victim.saveState >= DELETING) return false;
         attacker.incKillCount();
         victim.incDeathCount();
-        saveChanged(attacker, attacker.getObjectId() == victim.getObjectId() ? null : victim);
+        markDirty(attacker);
+        if (attacker != victim) markDirty(victim);
         KdaLoadManager.KDA_TOTAL_PVP++;
+        CLogD.getInstance().addPvp(attacker.getObjectId(), attacker.getName(), attacker.getKillCount(),
+                victim.getObjectId(), victim.getName(), victim.getDeathCount());
         return true;
     }
 
@@ -182,6 +220,12 @@ public final class CUserKillDeathDB implements CTimeListener {
         CUserKillDeathInfo record = records.get(id);
         if (record == null || erasing) return true;
         if (record.saveState != ACTIVE) return false;
+        // Archived rankings retain their last persisted counts.
+        if (pendingSaves.containsKey(id)) {
+            try { enqueue(new Row(record), null); }
+            catch (RejectedExecutionException rejected) { return false; }
+            pendingSaves.remove(id);
+        }
         record.saveState = DELETING;
         return true;
     }
@@ -211,6 +255,12 @@ public final class CUserKillDeathDB implements CTimeListener {
         return !erasing && record != null && records.get(record.getObjectId()) == record;
     }
 
+    private void markDirty(CUserKillDeathInfo record) {
+        if (!isRegistered(record) || record.isBot()) return;
+        if (record.saveState == HELD) record.saveAfterHold = true;
+        else if (record.saveState == ACTIVE) pendingSaves.put(record.getObjectId(), record);
+    }
+
     private Row captureChange(CUserKillDeathInfo record) {
         if (!isRegistered(record) || record.isBot()) return null;
         if (record.saveState == HELD) {
@@ -235,8 +285,8 @@ public final class CUserKillDeathDB implements CTimeListener {
                 if (two != null) pendingSaves.remove(two.objectId());
             }
         } catch (RejectedExecutionException rejected) {
-            pendingSaves.put(one.objectId(), one);
-            if (two != null) pendingSaves.put(two.objectId(), two);
+            markDirty(first);
+            markDirty(second);
         }
     }
 
@@ -245,15 +295,20 @@ public final class CUserKillDeathDB implements CTimeListener {
     }
 
     private synchronized void retryPending() {
-        if (erasing || pendingSaves.isEmpty()) return;
+        if (erasing || batchInFlight || pendingSaves.isEmpty()) return;
         ArrayList<Row> batch = new ArrayList<>(Math.min(RETRY_BATCH_SIZE, pendingSaves.size()));
-        for (Row row : pendingSaves.values()) {
-            batch.add(row);
+        for (CUserKillDeathInfo record : pendingSaves.values()) {
+            batch.add(new Row(record));
             if (batch.size() == RETRY_BATCH_SIZE) break;
         }
+        batchInFlight = true;
         try {
-            CacheD.getInstance().submitDbJobRetryOrdered(ORDER_KEY, () -> persistRows(null, null, batch));
+            CacheD.getInstance().submitDbJobRetryOrdered(ORDER_KEY, () -> {
+                persistRows(null, null, batch);
+                synchronized (CUserKillDeathDB.this) { batchInFlight = false; }
+            });
         } catch (RejectedExecutionException rejected) {
+            batchInFlight = false;
             return;
         }
         for (Row row : batch) pendingSaves.remove(row.objectId());

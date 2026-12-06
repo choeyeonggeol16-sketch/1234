@@ -46,7 +46,7 @@ public class ReportTable {
 	public boolean isReport(String objectName) {
 		return reportList.get(objectName) != null ? true : false;
 	}
-    public void reportUpdate(Connection con, String objectName, String reporter, Timestamp date) throws SQLException {
+    public boolean reportUpdate(Connection con, String objectName, String reporter, Timestamp date) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(
                  "INSERT INTO report SET object_name=?, reporter=?, date=?")) {
             ps.setString(1, objectName);
@@ -54,6 +54,12 @@ public class ReportTable {
             ps.setTimestamp(3, date);
             ps.executeUpdate();
             reportList.put(objectName, reporter);
+            return true;
+        } catch (SQLException failure) {
+            if (failure.getErrorCode() != 1062) throw failure;
+            // The database primary key is the authority, including collation aliases.
+            reportList.putIfAbsent(objectName, reporter);
+            return false;
         }
     }
 }
