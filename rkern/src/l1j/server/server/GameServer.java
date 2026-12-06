@@ -78,7 +78,6 @@ import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
 import l1j.server.server.model.character.action.listener.ActionListenerLoader;
-import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.character.animation.CSpriteLevelBoundary;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
@@ -200,7 +199,6 @@ public class GameServer {
 //		L1Racing race = L1Racing.getInstance();
 
 		CObjectDB.LoadNPC();
-		NpcSpeedData.do_load();
 		NpcChatTable.getInstance();
 
 		if (!CObjectDB.LoadNPC().isInitialized()) {

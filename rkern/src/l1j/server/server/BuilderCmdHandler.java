@@ -169,7 +169,6 @@ import l1j.server.server.model.character.combat.attack.KeylinkBalanceConfig;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatConfig;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketIdManager;
-import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.character.animation.CSpriteLevelBoundary;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
@@ -6038,12 +6037,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 							: "SPR 리로드 실패. 이전 값을 유지합니다."))) {
 				gm.sendPackets("SPR 리로드 요청을 처리할 수 없습니다.");
 			}
-		}else if(arg.equalsIgnoreCase("엔피씨속도")){
-			NpcSpeedData.do_load();
-			for(L1NpcInstance npc : CWorld.getInstance().getAllNpc())
-				NpcSpeedData.install_npc(npc);
-			gm.sendPackets("npc_speed_data  테이블이 리로드 되었습니다.");
-
 		} else if (arg.equalsIgnoreCase("무한대전")) {
 			 UBTable.reload();
 			gm.sendPackets("ub_settings/ub_manager_npc_id/ub_times/spawnlist_ub/ub_rank 테이블이 리로드 되었습니다.");
@@ -6356,7 +6349,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			gm.sendPackets("액션리스너 .제작확률 .인형확률 .엔피씨다운");
 			gm.sendPackets("텔주문서 .푸쉬시스템 .참시스템");
 			gm.sendPackets("신규보호몬스터 .자존심 .커스시간 .버경 .회복률");
-			gm.sendPackets("아머클래스 .엔피씨속도 .낚시경험치");
+			gm.sendPackets("아머클래스 .낚시경험치");
 			gm.sendPackets("보너스아이템");
 			gm.sendPackets("영자상점 .영자상점물품 .무기인챈정보 .방어구인챈정보");
 			gm.sendPackets("악세인챈정보 .웨폰데미지 .스킬확률 .키링크밸런스");

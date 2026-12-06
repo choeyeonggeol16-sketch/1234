@@ -22,7 +22,6 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.trap.CWorldTrap;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.map.L1Map;
@@ -314,9 +313,8 @@ public final class CWorld {
             installSecondary(object);
             installed = objectFactory.worldIdentityOf(object);
         }
-        // Keep NPC speed initialization outside the registry page monitor.
+        // Keep NPC regeneration and chat initialization outside the registry page monitor.
         if (object instanceof L1NpcInstance npc) {
-            NpcSpeedData.install_npc(npc);
             npc.StartRegeneration();
             npc.requestTimedChatRefresh();
         }

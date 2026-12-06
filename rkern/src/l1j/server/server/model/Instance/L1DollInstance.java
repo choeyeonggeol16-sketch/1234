@@ -9,7 +9,6 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.character.animation.CSpriteTiming;
-import l1j.server.server.model.character.animation.NpcSpeedData;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.npc.ai.AstarProvider;
@@ -186,7 +185,6 @@ public final class L1DollInstance extends CWorldObject implements CIOThreadCallb
         setX(nx);
         setY(ny);
         setHeading(GameRandom.nextInt(8));
-        NpcSpeedData.install_doll(this);
     }
 
     void activateDoll() {
