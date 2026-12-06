@@ -22,14 +22,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import l1j.server.Config;
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
 
 public class ClanWarehouse extends Warehouse {
 	private static final long serialVersionUID = 1L;
@@ -61,41 +59,7 @@ public class ClanWarehouse extends Warehouse {
     }
 
     static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rows) throws SQLException {
-        final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rows);
-        java.util.ArrayList<L1ItemInstance> loaded = new java.util.ArrayList<>();
-        L1ItemInstance item = null;
-        L1Item itemTemplate  = null;
-        while (rows.next()) {
-            item = new L1ItemInstance();
-            int objectId = rows.getInt("id");
-            item.setId(objectId);
-            int itemId = rows.getInt("item_id");
-            itemTemplate = CObjectDB.GetItem(itemId);
-            if (itemTemplate == null) throw new SQLException("Warehouse item template missing: " + objectId);
-            item.setItem(itemTemplate);
-            item.setCount(rows.getInt("count"));
-            if (item.getCount() <= 0) throw new SQLException("Invalid warehouse count: " + objectId);
-            item.setEquipped(false);
-            item.setEnchantLevel(rows.getInt("enchantlvl"));
-            item.setIdentified(rows.getInt("is_id") != 0 ? true : false);
-            item.set_durability(rows.getInt("durability"));
-            item.setChargeCount(rows.getInt("charge_count"));
-            item.setRemainingTime(rows.getInt("remaining_time"));
-            item.setLastUsed(rows.getTimestamp("last_used"));
-            item.setBless(item.getItem().getBless());
-            item.setAttrEnchantLevel(rows.getInt("attr_enchantlvl"));
-            item.setSpecialEnchant(rows.getInt("special_enchant"));
-            item.setPackage(rows.getInt("package") != 0);
-            item.set_bless_level(rows.getInt("bless_level"));
-            item.set_bless_level2(optionColumns.readBlessingQuality(rows));
-            /**특수 인챈트 시스템**/
-            item.set_item_level(rows.getInt("item_level"));
-            /**여관 리뉴얼**/
-            item.setHotel_Town(rows.getString("Hotel_Town"));
-            item.setEndTime(rows.getTimestamp("end_time"));
-            loaded.add(item);
-        }
-        return loaded;
+        return readWarehouseRows(rows, CLAN_ROWS);
     }
 
     /** This is only a memory-side rejection, never proof that the DB is empty.

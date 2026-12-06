@@ -4805,53 +4805,16 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	}
 
 	public void LoadCheckStatus() {
-		int totalS = GetStatAmount();
-		int bonusS = getHighLevel() - 50;
-		if (bonusS < 0) {
-			bonusS = 0;
-		}
-
-		int calst = totalS - (bonusS + getElixirStats() + 150);
-
-		if (calst > 0 && !isGm()) {
-			
-			L1SkillUse.cast(
-					this,
-					L1SkillId.CANCELLATION,
-					getId(), getX(), getY(),
-					null,
-					0,
-					L1SkillUse.TYPE_LOGIN);
-			
-			if (getWeapon() != null) {
-				UnequipItem(getWeapon());
-			}
-
-			SC_CharVisualUpdate.sendPacked(this, SC_CharVisualUpdate.pack(this));
-			SC_OwnCharStatus2.send(this);
-
-			for (L1ItemInstance armor : getInventory().GetEquippedItems()) {
-				for (int attempt = 0; attempt <= 12 && armor.isEquipped(); attempt++) {
-					UnequipItem(armor);
-				}
-			}
-
-			setReturnStat(getExp());
-			SC_SPMR.send(this);
-			SC_OwnCharAttrDef.send(this);
-			SC_OwnCharStatus2.send(this);
-			SC_ReturnedStat.sendPc(this, SC_ReturnedStat.START);
-			try {
-				save();
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-		}
+		checkStatus(true);
 	}
 
 	public void CheckStatus() {
+		checkStatus(false);
+	}
+
+	private void checkStatus(boolean loading) {
 		int totalS = GetStatAmount();
-		int bonusS = getLevel() - 50;
+		int bonusS = (loading ? getHighLevel() : getLevel()) - 50;
 		if (bonusS < 0) {
 			bonusS = 0;
 		}

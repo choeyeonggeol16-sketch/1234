@@ -636,45 +636,7 @@ public class CalcExp {
 
 			final PartyScreenInfo psi = w.psi;
 			psi.reset(w.inScreen, w.inScreenLv, w.inScreenLvSq);
-			psi.partyMembersRef = members;
-
-			int count = 0;
-			long sumSq = 0L;
-			double ptBonus = 0.0;
-
-			for (int i = 0; i < members.length; i++) {
-				final L1PcInstance each = members[i];
-				if (each == null) continue;
-
-				if (viewer == each || viewer.knownsObject(each)) {
-					psi.inScreenMembers[count] = each;
-
-					final int lv = each.getLevel();
-					psi.inScreenLv[count] = lv;
-
-					final long lvSq = (long) lv * (long) lv;
-					psi.inScreenLvSq[count] = lvSq;
-
-					sumSq += lvSq;
-					ptBonus += 0.04;
-					count++;
-				}
-			}
-
-			double priBonus = 0.0;
-			try {
-				final L1PcInstance leader = (viewer.getParty() != null) ? viewer.getParty().getLeader() : null;
-				if (leader != null && leader.isCrown() && (viewer == leader || viewer.knownsObject(leader))) {
-					priBonus = 0.059;
-				}
-			} catch (Throwable t) { }
-
-			psi.inScreenCount = count;
-			psi.partyLevelSqSum = sumSq;
-			psi.ptBonus = ptBonus;
-			psi.priBonus = priBonus;
-
-			return psi;
+			return populate(viewer, members, psi);
 		}
 
 		static PartyScreenInfo buildLocal(L1PcInstance viewer, L1PcInstance[] members) {
@@ -682,6 +644,10 @@ public class CalcExp {
 			psi.inScreenMembers = new L1PcInstance[members.length];
 			psi.inScreenLv = new int[members.length];
 			psi.inScreenLvSq = new long[members.length];
+			return populate(viewer, members, psi);
+		}
+
+		private static PartyScreenInfo populate(L1PcInstance viewer, L1PcInstance[] members, PartyScreenInfo psi) {
 			psi.partyMembersRef = members;
 
 			int count = 0;

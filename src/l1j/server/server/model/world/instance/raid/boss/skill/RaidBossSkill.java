@@ -119,97 +119,11 @@ public abstract class RaidBossSkill{
 			pc.removeSkillEffect(L1SkillId.IMMUNE_TO_HARM);
 		}
 		
-		double imm = pc.getImmuneReduction();
-		int min = _dmgMin;
-		int max = _dmgMax;
-		if(imm != 0){
-			min -= (int)((double)min * imm);
-			max -= (int)((double)max * imm);
-		}
-
-		int dmg = 0;
-		if(_isMagic){
-			dmg = GameUtils.getMagicDamage(attacker, pc, min, max);
-			if(pc.hasSkillEffect(L1SkillId.FAFU_MAAN) || pc.hasSkillEffect(L1SkillId.LIFE_MAAN) || 
-					pc.hasSkillEffect(L1SkillId.SHAPE_MAAN) || pc.hasSkillEffect(L1SkillId.BIRTH_MAAN)){
-				int MaanMagicCri = GameRandom.nextInt(100) + 1;
-			    if (MaanMagicCri <= 35)
-			    	dmg /= 2;
-			}
-		}else{
-			dmg = GameRandom.nextInt(Math.max(1, max - min)) + min;
-		}
-		
-		dmg -= pc.getDamageReductionByArmor();
-
-		if (pc.hasSkillEffect(L1SkillId.REDUCTION_ARMOR)) {
-			int targetPcLvl = pc.getLevel();
-			if (targetPcLvl < 50) 
-				targetPcLvl = 50;
-			dmg -= (targetPcLvl - 50) / 5 + 1;
-		}
-		
-		if (pc.hasSkillEffect(L1SkillId.MAJESTY)) {
-			int targetPcLvl = pc.getLevel();
-			if (targetPcLvl < 50) {
-				targetPcLvl = 50;
-			}
-			int r = (targetPcLvl - 50) / 5 + 1;
-			dmg -= r;
-		}
-
-		if (pc.hasSkillEffect(L1SkillId.IllUSION_AVATAR))
-			dmg += dmg / 5;
-
-		if (pc.hasSkillEffect(L1SkillId.PATIENCE))
-			dmg -= 4;
-
-		if (pc.hasSkillEffect(L1SkillId.DRAGON_SKIN))
-			dmg -= 3;
-
-		return dmg;
+		return GameUtils.calcDamage(attacker, pc, _dmgMin, _dmgMax, _isMagic, true, true);
 	}
 	
 	protected int calcDamage(L1Character attacker, L1PcInstance pc){
-		double imm = pc.getImmuneReduction();
-		int min = _dmgMin;
-		int max = _dmgMax;
-		if(imm != 0){
-			min -= (int)((double)min * imm);
-			max -= (int)((double)max * imm);
-		}
-
-		int dmg = 0;
-		if(_isMagic){
-			dmg = GameUtils.getMagicDamage(attacker, pc, min, max);
-			if(pc.hasSkillEffect(L1SkillId.FAFU_MAAN) || pc.hasSkillEffect(L1SkillId.LIFE_MAAN) || 
-					pc.hasSkillEffect(L1SkillId.SHAPE_MAAN) || pc.hasSkillEffect(L1SkillId.BIRTH_MAAN)){
-				int MaanMagicCri = GameRandom.nextInt(100) + 1;
-			    if (MaanMagicCri <= 35)
-			    	dmg /= 2;
-			}
-		}else{
-			dmg = GameRandom.nextInt(Math.max(1, max - min)) + min;
-		}
-		
-		dmg -= pc.getDamageReductionByArmor();
-
-		if (pc.hasSkillEffect(L1SkillId.REDUCTION_ARMOR)) {
-			int targetPcLvl = pc.getLevel();
-			if (targetPcLvl < 50) 
-				targetPcLvl = 50;
-			dmg -= (targetPcLvl - 50) / 5 + 1;
-		}
-		
-		if (pc.hasSkillEffect(L1SkillId.IllUSION_AVATAR))
-			dmg += dmg / 5;
-		
-		if (pc.hasSkillEffect(L1SkillId.PATIENCE))
-			dmg -= 4;
-		
-		if (pc.hasSkillEffect(L1SkillId.DRAGON_SKIN))
-			dmg -= 3;
-		return dmg;
+		return GameUtils.calcDamage(attacker, pc, _dmgMin, _dmgMax, _isMagic, true, false);
 	}
 	
 	protected boolean isSkillSet(L1NpcInstance own, L1PcInstance pc){

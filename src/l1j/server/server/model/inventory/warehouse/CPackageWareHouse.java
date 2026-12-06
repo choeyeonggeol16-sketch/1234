@@ -49,34 +49,7 @@ public final class CPackageWareHouse extends Warehouse {
 
     /** Read detached items only; no warehouse/world mutation or JDBC writes. */
     public static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rows) throws SQLException {
-        final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rows);
-        List<L1ItemInstance> loaded = new ArrayList<>();
-        while (rows.next()) {
-            int id = rows.getInt("id");
-            int count = rows.getInt("count");
-            L1Item template = CObjectDB.GetItem(rows.getInt("item_id"));
-            if (template == null || count <= 0) throw new SQLException("Invalid package item: " + id);
-            L1ItemInstance item = new L1ItemInstance(template, count);
-            item.setId(id);
-            item.setEnchantLevel(rows.getInt("enchantlvl"));
-            item.setIdentified(rows.getInt("is_id") != 0);
-            item.set_durability(rows.getInt("durability"));
-            item.setChargeCount(rows.getInt("charge_count"));
-            item.setRemainingTime(rows.getInt("remaining_time"));
-            item.setLastUsed(rows.getTimestamp("last_used"));
-            item.setBless(template.getBless());
-            item.setAttrEnchantLevel(rows.getInt("attr_enchantlvl"));
-            item.setSpecialEnchant(rows.getInt("special_enchant"));
-            item.set_bless_level(optionColumns.readBlessingLevel(rows));
-            item.set_bless_level2(optionColumns.readBlessingQuality(rows));
-            item.set_item_level(optionColumns.readItemLevel(rows));
-            item.setHotel_Town(rows.getString("Hotel_Town"));
-            item.setEndTime(rows.getTimestamp("end_time"));
-            loaded.add(item);
-        }
-        // Package gifts may contain several adena rows. Keep their SQL identity
-        // until withdrawal, where the normal inventory stack merge is atomic.
-        return loaded;
+        return readWarehouseRows(rows, PACKAGE_ROWS);
     }
 
     @Override

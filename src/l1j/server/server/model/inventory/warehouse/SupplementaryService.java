@@ -8,9 +8,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.templates.L1Item;
 import l1j.server.server.utils.SQLUtil;
 
 public class SupplementaryService extends Warehouse {
@@ -84,36 +82,7 @@ public class SupplementaryService extends Warehouse {
 
     /** Read detached items only; no warehouse/world mutation or JDBC writes. */
     public static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rs) throws SQLException {
-        final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rs);
-			java.util.ArrayList<L1ItemInstance> loaded = new java.util.ArrayList<>();
-			L1ItemInstance item = null;
-			L1Item itemTemplate = null;
-			while (rs.next()) {
-				item = new L1ItemInstance();
-				int objectId = rs.getInt("id");
-				item.setId(objectId);
-				itemTemplate = CObjectDB.GetItem(rs.getInt("item_id"));				
-                if (itemTemplate == null) throw new SQLException("Warehouse item template missing: " + objectId);
-				item.setItem(itemTemplate);
-				item.setCount(rs.getInt("count"));
-                if (item.getCount() <= 0) throw new SQLException("Invalid warehouse count: " + objectId);
-				item.setEquipped(false);
-				item.setEnchantLevel(rs.getInt("enchantlvl"));
-				item.setIdentified(rs.getInt("is_id") != 0 ? true : false);
-				item.set_durability(rs.getInt("durability"));
-				item.setChargeCount(rs.getInt("charge_count"));
-				item.setRemainingTime(rs.getInt("remaining_time"));
-				item.setLastUsed(rs.getTimestamp("last_used"));
-				item.setAttrEnchantLevel(rs.getInt("attr_enchantlvl"));
-				item.setSpecialEnchant(rs.getInt("special_enchant"));
-                item.setPackage(rs.getInt("package") != 0);
-				item.setBless(rs.getInt("bless"));
-				item.set_bless_level2(optionColumns.readBlessingQuality(rs));
-				
-
-                loaded.add(item);
-			}
-        return loaded;
+        return readWarehouseRows(rs, SUPPLEMENT_ROWS);
     }
 
 

@@ -514,6 +514,13 @@ public class GameUtils {
 	}
 	
 	public static int calcDamage(L1Character attacker, L1PcInstance pc, int min, int max, boolean isMagic){
+		return calcDamage(attacker, pc, min, max, isMagic, false, true);
+	}
+
+	/** Raid skills historically use an exclusive upper physical bound and ordinary raids omit Majesty.
+	 * Preserve those policies and the existing magic/RNG/skill-check order. */
+	public static int calcDamage(L1Character attacker, L1PcInstance pc, int min, int max,
+			boolean isMagic, boolean raidPhysicalRange, boolean applyMajesty){
 		double imm = pc.getImmuneReduction();
 		
 		if(imm != 0){
@@ -531,7 +538,8 @@ public class GameUtils {
 			    	dmg /= 2;
 			}
 		}else{
-			dmg = GameRandom.nextIntOrFixed(min, max);
+			dmg = raidPhysicalRange ? GameRandom.nextInt(Math.max(1, max - min)) + min
+					: GameRandom.nextIntOrFixed(min, max);
 		}
 		
 		dmg -= pc.getDamageReductionByArmor();
@@ -543,7 +551,7 @@ public class GameUtils {
 			dmg -= (targetPcLvl - 50) / 5 + 1;
 		}
 
-		if (pc.hasSkillEffect(L1SkillId.MAJESTY)) {
+		if (applyMajesty && pc.hasSkillEffect(L1SkillId.MAJESTY)) {
 			int targetPcLvl = pc.getLevel();
 			if (targetPcLvl < 50) {
 				targetPcLvl = 50;

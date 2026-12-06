@@ -257,6 +257,69 @@ public abstract class Warehouse extends CWorldObject {
         throw new IllegalStateException("Unsupported warehouse type: " + getClass().getName());
     }
 
+    /** Read detached rows only. The kind selects the existing schema and construction policy. */
+    static List<L1ItemInstance> readWarehouseRows(ResultSet rows, int type) throws SQLException {
+        final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rows);
+        final boolean clan = type == CLAN_ROWS;
+        final boolean packaged = type == PACKAGE_ROWS;
+        final boolean elf = type == ELF_ROWS;
+        final boolean supplementary = type == SUPPLEMENT_ROWS;
+        final boolean shortCountCheck = clan || supplementary;
+        final boolean legacyRowError = elf || type == SPECIAL_ROWS;
+        final List<L1ItemInstance> loaded = new ArrayList<>();
+        while (rows.next()) {
+            final L1ItemInstance item;
+            final int objectId;
+            final L1Item template;
+            if (packaged) {
+                objectId = rows.getInt("id");
+                final int count = rows.getInt("count");
+                template = CObjectDB.GetItem(rows.getInt("item_id"));
+                if (template == null || count <= 0) throw new SQLException("Invalid package item: " + objectId);
+                item = new L1ItemInstance(template, count);
+                item.setId(objectId);
+            } else {
+                item = new L1ItemInstance();
+                objectId = rows.getInt("id");
+                item.setId(objectId);
+                template = CObjectDB.GetItem(rows.getInt("item_id"));
+                if (template == null) throw new SQLException(legacyRowError
+                        ? "Missing item template id=" + objectId : "Warehouse item template missing: " + objectId);
+                item.setItem(template);
+                item.setCount(rows.getInt("count"));
+                if (shortCountCheck && item.getCount() <= 0)
+                    throw new SQLException("Invalid warehouse count: " + objectId);
+                item.setEquipped(false);
+            }
+            item.setEnchantLevel(rows.getInt("enchantlvl"));
+            item.setIdentified(rows.getInt("is_id") != 0);
+            item.set_durability(rows.getInt("durability"));
+            item.setChargeCount(rows.getInt("charge_count"));
+            item.setRemainingTime(rows.getInt("remaining_time"));
+            item.setLastUsed(rows.getTimestamp("last_used"));
+            if (clan) item.setBless(item.getItem().getBless());
+            else if (packaged) item.setBless(template.getBless());
+            item.setAttrEnchantLevel(rows.getInt("attr_enchantlvl"));
+            item.setSpecialEnchant(rows.getInt("special_enchant"));
+            if (!elf && !packaged) item.setPackage(rows.getInt("package") != 0);
+            if (!clan && !packaged) item.setBless(rows.getInt("bless"));
+            if (!supplementary) item.set_bless_level(packaged
+                    ? optionColumns.readBlessingLevel(rows) : rows.getInt("bless_level"));
+            item.set_bless_level2(optionColumns.readBlessingQuality(rows));
+            if (!supplementary) {
+                item.set_item_level(packaged ? optionColumns.readItemLevel(rows) : rows.getInt("item_level"));
+                item.setHotel_Town(rows.getString("Hotel_Town"));
+                item.setEndTime(rows.getTimestamp("end_time"));
+            }
+            if (!packaged && !shortCountCheck && item.getCount() <= 0)
+                throw new SQLException(legacyRowError
+                        ? "Invalid warehouse row id=" + objectId : "Invalid warehouse amount: " + objectId);
+            // Keep every persisted row, including duplicate ADENA stacks, until normal withdrawal.
+            loaded.add(item);
+        }
+        return loaded;
+    }
+
     protected record WarehouseOptionColumns(int blessingLevel, int blessingQuality, int itemLevel) {
         public static WarehouseOptionColumns read(ResultSet rows) throws SQLException {
             final ResultSetMetaData metadata = rows.getMetaData();
