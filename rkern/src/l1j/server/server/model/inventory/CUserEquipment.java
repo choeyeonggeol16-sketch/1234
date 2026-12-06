@@ -98,6 +98,32 @@ public final class CUserEquipment {
         return true;
     }
 
+    /**
+     * A pure equipped-flag change on ordinary equipment changes only its
+     * view-name suffix. Keep full status for any potentially dynamic tooltip,
+     * for non-preset callers, and across set-definition reloads.
+     */
+    boolean canUsePresetNameOnly(L1ItemInstance item) {
+        if ((presetUiState & PRESET_UI_ACTIVE) == 0 || !_owner.getInventory().isEquipmentChangeOwner()
+                || item == null || item.getCount() != 1 || !item.isIdentified()
+                || item.get_main_set_armor() || item.HasEndTime() || item.getChargeCount() != 0
+                || item.getRemainingTime() != 0 || item.isSpecialEnchantable()) return false;
+        final L1Item template = item.getItem();
+        if (template == null || (template.getType2() != 1 && template.getType2() != 2)
+                || template.getMaxUseTime() != 0 || template.getMaxChargeCount() != 0
+                || template.isHasteItem()) return false;
+        final int itemId = item.getItemId();
+        final EquipmentTraits traits = EquipmentTraits.forItem(itemId);
+        if (traits.has(CLASS_DEPENDENT_BONUS) || traits.has(CHARGED_POLYMORPH)
+                || traits.has(INVISIBILITY) || traits.has(HALPHAS) || traits.equippedSkill() != 0
+                || traits.morph() != 0 || traits.ability() != 0 || traits.runeTier() != 0
+                || traits.spells() != 0L) return false;
+        final CSetItem.Definitions definitions = setDefinitions;
+        return definitions != null && definitions == CSetItem.currentDefinitions()
+                && !definitions.hasTooltip(itemId) && definitions.relatedSets(itemId, false).length == 0
+                && definitions.relatedSets(itemId, true).length == 0;
+    }
+
     public void endPresetUiBatch(CUserSocket session, int stamp) {
         if (!_owner.getInventory().isEquipmentChangeOwner())
             throw new IllegalStateException("Preset UI batch released by non-owner");

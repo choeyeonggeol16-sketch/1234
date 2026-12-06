@@ -609,6 +609,19 @@ public class CUserInventory extends CInventory {
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
 		if (column <= 0) return;
 
+        // During a preset, ordinary gear needs only its equipped-name marker.
+        // Slot packets still follow through CUserEquipment; all other item
+        // columns and dynamic equipment retain the original status/name path.
+        if (column == COL_EQUIPPED) {
+            try {
+                if (_owner.getEquipment().canUsePresetNameOnly(item)
+                        && SC_ItemName.send(_owner, item)) return;
+            } catch (RuntimeException failure) {
+                receiptNoticeFailed("preset-item-name", failure);
+            }
+            // Failed admission retains the existing full-status/name fallback.
+        }
+
 		boolean sendStatus  = (column & MASK_STATUS) != 0;
 		boolean sendName    = (column & MASK_NAME) != 0;
 		boolean sendColor   = (column & MASK_COLOR) != 0;
