@@ -367,8 +367,6 @@ public final class Config {
 	public static double STUNHIT_TO_LEVELL;
 	public static double STUNHIT_TO_LEVEL11;
 	public static double 가드확률;
-	public static boolean PRISONTEL;
-	public static boolean PRISONTELS;
 	private static final Logger _log = Logger.getLogger(Config.class.getName());
 	public static boolean IS_CHECKBOX_RULES_USE;
 	public static double CHARACTER_MAGICHIT_RATE;
@@ -841,8 +839,6 @@ public final class Config {
 
 			FEATHERTIME = Integer.parseInt(rateSettings.getProperty("featherTime", "15"));
 			Tam_Time = Integer.parseInt(rateSettings.getProperty("TamTime", "15"));
-			PRISONTEL = Boolean.parseBoolean(rateSettings.getProperty("Prisontels", "true"));
-		      PRISONTELS = Boolean.parseBoolean(rateSettings.getProperty("Prisontelsa", "true"));
 			탐갯수 = Integer.parseInt(rateSettings.getProperty("TamNum", "6"));
 		//	탐혈맹갯수 = Integer.parseInt(rateSettings.getProperty("TamNum1", "6"));
 		//	탐성혈갯수 = Integer.parseInt(rateSettings.getProperty("TamNum2", "6"));

@@ -782,11 +782,6 @@ public final class BuilderCmdHandler {
 
 
 		});
-		registerDirect(loaded, "마을", (gm, cmd, param) -> {
-			unprison(gm, param);
-
-
-		});
 		registerDirect(loaded, "채금해제", (gm, cmd, param) -> {
 			chatx(gm, param);
 
@@ -815,11 +810,6 @@ public final class BuilderCmdHandler {
 		});
 		registerDirect(loaded, "상점추방", (gm, cmd, param) -> {
 			ShopKick(gm, param);
-
-
-		});
-		registerDirect(loaded, "감옥", (gm, cmd, param) -> {
-			hold(gm, param);
 
 
 		});
@@ -1975,30 +1965,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 	}
 
 
-	private void hold(L1PcInstance gm, String pcName) {
-		try {
-			L1PcInstance target = CWorld.getInstance().getPlayer(pcName);
-			if (target != null) {
-				holdnow(gm, target);
-			} else {
-				gm.sendPackets("그런 캐릭터는 없습니다.");
-			}
-		} catch (Exception e) {
-			gm.sendPackets(".감옥 캐릭명 으로 입력해주세요.");
-		}
-	}
-
-	private void holdnow(L1PcInstance gm, L1PcInstance target) {
-		try {
-			target.TeleportToLocation(32736, 32799, 34, target.getHeading(), 169, false, true);
-			//target.TeleportToLocation(32835, 32782, 701, target.getHeading(), 169, false, true);
-			gm.sendPackets((new StringBuilder()).append(target.getName()).append(" 님 감옥으로 이동됨.").toString());
-			target.sendPackets("감옥에 감금 되었습니다.");
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "", e);
-		}
-	}
-
 	private void nocall(L1PcInstance gm, String param) {
 		try {
 			StringTokenizer tokenizer = new StringTokenizer(param);
@@ -2056,32 +2022,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 		}
 		
 	}
-	private void unprison(L1PcInstance pc, String param) {
-		try {
-			L1PcInstance target = CWorld.getInstance().getPlayer(param);
-			if (target != null) {
-				unprisonnow(pc, target);
-			} else {
-				pc.sendPackets(".마을 캐릭명");
-				pc.sendPackets("그런 이름의 캐릭터는 없습니다.");
-			}
-		} catch (Exception e) {
-			pc.sendPackets(".마을 캐릭명");
-		}
-	}
-
-	private void unprisonnow(L1PcInstance gm, L1PcInstance target) {
-		try {
-			int i = 33437;
-			int j = 32803;
-			short k = 4;
-			target.TeleportToLocation(i, j, k, 5, 169, false, true);
-			gm.sendPackets((new StringBuilder()).append(target.getName()).append(" 님을 마을로 이동.").toString());
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "", e);
-		}
-	}
-
 	private void autoAllPresent(L1PcInstance gm, String param) {
 		try {
 			StringTokenizer st = new StringTokenizer(param);

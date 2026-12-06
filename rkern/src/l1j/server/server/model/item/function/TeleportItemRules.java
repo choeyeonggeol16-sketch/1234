@@ -2,13 +2,11 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 
-import l1j.server.Config;
 import l1j.server.server.model.L1Location;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -73,27 +71,6 @@ private static final int[] TOWER_KEYS = {
             if (need != null || alt != null) return true;
             SC_ServerMessage.send(pc, 276);
             pc.RejectTeleportRequest();
-            return false;
-        }
-
-        if (mapId == 54 && !TeleportUseService.canBypassMapRestrictions(pc)) {
-            if (Config.PRISONTEL) {
-                long t = CGameTime.getSecondOfDay();
-                if (t >= 60 * 60 * 20 || t <= 60 * 60 * 6) {
-                    pc.RejectTeleportRequest();
-                    SC_ServerMessage.send(pc, 6648);
-                    return false;
-                }
-                if (Config.PRISONTELS) return true;
-                pc.RejectTeleportRequest();
-                SC_ServerMessage.send(pc, 276);
-                return false;
-            }
-
-            if (Config.PRISONTELS) return true;
-
-            pc.RejectTeleportRequest();
-            SC_ServerMessage.send(pc, 276);
             return false;
         }
 
