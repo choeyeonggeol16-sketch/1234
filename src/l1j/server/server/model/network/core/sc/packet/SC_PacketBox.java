@@ -1,17 +1,11 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.util.Calendar;
 import java.util.Iterator;
 import java.util.List;
 import java.util.TimeZone;
 
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -25,7 +19,6 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.templates.BookmarkSlot;
-import l1j.server.server.utils.SQLUtil;
 
 /**
  * 스킬 아이콘이나 차단 리스트의 표시 등 복수의 용도에 사용되는 패킷의 클래스
@@ -389,8 +382,7 @@ public static void broadcastGreen(String message) {
     }
 
     private static int estimateFrameCapacity(int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, L1ItemInstance _item, L1PcInstance _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
-        if ((_constructorType == 22 && _subCode == CLAN_WAREHOUSE_LIST)
-                || (_constructorType == 1 && _subCode == CALL_SOMETHING)) {
+        if (_constructorType == 1 && _subCode == CALL_SOMETHING) {
             return CIOConfig.MAX_WIRE_PACKET_SIZE;
         }
         long size = (_constructorType == 7 ? 128L : 256L);
@@ -956,52 +948,7 @@ public static void broadcastGreen(String message) {
 
 		case 22:
 			if (_subCode == CLAN_WAREHOUSE_LIST) {
-				int count = 0;
-				Connection con = null;
-				PreparedStatement pstm = null;
-				PreparedStatement pstm2 = null;
-				PreparedStatement pstm3 = null;
-				ResultSet rs = null;
-				ResultSet rs3 = null;
-				try {
-					con = DatabaseFactory.getInstance().getConnection();
-					String clanName = (_pc != null) ? _pc.getClanname() : "";
-					pstm = con.prepareStatement("SELECT id, time FROM clan_warehouse_log WHERE clan_name=?");
-					pstm.setString(1, clanName);
-					rs = pstm.executeQuery();
-					while (rs.next()) {
-						Timestamp ts = rs.getTimestamp(2);
-						if (ts != null && System.currentTimeMillis() - ts.getTime() > 4320000) {
-							pstm2 = con.prepareStatement("DELETE FROM clan_warehouse_log WHERE id=?");
-							pstm2.setInt(1, rs.getInt(1));
-							pstm2.execute();
-							SQLUtil.close(pstm2);
-						} else {
-							count++;
-						}
-					}
-					buffer.writeD(count);
-					pstm3 = con.prepareStatement("SELECT name, item_name, item_count, type, time FROM clan_warehouse_log WHERE clan_name=?");
-					pstm3.setString(1, clanName);
-					rs3 = pstm3.executeQuery();
-					while (rs3.next()) {
-						buffer.writeS(rs3.getString(1));
-						buffer.writeC(rs3.getInt(4));
-						buffer.writeS(rs3.getString(2));
-						buffer.writeD(rs3.getInt(3));
-						Timestamp ts = rs3.getTimestamp(5);
-						long diff = ts != null ? System.currentTimeMillis() - ts.getTime() : 0L;
-						buffer.writeD((int) (diff / 60000));
-					}
-				} catch (SQLException e) {
-				} finally {
-					SQLUtil.close(rs3);
-					SQLUtil.close(rs);
-					SQLUtil.close(pstm3);
-					SQLUtil.close(pstm2);
-					SQLUtil.close(pstm);
-					SQLUtil.close(con);
-				}
+				buffer.writeD(0);
 			} else if (_subCode == PLEDGE_REFRESH_MINUS) {
 				if (_pc != null) {
 					buffer.writeS(_pc.getName());

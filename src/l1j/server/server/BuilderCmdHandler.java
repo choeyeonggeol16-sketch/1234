@@ -213,7 +213,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftLoader;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.CParty;
 
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import gnu.trove.list.array.TLongArrayList;
 import l1j.server.server.model.world.announcement.CAnnounceTimer;
@@ -395,7 +394,6 @@ public final class BuilderCmdHandler {
 		registerLevelCommand(loaded, "이미지", BuilderCmdHandler::BuilderCmd_gfx_id);
 		registerLevelCommand(loaded, "이펙트", BuilderCmdHandler::BuilderCmd_skill_effect);
 		registerLevelCommand(loaded, "인벤이미지", BuilderCmdHandler::BuilderCmd_inv_gfx_id);
-		registerLevelCommand(loaded, "장사", BuilderCmdHandler::BuilderCmd_ad_shop);
 		registerLevelCommand(loaded, "정리", BuilderCmdHandler::BuilderCmd_clear);
 		registerLevelCommand(loaded, "정보", BuilderCmdHandler::BuilderCmd_describe);
 		registerLevelCommand(loaded, "조회", BuilderCmdHandler::BuilderCmd_query_character);
@@ -1434,7 +1432,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD6541(L1PcInstance pc, String param) {
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse", new Object[0]);
 				Thread.sleep(300);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse_log", new Object[0]);
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_auto_set", new Object[0]);
 				Thread.sleep(300);
@@ -1549,7 +1546,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse", new Object[0]);
 				Thread.sleep(300);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse_log", new Object[0]);
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_auto_set", new Object[0]);
 				Thread.sleep(300);
@@ -7186,143 +7182,6 @@ for (L1PcInstance pc2 : players) {
 		} catch (Exception e) {
 			SC_SystemMessage.send(pc, cmdName + " [숫자,숫자] 라고 입력해 주세요. ");
 		}
-	}
-
-
-
-	private static final int[] BUILDER_AD_SHOP_MALE = new int[] { 0, 61, 138, 734, 2786, 6658, 6671 };
-	private static final int[] BUILDER_AD_SHOP_FEMALE = new int[] { 1, 48, 37, 1186, 2796, 6661, 6650 };
-
-
-	private static void BuilderCmd_ad_shop(L1PcInstance pc, String cmdName, String arg) {
-		try {
-			StringTokenizer stringtokenizer = new StringTokenizer(arg);
-			String name = stringtokenizer.nextToken();
-
-			if (CUserDb.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
-				SC_SystemMessage.send(pc, "이미 존재하는 캐릭터 이름입니다");
-				return;
-			}
-			
-			int sex = GameRandom.nextInt(2);
-			int type = GameRandom.nextInt(BUILDER_AD_SHOP_MALE.length);
-			int AccountName = 1;
-
-			BuilderCreateAdShop(pc.getAccountName(), name, sex, type, pc.getX(), pc.getY(), pc.getHeading(), pc.getMapId());
-
-			Connection con = null;
-			PreparedStatement pstm = null;
-
-			try {
-				con = DatabaseFactory.getInstance().getConnection();
-				pstm = con.prepareStatement("INSERT INTO adshop SET account = ?, name = ?, sex = ?, type = ?, x = ?, y = ?, heading = ?, map_id = ?");
-				pstm.setInt(1, AccountName);
-				pstm.setString(2, name);
-				pstm.setInt(3, sex);
-				pstm.setInt(4, type);
-				pstm.setInt(5, pc.getX());
-				pstm.setInt(6, pc.getY());
-				pstm.setInt(7, pc.getHeading());
-				pstm.setInt(8, pc.getMapId());
-				pstm.execute();				
-
-			} catch(Exception e) {  
-				
-			} finally {
-				SQLUtil.close(pstm);
-				SQLUtil.close(con);
-			}
-		} catch (Exception e) {
-			SC_SystemMessage.send(pc, (new StringBuilder()).append(".장사시작 [캐릭이름]로 입력해 주세요. "). toString());
-		}
-	}
-	
-	public static void BuilderCreateAdShop(String account, String name, int sex, int type, int x, int y, int heading, int mapId) {
-		if (CUserDb.getInstance().isContainNameList(name) || CWorld.getInstance().getPlayer(name) != null) {
-			return;
-		}
-
-		L1PcInstance newPc = new L1PcInstance();
-		newPc.setAccountName(account);
-		newPc.setId(IdFactory.getInstance().nextId());
-		newPc.setName(name);
-		newPc.setHighLevel(1);
-		newPc.setExp(0);
-		newPc.addBaseMaxHp((short)2000);//14
-		newPc.setCurrentHp(2000);//14
-		newPc.setDead(false);
-		newPc.setStatus(0);
-		newPc.addBaseMaxMp((short)2);
-		newPc.setCurrentMp(2);		
-		newPc.SetOriginalStatStr(16);
-		newPc.SetStatStr(16);
-		newPc.SetOriginalStatCon(16);
-		newPc.SetStatCon(16);
-		newPc.SetOriginalStatDex(11);
-		newPc.SetStatDex(11);
-		newPc.SetOriginalStatCha(13);
-		newPc.SetStatCha(13);
-		newPc.SetOriginalStatInt(12);
-		newPc.SetStatInt(12);
-		newPc.SetOriginalStatWis(11);
-		newPc.SetStatWis(11);
-		
-		int klass = 0;		
-		if (sex == 0) {
-			klass = BUILDER_AD_SHOP_MALE[type];
-		} else {
-			klass = BUILDER_AD_SHOP_FEMALE[type];			
-		}
-		//newPc.setCurrentWeapon(46);//단검
-		//newPc.setCurrentWeapon(50);}//양검
-			//newPc.setCurrentWeapon(20);//활
-			//newPc.setCurrentWeapon(58);//이도
-			//newPc.setCurrentWeapon(54);//크로우
-			//newPc.setCurrentWeapon(50);//체인소드
-			//newPc.setCurrentWeapon(24);//창
-		newPc.setCurrentWeapon(0);
-		newPc.setClassId(klass);
-		newPc.setCurrentSprite(klass);
-		newPc.set_sex(sex);
-		newPc.setType(type);
-		newPc.setHeading(heading);
-		newPc.setX(x);
-		newPc.setY(y);
-		newPc.setMap((short)mapId);
-		newPc.set_food(39);
-		newPc.setLawful(0);
-		newPc.setTitle("");
-		newPc.setClanid(0);
-		newPc.setClanname("");
-		newPc.setClanRank(0);
-		newPc.setBonusStats(0);
-		newPc.setElixirStats(0);
-		newPc.setElfAttr(0);
-		newPc.set_PKcount(0);
-		newPc.setExpRes(0);
-		newPc.setPartnerId(0);
-		newPc.setAccessLevel((short)0);
-		newPc.setGm(false);
-		newPc.setOnlineStatus(1);
-		newPc.setHomeTownId(0);
-		newPc.setContribution(0);
-
-		newPc.setBanned(false);
-		newPc.SetKarma(0);
-		newPc.setReturnStat(0);
-		newPc.refresh();
-		newPc.setMoveSpeed(0);
-		newPc.setBraveSpeed(0);
-		newPc.setGmInvis(false);		
-		CWorld.getInstance().storeAndEnterWorld(newPc);
-		newPc.setNetConnection(null);
-		newPc.startObjectAutoUpdate();
-		
-		byte[] chat = Config.PRIVATE_SHOP_CHAT.getBytes();
-		
-		newPc.openDisplayPrivateStore(chat);
-		SC_DoActionShop.send(newPc, newPc.getId(), ActionCodes.ACTION_Shop, chat);
-		SC_DoActionShop.broadcast(newPc, newPc.getId(), ActionCodes.ACTION_Shop, chat);		
 	}
 
 
