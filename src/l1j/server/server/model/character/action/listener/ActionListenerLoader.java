@@ -134,14 +134,8 @@ public class ActionListenerLoader {
 				int npc_id = rs.getInt("npc_id");
 				String action_name	= rs.getString("action_name");
 
-				HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
-				if(listeners == null){
-					to_invalid_listener("텔레포터", npc_id, action_name);
-					continue;
-				}
-
-				ArrayList<ActionListener> listener_array = listeners.get(action_name);
-				if(listener_array == null){
+				ArrayList<ActionListener> listener_array = findActions(listeners_2d, npc_id, action_name);
+				if (listener_array == null) {
 					to_invalid_listener("텔레포터", npc_id, action_name);
 					continue;
 				}
@@ -195,14 +189,8 @@ public class ActionListenerLoader {
 								int npc_id = rs.getInt("npc_id");
 								String action_name	= rs.getString("action_name");
 
-								HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
-								if(listeners == null){
-									to_invalid_listener("배틀필드", npc_id, action_name);
-									continue;
-								}
-
-								ArrayList<ActionListener> listener_array = listeners.get(action_name);
-								if(listener_array == null){
+								ArrayList<ActionListener> listener_array = findActions(listeners_2d, npc_id, action_name);
+								if (listener_array == null) {
 									to_invalid_listener("배틀필드", npc_id, action_name);
 									continue;
 								}
@@ -239,11 +227,15 @@ public class ActionListenerLoader {
         }
     }
 
-    private static ActionListener first(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
+    private static ArrayList<ActionListener> findActions(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             int npcId, String action) {
         final var npc = actions.get(npcId);
-        if (npc == null) return null;
-        final var matches = npc.get(action);
+        return npc == null ? null : npc.get(action);
+    }
+
+    private static ActionListener first(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
+            int npcId, String action) {
+        final var matches = findActions(actions, npcId, action);
         return matches == null ? null : matches.getFirst();
     }
 
@@ -254,14 +246,8 @@ public class ActionListenerLoader {
 								int npc_id = rs.getInt("npc_id");
 								String action_name	= rs.getString("action_name");
 
-								HashMap<String, ArrayList<ActionListener>> listeners = listeners_2d.get(npc_id);
-								if(listeners == null){
-									to_invalid_listener("던전타이머 텔레포터", npc_id, action_name);
-									continue;
-								}
-
-								ArrayList<ActionListener> listener_array = listeners.get(action_name);
-								if(listener_array == null){
+								ArrayList<ActionListener> listener_array = findActions(listeners_2d, npc_id, action_name);
+								if (listener_array == null) {
 									to_invalid_listener("던전타이머 텔레포터", npc_id, action_name);
 									continue;
 								}
@@ -289,15 +275,9 @@ public class ActionListenerLoader {
 		
 	public ActionListener findListener(int npc_id, String action){
 		
-		HashMap<String, ArrayList<ActionListener>> listeners = snapshot.listeners().get(npc_id);
-		if(listeners == null)
-			return null;
-		
-		ArrayList<ActionListener> listener_array = listeners.get(action);
-		if(listener_array == null){
-			return null;
-		}
-		
+		ArrayList<ActionListener> listener_array = findActions(snapshot.listeners(), npc_id, action);
+        if (listener_array == null) return null;
+
 		if(listener_array.size() > 1){
 			for(ActionListener listener : listener_array){
 				if(listener.is_action())

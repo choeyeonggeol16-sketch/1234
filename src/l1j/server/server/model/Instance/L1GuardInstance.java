@@ -4,14 +4,10 @@ package l1j.server.server.model.Instance;
 import l1j.server.server.model.character.action.CAttackAction;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.npc.dialog.L1NpcTalkData;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.templates.L1Npc;
 
 public class L1GuardInstance extends L1GuardNpcInstance {
@@ -66,151 +62,7 @@ public class L1GuardInstance extends L1GuardNpcInstance {
 
 	@Override
 	public void onTalkAction(L1PcInstance player) {
-		int objid = getId();
-		L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
-		int npcid = getNpcTemplate().get_npcId();
-		String htmlid = null;
-		String[] htmldata = null;
-		boolean hascastle = false;
-
-		if (talking != null) {
-			if (npcid == 70549 || npcid == 70985) {
-				hascastle = checkHasCastle(player, L1CastleLocation.KENT_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gateokeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70656) {
-				hascastle = checkHasCastle(player, L1CastleLocation.KENT_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gatekeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70600 || npcid == 70986) {
-				hascastle = checkHasCastle(player, L1CastleLocation.OT_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "orckeeper";
-				} else {
-					htmlid = "orckeeperop";
-				}
-			} else if (npcid == 70687 || npcid == 70987) {
-				hascastle = checkHasCastle(player, L1CastleLocation.WW_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gateokeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70778) {
-				hascastle = checkHasCastle(player, L1CastleLocation.WW_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gatekeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70800 || npcid == 70988 || npcid == 70989 || npcid == 70990 || npcid == 70991) {
-				hascastle = checkHasCastle(player, L1CastleLocation.GIRAN_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gateokeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70817) {
-				hascastle = checkHasCastle(player, L1CastleLocation.GIRAN_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gatekeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70862 || npcid == 70992) {
-				hascastle = checkHasCastle(player, L1CastleLocation.HEINE_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gateokeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70863) {
-				hascastle = checkHasCastle(player, L1CastleLocation.HEINE_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gatekeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70993 || npcid == 70994) {
-				hascastle = checkHasCastle(player, L1CastleLocation.DOWA_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gateokeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70995) {
-				hascastle = checkHasCastle(player, L1CastleLocation.DOWA_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gatekeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			} else if (npcid == 70996) {
-				hascastle = checkHasCastle(player, L1CastleLocation.ADEN_CASTLE_ID);
-				if (hascastle) {
-					htmlid = "gatekeeper";
-					htmldata = new String[] { player.getName() };
-				} else {
-					htmlid = "gatekeeperop";
-				}
-			}
-
-			else if (npcid == 60514) {
-				htmlid = "ktguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.KENT_CASTLE_ID);
-			} else if (npcid == 60560) {
-				htmlid = "orcguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.OT_CASTLE_ID);
-			} else if (npcid == 60552 || npcid == 5155) {
-				htmlid = "wdguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.WW_CASTLE_ID);
-			} else if (npcid == 60524 || npcid == 60525 || npcid == 60529 || npcid == 7320232) {
-				htmlid = "grguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.GIRAN_CASTLE_ID);
-			} else if (npcid == 70857) {
-				htmlid = "heguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.HEINE_CASTLE_ID);
-			} else if (npcid == 60530 || npcid == 60531) {
-				htmlid = "dcguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.DOWA_CASTLE_ID);
-			} else if (npcid == 60533 || npcid == 60534) {
-				htmlid = "adguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.ADEN_CASTLE_ID);
-			} else if (npcid == 81156) {
-				htmlid = "ktguard6";
-				htmldata = castleOwnerTalkData(L1CastleLocation.DIAD_CASTLE_ID);
-			}
-
-			if (htmlid != null) {
-				if (htmldata != null) {
-					SC_NPCTalkReturn.send(player, objid, htmlid, htmldata);
-				} else {
-					SC_NPCTalkReturn.send(player, objid, htmlid);
-				}
-			} else {
-				if (player.getLawful() < -1000) {
-					SC_NPCTalkReturn.send(player, talking, objid, 2);
-				} else {
-					SC_NPCTalkReturn.send(player, talking, objid, 1);
-				}
-			}
-		}
+		onGuardTalk(player, false);
 	}
 
 	public void onFinalAction() {

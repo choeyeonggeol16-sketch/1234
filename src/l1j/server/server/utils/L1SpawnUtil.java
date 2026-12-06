@@ -30,35 +30,66 @@ public class L1SpawnUtil {
 		return map.isInMap(x, y) && map.isPassable(x, y);
 	}
 
+	/** Same near-player placement for the three legacy spawn entrypoints. */
+	private static void preparePlayerSpawn(L1NpcInstance npc, L1PcInstance pc, int randomRange) {
+		npc.setId(IdFactory.getInstance().nextId());
+		npc.setMap(pc.getMapId());
+		if (randomRange == 0) {
+			npc.CopyPositionFrom(pc);
+			npc.forwardPosition(pc.getHeading());
+		} else {
+			int tryCount = 0;
+			do {
+				tryCount++;
+				npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
+				npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
+				if (isPassableSpawnTile(npc)) {
+					break;
+				}
+			} while (tryCount < 50);
+
+			if (tryCount >= 50) {
+				npc.CopyPositionFrom(pc);
+				npc.forwardPosition(pc.getHeading());
+			}
+		}
+
+		npc.setHomeX(npc.getX());
+		npc.setHomeY(npc.getY());
+		npc.setHeading(pc.getHeading());
+	}
+
+	/** Coordinate spawns retain their original sleep, direction and fallback. */
+	private static void prepareCoordinateSpawn(L1NpcInstance npc, int x, int y, short map, int randomRange) throws InterruptedException {
+		npc.setId(IdFactory.getInstance().nextId());
+		npc.setMap(map);
+		if (randomRange == 0) {
+			npc.setLocation(x, y, map);
+			npc.forwardPosition(5);
+		} else {
+			int tryCount = 0;
+			do {
+				tryCount++;
+				npc.setX(x + GameRandom.spawnOffset(randomRange));
+				npc.setY(y + GameRandom.spawnOffset(randomRange));
+				if (isPassableSpawnTile(npc)) {
+					break;
+				}
+				Thread.sleep(1);
+			} while (tryCount < 50);
+
+			if (tryCount >= 50) {
+				npc.setLocation(x, y, map);
+				npc.forwardPosition(5);
+			}
+		}
+	}
+
 	public static L1NpcInstance spawnAndGet(L1PcInstance pc, int npcId, int randomRange, int timeMillisToDelete) {
 		L1NpcInstance npc = null;
 		try {
 			npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(pc.getMapId());
-			if (randomRange == 0) {
-				npc.CopyPositionFrom(pc);
-				npc.forwardPosition(pc.getHeading());
-			} else {
-				int tryCount = 0;
-				do {
-					tryCount++;
-					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
-					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (isPassableSpawnTile(npc)) {
-						break;
-					}
-				} while (tryCount < 50);
-
-				if (tryCount >= 50) {
-					npc.CopyPositionFrom(pc);
-					npc.forwardPosition(pc.getHeading());
-				}
-			}
-
-			npc.setHomeX(npc.getX());
-			npc.setHomeY(npc.getY());
-			npc.setHeading(pc.getHeading());
+			preparePlayerSpawn(npc, pc, randomRange);
 
 			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
                 npc.dispose();
@@ -91,31 +122,7 @@ public class L1SpawnUtil {
 	public static L1NpcInstance spawn(L1PcInstance pc, int npcId, int randomRange, int timeMillisToDelete, int d) {
 		try {
 			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(pc.getMapId());
-			if (randomRange == 0) {
-				npc.CopyPositionFrom(pc);
-				npc.forwardPosition(pc.getHeading());
-			} else {
-				int tryCount = 0;
-				do {
-					tryCount++;
-					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
-					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (isPassableSpawnTile(npc)) {
-						break;
-					}
-				} while (tryCount < 50);
-
-				if (tryCount >= 50) {
-					npc.CopyPositionFrom(pc);
-					npc.forwardPosition(pc.getHeading());
-				}
-			}
-
-			npc.setHomeX(npc.getX());
-			npc.setHomeY(npc.getY());
-			npc.setHeading(pc.getHeading());
+			preparePlayerSpawn(npc, pc, randomRange);
 
 			CWorld.getInstance().storeAndEnterWorld(npc);
 
@@ -146,31 +153,7 @@ public class L1SpawnUtil {
 	public static void spawn(L1PcInstance pc, int npcId, int randomRange, int timeMillisToDelete) {
 		try {
 			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(pc.getMapId());
-			if (randomRange == 0) {
-				npc.CopyPositionFrom(pc);
-				npc.forwardPosition(pc.getHeading());
-			} else {
-				int tryCount = 0;
-				do {
-					tryCount++;
-					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
-					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (isPassableSpawnTile(npc)) {
-						break;
-					}
-				} while (tryCount < 50);
-
-				if (tryCount >= 50) {
-					npc.CopyPositionFrom(pc);
-					npc.forwardPosition(pc.getHeading());
-				}
-			}
-
-			npc.setHomeX(npc.getX());
-			npc.setHomeY(npc.getY());
-			npc.setHeading(pc.getHeading());
+			preparePlayerSpawn(npc, pc, randomRange);
 
 			if (!CDominanceSpawn.EnterConfiguredOrRegular(npc)) {
                 npc.dispose();
@@ -231,28 +214,7 @@ public class L1SpawnUtil {
 	public static void spawn2(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int movemap) {
 		try {
 			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(map);
-			if (randomRange == 0) {
-				npc.setLocation(x, y, map);
-				npc.forwardPosition(5);
-			} else {
-				int tryCount = 0;
-				do {
-					tryCount++;
-					npc.setX(x + GameRandom.spawnOffset(randomRange));
-					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (isPassableSpawnTile(npc)) {
-						break;
-					}
-					Thread.sleep(1);
-				} while (tryCount < 50);
-
-				if (tryCount >= 50) {
-					npc.setLocation(x, y, map);
-					npc.forwardPosition(5);
-				}
-			}
+			prepareCoordinateSpawn(npc, x, y, map, randomRange);
 
 			if (npc.getNpcId() == 900007 || npc.getNpcId() == 900015 || npc.getNpcId() == 900036 || npc.getNpcId() == 900219) {
 				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
@@ -342,28 +304,7 @@ public class L1SpawnUtil {
 		L1NpcInstance npc = null;
 		try {
 			npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(map);
-			if (randomRange == 0) {
-				npc.setLocation(x, y, map);
-				npc.forwardPosition(5);
-			} else {
-				int tryCount = 0;
-				do {
-					tryCount++;
-					npc.setX(x + GameRandom.spawnOffset(randomRange));
-					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (isPassableSpawnTile(npc)) {
-						break;
-					}
-					Thread.sleep(1);
-				} while (tryCount < 50);
-
-				if (tryCount >= 50) {
-					npc.setLocation(x, y, map);
-					npc.forwardPosition(5);
-				}
-			}
+			prepareCoordinateSpawn(npc, x, y, map, randomRange);
 
 			if (npc.getNpcId() == 900007 || npc.getNpcId() == 900015 || npc.getNpcId() == 900036 || npc.getNpcId() == 900219) {
 				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(

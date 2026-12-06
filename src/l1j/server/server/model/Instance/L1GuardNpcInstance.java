@@ -3,6 +3,10 @@ package l1j.server.server.model.Instance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.npc.ai.action.CCreatureController;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
 import l1j.server.server.templates.L1Npc;
@@ -81,6 +85,54 @@ abstract class L1GuardNpcInstance extends L1NpcInstance {
         }
         // Bound pathological concurrent hate insertion; the next owner
         // tick will continue pruning without recursive stack growth.
+    }
+
+    /** Common guard dialogue. Preserve the five ordinary-guard gate variants. */
+    protected final void onGuardTalk(L1PcInstance player, boolean castleGuard) {
+        final int objid = getId();
+        final L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
+        final int npcid = getNpcTemplate().get_npcId();
+        if (talking == null) return;
+
+        final int gateCastle = switch (npcid) {
+            case 70549, 70656, 70985 -> L1CastleLocation.KENT_CASTLE_ID;
+            case 70600, 70986 -> L1CastleLocation.OT_CASTLE_ID;
+            case 70687, 70778, 70987 -> L1CastleLocation.WW_CASTLE_ID;
+            case 70800, 70817, 70988, 70989, 70990, 70991 -> L1CastleLocation.GIRAN_CASTLE_ID;
+            case 70862, 70863, 70992 -> L1CastleLocation.HEINE_CASTLE_ID;
+            case 70993, 70994, 70995 -> L1CastleLocation.DOWA_CASTLE_ID;
+            case 70996 -> L1CastleLocation.ADEN_CASTLE_ID;
+            default -> -1;
+        };
+        if (gateCastle != -1) {
+            final boolean owns = checkHasCastle(player, gateCastle);
+            if (gateCastle == L1CastleLocation.OT_CASTLE_ID) {
+                SC_NPCTalkReturn.send(player, objid, owns ? "orckeeper" : "orckeeperop");
+            } else if (!owns) {
+                SC_NPCTalkReturn.send(player, objid, "gatekeeperop");
+            } else {
+                final boolean plainGate = switch (npcid) {
+                    case 70996 -> true;
+                    case 70656, 70778, 70817, 70863, 70995 -> !castleGuard;
+                    default -> false;
+                };
+                SC_NPCTalkReturn.send(player, objid, plainGate ? "gatekeeper" : "gateokeeper",
+                        new String[] { player.getName() });
+            }
+            return;
+        }
+
+        switch (npcid) {
+            case 5155, 60552 -> SC_NPCTalkReturn.send(player, objid, "wdguard6", castleOwnerTalkData(L1CastleLocation.WW_CASTLE_ID));
+            case 60514 -> SC_NPCTalkReturn.send(player, objid, "ktguard6", castleOwnerTalkData(L1CastleLocation.KENT_CASTLE_ID));
+            case 60524, 60525, 60529, 7320232 -> SC_NPCTalkReturn.send(player, objid, "grguard6", castleOwnerTalkData(L1CastleLocation.GIRAN_CASTLE_ID));
+            case 60530, 60531 -> SC_NPCTalkReturn.send(player, objid, "dcguard6", castleOwnerTalkData(L1CastleLocation.DOWA_CASTLE_ID));
+            case 60533, 60534 -> SC_NPCTalkReturn.send(player, objid, "adguard6", castleOwnerTalkData(L1CastleLocation.ADEN_CASTLE_ID));
+            case 60560 -> SC_NPCTalkReturn.send(player, objid, "orcguard6", castleOwnerTalkData(L1CastleLocation.OT_CASTLE_ID));
+            case 70857 -> SC_NPCTalkReturn.send(player, objid, "heguard6", castleOwnerTalkData(L1CastleLocation.HEINE_CASTLE_ID));
+            case 81156 -> SC_NPCTalkReturn.send(player, objid, "ktguard6", castleOwnerTalkData(L1CastleLocation.DIAD_CASTLE_ID));
+            default -> SC_NPCTalkReturn.send(player, talking, objid, player.getLawful() < -1000 ? 2 : 1);
+        }
     }
 
     protected final boolean checkHasCastle(L1PcInstance pc, int castleId) {

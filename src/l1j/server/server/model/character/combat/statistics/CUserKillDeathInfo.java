@@ -191,76 +191,37 @@ public final class CUserKillDeathInfo {
 	
 		
 		int aa = GameRandom.nextInt(100) + 1;
-		if (Config.공성수배) {
-			if (!isInWarAreaAndWarTime(killer)) {
-				
-				if (victim.hasSkillEffect(L1SkillId.USER_WANTED)) {
-					
-					 if (killer.hasSkillEffect(L1SkillId.USER_WANTED)) {
-						 if (aa <= Config.수배2단확률) {
-							 killer.removeSkillEffect(L1SkillId.USER_WANTED);
-							 killer.setSkillEffect(L1SkillId.USER_WANTED1, -1);
-							 killer.doWanted(false);
-							 killer.doWanted1(true);
-							
-							
-						 }
-					 }
-					killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
-					victim.removeSkillEffect(L1SkillId.USER_WANTED);
-					victim.doWanted(false);
-					SC_InventoryIcon.icoEnd(victim, L1SkillId.수배);
-					// killer.sendPackets(new SC_SystemMessage(String.format("\\fT["+killer.getName()
-					// + "] "+victim.getName()+"님 수배금 감사합니다")));
-					SC_SystemMessage.broadcast("\\f>[" + killer.getName() + "]님이  ["
-							+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + "만) \\f>획득!");
-				} 
-				if (victim.hasSkillEffect(L1SkillId.USER_WANTED1)) {
-					killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
-					victim.removeSkillEffect(L1SkillId.USER_WANTED1);
-					victim.doWanted1(false);
-					SC_InventoryIcon.icoEnd(victim, L1SkillId.수배1);
-					// killer.sendPackets(new SC_SystemMessage(String.format("\\fT["+killer.getName()
-					// + "] "+victim.getName()+"님 수배금 감사합니다")));
-					SC_SystemMessage.broadcast("\\f>[" + killer.getName() + "]님이  ["
-							+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + "만) \\f>획득!");
-				}
-			}
-		} else {
-			
-			if (victim.hasSkillEffect(L1SkillId.USER_WANTED)) {
-				
-				 if (killer.hasSkillEffect(L1SkillId.USER_WANTED)) {
-					 if (aa <= Config.수배2단확률) {
-						 killer.removeSkillEffect(L1SkillId.USER_WANTED);
-						 killer.setSkillEffect(L1SkillId.USER_WANTED1, -1);
-						 killer.doWanted(false);
-						 killer.doWanted1(true);
-						
-						
-					 }
-				 }
-				killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
-				victim.removeSkillEffect(L1SkillId.USER_WANTED);
-				victim.doWanted(false);
-				SC_InventoryIcon.icoEnd(victim, L1SkillId.수배);
-				// killer.sendPackets(new SC_SystemMessage(String.format("\\fT["+killer.getName()
-				// + "] "+victim.getName()+"님 수배금 감사합니다")));
-				SC_SystemMessage.broadcast("\\f>[" + killer.getName() + "]님이  ["
-						+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + "만) \\f>획득!");
-			} 
-			if (victim.hasSkillEffect(L1SkillId.USER_WANTED1)) {
-				killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
-				victim.removeSkillEffect(L1SkillId.USER_WANTED1);
-				victim.doWanted1(false);
-				SC_InventoryIcon.icoEnd(victim, L1SkillId.수배1);
-				// killer.sendPackets(new SC_SystemMessage(String.format("\\fT["+killer.getName()
-				// + "] "+victim.getName()+"님 수배금 감사합니다")));
-				SC_SystemMessage.broadcast("\\f3[" + killer.getName() + "]님이  ["
-						+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + "만) \\f3획득!");
-			}
-		}
+		final boolean siegeBounty = Config.공성수배;
+		if (siegeBounty && isInWarAreaAndWarTime(killer)) return;
+
 		
+		if (victim.hasSkillEffect(L1SkillId.USER_WANTED)) {
+			
+			 if (killer.hasSkillEffect(L1SkillId.USER_WANTED)) {
+				 if (aa <= Config.수배2단확률) {
+					 killer.removeSkillEffect(L1SkillId.USER_WANTED);
+					 killer.setSkillEffect(L1SkillId.USER_WANTED1, -1);
+					 killer.doWanted(false);
+					 killer.doWanted1(true);
+					
+					
+				 }
+			 }
+			killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
+			victim.removeSkillEffect(L1SkillId.USER_WANTED);
+			victim.doWanted(false);
+			SC_InventoryIcon.icoEnd(victim, L1SkillId.수배);
+			SC_SystemMessage.broadcast("\\f>[" + killer.getName() + "]님이  ["
+					+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + "만) \\f>획득!");
+		} 
+		if (victim.hasSkillEffect(L1SkillId.USER_WANTED1)) {
+			killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
+			victim.removeSkillEffect(L1SkillId.USER_WANTED1);
+			victim.doWanted1(false);
+			SC_InventoryIcon.icoEnd(victim, L1SkillId.수배1);
+			SC_SystemMessage.broadcast((siegeBounty ? "\\f>[" : "\\f3[") + killer.getName() + "]님이  ["
+					+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + (siegeBounty ? "만) \\f>획득!" : "만) \\f3획득!"));
+		}
 	}
 	public void notifyKill(L1PcInstance killer, L1PcInstance victim){
 		String locName = MapsTable.getInstance().getMapName(victim.getMapId());
