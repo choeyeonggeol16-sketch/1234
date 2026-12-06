@@ -21,7 +21,47 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 public class GameUtils {
+    /** Optional minigame notices: keep the caller's logger and strict send/close behavior. */
+    public static CAsyncSendConstBuffer
+    openGameBroadcast(java.util.logging.Logger noticeLog, CSharedBroadcast.NativeWireWriter writer) {
+        if (writer == null) return null;
+        try {
+            return new CAsyncSendConstBuffer(
+                    writer, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        } catch (RuntimeException failure) {
+            noticeLog.log(java.util.logging.Level.WARNING,
+                    "Optional game notice source unavailable", failure);
+            return null;
+        }
+    }
+
+    public static void sendGameNotice(java.util.logging.Logger noticeLog, 
+            CAsyncSendConstBuffer shared,
+            L1PcInstance pc) {
+        if (shared == null || pc == null) return;
+        try {
+            CSharedBroadcast.sendRecipient(shared, pc);
+        } catch (RuntimeException failure) {
+            noticeLog.log(java.util.logging.Level.WARNING,
+                    "Optional game notice SEND failed", failure);
+        }
+    }
+
+    public static void closeGameBroadcast(java.util.logging.Logger noticeLog, 
+            CAsyncSendConstBuffer shared) {
+        if (shared == null) return;
+        try {
+            shared.close();
+        } catch (RuntimeException failure) {
+            noticeLog.log(java.util.logging.Level.WARNING,
+                    "Optional game notice source release failed", failure);
+        }
+    }
+
+
     /** Eight-way heading from the signs of a movement delta, or -1 for no movement. */
     public static int headingFromDelta(int dx, int dy) {
         if (dx == 0 && dy < 0) return 0;

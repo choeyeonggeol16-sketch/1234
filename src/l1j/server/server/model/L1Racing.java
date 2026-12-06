@@ -19,6 +19,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_GameStart;
 import java.util.ArrayList;
 
 import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.utils.GameUtils;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -35,42 +36,6 @@ public class L1Racing implements Runnable
     /** Optional game notices must not terminate the timed game-state transition. */
     private static final java.util.logging.Logger GAME_NOTICE_LOG =
             java.util.logging.Logger.getLogger(L1Racing.class.getName());
-
-    private static l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer
-    openGameBroadcast(l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter writer) {
-        if (writer == null) return null;
-        try {
-            return new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-                    writer, Integer.MIN_VALUE, Integer.MAX_VALUE);
-        } catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
-                    "Optional game notice source unavailable", failure);
-            return null;
-        }
-    }
-
-    private static void sendGameNotice(
-            l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer shared,
-            L1PcInstance pc) {
-        if (shared == null || pc == null) return;
-        try {
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared, pc);
-        } catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
-                    "Optional game notice SEND failed", failure);
-        }
-    }
-
-    private static void closeGameBroadcast(
-            l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer shared) {
-        if (shared == null) return;
-        try {
-            shared.close();
-        } catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
-                    "Optional game notice source release failed", failure);
-        }
-    }
 
 	public static final int STATUS_NONE = 0;
 	public static final int STATUS_READY = 1;
@@ -302,14 +267,14 @@ public class L1Racing implements Runnable
 //		if( size(일반) < 1 )
 		if( size(일반) < 2 )
 		{
-			final var shared = openGameBroadcast(SC_ServerMessage.nativeWriter(1264));
+			final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_ServerMessage.nativeWriter(1264));
 			try {
             for(int i = 0; i < 18; i++)
 			{
 				for (L1PcInstance pc : toArray(i)) {
 					if(pc.getMapId() == getMapId()){
 					// 경기 최소 인원이 2명이 만족하지 않아 경기를 강제 종료 합니다. 1000 아데나를 돌려 드렸습니다.
-						sendGameNotice(shared,pc);
+						GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
 						pc.getInventory().CreateOrAddItem(40308, 1000); // 1000 아데나 지급
 
 						pc.TeleportToLocation(32616 + Rnd(4), 32774 + Rnd(4), 4, 5, 169, true, false);
@@ -319,7 +284,7 @@ public class L1Racing implements Runnable
 					setGameStatus(STATUS_NONE);
 				}
 			}
-        } finally { closeGameBroadcast(shared); }
+        } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
             // A zero-member cancellation must not leave READY latched.
             setGameStatus(STATUS_NONE);
 			return false;
@@ -328,29 +293,29 @@ public class L1Racing implements Runnable
 		setGameStatus(STATUS_PLAYING);
 
 		int i = 0;
-		final var shared = openGameBroadcast(SC_ServerMessage.nativeWriter(1258));
+		final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_ServerMessage.nativeWriter(1258));
 		try {
-            final var startShared = openGameBroadcast(SC_GameStart.nativeWriter());
-            final var rapShared = openGameBroadcast(SC_GameRap.nativeWriter(1));
-            final var etcShared = openGameBroadcast(SC_EtcPacket.nativeWriter());
+            final var startShared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_GameStart.nativeWriter());
+            final var rapShared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_GameRap.nativeWriter(1));
+            final var etcShared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_EtcPacket.nativeWriter());
             try {
 for(L1PcInstance pc : toArray(일반)){
 			pc.Transform(5065, 1000,TransformType.NPC, false); //아기 진돗
-			sendGameNotice(startShared,pc);
-			sendGameNotice(rapShared,pc);
+			GameUtils.sendGameNotice(GAME_NOTICE_LOG, startShared,pc);
+			GameUtils.sendGameNotice(GAME_NOTICE_LOG, rapShared,pc);
             try {
                 SC_GameList.send(pc, i++);
             } catch (RuntimeException failure) {
                 GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
                         "Racing game-list notice failed", failure);
             }
-			sendGameNotice(etcShared,pc);
+			GameUtils.sendGameNotice(GAME_NOTICE_LOG, etcShared,pc);
 
-			sendGameNotice(shared,pc);
+			GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
 			
 		}
-} finally { closeGameBroadcast(etcShared); closeGameBroadcast(rapShared); closeGameBroadcast(startShared); }
-        } finally { closeGameBroadcast(shared); }
+} finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, etcShared); GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, rapShared); GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, startShared); }
+        } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 		
 		return true;
 	}
@@ -380,15 +345,15 @@ for(L1PcInstance pc : toArray(일반)){
 
 	private void broadcast(String msg)
     {
-        final var shared = openGameBroadcast(SC_SystemMessage.nativeWriter(msg));
+        final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_SystemMessage.nativeWriter(msg));
         try {
             for(int i=0;i<18;i++){
                 for(L1PcInstance pc:toArray(i)){
                     if(pc.getMapId()==getMapId())
-                        sendGameNotice(shared,pc);
+                        GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
                 }
             }
-        } finally { closeGameBroadcast(shared); }
+        } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
     }
 	
 	private void npcBroadcast(String msg)
@@ -416,18 +381,18 @@ for(L1PcInstance pc : toArray(일반)){
 	
 	private void kickAllPlayers()
 	{
-		final var shared = openGameBroadcast(SC_GameEnd.nativeWriter());
+		final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_GameEnd.nativeWriter());
 		try {
 for(int i = 0; i < 18; i++)
 		{
 			for (L1PcInstance pc : toArray(i)) {
 				if (pc.getMapId() == getMapId()) {
-					sendGameNotice(shared,pc);
+					GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
 					pc.TeleportToLocation(32624, 32813, 4, 5, 169, true, false);
 				}
 			}
 		}
-} finally { closeGameBroadcast(shared); }
+} finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 
 		clearMembers();
 	}
@@ -457,14 +422,14 @@ for(int i = 0; i < 18; i++)
 			return;
 		}
 
-		final var shared = openGameBroadcast(SC_GameOver.nativeWriter());
+		final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_GameOver.nativeWriter());
 		try {
 for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 			if(c.getMapId() == getMapId()){
-				sendGameNotice(shared,c);
+				GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,c);
 			}
 		}
-} finally { closeGameBroadcast(shared); }
+} finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 
 		_count = 10;
 
@@ -533,13 +498,13 @@ for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 						setGameStatus(STATUS_READY);
 					}
 
-					final var shared = openGameBroadcast(SC_MessageYN.nativeWriter(1256,""));
+					final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_MessageYN.nativeWriter(1256,""));
 					try {
 for(L1PcInstance player : toArray(일반)){
 						// 입장하시겠습니까? (Y/N)
-						if(player.getMap().getId() != getMapId()) sendGameNotice(shared,player);
+						if(player.getMap().getId() != getMapId()) GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,player);
 					}
-} finally { closeGameBroadcast(shared); }
+} finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 				}
 			}
 		}

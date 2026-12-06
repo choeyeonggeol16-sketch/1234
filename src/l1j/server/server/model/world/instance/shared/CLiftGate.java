@@ -262,51 +262,7 @@ public class CLiftGate extends CWorldObject{
 			s.writeBit(0);
 			s.write(0x4A);				// desc
 			s.write(0x00);
-			s.write(0x52); 				// title
-			s.write(0x00);
-			s.write(0x58);	 			// speed data
-			s.write(0x00);
-			s.write(0x60); 				// emotion
-			s.write(0x00);
-			s.write(0x68);				// drunken
-			s.writeBit(0x00);
-			s.write(0x70); 				// isghost
-			s.write(0x00);
-			s.write(0x78); 				// isparalyzed
-			s.write(0x00);
-			s.writeBit(0x80);			// isuser
-			s.write(0x00);
-			s.writeBit(0x88);			// isinvisible
-			s.write(0x00);
-			s.writeBit(0x90); 			// ispoisoned
-			s.write(0x00);
-			s.writeBit(0x98);			// emblemid
-			s.write(0x00);
-			s.writeBit(0xA2); 			// pledgename
-			s.write(0x00);
-			s.writeBit(0xAA); 			// mastername
-			s.write(0x00);
-			s.writeBit(0xB0); 			// altitude
-			s.write(0x00);
-			s.writeBit(0xB8);			// hitratio
-			s.writeBit(-1);
-			s.writeBit(0xC0); 			// safelevel
-			s.write(0x00);
-			s.writeBit(0xD0);	 		// weapon sprite
-			s.write(0x00);
-			s.writeBit(0xD8);	 		// couplestate
-			s.write(0x00);
-			s.writeBit(0xE0); 			// boundarylevelindex
-			s.writeBit(0x00);
-			s.writeBit(0xE8); 			// weakelemental
-			s.write(0x00);
-			s.writeBit(0xF0);			// manaratio
-			s.writeBit(-1);
-			s.writeBit(0xF8);			// botindex
-			s.write(0x00);
-			s.writeBit(0x100); 			// home server no
-			s.write(0x00);
-			s.writeH(0x00);
+			writeStaticWorldObjectTail(s);
 			b = s.toArray();
 		}catch(Exception e){
 			e.printStackTrace();

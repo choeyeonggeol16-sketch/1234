@@ -5,6 +5,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import java.util.ArrayList;
 
 import l1j.server.server.model.world.instance.CInstanceWork;
+import l1j.server.server.utils.GameUtils;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
@@ -26,42 +27,6 @@ public class L1HauntedHouse implements Runnable {
     /** Optional game notices must not terminate the timed game-state transition. */
     private static final java.util.logging.Logger GAME_NOTICE_LOG =
             java.util.logging.Logger.getLogger(L1HauntedHouse.class.getName());
-
-    private static l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer
-    openGameBroadcast(l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter writer) {
-        if (writer == null) return null;
-        try {
-            return new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-                    writer, Integer.MIN_VALUE, Integer.MAX_VALUE);
-        } catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
-                    "Optional game notice source unavailable", failure);
-            return null;
-        }
-    }
-
-    private static void sendGameNotice(
-            l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer shared,
-            L1PcInstance pc) {
-        if (shared == null || pc == null) return;
-        try {
-            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared, pc);
-        } catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
-                    "Optional game notice SEND failed", failure);
-        }
-    }
-
-    private static void closeGameBroadcast(
-            l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer shared) {
-        if (shared == null) return;
-        try {
-            shared.close();
-        } catch (RuntimeException failure) {
-            GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
-                    "Optional game notice source release failed", failure);
-        }
-    }
 
 	public static final int STATUS_NONE = 0;
 	public static final int STATUS_READY = 1;
@@ -183,14 +148,14 @@ public class L1HauntedHouse implements Runnable {
 					setHauntedHouseStatus(STATUS_READY);
 				}
 
-				final var shared = openGameBroadcast(SC_MessageYN.nativeWriter(1256,""));
+				final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_MessageYN.nativeWriter(1256,""));
 				try {
 for (L1PcInstance player : getMembersArray()) {
 					// 입장하시겠습니까? (Y/N)
 					if (player.getMap().getId() != 5140)
-						sendGameNotice(shared,player);
+						GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,player);
 				}
-} finally { closeGameBroadcast(shared); }
+} finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 			}
 			// 이미 있다면..
 		} else {
@@ -220,12 +185,12 @@ for (L1PcInstance player : getMembersArray()) {
 	private boolean readyHauntedHouse() {
 		// if( getMembersCount() < 1 )
 		if (getMembersCount() < 2) {
-			final var shared = openGameBroadcast(SC_ServerMessage.nativeWriter(1264));
+			final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_ServerMessage.nativeWriter(1264));
 			try {
             for (L1PcInstance pc : getMembersArray()) {
 				if (pc.getMapId() == 5140) {
 					// 경기 최소 인원이 2명이 만족하지 않아 경기를 강제 종료 합니다. 1000 아데나를 돌려 드렸습니다.
-					sendGameNotice(shared,pc);
+					GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
 					pc.getInventory().CreateOrAddItem(40308, 1000); // 1000 아데나 지급
 
 					pc.TeleportToLocation(32624, 32813, 4, pc.getHeading(), 169, true, false);
@@ -234,7 +199,7 @@ for (L1PcInstance player : getMembersArray()) {
 
 				setHauntedHouseStatus(STATUS_NONE);
 			}
-        } finally { closeGameBroadcast(shared); }
+        } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
             // Also reset when the booking list was already empty.
             setHauntedHouseStatus(STATUS_NONE);
 			return false;
@@ -267,13 +232,13 @@ for (L1PcInstance player : getMembersArray()) {
 	}
 
 	private void broadcast(String msg) {
-        final var shared = openGameBroadcast(SC_SystemMessage.nativeWriter(msg));
+        final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_SystemMessage.nativeWriter(msg));
         try {
             for(L1PcInstance pc:getMembersArray()){
                 if(pc.getMapId()==5140)
-                    sendGameNotice(shared,pc);
+                    GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
             }
-        } finally { closeGameBroadcast(shared); }
+        } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
     }
 
 	private void npcBroadcast(String msg) {
@@ -298,14 +263,14 @@ for (L1PcInstance player : getMembersArray()) {
             return;
         }
         if(wire==null)return;
-        final var shared = openGameBroadcast(wire);
+        final var shared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, wire);
         try {
             for (L1PcInstance pc : getMembersArray()) {
                 if (pc.getMapId() == 5140) {
-                    sendGameNotice(shared,pc);
+                    GameUtils.sendGameNotice(GAME_NOTICE_LOG, shared,pc);
                 }
             }
-        } finally { closeGameBroadcast(shared); }
+        } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 	}
 
 	private boolean countDown() {
