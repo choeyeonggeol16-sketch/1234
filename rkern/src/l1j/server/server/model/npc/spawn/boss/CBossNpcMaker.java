@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -21,6 +21,7 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -74,7 +75,9 @@ public final class CBossNpcMaker {
         started = false;
         TIMER.stop();
         CBossNpcMakerDB.closeInvitations();
-        BOSS_EVENTS.clear();
+        synchronized (BOSS_EVENTS) {
+            BOSS_EVENTS.clear();
+        }
     }
 
     public static synchronized boolean reload() {
@@ -119,21 +122,31 @@ public final class CBossNpcMaker {
         final int bossType;
         final int startTime;
         final int endTime;
+        final long sequence;
 
         BossEvent(
                 L1NpcInstance npc,
                 int bossType,
                 int startTime,
-                int endTime) {
+                int endTime,
+                long sequence) {
 
             this.npc = npc;
             this.bossType = bossType;
             this.startTime = startTime;
             this.endTime = endTime;
+            this.sequence = sequence;
+        }
+
+        boolean isLive(int now) {
+            return npc != null && !npc.isDead() && !npc.isDestroyed() && endTime > now;
         }
     }
 
-    private static final ConcurrentHashMap<Integer, BossEvent> BOSS_EVENTS = new ConcurrentHashMap<>();
+    // Sequence and complete snapshots share this short registry monitor.
+    // Never hold it while acquiring a session monitor or sending a packet.
+    private static final Map<Integer, BossEvent> BOSS_EVENTS = new HashMap<>();
+    private static long bossEventSequence;
 
     // Enable only after the running 2019 client confirms that it displays the two rows.
     private static volatile boolean shopAlarmsEnabled;
@@ -147,7 +160,7 @@ public final class CBossNpcMaker {
         final String[] args = (param == null ? "" : param.trim()).split("\\s+");
         final String action = args.length == 0 ? "" : args[0];
         if ("검사".equals(action)) {
-            SC_ActionUI.sendEvents(gm, SC_ActionUI.EVENT_SYSTEM, getBossEventSnapshot(), adenShop, generalShop);
+            sendPendingBossEvents(gm, getBossEventSnapshot(), adenShop, generalShop);
             SC_SystemMessage.send(gm, "[이벤트상점] 미리보기 전송 (GM만)");
             return;
         }
@@ -184,7 +197,7 @@ public final class CBossNpcMaker {
             } else {
                 generalShop = new SC_ActionUI.ShopEntry(SC_ActionUI.EVENT_GENERAL_SHOP, "잡화 상점", npc);
             }
-            SC_ActionUI.sendEvents(gm, SC_ActionUI.EVENT_SYSTEM, getBossEventSnapshot(), adenShop, generalShop);
+            sendPendingBossEvents(gm, getBossEventSnapshot(), adenShop, generalShop);
             if (shopAlarmsEnabled) broadcastBossEventSnapshot();
             SC_SystemMessage.send(gm, "[이벤트상점] NPC 연결 및 알림 갱신 완료: " + npcTemplateId);
             return;
@@ -192,59 +205,91 @@ public final class CBossNpcMaker {
         SC_SystemMessage.send(gm, "[이벤트상점] 검사 | 켬 | 끔 | 아덴 NPC번호 | 잡화 NPC번호");
     }
 
-    private static List<SC_ActionUI.EventEntry> getBossEventSnapshot() {
-        final List<SC_ActionUI.EventEntry> list = new ArrayList<>(BOSS_EVENTS.size());
-        final int now = (int) (System.currentTimeMillis() / 1000L);
-
-        for (final var entry : BOSS_EVENTS.entrySet()) {
-            final BossEvent event = entry.getValue();
-            if (event == null) {
-                continue;
+    private static List<BossEvent> getBossEventSnapshot() {
+        synchronized (BOSS_EVENTS) {
+            final List<BossEvent> list = new ArrayList<>(BOSS_EVENTS.size());
+            final int now = (int) (System.currentTimeMillis() / 1000L);
+            final var entries = BOSS_EVENTS.values().iterator();
+            while (entries.hasNext()) {
+                final BossEvent event = entries.next();
+                if (!event.isLive(now)) entries.remove();
+                else list.add(event);
             }
-            if (event.npc == null || event.npc.isDead()
-                    || event.npc.isDestroyed() || event.endTime <= now) {
-                BOSS_EVENTS.remove(entry.getKey(), event);
-                continue;
-            }
-            list.add(new SC_ActionUI.EventEntry(event.npc, event.bossType, event.startTime, event.endTime));
+            return list;
         }
-        return list;
     }
 
     private static void broadcastBossEventSnapshot() {
-        final List<SC_ActionUI.EventEntry> snapshot = getBossEventSnapshot();
+        final List<BossEvent> snapshot = getBossEventSnapshot();
         final SC_ActionUI.ShopEntry aden = shopAlarmsEnabled ? adenShop : null;
         final SC_ActionUI.ShopEntry general = shopAlarmsEnabled ? generalShop : null;
         for (final L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
             if (pc != null) {
-                SC_ActionUI.sendEvents(pc, SC_ActionUI.EVENT_SYSTEM, snapshot, aden, general);
+                try {
+                    sendPendingBossEvents(pc, snapshot, aden, general);
+                } catch (RuntimeException failure) {
+                    _log.log(Level.FINE, "Boss event notice failed for pc=" + pc.getId(), failure);
+                }
             }
         }
     }
 
-    private static void sendBossEventSystem(
-            final L1NpcInstance npc) {
+    /**
+     * Do not republish boss rows already admitted to this character session.
+     * A null snapshot denotes login: capture it under the session monitor
+     * so an overlapping spawn cannot fall between initialization and publication.
+     */
+    private static void sendPendingBossEvents(L1PcInstance pc, List<BossEvent> snapshot,
+            SC_ActionUI.ShopEntry aden, SC_ActionUI.ShopEntry general) {
+        if (pc == null) return;
+        final CUserSocket session = pc.getNetConnection();
+        if (session == null) return;
+        synchronized (session) {
+            if (!session.isCurrentCharacter(pc) || pc.isLogoutStarted()) return;
+            final boolean login = snapshot == null;
+            long watermark = session.bossAlarmWatermark();
+            if (watermark < 0) {
+                if (!login) return; // Login will obtain the complete current registry.
+                watermark = 0L;
+                session.setBossAlarmWatermark(watermark);
+            }
+            if (login) snapshot = getBossEventSnapshot();
 
-        if (npc == null || Config.STANDBY_SERVER) {
-            return;
+            List<SC_ActionUI.EventEntry> pending = null;
+            long delivered = watermark;
+            final int now = (int) (System.currentTimeMillis() / 1000L);
+            for (final BossEvent event : snapshot) {
+                if (event.sequence <= watermark || !event.isLive(now)) continue;
+                if (pending == null) pending = new ArrayList<>(snapshot.size());
+                pending.add(new SC_ActionUI.EventEntry(event.npc, event.bossType,
+                        event.startTime, event.endTime));
+                delivered = Math.max(delivered, event.sequence);
+            }
+            if (!login && pending == null && aden == null && general == null) return;
+            // Record delivery only after the exact session's SEND admission.
+            if (SC_ActionUI.sendEvents(session, pc, SC_ActionUI.EVENT_SYSTEM, pending, aden, general)) {
+                session.setBossAlarmWatermark(delivered);
+            }
         }
+    }
 
-        final int startTime = (int) (System.currentTimeMillis() / 1000L);
-
-        final int endTime = startTime + 300;
-
-        BOSS_EVENTS.put(npc.getId(), new BossEvent(npc, EVENT_BOSS_TYPE, startTime, endTime));
-
+    private static void sendBossEventSystem(final L1NpcInstance npc) {
+        if (npc == null || Config.STANDBY_SERVER) return;
+        synchronized (BOSS_EVENTS) {
+            final BossEvent previous = BOSS_EVENTS.get(npc.getId());
+            if (previous != null && previous.npc == npc) return;
+            final int startTime = (int) (System.currentTimeMillis() / 1000L);
+            final BossEvent event = new BossEvent(npc, EVENT_BOSS_TYPE, startTime,
+                    startTime + 300, ++bossEventSequence);
+            if (!event.isLive(startTime)) return;
+            BOSS_EVENTS.put(npc.getId(), event);
+        }
         broadcastBossEventSnapshot();
     }
 
     public static void sendBossEventSnapshot(final L1PcInstance pc) {
-
-        if (pc == null) {
-            return;
-        }
-        SC_ActionUI.sendEvents(pc, SC_ActionUI.EVENT_SYSTEM, getBossEventSnapshot(),
-                shopAlarmsEnabled ? adenShop : null, shopAlarmsEnabled ? generalShop : null);
+        sendPendingBossEvents(pc, null, shopAlarmsEnabled ? adenShop : null,
+                shopAlarmsEnabled ? generalShop : null);
     }
 
     static L1MonsterInstance publishBoss(int x, int y, short map, int npcId,

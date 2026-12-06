@@ -2904,6 +2904,13 @@ public final class CUserSocket extends CSocket {
         return isConnected() && getActiveChar() == null && getConnectionState() == state && getAccount() == account;
     }
 
+    // Boss event UI delivery state, guarded by this monitor.
+    // -1 means the character has not initialized its login snapshot yet.
+    private long bossAlarmWatermark = -1L;
+
+    public long bossAlarmWatermark() { return bossAlarmWatermark; }
+    public void setBossAlarmWatermark(long value) { bossAlarmWatermark = value; }
+
     private volatile PlayerShopView playerShopView;
 
     public PlayerShopView getPlayerShopView() { return playerShopView; }
@@ -3255,6 +3262,7 @@ public final class CUserSocket extends CSocket {
             if (pc != null && _activeChar != pc && (socketLifecycle & FORCED_CHARACTER_CLOSE) != 0)
                 throw new IllegalStateException("Cannot replace the character during a forced logout");
             if (_activeChar != pc || pc == null) {
+                bossAlarmWatermark = -1L;
                 playerShopView = null;
                 trackNpcDialogue(0L, true);
             }

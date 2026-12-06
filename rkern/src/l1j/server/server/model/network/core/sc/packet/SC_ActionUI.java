@@ -312,8 +312,14 @@ public final class SC_ActionUI {
     // Optional NPC links carry live world object IDs, not NPC template IDs.
     public static boolean sendEvents(L1PcInstance pc, int type, List<EventEntry> events,
                                      ShopEntry aden, ShopEntry general) {
-        final CUserSocket connection = connectionOf(pc);
-        if (connection == null || type != EVENT_SYSTEM) return false;
+        return sendEvents(connectionOf(pc), pc, type, events, aden, general);
+    }
+
+    /** Bind alarm delivery to the exact session whose watermark is being updated. */
+    public static boolean sendEvents(CUserSocket connection, L1PcInstance pc, int type,
+                                     List<EventEntry> events, ShopEntry aden, ShopEntry general) {
+        if (connection == null || pc == null || type != EVENT_SYSTEM
+                || !connection.isConnected() || !connection.isClientConnected()) return false;
         long capacity = 32;
         byte[][] encodedNames = null;
         if (events != null && !events.isEmpty()) {
