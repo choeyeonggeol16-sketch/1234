@@ -11,6 +11,7 @@ sealed interface CLogRecord {
 
     enum Kind {
         SHOP(true, "NPC상점.txt", View.SHOP),
+        DOGFIGHT(true, "투견.txt", View.SHOP),
         CLAN(false, "채팅.txt", View.CLAN),
         CLAN_CHANNEL(false, "채팅.txt", View.CLAN),
         GLOBAL(false, "채팅.txt", View.GLOBAL),
@@ -50,6 +51,12 @@ sealed interface CLogRecord {
     record Shop(String npc, String character, String item, int count, long price, long timestamp)
             implements CLogRecord {
         @Override public Kind kind() { return Kind.SHOP; }
+    }
+
+    record DogFightTicket(boolean selling, int characterId, String character, int itemId,
+            String itemName, int count, int ticketPrice, int totalPrice, long timestamp)
+            implements CLogRecord {
+        @Override public Kind kind() { return Kind.DOGFIGHT; }
     }
 
     record Level(String account, String character, int level, long timestamp) implements CLogRecord {

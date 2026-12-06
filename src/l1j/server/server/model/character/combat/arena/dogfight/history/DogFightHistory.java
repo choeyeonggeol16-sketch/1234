@@ -12,8 +12,7 @@ import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameManager;
-import l1j.server.server.model.character.combat.arena.dogfight.history.log.DogFightTicketLogInfo;
-import l1j.server.server.model.character.combat.arena.dogfight.history.log.DogFightTicketLogger;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -27,7 +26,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_NoSell;
 import l1j.server.server.shared.KeyValuePair;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1Item;
-import l1j.server.server.utils.CommonUtil;
 
 public class DogFightHistory {
     private static final Logger _log = Logger.getLogger(DogFightHistory.class.getName());
@@ -281,7 +279,10 @@ public class DogFightHistory {
             return;
         }
 
-        ArrayList<DogFightTicketLogInfo> logs_info = new ArrayList<DogFightTicketLogInfo>(size);
+        // Flat, bounded snapshots; publish only after the existing payout succeeds.
+        int[] logValues = null;
+        String[] logNames = null;
+        int logCount = 0;
         long total_price = 0;
         try {
             for(int i = 0; i < size; ++i){
@@ -323,35 +324,44 @@ public class DogFightHistory {
 
                 int price = otInfo == null ? 0 : otInfo.get_price_by_ticket(removed_count);
                 total_price += price;
-                if(total_price > Integer.MAX_VALUE){
+                final boolean capped = total_price > Integer.MAX_VALUE;
+                if(capped){
                     // 지급 가능한 만큼만 받고 차단
                     _log.warning(String.format("%s님 투견 티켓 판매 아데나 상한 도달. (총액: %d)", pc.getName(), total_price));
-                    break;
                 }
                 if(price <= 0)
                     continue; // 낙첨 티켓 무상 회수 — 로그 없음
 
-                logs_info.add(DogFightTicketLogInfo
-                        .newInstance()
-                        .set_action_date(CommonUtil.getLocalTime())
-                        .set_character_object_id(pc.getId())
-                        .set_character_name(pc.getName())
-                        .set_item_id(item.getItemId())
-                        .set_item_name(item.getName())
-                        .set_count(removed_count)
-                        .set_price(otInfo.get_price())
-                        .set_total_price(price)
-                        );
+                final int credited = capped ? (int)(Integer.MAX_VALUE - (total_price - price)) : price;
+                if(credited > 0){
+                    if(logValues == null){
+                        logValues = new int[size * 4];
+                        logNames = new String[size];
+                    }
+                    final int offset = logCount * 4;
+                    logValues[offset] = item.getItemId();
+                    logValues[offset + 1] = removed_count;
+                    logValues[offset + 2] = otInfo.get_price();
+                    logValues[offset + 3] = credited;
+                    logNames[logCount++] = item.getName();
+                }
+                if(capped) break;
             }
         } finally {
             // ★루프 도중 예외가 나도 이미 삭제된 티켓만큼은 반드시 지급
             if(total_price > 0){
-                pc.getInventory().CreateOrAddItem(L1ItemId.ADENA, (int)Math.min(total_price, Integer.MAX_VALUE));
+                final L1ItemInstance payout = pc.getInventory().CreateOrAddItem(L1ItemId.ADENA,
+                        (int)Math.min(total_price, Integer.MAX_VALUE));
+                if(payout != null && logCount > 0){
+                    final CLogD log = CLogD.getInstance();
+                    for(int i = 0; i < logCount; i++){
+                        final int offset = i * 4;
+                        log.addDogFightTicket(true, pc, logValues[offset], logNames[i],
+                                logValues[offset + 1], logValues[offset + 2], logValues[offset + 3]);
+                    }
+                }
             }
         }
-
-        if(!logs_info.isEmpty())
-            DogFightTicketLogger.do_update(logs_info, true);
     }
 
     public void on_buy_ticket(L1PcInstance pc, int[] param1, long[] param2, int size){
@@ -409,11 +419,7 @@ public class DogFightHistory {
             return;
         }
 
-        ArrayList<DogFightTicketLogInfo> logs_info = info.on_buy_ticket(pc, pairs, final_price);
-        if(logs_info == null || logs_info.isEmpty()) {
-            return;
-        }
-        DogFightTicketLogger.do_update(logs_info, false);
+        info.on_buy_ticket(pc, pairs, final_price);
     }
 
     private boolean check_state(L1PcInstance pc){

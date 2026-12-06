@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameInfo;
-import l1j.server.server.model.character.combat.arena.dogfight.history.log.DogFightTicketLogInfo;
+import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -14,7 +14,6 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.shared.KeyValuePair;
 import l1j.server.server.templates.L1Item;
-import l1j.server.server.utils.CommonUtil;
 
 public class DogFightHistoryInfo {
 	public static DogFightHistoryInfo newInstance(int game_number, DogFightGameInfo gInfo){
@@ -230,14 +229,14 @@ public class DogFightHistoryInfo {
 	    return this;
 	}
 	
-	public synchronized ArrayList<DogFightTicketLogInfo> on_buy_ticket(L1PcInstance pc, ArrayList<KeyValuePair<Integer, Integer>> pairs, int total_price){
-	    ArrayList<DogFightTicketLogInfo> logs_info = new ArrayList<DogFightTicketLogInfo>(pairs == null ? 0 : pairs.size());
+	public synchronized void on_buy_ticket(L1PcInstance pc, ArrayList<KeyValuePair<Integer, Integer>> pairs, int total_price){
+	    final ArrayList<L1ItemInstance> tickets;
 	    boolean paid = false;
 	    try{
 	        // ── 사전 검증 (아무 상태도 변경 안 함) ──
 	        if(pairs == null || pairs.isEmpty()){
 	            pc.sendPackets("구입할 티켓이 없습니다.");
-	            return null;
+	            return;
 	        }
 
 	        // 클라가 보낸 total_price 신뢰 금지 — 서버에서 직접 계산해서 대조
@@ -245,27 +244,27 @@ public class DogFightHistoryInfo {
 	        for(KeyValuePair<Integer, Integer> pair : pairs){
 	            if(pair == null || pair.value <= 0){
 	                pc.sendPackets("구입 수량이 올바르지 않습니다.");
-	                return null;
+	                return;
 	            }
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
 	            if(tInfo == null){
 	                pc.sendPackets("존재하지 않는 코너입니다.");
-	                return null;
+	                return;
 	            }
 	            expected_price += get_ticket_price() * pair.value;
 	        }
 	        if(expected_price != total_price){
 	            pc.sendPackets("구입 가격이 올바르지 않습니다.");
-	            return null;
+	            return;
 	        }
 
 	        if(!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, total_price)){
 	            pc.sendPackets("구입에 필요한 아데나가 부족합니다.");
-	            return null;
+	            return;
 	        }
 
 	        // 티켓 인스턴스 선생성 — 템플릿 문제는 이 단계에서 다 터지게 함
-	        ArrayList<L1ItemInstance> tickets = new ArrayList<L1ItemInstance>(pairs.size());
+	        tickets = new ArrayList<L1ItemInstance>(pairs.size());
 	        for(KeyValuePair<Integer, Integer> pair : pairs){
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
                 L1ItemInstance ticket = CObjectDB.LoadItem().createItem(tInfo.get_template());
@@ -277,7 +276,7 @@ public class DogFightHistoryInfo {
 	        // ── 결제 ──
 	        if(!pc.getInventory().DeleteItemInInventory(L1ItemId.ADENA, total_price)){
 	            pc.sendPackets("구입에 필요한 아데나를 소비 할 수 없습니다.");
-	            return null;
+	            return;
 	        }
 	        paid = true;
 
@@ -287,7 +286,7 @@ public class DogFightHistoryInfo {
 	            L1ItemInstance ticket = tickets.get(i);
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
 
-	            pc.getInventory().CreateOrAddItem(ticket);
+	            final L1ItemInstance granted = pc.getInventory().CreateOrAddItem(ticket);
 	            CWorld.getInstance().storeObject(ticket);
 
 	            m_total_ticket_count += pair.value;
@@ -298,17 +297,8 @@ public class DogFightHistoryInfo {
 	            }
 	            tInfo.update_ticket_count(pair.value, price);
 
-	            logs_info.add(DogFightTicketLogInfo
-	                    .newInstance()
-	                    .set_action_date(CommonUtil.getLocalTime())
-	                    .set_character_object_id(pc.getId())
-	                    .set_character_name(pc.getName())
-	                    .set_item_id(ticket.getItemId())
-	                    .set_item_name(ticket.getName())
-	                    .set_count(pair.value)
-	                    .set_price(get_ticket_price())
-	                    .set_total_price(price)
-	                    );
+	            // A rejected inventory insert is not a successful purchase audit.
+	            if(granted == null) tickets.set(i, null);
 	        }
 	        m_total_price += (total_price - (total_price * DogFightSettings.EXCHANGE_RATE));
 	        m_pure_total_price += total_price;
@@ -324,9 +314,17 @@ public class DogFightHistoryInfo {
 	            pc.sendPackets("구매에 실패했습니다.");
 	        }
 	        e.printStackTrace();
-	        return null; 
+	        return; 
 	    }
-	    return logs_info;
+	    // The whole legacy purchase completed without refund. No SQL audit job.
+	    final CLogD log = CLogD.getInstance();
+	    for(int i = 0; i < pairs.size(); i++){
+	        final L1ItemInstance ticket = tickets.get(i);
+	        if(ticket == null) continue;
+	        final int count = pairs.get(i).value;
+	        log.addDogFightTicket(false, pc, ticket.getItemId(), ticket.getName(), count,
+	                get_ticket_price(), get_ticket_price() * count);
+	    }
 	}
 	private void update_ticket_dividend(){
 		for(DogFightTicketInfo tInfo : m_tickets_info)

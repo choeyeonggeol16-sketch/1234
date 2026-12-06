@@ -9,6 +9,7 @@ import java.util.Locale;
 import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.logd.CLogRecord.Chat;
 import l1j.server.server.logd.CLogRecord.DirectedChat;
+import l1j.server.server.logd.CLogRecord.DogFightTicket;
 import l1j.server.server.logd.CLogRecord.FileKey;
 import l1j.server.server.logd.CLogRecord.ItemAction;
 import l1j.server.server.logd.CLogRecord.ItemOutcome;
@@ -40,6 +41,7 @@ final class CLogFormatter {
                 case Chat value -> appendChat(out, value);
                 case DirectedChat value -> appendDirectedChat(out, value);
                 case Shop value -> appendShop(out, value);
+                case DogFightTicket value -> appendDogFightTicket(out, value);
                 case Level value -> {
                     appendCharacter(out.append('\t'), value.account(), value.character());
                     out.append("\tLevelUp ").append(value.level());
@@ -81,6 +83,17 @@ final class CLogFormatter {
         appendSingleLine(out.append(", 캐릭명 : "), value.character());
         appendSingleLine(out.append(", 아이템 : "), value.item());
         out.append(", 갯수 : ").append(value.count()).append(", 가격 : ").append(value.price());
+    }
+
+    private static void appendDogFightTicket(StringBuilder out, DogFightTicket value) {
+        out.append("\t투견:").append(value.selling() ? "판매" : "구매");
+        out.append("\t캐릭터ID:").append(value.characterId());
+        appendSingleLine(out.append("\t캐릭명:"), value.character());
+        out.append("\t티켓ID:").append(value.itemId());
+        appendSingleLine(out.append("\t티켓:"), value.itemName());
+        out.append("\t수량:").append(value.count());
+        out.append("\t기준단가:").append(value.ticketPrice());
+        out.append("\t총액:").append(value.totalPrice());
     }
 
     private static void appendOutcome(StringBuilder out, ItemOutcome value) {

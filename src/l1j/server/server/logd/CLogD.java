@@ -7,6 +7,7 @@ import javax.swing.JTextArea;
 import l1j.server.Server;
 import l1j.server.server.logd.CLogRecord.Chat;
 import l1j.server.server.logd.CLogRecord.DirectedChat;
+import l1j.server.server.logd.CLogRecord.DogFightTicket;
 import l1j.server.server.logd.CLogRecord.ItemAction;
 import l1j.server.server.logd.CLogRecord.ItemOutcome;
 import l1j.server.server.logd.CLogRecord.Kind;
@@ -45,6 +46,18 @@ public final class CLogD {
 
     public void addShop(String itemName, int count, long price, String npc, String pc) {
         writer.offer(new Shop(name(npc), name(pc), name(itemName), count, price, System.currentTimeMillis()));
+    }
+
+    /** Operational ticket audit only; no database work or live object references. */
+    public void addDogFightTicket(boolean selling, L1PcInstance pc, int itemId, String itemName,
+            int count, int ticketPrice, int totalPrice) {
+        if (pc == null || count <= 0 || totalPrice <= 0) return;
+        try {
+            writer.offer(new DogFightTicket(selling, pc.getId(), name(pc.getName()), itemId,
+                    name(itemName), count, ticketPrice, totalPrice, System.currentTimeMillis()));
+        } catch (RuntimeException failure) {
+            writer.captureFailed(failure);
+        }
     }
 
     public void addChat(ChatType type, L1PcInstance pc, String message) {
