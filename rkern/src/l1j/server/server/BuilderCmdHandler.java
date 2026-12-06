@@ -1390,7 +1390,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD6541(L1PcInstance pc, String param) {
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_exclude", new Object[0]);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_exp_cache", new Object[0]);
 				Thread.sleep(300);
 				Thread.sleep(300);
 				Thread.sleep(300);
@@ -1402,7 +1401,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD6541(L1PcInstance pc, String param) {
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_shop", new Object[0]);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_shop_store", new Object[0]);
 				Thread.sleep(300);
 				Thread.sleep(300);
 				CSkillAcquireStorage.resetAllCharacters(con);
@@ -1435,7 +1433,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD6541(L1PcInstance pc, String param) {
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse", new Object[0]);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse_list", new Object[0]);
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse_log", new Object[0]);
 				Thread.sleep(300);
@@ -1508,7 +1505,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_exclude", new Object[0]);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_exp_cache", new Object[0]);
 				Thread.sleep(300);
 				Thread.sleep(300);
 				Thread.sleep(300);
@@ -1520,7 +1516,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_shop", new Object[0]);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM character_shop_store", new Object[0]);
 				Thread.sleep(300);
 				Thread.sleep(300);
 				CSkillAcquireStorage.resetAllCharacters(con);
@@ -1553,7 +1548,6 @@ private void \uC11C\uBC84\uCD08\uAE30\uD654(L1PcInstance pc, String param) {
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse", new Object[0]);
 				Thread.sleep(300);
-				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse_list", new Object[0]);
 				Thread.sleep(300);
 				L1QueryUtil.execute(con, "\u0044\u0045\u004C\u0045\u0054\u0045 FROM clan_warehouse_log", new Object[0]);
 				Thread.sleep(300);
