@@ -31,44 +31,11 @@ public class RindFly extends RaidBossSkill{
         if(!own.tryBeginCast())
             return;
 
-        L1PcInstance 	pc		= null;
         int 			size 	= pcs.size();
 
         try{
             own.setParalyzed(true);
-            if(_actid >= 0){
-                own.allTargetClear();
-                own.setHiddenStatus(L1MonsterInstance.HIDDEN_STATUS_FLY);
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-                own.setStatus(_actid);
-                SC_WorldPutObject.broadcastNpc(own);
-            }
-
-            Thread.sleep(
-                    GameRandom.nextInt(
-                            (int) (RaidLoadManager.MRS_BS_RINDFLY_MAX
-                                    - RaidLoadManager.MRS_BS_RINDFLY_MIN))
-                            + RaidLoadManager.MRS_BS_RINDFLY_MIN);
-
-            if (!land(own, pcs)) return;
-            SC_WorldPutObject.broadcastNpc(own);
-            own.setStatus(0);
-            SC_WorldPutObject.broadcastNpc(own);
-
-            if((_type & BSRTYPE_ONCE) > 0){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(isSkillSet(own, pc))
-                    processAction(own, pc);
-            }else{
-                for(int i=0; i<size; i++){
-                    pc = pcs.get(i);
-                    if(!isSkillSet(own, pc))
-                        continue;
-
-                    processAction(own, pc);
-                }
-            }
-            sleepAction(own, _actid);
+            flyAndStrike(own, pcs, size);
         }catch(Exception e){
             e.printStackTrace();
         }finally{
@@ -85,48 +52,53 @@ public class RindFly extends RaidBossSkill{
         if(!own.tryBeginCast())
             return;
 
-        L1PcInstance 	pc		= null;
         int 			size 	= pcs.size();
 
         try {
-            if(_actid >= 0){
-                own.allTargetClear();
-                own.setHiddenStatus(L1MonsterInstance.HIDDEN_STATUS_FLY);
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-                own.setStatus(_actid);
-                SC_WorldPutObject.broadcastNpc(own);
-            }
-
-            Thread.sleep(
-                    GameRandom.nextInt(
-                            (int) (RaidLoadManager.MRS_BS_RINDFLY_MAX
-                                    - RaidLoadManager.MRS_BS_RINDFLY_MIN))
-                            + RaidLoadManager.MRS_BS_RINDFLY_MIN);
-
-            if (!land(own, pcs)) return;
-            SC_WorldPutObject.broadcastNpc(own);
-            own.setStatus(0);
-            SC_WorldPutObject.broadcastNpc(own);
-
-            if((_type & BSRTYPE_ONCE) > 0){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(isSkillSet(own, pc))
-                    processAction(own, pc);
-            }else{
-                for(int i=0; i<size; i++){
-                    pc = pcs.get(i);
-                    if(!isSkillSet(own, pc))
-                        continue;
-
-                    processAction(own, pc);
-                }
-            }
-            sleepAction(own, _actid);
+            flyAndStrike(own, pcs, size);
         } catch (Exception e) {
             e.printStackTrace();
         } finally {
             own.endCast();
         }
+    }
+
+    /** Both entrypoints keep their own paralysis and cast lifetime policy. */
+    private void flyAndStrike(L1NpcInstance own, ArrayList<L1PcInstance> pcs, int size) throws Exception {
+        L1PcInstance pc = null;
+        if(_actid >= 0){
+            own.allTargetClear();
+            own.setHiddenStatus(L1MonsterInstance.HIDDEN_STATUS_FLY);
+            SC_DoActionGFX.broadcast(own, getSafeActId());
+            own.setStatus(_actid);
+            SC_WorldPutObject.broadcastNpc(own);
+        }
+
+        Thread.sleep(
+                GameRandom.nextInt(
+                        (int) (RaidLoadManager.MRS_BS_RINDFLY_MAX
+                                - RaidLoadManager.MRS_BS_RINDFLY_MIN))
+                        + RaidLoadManager.MRS_BS_RINDFLY_MIN);
+
+        if (!land(own, pcs)) return;
+        SC_WorldPutObject.broadcastNpc(own);
+        own.setStatus(0);
+        SC_WorldPutObject.broadcastNpc(own);
+
+        if((_type & BSRTYPE_ONCE) > 0){
+            pc = pcs.get(GameRandom.nextInt(size));
+            if(isSkillSet(own, pc))
+                processAction(own, pc);
+        }else{
+            for(int i=0; i<size; i++){
+                pc = pcs.get(i);
+                if(!isSkillSet(own, pc))
+                    continue;
+
+                processAction(own, pc);
+            }
+        }
+        sleepAction(own, _actid);
     }
 
     static boolean land(L1NpcInstance boss, List<L1PcInstance> players) {

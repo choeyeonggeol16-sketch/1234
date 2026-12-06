@@ -176,67 +176,28 @@ public class Beginner {
 	 * DB 캐릭터 인벤토리(character_items)에 직접 초보자 아이템 적재 (오프라인 지급용 등)
 	 */
 	public int GiveItem(L1PcInstance pc) {
-		if (pc == null) return 0;
-
-		String selectSql = "SELECT * FROM beginner WHERE activate IN (?, ?)";
-		String insertSql = "INSERT INTO character_items SET id=?, item_id=?, char_id=?, item_name=?, count=?, is_equipped=?, enchantlvl=?, is_id=?, durability=?, charge_count=?, remaining_time=?, last_used=?, bless=?, attr_enchantlvl=?, special_enchant = 0";
-		String jobCode = getJobActivationCode(pc);
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm1 = con.prepareStatement(selectSql);
-			 PreparedStatement pstm2 = con.prepareStatement(insertSql)) {
-
-			pstm1.setString(1, "A");
-			pstm1.setString(2, jobCode);
-
-			try (ResultSet rs = pstm1.executeQuery()) {
-				while (rs.next()) {
-					int count = rs.getInt("count");
-					int equipitem = rs.getInt("item_id");
-					if (count <= 0) continue;
-
-					pstm2.setInt(1, IdFactory.getInstance().nextId());
-					pstm2.setInt(2, equipitem);
-					pstm2.setInt(3, pc.getId());
-					pstm2.setString(4, rs.getString("item_name"));
-					pstm2.setInt(5, count);
-					
-					// 수련자 장비류 자동 착용 판정
-					if ((equipitem >= 22300 && equipitem <= 22311) || 
-						equipitem == 48 || equipitem == 120 || equipitem == 147 || 
-						equipitem == 156 || equipitem == 175) {
-						pstm2.setInt(6, 1);
-					} else {
-						pstm2.setInt(6, 0);
-					}
-					
-					pstm2.setInt(7, rs.getInt("enchantlvl"));
-					pstm2.setInt(8, 1);
-					pstm2.setInt(9, 0);
-					pstm2.setInt(10, rs.getInt("charge_count"));
-					pstm2.setInt(11, 0);
-					pstm2.setTimestamp(12, null);
-					pstm2.setInt(13, rs.getInt("bless"));
-					pstm2.setInt(14, 0);
-					pstm2.addBatch(); // PreparedStatement 배치 처리 적용으로 DB 성능 극대화
-				}
-				pstm2.executeBatch(); // 일괄 실행
-			}
-		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "GiveItem error", e);
-		}
-		return 0;
-	}
+        if (pc == null) return 0;
+        final String jobCode = getJobActivationCode(pc);
+        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+            giveItemRows(con, pc, jobCode);
+        } catch (SQLException e) {
+            _log.log(Level.SEVERE, "GiveItem error", e);
+        }
+        return 0;
+    }
 
     /** Same connection as character creation; a failure rolls back the entire character. */
     public int GiveItem(Connection con, L1PcInstance pc) throws SQLException {
-		if (pc == null) return 0;
+        if (pc == null) return 0;
+        giveItemRows(con, pc, getJobActivationCode(pc));
+        return 0;
+    }
 
-		String selectSql = "SELECT * FROM beginner WHERE activate IN (?, ?)";
+    /** Caller owns the connection and transaction. */
+    private void giveItemRows(Connection con, L1PcInstance pc, String jobCode) throws SQLException {
+        String selectSql = "SELECT * FROM beginner WHERE activate IN (?, ?)";
 		String insertSql = "INSERT INTO character_items SET id=?, item_id=?, char_id=?, item_name=?, count=?, is_equipped=?, enchantlvl=?, is_id=?, durability=?, charge_count=?, remaining_time=?, last_used=?, bless=?, attr_enchantlvl=?, special_enchant = 0";
-		String jobCode = getJobActivationCode(pc);
-
-		try (PreparedStatement pstm1 = con.prepareStatement(selectSql);
+        try (PreparedStatement pstm1 = con.prepareStatement(selectSql);
 			 PreparedStatement pstm2 = con.prepareStatement(insertSql)) {
 
 			pstm1.setString(1, "A");
@@ -275,11 +236,8 @@ public class Beginner {
 				}
 				pstm2.executeBatch(); // 일괄 실행
 			}
-		} catch (SQLException e) {
-			throw e;
 		}
-		return 0;
-	}
+    }
 
 	/**
 	 * 캐릭터 클래스별 활성화 코드 추출 헬퍼 메서드

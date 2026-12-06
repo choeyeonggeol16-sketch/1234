@@ -148,137 +148,54 @@ public class L1UltimateBattle {
 		}
 	}
 
-	private void spawnSupplies(int curRound) {//바닥아이템 드랍관련
-		switch (_ubId) {
-		case 1:
-		case 2:
-			if (curRound == 1) {
-				spawnGroundItem(L1ItemId.ADENA, 1000, 60);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 3, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 5, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 3, 20);
-				spawnGroundItem(40317, 1, 5);
-				spawnGroundItem(40079, 1, 10);
-				//spawnGroundItem(3000156, 1, 5);
-				sendMessage("콜롯세움 관리인: 제 1 군의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 1분 후에 제 2 군의 투입이 시작됩니다.");
-			} else if (curRound == 2) {
-				spawnGroundItem(L1ItemId.ADENA, 5000, 50);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 7, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 10, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 5, 20);
-				spawnGroundItem(40317, 1, 7);
-				spawnGroundItem(40093, 1, 10);
-				spawnGroundItem(40079, 1, 10);
-				//spawnGroundItem(3000156, 1, 5);
-				sendMessage("콜롯세움 관리인: 제 2 군의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 2분 후에 제 3 군의 투입이 시작됩니다.");
-			} else if (curRound == 3) {
-				spawnGroundItem(L1ItemId.ADENA, 10000, 30);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 7, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 20, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 10, 10);
-				spawnGroundItem(40317, 1, 10);
-				spawnGroundItem(40094, 1, 10);
-				spawnGroundItem(40079, 1, 10);
-				//spawnGroundItem(3000156, 1, 5);
-				sendMessage("콜롯세움 관리인: 제 3 군까지의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 6분 후에 최종전이 시작됩니다.");
-			}
-			break;
-		case 3:
-			if (curRound == 1) {
-				spawnGroundItem(L1ItemId.ADENA, 1000, 60);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 3, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 5, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 3, 20);
-				spawnGroundItem(40317, 1, 5);
-				spawnGroundItem(40079, 1, 10);
-//				spawnGroundItem(3000156, 1, 10);
-				sendMessage("콜롯세움 관리인: 제 1 군의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 1분 후에 제 2 군의 투입이 시작됩니다.");
-			} else if (curRound == 2) {
-				spawnGroundItem(L1ItemId.ADENA, 3000, 50);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 5, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 10, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 5, 20);
-				spawnGroundItem(40317, 1, 7);
-				spawnGroundItem(40093, 1, 10);
-//				spawnGroundItem(3000156, 1, 10);
-				sendMessage("콜롯세움 관리인: 제 2 군의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 2분 후에 제 3 군의 투입이 시작됩니다.");
-			} else if (curRound == 3) {
-				spawnGroundItem(L1ItemId.ADENA, 5000, 30);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 10, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 15, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 7, 10);
-				spawnGroundItem(40317, 1, 10);
-				spawnGroundItem(40094, 1, 10);
-//				spawnGroundItem(3000156, 1, 10);
-				sendMessage("콜롯세움 관리인: 제 3 군까지의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 6분 후에 최종전이 시작됩니다.");
-			}
-			break;
-		case 4:
-			if (curRound == 1) {
-				spawnGroundItem(L1ItemId.ADENA, 200, 60);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 3, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 5, 20);
-				spawnGroundItem(40317, 1, 5);
-				spawnGroundItem(40079, 1, 10);
-				//////spawnGroundItem(3000156, 1, 1);
-//				spawnGroundItem(3000156, 1, 15);
-				sendMessage("콜롯세움 관리인: 제 1 군의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 2분 후에 제 2 군의 투입이 시작됩니다.");
-			} else if (curRound == 2) {
-				spawnGroundItem(L1ItemId.ADENA, 500, 50);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 7, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 12, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 5, 20);
-				spawnGroundItem(40317, 1, 7);
-				spawnGroundItem(40093, 1, 10);
-//				spawnGroundItem(3000156, 1, 15);
-				sendMessage("콜롯세움 관리인: 제 2 군까지의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 6분 후에 최종전이 시작됩니다.");
-			}
-			break;
-		case 5:
-			if (curRound == 1) {
-				spawnGroundItem(L1ItemId.ADENA, 1000, 60);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 3, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 5, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 3, 20);
-				spawnGroundItem(40317, 1, 5);
-				spawnGroundItem(40079, 1, 10);
-//				spawnGroundItem(3000156, 1, 20);
-				sendMessage("콜롯세움 관리인: 제 1 군의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 1분 후에 제 2 군의 투입이 시작됩니다.");
-			} else if (curRound == 2) {
-				spawnGroundItem(L1ItemId.ADENA, 5000, 50);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 7, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 10, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 5, 20);
-				spawnGroundItem(40317, 1, 7);
-				spawnGroundItem(40093, 1, 10);
-				spawnGroundItem(40079, 1, 10);
-//				spawnGroundItem(3000156, 1, 20);
-				sendMessage("콜롯세움 관리인: 제 2 군의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 2분 후에 제 3 군의 투입이 시작됩니다.");
-			} else if (curRound == 3) {
-				spawnGroundItem(L1ItemId.ADENA, 10000, 30);
-				spawnGroundItem(L1ItemId.POTION_OF_CURE_POISON, 7, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_EXTRA_HEALING, 20, 20);
-				spawnGroundItem(L1ItemId.POTION_OF_GREATER_HEALING, 10, 10);
-				spawnGroundItem(40317, 1, 10);
-				spawnGroundItem(40094, 1, 10);
-				spawnGroundItem(40079, 1, 10);
-//				spawnGroundItem(3000156, 1, 20);
-				sendMessage("콜롯세움 관리인: 제 3 군까지의 투입이 완료되었습니다.");
-				sendMessage("콜롯세움 관리인: 6분 후에 최종전이 시작됩니다.");
-			}
-			break;
-		}
-	}
+	private static final int[][] SUPPLY_ITEMS = {
+        {L1ItemId.ADENA, 1000, 60, L1ItemId.POTION_OF_CURE_POISON, 3, 20, L1ItemId.POTION_OF_EXTRA_HEALING, 5, 20, L1ItemId.POTION_OF_GREATER_HEALING, 3, 20, 40317, 1, 5, 40079, 1, 10},
+        {L1ItemId.ADENA, 5000, 50, L1ItemId.POTION_OF_CURE_POISON, 7, 20, L1ItemId.POTION_OF_EXTRA_HEALING, 10, 20, L1ItemId.POTION_OF_GREATER_HEALING, 5, 20, 40317, 1, 7, 40093, 1, 10, 40079, 1, 10},
+        {L1ItemId.ADENA, 10000, 30, L1ItemId.POTION_OF_CURE_POISON, 7, 20, L1ItemId.POTION_OF_EXTRA_HEALING, 20, 20, L1ItemId.POTION_OF_GREATER_HEALING, 10, 10, 40317, 1, 10, 40094, 1, 10, 40079, 1, 10},
+        {L1ItemId.ADENA, 3000, 50, L1ItemId.POTION_OF_CURE_POISON, 5, 20, L1ItemId.POTION_OF_EXTRA_HEALING, 10, 20, L1ItemId.POTION_OF_GREATER_HEALING, 5, 20, 40317, 1, 7, 40093, 1, 10},
+        {L1ItemId.ADENA, 5000, 30, L1ItemId.POTION_OF_CURE_POISON, 10, 20, L1ItemId.POTION_OF_EXTRA_HEALING, 15, 20, L1ItemId.POTION_OF_GREATER_HEALING, 7, 10, 40317, 1, 10, 40094, 1, 10},
+        {L1ItemId.ADENA, 200, 60, L1ItemId.POTION_OF_CURE_POISON, 3, 20, L1ItemId.POTION_OF_EXTRA_HEALING, 5, 20, 40317, 1, 5, 40079, 1, 10},
+        {L1ItemId.ADENA, 500, 50, L1ItemId.POTION_OF_CURE_POISON, 7, 20, L1ItemId.POTION_OF_EXTRA_HEALING, 12, 20, L1ItemId.POTION_OF_GREATER_HEALING, 5, 20, 40317, 1, 7, 40093, 1, 10}
+    };
+    private static final String[][] SUPPLY_NOTICES = {
+        {"콜롯세움 관리인: 제 1 군의 투입이 완료되었습니다.", "콜롯세움 관리인: 1분 후에 제 2 군의 투입이 시작됩니다."},
+        {"콜롯세움 관리인: 제 2 군의 투입이 완료되었습니다.", "콜롯세움 관리인: 2분 후에 제 3 군의 투입이 시작됩니다."},
+        {"콜롯세움 관리인: 제 3 군까지의 투입이 완료되었습니다.", "콜롯세움 관리인: 6분 후에 최종전이 시작됩니다."},
+        {"콜롯세움 관리인: 제 2 군의 투입이 완료되었습니다.", "콜롯세움 관리인: 2분 후에 제 3 군의 투입이 시작됩니다."},
+        {"콜롯세움 관리인: 제 3 군까지의 투입이 완료되었습니다.", "콜롯세움 관리인: 6분 후에 최종전이 시작됩니다."},
+        {"콜롯세움 관리인: 제 1 군의 투입이 완료되었습니다.", "콜롯세움 관리인: 2분 후에 제 2 군의 투입이 시작됩니다."},
+        {"콜롯세움 관리인: 제 2 군까지의 투입이 완료되었습니다.", "콜롯세움 관리인: 6분 후에 최종전이 시작됩니다."}
+    };
+
+    private void spawnSupplies(int curRound) {
+        final int recipe = switch (_ubId) {
+            case 1, 2, 5 -> switch (curRound) {
+                case 1 -> 0;
+                case 2 -> 1;
+                case 3 -> 2;
+                default -> -1;
+            };
+            case 3 -> switch (curRound) {
+                case 1 -> 0;
+                case 2 -> 3;
+                case 3 -> 4;
+                default -> -1;
+            };
+            case 4 -> switch (curRound) {
+                case 1 -> 5;
+                case 2 -> 6;
+                default -> -1;
+            };
+            default -> -1;
+        };
+        if (recipe < 0) return;
+        final int[] items = SUPPLY_ITEMS[recipe];
+        for (int i = 0; i < items.length; i += 3)
+            spawnGroundItem(items[i], items[i + 1], items[i + 2]);
+        final String[] notices = SUPPLY_NOTICES[recipe];
+        sendMessage(notices[0]);
+        sendMessage(notices[1]);
+    }
 
 	private void removeRetiredMembers() {
 		L1PcInstance[] temp = getMembersArray();

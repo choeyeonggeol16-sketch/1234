@@ -188,39 +188,9 @@ public class ClanTable {
 		clan.setJoinType(1);
 		clan.setBot(false);
 		
-		String sql = "INSERT INTO clan_data SET clan_id=?, clan_name=?, leader_id=?, leader_name=?, hascastle=?, hashouse=?, alliance=?, clan_birthday=?, max_online_user=?, announcement=?, emblem_id=?, emblem_status=?,clan_exp=?,bless=?,bless_count=?,attack=?,defence=?,pvpattack=?,pvpdefence=?,join_setting=?,join_type=?,EinhasadBlessBuff=?,Buff_List1=?,Buff_List2=?,Buff_List3=?";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
-			pstm.setInt(1, clan.getClanId());
-			pstm.setString(2, clan.getClanName());
-			pstm.setInt(3, clan.getLeaderId());
-			pstm.setString(4, clan.getLeaderName());
-			pstm.setInt(5, clan.getCastleId());
-			pstm.setInt(6, clan.getHouseId());
-			pstm.setInt(7, clan.getAlliance());
-			pstm.setTimestamp(8, clan.getClanBirthDay());
-			pstm.setInt(9, clan.getOnlineMaxUser());
-			pstm.setString(10, "");
-			pstm.setInt(11, 0);
-			pstm.setInt(12, 0);
-			pstm.setInt(13, 0);
-			pstm.setInt(14, 0);
-			pstm.setInt(15, 0);
-			pstm.setInt(16, 0);
-			pstm.setInt(17, 0);
-			pstm.setInt(18, 0);
-			pstm.setInt(19, 0);
-			pstm.setInt(20, clan.getJoinSetting());
-			pstm.setInt(21, clan.getJoinType());
-			pstm.setInt(22, clan.getEinhasadBlessBuff());
-			pstm.setInt(23, clan.getBuffFirst());
-			pstm.setInt(24, clan.getBuffSecond());
-			pstm.setInt(25, clan.getBuffThird());
-			if (pstm.executeUpdate() != 1)
-                throw new SQLException("Clan creation did not insert exactly one row: " + clan.getClanName());
-		} catch (SQLException e) {
+		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+            insertLegacyClanRow(con, clan, true);
+        } catch (SQLException e) {
 			_log.log(Level.SEVERE, "ClanTable createTutorialClan Error", e);
             // A failed or uncertain INSERT must never publish a memory-only clan.
             return null;
@@ -375,40 +345,9 @@ public class ClanTable {
 		clan.setJoinType(1);
 		clan.setBot(isBot);
 		
-		String sql = "INSERT INTO clan_data SET clan_id=?, clan_name=?, leader_id=?, leader_name=?, hascastle=?, hashouse=?, alliance=?, clan_birthday=?, max_online_user=?, announcement=?, emblem_id=?, emblem_status=?,clan_exp=?,bless=?,bless_count=?,attack=?,defence=?,pvpattack=?,pvpdefence=?,join_setting=?,join_type=?,bot=?,EinhasadBlessBuff=?,Buff_List1=?,Buff_List2=?,Buff_List3=?";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
-			pstm.setInt(1, clan.getClanId());
-			pstm.setString(2, clan.getClanName());
-			pstm.setInt(3, clan.getLeaderId());
-			pstm.setString(4, clan.getLeaderName());
-			pstm.setInt(5, clan.getCastleId());
-			pstm.setInt(6, clan.getHouseId());
-			pstm.setInt(7, clan.getAlliance());
-			pstm.setTimestamp(8, clan.getClanBirthDay());
-			pstm.setInt(9, clan.getOnlineMaxUser());
-			pstm.setString(10, "");
-			pstm.setInt(11, 0);
-			pstm.setInt(12, 0);
-			pstm.setInt(13, 0);
-			pstm.setInt(14, 0);
-			pstm.setInt(15, 0);
-			pstm.setInt(16, 0);
-			pstm.setInt(17, 0);
-			pstm.setInt(18, 0);
-			pstm.setInt(19, 0);
-			pstm.setInt(20, clan.getJoinSetting());
-			pstm.setInt(21, clan.getJoinType());
-			pstm.setString(22, Boolean.toString(clan.isBot()));
-			pstm.setInt(23, clan.getEinhasadBlessBuff());
-			pstm.setInt(24, clan.getBuffFirst());
-			pstm.setInt(25, clan.getBuffSecond());
-			pstm.setInt(26, clan.getBuffThird());
-			if (pstm.executeUpdate() != 1)
-                throw new SQLException("Clan creation did not insert exactly one row: " + clan.getClanName());
-		} catch (SQLException e) {
+		try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+            insertLegacyClanRow(con, clan, false);
+        } catch (SQLException e) {
 			_log.log(Level.SEVERE, "ClanTable createClan Error", e);
             // A failed or uncertain INSERT must never publish a memory-only clan.
             return null;
@@ -429,6 +368,44 @@ public class ClanTable {
 		return clan;
 	}
 	
+    /** Legacy creation uses zeroed persisted emblem/bless fields. Tutorial omits bot. */
+    private static void insertLegacyClanRow(Connection con, L1Clan clan, boolean tutorial) throws SQLException {
+        final String sql = "INSERT INTO clan_data SET clan_id=?, clan_name=?, leader_id=?, leader_name=?, hascastle=?, hashouse=?, alliance=?, clan_birthday=?, max_online_user=?, announcement=?, emblem_id=?, emblem_status=?,clan_exp=?,bless=?,bless_count=?,attack=?,defence=?,pvpattack=?,pvpdefence=?,join_setting=?,join_type=?,"
+                + (tutorial ? "" : "bot=?,")
+                + "EinhasadBlessBuff=?,Buff_List1=?,Buff_List2=?,Buff_List3=?";
+        try (PreparedStatement pstm = con.prepareStatement(sql)) {
+            pstm.setInt(1, clan.getClanId());
+            pstm.setString(2, clan.getClanName());
+            pstm.setInt(3, clan.getLeaderId());
+            pstm.setString(4, clan.getLeaderName());
+            pstm.setInt(5, clan.getCastleId());
+            pstm.setInt(6, clan.getHouseId());
+            pstm.setInt(7, clan.getAlliance());
+            pstm.setTimestamp(8, clan.getClanBirthDay());
+            pstm.setInt(9, clan.getOnlineMaxUser());
+            pstm.setString(10, "");
+            pstm.setInt(11, 0);
+            pstm.setInt(12, 0);
+            pstm.setInt(13, 0);
+            pstm.setInt(14, 0);
+            pstm.setInt(15, 0);
+            pstm.setInt(16, 0);
+            pstm.setInt(17, 0);
+            pstm.setInt(18, 0);
+            pstm.setInt(19, 0);
+            pstm.setInt(20, clan.getJoinSetting());
+            pstm.setInt(21, clan.getJoinType());
+            int index = 22;
+            if (!tutorial) pstm.setString(index++, Boolean.toString(clan.isBot()));
+            pstm.setInt(index++, clan.getEinhasadBlessBuff());
+            pstm.setInt(index++, clan.getBuffFirst());
+            pstm.setInt(index++, clan.getBuffSecond());
+            pstm.setInt(index, clan.getBuffThird());
+            if (pstm.executeUpdate() != 1)
+                throw new SQLException("Clan creation did not insert exactly one row: " + clan.getClanName());
+        }
+    }
+
 	public L1Clan createClan(L1PcInstance player, String clan_name) {
 		return createClan(player, clan_name, false);
 	}
