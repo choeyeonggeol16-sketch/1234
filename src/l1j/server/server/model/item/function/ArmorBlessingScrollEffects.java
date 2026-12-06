@@ -62,57 +62,16 @@ final class ArmorBlessingScrollEffects {
 
     static void 방어구축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
             CEnchantOptionDB options) {
-    if (!isOwnedScrollTarget(pc, scroll, target)) return;
-    if (target.getBless() >= 128) {
-        pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
-        return;
+        applyArmorBlessing(pc, scroll, target, options, true);
     }
-    if (target.getItem().getType2() != 2 || isAccessoryEnchantTarget(target)
-            || target.getItem().getType() == 12) {
-        pc.sendPackets("방어구에만 강화가 가능합니다 (반지,목걸이,귀걸이 제외)");
-        return;
-    }
-    if (target.isEquipped()) {
-        SC_ServerMessage.send(pc, 4302);
-        return;
-    }
-    final int roll = GameRandom.nextInt(100);
-    final int nextLevel;
-    if (roll < options.setting("방어구축복6단")) nextLevel = 6; else if (roll < options.setting("방어구축복5단")) nextLevel = 5; else nextLevel = 4;
-    final String targetName = target.getLogName();
-    try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-            User.CheckAndSetPendingUseETCItem(pc,
-                    l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
-        if (!tx.debit(scroll, 1)) return;
-        if (nextLevel != 0) tx.change(target, image -> {
-            image.setBless(0);
-            image.set_bless_level(nextLevel);
-        });
-        tx.onFailure(() -> SC_SystemMessage.send(pc, "방어구 축복 주문서 저장에 실패했습니다."));
-        CDB.RequestUseItem(pc, tx, () -> {
-            ItemActionCompletion.finishCommittedConsumable(pc, scroll);
-            try {
-                pc.sendPackets(targetName + (nextLevel != 0
-                                    ? "\\aL에 축복의 기운이 스며듭니다."
-                                    : "\\fH에 축복의 기운이 스며들지 못했습니다."));
-            } catch (RuntimeException notificationFailure) {
-                ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
-            }
-            try {
-                if (nextLevel != 0) SC_SkillSound.send(pc, pc.getId(), 8857);
-            } catch (RuntimeException notificationFailure) {
-                ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
-            }
-        });
-    } catch (RuntimeException failure) {
-        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
-                "Armor blessing prepare failed: " + pc.getId(), failure);
-        SC_SystemMessage.send(pc, "방어구 축복 주문서를 처리하지 못했습니다.");
-    }
-}
 
     static void 방어구축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
             CEnchantOptionDB options) {
+        applyArmorBlessing(pc, scroll, target, options, false);
+    }
+
+    private static void applyArmorBlessing(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options, boolean guaranteed) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
         pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -129,7 +88,11 @@ final class ArmorBlessingScrollEffects {
     }
     final int roll = GameRandom.nextInt(100);
     final int nextLevel;
-    if (roll < options.setting("방어구축복1단")) nextLevel = 1; else if (roll < options.setting("방어구축복2단")) nextLevel = 2; else if (roll < options.setting("방어구축복3단")) nextLevel = 3; else nextLevel = 0;
+    if (guaranteed) {
+        if (roll < options.setting("방어구축복6단")) nextLevel = 6; else if (roll < options.setting("방어구축복5단")) nextLevel = 5; else nextLevel = 4;
+    } else {
+        if (roll < options.setting("방어구축복1단")) nextLevel = 1; else if (roll < options.setting("방어구축복2단")) nextLevel = 2; else if (roll < options.setting("방어구축복3단")) nextLevel = 3; else nextLevel = 0;
+    }
     final String targetName = target.getLogName();
     try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
             User.CheckAndSetPendingUseETCItem(pc,

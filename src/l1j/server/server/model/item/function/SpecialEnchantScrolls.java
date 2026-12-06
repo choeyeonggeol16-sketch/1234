@@ -6,6 +6,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import java.util.logging.Logger;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
+import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
+import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -91,6 +93,32 @@ public static boolean isAccessoryEnchantTarget(L1ItemInstance target) {
     final int type = target.getItem().getType();
     return type == 9 || type == 11 || type == 8;
 }
+
+    /** Shared validation and receipt path; retain each family and scroll policy. */
+    static void applyAccessoryProtection(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options, boolean roomtis, boolean guaranteed) {
+        if (!isOwnedScrollTarget(pc, scroll, target)) return;
+        final int type = target.getItem().getType();
+        final int enchant = target.getEnchantLevel();
+        if (type < 8 || type > 12 || target.getBless() >= 128) {
+            SC_ServerMessage.send(pc, 79);
+            return;
+        }
+        if (!AccessoryEnchantCap.canStrengthen(target.getItemId(), enchant)) {
+            SC_SystemMessage.send(pc, AccessoryEnchantCap.NOTICE);
+            return;
+        }
+        final String limitKey = roomtis ? "RoomtisLevel" : "SnapperLevel";
+        if (enchant >= options.setting(limitKey)) {
+            pc.sendPackets((roomtis ? "룸티스" : "스냅퍼") + "류 악세사리는 +" + options.setting(limitKey)
+                    + (guaranteed ? " 이상 인챈트할 수 없습니다." : " 이상 보호주문서로 인챈트할 수 없습니다."));
+            pc.sendPackets("제한해제시 공지 하겠습니다.");
+            return;
+        }
+        ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target,
+                guaranteed || GameRandom.isWinning(100, options.legacyRate(roomtis ? "Roomtis" : "Sanpper", enchant)),
+                !guaranteed);
+    }
 
 static int qualityBonus(int roll, CEnchantOptionDB options) {
     for (int i = 0; i < 4; i++) {
