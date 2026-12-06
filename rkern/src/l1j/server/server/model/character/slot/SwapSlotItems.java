@@ -107,7 +107,16 @@ public final class SwapSlotItems {
         if (!inventory.tryBeginEquipmentChange()) return;
         try {
             if (!swapping && owner.getEquipment().canChangeEquipmentByRequest()) {
-                applySlot(slotNum, desired, inventory);
+                final CUserEquipment equipment = owner.getEquipment();
+                final var session = owner.getNetConnection();
+                final int stamp = owner.getSessionStamp();
+                equipment.beginPresetUiBatch();
+                try {
+                    applySlot(slotNum, desired, inventory);
+                } finally {
+                    // Includes any rollback performed by applySlot's finally block.
+                    equipment.endPresetUiBatch(session, stamp);
+                }
             }
         } finally {
             inventory.endEquipmentChange();

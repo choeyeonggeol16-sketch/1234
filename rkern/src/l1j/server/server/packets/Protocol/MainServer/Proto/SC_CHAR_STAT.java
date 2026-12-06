@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -562,6 +563,17 @@ public final class SC_CHAR_STAT extends ProtoPacket {
     }
 
     public static boolean sendCreate(L1PcInstance protoRecipient, L1PcInstance pc, int settingType, int statType) {
+        if (protoRecipient != null && protoRecipient == pc && settingType == 8) {
+            final int flag = switch (statType) {
+                case Stat_Str -> CUserEquipment.PRESET_UI_STR;
+                case Stat_Con -> CUserEquipment.PRESET_UI_CON;
+                case Stat_Dex -> CUserEquipment.PRESET_UI_DEX;
+                case Stat_Int -> CUserEquipment.PRESET_UI_INT;
+                case Stat_Wis -> CUserEquipment.PRESET_UI_WIS;
+                default -> 0;
+            };
+            if (flag != 0 && CUserEquipment.deferPresetUi(pc, flag)) return true;
+        }
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), pc, settingType, statType);
     }
 

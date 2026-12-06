@@ -5,12 +5,14 @@ import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CUserEquipment;
 
 public final class SC_SPMR {
     private SC_SPMR() {}
 
     public static boolean send(L1PcInstance pc) {
         if (pc == null || !pc.IsResistanceActive()) return false;
+        if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_MAGIC)) return true;
         int sp = pc.GetStatSp() - pc.GetStatBaseSp();
         if (pc.hasSkillEffect(l1j.server.server.model.character.skill.L1SkillId.STATUS_WISDOM_POTION)) sp -= 2;
         if (sp < -128) sp = -128;

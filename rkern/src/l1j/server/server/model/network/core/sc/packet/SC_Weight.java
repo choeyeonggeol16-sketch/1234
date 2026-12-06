@@ -2,6 +2,7 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -40,6 +41,7 @@ public final class SC_Weight {
     }
     public static boolean send(L1PcInstance pc) {
         if (pc == null || pc.getInventory() == null) return false;
+        if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_WEIGHT)) return true;
         return send(pc, pc.getInventory().getWeight100(), pc.getInventory().GetCarryingWeight(), pc.getMaxWeight());
     }
 

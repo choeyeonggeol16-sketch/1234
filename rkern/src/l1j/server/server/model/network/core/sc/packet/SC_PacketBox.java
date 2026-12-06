@@ -16,6 +16,7 @@ import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -263,6 +264,8 @@ public static void broadcastGreen(String message) {
     }
 
     public static boolean send(L1PcInstance receiver, int subCode, int value) {
+        if (subCode == ER_UpDate && receiver != null && value == receiver.getTotalER()
+                && CUserEquipment.deferPresetUi(receiver, CUserEquipment.PRESET_UI_ER)) return true;
         return sendEncoded(receiver,
                 7, subCode, value, 0, 0, 0, false, null, null, null, null, null, null, null);
     }

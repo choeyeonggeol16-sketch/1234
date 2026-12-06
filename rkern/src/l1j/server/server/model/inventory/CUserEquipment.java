@@ -24,6 +24,10 @@ import l1j.server.server.model.item.ItemEffectRegistry;
 import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
+import l1j.server.server.model.network.core.sc.packet.SC_Weight;
+import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_DelSkill;
@@ -68,6 +72,61 @@ public final class CUserEquipment {
         }
     }
 
+
+    // Only a synchronous preset swap on the inventory gate owner may defer UI.
+    // No game-state mutation, persistence or equipment-slot notification is deferred.
+    private static final int PRESET_UI_ACTIVE = 1 << 30;
+    public static final int PRESET_UI_PRIMARY = 1, PRESET_UI_STR = 1 << 1,
+            PRESET_UI_CON = 1 << 2, PRESET_UI_DEX = 1 << 3, PRESET_UI_INT = 1 << 4,
+            PRESET_UI_WIS = 1 << 5, PRESET_UI_ER = 1 << 6, PRESET_UI_DEFENSE = 1 << 7,
+            PRESET_UI_MAGIC = 1 << 8, PRESET_UI_WEIGHT = 1 << 9;
+    private volatile int presetUiState;
+
+    public void beginPresetUiBatch() {
+        if (!_owner.getInventory().isEquipmentChangeOwner() || presetUiState != 0)
+            throw new IllegalStateException("Preset UI batch requires exclusive equipment ownership");
+        presetUiState = PRESET_UI_ACTIVE;
+    }
+
+    public static boolean deferPresetUi(L1PcInstance pc, int flag) {
+        if (pc == null) return false;
+        final CUserEquipment equipment = pc.getEquipment();
+        if (equipment == null || (equipment.presetUiState & PRESET_UI_ACTIVE) == 0) return false;
+        final CUserInventory inventory = pc.getInventory();
+        if (inventory == null || !inventory.isEquipmentChangeOwner()) return false;
+        equipment.presetUiState |= flag;
+        return true;
+    }
+
+    public void endPresetUiBatch(CUserSocket session, int stamp) {
+        if (!_owner.getInventory().isEquipmentChangeOwner())
+            throw new IllegalStateException("Preset UI batch released by non-owner");
+        final int dirty = presetUiState & ~PRESET_UI_ACTIVE;
+        presetUiState = 0;
+        if (dirty == 0 || session == null || _owner.getSessionStamp() != stamp
+                || _owner.isLogoutStarted() || !session.isCurrentCharacter(_owner)) return;
+        for (int pending = dirty; pending != 0; pending &= pending - 1) {
+            if (_owner.getSessionStamp() != stamp || _owner.isLogoutStarted()
+                    || !session.isCurrentCharacter(_owner)) return;
+            try {
+                switch (Integer.lowestOneBit(pending)) {
+                    case PRESET_UI_PRIMARY -> SC_OwnCharStatus2.send(_owner);
+                    case PRESET_UI_STR -> SC_CHAR_STAT.sendCreate(_owner, _owner, 8, SC_CHAR_STAT.Stat_Str);
+                    case PRESET_UI_CON -> SC_CHAR_STAT.sendCreate(_owner, _owner, 8, SC_CHAR_STAT.Stat_Con);
+                    case PRESET_UI_DEX -> SC_CHAR_STAT.sendCreate(_owner, _owner, 8, SC_CHAR_STAT.Stat_Dex);
+                    case PRESET_UI_INT -> SC_CHAR_STAT.sendCreate(_owner, _owner, 8, SC_CHAR_STAT.Stat_Int);
+                    case PRESET_UI_WIS -> SC_CHAR_STAT.sendCreate(_owner, _owner, 8, SC_CHAR_STAT.Stat_Wis);
+                    case PRESET_UI_ER -> SC_PacketBox.send(_owner, SC_PacketBox.ER_UpDate, _owner.getTotalER());
+                    case PRESET_UI_DEFENSE -> SC_OwnCharAttrDef.send(_owner);
+                    case PRESET_UI_MAGIC -> SC_SPMR.send(_owner);
+                    case PRESET_UI_WEIGHT -> SC_Weight.send(_owner);
+                    default -> throw new IllegalStateException("Unknown preset UI flag");
+                }
+            } catch (RuntimeException notice) {
+                equipmentNoticeFailed(notice);
+            }
+        }
+    }
 
 	private final L1PcInstance _owner;
 	// PC 전용 장비 슬롯 추적
