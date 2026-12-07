@@ -1,34 +1,9 @@
 package l1j.server.server.model.character.companion.basic.skills;
 
-public class CompanionSkillEffect {
+public class CompanionSkillEffect extends CompanionSkillStats {
 	public static CompanionSkillEffect newInstance(){
 		return new CompanionSkillEffect();
 	}
-	private int m_melee_dmg;
-	private int m_melee_hit;
-	private int m_melee_cri_hit;
-	private int m_ignore_reduction;
-	private int m_blood_suck_hit;
-	private int m_blood_suck_heal;
-	private int m_regen_hp;
-	private int m_ac;
-	private int m_mr;
-	private int m_potion_hp;
-	private int m_dmg_reduction;
-	private int m_max_hp;
-	private int m_spell_dmg_multi;
-	private int m_spell_hit;
-	private double m_move_delay_reduce;
-	private double m_attack_delay_reduce;
-	private int m_fire_elemental_dmg;
-	private int m_water_elemental_dmg;
-	private int m_air_elemental_dmg;
-	private int m_earth_elemental_dmg;
-	private int m_light_elemental_dmg;
-	private int m_combo_dmg_multi;
-	private int m_spell_dmg_add;
-	private int m_attacker_effect_id;
-	private int m_target_effect_id;
 	private CompanionSkillEffect(){	
 	}
 	public CompanionSkillEffect add_melee_dmg(int melee_dmg){
@@ -222,80 +197,5 @@ public class CompanionSkillEffect {
 	public CompanionSkillEffect set_target_effect_id(int target_effect_id){
 		m_target_effect_id = target_effect_id;
 		return this;
-	}
-	public int get_melee_dmg(){
-		return m_melee_dmg;
-	}
-	public int get_melee_hit(){
-		return m_melee_hit;
-	}
-	public int get_melee_cri_hit(){
-		return m_melee_cri_hit;
-	}
-	public int get_ignore_reduction(){
-		return m_ignore_reduction;
-	}
-	public int get_blood_suck_hit(){
-		return m_blood_suck_hit;
-	}
-	public int get_blood_suck_heal(){
-		return m_blood_suck_heal;
-	}
-	public int get_regen_hp(){
-		return m_regen_hp;
-	}
-	public int get_ac(){
-		return m_ac;
-	}
-	public int get_mr(){
-		return m_mr;
-	}
-	public int get_potion_hp(){
-		return m_potion_hp;
-	}
-	public int get_dmg_reduction(){
-		return m_dmg_reduction;
-	}
-	public int get_max_hp(){
-		return m_max_hp;
-	}
-	public int get_spell_dmg_multi(){
-		return m_spell_dmg_multi;
-	}
-	public int get_spell_hit(){
-		return m_spell_hit;
-	}
-	public double get_move_delay_reduce(){
-		return m_move_delay_reduce;
-	}
-	public double get_attack_delay_reduce(){
-		return m_attack_delay_reduce;
-	}
-	public int get_fire_elemental_dmg(){
-		return m_fire_elemental_dmg;
-	}
-	public int get_water_elemental_dmg(){
-		return m_water_elemental_dmg;
-	}
-	public int get_air_elemental_dmg(){
-		return m_air_elemental_dmg;
-	}
-	public int get_earth_elemental_dmg(){
-		return m_earth_elemental_dmg;
-	}
-	public int get_light_elemental_dmg(){
-		return m_light_elemental_dmg;
-	}
-	public int get_combo_dmg_multi(){
-		return m_combo_dmg_multi;
-	}
-	public int get_spell_dmg_add(){
-		return m_spell_dmg_add;
-	}
-	public int get_attacker_effect_id(){
-		return m_attacker_effect_id;
-	}
-	public int get_target_effect_id(){
-		return m_target_effect_id;
 	}
 }
