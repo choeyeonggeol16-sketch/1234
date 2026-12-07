@@ -4,6 +4,8 @@ import java.util.Objects;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.function.BooleanSupplier;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -13,6 +15,7 @@ import l1j.server.server.model.map.L1Map;
 
 /** One dungeon generation. Callbacks retain this handle, never just its reusable map number. */
 public final class CInstantZone<T> {
+    private static final Logger LOG = Logger.getLogger(CInstantZone.class.getName());
     private static final Runnable NO_CLEANUP = () -> {};
     final CInstantZoneManager<T> manager;
     final boolean borrowed;
@@ -69,14 +72,28 @@ public final class CInstantZone<T> {
             if (socket == null || !socket.isConnected() || socket.getActiveChar() != pc) continue;
             final int playerId = pc.getId();
             synchronized (this) {
+                if (map != terrain || retiring || !cleaned) return;
                 if (evacuating == null) evacuating = new HashSet<>();
                 if (!evacuating.add(playerId)) continue;
             }
-            CIOThreadCallback.getInstance().completeSession(socket, () -> {
-                if (ownsMap() && pc.getMap() == terrain && !pc.get_teleport())
-                    pc.TeleportImmediately(x, y, destination, false);
-            }, failure -> { synchronized (this) { evacuating.remove(playerId); } });
+            try {
+                CIOThreadCallback.getInstance().completeSession(socket, () -> {
+                    if (ownsMap() && pc.getMap() == terrain && !pc.get_teleport()
+                            && pc.getNetConnection() == socket && socket.getActiveChar() == pc)
+                        pc.TeleportImmediately(x, y, destination, false);
+                }, failure -> finishEvacuation(playerId));
+            } catch (RuntimeException | LinkageError failure) {
+                // Submission itself may throw before installing its completion.
+                finishEvacuation(playerId);
+                LOG.log(Level.WARNING, "Dungeon evacuation admission failed: " + playerId, failure);
+            }
         }
+    }
+
+    private synchronized void finishEvacuation(int playerId) {
+        if (evacuating == null) return;
+        evacuating.remove(playerId);
+        if (evacuating.isEmpty()) evacuating = null;
     }
 
     void closePrepared() {
@@ -214,5 +231,8 @@ public final class CInstantZone<T> {
         return true;
     }
     synchronized void deferRetirement() { retiring = false; }
-    synchronized void released() { map = null; }
+    synchronized void released() {
+        map = null;
+        evacuating = null;
+    }
 }
