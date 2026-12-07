@@ -1,25 +1,22 @@
 package l1j.server.server.model.character.companion.basic.category;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionCategoryInfo {
 	private static HashMap<String, CompanionCategoryInfo> m_categories;
 	public static void do_load(){
 		final HashMap<String, CompanionCategoryInfo> categories = new HashMap<String, CompanionCategoryInfo>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_category");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_category")) {
 			while(rs.next()){
 				CompanionCategoryInfo cInfo = CompanionCategoryInfo.newInstance(rs);
 				categories.put(cInfo.get_category_name(), cInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionCategoryInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_category definition", failure);
 		}
 		
 		m_categories = categories;
@@ -29,7 +26,7 @@ public class CompanionCategoryInfo {
 		return m_categories.get(category_name);
 	}
 	
-	private static CompanionCategoryInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionCategoryInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_category_name(rs.getString("category_name"))
 				.set_category_value(rs.getInt("category_value"));

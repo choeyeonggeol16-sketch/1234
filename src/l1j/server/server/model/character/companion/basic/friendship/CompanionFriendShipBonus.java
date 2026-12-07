@@ -1,25 +1,22 @@
 package l1j.server.server.model.character.companion.basic.friendship;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionFriendShipBonus {
 	private static HashMap<Integer, CompanionFriendShipBonus> m_friend_ship_bonuses;
 	public static void do_load(){
 		HashMap<Integer, CompanionFriendShipBonus> friend_ship_bonuses = new HashMap<Integer, CompanionFriendShipBonus>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_friend_ship_bonus");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_friend_ship_bonus")) {
 			while(rs.next()){
 				CompanionFriendShipBonus bInfo = newInstance(rs);
 				friend_ship_bonuses.put(bInfo.get_item_id(), bInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionFriendShipBonus.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_friend_ship_bonus definition", failure);
 		}
 		m_friend_ship_bonuses = friend_ship_bonuses;
 	}
@@ -28,7 +25,7 @@ public class CompanionFriendShipBonus {
 		return m_friend_ship_bonuses.get(item_id);
 	}
 	
-	private static CompanionFriendShipBonus newInstance(ResultSet rs) throws SQLException{
+	private static CompanionFriendShipBonus newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_item_id(rs.getInt("item_id"))
 				.set_friend_ship_guage(rs.getInt("friend_ship_guage"))

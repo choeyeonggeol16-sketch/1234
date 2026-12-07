@@ -1,19 +1,16 @@
 package l1j.server.server.model.character.companion.basic.stat;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionStatEffect {
 	private static HashMap<Integer, HashMap<Integer, CompanionStatEffect>> m_stat_effects;
 	public static void do_load(){
 		HashMap<Integer, HashMap<Integer, CompanionStatEffect>> stat_effects = new HashMap<Integer, HashMap<Integer, CompanionStatEffect>>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_stat_effects");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_stat_effects")) {
 			while(rs.next()){
 				CompanionStatEffect effect = newInstance(rs);
 				HashMap<Integer, CompanionStatEffect> stats = stat_effects.get(effect.get_stat_type().to_int());
@@ -24,7 +21,7 @@ public class CompanionStatEffect {
 				stats.put(effect.get_value(), effect);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionStatEffect.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_stat_effects definition", failure);
 		}
 		m_stat_effects = stat_effects;
 	}
@@ -59,7 +56,7 @@ public class CompanionStatEffect {
 		return new_effect;
 	}
 	
-	private static CompanionStatEffect newInstance(ResultSet rs) throws SQLException{
+	private static CompanionStatEffect newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_stat(rs.getString("stat_type"))
 				.set_value(rs.getInt("value"))

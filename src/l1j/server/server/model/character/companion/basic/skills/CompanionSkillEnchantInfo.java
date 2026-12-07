@@ -1,19 +1,16 @@
 package l1j.server.server.model.character.companion.basic.skills;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.IntRange;
 
 public class CompanionSkillEnchantInfo {
 	private static HashMap<Integer, CompanionSkillEnchantInfo[]> m_enchant_info;
 	public static void do_load(){
 		final HashMap<Integer, CompanionSkillEnchantInfo[]> enchant_info = new HashMap<Integer, CompanionSkillEnchantInfo[]>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_skills_enchant");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_skills_enchant")) {
 			while(rs.next()){
 				CompanionSkillEnchantInfo eInfo = newInstance(rs);
 				CompanionSkillEnchantInfo[] array = enchant_info.get(eInfo.get_tier());
@@ -24,7 +21,7 @@ public class CompanionSkillEnchantInfo {
 				array[eInfo.get_enchant() - 1] = eInfo;
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionSkillEnchantInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_skills_enchant definition", failure);
 		}
 		m_enchant_info = enchant_info;
 	}
@@ -38,7 +35,7 @@ public class CompanionSkillEnchantInfo {
 	}
 	
 	
-	private static CompanionSkillEnchantInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionSkillEnchantInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_tier(rs.getInt("tier"))
 				.set_enchant(rs.getInt("enchant"))

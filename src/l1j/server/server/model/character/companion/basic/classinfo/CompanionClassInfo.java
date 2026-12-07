@@ -1,11 +1,10 @@
 package l1j.server.server.model.character.companion.basic.classinfo;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.character.companion.basic.category.CompanionCategoryInfo;
 import l1j.server.server.model.character.companion.basic.elemental.CompanionElemental;
 import l1j.server.server.shared.GameRandom;
@@ -14,15 +13,13 @@ public class CompanionClassInfo {
 	private static HashMap<String, CompanionClassInfo> m_companions;
 	public static void do_load(){
 		final HashMap<String, CompanionClassInfo> companions = new HashMap<String, CompanionClassInfo>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_class");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_class")) {
 			while(rs.next()){
 				CompanionClassInfo cInfo = newInstance(rs);
 				companions.put(cInfo.get_class_name(), cInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionClassInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_class definition", failure);
 		}
 		m_companions = companions;
 	}
@@ -57,7 +54,7 @@ public class CompanionClassInfo {
 		return null;
 	}
 	
-	private static CompanionClassInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionClassInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_class_name(rs.getString("class_name"))
 				.set_class_id(rs.getInt("class_id"))

@@ -1,10 +1,9 @@
 package l1j.server.server.model.character.companion.basic.skills;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 
@@ -14,9 +13,7 @@ public class CompanionSkillInfo extends CompanionSkillStats {
 	public static void do_load(){
 		final HashMap<Integer, HashMap<Integer, CompanionSkillInfo>> companion_skills = new HashMap<Integer, HashMap<Integer, CompanionSkillInfo>>();
 		final HashMap<Integer, Byte> exercise_skills = new HashMap<Integer, Byte>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_skills order by skill_id,enchant asc");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_skills")) {
 			while(rs.next()){
 				CompanionSkillInfo sInfo = newInstance(rs);
 				HashMap<Integer, CompanionSkillInfo> skills = companion_skills.get(sInfo.get_skill_id());
@@ -29,7 +26,7 @@ public class CompanionSkillInfo extends CompanionSkillStats {
 					exercise_skills.put(sInfo.get_skill_id(), Byte.MIN_VALUE);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionSkillInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_skills definition", failure);
 		}
 		m_companion_skills = companion_skills;
 		m_exercise_skills = exercise_skills;
@@ -44,7 +41,7 @@ public class CompanionSkillInfo extends CompanionSkillStats {
 		return m_exercise_skills.containsKey(skill_id);
 	}
 	
-	private static CompanionSkillInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionSkillInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_skill_id(rs.getInt("skill_id"))
 				.set_desc_num(rs.getInt("desc_num"))

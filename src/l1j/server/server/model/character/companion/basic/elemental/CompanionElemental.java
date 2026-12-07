@@ -1,25 +1,22 @@
 package l1j.server.server.model.character.companion.basic.elemental;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionElemental {
 	private static HashMap<String, CompanionElemental> m_elementals;
 	public static void do_load(){
 		final HashMap<String, CompanionElemental> elementals = new HashMap<String, CompanionElemental>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_elemental");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_elemental")) {
 			while(rs.next()){
 				CompanionElemental eInfo = CompanionElemental.newInstance(rs);
 				elementals.put(eInfo.get_element_name(), eInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionElemental.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_elemental definition", failure);
 		}
 		
 		m_elementals = elementals;
@@ -30,7 +27,7 @@ public class CompanionElemental {
 	}
 	
 	
-	private static CompanionElemental newInstance(ResultSet rs) throws SQLException{
+	private static CompanionElemental newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_element_name(rs.getString("element_name"))
 				.set_element_value(rs.getInt("element_value"));

@@ -1,20 +1,18 @@
 package l1j.server.server.model.character.companion.basic.exp;
 
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionExpPenalty {
 	private static int[] m_companion_penalties;
 	public static void do_load(){
 		int[] companion_penalties = new int[128];
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_penalty");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_penalty")) {
 			while(rs.next())
 				companion_penalties[rs.getInt("level")] = rs.getInt("penalty");
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionExpPenalty.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_penalty definition", failure);
 		}
 		m_companion_penalties = companion_penalties;
 	}

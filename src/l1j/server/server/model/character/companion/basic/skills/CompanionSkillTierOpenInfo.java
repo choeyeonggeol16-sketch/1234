@@ -1,25 +1,22 @@
 package l1j.server.server.model.character.companion.basic.skills;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionSkillTierOpenInfo {
 	private static HashMap<Integer, CompanionSkillTierOpenInfo> m_tiers_open_info;
 	public static void do_load(){
 		HashMap<Integer, CompanionSkillTierOpenInfo> tiers_open_info = new HashMap<Integer, CompanionSkillTierOpenInfo>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_skills_open");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_skills_open")) {
 			while(rs.next()){
 				CompanionSkillTierOpenInfo oInfo = newInstance(rs);
 				tiers_open_info.put(oInfo.get_tier(), oInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionSkillTierOpenInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_skills_open definition", failure);
 		}
 		m_tiers_open_info = tiers_open_info;
 	}
@@ -28,7 +25,7 @@ public class CompanionSkillTierOpenInfo {
 		return m_tiers_open_info.get(tier);
 	}
 	
-	private static CompanionSkillTierOpenInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionSkillTierOpenInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_tier(rs.getInt("tier"))
 				.set_open_cost_level(rs.getInt("open_cost_level"))

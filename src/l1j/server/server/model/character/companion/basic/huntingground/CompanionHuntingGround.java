@@ -1,25 +1,22 @@
 package l1j.server.server.model.character.companion.basic.huntingground;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionHuntingGround {
 	private static HashMap<Integer, CompanionHuntingGround> m_hunting_grounds;
 	public static void do_load(){
 		HashMap<Integer, CompanionHuntingGround> hunting_grounds = new HashMap<Integer, CompanionHuntingGround>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_hunting_ground");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_hunting_ground")) {
 			while(rs.next()){
 				CompanionHuntingGround hground = newInstance(rs);
 				hunting_grounds.put(hground.get_map_id(), hground);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionHuntingGround.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_hunting_ground definition", failure);
 		}
 		m_hunting_grounds = hunting_grounds;
 	}
@@ -28,7 +25,7 @@ public class CompanionHuntingGround {
 		return m_hunting_grounds.get(map_id);
 	}
 	
-	private static CompanionHuntingGround newInstance(ResultSet rs) throws SQLException{
+	private static CompanionHuntingGround newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_map_id(rs.getInt("map_id"))
 				.set_magnification_by_exp((double)rs.getInt("magnification_by_exp") * 0.01);

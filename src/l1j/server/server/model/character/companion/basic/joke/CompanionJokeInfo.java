@@ -1,20 +1,17 @@
 package l1j.server.server.model.character.companion.basic.joke;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.IntRange;
 
 public class CompanionJokeInfo {
 	private static HashMap<String, ArrayList<CompanionJokeInfo>> m_joke_info;
 	public static void do_load(){
 		final HashMap<String, ArrayList<CompanionJokeInfo>> joke_info = new HashMap<String, ArrayList<CompanionJokeInfo>>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_joke_effect");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_joke_effect")) {
 			while(rs.next()){
 				CompanionJokeInfo jInfo = newInstance(rs);
 				ArrayList<CompanionJokeInfo> jokes = joke_info.get(jInfo.get_class_name());
@@ -25,7 +22,7 @@ public class CompanionJokeInfo {
 				jokes.add(jInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionJokeInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_joke_effect definition", failure);
 		}
 		m_joke_info = joke_info;
 	}
@@ -43,7 +40,7 @@ public class CompanionJokeInfo {
 	}
 	
 	
-	private static CompanionJokeInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionJokeInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_class_name(rs.getString("class_name"))
 				.set_min_level(rs.getInt("min_level"))

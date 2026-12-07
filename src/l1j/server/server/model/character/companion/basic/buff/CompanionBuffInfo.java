@@ -1,10 +1,9 @@
 package l1j.server.server.model.character.companion.basic.buff;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.utils.GameUtils;
 
@@ -12,15 +11,13 @@ public class CompanionBuffInfo {
 	private static HashMap<Integer, CompanionBuffInfo> m_buffs;
 	public static void do_load(){
 		HashMap<Integer, CompanionBuffInfo> buffs = new HashMap<Integer, CompanionBuffInfo>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_buff");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_buff")) {
 			while(rs.next()){
 				CompanionBuffInfo bInfo = newInstance(rs);
 				buffs.put(bInfo.get_item_id(), bInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionBuffInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_buff definition", failure);
 		}
 		m_buffs = buffs;
 	}
@@ -85,7 +82,7 @@ public class CompanionBuffInfo {
 		return total_pvp_melee_defense;
 	}
 	
-	private static CompanionBuffInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionBuffInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_item_id(rs.getInt("item_id"))
 				.set_spell_id(rs.getInt("spell_id"))

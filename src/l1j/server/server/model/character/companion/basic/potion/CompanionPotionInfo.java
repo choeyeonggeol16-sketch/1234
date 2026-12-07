@@ -1,10 +1,9 @@
 package l1j.server.server.model.character.companion.basic.potion;
 
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -14,15 +13,13 @@ public class CompanionPotionInfo {
 	private static HashMap<Integer, CompanionPotionInfo> m_potions_info;
 	public static void do_load(){
 		HashMap<Integer, CompanionPotionInfo> potions_info = new HashMap<Integer, CompanionPotionInfo>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from companion_potion_info");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("companion_potion_info")) {
 			while(rs.next()){
 				CompanionPotionInfo pInfo = CompanionPotionInfo.newInstance(rs);
 				potions_info.put(pInfo.get_potion_id(), pInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CompanionPotionInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load companion_potion_info definition", failure);
 		}
 		m_potions_info = potions_info;
 	}
@@ -31,7 +28,7 @@ public class CompanionPotionInfo {
 		return m_potions_info.get(item_id);
 	}
 	
-	private static CompanionPotionInfo newInstance(ResultSet rs) throws SQLException{
+	private static CompanionPotionInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_potion_id(rs.getInt("potion_id"))
 				.set_potion_min_hp(rs.getInt("potion_min_hp"))
