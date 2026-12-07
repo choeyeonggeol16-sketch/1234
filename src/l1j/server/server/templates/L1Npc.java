@@ -769,11 +769,15 @@ public class L1Npc extends CWorldObject implements Cloneable {
 	public void setShapeChange(boolean a) { _isShapeChange = a; }
 	
 	private BornAction _born;
-	public void createBorn(ResultSet rs) throws SQLException{
-		_born = new BornAction();
-		_born.bornAction = rs.getInt("action");
-		_born.probability_byMillion = rs.getInt("probability") * 10000;
-	}
+	public void createBorn(ResultSet rs) throws SQLException {
+        createBorn(rs.getInt("action"), rs.getInt("probability"));
+    }
+
+    public void createBorn(int action, int probability) {
+        _born = new BornAction();
+        _born.bornAction = action;
+        _born.probability_byMillion = probability * 10000;
+    }
 	
 	public void doBornNpc(L1NpcInstance npc){
 		if(_born != null)

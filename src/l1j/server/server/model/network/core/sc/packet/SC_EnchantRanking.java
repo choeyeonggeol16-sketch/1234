@@ -106,18 +106,28 @@ private void loadRankData(int number) {
 		ResultSet rs = null;
 		try {
 			con = DatabaseFactory.getInstance().getConnection();
+            final var catalog = l1j.server.server.datatables.CObjectDB.LoadItem();
+            final int currencyId = number == 3 ? 40308 : number == 5 ? 600254 : number == 7 ? 400254 : 0;
+            if (currencyId != 0 && !catalog._etcitems.containsKey(currencyId)) return;
+            final int[] rankedIds = number == 1 ? catalog._weapons.keys()
+                    : number == 2 ? catalog._armors.keys() : null;
+            if (rankedIds != null && rankedIds.length == 0) return;
 			switch (number) {
 				case 1:
 					pstm = con.prepareStatement(
-							"SELECT enchantlvl, weapon.name, characters.char_name FROM character_items, weapon, characters WHERE character_items.item_id in(select item_id from weapon) And character_items.char_id in(select objid from characters where AccessLevel = 0) And character_items.item_id=weapon.item_id And character_items.char_id=characters.objid And count = 1 order by character_items.enchantlvl desc limit 10");
+							"SELECT i.enchantlvl, i.item_id, c.char_name FROM character_items i JOIN characters c ON i.char_id=c.objid "
+                                    + "WHERE c.AccessLevel=0 AND i.count=1 AND i.item_id IN ("
+                                    + "?,".repeat(rankedIds.length - 1) + "?) ORDER BY i.enchantlvl DESC LIMIT 10");
 					break;
 				case 2:
 					pstm = con.prepareStatement(
-							"SELECT enchantlvl, armor.name, characters.char_name FROM character_items, armor, characters WHERE character_items.item_id in(select item_id from armor) And character_items.char_id in(select objid from characters where AccessLevel = 0) And character_items.item_id=armor.item_id And character_items.char_id=characters.objid And count = 1 order by character_items.enchantlvl desc limit 10");
+							"SELECT i.enchantlvl, i.item_id, c.char_name FROM character_items i JOIN characters c ON i.char_id=c.objid "
+                                    + "WHERE c.AccessLevel=0 AND i.count=1 AND i.item_id IN ("
+                                    + "?,".repeat(rankedIds.length - 1) + "?) ORDER BY i.enchantlvl DESC LIMIT 10");
 					break;
 				case 3:
 					pstm = con.prepareStatement(
-							"SELECT count, characters.char_name FROM character_items, characters WHERE item_id in(select item_id from etcitem) And char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 40308 order by count desc limit 10");
+							"SELECT count, characters.char_name FROM character_items, characters WHERE char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 40308 order by count desc limit 10");
 					break;
 				case 4:
 					pstm = con.prepareStatement(
@@ -125,7 +135,7 @@ private void loadRankData(int number) {
 					break;
 				case 5:
 					pstm = con.prepareStatement(
-							"SELECT count, characters.char_name FROM character_items, characters WHERE item_id in(select item_id from etcitem) And char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 600254 order by count desc limit 10");
+							"SELECT count, characters.char_name FROM character_items, characters WHERE char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 600254 order by count desc limit 10");
 					break;
 				case 6:
 					pstm = con.prepareStatement(
@@ -133,7 +143,7 @@ private void loadRankData(int number) {
 					break;
 				case 7:
 					pstm = con.prepareStatement(
-							"SELECT count, characters.char_name FROM character_items, characters WHERE item_id in(select item_id from etcitem) And char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 400254 order by count desc limit 10");
+							"SELECT count, characters.char_name FROM character_items, characters WHERE char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 400254 order by count desc limit 10");
 					break;
 				case 8:
 					pstm = con.prepareStatement(
@@ -144,12 +154,15 @@ private void loadRankData(int number) {
 					break;
 			}
 
-			rs = pstm.executeQuery();
+			if (rankedIds != null) for (int index = 0; index < rankedIds.length; index++) pstm.setInt(index + 1, rankedIds[index]);
+            rs = pstm.executeQuery();
 			int i = 0;
 			if (number == 1 || number == 2) {
 				while (rs.next() && i < 10) {
 					_value[i] = rs.getInt(1);
-					_name[i] = rs.getString(2);
+					final int itemId = rs.getInt(2);
+                    final var item = number == 1 ? (l1j.server.server.templates.L1Item) catalog._weapons.get(itemId) : catalog._armors.get(itemId);
+                    _name[i] = item == null ? Integer.toString(itemId) : item.getName();
 					_name1[i] = rs.getString(3);
 					i++;
 				}

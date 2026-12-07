@@ -1,5 +1,7 @@
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.model.item.EquipmentBaseOptions;
 import l1j.server.server.model.item.drop.ItemDropStruct;
 import l1j.server.server.templates.L1Npc.DropDefinition;
@@ -13,8 +15,6 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -184,9 +184,8 @@ public final class CObjectDB {
         private static synchronized void Load() {
             final TIntObjectMap<ArrayList<ItemDropStruct>> normal = new TIntObjectHashMap<>(2048);
             final TIntObjectMap<ItemDropStruct> adena = new TIntObjectHashMap<>(1024);
-            try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-                try (PreparedStatement ps = con.prepareStatement("SELECT * FROM droplist");
-                     ResultSet rs = ps.executeQuery()) {
+            try {
+                try (var rs = CDefinitionScript.open("droplist")) {
                     while (rs.next()) {
                         final int id = rs.getInt("mobId");
                         ArrayList<ItemDropStruct> rows = normal.get(id);
@@ -197,8 +196,7 @@ public final class CObjectDB {
                         rows.add(ReadDrop(rs));
                     }
                 }
-                try (PreparedStatement ps = con.prepareStatement("SELECT * FROM droplist_adena");
-                     ResultSet rs = ps.executeQuery()) {
+                try (var rs = CDefinitionScript.open("droplist_adena")) {
                     while (rs.next()) adena.put(rs.getInt("mobId"), ReadDrop(rs));
                 }
             } catch (Exception failure) {
@@ -221,7 +219,7 @@ public final class CObjectDB {
             loaded = true;
         }
 
-        private static ItemDropStruct ReadDrop(ResultSet rs) throws SQLException {
+        private static ItemDropStruct ReadDrop(CDefinitionScript.Rows rs) throws SQLException {
             return new ItemDropStruct(rs.getInt("itemId"), rs.getInt("min"),
                     rs.getInt("max"), rs.getInt("chance"));
         }
@@ -480,13 +478,7 @@ public final class CObjectDB {
 
         private TIntObjectMap<L1EtcItem> allEtcItem(EtcItemBaseOptions definitions) {
     		TIntObjectMap<L1EtcItem> result = new TIntObjectHashMap<L1EtcItem>(3072);
-            final String sql = "SELECT item_id, name, name_id, item_type, use_type, material, weight, "
-                    + "invgfx, grdgfx, itemdesc_id, bless, trade, cant_delete, stackable, locx, locy, mapid, "
-                    + "delay_id, delay_effect, save_at_once, isEndedTimeMessage FROM etcitem";
-
-    		try (Connection con = DatabaseFactory.getInstance().getConnection();
-    			 PreparedStatement pstm = con.prepareStatement(sql);
-    			 ResultSet rs = pstm.executeQuery()) {
+            try (var rs = CDefinitionScript.open("etcitem")) {
 
     			while (rs.next()) {
     				L1EtcItem item = new L1EtcItem();
@@ -537,11 +529,7 @@ public final class CObjectDB {
 
         private TIntObjectMap<L1Weapon> allWeapon(EquipmentBaseOptions definitions, CWeaponEnchantMagic.Catalog triggers) {
     		TIntObjectMap<L1Weapon> result = new TIntObjectHashMap<L1Weapon>(512);
-            final String sql = "SELECT " + EQUIPMENT_METADATA + " FROM weapon";
-
-    		try (Connection con = DatabaseFactory.getInstance().getConnection();
-    			 PreparedStatement pstm = con.prepareStatement(sql);
-    			 ResultSet rs = pstm.executeQuery()) {
+            try (var rs = CDefinitionScript.open("weapon")) {
 
     			while (rs.next()) {
     				L1Weapon weapon = new L1Weapon();
@@ -620,11 +608,7 @@ public final class CObjectDB {
 
         private TIntObjectMap<L1Armor> allArmor(EquipmentBaseOptions definitions) {
     		TIntObjectMap<L1Armor> result = new TIntObjectHashMap<L1Armor>(1024);
-            final String sql = "SELECT " + EQUIPMENT_METADATA + ", acctype, grade FROM armor";
-
-    		try (Connection con = DatabaseFactory.getInstance().getConnection();
-    			 PreparedStatement pstm = con.prepareStatement(sql);
-    			 ResultSet rs = pstm.executeQuery()) {
+            try (var rs = CDefinitionScript.open("armor")) {
 
     			while (rs.next()) {
     				L1Armor armor = new L1Armor();
@@ -1167,11 +1151,7 @@ public final class CObjectDB {
     	}
 
     	private void loadNpcBorn() {
-    		String sql = "SELECT * FROM npc_born";
-
-    		try (Connection con = DatabaseFactory.getInstance().getConnection();
-    			 PreparedStatement pstm = con.prepareStatement(sql);
-    			 ResultSet rs = pstm.executeQuery()) {
+    		try (var rs = CDefinitionScript.open("npc_born")) {
 
     			while (rs.next()) {
     				int npcid = rs.getInt("npcid");
@@ -1180,36 +1160,23 @@ public final class CObjectDB {
     					_log.warning(String.format("[npc_born load fail] 엔피씨 아이디를 찾을 수 없습니다: %d", npcid));
     					continue;
     				}
-    				npc.createBorn(rs);
+    				npc.createBorn(rs.getInt("action"), rs.getInt("probability"));
     			}
     		} catch (Exception e) {
-                _log.log(Level.SEVERE, "NpcData loadNpcBorn error", e);
+                throw new IllegalStateException("Cannot load NPC born definitions", e);
     		}
     	}
 
     	private void loadNpcData() {
-    		String sql = "SELECT * FROM npc";
+    		try (var rs = CDefinitionScript.open("npc")) {
 
-    		try (Connection con = DatabaseFactory.getInstance().getConnection();
-    			 PreparedStatement pstm = con.prepareStatement(sql);
-    			 ResultSet rs = pstm.executeQuery()) {
-
-                ResultSetMetaData columns = rs.getMetaData();
-                int classIdColumn = 0;
-                for (int i = 1; i <= columns.getColumnCount(); i++) {
-                    if ("class_id".equalsIgnoreCase(columns.getColumnLabel(i))) {
-                        classIdColumn = i;
-                        break;
-                    }
-                }
-                if (classIdColumn == 0) {
-                    _log.warning("[NPC class_id] npc.class_id column missing; apply APPLY_Monsterbook_ClassIds.sql");
-                }
+                final boolean hasClassId = rs.hasColumn("class_id");
+                if (!hasClassId) _log.warning("[NPC class_id] npc definition class_id missing");
     			while (rs.next()) {
     				L1Npc npc = new L1Npc();
     				int npcId = rs.getInt("npcid");
     				npc.set_npcId(npcId);
-                    npc.set_class_id(classIdColumn == 0 ? 0 : rs.getInt(classIdColumn));
+                    npc.set_class_id(hasClassId ? rs.getInt("class_id") : 0);
      
     				npc.set_name(rs.getString("name"));
     				npc.set_nameid(rs.getString("nameid"));
@@ -1287,10 +1254,9 @@ public final class CObjectDB {
     				_npcs.put(npcId, npc);
     			}
     		} catch (SQLException e) {
-                _log.log(Level.SEVERE, "NpcData loadNpcData error", e);
-    		} finally {
-    			loadNpcBorn();
-    		}
+                throw new IllegalStateException("Cannot load NPC definitions", e);
+            }
+            loadNpcBorn();
     	}
 
     	public L1Npc getTemplate(int id) {
@@ -1311,19 +1277,15 @@ public final class CObjectDB {
 
     	public static Map<String, Integer> buildFamily() {
     		Map<String, Integer> result = new HashMap<String, Integer>(256);
-    		String sql = "SELECT DISTINCT(family) AS family FROM npc WHERE NOT trim(family) = ''";
-
-    		try (Connection con = DatabaseFactory.getInstance().getConnection();
-    			 PreparedStatement pstm = con.prepareStatement(sql);
-    			 ResultSet rs = pstm.executeQuery()) {
+    		try (var rs = CDefinitionScript.open("npc")) {
 
     			int id = 1;
     			while (rs.next()) {
     				String family = rs.getString("family");
-    				result.put(family, id++);
+    				if (family != null && !family.isBlank() && !result.containsKey(family)) result.put(family, id++);
     			}
     		} catch (SQLException e) {
-                _log.log(Level.SEVERE, "NpcData buildFamily error", e);
+                throw new IllegalStateException("Cannot load NPC family definitions", e);
     		}
     		return result;
     	}
@@ -1362,9 +1324,7 @@ public final class CObjectDB {
 
         private static SetData load(boolean strict) throws SQLException {
             final List<L1ArmorSets> loaded = new ArrayList<>();
-            try (Connection con = DatabaseFactory.getInstance().getConnection();
-                 PreparedStatement statement = con.prepareStatement("SELECT * FROM armor_set");
-                 ResultSet results = statement.executeQuery()) {
+            try (var results = CDefinitionScript.open("armor_set")) {
                 fillTable(results, loaded);
             }
             final SetData data = new SetData(loaded.toArray(L1ArmorSets[]::new), strict);
@@ -1372,7 +1332,7 @@ public final class CObjectDB {
             return data;
         }
 
-    	private static void fillTable(ResultSet rs, List<L1ArmorSets> loaded) throws SQLException {
+    	private static void fillTable(CDefinitionScript.Rows rs, List<L1ArmorSets> loaded) throws SQLException {
     		while (rs.next()) {
     			L1ArmorSets as = new L1ArmorSets();
     			as.setId(rs.getInt("id"));

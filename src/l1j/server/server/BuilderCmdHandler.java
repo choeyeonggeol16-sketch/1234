@@ -5613,14 +5613,36 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 	}
 
     private static final int BUILDER_SEARCH_SHOP_KEY = 0x3fffff08;
-    private static final String[] BUILDER_SEARCH_QUERIES = {
-            "SELECT item_id, name, name_id FROM etcitem WHERE name LIKE ?",
-            "SELECT item_id, name, name_id FROM weapon WHERE name LIKE ?",
-            "SELECT item_id, name, name_id FROM armor WHERE name LIKE ?",
-            "SELECT npcid, name, note FROM npc WHERE name LIKE ?",
-            "SELECT polyid, name, id FROM polymorphs WHERE name LIKE ?",
-            "SELECT gfxid, name, note FROM npc WHERE name LIKE ?"
-    };
+    private static final String[] BUILDER_SEARCH_TABLES = {"etcitem","weapon","armor","npc","polymorphs","npc"};
+    private static final String[] BUILDER_SEARCH_IDS = {"item_id","item_id","item_id","npcid","polyid","gfxid"};
+    private static final String[] BUILDER_SEARCH_DESCRIPTIONS = {"name_id","name_id","name_id","note","id","note"};
+    private record BuilderSearchRow(String id, String name, String description, int bless) {}
+
+    // GM-only search. Read the same editable definition columns, not the persistent item table.
+    private static java.util.List<BuilderSearchRow> builderSearch(int type, String pattern) throws SQLException {
+        final StringBuilder regex = new StringBuilder();
+        for (int i = 0; i < pattern.length(); i++) {
+            char ch = pattern.charAt(i);
+            if (ch == '%' ) regex.append(".*");
+            else if (ch == '_') regex.append('.');
+            else if (ch == '\\' && i + 1 < pattern.length())
+                regex.append(java.util.regex.Pattern.quote(String.valueOf(pattern.charAt(++i))));
+            else regex.append(java.util.regex.Pattern.quote(String.valueOf(ch)));
+        }
+        final var matcher = java.util.regex.Pattern.compile(regex.toString(),
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE
+                        | java.util.regex.Pattern.DOTALL).matcher("");
+        final var matches = new java.util.ArrayList<BuilderSearchRow>();
+        try (var rows = CDefinitionScript.open(BUILDER_SEARCH_TABLES[type])) {
+            while (rows.next()) {
+                final String name = rows.getString("name");
+                if (name == null || !matcher.reset(name).matches()) continue;
+                matches.add(new BuilderSearchRow(rows.getString(BUILDER_SEARCH_IDS[type]), name,
+                        rows.getString(BUILDER_SEARCH_DESCRIPTIONS[type]), type < 3 ? rows.getInt("bless") : 1));
+            }
+        }
+        return matches;
+    }
 
 
 
@@ -5632,7 +5654,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             StringTokenizer tok = new StringTokenizer(arg);
             type = Integer.parseInt(tok.nextToken());
             pattern = "%" + tok.nextToken() + "%";
-            if (type < 0 || type >= BUILDER_SEARCH_QUERIES.length) {
+            if (type < 0 || type >= BUILDER_SEARCH_TABLES.length) {
                 throw new IllegalArgumentException("Invalid item search category");
             }
         } catch (RuntimeException e) {
@@ -5655,15 +5677,12 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                                 "DELETE FROM shop WHERE npc_id=8")) {
                             clear.executeUpdate();
                         }
-                        try (PreparedStatement query = con.prepareStatement(BUILDER_SEARCH_QUERIES[type]);
-                             PreparedStatement insert = con.prepareStatement(
+                        try (PreparedStatement insert = con.prepareStatement(
                                     "INSERT INTO shop SET npc_id=?,item_id=?,order_id=?,selling_price=?,pack_count=?,purchasing_price=?,enchant=?,time_limit=?")) {
-                            query.setString(1, pattern);
-                            try (ResultSet rs = query.executeQuery()) {
-                                while (rs.next()) {
-                                    String itemId = rs.getString(1);
-                                    String itemName = rs.getString(2);
-                                    String description = rs.getString(3);
+                            for (BuilderSearchRow row : builderSearch(type, pattern)) {
+                                    String itemId = row.id();
+                                    String itemName = row.name();
+                                    String description = row.description();
                                     messages.add("[" + itemId + "]--[" + itemName + "]--" + description);
                                     insert.setInt(1, 8);
                                     insert.setString(2, itemId);
@@ -5674,7 +5693,6 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                                     insert.setInt(7, 0);
                                     insert.setString(8, "false");
                                     insert.addBatch();
-                                }
                             }
                             insert.executeBatch();
                         }
@@ -6327,246 +6345,50 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 	}
 
 	private static void BuilderFindObject(L1PcInstance pc, String type, String name) {
-		String str1 = null;
-		String str2 = null;
-		int bless = 0;
-		int count = 0;
-		Connection con = null;
-		PreparedStatement statement = null;
-		ResultSet rs = null;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			boolean error = false;
+        final int category = switch (type) {
+            case "etc" -> 0; case "무기" -> 1; case "갑옷" -> 2;
+            case "NPC" -> 3; case "변신" -> 4; default -> -1;
+        };
+        if (category < 0) {
+            SC_SystemMessage.send(pc, ".find [갑옷,무기,etc,변신,NPC] 를 입력 해주세요.");
+            return;
+        }
+        try {
+            SC_SystemMessage.send(pc, " ");
+            SC_SystemMessage.send(pc, "라인에 검색 하는 '" + name.replace("%", " ") + " ' 는" + type + "이름...");
+            final var rows = builderSearch(category, "%" + name + "%");
+            for (BuilderSearchRow row : rows) builderSendSearchResult(pc, category, row);
+            SC_SystemMessage.send(pc, "찾기 " + rows.size() + " 라인에 항목" + type + "타입。");
+        } catch (Exception e) {
+            _log.log(Level.WARNING, "GM definition search failed", e);
+        }
+    }
 
-			SC_SystemMessage.send(pc, " ");
-
-			if (type.equals("갑옷")) {
-				statement = con
-						.prepareStatement("SELECT item_id,name,bless FROM armor WHERE name Like '%"
-								+ name + "%'");
-			} else if (type.equals("무기")) {
-				statement = con
-						.prepareStatement("SELECT item_id,name,bless FROM weapon WHERE name Like '%"
-								+ name + "%'");
-			} else if (type.equals("etc")) {
-				statement = con
-						.prepareStatement("SELECT item_id,name,bless FROM etcitem WHERE name Like '%"
-								+ name + "%'");
-			} else if (type.equals("변신")) {
-				statement = con
-						.prepareStatement("SELECT polyid,name FROM polymorphs WHERE name Like '%"
-								+ name + "%'");
-			} else if (type.equals("NPC")) {
-				statement = con
-						.prepareStatement("SELECT npcid,name FROM npc WHERE name Like '%"
-								+ name + "%'");
-			} else {
-				error = true;
-				SC_SystemMessage.send(pc, ".find [갑옷,무기,etc,변신,NPC] 를 입력 해주세요.");
-			}
-			String blessed = null;
-			if (error == false) {
-				rs = statement.executeQuery();
-				SC_SystemMessage.send(pc, "라인에 검색 하는 '"
-						+ name.replace("%", " ") + " ' 는" + type + "이름...");
-				while (rs.next()) {
-					str1 = rs.getString(1);
-					str2 = rs.getString(2);
-					if (type.equals("갑옷") || type.equals("무기")
-							|| type.equals("etc")) {
-						bless = rs.getInt(3);
-						if (bless == 1) {
-							blessed = "";
-						} else if (bless == 0) {
-							blessed = "\\fR";
-						} else {
-							blessed = "\\fY";
-						}
-						SC_SystemMessage.send(pc, blessed + "번호: "
-								+ str1 + ", " + str2);
-					} else {
-						SC_SystemMessage.send(pc, "번호: " + str1 + ", "
-								+ str2);
-					}
-					count++;
-				}
-				SC_SystemMessage.send(pc, "찾기 " + count + " 라인에 항목"
-						+ type + "타입。");
-			}
-		} catch (Exception e) {
-		} finally {
-			SQLUtil.close(rs, statement, con);
-		}
-	}
+    private static void builderSendSearchResult(L1PcInstance pc, int category, BuilderSearchRow row) {
+        final String blessed = category >= 3 || row.bless() == 1 ? ""
+                : row.bless() == 0 ? "\\fR" : "\\fY";
+        SC_SystemMessage.send(pc, blessed + "번호: " + row.id() + ", " + row.name());
+    }
 
 	private static void BuilderFindObject(L1PcInstance pc, String name) {
-		String str1 = null;
-		String str2 = null;
-		int bless = 0;
-		String blessed = null;
-		Connection con = null;
-		PreparedStatement statement = null;
-		ResultSet rs = null;
-		int count1 = 0;
-		int count2 = 0;
-		int count3 = 0;
-		int count4 = 0;
-		int count5 = 0;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-
-			SC_SystemMessage.send(pc, " ");
-			SC_SystemMessage.send(pc, "라인에서 검색 한 개체 이름: '"
-					+ name.replace("%", " ") + "'");
-
-			statement = con
-					.prepareStatement("SELECT item_id,name,bless FROM armor WHERE name Like '%"
-							+ name + "%'");
-			rs = statement.executeQuery();
-			while (rs.next()) {
-				if (count1 == 0) {
-					SC_SystemMessage.send(pc, "갑옷:");
-				}
-				str1 = rs.getString(1);
-				str2 = rs.getString(2);
-				bless = rs.getInt(3);
-				if (bless == 1) {
-					blessed = "";
-				} else if (bless == 0) {
-					blessed = "\\fR";
-				} else {
-					blessed = "\\fY";
-				}
-				SC_SystemMessage.send(pc, blessed + "번호: " + str1
-						+ ", " + str2);
-				count1++;
-			}
-		} catch (Exception e) {
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(statement);
-		}
-		try {
-			statement = con
-					.prepareStatement("SELECT item_id,name,bless FROM weapon WHERE name Like '%"
-							+ name + "%'");
-			rs = statement.executeQuery();
-			while (rs.next()) {
-				if (count2 == 0) {
-					SC_SystemMessage.send(pc, "무기:");
-				}
-				str1 = rs.getString(1);
-				str2 = rs.getString(2);
-				bless = rs.getInt(3);
-				if (bless == 1) {
-					blessed = "";
-				} else if (bless == 0) {
-					blessed = "\\fR";
-				} else {
-					blessed = "\\fY";
-				}
-				SC_SystemMessage.send(pc, blessed + "번호: " + str1
-						+ ", " + str2);
-				count2++;
-			}
-		} catch (Exception e) {
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(statement);
-		}
-		try {
-			statement = con
-					.prepareStatement("SELECT item_id,name,bless FROM etcitem WHERE name Like '%"
-							+ name + "%'");
-			rs = statement.executeQuery();
-			while (rs.next()) {
-				if (count3 == 0) {
-					SC_SystemMessage.send(pc, "etc:");
-				}
-				str1 = rs.getString(1);
-				str2 = rs.getString(2);
-				bless = rs.getInt(3);
-				if (bless == 1) {
-					blessed = "";
-				} else if (bless == 0) {
-					blessed = "\\fR";
-				} else {
-					blessed = "\\fY";
-				}
-				SC_SystemMessage.send(pc, blessed + "번호: " + str1
-						+ ", " + str2);
-				count3++;
-			}
-		} catch (Exception e) {
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(statement);
-		}
-		try {
-			statement = con
-					.prepareStatement("SELECT polyid,name FROM polymorphs WHERE name Like '%"
-							+ name + "%'");
-			rs = statement.executeQuery();
-			while (rs.next()) {
-				if (count4 == 0) {
-					SC_SystemMessage.send(pc, "변신:");
-				}
-				str1 = rs.getString(1);
-				str2 = rs.getString(2);
-				SC_SystemMessage.send(pc, "번호: " + str1 + ", " + str2);
-				count4++;
-			}
-		} catch (Exception e) {
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(statement);
-		}
-		try {
-			statement = con
-					.prepareStatement("SELECT npcid,name FROM npc WHERE name Like '%"
-							+ name + "%'");
-			rs = statement.executeQuery();
-			while (rs.next()) {
-				if (count5 == 0) {
-					SC_SystemMessage.send(pc, "NPC:");
-				}
-				str1 = rs.getString(1);
-				str2 = rs.getString(2);
-				SC_SystemMessage.send(pc, "번호: " + str1 + ", " + str2);
-				count5++;
-			}
-		} catch (Exception e) {
-		} finally {
-			SQLUtil.close(rs, statement, con);
-		}
-
-		try {
-			SC_SystemMessage.send(pc, "검색 결과:");
-			String found = "";
-			if (count1 > 0) {
-				found += "갑옷: " + count1 + "、";
-			}
-			if (count2 > 0) {
-				found += "무기: " + count2 + "、";
-			}
-			if (count3 > 0) {
-				found += "etc: " + count3 + "、";
-			}
-			if (count4 > 0) {
-				found += "변신: " + count4 + "、";
-			}
-			if (count5 > 0) {
-				found += "NPC: " + count5 + "。";
-			}
-			if (found.length() > 0) {
-				found = found.substring(0, found.length() - 1) + "。";
-			} else {
-				found = " 0 개의 항목을 발견";
-			}
-			SC_SystemMessage.send(pc, found);
-		} catch (Exception e) {
-		}
-	}
+        final int[] categories = {2, 1, 0, 4, 3};
+        final String[] labels = {"갑옷", "무기", "etc", "변신", "NPC"};
+        final StringBuilder found = new StringBuilder();
+        SC_SystemMessage.send(pc, " ");
+        SC_SystemMessage.send(pc, "라인에서 검색 한 개체 이름: '" + name.replace("%", " ") + "'");
+        for (int i = 0; i < categories.length; i++) {
+            try {
+                final var rows = builderSearch(categories[i], "%" + name + "%");
+                if (rows.isEmpty()) continue;
+                SC_SystemMessage.send(pc, labels[i] + ":");
+                for (BuilderSearchRow row : rows) builderSendSearchResult(pc, categories[i], row);
+                if (!found.isEmpty()) found.append("、");
+                found.append(labels[i]).append(": ").append(rows.size());
+            } catch (Exception e) { _log.log(Level.WARNING, "GM definition search failed", e); }
+        }
+        SC_SystemMessage.send(pc, "검색 결과:");
+        SC_SystemMessage.send(pc, found.isEmpty() ? " 0 개의 항목을 발견" : found.append("。").toString());
+    }
 
 	private static void BuilderCmd_delete_items(L1PcInstance pc, String cmdName, String arg) {
 		try {
