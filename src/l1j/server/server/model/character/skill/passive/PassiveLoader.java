@@ -1,4 +1,6 @@
 package l1j.server.server.model.character.skill.passive;
+
+import l1j.server.server.model.item.CDefinitionScript;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FRUIT;
 
 import java.util.ArrayList;
@@ -55,9 +57,7 @@ public class PassiveLoader{
 	
 	private HashMap<Integer, PassiveInfo> load(){
 		HashMap<Integer, PassiveInfo> passives = new HashMap<Integer, PassiveInfo>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from passive_book_mapped");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("passive_book_mapped")) {
 			while(rs.next()){
 				try{
 					PassiveInfo pInfo = PassiveInfo.newInstance(rs);
@@ -67,7 +67,7 @@ public class PassiveLoader{
 				}
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(PassiveLoader.class, "load", failure);
+			throw new IllegalStateException("Cannot load passive book definition", failure);
 		}
 		return passives;
 	}

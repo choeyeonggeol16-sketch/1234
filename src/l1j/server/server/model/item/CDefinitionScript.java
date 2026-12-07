@@ -120,6 +120,36 @@ public final class CDefinitionScript {
         }
         public String getString(String column) throws SQLException { return getString(index(column)); }
         public boolean wasNull() { return wasNull; }
+        public boolean hasColumn(String name) { return columns.containsKey(name.toLowerCase(Locale.ROOT)); }
+        public void rewind() throws SQLException {
+            if (rows == null) throw new SQLException(source + ": closed definition");
+            position = -1; wasNull = false;
+        }
+        /** Numeric ordering is explicit for former ORDER BY queries. */
+        public void orderByInt(boolean descending, String... names) throws SQLException {
+            if (rows == null || position != -1 || names.length == 0)
+                throw new SQLException(source + ": invalid sort state");
+            final int[] indexes = new int[names.length];
+            for (int i = 0; i < indexes.length; i++) indexes[i] = index(names[i]) - 1;
+            try {
+                rows.sort((left, right) -> {
+                    for (int i : indexes) {
+                        int a = Integer.parseInt(left[i]), b = Integer.parseInt(right[i]);
+                        int order = descending ? Integer.compare(b, a) : Integer.compare(a, b);
+                        if (order != 0) return order;
+                    }
+                    return 0;
+                });
+            } catch (RuntimeException e) { throw new SQLException(source + ": invalid numeric sort key", e); }
+        }
+        public byte getByte(int c) throws SQLException { return (byte) integral(c, Byte.MIN_VALUE, Byte.MAX_VALUE); }
+        public byte getByte(String c) throws SQLException { return getByte(index(c)); }
+        public float getFloat(int c) throws SQLException {
+            float v = (float) getDouble(c);
+            if (!Float.isFinite(v)) throw new SQLException(source + ": float overflow");
+            return v;
+        }
+        public float getFloat(String c) throws SQLException { return getFloat(index(c)); }
         private SQLException invalid(int c, String s, RuntimeException error) {
             return new SQLException(source + ":" + (position + 3) + " invalid value in column " + c + ": " + s, error);
         }

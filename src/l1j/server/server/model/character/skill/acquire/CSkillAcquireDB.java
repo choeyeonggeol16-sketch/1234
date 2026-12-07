@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.skill.acquire;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -55,7 +57,9 @@ public final class CSkillAcquireDB {
 
     private record IndexedBook(String name, List<L1Skills> skills) {}
 
-    public CSkillAcquireDB(CSkillDB definitions, Connection con) throws SQLException {
+    public CSkillAcquireDB(CSkillDB definitions, Connection con) throws SQLException { this(definitions); }
+
+    public CSkillAcquireDB(CSkillDB definitions) throws SQLException {
         this.definitions = definitions;
         int mask = 0;
         for (int skillId = 1; skillId <= 24; skillId++)
@@ -75,9 +79,9 @@ public final class CSkillAcquireDB {
             books.put(book, names);
             booksByItemId.put(book, new TIntObjectHashMap<>());
         }
-        try (var query = con.prepareStatement("SELECT item_id,name FROM etcitem WHERE item_type='spellbook'");
-             var rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open("etcitem")) {
             while (rows.next()) {
+                if (!"spellbook".equalsIgnoreCase(rows.getString("item_type"))) continue;
                 int itemId = rows.getInt("item_id");
                 String name = rows.getString("name");
                 for (Book book : families) {

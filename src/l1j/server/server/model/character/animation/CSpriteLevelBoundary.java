@@ -1,14 +1,12 @@
 package l1j.server.server.model.character.animation;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntIntMap;
 import gnu.trove.map.hash.TIntIntHashMap;
-import l1j.server.DatabaseFactory;
 
 public final class CSpriteLevelBoundary {
     private static final Logger LOG = Logger.getLogger(CSpriteLevelBoundary.class.getName());
@@ -19,10 +17,7 @@ public final class CSpriteLevelBoundary {
 
     public static synchronized boolean reload() {
         TIntIntMap loaded = new TIntIntHashMap(16, 0.5f, 0, NO_OVERRIDE);
-        String query = "SELECT sprite_id, boundary_level FROM spr_boundary";
-        try (Connection connection = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement statement = connection.prepareStatement(query);
-             ResultSet rows = statement.executeQuery()) {
+        try (var rows = CDefinitionScript.open("spr_boundary")) {
             while (rows.next()) {
                 loaded.put(rows.getInt("sprite_id"), rows.getInt("boundary_level"));
             }

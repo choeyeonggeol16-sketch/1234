@@ -31,6 +31,7 @@ public class WeeklyMonsterBookInfoDB {
 	private WeeklyMonsterBookInfo[] loadWqInformations(){
 		WeeklyMonsterBookInfo[] wq_informations = new WeeklyMonsterBookInfo[128];
 		try (var rs = CDefinitionScript.open("tb_mbook_wq_information")) {
+            rs.orderByInt(true, "start_level");
 			int latest_level = 127;
 			while(rs.next()){
 				WeeklyMonsterBookInfo wqInfo = WeeklyMonsterBookInfo.newInstance(rs);

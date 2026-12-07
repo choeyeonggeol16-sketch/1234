@@ -1,14 +1,13 @@
 package l1j.server.server.model.character.skill;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import static l1j.server.server.model.character.skill.L1SkillId.FAUST_SPIRIT_SHOCK_STUN;
 import static l1j.server.server.model.character.skill.L1SkillId.MOB_RANGE_STUN_ALT_19;
 import static l1j.server.server.model.character.skill.L1SkillId.MOB_TIKAL_RANGE_STUN;
 import static l1j.server.server.model.character.skill.L1SkillId.Mob_RANGESTUN_30;
 import static l1j.server.server.model.character.skill.L1SkillId.PONOS_SHOCK_STUN;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Logger;
 
@@ -24,7 +23,7 @@ final class CNpcSkillDB {
     private final NpcMagicActions actions;
     private final TIntObjectHashMap<eKind> traits;
 
-    CNpcSkillDB(Connection con, TIntObjectHashMap<L1Skills> dedicated, NpcMagicActions actions,
+    CNpcSkillDB(TIntObjectHashMap<L1Skills> dedicated, NpcMagicActions actions,
             TIntObjectHashMap<L1Skills> shared) throws SQLException {
         this.dedicated = dedicated;
         this.actions = actions;
@@ -49,7 +48,7 @@ final class CNpcSkillDB {
             }
             return result;
         });
-        validateActions(con, shared);
+        validateActions(shared);
     }
 
     L1Skills getTemplate(int id) {
@@ -64,10 +63,10 @@ final class CNpcSkillDB {
         return actions.leverage(npcId, action, skillId);
     }
 
-    private void validateActions(Connection con, TIntObjectHashMap<L1Skills> shared) throws SQLException {
-        try (PreparedStatement query = con.prepareStatement("SELECT mobid, actNo, SkillId FROM mobskill "
-                + "WHERE type = 2 AND SkillId > 0"); ResultSet rows = query.executeQuery()) {
+    private void validateActions(TIntObjectHashMap<L1Skills> shared) throws SQLException {
+        try (var rows = CDefinitionScript.open("mobskill")) {
             while (rows.next()) {
+                if (rows.getInt("type") != 2 || rows.getInt("SkillId") <= 0) continue;
                 final int npcId = rows.getInt("mobid");
                 final int action = rows.getInt("actNo");
                 final int skillId = rows.getInt("SkillId");

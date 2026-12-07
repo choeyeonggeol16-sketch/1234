@@ -1,14 +1,12 @@
 package l1j.server.server.model.character.skill;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.HealFormula;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB;
 import l1j.server.server.model.npc.CTripleArrowArcher;
@@ -18,12 +16,6 @@ import l1j.server.server.utils.eKind;
 /** Immutable skill metadata, combat scripts and acquisition index published as one snapshot. */
 public final class CSkillDB {
     private static final Logger LOG = Logger.getLogger(CSkillDB.class.getName());
-    private static final String METADATA = """
-            SELECT skill_id, name, skill_level, skill_number, mpConsume, hpConsume, itemConsumeId,
-                itemConsumeCount, reuseDelay, buffDuration, target, target_to, type, lawful, ranged,
-                area, through, id, nameid, action_id, action_id2, action_id3, castgfx, castgfx2,
-                castgfx3, sysmsgID_happen, sysmsgID_stop, sysmsgID_fail
-            """;
 
     private final TIntObjectHashMap<L1Skills> skills;
     private final CSkillAcquireDB acquisition;
@@ -35,7 +27,7 @@ public final class CSkillDB {
     private final CTripleArrowArcher.ChanceCatalog npcTripleArrows;
     private final DoppelgangerSkillChances doppelgangerChances;
 
-    private CSkillDB(TIntObjectHashMap<L1Skills> skills, Connection con, MagicBalance magicBalance,
+    private CSkillDB(TIntObjectHashMap<L1Skills> skills, MagicBalance magicBalance,
             CMagicProbability.Catalog probability, HealFormula.Catalog healing, SkillTraitProbability.Catalog traits,
             CNpcSkillDB npcSkills, CTripleArrowArcher.ChanceCatalog npcTripleArrows,
             DoppelgangerSkillChances doppelgangerChances) throws SQLException {
@@ -47,7 +39,7 @@ public final class CSkillDB {
         this.npcSkills = npcSkills;
         this.npcTripleArrows = npcTripleArrows;
         this.doppelgangerChances = doppelgangerChances;
-        this.acquisition = new CSkillAcquireDB(this, con);
+        this.acquisition = new CSkillAcquireDB(this);
     }
 
     private static final class Holder {
@@ -78,23 +70,23 @@ public final class CSkillDB {
         final var npcActions = NpcMagicActions.loadCatalog();
         final var npcTripleArrows = CTripleArrowArcher.loadTripleArrowChances();
         final var doppelgangerChances = DoppelgangerSkillChances.load();
-        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-            final var definitions = loadTemplates(con, METADATA + "FROM skills", numbers, healing, 1024);
+        try {
+            final var definitions = loadTemplates("skills", numbers, healing, 1024);
             if (definitions.isEmpty()) throw new SQLException("Empty skill definitions");
-            final var dedicated = loadTemplates(con, METADATA + "FROM npc_skills", numbers, healing, 32);
-            final var npcSkills = new CNpcSkillDB(con, dedicated, npcActions, definitions);
-            return new CSkillDB(definitions, con, balance, probability, healing, traits, npcSkills,
+            final var dedicated = loadTemplates("npc_skills", numbers, healing, 32);
+            final var npcSkills = new CNpcSkillDB(dedicated, npcActions, definitions);
+            return new CSkillDB(definitions, balance, probability, healing, traits, npcSkills,
                     npcTripleArrows, doppelgangerChances);
         } catch (SQLException failure) {
             throw new IllegalStateException("Could not load skill definitions", failure);
         }
     }
 
-    private static TIntObjectHashMap<L1Skills> loadTemplates(Connection con, String sql,
+    private static TIntObjectHashMap<L1Skills> loadTemplates(String table,
             TIntObjectHashMap<MagicSkillNumbers> numbers, HealFormula.Catalog healing, int capacity)
             throws SQLException {
         final var definitions = new TIntObjectHashMap<L1Skills>(capacity);
-        try (PreparedStatement query = con.prepareStatement(sql); ResultSet rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open(table)) {
             while (rows.next()) {
                 final int id = rows.getInt("skill_id");
                 final MagicSkillNumbers numeric = numbers.get(id);

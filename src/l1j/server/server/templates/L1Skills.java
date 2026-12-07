@@ -1,5 +1,7 @@
 package l1j.server.server.templates;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -66,6 +68,43 @@ public final class L1Skills {
 
 
 	public L1Skills(ResultSet row, MagicSkillNumbers numbers) throws SQLException {
+		_skillId = row.getInt("skill_id");
+		_name = row.getString("name");
+		_skillLevel = row.getInt("skill_level");
+		_skillNumber = row.getInt("skill_number");
+		_mpConsume = row.getInt("mpConsume");
+		_hpConsume = row.getInt("hpConsume");
+		_itmeConsumeId = row.getInt("itemConsumeId");
+		_itmeConsumeCount = row.getInt("itemConsumeCount");
+		_reuseDelay = row.getInt("reuseDelay");
+		_buffDuration = row.getInt("buffDuration");
+		_target = row.getString("target");
+		_targetTo = row.getInt("target_to");
+		_damageValue = numbers.damageValue();
+		_damageDice = numbers.damageDice();
+		_damageDiceCount = numbers.damageDiceCount();
+		_probabilityValue = numbers.probabilityValue();
+		_probabilityDice = numbers.probabilityDice();
+		_attr = numbers.element();
+		_type = row.getInt("type");
+		_lawful = row.getInt("lawful");
+		_ranged = row.getInt("ranged");
+		_area = row.getInt("area");
+		_isThrough = row.getInt("through") != 0;
+		_id = row.getInt("id");
+		_nameId = row.getString("nameid");
+		_actionId = row.getInt("action_id");
+		_actionId2 = row.getInt("action_id2");
+		_actionId3 = row.getInt("action_id3");
+		_castGfx = row.getInt("castgfx");
+		_castGfx2 = row.getInt("castgfx2");
+		_castGfx3 = row.getInt("castgfx3");
+		_sysmsgIdHappen = row.getInt("sysmsgID_happen");
+		_sysmsgIdStop = row.getInt("sysmsgID_stop");
+		_sysmsgIdFail = row.getInt("sysmsgID_fail");
+	}
+
+	public L1Skills(CDefinitionScript.Rows row, MagicSkillNumbers numbers) throws SQLException {
 		_skillId = row.getInt("skill_id");
 		_name = row.getString("name");
 		_skillLevel = row.getInt("skill_level");

@@ -1,8 +1,7 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -10,7 +9,6 @@ import java.util.logging.Logger;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.templates.L1MobSkill;
 
 public class MobSkillTable {
@@ -21,7 +19,7 @@ public class MobSkillTable {
 	private final TIntObjectMap<L1MobSkill> _mobskills = new TIntObjectHashMap<L1MobSkill>(512);
 
 	private static class SingletonHolder {
-		private static MobSkillTable INSTANCE = new MobSkillTable();
+		private static volatile MobSkillTable INSTANCE = new MobSkillTable();
 	}
 
 	public static MobSkillTable getInstance() {
@@ -42,35 +40,17 @@ public class MobSkillTable {
 	}
 
 	private void loadMobSkillData() {
-		// Action numbers are stored slot IDs and may contain gaps.
-		TIntObjectMap<Integer> skillCounts = new TIntObjectHashMap<Integer>();
-		String sqlCount = "SELECT mobid, MAX(actNo) + 1 AS cnt FROM mobskill GROUP BY mobid";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sqlCount);
-			 ResultSet rs = pstm.executeQuery()) {
-
-			while (rs.next()) {
-				skillCounts.put(rs.getInt("mobid"), rs.getInt("cnt"));
-			}
-		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "MobSkillTable count load error", e);
-			return;
-		}
-
-		// 단 1번의 쿼리로 전체 몬스터 스킬 데이터 한 번에 로드 
-		String sqlData = """
-				SELECT mobid, actNo, mobname, type, TriRnd, TriHp, TriCompanionHp, TriRange,
-				       TriCount, ChangeTarget, `Range`, AreaWidth, AreaHeight,
-				       CASE WHEN type <> 2 THEN Leverage ELSE 0 END AS physicalLeverage,
-				       SkillId, Gfxid, Actid, SummonId, SummonMin, SummonMax, PolyId
-				FROM mobskill ORDER BY mobid, actNo
-				""";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sqlData);
-			 ResultSet rs = pstm.executeQuery()) {
-
+        // Action numbers are stored slot IDs and may contain gaps.
+        final TIntObjectMap<Integer> skillCounts = new TIntObjectHashMap<>();
+        try (var rs = CDefinitionScript.open("mobskill")) {
+            rs.orderByInt(false, "mobid", "actNo");
+            while (rs.next()) {
+                int id = rs.getInt("mobid"), slot = rs.getInt("actNo");
+                if (slot < 0 || slot == Integer.MAX_VALUE) throw new SQLException("Invalid mobskill slot");
+                Integer count = skillCounts.get(id);
+                if (count == null || slot >= count) skillCounts.put(id, slot + 1);
+            }
+            rs.rewind();
 			while (rs.next()) {
 				int mobid = rs.getInt("mobid");
 				int actNo = rs.getInt("actNo");
@@ -96,7 +76,7 @@ public class MobSkillTable {
 				mobskill.setAreaWidth(actNo, rs2Int(rs, "AreaWidth"));
 				mobskill.setAreaHeight(actNo, rs2Int(rs, "AreaHeight"));
 				if (type != L1MobSkill.TYPE_MAGIC_ATTACK) {
-					mobskill.setLeverage(actNo, rs.getInt("physicalLeverage"));
+					mobskill.setLeverage(actNo, rs.getInt("type") != 2 ? rs.getInt("Leverage") : 0);
 				}
 				mobskill.setSkillId(actNo, rs.getInt("SkillId"));
 				mobskill.setGfxid(actNo, rs.getInt("Gfxid"));
@@ -107,14 +87,13 @@ public class MobSkillTable {
 				mobskill.setPolyId(actNo, rs.getInt("PolyId"));
 			}
 
-			_log.config("몬스터 스킬 " + _mobskills.size() + "건 로드 완료");
+            _log.config("몬스터 스킬 " + _mobskills.size() + "건 로드 완료");
+        } catch (SQLException e) {
+            throw new IllegalStateException("Cannot load mobskill definition", e);
+        }
+    }
 
-		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "MobSkillTable data load error", e);
-		}
-	}
-
-	private int rs2Int(ResultSet rs, String columnName) throws SQLException {
+	private int rs2Int(CDefinitionScript.Rows rs, String columnName) throws SQLException {
 		return rs.getInt(columnName);
 	}
 

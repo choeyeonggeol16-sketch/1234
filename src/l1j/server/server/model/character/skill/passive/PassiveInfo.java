@@ -1,10 +1,22 @@
 package l1j.server.server.model.character.skill.passive;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class PassiveInfo {
 	public static PassiveInfo newInstance(ResultSet rs) throws SQLException{
+		return newInstance()
+			.setSpellBookId(rs.getInt("skill_book_id"))
+			.setPassiveId(rs.getInt("passive_id"))
+			.setPassiveName(rs.getString("name"))
+			.setClassType(rs.getString("class_type"))
+			.setUseMinLevel(rs.getInt("use_min_level"));
+			
+	}
+
+	public static PassiveInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 			.setSpellBookId(rs.getInt("skill_book_id"))
 			.setPassiveId(rs.getInt("passive_id"))
