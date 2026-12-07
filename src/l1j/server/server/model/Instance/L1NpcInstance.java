@@ -37,7 +37,10 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
+import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
@@ -1579,6 +1582,22 @@ public class L1NpcInstance extends L1Character {
 
         _spawn = null;
         super.dispose();
+    }
+
+    /** Shared normal attack entry for monster and siege catapult. */
+    protected final void attackWhenAlive(L1PcInstance pc) {
+        if (pc == null) return;
+        if (getCurrentHp() > 0 && !isDead()) {
+            CAttackAction.attackPcNpc(pc, this, true);
+        }
+    }
+
+    protected static void sendLegacyNpcTalk(L1PcInstance pc, L1NpcTalkData talking, int objid) {
+        if (pc.getLawful() < -1000) {
+            SC_NPCTalkReturn.send(pc, talking, objid, 2);
+        } else {
+            SC_NPCTalkReturn.send(pc, talking, objid, 1);
+        }
     }
 
     /** Shared legacy removal path for field objects and furniture only. */
