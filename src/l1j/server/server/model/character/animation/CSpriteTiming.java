@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.animation;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -21,6 +23,11 @@ public final class CSpriteTiming {
     private volatile CActionTiming[] actions;
 
     public static CSpriteTiming read(ResultSet row, int[] levelIndices, List<CActionTiming> entries) throws SQLException {
+        return new CSpriteTiming(row.getInt("spr_id"), row.getInt("width"), row.getInt("height"),
+                row.getInt("action_count"), levelIndices, entries);
+    }
+
+    public static CSpriteTiming read(CDefinitionScript.Rows row, int[] levelIndices, List<CActionTiming> entries) throws SQLException {
         return new CSpriteTiming(row.getInt("spr_id"), row.getInt("width"), row.getInt("height"),
                 row.getInt("action_count"), levelIndices, entries);
     }

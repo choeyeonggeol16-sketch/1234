@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.animation;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
@@ -36,6 +38,10 @@ public final class CActionTiming {
     }
 
     public static CActionTiming read(ResultSet row) throws SQLException {
+        return fromRate(row.getInt("act_id"), row.getDouble("framecount"), row.getDouble("framerate"));
+    }
+
+    public static CActionTiming read(CDefinitionScript.Rows row) throws SQLException {
         return fromRate(row.getInt("act_id"), row.getDouble("framecount"), row.getDouble("framerate"));
     }
 

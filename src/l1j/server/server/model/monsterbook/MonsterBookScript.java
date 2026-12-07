@@ -1,5 +1,7 @@
 package l1j.server.server.model.monsterbook;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 import java.util.List;
 import gnu.trove.map.hash.TIntObjectHashMap;
@@ -35,9 +37,7 @@ public final class MonsterBookScript {
     private MonsterBookScript() {
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> npcRows = new TIntObjectHashMap<>();
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> weekRows = new TIntObjectHashMap<>(3);
-        try (var connection = DatabaseFactory.getInstance().getConnection();
-             var statement = connection.prepareStatement("select * from tb_mbook_information");
-             var rs = statement.executeQuery()) {
+        try (var rs = CDefinitionScript.open("tb_mbook_information")) {
             while (rs.next()) {
                 final MonsterBookCard card = MonsterBookCard.newInstance(rs);
                 cards.put(card.getCriteriaId(), card);

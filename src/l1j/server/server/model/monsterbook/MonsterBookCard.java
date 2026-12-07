@@ -1,5 +1,7 @@
 package l1j.server.server.model.monsterbook;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.sql.ResultSet;
@@ -10,6 +12,25 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_TELEPO
 
 public class MonsterBookCard {
 	public static MonsterBookCard newInstance(ResultSet rs) throws Exception{
+		MonsterBookCard mInfo = newInstance();
+		mInfo.criteriaId = rs.getInt("criteria_id");
+		mInfo.achievementId =  MonsterBookManager.criteriaIdToAchievementId(mInfo.criteriaId, 1);
+		mInfo.npcId = rs.getInt("npc_id");
+		mInfo.npcName = rs.getString("npc_name");
+		mInfo.bookSteps[0] = rs.getInt("book_step_first");
+		mInfo.bookSteps[1] = rs.getInt("book_step_second");
+		mInfo.bookSteps[2] = rs.getInt("book_step_third");
+		mInfo.week_difficulty = rs.getInt("week_difficulty");
+		mInfo.week_completed_count = rs.getInt("week_completed_count");
+		mInfo.teleport_x = rs.getInt("tel_x");
+		mInfo.teleport_y = rs.getInt("tel_y");
+		mInfo.teleport_mapId = rs.getShort("tel_mapId");
+		mInfo.teleport_need_item_id = rs.getInt("tel_need_item_id");
+		mInfo.teleport_need_item_amount = rs.getInt("tel_need_item_amount");
+		return mInfo;
+	}
+
+    public static MonsterBookCard newInstance(CDefinitionScript.Rows rs) throws Exception{
 		MonsterBookCard mInfo = newInstance();
 		mInfo.criteriaId = rs.getInt("criteria_id");
 		mInfo.achievementId =  MonsterBookManager.criteriaIdToAchievementId(mInfo.criteriaId, 1);

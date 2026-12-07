@@ -1,5 +1,7 @@
 package l1j.server.server.model.npc.spawn.boss;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -10,7 +12,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.templates.L1Npc;
 
@@ -32,10 +33,7 @@ public final class CBossNpcMakerDB {
         var rows = new ArrayList<CNpcSpawnDefine>();
         var byPlacement = new HashMap<CBossSpawnKey, CNpcSpawnDefine>();
         var templates = new HashSet<Integer>();
-        String query = "SELECT npcid,monname,mapname,spawn_x,spawn_y,spawn_map,rnd_loc,spawn_time,"
-                + "spawn_yoil,`랜덤시간부여`,isment,ment,isyn,yn_ment,display_effect FROM spawnlist_boss_hot";
-        try (var con = DatabaseFactory.getConnectionInstance();
-                var stmt = con.prepareStatement(query); var rs = stmt.executeQuery()) {
+        try (var rs = CDefinitionScript.open("spawnlist_boss_hot")) {
             while (rs.next()) {
                 int npcId = rs.getInt("npcid");
                 L1Npc npc = CObjectDB.GetNPC(npcId);

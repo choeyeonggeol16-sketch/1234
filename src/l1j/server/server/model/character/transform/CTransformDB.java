@@ -1,6 +1,7 @@
 package l1j.server.server.model.character.transform;
 
-import java.sql.Connection;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
@@ -9,7 +10,6 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 /** Immutable lookup snapshot of the existing polymorph table. */
@@ -40,11 +40,11 @@ public final class CTransformDB {
     private final TIntObjectHashMap<CTransform> bySprite;
     private final TIntHashSet rankingSprites;
 
-    private CTransformDB(Connection con) throws SQLException {
+    private CTransformDB() throws SQLException {
         Map<String, CTransform> names = new HashMap<>();
         var sprites = new TIntObjectHashMap<CTransform>(512);
         var ranks = new TIntHashSet(64);
-        try (var query = con.prepareStatement("SELECT * FROM polymorphs"); var rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open("polymorphs")) {
             while (rows.next()) {
                 int id = rows.getInt("id");
                 int sprite = rows.getInt("polyid");
@@ -74,8 +74,8 @@ public final class CTransformDB {
     }
 
     private static CTransformDB load() {
-        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-            return new CTransformDB(con);
+        try {
+            return new CTransformDB();
         } catch (SQLException failure) {
             throw new IllegalStateException("Could not load transform definitions", failure);
         }

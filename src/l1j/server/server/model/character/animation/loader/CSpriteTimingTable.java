@@ -1,9 +1,8 @@
 package l1j.server.server.model.character.animation.loader;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.io.File;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,7 +20,6 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.animation.CActionTiming;
 import l1j.server.server.model.character.animation.EActionCodes;
@@ -54,10 +52,7 @@ public final class CSpriteTimingTable {
 
     private TIntLongMap loadSpellDelayInformation() throws SQLException {
         final TIntLongMap sps = new TIntLongHashMap(320);
-        final String sql = "SELECT skill_id, delay FROM tb_magicdelay";
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement(sql);
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open("tb_magicdelay")) {
             while (rs.next()) {
                 sps.put(rs.getInt("skill_id"), rs.getLong("delay"));
             }
@@ -114,10 +109,7 @@ public final class CSpriteTimingTable {
         final TIntObjectMap<List<CActionTiming>> actionsBySprite = loadAllActions();
 
         final TIntObjectMap<CSpriteTiming> sprInfos = new TIntObjectHashMap<>();
-        final String sql = "SELECT spr_id, width, height, action_count FROM spr_info";
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement(sql);
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open("spr_info")) {
 
             while (rs.next()) {
                 int spriteId = rs.getInt("spr_id");
@@ -129,10 +121,7 @@ public final class CSpriteTimingTable {
 
     private TIntObjectMap<List<CActionTiming>> loadAllActions() throws SQLException {
         final TIntObjectMap<List<CActionTiming>> map = new TIntObjectHashMap<>();
-        final String sql = "SELECT spr_id, act_id, framecount, framerate FROM spr_action";
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement(sql);
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open("spr_action")) {
 
             while (rs.next()) {
                 final int sprId = rs.getInt("spr_id");

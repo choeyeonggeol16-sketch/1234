@@ -1,13 +1,10 @@
 package l1j.server.server.model.item.collection.loader;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.item.collection.CollectionSpell;
-import l1j.server.server.utils.SQLUtil;
 public class CollectionSpellLoader {
 	private static CollectionSpellLoader _instance;
 	public static CollectionSpellLoader getInstance(){
@@ -22,15 +19,9 @@ public class CollectionSpellLoader {
 	
 	private HashMap<Integer, CollectionSpell> _spells;
 	private CollectionSpellLoader(){
-		Connection 			con		= null;
-		PreparedStatement 	pstm	= null;
-		ResultSet 			rs		= null;
 		CollectionSpell			sp		= null;
 		_spells						= new HashMap<Integer, CollectionSpell>(256);
-		try{
-			con		= DatabaseFactory.getInstance().getConnection();
-			pstm	= con.prepareStatement("select * from tb_mjct_spellicon");
-			rs		= pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("tb_mjct_spellicon")) {
 			while(rs.next()){
 				sp 			= new CollectionSpell();
 				sp.id		= rs.getInt("spellId") + 1;
@@ -40,11 +31,9 @@ public class CollectionSpellLoader {
 				_spells.put(sp.id, sp);
 			}
 			
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally{
-			SQLUtil.close(rs, pstm, con);
-		}
+		} catch (Exception e) {
+            throw new IllegalStateException("Cannot load collection spell definition", e);
+        }
 	}
 	
 	public CollectionSpell get(int i){

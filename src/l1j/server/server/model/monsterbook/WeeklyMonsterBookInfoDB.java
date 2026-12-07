@@ -1,5 +1,7 @@
 package l1j.server.server.model.monsterbook;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
@@ -28,9 +30,7 @@ public class WeeklyMonsterBookInfoDB {
 	
 	private WeeklyMonsterBookInfo[] loadWqInformations(){
 		WeeklyMonsterBookInfo[] wq_informations = new WeeklyMonsterBookInfo[128];
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_mbook_wq_information order by start_level desc");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_mbook_wq_information")) {
 			int latest_level = 127;
 			while(rs.next()){
 				WeeklyMonsterBookInfo wqInfo = WeeklyMonsterBookInfo.newInstance(rs);

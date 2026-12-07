@@ -1,15 +1,13 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 
 public final class MapsTable {
 
@@ -38,7 +36,7 @@ public final class MapsTable {
         final boolean is_ruler;
 		public long monster_respawn_seconds = 40000L;
 
-        MapData(ResultSet rs) throws SQLException {
+        MapData(CDefinitionScript.Rows rs) throws SQLException {
             this.mapName = rs.getString("locationname");
             this.startX = rs.getInt("startX");
             this.endX = rs.getInt("endX");
@@ -64,13 +62,14 @@ public final class MapsTable {
     private volatile Map<Integer, MapData> _maps = new HashMap<>();
 
     private MapsTable() {
-        loadMapsFromDatabase();
+        loadMapsFromScript();
     }
 
     public static MapsTable getInstance() {
         MapsTable inst = _instance;
         if (inst == null) {
             synchronized (MapsTable.class) {
+                inst = _instance;
                 inst = _instance;
                 if (inst == null) {
                     inst = new MapsTable();
@@ -81,12 +80,10 @@ public final class MapsTable {
         return inst;
     }
 
-    private void loadMapsFromDatabase() {
+    private void loadMapsFromScript() {
         final Map<Integer, MapData> tmp = new HashMap<>(512); // 대충 넉넉히
 
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement("SELECT * FROM mapids");
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open("mapids")) {
 
             while (rs.next()) {
                 final int mapId = rs.getInt("mapid");
@@ -100,7 +97,7 @@ public final class MapsTable {
             _log.config("Maps " + tmp.size());
 
         } catch (SQLException e) {
-            _log.log(Level.SEVERE, "MapsTable loadMapsFromDatabase() failed", e);
+            _log.log(Level.SEVERE, "MapsTable loadMapsFromScript() failed", e);
             // 실패 시 기존 _maps 유지(운영 안정성)
         }
     }

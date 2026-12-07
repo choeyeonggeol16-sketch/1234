@@ -1,15 +1,13 @@
 package l1j.server.server.model.character.effect.action.loader;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.effect.action.EffectModel;
 import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -52,9 +50,7 @@ public final class EffectModelLoader {
 
     private void loadSnapshot() {
         HashMap<Integer, EffectModel> next = new HashMap<>(32);
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement("select * from tb_mjeffects");
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open("tb_mjeffects")) {
             while (rs.next()) {
                 EffectModel model = new EffectModel();
                 model.setType(rs.getString("type"));
