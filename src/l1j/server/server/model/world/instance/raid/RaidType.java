@@ -1,5 +1,7 @@
 package l1j.server.server.model.world.instance.raid;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -33,6 +35,57 @@ public class RaidType {
 	private long	_raidTime;	// 레이드 시간.
 	
 	public boolean setInformation(ResultSet rs){
+		String column = null;
+		try{
+			column		= "id";
+			_id 		= rs.getInt(column);
+			
+			column 		= "name";
+			_name		= rs.getString(column);
+			
+			column		= "portal_id";
+			_portalId	= rs.getInt(column);
+			
+			column		= "max_user";
+			_maxUser	= rs.getInt(column);
+			
+			column		= "input_mapId";
+			_inputMid	= rs.getInt(column);
+			
+			column		= "input_x";
+			_inputX		= rs.getInt(column);
+			
+			column		= "input_y";
+			_inputY		= rs.getInt(column);
+			
+			column		= "out_mapId";
+			_outMid		= rs.getInt(column);
+			
+			column		= "out_x";
+			_outX		= rs.getInt(column);
+			
+			column		= "out_y";
+			_outY		= rs.getInt(column);
+			
+			column		= "mov_x";
+			_movX		= rs.getInt(column);
+			
+			column		= "mov_y";
+			_movY		= rs.getInt(column);
+			
+			column		= "raid_time";
+			_raidTime	= rs.getLong(column);
+		}catch(Exception e){
+			StringBuilder sb = new StringBuilder();
+			sb.append("RaidType at setInformation()...invalid column! ").append(column);
+			System.out.println(sb.toString());
+			e.printStackTrace();
+			return false;
+		}
+		return true;
+	}
+
+    public boolean setInformation(CDefinitionScript.Rows rs){
 		String column = null;
 		try{
 			column		= "id";

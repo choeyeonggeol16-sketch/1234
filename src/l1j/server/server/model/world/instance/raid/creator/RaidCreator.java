@@ -1,5 +1,7 @@
 package l1j.server.server.model.world.instance.raid.creator;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.logging.Logger;
@@ -36,6 +38,26 @@ public class RaidCreator {
 	}
 	
 	public boolean setInformation(ResultSet rs){
+		String column = null;
+		try{
+			column		= "needItemId";
+			_needItemId = rs.getInt(column);
+			
+			column 		= "needCount";
+			_needCount	= rs.getInt(column);
+			
+			column		= "raidId";
+			_raidId		= rs.getInt(column);
+		}catch(Exception e){
+			StringBuilder sb = new StringBuilder();
+			sb.append("RaidCreator at setInformation()...invalid column! ").append(column);
+			e.printStackTrace();
+			return false;
+		}
+		return true;
+	}
+
+    public boolean setInformation(CDefinitionScript.Rows rs){
 		String column = null;
 		try{
 			column		= "needItemId";

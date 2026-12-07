@@ -1,16 +1,13 @@
 package l1j.server.server.model.world.instance.raid.loader;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.world.instance.raid.creator.RaidCreator;
-import l1j.server.server.utils.SQLUtil;
 
 /** 레이드를 시작 RaidCreator 객체를 로드하고 로드하고 관리하는 클래스 **/
 public class RaidCreatorLoader {
@@ -39,30 +36,16 @@ public class RaidCreatorLoader {
 	}
 	
 	private void load(){
-		Connection 			con		= null;
-		PreparedStatement 	pstm 	= null;
-		ResultSet 			rs 		= null;
 		RaidCreator		creator	= null;
-		StringBuilder 		sbQry	= new StringBuilder(256);
 		_creatorMaps 				= new HashMap<Integer, RaidCreator>(4);
 
-		try{
-			sbQry.append("select * from ").append(RaidCreator.TB_NAME);
-			con 	= DatabaseFactory.getInstance().getConnection();
-			pstm 	= con.prepareStatement(sbQry.toString());
-			rs		= pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("tb_mjraid_creator_items")) {
 			while(rs.next()){
 				creator = new RaidCreator();
 				if(creator.setInformation(rs))
 					_creatorMaps.put(creator.getNeedItemId(), creator);
 			}
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
+		} catch (Exception e) { throw new IllegalStateException("Cannot load raid definitions", e); }
 	}
 	
 

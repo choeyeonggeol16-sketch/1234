@@ -1,17 +1,14 @@
 package l1j.server.server.model.world.instance.raid.loader;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossCombo;
 import l1j.server.server.model.world.instance.raid.boss.skill.RaidBossSkill;
 import l1j.server.server.shared.reflection.ConfiguredType;
-import l1j.server.server.utils.SQLUtil;
 
 /** 보스 스킬을 로드하고 관리할 클래스 **/
 public class RaidBossSkillLoader {
@@ -38,9 +35,6 @@ public class RaidBossSkillLoader {
 	private HashMap<Integer, ArrayList<RaidBossCombo>> _combos;
 	@SuppressWarnings({ "rawtypes", "unchecked" })
 	private RaidBossSkillLoader(){
-		Connection 			con			= null;
-		PreparedStatement 	pstm 		= null;
-		ResultSet 			rs 			= null;
 		RaidBossSkill		skill		= null;
 		ArrayList<RaidBossSkill> list = null;
 		int					id			= 0;
@@ -50,10 +44,7 @@ public class RaidBossSkillLoader {
 		_skills							= new HashMap<Integer, ArrayList<RaidBossSkill>>(64);
 		_combos							= new HashMap<Integer, ArrayList<RaidBossCombo>>();
 		
-		try{
-			con 	= DatabaseFactory.getInstance().getConnection();
-			pstm	= con.prepareStatement("select * from tb_mjraid_skills");
-			rs		= pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("tb_mjraid_skills")) {
 			while(rs.next()){
 				column	= "className";
 				skill 	= createSkillInstance(rs.getString(column));
@@ -101,11 +92,8 @@ public class RaidBossSkillLoader {
 				}				
 			}
 			
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-
-			pstm			= con.prepareStatement("select * from tb_mjraid_combo");
-			rs				= pstm.executeQuery();
+			} catch (Exception e) { throw new IllegalStateException("Cannot load raid skills", e); }
+        try (var rs = CDefinitionScript.open("tb_mjraid_combo")) {
 			int raidId		= 0;
 			int sid			= 0;
 			int phase		= 0;
@@ -146,13 +134,7 @@ public class RaidBossSkillLoader {
 				comboList.add(combo);
 			}
 			skillMap.clear();
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
+		} catch (Exception e) { throw new IllegalStateException("Cannot load raid definitions", e); }
 	}
 	
 	private int parseRangeType(String s){
