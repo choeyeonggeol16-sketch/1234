@@ -1,5 +1,7 @@
 package l1j.server.server.model.world.trap;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -13,7 +15,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
@@ -44,17 +45,6 @@ public class CWorldTrapDB {
 
     private record TrapSet(Map<Integer, CWorldTrapInfo> definitions, List<Placement> placements) {}
 
-    // One statement also keeps the legacy MyISAM spawn table in the same read
-    // boundary as the InnoDB definitions. The unmatched branch detects orphans.
-    private static final String LOAD_SQL = """
-            SELECT t.*, s.id AS spawn_id, s.mapId, s.locX, s.locY, s.locRndX, s.locRndY, s.count, s.span
-            FROM trap t LEFT JOIN spawnlist_trap s ON s.trapId=t.id
-            UNION ALL
-            SELECT t.*, s.id AS spawn_id, s.mapId, s.locX, s.locY, s.locRndX, s.locRndY, s.count, s.span
-            FROM spawnlist_trap s LEFT JOIN trap t ON s.trapId=t.id
-            WHERE t.id IS NULL
-            ORDER BY spawn_id, id
-            """;
 
     public static CWorldTrapDB getInstance() {
         if (instance == null) {
@@ -70,19 +60,19 @@ public class CWorldTrapDB {
         final Map<Integer, CTrap> effects = new HashMap<>();
         final List<Placement> placements = new ArrayList<>();
         final Set<Integer> spawnIds = new HashSet<>();
-        try (var connection = DatabaseFactory.getInstance().getConnection();
-                var statement = connection.prepareStatement(LOAD_SQL);
-                var rows = statement.executeQuery()) {
+        try (var definitionRows = CDefinitionScript.open("trap"); var rows = CDefinitionScript.open("spawnlist_trap")) {
+            while (definitionRows.next()) {
+                final int id = definitionRows.getInt("id");
+                if (definitionRows.wasNull() || definitions.containsKey(id)) throw invalid("Invalid trap definition " + id);
+                CWorldTrapInfo info = CWorldTrapInfo.read(definitionRows, id);
+                definitions.put(id, info);
+                effects.put(id, createEffect(info));
+            }
+            rows.orderByInt(false, "id");
             while (rows.next()) {
-                final int id = rows.getInt("id");
-                if (rows.wasNull()) throw invalid("Missing definition for placement " + rows.getInt("spawn_id"));
-                if (!definitions.containsKey(id)) {
-                    CWorldTrapInfo info = CWorldTrapInfo.read(rows, id);
-                    definitions.put(id, info);
-                    effects.put(id, createEffect(info));
-                }
-                final int spawnId = rows.getInt("spawn_id");
-                if (rows.wasNull()) continue;
+                final int spawnId = rows.getInt("id");
+                final int id = rows.getInt("trapId");
+                if (!definitions.containsKey(id)) throw invalid("Missing definition for placement " + spawnId);
                 final int mapId = rows.getInt("mapId");
                 final L1Map terrain = L1WorldMap.getInstance().findMap(mapId);
                 final int x = rows.getInt("locX"), y = rows.getInt("locY");

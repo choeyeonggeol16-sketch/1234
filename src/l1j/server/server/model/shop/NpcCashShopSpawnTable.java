@@ -1,15 +1,13 @@
 package l1j.server.server.model.shop;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -48,10 +46,7 @@ public class NpcCashShopSpawnTable {
 	}
 
 	public void load() {
-		String sql = "SELECT * FROM spawnlist_npc_cash_shop";
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("spawnlist_npc_cash_shop")) {
 
 			while (rs.next()) {
 				L1NpcShop shop = L1NpcShop.readRow(rs);

@@ -1,18 +1,15 @@
 package l1j.server.server.model.world.instance.dungeon.fanstasyisland;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.utils.L1SpawnUtil;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.utils.SQLUtil;
 
 
 public class FantasyIslandSpawn {
@@ -32,19 +29,13 @@ public class FantasyIslandSpawn {
 	}
 
 	public ArrayList<L1NpcInstance> fillSpawnTable(int mapid, int type, boolean RT) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
 		L1Npc l1npc = null;
 		L1NpcInstance field = null;
 		ArrayList<L1NpcInstance> list = null;
 		if(RT)
 			list = new ArrayList<L1NpcInstance>();
 
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM spawnlist_fantasyisland");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("spawnlist_fantasyisland")) {
 			int count = 0;
 			while(rs.next()){
 				if (type != rs.getInt("type")) continue;
@@ -75,10 +66,6 @@ public class FantasyIslandSpawn {
 			e.printStackTrace();
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
 		}
 
 		return list;

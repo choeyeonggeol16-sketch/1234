@@ -1,9 +1,8 @@
 package l1j.server.server.model.world.instance.dungeon.gludio;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import l1j.server.server.model.network.thread.CServerTimer;
@@ -11,7 +10,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.model.world.instance.CInstantZone;
@@ -108,9 +106,7 @@ public final class GludioInstanceDungeon {
         if(initialized) return;
         initialized=true;
         ArrayList<Spawn> loaded=new ArrayList<>();
-        try(Connection c=DatabaseFactory.getInstance().getConnection();
-            PreparedStatement ps=c.prepareStatement("SELECT type,attr,npc_id,locx,locy,heading,`count`,location FROM spawnlist_gludio_indun");
-            ResultSet rs=ps.executeQuery()) {
+        try (var rs = CDefinitionScript.open("spawnlist_gludio_indun")) {
             while(rs.next()) {
                 int id=rs.getInt("npc_id"), type=rs.getInt("type"), cnt=rs.getInt("count");
                 if(id<=0 || cnt<=0 || cnt>100 || CObjectDB.GetNPC(id)==null) {

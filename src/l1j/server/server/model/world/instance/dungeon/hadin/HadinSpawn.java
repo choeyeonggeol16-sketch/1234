@@ -1,20 +1,17 @@
 package l1j.server.server.model.world.instance.dungeon.hadin;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.utils.L1SpawnUtil;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.utils.SQLUtil;
 
 public class HadinSpawn {
 	
@@ -34,19 +31,13 @@ public class HadinSpawn {
 	}
 
 	public ArrayList<L1NpcInstance> fillSpawnTable(int mapid, int type, boolean RT) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
 		L1Npc l1npc = null;
 		L1NpcInstance field = null;
 		ArrayList<L1NpcInstance> list = null;
 		if(RT)
 			list = new ArrayList<L1NpcInstance>();
 
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM spawnlist_hadin");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("spawnlist_hadin")) {
 			int count = 0;
 			while(rs.next()){
 				if (type != rs.getInt("type")) continue;
@@ -91,27 +82,17 @@ public class HadinSpawn {
 			e.printStackTrace();
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
 		}
 
 		return list;
 	}
 
 	public ArrayList<L1NpcInstance> fillSpawnTable(int x, int y, int mapid, int type) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
 		L1Npc l1npc = null;
 		L1NpcInstance field = null;
 		ArrayList<L1NpcInstance> list = null;
 		list = new ArrayList<L1NpcInstance>();
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM spawnlist_hadin");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("spawnlist_hadin")) {
 			while(rs.next()){
 				if (type != rs.getInt("type")) continue;
 				for(int i = 0 ; i <= 1; i++){
@@ -136,26 +117,16 @@ public class HadinSpawn {
 			e.printStackTrace();
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
 		}
 		return list;
 	}
 
 	public HashMap<String, L1NpcInstance> fillSpawnTable2(int mapid, int type) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
 		L1Npc l1npc = null;
 		L1NpcInstance field = null;
 		HashMap<String, L1NpcInstance> list = null;
 		list = new HashMap<String, L1NpcInstance>();
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM spawnlist_hadin");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("spawnlist_hadin")) {
 			//int count = 0;
 			while(rs.next()){
 				if (type != rs.getInt("type")) continue;
@@ -186,10 +157,6 @@ public class HadinSpawn {
 			e.printStackTrace();
 		} catch (IllegalArgumentException e) {
 			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
 		}
 
 		return list;

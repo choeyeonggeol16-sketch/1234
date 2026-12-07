@@ -1,13 +1,11 @@
 package l1j.server.server.model.world.instance.dungeon.valakasroom;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
@@ -21,7 +19,6 @@ import java.util.logging.Logger;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.utils.SQLUtil;
 
 
 public class ValakasRoomSpawn {
@@ -76,21 +73,15 @@ public class ValakasRoomSpawn {
 	}
 
 	private ArrayList<L1NpcInstance> fillSpawnTable(int mapid, int type, boolean RT, boolean required) {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
 		L1Npc l1npc = null;
 		L1NpcInstance field = null;
 		ArrayList<L1NpcInstance> list = null;
 		if(RT)
 			list = new ArrayList<L1NpcInstance>();
 
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT npc_id,locx,locy,heading FROM spawnlist_valakas_room WHERE type=?");
-			pstm.setInt(1, type);
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("spawnlist_valakas_room")) {
 			while(rs.next()){
+                if (type != rs.getInt("type")) continue;
 
 				l1npc = CObjectDB.GetNPC(rs.getInt("npc_id"));
 				if (l1npc != null) {
@@ -143,10 +134,6 @@ public class ValakasRoomSpawn {
 		} catch (IllegalArgumentException e) {
 			if (required) throw new IllegalStateException("Valakas spawn table unavailable", e);
 			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
 		}
 
 		if (required && list.isEmpty()) throw new IllegalStateException("Missing Valakas spawn type " + type);

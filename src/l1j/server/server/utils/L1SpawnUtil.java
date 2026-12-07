@@ -1,5 +1,7 @@
 package l1j.server.server.utils;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -28,6 +30,20 @@ public class L1SpawnUtil {
 
     /** Initialize an already-created dungeon NPC. Publication and door policy remain with the caller. */
     public static void initializeDungeonSpawn(L1NpcInstance field, L1Npc l1npc, ResultSet rs,
+            int mapid, boolean positionFromRow, int x, int y) throws SQLException {
+        field.setId(IdFactory.getInstance().nextId());
+        field.setX(positionFromRow ? rs.getInt("locx") : x);
+        field.setY(positionFromRow ? rs.getInt("locy") : y);
+        field.setMap((short) mapid);
+        field.setHomeX(field.getX());
+        field.setHomeY(field.getY());
+        field.setHeading(rs.getInt("heading"));
+        field.setLightSize(l1npc.getLightSize());
+        field.refreshLight();
+        field.setSpawnLocation(rs.getString("location"));
+    }
+
+    public static void initializeDungeonSpawn(L1NpcInstance field, L1Npc l1npc, CDefinitionScript.Rows rs,
             int mapid, boolean positionFromRow, int x, int y) throws SQLException {
         field.setId(IdFactory.getInstance().nextId());
         field.setX(positionFromRow ? rs.getInt("locx") : x);

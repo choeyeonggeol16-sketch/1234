@@ -1,9 +1,8 @@
 package l1j.server.server.model.shop;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,7 +14,6 @@ import l1j.server.server.model.inventory.CInventory;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.event.CEvent;
@@ -115,11 +113,8 @@ public class NpcShopManager {
     }
 
     private boolean loadTable(Map<Integer, List<ShopEntry>> map, String table) {
-        final String sql = "SELECT npc_id, item_id, selling_price, purchasing_price, count, enchant"
-                + " FROM " + table + " ORDER BY npc_id, item_id";
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement(sql);
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open(table)) {
+            rs.orderByInt(false, "npc_id", "item_id");
 
             while (rs.next()) {
                 int npcId = rs.getInt("npc_id");
@@ -199,10 +194,7 @@ public class NpcShopManager {
     }
 
     private void loadSpawns(List<L1NpcShop> out, String table) {
-        final String sql = "SELECT npc_id, name, locx, locy, mapid, heading, title, shop_name FROM " + table;
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement(sql);
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open(table)) {
 
             while (rs.next()) {
                 L1NpcShop shop = L1NpcShop.readRow(rs);

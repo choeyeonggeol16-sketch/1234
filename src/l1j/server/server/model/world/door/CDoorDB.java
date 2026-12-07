@@ -1,8 +1,7 @@
 package l1j.server.server.model.world.door;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +10,6 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
@@ -26,7 +24,7 @@ public final class CDoorDB {
 
     private record Definition(int id, int sprite, int x, int y, L1Map map, int direction,
                               int left, int right, int hp, int keeper) {
-        static Definition Read(ResultSet row) throws SQLException {
+        static Definition Read(CDefinitionScript.Rows row) throws SQLException {
             int mapId = row.getInt("mapid");
             Definition definition = new Definition(row.getInt("id"), row.getInt("gfxid"),
                     row.getInt("locx"), row.getInt("locy"), L1WorldMap.getInstance().findMap(mapId),
@@ -122,11 +120,8 @@ public final class CDoorDB {
 
     private static List<Definition> ReadDefinitions() throws SQLException {
         List<Definition> definitions = new ArrayList<>();
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement query = con.prepareStatement(
-                     "SELECT id,gfxid,locx,locy,mapid,direction,left_edge_location,right_edge_location,hp,keeper "
-                             + "FROM spawnlist_door ORDER BY id");
-             ResultSet rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open("spawnlist_door")) {
+            rows.orderByInt(false, "id");
             while (rows.next()) definitions.add(Definition.Read(rows));
         }
         return definitions;
