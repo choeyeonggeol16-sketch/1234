@@ -2,6 +2,7 @@
 package l1j.server.swing;
 
 import l1j.server.server.datatables.CObjectDB;
+import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -26,30 +27,31 @@ public class infomation extends javax.swing.JFrame {
 	private ImageIcon logo =  new ImageIcon("data/img/logo.jpg");			// 매니져 로도이미지
 	private ImageIcon king_e;
 	
-	private L1PcInstance pc;
     /** Creates new form NewJFrame */
     public infomation(L1PcInstance pcc) {
-		pc = pcc;
-        initComponents();	
+        initComponents(pcc);
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);	
         this.setSize(274, this.getHeight()); // 274
         this.setLocation(300, 300);
 		this.setResizable(false);
 		this.setVisible(true);
-        requestPrivateWarehouseView();
-        requestClanWarehouseView();
+        requestPrivateWarehouseView(pcc.getAccountName());
+        final L1Clan clan = pcc.getClan();
+        if (clan != null) requestClanWarehouseView(clan.getClanName());
     }
 
     // The administrator is a read-only observer, not a player warehouse view.
-    private void requestPrivateWarehouseView() {
+    private void requestPrivateWarehouseView(final String owner) {
         if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
-            javax.swing.SwingUtilities.invokeLater(this::requestPrivateWarehouseView);
+            javax.swing.SwingUtilities.invokeLater(() -> requestPrivateWarehouseView(owner));
             return;
         }
         if (!isShowing()) return;
         final javax.swing.table.TableModel model = jTable3.getModel();
+        final WeakReference<infomation> viewRef = new WeakReference<>(this);
+        final WeakReference<javax.swing.table.TableModel> modelRef = new WeakReference<>(model);
         final int tab = jTabbedPane1.indexOfComponent(jScrollPane3);
         if (tab < 0) return;
-        final String owner = pc.getAccountName();
         final int rowLimit = model.getRowCount();
         jTabbedPane1.setTitleAt(tab, "창고(조회중)");
         try {
@@ -57,13 +59,13 @@ public class infomation extends javax.swing.JFrame {
             // warehouse lease, item registration or CIO callback is required.
             CacheD.getInstance().submitDbJobOrdered(CacheD.accountOrderKey(owner), () -> {
                 try {
-                    completePrivateWarehouseView(model, readPrivateWarehouseRows(owner, rowLimit), null);
+                    completePrivateWarehouseView(viewRef, modelRef, readPrivateWarehouseRows(owner, rowLimit), null);
                 } catch (Exception failure) {
-                    completePrivateWarehouseView(model, null, failure);
+                    completePrivateWarehouseView(viewRef, modelRef, null, failure);
                 }
             });
         } catch (RuntimeException failure) {
-            completePrivateWarehouseView(model, null, failure);
+            completePrivateWarehouseView(viewRef, modelRef, null, failure);
         }
     }
 
@@ -88,40 +90,42 @@ public class infomation extends javax.swing.JFrame {
         return rows;
     }
 
-    private void completePrivateWarehouseView(javax.swing.table.TableModel model, Object[][] rows, Exception failure) {
+    private static void completePrivateWarehouseView(WeakReference<infomation> viewRef,
+            WeakReference<javax.swing.table.TableModel> modelRef, Object[][] rows, Exception failure) {
         if (failure != null) {
             java.util.logging.Logger.getLogger(infomation.class.getName()).log(
                     java.util.logging.Level.WARNING, "Administrator warehouse inspection failed", failure);
         }
         javax.swing.SwingUtilities.invokeLater(() -> {
-            if (!isShowing() || jTable3.getModel() != model) return;
-            final int tab = jTabbedPane1.indexOfComponent(jScrollPane3);
+            final infomation view = viewRef.get();
+            final javax.swing.table.TableModel model = modelRef.get();
+            if (view == null || model == null || !view.isShowing() || view.jTable3.getModel() != model) return;
+            final int tab = view.jTabbedPane1.indexOfComponent(view.jScrollPane3);
             if (tab < 0) return;
             if (rows == null) {
-                jTabbedPane1.setTitleAt(tab, "창고(실패)");
-                jTabbedPane1.setToolTipTextAt(tab, "창고 조회 실패. 창을 다시 열어 주세요.");
+                view.jTabbedPane1.setTitleAt(tab, "창고(실패)");
+                view.jTabbedPane1.setToolTipTextAt(tab, "창고 조회 실패. 창을 다시 열어 주세요.");
                 return;
             }
             for (int row = 0; row < Math.min(rows.length, model.getRowCount()); row++) {
                 for (int col = 0; col < 4; col++) model.setValueAt(rows[row][col], row, col);
             }
-            jTabbedPane1.setTitleAt(tab, "창고");
-            jTabbedPane1.setToolTipTextAt(tab, null);
+            view.jTabbedPane1.setTitleAt(tab, "창고");
+            view.jTabbedPane1.setToolTipTextAt(tab, null);
         });
     }
 
-    private void requestClanWarehouseView() {
+    private void requestClanWarehouseView(final String owner) {
         if (!javax.swing.SwingUtilities.isEventDispatchThread()) {
-            javax.swing.SwingUtilities.invokeLater(this::requestClanWarehouseView);
+            javax.swing.SwingUtilities.invokeLater(() -> requestClanWarehouseView(owner));
             return;
         }
         if (!isShowing()) return;
-        final L1Clan clan = pc.getClan();
-        if (clan == null) return;
         final javax.swing.table.TableModel model = jTable5.getModel();
+        final WeakReference<infomation> viewRef = new WeakReference<>(this);
+        final WeakReference<javax.swing.table.TableModel> modelRef = new WeakReference<>(model);
         final int tab = jTabbedPane1.indexOfComponent(jLayeredPane2);
         if (tab < 0) return;
-        final String owner = clan.getClanName();
         final int limit = model.getRowCount();
         jTabbedPane1.setTitleAt(tab, "혈맹(조회중)");
         try {
@@ -141,25 +145,28 @@ public class infomation extends javax.swing.JFrame {
                             rows[row][3] = result.getInt(4);
                         }
                     }
-                    completeClanWarehouseView(model, rows, null);
+                    completeClanWarehouseView(viewRef, modelRef, rows, null);
                 } catch (Exception failure) {
-                    completeClanWarehouseView(model, null, failure);
+                    completeClanWarehouseView(viewRef, modelRef, null, failure);
                 }
             });
-        } catch (RuntimeException failure) { completeClanWarehouseView(model, null, failure); }
+        } catch (RuntimeException failure) { completeClanWarehouseView(viewRef, modelRef, null, failure); }
     }
 
-    private void completeClanWarehouseView(javax.swing.table.TableModel model, Object[][] rows, Exception failure) {
+    private static void completeClanWarehouseView(WeakReference<infomation> viewRef,
+            WeakReference<javax.swing.table.TableModel> modelRef, Object[][] rows, Exception failure) {
         if (failure != null) java.util.logging.Logger.getLogger(infomation.class.getName()).log(
                 java.util.logging.Level.WARNING, "Administrator pledge warehouse inspection failed", failure);
         javax.swing.SwingUtilities.invokeLater(() -> {
-            if (!isShowing() || jTable5.getModel() != model) return;
-            final int tab = jTabbedPane1.indexOfComponent(jLayeredPane2);
+            final infomation view = viewRef.get();
+            final javax.swing.table.TableModel model = modelRef.get();
+            if (view == null || model == null || !view.isShowing() || view.jTable5.getModel() != model) return;
+            final int tab = view.jTabbedPane1.indexOfComponent(view.jLayeredPane2);
             if (tab < 0) return;
-            if (rows == null) { jTabbedPane1.setTitleAt(tab, "혈맹(조회 실패)"); return; }
+            if (rows == null) { view.jTabbedPane1.setTitleAt(tab, "혈맹(조회 실패)"); return; }
             for (int row = 0; row < Math.min(rows.length, model.getRowCount()); row++)
                 for (int col = 0; col < 4; col++) model.setValueAt(rows[row][col], row, col);
-            jTabbedPane1.setTitleAt(tab, "혈맹");
+            view.jTabbedPane1.setTitleAt(tab, "혈맹");
         });
     }
 
@@ -170,7 +177,7 @@ public class infomation extends javax.swing.JFrame {
      */
     @SuppressWarnings({ "unchecked", "serial" })
 
-    private void initComponents() {
+    private void initComponents(L1PcInstance pc) {
 
         popup = new javax.swing.JPopupMenu();
         jMenuItem1 = new javax.swing.JMenuItem();
@@ -841,7 +848,7 @@ private void jMenuItem2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
 }
 
 private void jMenuItem3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItem2ActionPerformed
-	this.setVisible(false);	
+	dispose();	
 	//chocco.inf = false;
 }
 
