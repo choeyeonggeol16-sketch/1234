@@ -1581,6 +1581,29 @@ public class L1NpcInstance extends L1Character {
         super.dispose();
     }
 
+    /** Shared legacy removal path for field objects and furniture only. */
+    protected final void deleteFieldOrFurnitureObject() {
+        _destroyed = true;
+        final var inventory = getInventoryIfPresent();
+        if (inventory != null) inventory.clearItems();
+        CWorld.getInstance().removeVisibleObject(this);
+        CWorld.getInstance().removeObject(this);
+        try {
+            try (var sharedRemove = new CAsyncSendConstBuffer(
+                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+                for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
+                    if (pc == null) {
+                        continue;
+                    }
+                    pc.removeKnownObject(this);
+                    CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
+                }
+            }
+        } finally {
+            removeAllKnownObjects();
+        }
+    }
+
     public void deleteMe() {
         OnEffectThread.cancelNpc(this);
         synchronized (this) {
