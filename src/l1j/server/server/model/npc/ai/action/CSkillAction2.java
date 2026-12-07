@@ -755,87 +755,87 @@ public final class CSkillAction2 {
         int sz = 0;
         boolean includesMainTarget = false;
 
-        if (e.areaHeight > 0) {
-            final ArrayList<CWorldObject> olist =
-                    CWorld.getInstance()
-                            .getVisibleBoxObjects(
-                                    attacker,
-                                    attacker.getHeading(),
-                                    e.areaWidth,
-                                    e.areaHeight);
-
-            if (olist != null) {
-                for (int k = 0, osz = olist.size();
-                        k < osz;
-                        k++) {
-
-                    final CWorldObject obj = olist.get(k);
-
-                    if (!(obj instanceof L1Character)) {
-                        continue;
-                    }
-
-                    final L1Character cha =
-                            (L1Character) obj;
-
-                    if (cha == null || cha.isDead()) {
-                        continue;
-                    }
-
-                    if (!attacker.glanceCheck(
-                            cha.getX(),
-                            cha.getY())) {
-                        continue;
-                    }
-
-                    if (!filterPhysicalAoETarget(
-                            attacker,
-                            mainTarget,
-                            cha)) {
-                        continue;
-                    }
-
-                    boolean dup = false;
-
-                    for (int j = 0; j < sz; j++) {
-                        if (buf[j] == cha) {
-                            dup = true;
-                            break;
-                        }
-                    }
-
-                    if (dup) {
-                        continue;
-                    }
-
-                    if (sz >= buf.length) {
-                        buf = growCharBuf(buf);
-                        AOE_BUF.set(buf);
-                    }
-
-                    buf[sz++] = cha;
-                    if (cha == mainTarget) includesMainTarget = true;
-                }
-            }
-
-        } else {
-            if (sz >= buf.length) {
-                buf = growCharBuf(buf);
-                AOE_BUF.set(buf);
-            }
-
-            buf[sz++] = mainTarget;
-        }
-
-        if (sz == 0) {
-            return false;
-        }
-
-        // The designated target can be excluded by AoE geometry/LOS filtering.
-        // Render once against the first eligible victim instead of a silent hit.
-        final L1Character animationTarget = (e.areaHeight > 0 && !includesMainTarget)
-                ? buf[0] : mainTarget;
         try {
+            if (e.areaHeight > 0) {
+                final ArrayList<CWorldObject> olist =
+                        CWorld.getInstance()
+                                .getVisibleBoxObjects(
+                                        attacker,
+                                        attacker.getHeading(),
+                                        e.areaWidth,
+                                        e.areaHeight);
+
+                if (olist != null) {
+                    for (int k = 0, osz = olist.size();
+                            k < osz;
+                            k++) {
+
+                        final CWorldObject obj = olist.get(k);
+
+                        if (!(obj instanceof L1Character)) {
+                            continue;
+                        }
+
+                        final L1Character cha =
+                                (L1Character) obj;
+
+                        if (cha == null || cha.isDead()) {
+                            continue;
+                        }
+
+                        if (!attacker.glanceCheck(
+                                cha.getX(),
+                                cha.getY())) {
+                            continue;
+                        }
+
+                        if (!filterPhysicalAoETarget(
+                                attacker,
+                                mainTarget,
+                                cha)) {
+                            continue;
+                        }
+
+                        boolean dup = false;
+
+                        for (int j = 0; j < sz; j++) {
+                            if (buf[j] == cha) {
+                                dup = true;
+                                break;
+                            }
+                        }
+
+                        if (dup) {
+                            continue;
+                        }
+
+                        if (sz >= buf.length) {
+                            buf = growCharBuf(buf);
+                            AOE_BUF.set(buf);
+                        }
+
+                        buf[sz++] = cha;
+                        if (cha == mainTarget) includesMainTarget = true;
+                    }
+                }
+
+            } else {
+                if (sz >= buf.length) {
+                    buf = growCharBuf(buf);
+                    AOE_BUF.set(buf);
+                }
+
+                buf[sz++] = mainTarget;
+            }
+
+            if (sz == 0) {
+                return false;
+            }
+
+            // The designated target can be excluded by AoE geometry/LOS filtering.
+            // Render once against the first eligible victim instead of a silent hit.
+            final L1Character animationTarget = (e.areaHeight > 0 && !includesMainTarget)
+                    ? buf[0] : mainTarget;
             for (int i = 0; i < sz; i++) {
                 final L1Character t = buf[i];
 
