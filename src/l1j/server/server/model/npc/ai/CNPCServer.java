@@ -201,6 +201,10 @@ public final class CNPCServer {
         if (npc == null || !_running) {
             return;
         }
+        if (npc.isDestroyed()) {
+            postUnregister(npc);
+            return;
+        }
         if (!npc.aiEngineTryQueueRegister()) return;
         final Shard shard = _shards[shardIndex(npc)];
         shard._register.offer(npc);
@@ -219,14 +223,19 @@ public final class CNPCServer {
         if (npc == null || !_running) {
             return;
         }
-        if (!npc.aiEngineTryQueueUnregister()) return;
-        final Shard shard = _shards[shardIndex(npc)];
-        shard._unregister.offer(npc);
-        shard.signalWork();
+        postUnregister(npc);
     
         } finally {
             endPost(producer);
         }
+    }
+
+    /** Already admitted producer; share the existing high-priority removal ticket. */
+    private void postUnregister(L1NpcInstance npc) {
+        if (!npc.aiEngineTryQueueUnregister()) return;
+        final Shard shard = _shards[shardIndex(npc)];
+        shard._unregister.offer(npc);
+        shard.signalWork();
     }
 
     /**
@@ -968,6 +977,10 @@ public final class CNPCServer {
             while (count++ < COMMAND_DRAIN_BUDGET
                     && (npc = _register.poll()) != null) {
                 npc.aiEngineClearQueuedRegister();
+                if (npc.isDestroyed()) {
+                    unlink(npc);
+                    continue;
+                }
                 npc.refreshTimedChatFromOwner(System.currentTimeMillis());
                 if (npc.aiEngineIsRunning() && npc.aiEngineDeadlineMs() <= 0L) {
                     npc.aiEngineDeadlineMs(System.currentTimeMillis() + 1L);
@@ -1010,16 +1023,22 @@ public final class CNPCServer {
                                 failure);
                     }
                 }
-                if (npc.npcActionHasDeferredCancel()) {
-                    synchronized (npc) {
-                        // Resurrection may have retired the pending request.
-                        if (npc.npcActionConsumeDeferredCancel()) {
-                            CCreatureController.cancelFromAi(npc);
-                            npc.npcControllerDisarm();
+                try {
+                    if (npc.npcActionHasDeferredCancel()) {
+                        synchronized (npc) {
+                            // Resurrection may have retired the pending request.
+                            if (npc.npcActionConsumeDeferredCancel()) {
+                                CCreatureController.cancelFromAi(npc);
+                                npc.npcControllerDisarm();
+                            }
                         }
                     }
+                    npc.npcActionApplyDeferredArm();
+                } catch (RuntimeException | LinkageError failure) {
+                    // An action cleanup failure must not consume the only
+                    // wake carrying a mandatory death settlement.
+                    _log.log(Level.SEVERE, "[NPC-ACTION] deferred command failure shard=" + _id, failure);
                 }
-                npc.npcActionApplyDeferredArm();
                 try {
                     npc.DispatchDeathSettlement();
                 } catch (Throwable failure) {
