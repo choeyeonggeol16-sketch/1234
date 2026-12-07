@@ -1,8 +1,9 @@
 package l1j.server.server.model.character.combat.arena.loader;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.trap.AbstractTrap;
 import l1j.server.server.shared.GameRandom;
 
@@ -21,14 +22,7 @@ public class CombatTrapsLoader{
 		}
 	}
 
-	public static void reload(){
-		CombatTrapsLoader old = _instance;
-		_instance = new CombatTrapsLoader();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
+	public static synchronized void reload() { _instance = new CombatTrapsLoader(); }
 
 	private ArrayList<AbstractTrap> _traps;
 	private CombatTrapsLoader(){
@@ -37,13 +31,11 @@ public class CombatTrapsLoader{
 	
 	private ArrayList<AbstractTrap> load(){
 		ArrayList<AbstractTrap> traps = new ArrayList<AbstractTrap>(4);
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_combat_traps");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_combat_traps")) {
 			while(rs.next())
 				traps.add(AbstractTrap.newInstance(rs));
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CombatTrapsLoader.class, "load", failure);
+			throw new IllegalStateException("Cannot load CombatTrapsLoader definitions", failure);
 		}
 		return traps;
 	}

@@ -4,7 +4,6 @@ package l1j.server.server.model.character.combat.arena.loader;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.character.combat.arena.games.BattleFieldInformation;
@@ -27,14 +26,7 @@ public class CombatInformationLoader{
 		}
 	}
 
-	public static void reload(){
-		CombatInformationLoader old = _instance;
-		_instance = new CombatInformationLoader();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
+	public static synchronized void reload() { _instance = new CombatInformationLoader(); }
 
 	private HashMap<Integer, ArrayList<CombatInformation>> _combats;
 	private CombatInformationLoader(){
@@ -43,9 +35,7 @@ public class CombatInformationLoader{
 	
 	private HashMap<Integer, ArrayList<CombatInformation>> load(){
 		HashMap<Integer, ArrayList<CombatInformation>> combats = new HashMap<Integer, ArrayList<CombatInformation>>(CombatEGameType.values().length);
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_combat_informations");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_combat_informations")) {
 			while(rs.next()){
 				CombatInformation cInfo = CombatInformation.newInstance(rs);
 				CombatEGameType g_type = cInfo.get_game_type();
@@ -68,7 +58,7 @@ public class CombatInformationLoader{
 				informations.add(cInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CombatInformationLoader.class, "load", failure);
+			throw new IllegalStateException("Cannot load CombatInformationLoader definitions", failure);
 		}
 		
 		return combats;

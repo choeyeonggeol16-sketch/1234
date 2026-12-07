@@ -1,5 +1,7 @@
 package l1j.server.server.model.world.trap;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
@@ -19,6 +21,25 @@ public abstract class AbstractTrap {
 	}
 	
 	public static AbstractTrap newInstance(ResultSet rs) throws SQLException{
+		int type = parse_trap_type(rs.getString("trap_type"));
+		AbstractTrap trap = null;
+		switch(type){
+		case TRAP_TYPE_DISPLAY_EFFECT:
+			trap = DisplayEffectTrap.newInstance();
+			break;
+		default:
+			break;
+		}
+		
+		if(trap != null){
+			trap
+			.set_trap_id(rs.getInt("trap_id"))
+			.set_asset_id(rs.getInt("trap_asset_id"));
+		}
+		return trap;
+	}
+
+    public static AbstractTrap newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		int type = parse_trap_type(rs.getString("trap_type"));
 		AbstractTrap trap = null;
 		switch(type){

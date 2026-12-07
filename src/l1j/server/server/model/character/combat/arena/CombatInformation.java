@@ -1,15 +1,28 @@
 package l1j.server.server.model.character.combat.arena;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_BOX_ATTR_CHANGE_NOTI_PACKET.Box;
 import l1j.server.server.shared.geometry.GameRectangle;
 
 public class CombatInformation {
 	public static CombatInformation newInstance(ResultSet rs) throws SQLException{
+		return newInstance()
+				.set_combat_id(rs.getInt("combat_id"))
+				.set_game_type(CombatEGameType.from_kr_desc(rs.getString("combat_type")))
+				.set_description(rs.getString("description"))
+				.set_ready_seconds(rs.getLong("ready_seconds"))
+				.set_play_seconds(rs.getLong("play_seconds"))
+				.set_team_max_player(rs.getInt("team_max_player"))
+				.set_rt_zone(GameRectangle.from_radius(rs.getInt("zone_x"), rs.getInt("zone_y"), rs.getInt("zone_width"), rs.getInt("zone_height"), rs.getShort("zone_map_id")))
+				.create_team_informations();	
+	}
+
+    public static CombatInformation newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_combat_id(rs.getInt("combat_id"))
 				.set_game_type(CombatEGameType.from_kr_desc(rs.getString("combat_type")))
@@ -124,15 +137,13 @@ public class CombatInformation {
 			_team_informations = null;
 		}
 		
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var pstm = connection.prepareStatement("select * from tb_combat_team_informations where combat_id=?")) {
-			pstm.setInt(1, get_combat_id());
-			try (var rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_combat_team_informations")) {
+            {
 				while(rs.next())
-					add_team_informations(CombatTeamInformation.newInstance(rs));
+                    if (rs.getInt("combat_id") == get_combat_id()) add_team_informations(CombatTeamInformation.newInstance(rs));
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CombatInformation.class, "create_team_informations", failure);
+			throw new IllegalStateException("Cannot load CombatInformation definitions", failure);
 		}
 		return this;
 	}

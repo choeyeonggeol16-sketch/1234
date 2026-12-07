@@ -1,9 +1,10 @@
 package l1j.server.server.model.character.combat.arena.loader;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 import java.util.LinkedList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.CombatEGameType;
 import l1j.server.server.model.item.reward.AbstractReward;
 
@@ -26,14 +27,7 @@ public class CombatRewardLoader{
 		}
 	}
 
-	public static void reload(){
-		CombatRewardLoader old = _instance;
-		_instance = new CombatRewardLoader();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
+	public static synchronized void reload() { _instance = new CombatRewardLoader(); }
 
 	private HashMap<Integer, AbstractReward[][]> _rewards;
 	private CombatRewardLoader(){
@@ -55,20 +49,18 @@ public class CombatRewardLoader{
 			
 			for(int k=REWARD_KIND.length - 1; k>=0; --k){
 				final int kind_index = k;
-				try (var connection = DatabaseFactory.getInstance().getConnection();
-						var pstm = connection.prepareStatement("select * from tb_combat_rewards where combat_type=? and kind=?")) {
-					pstm.setString(1, g_types[type_index].to_kr_desc());
-					pstm.setString(2, REWARD_KIND[kind_index]);
-					try (var rs = pstm.executeQuery()) {
+				try (var rs = CDefinitionScript.open("tb_combat_rewards")) {
+                    {
 						LinkedList<AbstractReward> list = new LinkedList<AbstractReward>();
 						while(rs.next())
-							list.add(AbstractReward.newInstance(rs));
+                            if (g_types[type_index].to_kr_desc().equalsIgnoreCase(rs.getString("combat_type"))
+                                    && REWARD_KIND[kind_index].equalsIgnoreCase(rs.getString("kind"))) list.add(AbstractReward.newInstance(rs));
 
 						int size = list.size();
 						reward_2d[kind_index] = size > 0 ? list.toArray(new AbstractReward[size]) : null;
 					}
 				} catch (Exception failure) {
-					DatabaseFactory.logOperationFailure(CombatRewardLoader.class, "load", failure);
+					throw new IllegalStateException("Cannot load CombatRewardLoader definitions", failure);
 				}
 				
 			}

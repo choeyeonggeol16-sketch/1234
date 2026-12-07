@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.combat.arena;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -8,6 +10,15 @@ import l1j.server.server.shared.geometry.GameRectangle;
 
 public class CombatTeamInformation {
 	public static CombatTeamInformation newInstance(ResultSet rs) throws SQLException{
+		return newInstance()
+			.set_combat_id(rs.getInt("combat_id"))
+			.set_team_id(rs.getInt("team_id"))
+			.set_mark_id(rs.getInt("mark_id"))
+			.set_rt_position(GameRectangle.from_radius(rs.getInt("x"), rs.getInt("y"), rs.getInt("w_radius"), rs.getInt("h_radius"), rs.getShort("map_id")))
+			.set_is_use(rs.getBoolean("is_use"));
+	}
+
+    public static CombatTeamInformation newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 			.set_combat_id(rs.getInt("combat_id"))
 			.set_team_id(rs.getInt("team_id"))

@@ -1,5 +1,7 @@
 package l1j.server.server.model.item.reward;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -21,6 +23,29 @@ public abstract class AbstractReward {
 	}
 	
 	public static AbstractReward newInstance(ResultSet rs) throws SQLException{
+		int type = parse_reward_type(rs.getString("reward_type"));
+		AbstractReward reward = null;
+		switch(type){
+		case REWARD_TYPE_EXP:
+			reward = ExpReward.newInstance();
+			break;
+		case REWARD_TYPE_ITEM:
+			reward = ItemReward.newInstance();
+			break;
+		default:
+			break;
+		}
+		
+		if(reward != null){
+			reward
+			.set_reward_id(rs.getInt("reward_id"))
+			.set_reward_asset_id(rs.getInt("reward_asset_id"))
+			.set_reward_amount(rs.getInt("reward_amount"));
+		}
+		return reward;
+	}
+
+    public static AbstractReward newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		int type = parse_reward_type(rs.getString("reward_type"));
 		AbstractReward reward = null;
 		switch(type){

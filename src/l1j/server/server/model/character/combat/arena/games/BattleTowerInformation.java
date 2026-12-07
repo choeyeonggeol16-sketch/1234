@@ -1,12 +1,12 @@
 package l1j.server.server.model.character.combat.arena.games;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.world.instance.shared.GameL1TowerInstance;
 import l1j.server.server.shared.builder.TowerBuilder;
-import l1j.server.server.utils.SQLUtil;
 
 public class BattleTowerInformation extends CombatInformation{
 	public static BattleTowerInformation newInstance(){
@@ -26,12 +26,12 @@ public class BattleTowerInformation extends CombatInformation{
 	}
 	
 	public BattleTowerInformation load_tower_informations(){
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var pstm = connection.prepareStatement("select * from tb_combat_towers where combat_id=? order by team_id asc")) {
-			pstm.setInt(1, get_combat_id());
-			try (var rs = pstm.executeQuery()) {
-				_t_builders = new HashMap<Integer, TowerBuilder>(SQLUtil.calcRows(rs));
+		try (var rs = CDefinitionScript.open("tb_combat_towers")) {
+            {
+				_t_builders = new HashMap<Integer, TowerBuilder>();
+                rs.orderByInt(false, "team_id");
 				while(rs.next()){
+                    if (rs.getInt("combat_id") != get_combat_id()) continue;
 					_t_builders.put(
 							rs.getInt("team_id"),
 							new TowerBuilder()
@@ -42,7 +42,7 @@ public class BattleTowerInformation extends CombatInformation{
 				}
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(BattleTowerInformation.class, "load_tower_informations", failure);
+			throw new IllegalStateException("Cannot load BattleTowerInformation definitions", failure);
 		}
 		return this;
 	}
