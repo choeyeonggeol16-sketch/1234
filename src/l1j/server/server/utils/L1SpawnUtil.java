@@ -41,6 +41,43 @@ public class L1SpawnUtil {
         field.setSpawnLocation(rs.getString("location"));
     }
 
+	/** Legacy event spawns preserve direction, retry/sleep and the original last-candidate fallback. */
+	public static void prepareLegacyEventSpawn(L1NpcInstance npc, int x, int y, short MapId, int Heading, int randomRange) throws InterruptedException {
+		npc.setId(IdFactory.getInstance().nextId());
+		npc.setMap(MapId);
+		if (randomRange == 0) {
+			npc.setLocation(x, y, MapId);
+			npc.forwardPosition(Heading);
+		} else {
+			int tryCount = 0;
+			do {
+				tryCount++;
+				npc.setX(x + GameRandom.spawnOffset(randomRange));
+				npc.setY(y + GameRandom.spawnOffset(randomRange));
+				if (npc.getMap().isInMap(npc.getX(), npc.getY()) && npc.getMap().isPassable(npc.getX(), npc.getY())) {
+					break;
+				}
+				Thread.sleep(1);
+			} while (tryCount < 50);
+			if (tryCount >= 50) {
+				npc.forwardPosition(Heading);
+			}
+		}
+	}
+
+	/** Publish only after any caller-specific door setup has completed. */
+	public static void publishLegacyEventSpawn(L1NpcInstance npc, int Heading) {
+		npc.setHomeX(npc.getX());
+		npc.setHomeY(npc.getY());
+		npc.setHeading(Heading);
+
+		CWorld.getInstance().storeAndEnterWorld(npc);
+
+
+		npc.refreshLight();
+		npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
+	}
+
 	private static boolean isPassableSpawnTile(L1NpcInstance npc) {
 		final L1Map map = npc.getMap();
 		final int x = npc.getX();
