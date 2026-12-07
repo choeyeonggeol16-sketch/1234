@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.action.listener.npc;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -12,6 +14,11 @@ import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeP
 
 public class DungeonTimeActionListener extends TeleporterActionListener{
 	public static DungeonTimeActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException{
+		return newInstance(listener)
+				.set_timer_id(rs.getInt("timer_id"));
+	}
+
+    public static DungeonTimeActionListener newInstance(NpcActionListener listener, CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance(listener)
 				.set_timer_id(rs.getInt("timer_id"));
 	}

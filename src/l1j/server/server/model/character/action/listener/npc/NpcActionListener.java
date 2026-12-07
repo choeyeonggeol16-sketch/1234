@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.action.listener.npc;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -49,6 +51,19 @@ public class NpcActionListener implements ActionListener{
 	}
 	
 	public static NpcActionListener newInstance(ResultSet rs) throws SQLException{
+		return newInstance()
+		.set_npc_id(rs.getInt("npc_id"))
+		.set_action_name(rs.getString("action_name"))
+		.set_opened(rs.getBoolean("is_opened"))
+		.set_need_level(rs.getInt("need_level"))
+		.set_need_buff(rs.getInt("need_buff"))
+		.set_need_pc_buff(rs.getBoolean("need_pc_buff"))
+		.set_need_item_id(rs.getInt("need_item_id"))
+		.set_need_item_amount(rs.getInt("need_item_amount"))
+		.set_result_actions(rs);
+	}
+
+    public static NpcActionListener newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 		.set_npc_id(rs.getInt("npc_id"))
 		.set_action_name(rs.getString("action_name"))
@@ -186,6 +201,15 @@ public class NpcActionListener implements ActionListener{
 	}
 	
 	public NpcActionListener set_result_actions(ResultSet rs) throws SQLException{
+		RESULT_INDEX[] indices = RESULT_INDEX.values();
+		String[] result_actions = new String[indices.length];
+		for(RESULT_INDEX index : indices)
+			result_actions[index.toInt()] = rs.getString(index.name());
+		
+		return set_result_actions(result_actions);
+	}
+
+    public NpcActionListener set_result_actions(CDefinitionScript.Rows rs) throws SQLException{
 		RESULT_INDEX[] indices = RESULT_INDEX.values();
 		String[] result_actions = new String[indices.length];
 		for(RESULT_INDEX index : indices)

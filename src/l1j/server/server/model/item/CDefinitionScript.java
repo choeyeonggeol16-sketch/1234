@@ -126,6 +126,22 @@ public final class CDefinitionScript {
             position = -1; wasNull = false;
         }
         /** Numeric ordering is explicit for former ORDER BY queries. */
+        /** Former ORDER BY npc_id, action_name, opened_hour/minute/second. */
+        public void orderByEventTime() throws SQLException {
+            if (rows == null || position != -1) throw new SQLException(source + ": invalid sort state");
+            final int npc = index("npc_id") - 1, action = index("action_name") - 1;
+            final int hour = index("opened_hour") - 1, minute = index("opened_minute") - 1, second = index("opened_second") - 1;
+            try {
+                rows.sort((a, b) -> {
+                    int c = Integer.compare(Integer.parseInt(a[npc]), Integer.parseInt(b[npc]));
+                    if (c == 0) c = a[action].compareToIgnoreCase(b[action]);
+                    if (c == 0) c = Integer.compare(Integer.parseInt(a[hour]), Integer.parseInt(b[hour]));
+                    if (c == 0) c = Integer.compare(Integer.parseInt(a[minute]), Integer.parseInt(b[minute]));
+                    if (c == 0) c = Integer.compare(Integer.parseInt(a[second]), Integer.parseInt(b[second]));
+                    return c;
+                });
+            } catch (RuntimeException e) { throw new SQLException(source + ": invalid event order", e); }
+        }
         public void orderByInt(boolean descending, String... names) throws SQLException {
             if (rows == null || position != -1 || names.length == 0)
                 throw new SQLException(source + ": invalid sort state");

@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.action.listener;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -9,6 +11,13 @@ import l1j.server.server.model.character.action.listener.npc.TeleporterActionLis
 
 public class ActionListenerLinkage{
 	public static ActionListenerLinkage newInstance(ResultSet rs) throws SQLException{
+		return newInstance()
+				.set_npc_id(rs.getInt("npc_id"))
+				.set_action(rs.getString("action_name"))
+				.set_item_id(rs.getInt("item_id"));
+	}
+
+    public static ActionListenerLinkage newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_npc_id(rs.getInt("npc_id"))
 				.set_action(rs.getString("action_name"))

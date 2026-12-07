@@ -1,6 +1,7 @@
 package l1j.server.server.model.character.action.listener;
 
-import java.sql.Connection;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -9,7 +10,6 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 
 import l1j.server.server.model.character.action.listener.npc.CombatActionListener;
 import l1j.server.server.model.character.action.listener.npc.DungeonTimeActionListener;
@@ -56,30 +56,26 @@ public class ActionListenerLoader {
     }
 
     public synchronized boolean updateNpcActionListener() {
-        try (Connection con = DatabaseFactory.getInstance().getConnection()) {
+        try {
             final var actions = new HashMap<Integer, HashMap<String, ArrayList<ActionListener>>>(256);
             final int[] tower = new int[12 * 4];
             final var definitions = new CFieldCycleSystem.Definitions();
             final var matchPeriods = new LinkedHashMap<CombatEGameType, List<TimePeriodInfo>>();
             final var matchEntrances = new LinkedHashMap<CombatEGameType, List<CombatActionListener>>();
-            con.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
-            con.setReadOnly(true);
-            con.setAutoCommit(false);
-            loadNpcActionListener(con, actions);
-            loadTeleporterActionListener(con, actions, tower);
-            loadTimeTeleporterActionListener(con, actions, definitions);
+            loadNpcActionListener(actions);
+            loadTeleporterActionListener(actions, tower);
+            loadTimeTeleporterActionListener(actions, definitions);
             final var events = new ArrayList<CEvent>();
             final var fields = new HashMap<Integer, List<CFieldCycle>>();
             definitions.finish(events, fields);
-            loadCombatActionListener(con, actions);
-            loadTimeCombatActionListener(con, actions, matchPeriods, matchEntrances);
+            loadCombatActionListener(actions);
+            loadTimeCombatActionListener(actions, matchPeriods, matchEntrances);
             matchPeriods.forEach((type, periods) -> {
                 var match = new CEventMatch(type, periods);
                 events.add(match);
                 matchEntrances.get(type).forEach(listener -> listener.setEventMatch(match));
             });
-            loadDungeonTimeActionListener(con, actions);
-            con.commit();
+            loadDungeonTimeActionListener(actions);
             final Snapshot staged = new Snapshot(Map.copyOf(actions), tower, Map.copyOf(fields));
             return CEventManager.getInstance().ReloadAll("npc-actions", events, () -> snapshot = staged);
         } catch (Exception failure) {
@@ -103,9 +99,8 @@ public class ActionListenerLoader {
                 : cycles.stream().anyMatch(CFieldCycle::IsOpen);
     }
 
-	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadNpcActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		try (var statement = con.prepareStatement("select * from tb_act_listener_npc");
-				var rs = statement.executeQuery()) {
+	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadNpcActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
+		try (var rs = CDefinitionScript.open("tb_act_listener_npc")) {
 			while(rs.next()){
 				NpcActionListener listener = NpcActionListener.newInstance(rs);
 				int npc_id = listener.get_npc_id();
@@ -127,9 +122,8 @@ public class ActionListenerLoader {
 		return listeners_2d;
 	}
 	
-	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadTeleporterActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d, int[] towerTeleport) throws Exception {
-		try (var statement = con.prepareStatement("select * from tb_act_listener_npc_teleporter");
-				var rs = statement.executeQuery()) {
+	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadTeleporterActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d, int[] towerTeleport) throws Exception {
+		try (var rs = CDefinitionScript.open("tb_act_listener_npc_teleporter")) {
 			while(rs.next()){
 				int npc_id = rs.getInt("npc_id");
 				String action_name	= rs.getString("action_name");
@@ -166,11 +160,10 @@ public class ActionListenerLoader {
 		return listeners_2d;
 	}
 	
-    private void loadTimeTeleporterActionListener(Connection con,
-            Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
+    private void loadTimeTeleporterActionListener(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             CFieldCycleSystem.Definitions definitions) throws Exception {
-        try (var statement = con.prepareStatement("SELECT * FROM tb_act_listener_npc_time_teleporter ORDER BY npc_id, action_name, opened_hour, opened_minute, opened_second");
-                var rs = statement.executeQuery()) {
+        try (var rs = CDefinitionScript.open("tb_act_listener_npc_time_teleporter")) {
+            rs.orderByEventTime();
             while (rs.next()) {
                 final int npcId = rs.getInt("npc_id");
                 final String action = rs.getString("action_name");
@@ -182,9 +175,8 @@ public class ActionListenerLoader {
         }
     }
 
-	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadCombatActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		try (var statement = con.prepareStatement("select * from tb_act_listener_npc_combat");
-				var rs = statement.executeQuery()) {
+	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadCombatActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
+		try (var rs = CDefinitionScript.open("tb_act_listener_npc_combat")) {
 							while(rs.next()){
 								int npc_id = rs.getInt("npc_id");
 								String action_name	= rs.getString("action_name");
@@ -207,12 +199,11 @@ public class ActionListenerLoader {
 		return listeners_2d;
 	}
 	
-    private void loadTimeCombatActionListener(Connection con,
-            Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
+    private void loadTimeCombatActionListener(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             Map<CombatEGameType, List<TimePeriodInfo>> periods,
             Map<CombatEGameType, List<CombatActionListener>> entrances) throws Exception {
-        try (var statement = con.prepareStatement("SELECT * FROM tb_act_listener_npc_time_combat ORDER BY npc_id, action_name, opened_hour, opened_minute, opened_second");
-                var rs = statement.executeQuery()) {
+        try (var rs = CDefinitionScript.open("tb_act_listener_npc_time_combat")) {
+            rs.orderByEventTime();
             while (rs.next()) {
                 final int npcId = rs.getInt("npc_id");
                 final String action = rs.getString("action_name");
@@ -239,9 +230,8 @@ public class ActionListenerLoader {
         return matches == null ? null : matches.getFirst();
     }
 
-	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadDungeonTimeActionListener(Connection con, HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		try (var statement = con.prepareStatement("select * from tb_act_listener_npc_dungeon_telepeorter");
-				var rs = statement.executeQuery()) {
+	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadDungeonTimeActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
+		try (var rs = CDefinitionScript.open("tb_act_listener_npc_dungeon_telepeorter")) {
 							while(rs.next()){
 								int npc_id = rs.getInt("npc_id");
 								String action_name	= rs.getString("action_name");

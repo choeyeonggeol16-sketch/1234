@@ -44,6 +44,10 @@ public final class SC_EnchantRanking1 {
 	}
 
 	private void loadRankData(int number) {
+        if (number == 1 && !l1j.server.server.datatables.CObjectDB.LoadItem()._etcitems.containsKey(400254)) {
+            java.util.Arrays.fill(_name, "없음.");
+            return;
+        }
 		Connection con = null;
 		PreparedStatement pstm = null;
 		ResultSet rs = null;
@@ -52,7 +56,7 @@ public final class SC_EnchantRanking1 {
 			switch (number) {
 				case 1:
 					pstm = con.prepareStatement(
-							"SELECT count, characters.char_name FROM character_items, characters WHERE item_id in(select item_id from etcitem) And char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 400254 order by count desc limit 10");
+							"SELECT count, characters.char_name FROM character_items, characters WHERE char_id in(select objid from characters where AccessLevel = 0) And character_items.char_id=characters.objid And item_id = 400254 order by count desc limit 10");
 					break;
 				case 2:
 					pstm = con.prepareStatement(

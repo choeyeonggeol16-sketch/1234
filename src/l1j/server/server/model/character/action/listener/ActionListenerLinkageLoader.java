@@ -1,8 +1,9 @@
 package l1j.server.server.model.character.action.listener;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 
@@ -21,14 +22,7 @@ public class ActionListenerLinkageLoader{
 		}
 	}
 
-	public static void reload(){
-		ActionListenerLinkageLoader old = _instance;
-		_instance = new ActionListenerLinkageLoader();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
-	}
+	public static synchronized void reload() { _instance = new ActionListenerLinkageLoader(); }
 
 	private HashMap<Integer, ActionListenerLinkage> _linkages;
 	private ActionListenerLinkageLoader(){
@@ -37,15 +31,13 @@ public class ActionListenerLinkageLoader{
 	
 	private HashMap<Integer, ActionListenerLinkage> load(){
 		HashMap<Integer, ActionListenerLinkage> linkages = new HashMap<Integer, ActionListenerLinkage>(8);
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_act_listener_linkage_item");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_act_listener_linkage_item")) {
 			while(rs.next()){
 				ActionListenerLinkage linkage = ActionListenerLinkage.newInstance(rs);
 				linkages.put(linkage.get_item_id(), linkage);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(ActionListenerLinkageLoader.class, "load", failure);
+			throw new IllegalStateException("Cannot load action linkages", failure);
 		}
 		return linkages;
 	}

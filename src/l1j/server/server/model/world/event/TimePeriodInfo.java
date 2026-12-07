@@ -1,5 +1,7 @@
 package l1j.server.server.model.world.event;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -22,6 +24,26 @@ public record TimePeriodInfo(int days, LocalTime opening, long durationMs, Strin
     }
 
     public static TimePeriodInfo Load(ResultSet row) throws SQLException {
+        int days = 0;
+        for (String token : row.getString("opened_date").split(",")) {
+            int day = Integer.parseInt(token.trim());
+            if (day < 1 || day > 7) throw new IllegalArgumentException("Invalid event day " + day);
+            days |= 1 << (day - 1);
+        }
+        final var time = LocalTime.of(row.getInt("opened_hour"), row.getInt("opened_minute"),
+                row.getInt("opened_second"));
+        final long duration = row.getLong("remain_time");
+        final long durationMs = switch (row.getString("remain_type")) {
+            case "시" -> TimeUnit.HOURS.toMillis(duration);
+            case "분" -> TimeUnit.MINUTES.toMillis(duration);
+            case "초" -> TimeUnit.SECONDS.toMillis(duration);
+            default -> throw new IllegalArgumentException("Unknown event duration unit");
+        };
+        return new TimePeriodInfo(days, time, durationMs, row.getString("opened_message"),
+                row.getString("closed_message"));
+    }
+
+    public static TimePeriodInfo Load(CDefinitionScript.Rows row) throws SQLException {
         int days = 0;
         for (String token : row.getString("opened_date").split(",")) {
             int day = Integer.parseInt(token.trim());

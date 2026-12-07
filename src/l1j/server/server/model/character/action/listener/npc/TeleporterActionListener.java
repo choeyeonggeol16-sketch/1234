@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.action.listener.npc;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,6 +21,15 @@ import l1j.server.server.templates.L1Item;
 
 public class TeleporterActionListener extends NpcActionListener{
 	public static TeleporterActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException{
+		return newInstance(listener)
+				.set_destination_name(rs.getString("destination_name"))
+				.set_teleport_x(rs.getInt("teleport_x"))
+				.set_teleport_y(rs.getInt("teleport_y"))
+				.set_teleport_map_id(rs.getString("teleport_map_id"))
+				.set_range(rs.getInt("range"));
+	}
+
+    public static TeleporterActionListener newInstance(NpcActionListener listener, CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance(listener)
 				.set_destination_name(rs.getString("destination_name"))
 				.set_teleport_x(rs.getInt("teleport_x"))
