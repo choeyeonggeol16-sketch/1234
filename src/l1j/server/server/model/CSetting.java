@@ -1,6 +1,7 @@
 package l1j.server.server.model;
 
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
@@ -12,7 +13,6 @@ import gnu.trove.map.TIntLongMap;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntLongHashMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.residence.L1HouseLocation;
 import l1j.server.server.shared.GameRandom;
@@ -53,9 +53,8 @@ public final class CSetting {
     public static void loadGetBack() {
         final TIntObjectMap<RestartPointGroup> groups = new TIntObjectHashMap<>(1024);
         final TIntArrayList wide = new TIntArrayList(0);
-        try (var con = DatabaseFactory.getInstance().getConnection();
-             var stmt = con.prepareStatement("SELECT * FROM getback ORDER BY area_mapid, area_x1 DESC");
-             var rows = stmt.executeQuery()) {
+        try (var rows = CDefinitionScript.open("getback")) {
+            rows.orderByInt(true, "area_x1");
             while (rows.next()) {
                 final RestartTerritory rule = new RestartTerritory(rows, wide);
                 final int mapId = rows.getInt("area_mapid");
@@ -67,7 +66,7 @@ public final class CSetting {
                 group.add(rule);
             }
         } catch (Exception failure) {
-            LOG.log(Level.SEVERE, "Getback load error", failure);
+            throw new IllegalStateException("Cannot load escape definitions", failure);
         }
         for (RestartPointGroup group : groups.valueCollection()) group.compact();
         final int[] widePoints = wide.isEmpty() ? null : wide.toArray();
@@ -81,9 +80,7 @@ public final class CSetting {
     private static CSetting loadRestartPoints(boolean firstLoad) {
         final TIntLongMap points = new TIntLongHashMap(64, 0.5f, 0, NO_RESTART_POINT);
         final TIntArrayList wide = new TIntArrayList(0);
-        try (var con = DatabaseFactory.getInstance().getConnection();
-             var stmt = con.prepareStatement("SELECT * FROM getback_restart");
-             var rows = stmt.executeQuery()) {
+        try (var rows = CDefinitionScript.open("getback_restart")) {
             while (rows.next()) {
                 final int mapId = rows.getInt("area");
                 final long point = storePoint(rows.getInt("locx"), rows.getInt("locy"),
@@ -92,7 +89,7 @@ public final class CSetting {
             }
             LOG.config("귀환/리스폰 정보 " + points.size() + "건 로드 완료");
         } catch (SQLException failure) {
-            LOG.log(Level.SEVERE, "Getback restart load error", failure);
+            throw new IllegalStateException("Cannot load restart definitions", failure);
         }
         final int[] widePoints = wide.isEmpty() ? null : wide.toArray();
         return ACTIVE.updateAndGet(old -> firstLoad && old.restartPoints != null ? old
@@ -203,7 +200,7 @@ public final class CSetting {
         final int town, elfTown, darkElfTown;
         final long point1, point2, point3;
 
-        RestartTerritory(ResultSet row, TIntArrayList wide) throws SQLException {
+        RestartTerritory(CDefinitionScript.Rows row, TIntArrayList wide) throws SQLException {
             x1 = row.getInt("area_x1");
             y1 = row.getInt("area_y1");
             x2 = row.getInt("area_x2");

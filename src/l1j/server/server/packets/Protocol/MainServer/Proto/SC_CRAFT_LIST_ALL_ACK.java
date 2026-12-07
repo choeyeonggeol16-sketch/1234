@@ -1,8 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -10,7 +9,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -292,9 +290,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     public static synchronized void buildNpcCaches() {
         final HashMap<Integer, NpcCatalog> map = new HashMap<>();
 
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement pstm = con.prepareStatement("select npc_id, craft_list from craftlist");
-             ResultSet rs = pstm.executeQuery()) {
+        try (var rs = CDefinitionScript.open("craftlist")) {
 
             final ArrangeParsee<Integer> parsee = ArrangeParseeFactory.createIntArrange();
 

@@ -1,33 +1,20 @@
 package l1j.server.server.model.world.instance.inn.loader;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
 
-import l1j.server.DatabaseFactory;
+
 import l1j.server.server.model.world.instance.inn.InnMapInfo;
-import l1j.server.server.utils.SQLUtil;
 
 public class InnMapInfoLoader {
 	public static InnMapInfo[] getMapInfo(int innId){
 		InnMapInfo[] 		infos 	= new InnMapInfo[2];
-		Connection 			con		= null;
-		PreparedStatement 	pstm 	= null;
-		ResultSet 			rs 		= null;
-		try{
-			con			= DatabaseFactory.getInstance().getConnection();
-			pstm		= con.prepareStatement("select * from tb_inn_mapinfo where inn_id=?");
-			pstm.setInt(1, innId);
-			rs			= pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("tb_inn_mapinfo")) {
 			while(rs.next()){
-				InnMapInfo mInfo = InnMapInfo.create(rs);
+                if (rs.getInt("inn_id") != innId) continue;
+                InnMapInfo mInfo = InnMapInfo.create(rs);
 				infos[parseHall(mInfo.isHall)] = mInfo;
 			}
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally{
-			SQLUtil.close(rs, pstm, con);
-		}
+		} catch (Exception e) { throw new IllegalStateException("Cannot load tb_inn_mapinfo definitions", e); }
 		return infos;
 	}
 		

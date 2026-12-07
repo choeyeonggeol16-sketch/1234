@@ -1,8 +1,7 @@
 package l1j.server.server.model;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -10,7 +9,6 @@ import java.util.logging.Logger;
 import gnu.trove.map.TLongObjectMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.gametime.CGameTime;
 
@@ -33,13 +31,7 @@ public class Dungeon {
 		return _instance;
 	}
 	
-	public static void reload() {
-		Dungeon oldInstance = _instance;
-		_instance = new Dungeon();
-		if (oldInstance != null && oldInstance._dungeonMap != null) {
-			oldInstance._dungeonMap.clear();
-		}
-	}
+	public static synchronized void reload() { _instance = new Dungeon(); }
 
 	/**
 	 * mapId, locX, locY 좌표를 하나의 64비트 long 키로 비트 압축 
@@ -49,11 +41,7 @@ public class Dungeon {
 	}
 
 	private Dungeon() {
-		String sql = "SELECT * FROM dungeon";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("dungeon")) {
 
 			while (rs.next()) {
 				int srcMapId = rs.getInt("src_mapid");
@@ -97,7 +85,7 @@ public class Dungeon {
 			_log.config("던전(Dungeon) 포탈 데이터 " + _dungeonMap.size() + "건 로드 완료");
 
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "Dungeon load error", e);
+			throw new IllegalStateException("Cannot load dungeon portals", e);
 		}
 	}
 

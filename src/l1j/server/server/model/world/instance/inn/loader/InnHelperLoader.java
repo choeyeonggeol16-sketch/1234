@@ -1,17 +1,14 @@
 package l1j.server.server.model.world.instance.inn.loader;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.io.IOException;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.model.world.instance.inn.InnMapInfo;
-import l1j.server.server.utils.SQLUtil;
 
 public class InnHelperLoader {
 	private static InnHelperLoader _instance;
@@ -23,13 +20,7 @@ public class InnHelperLoader {
 	
 	private final HashMap<Integer, InnHelper> _helpers = new HashMap<>(32);
 	private InnHelperLoader(){
-		Connection 			con		= null;
-		PreparedStatement 	pstm 	= null;
-		ResultSet 			rs 		= null;
-		try{
-			con			= DatabaseFactory.getInstance().getConnection();
-			pstm		= con.prepareStatement("select * from tb_inn_helper");
-			rs			= pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("tb_inn_helper")) {
 			HashMap<Integer, InnMapInfo[]> maps = new HashMap<>();
 			while(rs.next()){
 				InnHelper helper = InnHelper.create();
@@ -38,11 +29,7 @@ public class InnHelperLoader {
 				helper.setMapInfo(maps.computeIfAbsent(helper.getInnId(), InnMapInfoLoader::getMapInfo));
 				_helpers.put(helper.getHelperId(), helper);
 			}
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally{
-			SQLUtil.close(rs, pstm, con);
-		}
+		} catch (Exception e) { throw new IllegalStateException("Cannot load tb_inn_helper definitions", e); }
 	}
 	
 	public InnHelper get(int helperId){

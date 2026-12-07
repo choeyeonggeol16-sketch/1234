@@ -1,5 +1,7 @@
 package l1j.server.server.model.item.teleport.designated;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
@@ -12,6 +14,19 @@ import l1j.server.server.shared.geometry.GamePoint;
 
 public class DesignatedTeleportElement{
 	public static DesignatedTeleportElement newInstance(ResultSet rs) throws SQLException{
+		return newInstance()
+				.set_item_id(rs.getInt("item_id"))
+				.set_use_count(rs.getInt("use_count"))
+				.set_x(rs.getInt("x"))
+				.set_y(rs.getInt("y"))
+				.set_map_id(rs.getInt("map_id"))
+				.set_area(rs.getInt("area"))
+				.set_validation(rs.getBoolean("validation"))
+				.set_min_level(rs.getInt("min_level"))
+				.set_max_level(rs.getInt("max_level"));
+	}
+
+    public static DesignatedTeleportElement newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_item_id(rs.getInt("item_id"))
 				.set_use_count(rs.getInt("use_count"))

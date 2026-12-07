@@ -1,15 +1,12 @@
 package l1j.server.server.model.character.experience.amplifier;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.utils.GameUtils;
-import l1j.server.server.utils.SQLUtil;
 
 public class ExpAmplifierLoader {
     private static volatile ExpAmplifierLoader _instance;
@@ -30,30 +27,17 @@ public class ExpAmplifierLoader {
 		}
 	}
 	
-	public static void reload(){
-		ExpAmplifierLoader tmp = _instance;
-		_instance = new ExpAmplifierLoader();
-		if(tmp != null){
-			tmp.clear();
-			tmp = null;
-		}
-	}
+	public static synchronized void reload() { _instance = new ExpAmplifierLoader(); }
 	
 	private HashMap<Integer, ExpAmplifier> 	_amps;
 	private ExpAmplifierLoader(){
-		Connection 				con 		= null;
-		PreparedStatement 	pstm 		= null;
-		ResultSet 				rs 			= null;
 		ExpAmplifier			amp		= null;
 		ArrayList<Integer>		maps		= null;
 		int							msgid		= 0;
 		int							magnifier= 0;
 		int							id			= 0;
 		_amps									= new HashMap<Integer, ExpAmplifier>(32);
-		try{
-			con 	= DatabaseFactory.getInstance().getConnection();
-			pstm 	= con.prepareStatement("select * from tb_mjexpampsystem");
-			rs 		= pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("tb_mjexpampsystem")) {
 			while(rs.next()){
 				String s 	= rs.getString("maps");
 				msgid 		= rs.getInt("msgid");
@@ -74,11 +58,7 @@ public class ExpAmplifierLoader {
 					_amps.put(i, amp);
 				}
 			}
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally{
-			SQLUtil.close(rs, pstm, con);
-		}
+		} catch (Exception e) { throw new IllegalStateException("Cannot load tb_mjexpampsystem definitions", e); }
 	}
 	
 	public void set(L1PcInstance pc){

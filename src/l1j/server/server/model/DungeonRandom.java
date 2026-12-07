@@ -18,19 +18,14 @@
  */
 package l1j.server.server.model;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.SQLUtil;
 
 // Referenced classes of package l1j.server.server.model:
 // L1Teleport, L1PcInstance
@@ -55,15 +50,7 @@ public class DungeonRandom {
     }
 
 	private DungeonRandom() {
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-
-			pstm = con.prepareStatement("SELECT * FROM dungeon_random");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("dungeon_random")) {
 			NewDungeonRandom newDungeonRandom = null;
 			while (rs.next()) {
 				int srcMapId = rs.getInt("src_mapid");
@@ -97,13 +84,7 @@ public class DungeonRandom {
 				}
 				_dungeonMap.put(key, newDungeonRandom);
 			}
-		} catch (SQLException e) {
-			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
+		} catch (Exception e) { throw new IllegalStateException("Cannot load dungeon_random definitions", e); }
 	}
 
 	private static class NewDungeonRandom {

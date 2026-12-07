@@ -1,12 +1,13 @@
 package l1j.server.server.model.world.instance.dungeon.tower;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CReservationNPCSpawnTimer;
 
 /** Loads a complete calendar snapshot before replacing any live reservation. */
@@ -47,10 +48,7 @@ public final class DominanceDataLoader {
 
     private static List<DominanceBoss> readDefinitions() throws SQLException {
         final var result = new ArrayList<DominanceBoss>();
-        try (var connection = DatabaseFactory.getInstance().getConnection();
-                var query = connection.prepareStatement("SELECT boss_num,npc_name,npc_id,map_x,map_y,map_id,"
-                        + "ment_use,ment,send_effect_use,effect_id,spawn_time FROM tower_of_dominance");
-                var rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open("tower_of_dominance")) {
             while (rows.next()) {
                 final var boss = new DominanceBoss();
                 boss.setBossNum(rows.getInt("boss_num"));

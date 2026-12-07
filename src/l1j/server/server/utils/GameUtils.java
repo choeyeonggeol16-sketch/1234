@@ -1,19 +1,17 @@
 package l1j.server.server.utils;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import static l1j.server.server.model.character.skill.L1SkillId.ABSOLUTE_BARRIER;
 import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Properties;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.CWorldObject;
@@ -212,29 +210,23 @@ public class GameUtils {
 		}
 	}
 	
-	private static void loadSpellDef(){
-		Connection 			con		= null;
-		PreparedStatement 	pstm 	= null;
-		ResultSet 			rs		= null;
-		
-		try{
-			con					= DatabaseFactory.getInstance().getConnection();
-			pstm 				= con.prepareStatement("select * from tb_mjspell_def");
-			rs					= pstm.executeQuery();
-			int rows 			= SQLUtil.calcRows(rs);
-			_mr_dmgDef_table	= new double[rows];
-			_mr_ratioDef_table	= new double[rows];
-			while(rs.next()){
-				int idx = rs.getInt("id");
-				_mr_dmgDef_table[idx] 	= rs.getDouble("def_dmg") / 100D;
-				_mr_ratioDef_table[idx]	= rs.getDouble("def_ratio") / 100D;
-			}
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally{
-			SQLUtil.close(rs, pstm, con);
-		}
-	}
+	private static void loadSpellDef() {
+        try (var rs = CDefinitionScript.open("tb_mjspell_def")) {
+            int count = 0;
+            while (rs.next()) count++;
+            rs.rewind();
+            final double[] damage = new double[count], ratio = new double[count];
+            while (rs.next()) {
+                final int idx = rs.getInt("id");
+                damage[idx] = rs.getDouble("def_dmg") / 100D;
+                ratio[idx] = rs.getDouble("def_ratio") / 100D;
+            }
+            _mr_dmgDef_table = damage;
+            _mr_ratioDef_table = ratio;
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot load magic defense definitions", e);
+        }
+    }
 	
 	public static boolean isDistance(int x, int y, int m, int tx, int ty, int tm, int loc) {
 		if (m != tm) return false;
