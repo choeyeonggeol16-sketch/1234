@@ -21,38 +21,10 @@ public class ValakasNormal extends RaidBossSkill{
         if(!own.tryBeginCast())
             return;
 
-        L1PcInstance 	pc		= null;
         int 			size 	= pcs.size();
         try{
             own.setParalyzed(true);
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            if((_type & BSRTYPE_ONCE) > 0){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(isSkillSet(own, pc)){
-                    processAction(own, pc);
-                }else{
-                    if(isAbsoluteBarrier(pc)){
-                        if(setAbsoluteBarrierDestroy(pc))
-                            processAction(own, pc);
-                    }
-                }
-            }else{
-                for(int i=0; i<size; i++){
-                    pc = pcs.get(i);
-
-                    if(!isSkillSet(own, pc)){
-                        if(isAbsoluteBarrier(pc)){
-                            if(!setAbsoluteBarrierDestroy(pc))
-                                continue;
-                        }else
-                            continue;
-                    }
-                    processAction(own, pc);
-                }
-            }
-            sleepAction(own, _actid);
+            strike(own, pcs, size);
         }catch(Exception e){
             e.printStackTrace();
         }finally{
@@ -69,41 +41,46 @@ public class ValakasNormal extends RaidBossSkill{
         if(!own.tryBeginCast())
             return;
 
-        L1PcInstance 	pc		= null;
         int 			size 	= pcs.size();
         try{
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            if((_type & BSRTYPE_ONCE) > 0){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(isSkillSet(own, pc)){
-                    processAction(own, pc);
-                }else{
-                    if(isAbsoluteBarrier(pc)){
-                        if(setAbsoluteBarrierDestroy(pc))
-                            processAction(own, pc);
-                    }
-                }
-            }else{
-                for(int i=0; i<size; i++){
-                    pc = pcs.get(i);
-                    if(!isSkillSet(own, pc)){
-                        if(isAbsoluteBarrier(pc)){
-                            if(!setAbsoluteBarrierDestroy(pc))
-                                continue;
-                        }else
-                            continue;
-                    }
-                    processAction(own, pc);
-                }
-            }
-            sleepAction(own, _actid);
+            strike(own, pcs, size);
         }catch(Exception e){
             e.printStackTrace();
         }finally{
             own.endCast();
         }
+    }
+
+    private void strike(L1NpcInstance own, ArrayList<L1PcInstance> pcs, int size) throws Exception {
+        L1PcInstance pc = null;
+        if(_actid >= 0)
+            SC_DoActionGFX.broadcast(own, getSafeActId());
+
+        if((_type & BSRTYPE_ONCE) > 0){
+            pc = pcs.get(GameRandom.nextInt(size));
+            if(isSkillSet(own, pc)){
+                processAction(own, pc);
+            }else{
+                if(isAbsoluteBarrier(pc)){
+                    if(setAbsoluteBarrierDestroy(pc))
+                        processAction(own, pc);
+                }
+            }
+        }else{
+            for(int i=0; i<size; i++){
+                pc = pcs.get(i);
+
+                if(!isSkillSet(own, pc)){
+                    if(isAbsoluteBarrier(pc)){
+                        if(!setAbsoluteBarrierDestroy(pc))
+                            continue;
+                    }else
+                        continue;
+                }
+                processAction(own, pc);
+            }
+        }
+        sleepAction(own, _actid);
     }
 
     private void processAction(L1NpcInstance own, L1PcInstance pc){

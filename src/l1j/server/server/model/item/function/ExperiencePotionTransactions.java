@@ -42,36 +42,7 @@ final class ExperiencePotionTransactions {
             calculated = (long) ExpTable.getExpByLevel(level + 1) + 99L;
         }
         final int afterExp = (int) Math.min(ExpTable.MAX_EXP, calculated);
-        if (afterExp <= beforeExp) return;
-        final int difference = afterExp - beforeExp;
-        try {
-            // Same pre-receipt character snapshot ordering as the existing
-            // experience-recovery path. No JDBC runs on the game owner.
-            CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
-                if (!tx.debit(item, 1)) return;
-                tx.requireTables("characters");
-                tx.sql(con -> {
-                    try (PreparedStatement update = con.prepareStatement(
-                            "UPDATE characters SET Exp=? WHERE objid=? AND level=? AND Exp=?")) {
-                        update.setInt(1, afterExp);
-                        update.setInt(2, pc.getId());
-                        update.setInt(3, level);
-                        update.setInt(4, beforeExp);
-                        if (update.executeUpdate() != 1)
-                            throw new SQLException("Level EXP potion preimage changed: " + pc.getId());
-                    }
-                });
-                tx.onFailure(() -> SC_SystemMessage.send(pc, "경험치 물약 저장에 실패했습니다."));
-                tx.commitAfterInventoryRelease(() -> {
-                    if (pc.getExp() != beforeExp || pc.getLevel() != level)
-                        throw new IllegalStateException("Level EXP potion live preimage changed");
-                    pc.addExp(difference);
-                });
-            }
-        } catch (RuntimeException failure) {
-            SC_SystemMessage.send(pc, "경험치 물약 사용을 확정하지 못했습니다.");
-        }
+        commitExpPotion(pc, item, level, beforeExp, afterExp, true);
     }
 
     static void useFixedExpPotion(L1PcInstance pc, L1ItemInstance item, int expReward) {
@@ -92,9 +63,17 @@ final class ExperiencePotionTransactions {
         final int beforeExp = pc.getExp();
         final int afterExp = (int) Math.min((long) ExpTable.MAX_EXP,
                 (long) beforeExp + (long) expReward);
+        commitExpPotion(pc, item, level, beforeExp, afterExp, false);
+    }
+
+    /** Shared receipt; caller selects and validates the EXP rule. */
+    private static void commitExpPotion(L1PcInstance pc, L1ItemInstance item, int level,
+            int beforeExp, int afterExp, boolean levelPotion) {
         if (afterExp <= beforeExp) return;
         final int difference = afterExp - beforeExp;
         try {
+            // Same pre-receipt character snapshot ordering as the existing
+            // experience-recovery path. No JDBC runs on the game owner.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
             try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
                 if (!tx.debit(item, 1)) return;
@@ -107,13 +86,13 @@ final class ExperiencePotionTransactions {
                         update.setInt(3, level);
                         update.setInt(4, beforeExp);
                         if (update.executeUpdate() != 1)
-                            throw new SQLException("Fixed EXP potion preimage changed: " + pc.getId());
+                            throw new SQLException((levelPotion ? "Level EXP potion preimage changed: " : "Fixed EXP potion preimage changed: ") + pc.getId());
                     }
                 });
                 tx.onFailure(() -> SC_SystemMessage.send(pc, "경험치 물약 저장에 실패했습니다."));
                 tx.commitAfterInventoryRelease(() -> {
                     if (pc.getExp() != beforeExp || pc.getLevel() != level)
-                        throw new IllegalStateException("Fixed EXP potion live preimage changed");
+                        throw new IllegalStateException(levelPotion ? "Level EXP potion live preimage changed" : "Fixed EXP potion live preimage changed");
                     pc.addExp(difference);
                 });
             }

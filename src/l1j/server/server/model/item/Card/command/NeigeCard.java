@@ -32,7 +32,6 @@ public class NeigeCard{
 public static boolean Neige(L1PcInstance pc, String s) {
 
 		String s2 = s;
-		int a = 0;
 		// Pending CacheD card receipts own the selection until their CIO completion.
 		// Do not let UI changes overwrite a committed synthesis selection.
 		if (pc.isItemTransferBusy() && s2 != null
@@ -601,652 +600,78 @@ public static boolean Neige(L1PcInstance pc, String s) {
 			return true;
 			//*******************합성 시도 ****************************************************************************************************
 		case "rnalce01":
-			if(pc.getAccount().getInfo_heaven_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == 1 || pc.getAccount().getInfo_card_b() == 1 || pc.getAccount().getInfo_card_c() == 1 || pc.getAccount().getInfo_card_d() == 1){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(1);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(1);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(1);
-				}else{
-					pc.getAccount().setInfo_card_d(1);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 1, pc.getAccount().getInfo_heaven_poly() > 1);
 		case "rnalce02":
-			
-			if(pc.getAccount().gethero01() > 1){
-				if(pc.getAccount().getInfo_card_a() == 2 || pc.getAccount().getInfo_card_b() == 2 || pc.getAccount().getInfo_card_c() == 2|| pc.getAccount().getInfo_card_d() == 2){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(2);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(2);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(2);
-				}else{
-					pc.getAccount().setInfo_card_d(2);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 2, pc.getAccount().gethero01() > 1);
 		case "rnalce03":
-			
-			if(pc.getAccount().gethero02() > 1){
-				if(pc.getAccount().getInfo_card_a() == 3 || pc.getAccount().getInfo_card_b() == 3 || pc.getAccount().getInfo_card_c() == 3|| pc.getAccount().getInfo_card_d() == 3){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(3);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(3);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(3);
-				}else{
-					pc.getAccount().setInfo_card_d(3);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 3, pc.getAccount().gethero02() > 1);
 		case "rnalce04":
-			
-			if(pc.getAccount().gethero03() > 1){
-				if(pc.getAccount().getInfo_card_a() == 4 || pc.getAccount().getInfo_card_b() == 4 || pc.getAccount().getInfo_card_c() == 4|| pc.getAccount().getInfo_card_d() == 4){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(4);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(4);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(4);
-				}else{
-					pc.getAccount().setInfo_card_d(4);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 4, pc.getAccount().gethero03() > 1);
 		case "rnalce05":
-			
-			if(pc.getAccount().gethero04() > 1){
-				if(pc.getAccount().getInfo_card_a() == 5 || pc.getAccount().getInfo_card_b() == 5 || pc.getAccount().getInfo_card_c() == 5|| pc.getAccount().getInfo_card_d() == 5){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(5);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(5);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(5);
-				}else{
-					pc.getAccount().setInfo_card_d(5);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 5, pc.getAccount().gethero04() > 1);
 		case "rnalce06":
-			
-			if(pc.getAccount().gethero13() > 1){
-				if(pc.getAccount().getInfo_card_a() == 6 || pc.getAccount().getInfo_card_b() == 6 || pc.getAccount().getInfo_card_c() == 6|| pc.getAccount().getInfo_card_d() == 6){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(6);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(6);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(6);
-				}else{
-					pc.getAccount().setInfo_card_d(6);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 6, pc.getAccount().gethero13() > 1);
 		case "rnalce07":
-			
-			if(pc.getAccount().gethero14() > 1){
-				if(pc.getAccount().getInfo_card_a() == 7 || pc.getAccount().getInfo_card_b() == 7 || pc.getAccount().getInfo_card_c() == 7|| pc.getAccount().getInfo_card_d() == 7){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(7);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(7);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(7);
-				}else{
-					pc.getAccount().setInfo_card_d(7);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 7, pc.getAccount().gethero14() > 1);
 		case "rnalce08":
-			
-			if(pc.getAccount().gethero05() > 1){
-				if(pc.getAccount().getInfo_card_a() == 8 || pc.getAccount().getInfo_card_b() == 8 || pc.getAccount().getInfo_card_c() == 8|| pc.getAccount().getInfo_card_d() == 8){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(8);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(8);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(8);
-				}else{
-					pc.getAccount().setInfo_card_d(8);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 8, pc.getAccount().gethero05() > 1);
 		case "rnalce09":
-			
-			if(pc.getAccount().gethero06() > 1){
-				if(pc.getAccount().getInfo_card_a() == 9 || pc.getAccount().getInfo_card_b() == 9 || pc.getAccount().getInfo_card_c() == 9|| pc.getAccount().getInfo_card_d() == 9){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(9);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(9);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(9);
-				}else{
-					pc.getAccount().setInfo_card_d(9);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 9, pc.getAccount().gethero06() > 1);
 		case "rnalce10":
-			
-			if(pc.getAccount().gethero07() > 1){
-				if(pc.getAccount().getInfo_card_a() == 10 || pc.getAccount().getInfo_card_b() == 10 || pc.getAccount().getInfo_card_c() == 10|| pc.getAccount().getInfo_card_d() == 10){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(10);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(10);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(10);
-				}else{
-					pc.getAccount().setInfo_card_d(10);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 10, pc.getAccount().gethero07() > 1);
 		case "rnalce11":
-			
-			if(pc.getAccount().getInfo_assm_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == 11 || pc.getAccount().getInfo_card_b() == 11 || pc.getAccount().getInfo_card_c() == 11|| pc.getAccount().getInfo_card_d() == 11){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(11);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(11);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(11);
-				}else{
-					pc.getAccount().setInfo_card_d(11);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 11, pc.getAccount().getInfo_assm_poly() > 1);
 		case "rnalce12":
-			
-			if(pc.getAccount().gethero08() > 1){
-				if(pc.getAccount().getInfo_card_a() == 12 || pc.getAccount().getInfo_card_b() == 12 || pc.getAccount().getInfo_card_c() == 12|| pc.getAccount().getInfo_card_d() == 12){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(12);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(12);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(12);
-				}else{
-					pc.getAccount().setInfo_card_d(12);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 12, pc.getAccount().gethero08() > 1);
 		case "rnalce13":
-			
-			if(pc.getAccount().gethero09() > 1){
-				if(pc.getAccount().getInfo_card_a() == 13 || pc.getAccount().getInfo_card_b() == 13 || pc.getAccount().getInfo_card_c() == 13|| pc.getAccount().getInfo_card_d() == 13){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(13);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(13);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(13);
-				}else{
-					pc.getAccount().setInfo_card_d(13);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 13, pc.getAccount().gethero09() > 1);
 		case "rnalce14":
-			
-			if(pc.getAccount().getInfo_unik_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == 14 || pc.getAccount().getInfo_card_b() == 14 || pc.getAccount().getInfo_card_c() == 14|| pc.getAccount().getInfo_card_d() == 14){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(14);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(14);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(14);
-				}else{
-					pc.getAccount().setInfo_card_d(14);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 14, pc.getAccount().getInfo_unik_poly() > 1);
 		case "rnalce15":
-			
-			if(pc.getAccount().gethero10() > 1){
-				if(pc.getAccount().getInfo_card_a() == 15 || pc.getAccount().getInfo_card_b() == 15 || pc.getAccount().getInfo_card_c() == 15|| pc.getAccount().getInfo_card_d() == 15){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(15);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(15);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(15);
-				}else{
-					pc.getAccount().setInfo_card_d(15);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 15, pc.getAccount().gethero10() > 1);
 		case "rnalce16":
-			if(pc.getAccount().getInfo_unir_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == 16 || pc.getAccount().getInfo_card_b() == 16 || pc.getAccount().getInfo_card_c() == 16|| pc.getAccount().getInfo_card_d() == 16){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(16);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(16);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(16);
-				}else{
-					pc.getAccount().setInfo_card_d(16);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 16, pc.getAccount().getInfo_unir_poly() > 1);
 		case "rnalce17":
-			a = 17;
-			if(pc.getAccount().getInfo_unim_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 17, pc.getAccount().getInfo_unim_poly() > 1);
 		case "rnalce18":
-			a = 18;
-			if(pc.getAccount().gethero11() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 18, pc.getAccount().gethero11() > 1);
 		case "rnalce19":
-			a = 19;
-			if(pc.getAccount().getInfo_val_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 19, pc.getAccount().getInfo_val_poly() > 1);
 		case "rnalce20":
-			a = 20;
-			if(pc.getAccount().getInfo_larry_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 20, pc.getAccount().getInfo_larry_poly() > 1);
 		case "rnalce21":
-			a = 21;
-			if(pc.getAccount().getInfo_gunter_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 21, pc.getAccount().getInfo_gunter_poly() > 1);
 		case "rnalce22":
-			a = 22;
-			if(pc.getAccount().getInfo_depor_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 22, pc.getAccount().getInfo_depor_poly() > 1);
 		case "rnalce23":
-			a = 23;
-			if(pc.getAccount().getInfo_deathred_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 23, pc.getAccount().getInfo_deathred_poly() > 1);
 		case "rnalce24":
-			a = 24;
-			if(pc.getAccount().getInfo_ecil_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 24, pc.getAccount().getInfo_ecil_poly() > 1);
 		case "rnalce25":
-			a = 25;
-			if(pc.getAccount().gethero12() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 25, pc.getAccount().gethero12() > 1);
 		case "rnalce26":
-			a = 26;
-			if(pc.getAccount().gethero15() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 26, pc.getAccount().gethero15() > 1);
 		case "rnalce27":
-			a = 27;
-			if(pc.getAccount().gethero16() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 27, pc.getAccount().gethero16() > 1);
 		case "rnalce28":
-			a = 28;
-			if(pc.getAccount().getInfo_yozil_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 28, pc.getAccount().getInfo_yozil_poly() > 1);
 		case "rnalce29":
-			a = 29;
-			if(pc.getAccount().getInfo_owen_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 29, pc.getAccount().getInfo_owen_poly() > 1);
 		case "rnalce30":
-			a = 30;
-			if(pc.getAccount().getInfo_helv_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 30, pc.getAccount().getInfo_helv_poly() > 1);
 		case "rnalce31":
-			a = 31;
-			if(pc.getAccount().gethero17() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 31, pc.getAccount().gethero17() > 1);
 		case "rnalce32":
-			a = 32;
-			if(pc.getAccount().gethero18() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 32, pc.getAccount().gethero18() > 1);
 		case "rnalce33":
-			a = 33;
-			if(pc.getAccount().gethero19() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 33, pc.getAccount().gethero19() > 1);
 		case "rnalce34":
-			a = 34;
-			if(pc.getAccount().gethero20() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 34, pc.getAccount().gethero20() > 1);
 		case "rnalce35":
-			a = 35;
-			if(pc.getAccount().getInfo_kerep_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
+			return selectSynthesisCard(pc, 35, pc.getAccount().getInfo_kerep_poly() > 1);
 		case "rnalce36":
-			a = 36;
-			if(pc.getAccount().getInfo_jowo_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() == 0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardA.cardlist(pc);
-			}
-			return true;
-			
+			return selectSynthesisCard(pc, 36, pc.getAccount().getInfo_jowo_poly() > 1);
+		
 	     default: {
 	    	
 	            return false;
@@ -1257,4 +682,25 @@ public static boolean Neige(L1PcInstance pc, String s) {
 	}
 	
 	
+
+    /** Selection is owner-side; preserve the existing fourth-slot replacement policy. */
+    private static boolean selectSynthesisCard(L1PcInstance pc, int id, boolean available) {
+        if (available) {
+            if (pc.getAccount().getInfo_card_a() == id || pc.getAccount().getInfo_card_b() == id
+                    || pc.getAccount().getInfo_card_c() == id || pc.getAccount().getInfo_card_d() == id) {
+                return false;
+            }
+            if (pc.getAccount().getInfo_card_a() == 0) {
+                pc.getAccount().setInfo_card_a(id);
+            } else if (pc.getAccount().getInfo_card_b() == 0) {
+                pc.getAccount().setInfo_card_b(id);
+            } else if (pc.getAccount().getInfo_card_c() == 0) {
+                pc.getAccount().setInfo_card_c(id);
+            } else {
+                pc.getAccount().setInfo_card_d(id);
+            }
+            L1CardA.cardlist(pc);
+        }
+        return true;
+    }
 }

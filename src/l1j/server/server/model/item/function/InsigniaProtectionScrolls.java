@@ -46,50 +46,33 @@ final class InsigniaProtectionScrolls {
 
 	public static void enchant_insignia(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
 			CEnchantOptionDB options) {
+        applyInsigniaProtection(pc, scroll, target, options, false);
+    }
+
+	public static void enchant_insignia1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+			CEnchantOptionDB options) {
+        applyInsigniaProtection(pc, scroll, target, options, true);
+    }
+
+    private static void applyInsigniaProtection(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options, boolean guaranteed) {
 		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
 		int target_enchant = target.getEnchantLevel();
 		if (target.getBless() >= 128) {
 			SC_ServerMessage.send(pc, 79);
 			return;
 		}
-		/*if (target_enchant < 3) {
-			pc.sendPackets("휘장보호주문서는 +" + (3) + " 사용이 가능합니다.");
-			return;
-		}*/
+		
 		if (!AccessoryEnchantCap.canStrengthen(target.getItemId(), target_enchant)) {
 			SC_SystemMessage.send(pc, AccessoryEnchantCap.NOTICE);
 			return;
 		}
 		if (target_enchant >= options.setting("Insignia_Level")) {
-			pc.sendPackets("휘장은 +" + (options.setting("Insignia_Level")) + " 이상 보호주문서로 인챈트할 수 없습니다.");
+			pc.sendPackets("휘장은 +" + (options.setting("Insignia_Level")) + (guaranteed ? " 이상 인챈트할 수 없습니다." : " 이상 보호주문서로 인챈트할 수 없습니다."));
 			pc.sendPackets("제한해제시 공지 하겠습니다.");
 			return;
 		}
 		ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target,
-				GameRandom.isWinning(100, options.legacyRate("Insignia", target_enchant)), true);
-	}
-
-	public static void enchant_insignia1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
-			CEnchantOptionDB options) {
-		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
-		int target_enchant = target.getEnchantLevel();
-		if (target.getBless() >= 128) {
-			SC_ServerMessage.send(pc, 79);
-			return;
-		}
-		/*if (target_enchant < 3) {
-			pc.sendPackets("휘장보호주문서는 +" + (3) + " 사용이 가능합니다.");
-			return;
-		}*/
-		if (!AccessoryEnchantCap.canStrengthen(target.getItemId(), target_enchant)) {
-			SC_SystemMessage.send(pc, AccessoryEnchantCap.NOTICE);
-			return;
-		}
-		if (target_enchant >= options.setting("Insignia_Level")) {
-			pc.sendPackets("휘장은 +" + (options.setting("Insignia_Level")) + " 이상 인챈트할 수 없습니다.");
-			pc.sendPackets("제한해제시 공지 하겠습니다.");
-			return;
-		}
-		ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target, true, false);
+				guaranteed || GameRandom.isWinning(100, options.legacyRate("Insignia", target_enchant)), !guaranteed);
 	}
 }

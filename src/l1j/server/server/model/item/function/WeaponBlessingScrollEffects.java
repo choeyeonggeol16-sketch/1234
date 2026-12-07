@@ -62,6 +62,15 @@ final class WeaponBlessingScrollEffects {
 
     static void 무기축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
             CEnchantOptionDB options) {
+        applyWeaponBlessing(pc, scroll, target, options, false);
+    }
+
+    static void 무기축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+        applyWeaponBlessing(pc, scroll, target, null, true);
+    }
+
+    private static void applyWeaponBlessing(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options, boolean guaranteed) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
         if (target.getBless() >= 128) {
             pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -81,12 +90,17 @@ final class WeaponBlessingScrollEffects {
             return;
         }
         if (level < 0 || level > 5) return;
-        final int roll = GameRandom.nextInt(100);
-        final boolean success = (level == 0 ? roll < options.setting("축복1단")
-                : level == 1 ? roll < options.setting("축복2단")
-                : level == 2 ? roll < options.setting("축복3단")
-                : level == 3 ? roll < options.setting("축복4단")
-                : roll < options.setting("축복5단"));
+        final boolean success;
+        if (guaranteed) {
+            success = true;
+        } else {
+            final int roll = GameRandom.nextInt(100);
+            success = (level == 0 ? roll < options.setting("축복1단")
+                    : level == 1 ? roll < options.setting("축복2단")
+                    : level == 2 ? roll < options.setting("축복3단")
+                    : level == 3 ? roll < options.setting("축복4단")
+                    : roll < options.setting("축복5단"));
+        }
         final String itemName = target.getLogName();
         try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                 User.CheckAndSetPendingUseETCItem(pc,
@@ -108,56 +122,6 @@ final class WeaponBlessingScrollEffects {
                 }
                 try {
                     if (success) SC_SkillSound.send(pc, pc.getId(), 8857);
-                } catch (RuntimeException notificationFailure) {
-                    ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
-                }
-            });
-        } catch (RuntimeException failure) {
-            ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
-                    "Weapon blessing prepare failed: " + pc.getId(), failure);
-            SC_SystemMessage.send(pc, "무기 축복 주문서를 처리하지 못했습니다.");
-        }
-    }
-
-    static void 무기축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
-        if (!isOwnedScrollTarget(pc, scroll, target)) return;
-        if (target.getBless() >= 128) {
-            pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
-            return;
-        }
-        if (target.getItem().getType2() != 1) {
-            pc.sendPackets("무기에만 사용할 수 있습니다.");
-            return;
-        }
-        if (target.isEquipped()) {
-            SC_ServerMessage.send(pc, 4302);
-            return;
-        }
-        final int level = target.get_bless_level();
-        if (level == 5) {
-            pc.sendPackets("더 이상 강화는 불가능합니다.");
-            return;
-        }
-        if (level < 0 || level > 5) return;
-        final String itemName = target.getLogName();
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
-                        l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
-            if (!tx.debit(scroll, 1)) return;
-            tx.change(target, image -> {
-                image.setBless(0);
-                image.set_bless_level(level + 1);
-            });
-            tx.onFailure(() -> SC_SystemMessage.send(pc, "무기 축복 주문서 저장에 실패했습니다."));
-            CDB.RequestUseItem(pc, tx, () -> {
-                ItemActionCompletion.finishCommittedConsumable(pc, scroll);
-                try {
-                    pc.sendPackets(itemName + "\\aL에 축복의 기운 " + (level + 1) + "단계가 스며듭니다.");
-                } catch (RuntimeException notificationFailure) {
-                    ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
-                }
-                try {
-                    SC_SkillSound.send(pc, pc.getId(), 8857);
                 } catch (RuntimeException notificationFailure) {
                     ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
                 }
