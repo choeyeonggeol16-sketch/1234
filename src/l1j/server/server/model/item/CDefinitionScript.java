@@ -2,6 +2,11 @@ package l1j.server.server.model.item;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.BufferedWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -66,7 +71,153 @@ public final class CDefinitionScript {
             }
             values.add(fields);
         }
-        return new Rows(source, indexes, columns.length, values);
+        return new Rows(source, indexes, columns, keys, values);
+    }
+
+
+    // Administrative changes are infrequent. Serialize file replacement, validate
+    // the complete candidate first, and publish with one atomic rename.
+    private static Path editablePath(Rows rows) throws SQLException {
+        Path path = Path.of(rows.source).toAbsolutePath().normalize();
+        if (!Files.isRegularFile(path)) throw new SQLException("Install external script before editing: " + rows.source);
+        return path;
+    }
+
+    private static String encode(String s) {
+        if (s == null) return "\\N";
+        return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\r", "\\r")
+                .replace("\n", "\\n").replace("\0", "\\0").replace("\b", "\\b").replace("\u001a", "\\Z");
+    }
+
+    private static void save(Rows rows) throws SQLException {
+        Path path = editablePath(rows), temp = null;
+        try {
+            temp = Files.createTempFile(path.getParent(), ".definition-", ".tmp");
+            try (BufferedWriter out = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
+                out.write("@columns\t" + String.join("\t", rows.columnNames)); out.newLine();
+                out.write("@keys"); if (rows.keyNames.length != 0) out.write("\t" + String.join("\t", rows.keyNames));
+                out.newLine();
+                for (String[] row : rows.rows) {
+                    for (int i = 0; i < row.length; i++) {
+                        if (i != 0) out.write('\t');
+                        out.write(encode(row[i]));
+                    }
+                    out.newLine();
+                }
+            }
+            try (var reader = Files.newBufferedReader(temp, StandardCharsets.UTF_8);
+                 Rows verified = parse(temp.toString(), reader)) {
+                if (verified.rows.size() != rows.rows.size()) throw new IOException("Definition row count mismatch");
+            }
+            try (var channel = java.nio.channels.FileChannel.open(temp, java.nio.file.StandardOpenOption.WRITE)) {
+                channel.force(true);
+            }
+            Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            temp = null;
+        } catch (IOException | RuntimeException failure) {
+            throw new SQLException("Cannot replace definition " + path, failure);
+        } finally {
+            if (temp != null) try { Files.deleteIfExists(temp); } catch (IOException ignored) {}
+        }
+    }
+
+    public static synchronized void updateItemId(String table, int itemId, boolean add) throws SQLException {
+        if (!(table.equals("autoloot") || table.equals("nodropitem") || table.equals("notradable") || table.equals("noshopandware")))
+            throw new SQLException("Not an editable item restriction: " + table);
+        if (itemId <= 0) throw new SQLException("Invalid item ID");
+        try (Rows rows = open(table)) {
+            final int id = rows.index("item_id") - 1;
+            boolean found = false;
+            for (String[] row : rows.rows) if (Integer.parseInt(row[id]) == itemId) { found = true; break; }
+            if (found == add) return;
+            if (add) {
+                String[] row = new String[rows.width];
+                row[id] = Integer.toString(itemId);
+                rows.rows.add(row);
+            } else {
+                rows.rows.removeIf(row -> Integer.parseInt(row[id]) == itemId);
+            }
+            save(rows);
+        }
+    }
+
+    public static synchronized void replaceSearchShop(int[] itemIds) throws SQLException {
+        try (Rows rows = open("shop")) {
+            int npc = rows.index("npc_id") - 1;
+            rows.rows.removeIf(row -> Integer.parseInt(row[npc]) == 8);
+            for (int itemId : itemIds) {
+                if (itemId < 0) throw new SQLException("Invalid search item ID");
+                String[] row = new String[rows.width];
+                put(rows, row, "npc_id", 8); put(rows, row, "item_id", itemId);
+                put(rows, row, "order_id", 0); put(rows, row, "selling_price", 1);
+                put(rows, row, "pack_count", 0); put(rows, row, "purchasing_price", -1);
+                put(rows, row, "enchant", 0); put(rows, row, "time_limit", "false");
+                rows.rows.add(row);
+            }
+            save(rows);
+        }
+    }
+
+    private static void put(Rows rows, String[] row, String column, Object value) throws SQLException {
+        row[rows.index(column) - 1] = value == null ? null : value.toString();
+    }
+
+    // The sequence file preserves the DB's high-water mark, including deleted
+    // IDs. Reserve before writing the spawn; an interrupted write only leaves a gap.
+    private static int reserveSpawnId(Rows rows) throws SQLException {
+        final Path path = editablePath(rows);
+        final Path sequence = path.resolveSibling(path.getFileName().toString() + ".next-id");
+        long next = 1L;
+        int idColumn = rows.index("id") - 1;
+        for (String[] row : rows.rows) next = Math.max(next, Long.parseLong(row[idColumn]) + 1L);
+        Path temp = null;
+        try {
+            if (Files.exists(sequence)) next = Math.max(next, Long.parseLong(Files.readString(sequence).strip()));
+            if (next > Integer.MAX_VALUE || next <= 0L) throw new SQLException("Spawn definition ID space exhausted");
+            temp = Files.createTempFile(path.getParent(), ".spawn-sequence-", ".tmp");
+            Files.writeString(temp, Long.toString(next + 1L), StandardCharsets.US_ASCII);
+            try (var channel = java.nio.channels.FileChannel.open(temp, java.nio.file.StandardOpenOption.WRITE)) {
+                channel.force(true);
+            }
+            Files.move(temp, sequence, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            temp = null;
+            return (int) next;
+        } catch (IOException | RuntimeException failure) {
+            throw new SQLException("Cannot reserve spawn definition ID", failure);
+        } finally {
+            if (temp != null) try { Files.deleteIfExists(temp); } catch (IOException ignored) {}
+        }
+    }
+
+    public static synchronized void addSpawn(String table, Map<String, ?> values) throws SQLException {
+        if (!(table.equals("spawnlist") || table.equals("spawnlist_npc"))) throw new SQLException("Not a spawn definition");
+        try (Rows rows = open(table)) {
+            String[] row = new String[rows.width];
+            java.util.Arrays.fill(row, "0");
+            put(rows, row, "location", "");
+            if (table.equals("spawnlist")) put(rows, row, "respawn_screen", 1);
+            for (Map.Entry<String, ?> value : values.entrySet()) {
+                if ("id".equalsIgnoreCase(value.getKey())) throw new SQLException("ID is allocated by the definition file");
+                put(rows, row, value.getKey(), value.getValue());
+            }
+            put(rows, row, "id", reserveSpawnId(rows));
+            rows.rows.add(row);
+            save(rows);
+        }
+    }
+
+    public static synchronized int removeNpcSpawn(int npcId, int map, int x, int y, Integer id) throws SQLException {
+        try (Rows rows = open("spawnlist_npc")) {
+            int a = rows.index("npc_templateid") - 1, b = rows.index("mapid") - 1;
+            int c = rows.index("locx") - 1, d = rows.index("locy") - 1, e = rows.index("id") - 1;
+            int before = rows.rows.size();
+            rows.rows.removeIf(row -> Integer.parseInt(row[a]) == npcId && Integer.parseInt(row[b]) == map
+                    && Integer.parseInt(row[c]) == x && Integer.parseInt(row[d]) == y
+                    && (id == null || Integer.parseInt(row[e]) == id.intValue()));
+            int removed = before - rows.rows.size();
+            if (removed != 0) save(rows);
+            return removed;
+        }
     }
 
     private static String decode(String s, String source, int line) throws IOException {
@@ -96,11 +247,13 @@ public final class CDefinitionScript {
         private final String source;
         private final Map<String, Integer> columns;
         private final int width;
+        private final String[] columnNames, keyNames;
         private ArrayList<String[]> rows;
         private int position = -1;
         private boolean wasNull;
-        private Rows(String source, Map<String, Integer> columns, int width, ArrayList<String[]> rows) {
-            this.source = source; this.columns = columns; this.width = width; this.rows = rows;
+        private Rows(String source, Map<String, Integer> columns, String[] names, String[] keys, ArrayList<String[]> rows) {
+            this.source = source; this.columns = columns; this.width = names.length; this.rows = rows;
+            this.columnNames = names; this.keyNames = keys;
         }
         public boolean next() throws SQLException {
             if (rows == null) throw new SQLException(source + ": closed definition");
