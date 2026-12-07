@@ -2,6 +2,10 @@ package l1j.server.server.model.Instance;
 
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+
 import l1j.server.server.model.HateInfoList;
 
 import l1j.server.server.model.world.door.CDoor;
@@ -70,6 +74,8 @@ public class L1MonsterInstance extends L1NpcInstance {
             java.util.logging.Logger.getLogger(L1MonsterInstance.class.getName());
     private static final byte DROP_DELETE = 1, DROP_DELETE_RE = 2, DROP_RE = 3,
             DROP_NPC_DIE = 4, DROP_DISPOSE = 5;
+    // Only rejected/discarded retry timers enter this registry. No normal-death scan.
+    private static final Set<DeathSettlement> PARTY_DROP_RETRY_PENDING = ConcurrentHashMap.newKeySet();
     private DeathSettlement _pendingPartyDrop; // guarded by this
     private volatile byte _dropRemovalRequest;
 
@@ -820,6 +826,7 @@ public class L1MonsterInstance extends L1NpcInstance {
         boolean routed; // only the claimed worker may run the initial drop
         boolean retryArmed; // guarded by NPC monitor
         int retryAttempts; // guarded by NPC monitor
+        long retryDueNanos; // guarded by NPC monitor; fallback keeps the original backoff
         boolean handedOff; // party settlement owns completion, including retries
 
         DeathSettlement(L1Character lastAttacker, int epoch) {
@@ -855,6 +862,32 @@ public class L1MonsterInstance extends L1NpcInstance {
             } finally {
                 if (!handedOff) FinishMonsterDeath(epoch);
             }
+        }
+
+        /** Clock fallback publishes work only; no item transfer on the maintenance thread. */
+        boolean retryFromClock(long now) {
+            final int attempt;
+            synchronized (L1MonsterInstance.this) {
+                if (_pendingPartyDrop != this || !claimed || retryArmed) {
+                    PARTY_DROP_RETRY_PENDING.remove(this);
+                    return false;
+                }
+                if (now - retryDueNanos < 0L || !PARTY_DROP_RETRY_PENDING.remove(this)) return false;
+                attempt = retryAttempts;
+            }
+            boolean submitted = false;
+            try {
+                submitted = CWorldWork.tryExecute(() -> RetryPartyDrop(this, attempt, false));
+            } finally {
+                if (!submitted) {
+                    synchronized (L1MonsterInstance.this) {
+                        if (_pendingPartyDrop == this && claimed && !retryArmed && retryAttempts == attempt) {
+                            PARTY_DROP_RETRY_PENDING.add(this);
+                        }
+                    }
+                }
+            }
+            return true;
         }
 
         void finishPartyPickup(byte removalMode) {
@@ -972,43 +1005,61 @@ public class L1MonsterInstance extends L1NpcInstance {
 
     /** Exceptional path only. Retain the existing job and source until drained. */
     private void SchedulePartyDropRetry(DeathSettlement job) {
-        // Keep claimed=true until the retry callback admits a new attempt.
-        // Duplicate dispatches cannot bypass the delay.
+        // Keep claimed=true until a timer or the world clock admits the exact retry.
         final int attempt;
+        final long delayMs;
         synchronized (this) {
             if (_pendingPartyDrop != job || !job.claimed || job.retryArmed) return;
             if (job.retryAttempts < Integer.MAX_VALUE) ++job.retryAttempts;
             attempt = job.retryAttempts;
+            delayMs = Math.min(30_000L, 250L << Math.min(7, attempt - 1));
+            job.retryDueNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delayMs);
             job.retryArmed = true;
         }
         if (attempt == 1) {
             DEATH_DROP_LOG.warning("Retaining unpaid party drop: npc=" + getId()
                     + ", epoch=" + job.epoch + ", remaining=" + job.source.getItems().size());
         }
-        // At most one delayed task per failed settlement, using the existing
-        // scheduler, so a full tile cannot keep the death worker spinning.
-        final long delayMs = Math.min(30_000L, 250L << Math.min(7, attempt - 1));
         try {
-            CWorldWork.scheduleRequired(() -> RetryPartyDrop(job, attempt), delayMs);
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            // Typically shutdown: do not release the source merely because the
-            // retry was rejected. No durable crash guarantee is implied.
-            synchronized (this) {
-                if (_pendingPartyDrop == job && job.retryAttempts == attempt) job.retryArmed = false;
+            if (CWorldWork.schedule(() -> RetryPartyDrop(job, attempt, true), delayMs,
+                    () -> PartyDropRetryDiscarded(job, attempt)) == null) {
+                PartyDropRetryDiscarded(job, attempt);
             }
-            DEATH_DROP_LOG.log(java.util.logging.Level.SEVERE,
-                    "Party drop retry not admitted; NPC inventory retained: npc=" + getId(), rejected);
+        } catch (RuntimeException failure) {
+            PartyDropRetryDiscarded(job, attempt);
+            DEATH_DROP_LOG.log(java.util.logging.Level.WARNING, "Party drop retry admission failed", failure);
         }
     }
 
-    private void RetryPartyDrop(DeathSettlement job, int attempt) {
+    private void RetryPartyDrop(DeathSettlement job, int attempt, boolean fromTimer) {
         synchronized (this) {
-            if (_pendingPartyDrop != job || !job.claimed || !job.retryArmed
+            if (_pendingPartyDrop != job || !job.claimed || job.retryArmed != fromTimer
                     || job.retryAttempts != attempt) return;
             job.retryArmed = false;
             job.claimed = false;
         }
         DispatchPartyDrop(job.epoch);
+    }
+
+    /** Idempotent for synchronous registration failure and asynchronous timer discard. */
+    private void PartyDropRetryDiscarded(DeathSettlement job, int attempt) {
+        synchronized (this) {
+            if (_pendingPartyDrop != job || !job.claimed || !job.retryArmed
+                    || job.retryAttempts != attempt) return;
+            job.retryArmed = false;
+            PARTY_DROP_RETRY_PENDING.add(job);
+        }
+        DEATH_DROP_LOG.warning("Party drop retry not admitted or discarded; maintenance retry pending: npc=" + getId());
+    }
+
+    /** Existing once-per-second world maintenance; bounded exceptional admissions only. */
+    public static void RetryPendingPartyDrops() {
+        if (PARTY_DROP_RETRY_PENDING.isEmpty()) return;
+        final long now = System.nanoTime();
+        int budget = 32;
+        for (DeathSettlement job : PARTY_DROP_RETRY_PENDING) {
+            if (job.retryFromClock(now) && --budget == 0) break;
+        }
     }
 
     private void CompletePartyDrop(DeathSettlement job) {
@@ -1017,6 +1068,7 @@ public class L1MonsterInstance extends L1NpcInstance {
             if (_pendingPartyDrop != job) return;
             removalMode = _dropRemovalRequest;
             _pendingPartyDrop = null;
+            PARTY_DROP_RETRY_PENDING.remove(job);
         }
         job.snapshot = null;
         job.party = null;
