@@ -1648,25 +1648,39 @@ public class L1NpcInstance extends L1Character {
 
         CWorld.getInstance().leaveAndRemoveObject(this);
 
-        if (!players.isEmpty()) {
-            try (var shared = new CAsyncSendConstBuffer(
-                    SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for(L1PcInstance pc:players) {
-                    if(pc!=null) {
-                        pc.removeKnownObject(this);
-                        final var client=pc.getNetConnection();
-                    if(client!=null && client.isConnected()) {
-                        final var socket=client;
-                        if(socket!=null && socket.isClientConnected())
-                            shared.send(socket,pc.getId());
-                    }
+        try {
+            if (!players.isEmpty()) {
+                try (var shared = new CAsyncSendConstBuffer(
+                        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+                    for (L1PcInstance pc : players) {
+                        if (pc == null) continue;
+                        try {
+                            pc.removeKnownObject(this);
+                            final var client = pc.getNetConnection();
+                            if (client != null && client.isConnected() && client.isClientConnected()) {
+                                shared.send(client, pc.getId());
+                            }
+                        } catch (RuntimeException noticeFailure) {
+                            java.util.logging.Logger.getLogger(L1NpcInstance.class.getName()).log(
+                                    java.util.logging.Level.WARNING, "NPC removal recipient failed", noticeFailure);
+                        }
                     }
                 }
             }
+        } catch (RuntimeException noticeFailure) {
+            java.util.logging.Logger.getLogger(L1NpcInstance.class.getName()).log(
+                    java.util.logging.Level.WARNING, "NPC removal broadcast failed", noticeFailure);
+        } finally {
+            try {
+                removeAllKnownObjects();
+            } finally {
+                try {
+                    L1MobGroupInfo.onDelete(this);
+                } finally {
+                    dispose();
+                }
+            }
         }
-        removeAllKnownObjects();
-        L1MobGroupInfo.onDelete(this);
-        dispose();
     }
 
     public void NpcDie() {
