@@ -2890,41 +2890,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			final int endStrId,
 			final boolean isGood
 			) {
-		if (pc == null) return;
-
-		l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
-		int notiWire_spellId = 0;
-		int notiWire_duration = 0;
-		l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType notiWire_durationShowType = null;
-		int notiWire_onIconId = 0;
-		int notiWire_offIconId = 0;
-		int notiWire_iconPriority = 0;
-		int notiWire_tooltipStrId = 0;
-		int notiWire_newStrId = 0;
-		int notiWire_endStrId = 0;
-		boolean notiWire_isGood = false;
-		int notiWire_bit = 0;
-
-
-		{ notiWire_bit |= 1; notiWire_notiType = eNotiType.RESTAT; }
-		{ notiWire_bit |= 2; notiWire_spellId = spellId; }
-		{ notiWire_bit |= 4; notiWire_duration = durSec; }
-		{ notiWire_bit |= 8; notiWire_durationShowType = eDurationShowType.TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC; }
-
-		{ notiWire_bit |= 16; notiWire_onIconId = iconId; }
-		{ notiWire_bit |= 32; notiWire_offIconId = iconId; }
-
-		if (iconPriority > 0) { notiWire_bit |= 64; notiWire_iconPriority = iconPriority; }
-
-		if (tooltipStrId > 0) { notiWire_bit |= 128; notiWire_tooltipStrId = tooltipStrId; }
-		if (newStrId > 0)     { notiWire_bit |= 256; notiWire_newStrId = newStrId; }
-		if (endStrId > 0)     { notiWire_bit |= 512; notiWire_endStrId = endStrId; }
-
-		{ notiWire_bit |= 1024; notiWire_isGood = isGood; }
-		SC_SPELL_BUFF_NOTI.sendFields(
-		        pc, notiWire_notiType, notiWire_spellId, notiWire_duration, notiWire_durationShowType, notiWire_onIconId,
-		        notiWire_offIconId, notiWire_iconPriority, notiWire_tooltipStrId, notiWire_newStrId, notiWire_endStrId,
-		        notiWire_isGood, 0, 0, 0, notiWire_bit);
+		sendRestatBuffNoti(pc, spellId, durSec, iconId, iconId, iconPriority, tooltipStrId, newStrId, endStrId, isGood);
 	}
 
 	static void startNoticeTimer(L1PcInstance pc, int skillId, int duration,
