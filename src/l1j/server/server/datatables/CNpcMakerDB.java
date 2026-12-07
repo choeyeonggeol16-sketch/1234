@@ -1,8 +1,7 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,7 +15,6 @@ import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.TIntSet;
 import gnu.trove.set.hash.TIntHashSet;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
@@ -91,14 +89,12 @@ public class CNpcMakerDB {
     }
 
     private static SpawnRows readDefinitions(Integer mapId) {
-        final String sql = mapId == null ? "SELECT * FROM spawnlist" : "SELECT * FROM spawnlist WHERE mapid = ?";
         final var makers = new ArrayList<CNpcMaker>();
         final var ids = new TIntHashSet();
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement statement = con.prepareStatement(sql)) {
-            if (mapId != null) statement.setInt(1, mapId);
-            try (ResultSet row = statement.executeQuery()) {
+        try (var row = CDefinitionScript.open("spawnlist")) {
+            {
                 while (row.next()) {
+                    if (mapId != null && row.getInt("mapid") != mapId.intValue()) continue;
                     final int id = row.getInt("id");
                     if (!ids.add(id)) throw new IllegalStateException("Duplicate spawnlist definition: " + id);
                     final int npcId = row.getInt("npc_templateid");
@@ -126,7 +122,7 @@ public class CNpcMakerDB {
         return new SpawnRows(makers, ids);
     }
 
-    private static CNpcMaker readMaker(ResultSet row, int id, L1Npc template, short mapId, int count)
+    private static CNpcMaker readMaker(CDefinitionScript.Rows row, int id, L1Npc template, short mapId, int count)
             throws SQLException, ClassNotFoundException {
         final CNpcMaker maker = new CNpcMaker(template);
         maker.setId(id);
@@ -196,35 +192,19 @@ public class CNpcMakerDB {
     }
 
 	public static void storeSpawn(L1PcInstance pc, L1Npc npc) {
-		int count = 1;
-		int randomXY = 12;
-		int minRespawnDelay = 60;
-		int maxRespawnDelay = 120;
-		String note = npc.get_name();
-
-		String sql = "INSERT INTO spawnlist SET location=?, count=?, npc_templateid=?, group_id=?, locx=?, locy=?, randomx=?, randomy=?, heading=?, min_respawn_delay=?, max_respawn_delay=?, mapid=?";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-
-			pstm.setString(1, note);
-			pstm.setInt(2, count);
-			pstm.setInt(3, npc.get_npcId());
-			pstm.setInt(4, 0);
-			pstm.setInt(5, pc.getX());
-			pstm.setInt(6, pc.getY());
-			pstm.setInt(7, randomXY);
-			pstm.setInt(8, randomXY);
-			pstm.setInt(9, pc.getHeading());
-			pstm.setInt(10, minRespawnDelay);
-			pstm.setInt(11, maxRespawnDelay);
-			pstm.setInt(12, pc.getMapId());
-			pstm.execute();
-
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "CNpcMakerDB storeSpawn error", e);
-		}
-	}
+        try {
+            CDefinitionScript.addSpawn("spawnlist", java.util.Map.ofEntries(
+                    java.util.Map.entry("location", npc.get_name()), java.util.Map.entry("count", 1),
+                    java.util.Map.entry("npc_templateid", npc.get_npcId()), java.util.Map.entry("group_id", 0),
+                    java.util.Map.entry("locx", pc.getX()), java.util.Map.entry("locy", pc.getY()),
+                    java.util.Map.entry("randomx", 12), java.util.Map.entry("randomy", 12),
+                    java.util.Map.entry("heading", pc.getHeading()), java.util.Map.entry("min_respawn_delay", 60),
+                    java.util.Map.entry("max_respawn_delay", 120), java.util.Map.entry("mapid", pc.getMapId())));
+        } catch (Exception e) {
+            _log.log(Level.SEVERE, "CNpcMakerDB storeSpawn error", e);
+            throw new IllegalStateException("Cannot store monster spawn", e);
+        }
+    }
 
 	private static int calcCount(L1Npc npc, int count, double rate) {
 		if (rate == 0) {

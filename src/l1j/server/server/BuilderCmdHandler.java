@@ -1185,20 +1185,13 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
 				gm.sendPackets("오토루팅 설정이 리로드 되었습니다.");
 			} else if (type.equalsIgnoreCase("검색")) {
 				final String namePattern = "%" + tok.nextToken() + "%";
-				for (String table : List.of("etcitem", "armor", "weapon")) {
-					final String query = "select b.item_id, b.name from autoloot a inner join "
-							+ table + " b on a.item_id = b.item_id where b.name like ?";
-					try (var connection = DatabaseFactory.getInstance().getConnection();
-							var statement = connection.prepareStatement(query)) {
-						statement.setString(1, namePattern);
-						try (var rs = statement.executeQuery()) {
-							while (rs.next())
-								gm.sendPackets(String.format("[%d]%s", rs.getInt("item_id"), rs.getString("name")));
-						}
-					} catch (Exception failure) {
-						DatabaseFactory.logOperationFailure(BuilderCmdHandler.class, "autoloot", failure);
-					}
-				}
+                for (int category : new int[]{0, 2, 1}) {
+                    for (BuilderSearchRow row : builderSearch(category, namePattern)) {
+                        int itemId = Integer.parseInt(row.id());
+                        if (AutoLoot.getInstance().isAutoLoot(itemId))
+                            gm.sendPackets(String.format("[%d]%s", itemId, row.name()));
+                    }
+                }
 			} else {
 				String nameid = tok.nextToken();
 				int itemid = 0;
@@ -1566,102 +1559,49 @@ for (L1PcInstance clanMembers : clan.getOnlineClanMember()) {
 	}
 
 	private int 최소값(int itemid) {
-		try {
-			Connection con = null;
-			PreparedStatement pstm = null;
-			ResultSet rs = null;
-			try {
-				con = DatabaseFactory.getInstance().getConnection();
-				pstm = con.prepareStatement(
-						"SELECT * FROM shop WHERE item_id = ? AND selling_price NOT IN (-1) ORDER BY selling_price ASC limit 1");
-				pstm.setInt(1, itemid);
-				rs = pstm.executeQuery();
-				if (rs.next()) {
-					int temp = 0;
-					if (rs.getInt("pack_count") > 1)
-						temp = rs.getInt("selling_price") / rs.getInt("pack_count");
-					else {
-						temp = rs.getInt("selling_price");
-					}
-					int i = temp;
-					return i;
-				}
-			} catch (SQLException e) {
-				e.printStackTrace();
-			} finally {
-				SQLUtil.close(rs, pstm, con);
-			}
-			return 0;
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		return 0;
-	}
+        try (var rows = CDefinitionScript.open("shop")) {
+            rows.orderByInt(false, "selling_price");
+            while (rows.next()) if (rows.getInt("item_id") == itemid && rows.getInt("selling_price") != -1)
+                return rows.getInt("selling_price") / Math.max(1, rows.getInt("pack_count"));
+        } catch (SQLException e) { _log.log(Level.WARNING, "Shop definition read failed", e); }
+        return 0;
+    }
 
 	private int 최대값(int itemid) {
-		try {
-			Connection con = null;
-			PreparedStatement pstm = null;
-			ResultSet rs = null;
-			try {
-				con = DatabaseFactory.getInstance().getConnection();
-				pstm = con.prepareStatement(
-						"SELECT purchasing_price FROM shop WHERE item_id = ? ORDER BY purchasing_price DESC limit 1");
-				pstm.setInt(1, itemid);
-				rs = pstm.executeQuery();
-				if (rs.next()) {
-					int i = rs.getInt("purchasing_price");
-					return i;
-				}
-			} catch (SQLException e) {
-				e.printStackTrace();
-			} finally {
-				SQLUtil.close(rs, pstm, con);
-			}
-			return -1;
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		return -1;
-	}
+        try (var rows = CDefinitionScript.open("shop")) {
+            int max = -1; boolean found = false;
+            while (rows.next()) if (rows.getInt("item_id") == itemid) {
+                int price = rows.getInt("purchasing_price");
+                if (!found || price > max) max = price;
+                found = true;
+            }
+            return max;
+        } catch (SQLException e) { _log.log(Level.WARNING, "Shop definition read failed", e); }
+        return -1;
+    }
 
 
 	private void 상점검사(L1PcInstance gm) {
-		try {
-			ArrayList<Integer> itemids = new ArrayList<Integer>();
-			Connection con = null;
-			PreparedStatement pstm = null;
-			ResultSet rs = null;
-			int cnt;
-			Iterator i$;
-			try {
-				con = DatabaseFactory.getInstance().getConnection();
-				pstm = con.prepareStatement("SELECT item_id FROM shop");
-				rs = pstm.executeQuery();
-				while (rs.next()) {
-					if (!itemids.contains(Integer.valueOf(rs.getInt("item_id")))) {
-						itemids.add(Integer.valueOf(rs.getInt("item_id")));
-					}
-				}
-				cnt = 0;
-				for (i$ = itemids.iterator(); i$.hasNext();) {
-					int itemid = ((Integer) i$.next()).intValue();
-					int 구매최저가 = 최소값(itemid);
-					int 판매최고가 = 최대값(itemid);
-					if ((구매최저가 != 0) && (구매최저가 < 판매최고가)) {
-						SC_ChatPacket.sendDirect(gm, gm, "검출됨! [템 " + itemid + " : [구매값 " + 구매최저가 + "] [매입값 " + 판매최고가 + "]");
-					}
-					cnt++;
-				}
-			} catch (SQLException e) {
-				e.printStackTrace();
-			} finally {
-				SQLUtil.close(rs, pstm, con);
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-	}
+        try (var rows = CDefinitionScript.open("shop")) {
+            final var raw = new java.util.LinkedHashMap<Integer, Integer>();
+            final var unit = new java.util.HashMap<Integer, Integer>();
+            final var buy = new java.util.HashMap<Integer, Integer>();
+            while (rows.next()) {
+                int id = rows.getInt("item_id"), sell = rows.getInt("selling_price");
+                int purchase = rows.getInt("purchasing_price");
+                if (sell != -1 && (!raw.containsKey(id) || sell < raw.get(id))) {
+                    raw.put(id, sell);
+                    unit.put(id, sell / Math.max(1, rows.getInt("pack_count")));
+                }
+                buy.merge(id, purchase, Math::max);
+            }
+            for (var entry : raw.entrySet()) {
+                int id = entry.getKey(), low = unit.get(id), high = buy.getOrDefault(id, -1);
+                if (low != 0 && low < high)
+                    SC_ChatPacket.sendDirect(gm, gm, "검출됨! [템 " + id + " : [구매값 " + low + "] [매입값 " + high + "]");
+            }
+        } catch (SQLException e) { _log.log(Level.WARNING, "Shop audit failed", e); }
+    }
 
 	private String parseStat(String s) throws Exception {
 		if (s.equalsIgnoreCase("힘"))
@@ -5669,44 +5609,16 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             CacheD.getInstance().submitDbJobOrdered(BUILDER_SEARCH_SHOP_KEY, pc.getId(), () -> {
                 final ArrayList<String> messages = new ArrayList<>();
                 boolean success = false;
-                try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-                    boolean oldAutoCommit = con.getAutoCommit();
-                    try {
-                        con.setAutoCommit(false);
-                        try (PreparedStatement clear = con.prepareStatement(
-                                "DELETE FROM shop WHERE npc_id=8")) {
-                            clear.executeUpdate();
-                        }
-                        try (PreparedStatement insert = con.prepareStatement(
-                                    "INSERT INTO shop SET npc_id=?,item_id=?,order_id=?,selling_price=?,pack_count=?,purchasing_price=?,enchant=?,time_limit=?")) {
-                            for (BuilderSearchRow row : builderSearch(type, pattern)) {
-                                    String itemId = row.id();
-                                    String itemName = row.name();
-                                    String description = row.description();
-                                    messages.add("[" + itemId + "]--[" + itemName + "]--" + description);
-                                    insert.setInt(1, 8);
-                                    insert.setString(2, itemId);
-                                    insert.setInt(3, 0);
-                                    insert.setInt(4, 1);
-                                    insert.setInt(5, 0);
-                                    insert.setInt(6, -1);
-                                    insert.setInt(7, 0);
-                                    insert.setString(8, "false");
-                                    insert.addBatch();
-                            }
-                            insert.executeBatch();
-                        }
-                        con.commit();
-                        success = true;
-                    } catch (Exception e) {
-                        try { con.rollback(); } catch (Exception rollbackFailure) {
-                            e.addSuppressed(rollbackFailure);
-                        }
-                        throw e;
-                    } finally {
-                        try { con.setAutoCommit(oldAutoCommit); }
-                        catch (Exception e) { _log.log(Level.WARNING, "Search transaction restore failed", e); }
+                try {
+                    final var found = builderSearch(type, pattern);
+                    final int[] itemIds = new int[found.size()];
+                    for (int i = 0; i < itemIds.length; i++) {
+                        BuilderSearchRow row = found.get(i);
+                        itemIds[i] = Integer.parseInt(row.id());
+                        messages.add("[" + row.id() + "]--[" + row.name() + "]--" + row.description());
                     }
+                    CDefinitionScript.replaceSearchShop(itemIds);
+                    success = true;
                 } catch (Exception e) {
                     _log.log(Level.WARNING, "GM item search failed", e);
                 }

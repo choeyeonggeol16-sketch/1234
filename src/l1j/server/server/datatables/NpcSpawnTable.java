@@ -1,8 +1,7 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +15,6 @@ import gnu.trove.set.TIntSet;
 import gnu.trove.set.hash.TIntHashSet;
 
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -77,9 +75,7 @@ public class NpcSpawnTable {
         final var makers = new ArrayList<CNpcMaker>();
         final var ids = new TIntHashSet();
         final var merchantIds = new TIntHashSet();
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement statement = con.prepareStatement("SELECT * FROM spawnlist_npc");
-             ResultSet row = statement.executeQuery()) {
+        try (var row = CDefinitionScript.open("spawnlist_npc")) {
             while (row.next()) {
                 if (!Config.ALT_GMSHOP) {
                     final int firstColumn = row.getInt(1);
@@ -119,7 +115,7 @@ public class NpcSpawnTable {
         return new SpawnRows(makers, merchantIds);
     }
 
-    private static CNpcMaker readMaker(ResultSet row, int id, L1Npc template, int count)
+    private static CNpcMaker readMaker(CDefinitionScript.Rows row, int id, L1Npc template, int count)
             throws SQLException, ClassNotFoundException {
         final CNpcMaker maker = new CNpcMaker(template);
         maker.setId(id);
@@ -141,23 +137,15 @@ public class NpcSpawnTable {
     }
 
 	public void storeSpawn(L1PcInstance pc, L1Npc npc) {
-		String sql = "INSERT INTO spawnlist_npc SET location=?, count=?, npc_templateid=?, locx=?, locy=?, heading=?, mapid=?";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
-			pstm.setString(1, npc.get_name());
-			pstm.setInt(2, 1);
-			pstm.setInt(3, npc.get_npcId());
-			pstm.setInt(4, pc.getX());
-			pstm.setInt(5, pc.getY());
-			pstm.setInt(6, pc.getHeading());
-			pstm.setInt(7, pc.getMapId());
-			pstm.execute();
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "NpcSpawnTable storeSpawn error", e);
-		}
-	}
+        try {
+            CDefinitionScript.addSpawn("spawnlist_npc", java.util.Map.of(
+                    "location", npc.get_name(), "count", 1, "npc_templateid", npc.get_npcId(),
+                    "locx", pc.getX(), "locy", pc.getY(), "heading", pc.getHeading(), "mapid", pc.getMapId()));
+        } catch (Exception e) {
+            _log.log(Level.SEVERE, "NpcSpawnTable storeSpawn error", e);
+            throw new IllegalStateException("Cannot store NPC spawn", e);
+        }
+    }
 
     public synchronized void removeSpawn(L1NpcInstance npc) {
         if (npc == null || npc.isDestroyed() || CWorld.getInstance().findObject(npc.getId()) != npc) return;
@@ -169,17 +157,9 @@ public class NpcSpawnTable {
         final int map = owner == null ? npc.getMapId() : owner.getMapId();
         final int x = owner == null ? npc.getX() : owner.getLocX();
         final int y = owner == null ? npc.getY() : owner.getLocY();
-        final String sql = "DELETE FROM spawnlist_npc WHERE npc_templateid=? AND mapid=? AND locx=? AND locy=?"
-                + (owner == null ? "" : " AND id=?");
         final int removed;
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement statement = con.prepareStatement(sql)) {
-            statement.setInt(1, npcId);
-            statement.setInt(2, map);
-            statement.setInt(3, x);
-            statement.setInt(4, y);
-            if (owner != null) statement.setInt(5, owner.getId());
-            removed = statement.executeUpdate();
+        try {
+            removed = CDefinitionScript.removeNpcSpawn(npcId, map, x, y, owner == null ? null : owner.getId());
         } catch (Exception failure) {
             _log.log(Level.SEVERE, "NpcSpawnTable removeSpawn failed", failure);
             throw new IllegalStateException("Cannot remove NPC spawn definition", failure);

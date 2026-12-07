@@ -1,39 +1,31 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.set.TIntSet;
 import gnu.trove.set.hash.TIntHashSet;
-import l1j.server.DatabaseFactory;
 
 /** The persisted item-ID list for one inventory policy. */
 final class ItemRestrictionTable {
     private final TIntSet itemIds = new TIntHashSet();
     private final Logger logger;
     private final String label;
-    private final String selectSql;
-    private final String insertSql;
-    private final String deleteSql;
+    private final String table;
 
     ItemRestrictionTable(String table, String label, Logger logger) {
         this.logger = logger;
         this.label = label;
-        selectSql = "SELECT item_id FROM " + table;
-        insertSql = "INSERT INTO " + table + " SET item_id=?";
-        deleteSql = "DELETE FROM " + table + " WHERE item_id=?";
+        this.table = table;
         reload();
     }
 
     synchronized void reload() {
         final TIntSet replacement = new TIntHashSet();
-        try (Connection connection = DatabaseFactory.getInstance().getConnection();
-                PreparedStatement statement = connection.prepareStatement(selectSql);
-                ResultSet rows = statement.executeQuery()) {
+        try (var rows = CDefinitionScript.open(table)) {
             while (rows.next()) replacement.add(rows.getInt("item_id"));
         } catch (SQLException failure) {
             logger.log(Level.SEVERE, "loadIdList error", failure);
@@ -59,10 +51,8 @@ final class ItemRestrictionTable {
             if (itemIds.contains(itemId) == add) return;
         }
 
-        try (Connection connection = DatabaseFactory.getInstance().getConnection();
-                PreparedStatement statement = connection.prepareStatement(add ? insertSql : deleteSql)) {
-            statement.setInt(1, itemId);
-            statement.execute();
+        try {
+            CDefinitionScript.updateItemId(table, itemId, add);
             synchronized (itemIds) {
                 if (add) itemIds.add(itemId);
                 else itemIds.remove(itemId);
@@ -70,6 +60,7 @@ final class ItemRestrictionTable {
         } catch (SQLException failure) {
             String action = add ? "storeId" : "deleteId";
             logger.log(Level.SEVERE, action + " error [ItemID: " + itemId + "]", failure);
+            throw new IllegalStateException("Item restriction write failed", failure);
         }
     }
 

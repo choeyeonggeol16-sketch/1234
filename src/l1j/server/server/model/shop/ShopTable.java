@@ -1,6 +1,7 @@
 package l1j.server.server.model.shop;
 
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +12,6 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntIntHashMap;
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.templates.L1ShopItem;
 
@@ -48,10 +48,8 @@ public final class ShopTable {
 
     private static ShopTable load() throws SQLException {
         ShopTable result = new ShopTable();
-        try (var con = DatabaseFactory.getInstance().getConnection();
-             var ps = con.prepareStatement("SELECT npc_id, item_id, selling_price, purchasing_price, "
-                     + "pack_count, enchant, time_limit FROM shop ORDER BY npc_id, order_id");
-             var rows = ps.executeQuery()) {
+        try (var rows = CDefinitionScript.open("shop")) {
+            rows.orderByInt(false, "npc_id", "order_id");
             int npcId = -1;
             List<L1ShopItem> sales = new ArrayList<>();
             List<L1ShopItem> purchases = new ArrayList<>();
@@ -73,7 +71,7 @@ public final class ShopTable {
         return result;
     }
 
-    private static void readOffer(ResultSet rows, List<L1ShopItem> sales, List<L1ShopItem> purchases)
+    private static void readOffer(CDefinitionScript.Rows rows, List<L1ShopItem> sales, List<L1ShopItem> purchases)
             throws SQLException {
         int itemId = rows.getInt("item_id");
         int selling = rows.getInt("selling_price");
@@ -87,15 +85,11 @@ public final class ShopTable {
 
     public void Reload(int npcId) {
         synchronized (ShopTable.class) {
-            try (var con = DatabaseFactory.getInstance().getConnection();
-                 var ps = con.prepareStatement("SELECT item_id, selling_price, purchasing_price, "
-                         + "pack_count, enchant, time_limit FROM shop WHERE npc_id=? ORDER BY order_id")) {
-                ps.setInt(1, npcId);
+            try (var rows = CDefinitionScript.open("shop")) {
+                rows.orderByInt(false, "order_id");
                 List<L1ShopItem> sales = new ArrayList<>();
                 List<L1ShopItem> purchases = new ArrayList<>();
-                try (var rows = ps.executeQuery()) {
-                    while (rows.next()) readOffer(rows, sales, purchases);
-                }
+                while (rows.next()) if (rows.getInt("npc_id") == npcId) readOffer(rows, sales, purchases);
                 ShopTable current = getInstance();
                 if (sales.isEmpty() && purchases.isEmpty()) current.delShop(npcId);
                 else current.addShop(npcId, new CBuySell(npcId, sales, purchases));
