@@ -69,17 +69,8 @@ public class BattleTowerObserver extends CombatObserver{
 		int deather_team_id = -1;
 		try{
 			_lock.lock();
-			UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
-			UserKda receiver_kda = _user_kda_dictionary.get(receiver.getId());
-			if(attacker_kda == null || receiver_kda == null)
-				return;
-			
-			int attacker_team_id = attacker_kda.get_team_id();
-			_team_kda[attacker_team_id].inc_kill();
-			attacker_kda.inc_kill();
-			deather_team_id = receiver_kda.get_team_id();
-			receiver_kda.inc_death();
-			_team_kda[deather_team_id].inc_death();
+			deather_team_id = recordKillLocked(attacker, receiver);
+			if (deather_team_id < 0) return;
 			
 			GameL1TowerInstance tower = _towers[deather_team_id];
 			if(tower == null || tower.isDead())

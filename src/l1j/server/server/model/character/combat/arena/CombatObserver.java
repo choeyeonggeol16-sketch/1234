@@ -575,6 +575,22 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         }
     }
     
+    /** The caller holds _lock; tower-specific checks remain under the same lock. */
+    protected final int recordKillLocked(L1PcInstance attacker, L1PcInstance receiver) {
+        UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
+        UserKda receiver_kda = _user_kda_dictionary.get(receiver.getId());
+        if(attacker_kda == null || receiver_kda == null)
+        return -1;
+
+        int attacker_team_id = attacker_kda.get_team_id();
+        _team_kda[attacker_team_id].inc_kill();
+        attacker_kda.inc_kill();
+        int deather_team_id = receiver_kda.get_team_id();
+        receiver_kda.inc_death();
+        _team_kda[deather_team_id].inc_death();
+        return deather_team_id;
+    }
+
     public void on_kill(L1PcInstance attacker, L1PcInstance receiver){
         if(attacker == null || !attacker.is_combat_field() || receiver == null || !receiver.is_combat_field())
             return;
@@ -582,17 +598,8 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         int deather_team_id = -1;
         try{
             _lock.lock();
-            UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
-            UserKda receiver_kda = _user_kda_dictionary.get(receiver.getId());
-            if(attacker_kda == null || receiver_kda == null)
-                return;
-            
-            int attacker_team_id = attacker_kda.get_team_id();
-            _team_kda[attacker_team_id].inc_kill();
-            attacker_kda.inc_kill();
-            deather_team_id = receiver_kda.get_team_id();
-            receiver_kda.inc_death();
-            _team_kda[deather_team_id].inc_death();
+            deather_team_id = recordKillLocked(attacker, receiver);
+            if (deather_team_id < 0) return;
         }finally{
             _lock.unlock();
         }

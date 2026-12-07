@@ -531,16 +531,12 @@ public final class L1HouseLocation {
         final short[] tile = new short[(int) sizeL];
 
         //  오버랩 검증: 빌드 때만 실행
-        if (VERIFY_NO_OVERLAP_ON_BUILD) {
-            fillTilesWithOverlapCheck(tile, minX, minY, w, rects);
-        } else {
-            fillTiles(tile, minX, minY, w, rects);
-        }
+        fillTiles(tile, minX, minY, w, rects, VERIFY_NO_OVERLAP_ON_BUILD);
 
         return new Cache(inner, b.buildIndexToHouseId(), minX, minY, w, h, tile);
     }
 
-    private static void fillTiles(short[] tile, int baseX, int baseY, int width, ArrayList<Rect> rects) {
+    private static void fillTiles(short[] tile, int baseX, int baseY, int width, ArrayList<Rect> rects, boolean verifyOverlap) {
         for (int i = 0; i < rects.size(); i++) {
             Rect r = rects.get(i);
 
@@ -556,6 +552,12 @@ public final class L1HouseLocation {
                 int p = row + x1;
                 int end = row + x2;
                 for (; p <= end; p++) {
+                    if (verifyOverlap) {
+                        short prev = tile[p];
+                        if (prev != 0 && prev != idx) {
+                            throw new IllegalStateException("House tile overlap detected: prevIndex=" + prev + ", newIndex=" + idx);
+                        }
+                    }
                     tile[p] = idx;
                 }
             }
@@ -563,31 +565,7 @@ public final class L1HouseLocation {
     }
 
     // 빌드 시 오버랩(겹침) 검사: 원본 데이터가 깨졌을 때 조기 폭발시켜 “버그 0”에 도움
-    private static void fillTilesWithOverlapCheck(short[] tile, int baseX, int baseY, int width, ArrayList<Rect> rects) {
-        for (int i = 0; i < rects.size(); i++) {
-            Rect r = rects.get(i);
-
-            int x1 = r.x1 - baseX;
-            int x2 = r.x2 - baseX;
-            int y1 = r.y1 - baseY;
-            int y2 = r.y2 - baseY;
-
-            short idx = r.houseIndex;
-
-            for (int y = y1; y <= y2; y++) {
-                int row = y * width;
-                int p = row + x1;
-                int end = row + x2;
-                for (; p <= end; p++) {
-                    short prev = tile[p];
-                    if (prev != 0 && prev != idx) {
-                        throw new IllegalStateException("House tile overlap detected: prevIndex=" + prev + ", newIndex=" + idx);
-                    }
-                    tile[p] = idx;
-                }
-            }
-        }
-    }
+    
 
     // houseIndex / houseId 테이블 생성기
     private static final class Builder {

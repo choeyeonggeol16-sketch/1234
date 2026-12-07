@@ -64,6 +64,17 @@ public class L1Tam {
         return DatabaseFactory.getInstance().getConnection();
     }
 
+    private static boolean isExpiredAt(long now, long end) {
+        return (now / 1000L) + 2 > (end / 1000L);
+    }
+
+    private static int[] appendExpired(int[] expired, int count, int objid) {
+        if (expired == null) expired = new int[8];
+        else if (count == expired.length) expired = Arrays.copyOf(expired, count << 1);
+        expired[count] = objid;
+        return expired;
+    }
+
     public void lessTimeUpdate() {
         if (owner == null || owner.getName() == null) return;
 
@@ -95,10 +106,9 @@ public class L1Tam {
 
                 long endMs = end.getTime();
 
-                if ((nowMs / 1000L) + 2 > (endMs / 1000L)) {
-                    if (expired == null) expired = new int[8];
-                    else if (expiredCount == expired.length) expired = Arrays.copyOf(expired, expiredCount << 1);
-                    expired[expiredCount++] = objid;
+                if (isExpiredAt(nowMs, endMs)) {
+                    expired = appendExpired(expired, expiredCount, objid);
+                    expiredCount++;
                     continue;
                 }
 
@@ -233,14 +243,13 @@ public class L1Tam {
 
                 long endMs = end.getTime();
 
-                if ((now / 1000L) + 2 <= (endMs / 1000L)) {
+                if (!isExpiredAt(now, endMs)) {
                     count++;
                     continue;
                 }
 
-                if (expired == null) expired = new int[8];
-                else if (expiredCount == expired.length) expired = Arrays.copyOf(expired, expiredCount << 1);
-                expired[expiredCount++] = objid;
+                expired = appendExpired(expired, expiredCount, objid);
+                expiredCount++;
             }
             rs.close(); rs = null;
             pstm.close(); pstm = null;

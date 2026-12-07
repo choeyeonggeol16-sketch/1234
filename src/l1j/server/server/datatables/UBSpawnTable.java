@@ -96,6 +96,10 @@ public class UBSpawnTable {
 	}
 
 	public int getMaxPattern(int ubId) {
+		return queryMaxPattern(ubId);
+	}
+
+	static int queryMaxPattern(int ubId) {
 		int n = 0;
 		java.sql.Connection con = null;
 		PreparedStatement pstm = null;

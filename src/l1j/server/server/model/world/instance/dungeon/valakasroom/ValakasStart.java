@@ -9,7 +9,6 @@ import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public class ValakasStart {
 	private final CInstantZone<ValakasStart> zone;
@@ -129,36 +128,7 @@ public class ValakasStart {
 					stage = WAIT_RAID;
 					break;
 				case END:
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1480));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 30초 후에 텔레포트 합니다.");
-						//시스템 메시지:10초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(20000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1481));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 20초 후에 텔레포트 합니다.");
-						//시스템 메시지: 10초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(10000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1482));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 10초 후에 텔레포트 합니다.");
-						//시스템 메시지: 3초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(5000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1483));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 5초 후에 텔레포트 합니다.");
-						//시스템 메시지: 2초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(3000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1484));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 3초 후에 텔레포트 합니다.");
-						//시스템 메시지: 1초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(1000);
+					ValakasReady.exitCountdown(pc, _map);
 					if(pc.getMapId() == _map){ 
 						pc.TeleportToLocation(33705, 32504, 4, 5, 169, true, false);
 						pc.getInventory().DeleteItemInInventory(203003);

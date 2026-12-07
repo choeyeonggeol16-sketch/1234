@@ -171,27 +171,7 @@ public class UBTable {
 	 * @return 패턴의 최대수.
 	 */
 	public int getMaxPattern(int ubId) {
-		int n = 0;
-		java.sql.Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT MAX(pattern) FROM spawnlist_ub WHERE ub_id=?");
-			pstm.setInt(1, ubId);
-			rs = pstm.executeQuery();
-			if (rs.next()) {
-				n = rs.getInt(1);
-			}
-		} catch (SQLException e) {
-			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-		return n;
+		return UBSpawnTable.queryMaxPattern(ubId);
 	}
 
 	/**

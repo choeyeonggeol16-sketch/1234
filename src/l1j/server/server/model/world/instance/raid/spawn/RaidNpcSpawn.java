@@ -222,6 +222,17 @@ public class RaidNpcSpawn {
 		return list;
 	}
 	
+    private void initializeRaidPosition(L1NpcInstance npc, int mapId, int x, int y) {
+        npc.setId(IdFactory.getInstance().nextId());
+        npc.setMap((short)mapId);
+        npc.forwardPosition(0);
+        npc.setX(x);
+        npc.setY(y);
+        npc.setHomeX(x);
+        npc.setHomeY(y);
+        npc.setHeading(_heading);
+    }
+
 	public L1NpcInstance spawnBoss(int mapId){
 		return spawnBoss(mapId, _left, _top);
 	}
@@ -233,14 +244,7 @@ public class RaidNpcSpawn {
 			if(npc == null)
 				return npc;
 			
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap((short)mapId);
-			npc.forwardPosition(0);
-			npc.setX(x);
-			npc.setY(y);
-			npc.setHomeX(x);
-			npc.setHomeY(y);
-			npc.setHeading(_heading);
+			initializeRaidPosition(npc, mapId, x, y);
 			npc.setLightSize(npc.getNpcTemplate().getLightSize());
 			npc.refreshLight();
 			CWorld.getInstance().storeAndEnterWorld(npc);
@@ -258,14 +262,7 @@ public class RaidNpcSpawn {
 			if(npc == null)
 				return npc;
 			
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap((short)mapId);
-			npc.forwardPosition(0);
-			npc.setX(x);
-			npc.setY(y);
-			npc.setHomeX(x);
-			npc.setHomeY(y);
-			npc.setHeading(_heading);
+			initializeRaidPosition(npc, mapId, x, y);
 			npc.setLightSize(npc.getNpcTemplate().getLightSize());
 			npc.refreshLight();
 			npc.setPassObject(false);
@@ -283,14 +280,7 @@ public class RaidNpcSpawn {
 			if(npc == null)
 				return npc;
 					
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap((short)mapId);
-			npc.forwardPosition(0);
-			npc.setX(x);
-			npc.setY(y);
-			npc.setHomeX(x);
-			npc.setHomeY(y);
-			npc.setHeading(_heading);
+			initializeRaidPosition(npc, mapId, x, y);
 			npc.setLightSize(npc.getNpcTemplate().getLightSize());
 			npc.refreshLight();
 			npc.setPassObject(false);
@@ -308,14 +298,7 @@ public class RaidNpcSpawn {
 			if(npc == null)
 				return npc;
 			
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap((short)mapId);
-			npc.forwardPosition(0);
-			npc.setX(x);
-			npc.setY(y);
-			npc.setHomeX(x);
-			npc.setHomeY(y);
-			npc.setHeading(_heading);
+			initializeRaidPosition(npc, mapId, x, y);
 			npc.setLightSize(npc.getNpcTemplate().getLightSize());
 			npc.refreshLight();
 			CWorld.getInstance().storeAndEnterWorld(npc);
@@ -336,14 +319,7 @@ public class RaidNpcSpawn {
 			if(npc == null)
 				return npc;
 			
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap((short)mapId);
-			npc.forwardPosition(0);
-			npc.setX(x);
-			npc.setY(y);
-			npc.setHomeX(x);
-			npc.setHomeY(y);
-			npc.setHeading(_heading);
+			initializeRaidPosition(npc, mapId, x, y);
 		}catch(Exception e){
 			e.printStackTrace();
 		}
@@ -370,14 +346,7 @@ public class RaidNpcSpawn {
 				x = posArray[i][0];
 				y = posArray[i][1];
 				npc = new L1NpcInstance(npcTemp);
-				npc.setId(IdFactory.getInstance().nextId());
-				npc.setMap((short)mapId);
-				npc.forwardPosition(0);
-				npc.setX(x);
-				npc.setY(y);
-				npc.setHomeX(x);
-				npc.setHomeY(y);
-				npc.setHeading(_heading);
+				initializeRaidPosition(npc, mapId, x, y);
 				npc.setLightSize(npc.getNpcTemplate().getLightSize());
 				npc.refreshLight();
 				CWorld.getInstance().storeAndEnterWorld(npc);

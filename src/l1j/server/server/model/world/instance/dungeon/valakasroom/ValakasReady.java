@@ -82,36 +82,7 @@ public class ValakasReady {
 						//시스템 메시지: 30초 후에 텔레포트 합니다.
 					} 
 					Thread.sleep(30000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1480));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 30초 후에 텔레포트 합니다.");
-						//시스템 메시지:10초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(20000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1481));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 20초 후에 텔레포트 합니다.");
-						//시스템 메시지: 10초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(10000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1482));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 10초 후에 텔레포트 합니다.");
-						//시스템 메시지: 3초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(5000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1483));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 5초 후에 텔레포트 합니다.");
-						//시스템 메시지: 2초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(3000);
-					if(pc.getMapId() == _map){ 
-//						pc.sendPackets(new SC_ServerMessage(1484));  
-						SC_SystemMessage.send(pc, "시스템 메시지: 3초 후에 텔레포트 합니다.");
-						//시스템 메시지: 1초 후에 텔레포트 합니다.
-					} 
-					Thread.sleep(1000);
+					ValakasReady.exitCountdown(pc, _map);
 					if(pc.getMapId() == _map){ 
 						pc.TeleportToLocation(33705, 32504, 4, 5, 169, true, false);
 					}
@@ -148,6 +119,30 @@ public class ValakasReady {
         });
     }
 
+
+    /** Shared exit warnings only. Zone cleanup runs after the event, and each caller owns teleport. */
+    static void exitCountdown(L1PcInstance pc, short map) throws InterruptedException {
+        if(pc.getMapId() == map){ 
+        	SC_SystemMessage.send(pc, "시스템 메시지: 30초 후에 텔레포트 합니다.");
+        }
+        Thread.sleep(20000);
+        if(pc.getMapId() == map){ 
+        	SC_SystemMessage.send(pc, "시스템 메시지: 20초 후에 텔레포트 합니다.");
+        }
+        Thread.sleep(10000);
+        if(pc.getMapId() == map){ 
+        	SC_SystemMessage.send(pc, "시스템 메시지: 10초 후에 텔레포트 합니다.");
+        }
+        Thread.sleep(5000);
+        if(pc.getMapId() == map){ 
+        	SC_SystemMessage.send(pc, "시스템 메시지: 5초 후에 텔레포트 합니다.");
+        }
+        Thread.sleep(3000);
+        if(pc.getMapId() == map){ 
+        	SC_SystemMessage.send(pc, "시스템 메시지: 3초 후에 텔레포트 합니다.");
+        }
+        Thread.sleep(1000);
+    }
 
 	private void setting(){
 		for(L1NpcInstance npc : BasicNpcList){
