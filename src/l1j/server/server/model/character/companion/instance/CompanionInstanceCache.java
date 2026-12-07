@@ -10,7 +10,7 @@ import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_UPDATE_I
 
 public class CompanionInstanceCache {
 
-	private static ConcurrentHashMap<Integer, CompanionInstanceCache> m_caches;
+	private static volatile ConcurrentHashMap<Integer, CompanionInstanceCache> m_caches = new ConcurrentHashMap<>();
 	public static void do_load(){
 		ConcurrentHashMap<Integer, CompanionInstanceCache> caches = new ConcurrentHashMap<Integer, CompanionInstanceCache>();
 		try (var connection = DatabaseFactory.getInstance().getConnection();
@@ -22,6 +22,7 @@ public class CompanionInstanceCache {
 			}
 		} catch (Exception failure) {
 			DatabaseFactory.logOperationFailure(CompanionInstanceCache.class, "do_load", failure);
+			return; // Never replace a complete cache with a partially loaded result.
 		}
 		m_caches = caches;
 	}
@@ -35,25 +36,35 @@ public class CompanionInstanceCache {
 	}
 	
 	public static CompanionInstanceCache update_cache(L1CompanionInstance instance, boolean is_summoned){
-	    final int control_object_id = instance.get_control_object_id();
-	    CompanionInstanceCache cache = get(control_object_id);
-	    if(cache == null){
-	        cache = newInstance();
-	        m_caches.put(control_object_id, cache);
-	    }
-	    cache.set_object_id(instance.getId())
-	            .set_is_dead(instance.isDead())
-	            .set_is_oblivion(instance.isDead() && !is_summoned)
-	            .set_is_summoned(is_summoned)
-	            .set_is_oblivion(instance.get_is_oblivion())
-	            .set_level(instance.getLevel())
-	            .set_name(instance.getName())
-	            .set_elixir_use_count(instance.get_elixir_use_count())
-	            .set_name_changed_count(instance.get_name_changed_count());
+        final int control_object_id = instance.get_control_object_id();
+        final ConcurrentHashMap<Integer, CompanionInstanceCache> caches = m_caches;
+        final Integer key = control_object_id;
+        CompanionInstanceCache cache = caches.get(key);
+        if (cache == null) {
+            // Fill before publishing; retain one canonical metadata object per necklace.
+            final CompanionInstanceCache candidate = newInstance();
+            candidate.copyState(instance, control_object_id, is_summoned);
+            final CompanionInstanceCache existing = caches.putIfAbsent(key, candidate);
+            cache = existing == null ? candidate : existing;
+            if (existing != null) cache.copyState(instance, control_object_id, is_summoned);
+        } else {
+            cache.copyState(instance, control_object_id, is_summoned);
+        }
+        SC_UPDATE_INVENTORY_NOTI.send_companion_control_item(instance.get_master(), control_object_id, cache);
+        return cache;
+    }
 
-	    SC_UPDATE_INVENTORY_NOTI.send_companion_control_item(instance.get_master(), control_object_id, cache);
-	    return cache;
-	}
+    private void copyState(L1CompanionInstance instance, int controlObjectId, boolean summoned) {
+        set_object_id(instance.getId())
+                .set_control_object_id(controlObjectId)
+                .set_is_dead(instance.isDead())
+                .set_is_summoned(summoned)
+                .set_is_oblivion(instance.get_is_oblivion())
+                .set_level(instance.getLevel())
+                .set_name(instance.getName())
+                .set_elixir_use_count(instance.get_elixir_use_count())
+                .set_name_changed_count(instance.get_name_changed_count());
+    }
 	
 	private static CompanionInstanceCache newInstance(ResultSet rs) throws SQLException{
 		return newInstance()
