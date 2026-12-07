@@ -1603,6 +1603,7 @@ public class L1NpcInstance extends L1Character {
     /** Shared legacy removal path for field objects and furniture only. */
     protected final void deleteFieldOrFurnitureObject() {
         _destroyed = true;
+        CNPCServer.getInstance().unregister(this);
         final var inventory = getInventoryIfPresent();
         if (inventory != null) inventory.clearItems();
         CWorld.getInstance().removeVisibleObject(this);
@@ -1637,6 +1638,9 @@ public class L1NpcInstance extends L1Character {
                 ++_corpseTimerGeneration;
             }
         }
+        // Retire the owner wheel even when no regen/chat deadline was active.
+        CNPCServer.getInstance().unregister(this);
+
         cancelDigestItems();
         CInventory inv = _inventory;
         if (inv != null) {
@@ -2808,6 +2812,9 @@ public class L1NpcInstance extends L1Character {
                 ++_corpseTimerGeneration;
             }
         }
+
+        // Retire the owner wheel even when no regen/chat deadline was active.
+        CNPCServer.getInstance().unregister(this);
 
         cancelDigestItems();
         CInventory inv = _inventory;
