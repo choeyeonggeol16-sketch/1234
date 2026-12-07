@@ -17,14 +17,12 @@ import l1j.server.server.templates.L1Item;
 
 public class Give extends javax.swing.JFrame {
 
-	private L1PcInstance _pc;
 	private JOptionPane jop = new JOptionPane();
 
 	/** Creates new form Give */
 	public Give(L1PcInstance pcc) {
-		_pc = pcc;
-
-		initComponents();        
+		initComponents(pcc.getName());
+		setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);        
 		this.setSize(221,this.getHeight()); // 274
 		this.setLocation(300, 300);
 		this.setResizable(false);
@@ -33,7 +31,7 @@ public class Give extends javax.swing.JFrame {
 
 	@SuppressWarnings("unchecked")
 	// 
-	private void initComponents() {
+	private void initComponents(String playerName) {
 
 		PcName = new javax.swing.JLabel();
 		ItemNum1 = new javax.swing.JLabel();
@@ -48,7 +46,7 @@ public class Give extends javax.swing.JFrame {
 		setTitle("아이템주기");
 
 		PcName.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-		PcName.setText(_pc.getName());
+		PcName.setText(playerName);
 
 		ItemNum1.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
 		ItemNum1.setText("아이템 번호");
@@ -163,7 +161,7 @@ public class Give extends javax.swing.JFrame {
 						}
 					}
 					jop.showMessageDialog(this, "선물 주기 완료");					
-					this.setVisible(false);
+					dispose();
 				} else if (temp == null) {
 					jop.showMessageDialog(this, "실패 : 아이템 번호 오류");
 				}		  
@@ -176,7 +174,7 @@ public class Give extends javax.swing.JFrame {
 	}
 
 	private void GiveCancelActionPerformed(java.awt.event.ActionEvent evt) {		
-		this.setVisible(false);
+		dispose();
 	}
 
 	private javax.swing.JButton GiveCancel;
