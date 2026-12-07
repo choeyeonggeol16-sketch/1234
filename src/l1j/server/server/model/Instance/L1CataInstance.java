@@ -22,10 +22,8 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.npc.dialog.L1NpcTalkData;
-import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
@@ -58,8 +56,7 @@ public class L1CataInstance extends L1NpcInstance {
 			return;
 		int objid = getId();
 		L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
-		String htmlid = null;
-		String[] htmldata = null;
+
 
 		if (talking != null) {
 			if (!pc.isCrown()) {
@@ -67,29 +64,12 @@ public class L1CataInstance extends L1NpcInstance {
 				return;
 			}
 		}
-		// html 표시 패킷 송신
-		if (htmlid != null) { // htmlid가 지정되고 있는 경우
-			if (htmldata != null) { // html 지정이 있는 경우는 표시
-				SC_NPCTalkReturn.send(pc, objid, htmlid, htmldata);
-			} else {
-				SC_NPCTalkReturn.send(pc, objid, htmlid);
-			}
-		} else {
-			if (pc.getLawful() < -1000) { // 플레이어가 카오틱
-				SC_NPCTalkReturn.send(pc, talking, objid, 2);
-			} else {
-				SC_NPCTalkReturn.send(pc, talking, objid, 1);
-			}
-		}
+		sendLegacyNpcTalk(pc, talking, objid);
 	}
 
 	@Override
 	public void onAction(L1PcInstance pc) {
-		if (pc == null)
-			return;
-		if (getCurrentHp() > 0 && !isDead()) {
-			CAttackAction.attackPcNpc(pc, this, true);
-		}
+		attackWhenAlive(pc);
 	}
 
 	@Override
