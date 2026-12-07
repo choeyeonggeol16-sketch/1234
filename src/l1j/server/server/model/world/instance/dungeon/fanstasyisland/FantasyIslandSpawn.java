@@ -8,7 +8,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.IdFactory;
+import l1j.server.server.utils.L1SpawnUtil;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.templates.L1Npc;
@@ -58,16 +58,7 @@ public class FantasyIslandSpawn {
 				if (l1npc != null) {
 					try {
 						field = CObjectDB.CreateNPC(rs.getInt("npc_id"));
-						field.setId(IdFactory.getInstance().nextId());
-						field.setX(rs.getInt("locx"));
-						field.setY(rs.getInt("locy"));
-						field.setMap((short) mapid);
-						field.setHomeX(field.getX());
-						field.setHomeY(field.getY());
-						field.setHeading(rs.getInt("heading"));
-						field.setLightSize(l1npc.getLightSize());
-						field.refreshLight();
-						field.setSpawnLocation(rs.getString("location"));
+						L1SpawnUtil.initializeDungeonSpawn(field, l1npc, rs, mapid, true, 0, 0);
 						CWorld.getInstance().storeAndEnterWorld(field);
 						if(RT)
 							list.add(field);

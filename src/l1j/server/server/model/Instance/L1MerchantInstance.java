@@ -35,6 +35,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.L1Npc;
 
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
+import l1j.server.server.utils.GameUtils;
 public class L1MerchantInstance extends L1NpcInstance {
 
 	private static final long serialVersionUID = 1L;
@@ -120,23 +121,9 @@ public class L1MerchantInstance extends L1NpcInstance {
 		player.setNpcActionTime(curtime);
 
 		if (getNpcTemplate().getChangeHead()) {
-			if (pcX == npcX && pcY < npcY) {
-				setHeading(0);
-			} else if (pcX > npcX && pcY < npcY) {
-				setHeading(1);
-			} else if (pcX > npcX && pcY == npcY) {
-				setHeading(2);
-			} else if (pcX > npcX && pcY > npcY) {
-				setHeading(3);
-			} else if (pcX == npcX && pcY > npcY) {
-				setHeading(4);
-			} else if (pcX < npcX && pcY > npcY) {
-				setHeading(5);
-			} else if (pcX < npcX && pcY == npcY) {
-				setHeading(6);
-			} else if (pcX < npcX && pcY < npcY) {
-				setHeading(7);
-			}
+			final int dialogHeading = GameUtils.headingFromDelta(
+			        Integer.compare(pcX, npcX), Integer.compare(pcY, npcY));
+			if (dialogHeading >= 0) setHeading(dialogHeading);
 			SC_ChangeHeading.broadcast(this);
 
 			pauseForDialog();

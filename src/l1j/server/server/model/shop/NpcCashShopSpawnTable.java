@@ -54,15 +54,7 @@ public class NpcCashShopSpawnTable {
 			 ResultSet rs = pstm.executeQuery()) {
 
 			while (rs.next()) {
-				L1NpcShop shop = new L1NpcShop();
-				shop.setNpcId(rs.getInt("npc_id"));
-				shop.setName(rs.getString("name"));
-				shop.setX(rs.getInt("locx"));
-				shop.setY(rs.getInt("locy"));
-				shop.setMapId(rs.getShort("mapid"));
-				shop.setHeading(rs.getInt("heading"));
-				shop.setTitle(rs.getString("title"));
-				shop.setShopName(rs.getString("shop_name"));
+				L1NpcShop shop = L1NpcShop.readRow(rs);
 
 				npcShoplist.add(shop);
 			}

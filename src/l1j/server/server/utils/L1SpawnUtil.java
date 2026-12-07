@@ -1,6 +1,8 @@
 package l1j.server.server.utils;
 
 import l1j.server.server.datatables.CObjectDB;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -16,12 +18,28 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.map.L1Map;
+import l1j.server.server.templates.L1Npc;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.shared.GameRandom;
 
 public class L1SpawnUtil {
 	private static Logger _log = Logger.getLogger(L1SpawnUtil.class.getName());
+
+    /** Initialize an already-created dungeon NPC. Publication and door policy remain with the caller. */
+    public static void initializeDungeonSpawn(L1NpcInstance field, L1Npc l1npc, ResultSet rs,
+            int mapid, boolean positionFromRow, int x, int y) throws SQLException {
+        field.setId(IdFactory.getInstance().nextId());
+        field.setX(positionFromRow ? rs.getInt("locx") : x);
+        field.setY(positionFromRow ? rs.getInt("locy") : y);
+        field.setMap((short) mapid);
+        field.setHomeX(field.getX());
+        field.setHomeY(field.getY());
+        field.setHeading(rs.getInt("heading"));
+        field.setLightSize(l1npc.getLightSize());
+        field.refreshLight();
+        field.setSpawnLocation(rs.getString("location"));
+    }
 
 	private static boolean isPassableSpawnTile(L1NpcInstance npc) {
 		final L1Map map = npc.getMap();

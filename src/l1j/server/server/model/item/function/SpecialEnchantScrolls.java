@@ -120,6 +120,27 @@ public static boolean isAccessoryEnchantTarget(L1ItemInstance target) {
                 !guaranteed);
     }
 
+    /** Legacy protection scrolls without an additional AccessoryEnchantCap check. */
+    static void applyLegacyProtection(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options, String limitKey, String rateKey, String limitPrefix,
+            String limitSuffix, boolean accessoryType, boolean guaranteed) {
+        if (!isOwnedScrollTarget(pc, scroll, target)) return;
+        final int type = accessoryType ? target.getItem().getType() : 0;
+        final int enchant = target.getEnchantLevel();
+        if ((accessoryType && (type < 8 || type > 12)) || target.getBless() >= 128) {
+            SC_ServerMessage.send(pc, 79);
+            return;
+        }
+        if (enchant >= options.setting(limitKey)) {
+            pc.sendPackets(limitPrefix + options.setting(limitKey) + limitSuffix);
+            pc.sendPackets("제한해제시 공지 하겠습니다.");
+            return;
+        }
+        ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target,
+                guaranteed || GameRandom.isWinning(100, options.legacyRate(rateKey, enchant)),
+                !guaranteed);
+    }
+
 static int qualityBonus(int roll, CEnchantOptionDB options) {
     for (int i = 0; i < 4; i++) {
         if (roll >= options.legacyRate("itemQualityRollCutoffs", i))
