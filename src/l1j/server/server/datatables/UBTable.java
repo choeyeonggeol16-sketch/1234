@@ -30,7 +30,6 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.L1UltimateBattle;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.utils.SQLUtil;
 
 public class UBTable {
 	private static Logger _log = Logger.getLogger(UBTable.class.getName());
@@ -61,14 +60,7 @@ public class UBTable {
 
 	private void loadTable() {
 
-		java.sql.Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM ub_settings");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("ub_settings")) {
 			L1UltimateBattle ub = null;
 			while (rs.next()) {
 
@@ -102,15 +94,10 @@ public class UBTable {
 		} catch (SQLException e) {
 			_log.warning("ubsettings couldnt be initialized:" + e);
 			System.out.println("ubsettings couldnt be initialized:" + e);
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
 		}
 
 		// ub_managers load
-		try {
-			pstm = con.prepareStatement("SELECT * FROM ub_managers");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("ub_managers")) {
 			L1UltimateBattle ub = null;
 			while (rs.next()) {
 				ub = getUb(rs.getInt("ub_id"));
@@ -121,15 +108,10 @@ public class UBTable {
 		} catch (SQLException e) {
 			_log.warning("ub_managers couldnt be initialized:" + e);
 			System.out.println("ub_managers couldnt be initialized:" + e);
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
 		}
 
 		// ub_times load
-		try {
-			pstm = con.prepareStatement("SELECT * FROM ub_times");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("ub_times")) {
 			L1UltimateBattle ub = null;
 			while (rs.next()) {
 				ub = getUb(rs.getInt("ub_id"));
@@ -140,8 +122,6 @@ public class UBTable {
 		} catch (SQLException e) {
 			_log.warning("ub_times couldnt be initialized:" + e);
 			System.out.println("ub_times couldnt be initialized:" + e);
-		} finally {
-			SQLUtil.close(rs, pstm, con);
 		}
 		_log.config("UB리스트 " + _ub.size() + "건 로드");
 	}

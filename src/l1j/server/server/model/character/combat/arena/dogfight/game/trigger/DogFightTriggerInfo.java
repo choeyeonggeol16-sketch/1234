@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.combat.arena.dogfight.game.trigger;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 
 import l1j.server.DatabaseFactory;
 
@@ -7,13 +9,10 @@ import l1j.server.DatabaseFactory;
 public class DogFightTriggerInfo {
 	public static DogFightTriggerInfo do_load(final int game_id, final int corner_id, final int member_id){
 		final DogFightTriggerInfo tInfo = newInstance();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var pstm = connection.prepareStatement("select * from dogfight_fighter_trigger where game_id=? and corner_id=? and member_id=?")) {
-			pstm.setInt(1, game_id);
-			pstm.setInt(2, corner_id);
-			pstm.setInt(3, member_id);
-			try (var rs = pstm.executeQuery()) {
-				while(rs.next()){
+		try (var rs = CDefinitionScript.open("dogfight_fighter_trigger")) {
+            {
+                while (rs.next()) {
+                    if (rs.getInt("game_id") != game_id || rs.getInt("corner_id") != corner_id || rs.getInt("member_id") != member_id) continue;
 					DogFightTrigger trigger = DogFightTrigger.newInstance(rs);
 					switch(trigger.get_trigger_type().to_int()){
 					case DogFightTiggerType.TRIGGER_INT_3SECONDS_BEFORE_THE_START:

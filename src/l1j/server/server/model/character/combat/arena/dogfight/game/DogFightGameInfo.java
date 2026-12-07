@@ -1,12 +1,12 @@
 package l1j.server.server.model.character.combat.arena.dogfight.game;
 
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Set;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 
@@ -14,15 +14,13 @@ public class DogFightGameInfo {
 	private volatile static HashMap<Integer, DogFightGameInfo> m_games_info;
 	public static void do_load(){
 		HashMap<Integer, DogFightGameInfo> games_info = new HashMap<Integer, DogFightGameInfo>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from dogfight_game_info");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("dogfight_game_info")) {
 			while(rs.next()){
 				DogFightGameInfo gInfo = newInstance(rs);
 				games_info.put(gInfo.get_game_id(), gInfo);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(DogFightGameInfo.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load dogfight_game_info", failure);
 		}
 		m_games_info = games_info;
 	}
@@ -31,7 +29,7 @@ public class DogFightGameInfo {
 		return m_games_info.get(game_id);
 	}
 	
-	private static DogFightGameInfo newInstance(ResultSet rs) throws SQLException{
+	private static DogFightGameInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_game_id(rs.getInt("game_id"))
 				.set_game_name(rs.getString("game_name"))

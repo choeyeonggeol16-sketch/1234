@@ -18,17 +18,13 @@
  */
 package l1j.server.server.datatables;
 
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.L1UbPattern;
 import l1j.server.server.model.L1UbSpawn;
 import l1j.server.server.templates.L1Npc;
-import l1j.server.server.utils.SQLUtil;
 
 public class UBSpawnTable {
 	private static Logger _log = Logger.getLogger(UBSpawnTable.class.getName());
@@ -50,14 +46,7 @@ public class UBSpawnTable {
 
 	private void loadSpawnTable() {
 
-		java.sql.Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM spawnlist_ub");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("spawnlist_ub")) {
 			L1Npc npcTemp = null;
 			L1UbSpawn spawnDat = null;
 			while (rs.next()) {
@@ -83,10 +72,6 @@ public class UBSpawnTable {
 			// problem with initializing spawn, go to next one
 			_log.warning("spawn couldnt be initialized:" + e);
 			System.out.println("spawn couldnt be initialized:" + e);
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
 		}
 		_log.config("UBmonster 배치 리스트 " + _spawnTable.size() + "건 로드");
 	}
@@ -100,29 +85,15 @@ public class UBSpawnTable {
 	}
 
 	static int queryMaxPattern(int ubId) {
-		int n = 0;
-		java.sql.Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con
-					.prepareStatement("SELECT MAX(pattern) FROM spawnlist_ub WHERE ub_id=?");
-			pstm.setInt(1, ubId);
-			rs = pstm.executeQuery();
-			if (rs.next()) {
-				n = rs.getInt(1);
-			}
-		} catch (SQLException e) {
-			e.printStackTrace();
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-		return n;
-	}
+        int n = 0;
+        try (var rows = CDefinitionScript.open("spawnlist_ub")) {
+            while (rows.next())
+                if (rows.getInt("ub_id") == ubId) n = Math.max(n, rows.getInt("pattern"));
+        } catch (SQLException e) {
+            throw new IllegalStateException("Cannot load UB spawn pattern", e);
+        }
+        return n;
+    }
 
 	public L1UbPattern getPattern(int ubId, int patternNumer) {
 		L1UbPattern pattern = new L1UbPattern();

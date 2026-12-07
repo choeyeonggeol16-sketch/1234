@@ -1,25 +1,23 @@
 package l1j.server.server.model.character.combat.arena.dogfight.skills;
 
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.shared.GameRandom;
 
 public class DogFightSkill {
 	private static ArrayList<DogFightSkill> m_skills;
 	public static void do_load(){
 		final ArrayList<DogFightSkill> skills = new ArrayList<DogFightSkill>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from dogfight_skills");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("dogfight_skills")) {
 			while(rs.next()){
 				DogFightSkill o = newInstance(rs);
 				skills.add(o);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(DogFightSkill.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load dogfight_skills", failure);
 		}
 		m_skills = skills;
 	}
@@ -28,7 +26,7 @@ public class DogFightSkill {
 		return m_skills.get(GameRandom.next(m_skills.size()));
 	}
 
-	private static DogFightSkill newInstance(ResultSet rs) throws SQLException{
+	private static DogFightSkill newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		return newInstance()
 				.set_skill_id(rs.getInt("skill_id"))
 				.set_min_dmg(rs.getInt("min_dmg"))

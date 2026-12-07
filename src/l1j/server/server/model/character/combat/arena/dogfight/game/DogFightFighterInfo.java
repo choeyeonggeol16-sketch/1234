@@ -1,6 +1,7 @@
 package l1j.server.server.model.character.combat.arena.dogfight.game;
 
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,11 +16,10 @@ public class DogFightFighterInfo {
 	public static HashMap<Integer, ArrayList<DogFightFighterInfo>> do_load(final int game_id){
 		final ObjectWrapper<HashMap<Integer, ArrayList<DogFightFighterInfo>>> wrapper = new ObjectWrapper<HashMap<Integer, ArrayList<DogFightFighterInfo>>>();
 		wrapper.value = new HashMap<Integer, ArrayList<DogFightFighterInfo>>();		
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var pstm = connection.prepareStatement("select * from dogfight_fighter_info where game_id=?")) {
-			pstm.setInt(1, game_id);
-			try (var rs = pstm.executeQuery()) {
-				while(rs.next()){
+		try (var rs = CDefinitionScript.open("dogfight_fighter_info")) {
+            {
+                while (rs.next()) {
+                    if (rs.getInt("game_id") != game_id) continue;
 					DogFightFighterInfo o = newInstance(rs);
 					ArrayList<DogFightFighterInfo> corner_members = wrapper.value.get(o.get_corner_id());
 					if(corner_members == null){
@@ -35,7 +35,7 @@ public class DogFightFighterInfo {
 		return wrapper.value;
 	}
 
-	private static DogFightFighterInfo newInstance(ResultSet rs) throws SQLException{
+	private static DogFightFighterInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
 		int game_id = rs.getInt("game_id");
 		int corner_id = rs.getInt("corner_id");
 		int member_id = rs.getInt("member_id");

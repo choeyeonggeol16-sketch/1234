@@ -1,9 +1,10 @@
 package l1j.server.server.model.character.combat.arena.dogfight;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 
 import l1j.server.server.utils.GameUtils;
-import l1j.server.DatabaseFactory;
 
 
 public class DogFightSettings {
@@ -37,9 +38,7 @@ public class DogFightSettings {
 	public static int FAKE_SKILL_RATE;
 	
 	public static void do_load(){
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select section, val from dogfight_settings");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("dogfight_settings")) {
 			while (rs.next()) {
 				switch (rs.getString("section")) {
 				case "CasterNpcId":
@@ -124,7 +123,7 @@ public class DogFightSettings {
 				}
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(DogFightSettings.class, "do_load", failure);
+			throw new IllegalStateException("Cannot load dogfight_settings", failure);
 		}
 	}
 }
