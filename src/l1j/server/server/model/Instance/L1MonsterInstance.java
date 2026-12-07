@@ -27,7 +27,6 @@ import l1j.server.server.model.L1Location;
 import l1j.server.server.model.npc.dialog.L1NpcTalkData;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
@@ -42,7 +41,6 @@ import l1j.server.server.model.item.Exp.CalcExp;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
-import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -266,33 +264,14 @@ public class L1MonsterInstance extends L1NpcInstance {
 			return;
 		}
 		
-		String htmlid = null;
-		String[] htmldata = null;
 
-		// html 표시 패킷 송신
-		if (htmlid != null) { // htmlid가 지정되고 있는 경우
-			if (htmldata != null) { // html 지정이 있는 경우는 표시
-				SC_NPCTalkReturn.send(pc, objid, htmlid, htmldata);
-			} else {
-				SC_NPCTalkReturn.send(pc, objid, htmlid);
-			}
-		} else {
-			if (pc.getLawful() < -1000) { // 플레이어가 카오틱
-				SC_NPCTalkReturn.send(pc, talking, objid, 2);
-			} else {
-				SC_NPCTalkReturn.send(pc, talking, objid, 1);
-			}
-		}
+
+		sendLegacyNpcTalk(pc, talking, objid);
 	}
 
 	@Override
 	public void onAction(L1PcInstance pc) {
-		if (pc == null)
-			return;
-		if (getCurrentHp() > 0 && !isDead()) {
-			// 여기다.
-			CAttackAction.attackPcNpc(pc, this, true);
-		}
+		attackWhenAlive(pc);
 	}
 
     /** Credit only MP actually available at the same commit as the debit. */
