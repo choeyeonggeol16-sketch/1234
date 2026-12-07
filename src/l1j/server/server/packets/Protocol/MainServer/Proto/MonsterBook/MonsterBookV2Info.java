@@ -1,5 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -194,6 +196,14 @@ public final class MonsterBookV2Info {
 
                 return reward;
             }
+            public static RewardT newInstance(CDefinitionScript.Rows rs) throws SQLException{
+                RewardT reward = RewardT.newInstance();
+                reward.set_grade(eMonsterBookV2RewardGrade.fromInt(rs.getInt("reward_grade")));
+                reward.set_reward_exp(rs.getInt("reward_exp_percent") * MonsterBookManager.BQS_WQ_STD_EXP);
+                reward.set_item_id(rs.getInt("reward_need_item_id"));
+
+                return reward;
+            }
 
             public static RewardT newInstance(){
                 return new RewardT();
@@ -322,6 +332,13 @@ public final class MonsterBookV2Info {
             // ═══════════════════════════════════════════════════
             public static final class ItemRewardT {
                 public static ItemRewardT newInstance(ResultSet rs) throws SQLException{
+                    ItemRewardT rewardT = newInstance();
+                    rewardT.set_item_id(rs.getInt("reward_item_id"));
+                    rewardT.set_amount(rs.getInt("reward_amount"));
+
+                    return rewardT;
+                }
+            public static ItemRewardT newInstance(CDefinitionScript.Rows rs) throws SQLException{
                     ItemRewardT rewardT = newInstance();
                     rewardT.set_item_id(rs.getInt("reward_item_id"));
                     rewardT.set_amount(rs.getInt("reward_amount"));

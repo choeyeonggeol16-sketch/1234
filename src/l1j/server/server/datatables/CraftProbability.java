@@ -1,25 +1,21 @@
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 
 
 public class CraftProbability {
-	private static CraftProbability _instance;
+	private static volatile CraftProbability _instance;
 	public static CraftProbability getInstance(){
 		if(_instance == null)
 			_instance = new CraftProbability();
 		return _instance;
 	}
 	
-	public static void reload(){
-		CraftProbability old = _instance;
+	public static synchronized void reload(){
 		_instance = new CraftProbability();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
 	}
 	
 	public static void release(){
@@ -36,13 +32,11 @@ public class CraftProbability {
 	
 	private HashMap<Integer, Integer> load_probabilities(){
 		HashMap<Integer, Integer> probs = new HashMap<Integer, Integer>(256);
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from craft_probability");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("craft_probability")) {
 			while(rs.next())
 				probs.put(rs.getInt("craft_id"), rs.getInt("prob_by_million"));
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(CraftProbability.class, "load_probabilities", failure);
+			throw new IllegalStateException("Cannot load CraftProbability definition", failure);
 		}
 		return probs;
 	}

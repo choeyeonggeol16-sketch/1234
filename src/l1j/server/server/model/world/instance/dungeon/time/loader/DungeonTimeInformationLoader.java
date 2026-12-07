@@ -1,12 +1,13 @@
 package l1j.server.server.model.world.instance.dungeon.time.loader;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
 import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
 import l1j.server.server.shared.arrangement.ArrangeParser;
@@ -37,11 +38,15 @@ public final class DungeonTimeInformationLoader {
     }
 
     private DungeonTimeInformationLoader() {
-        try (var connection = DatabaseFactory.getInstance().getConnection();
-                var query = connection.prepareStatement("select * from tb_dungeon_time_information");
-                var rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open("tb_dungeon_time_information")) {
             while (rows.next()) {
-                DungeonTimeInformation info = DungeonTimeInformation.newInstance(rows);
+                DungeonTimeInformation info = DungeonTimeInformation.newInstance()
+                        .set_timer_id(rows.getInt("timer_id"))
+                        .set_is_account_share(rows.getBoolean("is_account_share"))
+                        .set_is_presentation(rows.getBoolean("is_presentation"))
+                        .set_serial_id(rows.getInt("serial_id"))
+                        .set_description(rows.getString("description"))
+                        .set_amount_seconds(rows.getInt("amount_seconds"));
                 timers.put(info.get_timer_id(), info);
                 Integer[] ids = (Integer[]) ArrangeParser.parsing(rows.getString("map_ids"), ",",
                         ArrangeParseeFactory.createIntArrange()).result();

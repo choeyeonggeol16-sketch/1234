@@ -1,17 +1,14 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.DatabaseFactory;
 
 public class CharactersGiftItemTable {
 
@@ -32,14 +29,8 @@ public class CharactersGiftItemTable {
 		return _instance;
 	}
 
-	public static void reload() {
-		CharactersGiftItemTable oldInstance = _instance;
+	public static synchronized void reload() {
 		_instance = new CharactersGiftItemTable();
-		if (oldInstance != null) {
-			synchronized (oldInstance._itemList) {
-				oldInstance._itemList.clear();
-			}
-		}
 	}
 
 	private CharactersGiftItemTable() {
@@ -47,11 +38,7 @@ public class CharactersGiftItemTable {
 	}
 
 	private void loadItems() {
-		String sql = "SELECT level, type, item_name, item_id, count, enchant, attrlevel, bless FROM levelup_quests_item ORDER BY level";
-		
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("levelup_quests_item")) {
 			
 			synchronized (_itemList) {
 				_itemList.clear();
@@ -77,7 +64,7 @@ public class CharactersGiftItemTable {
 			}
 			_log.config("캐릭터 레벨별 지급 아이템 설정 " + _itemList.size() + "개 레벨 구간 로드 완료");
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "loadItems error", e);
+			throw new IllegalStateException("Cannot load levelup_quests_item definition", e);
 		}
 	}
 

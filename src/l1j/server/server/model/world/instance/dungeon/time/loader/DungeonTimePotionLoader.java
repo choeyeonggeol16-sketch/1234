@@ -1,14 +1,15 @@
 package l1j.server.server.model.world.instance.dungeon.time.loader;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimePotion;
 
 public class DungeonTimePotionLoader{
-	private static DungeonTimePotionLoader _instance;
+	private static volatile DungeonTimePotionLoader _instance;
 	public static DungeonTimePotionLoader getInstance(){
 		if(_instance == null)
 			_instance = new DungeonTimePotionLoader();
@@ -22,13 +23,8 @@ public class DungeonTimePotionLoader{
 		}
 	}
 
-	public static void reload(){
-		DungeonTimePotionLoader old = _instance;
+	public static synchronized void reload(){
 		_instance = new DungeonTimePotionLoader();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
 	}
 
 	private HashMap<Integer, DungeonTimePotion> _potions;
@@ -38,15 +34,15 @@ public class DungeonTimePotionLoader{
 	
 	private HashMap<Integer, DungeonTimePotion> load(){
 		HashMap<Integer, DungeonTimePotion> potions = new HashMap<Integer, DungeonTimePotion>(16);
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_dungeon_time_potion");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_dungeon_time_potion")) {
 			while(rs.next()){
-				DungeonTimePotion potion = DungeonTimePotion.newInstance(rs);
+				DungeonTimePotion potion = DungeonTimePotion.newInstance()
+                        .set_item_id(rs.getInt("item_id"))
+                        .set_timer_id(rs.getInt("timer_id"));
 				potions.put(potion.get_item_id(), potion);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(DungeonTimePotionLoader.class, "load", failure);
+			throw new IllegalStateException("Cannot load DungeonTimePotionLoader definition", failure);
 		}
 		
 		return potions;

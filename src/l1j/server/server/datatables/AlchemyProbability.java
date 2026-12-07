@@ -1,16 +1,17 @@
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
 import l1j.server.server.shared.arrangement.ArrangeParser;
 
 public class AlchemyProbability{
-	private static AlchemyProbability _instance;
+	private static volatile AlchemyProbability _instance;
 	public static AlchemyProbability getInstance(){
 		if(_instance == null)
 			_instance = new AlchemyProbability();
@@ -24,13 +25,8 @@ public class AlchemyProbability{
 		}
 	}
 
-	public static void reload(){
-		AlchemyProbability old = _instance;
+	public static synchronized void reload(){
 		_instance = new AlchemyProbability();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
 	}
 
 	private HashMap<Integer, AlchemyProbStruct> _alchemy_structs;
@@ -40,15 +36,13 @@ public class AlchemyProbability{
 	
 	private HashMap<Integer, AlchemyProbStruct> load(){
 		HashMap<Integer, AlchemyProbStruct> sequences = new HashMap<Integer, AlchemyProbStruct>(8);
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_alchemy_probability");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_alchemy_probability")) {
 			while(rs.next()){
 				AlchemyProbStruct struct = AlchemyProbStruct.newInstance(rs);
 				sequences.put(struct.get_alchemy_id(), struct);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(AlchemyProbability.class, "load", failure);
+			throw new IllegalStateException("Cannot load AlchemyProbability definition", failure);
 		}
 		return sequences;
 	}
@@ -71,6 +65,12 @@ public class AlchemyProbability{
 	
 	public static class AlchemyProbStruct{
 		public static AlchemyProbStruct newInstance(ResultSet rs) throws SQLException{
+			return newInstance()
+				.set_alchemy_id(rs.getInt("alchemy_id"))
+				.set_probability_by_millions(rs.getString("success_probability_by_millions") == null ? null : (Integer[])ArrangeParser.parsing(rs.getString("success_probability_by_millions"), ",", ArrangeParseeFactory.createIntArrange()).result())
+				.set_sequences((Integer[])ArrangeParser.parsing(rs.getString("sequence"), ",", ArrangeParseeFactory.createIntArrange()).result());
+		}
+		public static AlchemyProbStruct newInstance(CDefinitionScript.Rows rs) throws SQLException{
 			return newInstance()
 				.set_alchemy_id(rs.getInt("alchemy_id"))
 				.set_probability_by_millions(rs.getString("success_probability_by_millions") == null ? null : (Integer[])ArrangeParser.parsing(rs.getString("success_probability_by_millions"), ",", ArrangeParseeFactory.createIntArrange()).result())

@@ -1,6 +1,7 @@
 package l1j.server.server.model.world.announcement;
 
-import java.nio.charset.Charset;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -11,7 +12,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatMessageNoti;
@@ -25,7 +25,6 @@ import l1j.server.server.model.world.event.CEventManager;
 public final class CReservationAnnounceTimer extends CEvent {
     private static final Logger LOG = Logger.getLogger(CReservationAnnounceTimer.class.getName());
     private static final String ID = "reservation-announcements";
-    private static final Charset MS949 = Charset.forName("MS949");
     private final List<Group> groups;
 
     private record Message(String text, String type) {}
@@ -56,14 +55,12 @@ public final class CReservationAnnounceTimer extends CEvent {
 
     public static boolean Reload() {
         final var groups = new LinkedHashMap<Integer, Group>();
-        try (var con = DatabaseFactory.getInstance().getConnection();
-                var query = con.prepareStatement("SELECT id, delay, message, type FROM tb_servermacro ORDER BY id, message");
-                var rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open("tb_servermacro")) {
             while (rows.next()) {
                 final int id = rows.getInt("id");
                 final long delay = Math.max(1_000L, TimeUnit.SECONDS.toMillis(rows.getLong("delay")));
                 final Group group = groups.computeIfAbsent(id, key -> new Group(key, delay));
-                group.messages.add(new Message(new String(rows.getBytes("message"), MS949), rows.getString("type")));
+                group.messages.add(new Message(rows.getString("message"), rows.getString("type")));
             }
             return CEventManager.getInstance().ReloadAll(ID, groups.isEmpty() ? List.of()
                     : List.of(new CReservationAnnounceTimer(new ArrayList<>(groups.values()))), () -> {});

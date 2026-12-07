@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.fishing;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -7,7 +9,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.shared.GameRandom;
 
@@ -23,10 +24,7 @@ public final class CFishingDB {
     public static synchronized boolean ReloadExperience() {
         final List<List<FishingExperience>> definitions = new ArrayList<>(experience.length);
         for (int i = 0; i < experience.length; i++) definitions.add(new ArrayList<>());
-        try (var con = DatabaseFactory.getInstance().getConnection();
-                var statement = con.prepareStatement("SELECT fishing_type,level_min,level_max,default_exp,"
-                        + "addition_exp,ain_ration FROM fishing_exp_info ORDER BY fishing_type,level_min,level_max");
-                var rows = statement.executeQuery()) {
+        try (var rows = CDefinitionScript.open("fishing_exp_info")) {
             while (rows.next()) {
                 final int type = switch (rows.getString(1)) {
                     case "성장낚시" -> EXP_GROWN_UP;

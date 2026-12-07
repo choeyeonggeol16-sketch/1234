@@ -1,21 +1,18 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntIntMap;
 import gnu.trove.map.hash.TIntIntHashMap;
 
-import l1j.server.DatabaseFactory;
 
 public final class ResolventTable {
 	private static final Logger _log = Logger.getLogger(ResolventTable.class.getName());
 
-	private static ResolventTable _instance;
+	private static volatile ResolventTable _instance;
 
 	private final TIntIntMap _resolvent = new TIntIntHashMap(512);
 
@@ -27,23 +24,15 @@ public final class ResolventTable {
 	}
 
 	private ResolventTable() {
-		loadMapsFromDatabase();
+		loadMapsFromScript();
 	}
 
-	public static void reload() {
-		ResolventTable oldInstance = _instance;
+	public static synchronized void reload() {
 		_instance = new ResolventTable();
-		if (oldInstance != null) {
-			oldInstance._resolvent.clear();
-		}
 	}
 	
-	private void loadMapsFromDatabase() {
-		String sql = "SELECT * FROM resolvent";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+	private void loadMapsFromScript() {
+		try (var rs = CDefinitionScript.open("resolvent")) {
 
 			while (rs.next()) {
 				int itemId = rs.getInt("item_id");
@@ -55,7 +44,7 @@ public final class ResolventTable {
 			_log.config("resolvent 설정 " + _resolvent.size() + "건 로드 완료");
 
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "ResolventTable load error", e);
+			throw new IllegalStateException("Cannot load resolvent definition", e);
 		}
 	}
 

@@ -1,5 +1,7 @@
 package l1j.server.server.model.monsterbook;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.sql.SQLException;
@@ -55,11 +57,9 @@ public class MonsterBookRewardDB {
 	
 	private void loadRewards(){
 		_rewards = createEmptyReward();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_mbook_reward_info");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_mbook_reward_info")) {
 			while(rs.next()){
-				MonsterBookExpReward reward = MonsterBookExpReward.newInstance(rs);
+				MonsterBookExpReward reward = MonsterBookExpReward.newInstance(rs.getInt("reward_grade"), rs.getInt("reward_exp"));
 				_rewards.get(reward.getGrade()).add(reward);
 			}
 		} catch (Exception failure) {
@@ -67,11 +67,9 @@ public class MonsterBookRewardDB {
             throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
 		}
 		
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_mbook_reward_items");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_mbook_reward_items")) {
 			while(rs.next()){
-				MonsterBookItemReward reward = MonsterBookItemReward.newInstance(rs);
+				MonsterBookItemReward reward = MonsterBookItemReward.newInstance(rs.getInt("reward_grade"), rs.getInt("reward_item_id"), rs.getInt("reward_amount"));
 				_rewards.get(reward.getGrade()).add(reward);
 			}
 		} catch (Exception failure) {

@@ -1,16 +1,13 @@
 package l1j.server.server.model.item.drop;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.DatabaseFactory;
 
 public final class DropItemTable {
 	
@@ -20,7 +17,7 @@ public final class DropItemTable {
 	}
 
 	private static final Logger _log = Logger.getLogger(DropItemTable.class.getName());
-	private static DropItemTable _instance;
+	private static volatile DropItemTable _instance;
 
 	private final TIntObjectMap<DropItemData> _dropItem = new TIntObjectHashMap<DropItemData>(1024);
 
@@ -32,23 +29,15 @@ public final class DropItemTable {
 	}
 
 	private DropItemTable() {
-		loadMapsFromDatabase();
+		loadMapsFromScript();
 	}
 
-	public static void reload() {
-		DropItemTable oldInstance = _instance;
+	public static synchronized void reload() {
 		_instance = new DropItemTable();
-		if (oldInstance != null) {
-			oldInstance._dropItem.clear();
-		}
 	}
 
-	private void loadMapsFromDatabase() {
-		String sql = "SELECT * FROM drop_item";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+	private void loadMapsFromScript() {
+		try (var rs = CDefinitionScript.open("drop_item")) {
 
 			while (rs.next()) {
 				int itemId = rs.getInt("item_id");
@@ -62,7 +51,7 @@ public final class DropItemTable {
 			_log.config("drop_item 설정 " + _dropItem.size() + "건 로드 완료");
 
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "DropItemTable load error", e);
+			throw new IllegalStateException("Cannot load drop_item definition", e);
 		}
 	}
 
