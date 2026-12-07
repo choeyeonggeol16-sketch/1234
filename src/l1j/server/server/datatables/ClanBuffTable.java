@@ -1,8 +1,7 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -11,7 +10,6 @@ import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.utils.CommonUtil;
 
@@ -54,11 +52,7 @@ public final class ClanBuffTable {
 	 * MAP 정보를 받아와서 트로브 맵에 정보 저장한다.
 	 */
 	private void loadMapsFromDatabase() {
-		String sql = "SELECT * FROM clan_bless_buff";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("clan_bless_buff")) {
 
 			while (rs.next()) {
 				ClanBuff data = new ClanBuff();

@@ -1,5 +1,7 @@
 package l1j.server.server.model.npc.chat;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.time.ZoneId;
 import java.util.TimeZone;
@@ -8,7 +10,6 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 
@@ -83,9 +84,7 @@ public final class NpcChatTable {
 
     private static NpcChatTable load(NpcChatTable previous) throws SQLException {
         final NpcChatTable result = new NpcChatTable();
-        try (var con = DatabaseFactory.getInstance().getConnection();
-             var query = con.prepareStatement("SELECT * FROM npcchat");
-             var rows = query.executeQuery()) {
+        try (var rows = CDefinitionScript.open("npcchat")) {
             while (rows.next()) {
                 final int npcId = rows.getInt("npc_id");
                 final int timing = rows.getInt("chat_timing");

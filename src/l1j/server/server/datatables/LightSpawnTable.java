@@ -1,14 +1,12 @@
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.lang.reflect.Constructor;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1FieldObjectInstance;
@@ -35,10 +33,7 @@ public class LightSpawnTable {
 	}
 
 	private void fillLightSpawnTable() {
-		String sql = "SELECT * FROM spawnlist_light";
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("spawnlist_light")) {
 			
 			while (rs.next()) {
 				int npcId = rs.getInt(2);
@@ -67,7 +62,7 @@ public class LightSpawnTable {
 				}
 			}
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "fillLightSpawnTable SQL error", e);
+			throw new IllegalStateException("Cannot load spawnlist_light definition", e);
 		}
 	}
 }

@@ -18,16 +18,11 @@
  */
 package l1j.server.server.model.npc.spawn.group;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.DatabaseFactory;
 
 public class MobGroupTable {
 	private static final Logger _log = Logger.getLogger(MobGroupTable.class.getName());
@@ -47,14 +42,8 @@ public class MobGroupTable {
 		return _instance;
 	}
 
-	public static void reload() {
-		MobGroupTable oldInstance = _instance;
+	public static synchronized void reload() {
 		_instance = new MobGroupTable();
-		if (oldInstance != null) {
-			synchronized (oldInstance._mobGroupIndex) {
-				oldInstance._mobGroupIndex.clear();
-			}
-		}
 	}
 
 	private MobGroupTable() {
@@ -62,10 +51,7 @@ public class MobGroupTable {
 	}
 
 	private void loadMobGroup() {
-		String sql = "SELECT * FROM mobgroup";
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("mobgroup")) {
 			
 			synchronized (_mobGroupIndex) {
 				_mobGroupIndex.clear();
@@ -97,7 +83,7 @@ public class MobGroupTable {
 			}
 			_log.config("MOB 그룹 리스트 " + _mobGroupIndex.size() + "건 로드 완료");
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "error while creating mobgroup table", e);
+			throw new IllegalStateException("Cannot load mobgroup definition", e);
 		}
 	}
 

@@ -18,9 +18,6 @@
  */
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,14 +25,12 @@ import java.util.Collections;
 import java.util.HashMap;
 
 import javolution.util.FastMap;
-import l1j.server.DatabaseFactory;
 import l1j.server.server.templates.L1AdenShopItem;
 import l1j.server.server.templates.L1Item;
-import l1j.server.server.utils.SQLUtil;
 
 public class AdenShopTable {
 
-	private static AdenShopTable _instance;
+	private static volatile AdenShopTable _instance;
 
 	private final HashMap<Integer, L1AdenShopItem> _allShops = new HashMap<Integer, L1AdenShopItem>();
 
@@ -48,10 +43,8 @@ public class AdenShopTable {
 		return _instance;
 	}
 
-	public static void reload() {
-		AdenShopTable oldInstance = _instance;
+	public static synchronized void reload() {
 		_instance = new AdenShopTable();
-		oldInstance._allShops.clear();
 	}
 
 	private AdenShopTable() {
@@ -60,13 +53,7 @@ public class AdenShopTable {
 
 	private void loadShops() {
 		data_length = 0;
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM shop_aden order by id asc");
-			rs = pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("shop_aden")) {
 			while (rs.next()) {
 				int id = rs.getInt("id");
 				int itemid = rs.getInt("itemid");
@@ -99,12 +86,8 @@ public class AdenShopTable {
 					}
 				}
 			}
-		} catch (SQLException e) {
-			e.printStackTrace();
 		} catch (Exception e) {
-
-		} finally {
-			SQLUtil.close(rs, pstm, con);
+			throw new IllegalStateException("Cannot load shop_aden definition", e);
 		}
 	}
 

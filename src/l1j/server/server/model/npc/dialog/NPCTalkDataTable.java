@@ -1,21 +1,18 @@
 package l1j.server.server.model.npc.dialog;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.DatabaseFactory;
 
 public class NPCTalkDataTable {
 
 	private static final Logger _log = Logger.getLogger(NPCTalkDataTable.class.getName());
-	private static NPCTalkDataTable _instance;
+	private static volatile NPCTalkDataTable _instance;
 
 	private final TIntObjectMap<L1NpcTalkData> _datatable = new TIntObjectHashMap<L1NpcTalkData>(512);
 
@@ -26,12 +23,8 @@ public class NPCTalkDataTable {
 		return _instance;
 	}
 
-	public static void reload() {
-		NPCTalkDataTable oldInstance = _instance;
+	public static synchronized void reload() {
 		_instance = new NPCTalkDataTable();
-		if (oldInstance != null) {
-			oldInstance._datatable.clear();
-		}
 	}
 
 	private NPCTalkDataTable() {
@@ -39,11 +32,7 @@ public class NPCTalkDataTable {
 	}
 
 	private void parseList() {
-		String sql = "SELECT * FROM npcaction";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("npcaction")) {
 
 			while (rs.next()) {
 				L1NpcTalkData l1npctalkdata = new L1NpcTalkData();
@@ -59,7 +48,7 @@ public class NPCTalkDataTable {
 			_log.config("NPC 액션 리스트 " + _datatable.size() + "건 로드 완료");
 
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "error while creating npc action table", e);
+			throw new IllegalStateException("Cannot load npcaction definition", e);
 		}
 	}
 

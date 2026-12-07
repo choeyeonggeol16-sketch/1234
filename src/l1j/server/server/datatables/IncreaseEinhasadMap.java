@@ -1,12 +1,13 @@
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 
 
 public class IncreaseEinhasadMap{
-	private static IncreaseEinhasadMap _instance;
+	private static volatile IncreaseEinhasadMap _instance;
 	public static IncreaseEinhasadMap getInstance(){
 		if(_instance == null)
 			_instance = new IncreaseEinhasadMap();
@@ -20,13 +21,8 @@ public class IncreaseEinhasadMap{
 		}
 	}
 
-	public static void reload(){
-		IncreaseEinhasadMap old = _instance;
+	public static synchronized void reload() {
 		_instance = new IncreaseEinhasadMap();
-		if(old != null){
-			old.dispose();
-			old = null;
-		}
 	}
 
 	private HashMap<Integer, Double> m_increaseInfo;
@@ -36,16 +32,14 @@ public class IncreaseEinhasadMap{
 	
 	private void load(){
 		m_increaseInfo = new HashMap<Integer, Double>(32);
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_increase_einhasad_map");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_increase_einhasad_map")) {
 			while(rs.next()){
 				int ratio = rs.getInt("ratio");
 
 				m_increaseInfo.put(rs.getInt("target_map_id"), new Double(ratio * 0.01));
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(IncreaseEinhasadMap.class, "load", failure);
+			throw new IllegalStateException("Cannot load tb_increase_einhasad_map definition", failure);
 		}
 	}
 

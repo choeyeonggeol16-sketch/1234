@@ -1,16 +1,13 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntIntMap;
 import gnu.trove.map.hash.TIntIntHashMap;
 
-import l1j.server.DatabaseFactory;
 
 public class NpcMarkTable {
 	private static final Logger _log = Logger.getLogger(NpcMarkTable.class.getName());
@@ -30,12 +27,8 @@ public class NpcMarkTable {
 		return _instance;
 	}
 	
-	public static void reload() {
-		NpcMarkTable oldInstance = _instance;
+	public static synchronized void reload() {
 		_instance = new NpcMarkTable();
-		if (oldInstance != null) {
-			oldInstance.clear();
-		}
 	}
 	
 	private NpcMarkTable() {
@@ -43,10 +36,7 @@ public class NpcMarkTable {
 	}
 	
 	private void load() {
-		String sql = "SELECT npcid, markid FROM tb_npc_mark";
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql);
-			 ResultSet rs = pstm.executeQuery()) {
+		try (var rs = CDefinitionScript.open("tb_npc_mark")) {
 			
 			synchronized (_marks) {
 				_marks.clear();
@@ -56,7 +46,7 @@ public class NpcMarkTable {
 			}
 			_log.config("NPC 마크 설정 데이터 " + _marks.size() + "건 로드 완료");
 		} catch (SQLException e) {
-			_log.log(Level.SEVERE, "load error for tb_npc_mark", e);
+			throw new IllegalStateException("Cannot load tb_npc_mark definition", e);
 		}
 	}
 	

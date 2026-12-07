@@ -1,10 +1,11 @@
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.Arrays;
 
 import gnu.trove.list.array.TIntArrayList;
-import l1j.server.DatabaseFactory;
 
 public final class UserProtectMonsterTable {
     private static final class Holder {
@@ -23,13 +24,10 @@ public final class UserProtectMonsterTable {
 
     public synchronized void reload() {
         final TIntArrayList loaded = new TIntArrayList();
-        try (var connection = DatabaseFactory.getInstance().getConnection();
-                var statement = connection.prepareStatement("SELECT monster_id FROM userprotectmonster");
-                var rows = statement.executeQuery()) {
+        try (var rows = CDefinitionScript.open("userprotectmonster")) {
             while (rows.next()) loaded.add(rows.getInt(1));
         } catch (SQLException failure) {
-            DatabaseFactory.logOperationFailure(UserProtectMonsterTable.class, "reload", failure);
-            return;
+            throw new IllegalStateException("Cannot load userprotectmonster definition", failure);
         }
         loaded.sort();
         monsterIds = loaded.toArray();

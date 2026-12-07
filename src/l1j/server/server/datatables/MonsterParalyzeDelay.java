@@ -1,19 +1,20 @@
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 
 
 public class MonsterParalyzeDelay {
-	private static MonsterParalyzeDelay _instance;
+	private static volatile MonsterParalyzeDelay _instance;
 	public static MonsterParalyzeDelay getInstance(){
 		if(_instance == null)
 			_instance = new MonsterParalyzeDelay();
 		return _instance;
 	}
 	
-	public static void reload(){
+	public static synchronized void reload() {
 		_instance = new MonsterParalyzeDelay();
 	}
 	
@@ -21,9 +22,7 @@ public class MonsterParalyzeDelay {
 	private MonsterParalyze m_default_paralyze;
 	private MonsterParalyzeDelay(){
 		m_paralyzes = new HashMap<Integer, MonsterParalyze>();
-		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from monster_paralyze");
-				var rs = statement.executeQuery()) {
+		try (var rs = CDefinitionScript.open("monster_paralyze")) {
 			while(rs.next()){
 				MonsterParalyze p = new MonsterParalyze();
 				p.skill_id = rs.getInt("skill_id");
@@ -32,7 +31,7 @@ public class MonsterParalyzeDelay {
 				m_paralyzes.put(p.skill_id, p);
 			}
 		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(MonsterParalyzeDelay.class, "load", failure);
+			throw new IllegalStateException("Cannot load monster_paralyze definition", failure);
 		}
 		
 		m_default_paralyze = new MonsterParalyze();

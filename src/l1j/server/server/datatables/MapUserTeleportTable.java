@@ -1,17 +1,13 @@
 package l1j.server.server.datatables;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.DatabaseFactory;
-import l1j.server.server.utils.SQLUtil;
 
 /**
  * map_user_teleport(name -> x,y,map,need_item) cache
@@ -27,8 +23,6 @@ public final class MapUserTeleportTable {
     /** Immutable snapshot for lock-free hot-path reads */
     private volatile Map<String, TeleportLoc> teleportByName;
 
-    private static final String SQL =
-            "SELECT name, locX, locY, locMap, need_item FROM map_user_teleport";
 
     private MapUserTeleportTable() {
         this.teleportByName = load();
@@ -75,14 +69,7 @@ public final class MapUserTeleportTable {
     private Map<String, TeleportLoc> load() {
         final HashMap<String, TeleportLoc> map = new HashMap<>(256);
 
-        Connection con = null;
-        PreparedStatement pstm = null;
-        ResultSet rs = null;
-
-        try {
-            con = DatabaseFactory.getInstance().getConnection();
-            pstm = con.prepareStatement(SQL);
-            rs = pstm.executeQuery();
+        try (var rs = CDefinitionScript.open("map_user_teleport")) {
 
             while (rs.next()) {
                 final String keyRaw = rs.getString(1); // name
@@ -100,9 +87,7 @@ public final class MapUserTeleportTable {
                 map.put(key, new TeleportLoc(x, y, mapId, needItem));
             }
         } catch (SQLException e) {
-            LOG.log(Level.SEVERE, "[map_user_teleport] load failed", e);
-        } finally {
-            SQLUtil.close(rs, pstm, con);
+            throw new IllegalStateException("Cannot load map_user_teleport definition", e);
         }
 
         return Collections.unmodifiableMap(map);
