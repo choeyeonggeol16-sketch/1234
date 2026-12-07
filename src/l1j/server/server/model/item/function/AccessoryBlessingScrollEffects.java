@@ -62,6 +62,16 @@ final class AccessoryBlessingScrollEffects {
 
     static void 악세인챈(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
             CEnchantOptionDB options) {
+        applyAccessoryBlessing(pc, scroll, target, options, false);
+    }
+
+    static void 악세인챈100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options) {
+        applyAccessoryBlessing(pc, scroll, target, options, true);
+    }
+
+    private static void applyAccessoryBlessing(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+            CEnchantOptionDB options, boolean guaranteed) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
         if (target.getBless() >= 128) {
             pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
@@ -79,7 +89,9 @@ final class AccessoryBlessingScrollEffects {
             pc.sendPackets("더 이상 강화는 불가능합니다.");
             return;
         }
-        final boolean success = GameRandom.nextInt(100) < options.setting("악세축복1단");
+        final boolean rollWon = GameRandom.nextInt(100) < options.setting(guaranteed ? "악세축복3단" : "악세축복1단");
+        final boolean success = guaranteed || rollWon;
+        final int nextLevel = guaranteed && rollWon ? 8 : 7;
         final String name = target.getLogName();
         try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
                 User.CheckAndSetPendingUseETCItem(pc,
@@ -87,14 +99,14 @@ final class AccessoryBlessingScrollEffects {
             if (!tx.debit(scroll, 1)) return;
             if (success) tx.change(target, image -> {
                 image.setBless(0);
-                image.set_bless_level(7);
+                image.set_bless_level(nextLevel);
             });
             tx.onFailure(() -> SC_SystemMessage.send(pc, "악세 강화 주문서 저장에 실패했습니다."));
             CDB.RequestUseItem(pc, tx, () -> {
                 ItemActionCompletion.finishCommittedConsumable(pc, scroll);
                 try {
                     pc.sendPackets(name + (success
-                                            ? "\\aL에 축복의 기운 1단계가 스며듭니다."
+                                            ? (nextLevel == 8 ? "\\aL에 축복의 기운 2단계가 스며듭니다." : "\\aL에 축복의 기운 1단계가 스며듭니다.")
                                             : "\\fH에 축복의 기운이 스며들지 못했습니다."));
                 } catch (RuntimeException notificationFailure) {
                     ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
@@ -107,61 +119,8 @@ final class AccessoryBlessingScrollEffects {
             });
         } catch (RuntimeException failure) {
             ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
-                    "Accessory enchant prepare failed: " + pc.getId(), failure);
+                    (guaranteed ? "Accessory enchant 100 prepare failed: " : "Accessory enchant prepare failed: ") + pc.getId(), failure);
             SC_SystemMessage.send(pc, "악세 강화 주문서를 처리하지 못했습니다.");
         }
     }
-
-    static void 악세인챈100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
-            CEnchantOptionDB options) {
-    if (!isOwnedScrollTarget(pc, scroll, target)) return;
-    if (target.getBless() >= 128) {
-        pc.sendPackets("봉인된 아이템에는 사용할 수 없습니다.");
-        return;
-    }
-    if (!isAccessoryEnchantTarget(target)) {
-        pc.sendPackets("반지,목걸이에만 강화가 가능합니다.");
-        return;
-    }
-    if (target.isEquipped()) {
-        SC_ServerMessage.send(pc, 4302);
-        return;
-    }
-    if (target.get_bless_level() == 5) {
-        pc.sendPackets("더 이상 강화는 불가능합니다.");
-        return;
-    }
-    final boolean higher = GameRandom.nextInt(100) < options.setting("악세축복3단");
-    final int nextLevel = higher ? 8 : 7;
-    final String name = target.getLogName();
-    try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-            User.CheckAndSetPendingUseETCItem(pc,
-                    l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
-        if (!tx.debit(scroll, 1)) return;
-        tx.change(target, image -> {
-            image.setBless(0);
-            image.set_bless_level(nextLevel);
-        });
-        tx.onFailure(() -> SC_SystemMessage.send(pc, "악세 강화 주문서 저장에 실패했습니다."));
-        CDB.RequestUseItem(pc, tx, () -> {
-            ItemActionCompletion.finishCommittedConsumable(pc, scroll);
-            try {
-                pc.sendPackets(name + (higher
-                                    ? "\\aL에 축복의 기운 2단계가 스며듭니다."
-                                    : "\\aL에 축복의 기운 1단계가 스며듭니다."));
-            } catch (RuntimeException notificationFailure) {
-                ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
-            }
-            try {
-                SC_SkillSound.send(pc, pc.getId(), 8857);
-            } catch (RuntimeException notificationFailure) {
-                ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Special enchant post-commit notification failed", notificationFailure);
-            }
-        });
-    } catch (RuntimeException failure) {
-        ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
-                "Accessory enchant 100 prepare failed: " + pc.getId(), failure);
-        SC_SystemMessage.send(pc, "악세 강화 주문서를 처리하지 못했습니다.");
-    }
-}
 }

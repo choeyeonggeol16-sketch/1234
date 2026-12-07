@@ -2,6 +2,7 @@ package l1j.server.server.model.item.Card.command;
 
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.Card.L1CardA;
+import l1j.server.server.model.item.Card.L1CardC;
 import l1j.server.server.model.item.Card.L1CardAlchemy2;
 import l1j.server.server.model.item.Card.L1CardHPast;
 import l1j.server.server.model.item.Card.L1CardHeroList;
@@ -600,77 +601,77 @@ public static boolean Neige(L1PcInstance pc, String s) {
 			return true;
 			//*******************합성 시도 ****************************************************************************************************
 		case "rnalce01":
-			return selectSynthesisCard(pc, 1, pc.getAccount().getInfo_heaven_poly() > 1);
+			return selectSynthesisCard(pc, 1, pc.getAccount().getInfo_heaven_poly() > 1, false);
 		case "rnalce02":
-			return selectSynthesisCard(pc, 2, pc.getAccount().gethero01() > 1);
+			return selectSynthesisCard(pc, 2, pc.getAccount().gethero01() > 1, false);
 		case "rnalce03":
-			return selectSynthesisCard(pc, 3, pc.getAccount().gethero02() > 1);
+			return selectSynthesisCard(pc, 3, pc.getAccount().gethero02() > 1, false);
 		case "rnalce04":
-			return selectSynthesisCard(pc, 4, pc.getAccount().gethero03() > 1);
+			return selectSynthesisCard(pc, 4, pc.getAccount().gethero03() > 1, false);
 		case "rnalce05":
-			return selectSynthesisCard(pc, 5, pc.getAccount().gethero04() > 1);
+			return selectSynthesisCard(pc, 5, pc.getAccount().gethero04() > 1, false);
 		case "rnalce06":
-			return selectSynthesisCard(pc, 6, pc.getAccount().gethero13() > 1);
+			return selectSynthesisCard(pc, 6, pc.getAccount().gethero13() > 1, false);
 		case "rnalce07":
-			return selectSynthesisCard(pc, 7, pc.getAccount().gethero14() > 1);
+			return selectSynthesisCard(pc, 7, pc.getAccount().gethero14() > 1, false);
 		case "rnalce08":
-			return selectSynthesisCard(pc, 8, pc.getAccount().gethero05() > 1);
+			return selectSynthesisCard(pc, 8, pc.getAccount().gethero05() > 1, false);
 		case "rnalce09":
-			return selectSynthesisCard(pc, 9, pc.getAccount().gethero06() > 1);
+			return selectSynthesisCard(pc, 9, pc.getAccount().gethero06() > 1, false);
 		case "rnalce10":
-			return selectSynthesisCard(pc, 10, pc.getAccount().gethero07() > 1);
+			return selectSynthesisCard(pc, 10, pc.getAccount().gethero07() > 1, false);
 		case "rnalce11":
-			return selectSynthesisCard(pc, 11, pc.getAccount().getInfo_assm_poly() > 1);
+			return selectSynthesisCard(pc, 11, pc.getAccount().getInfo_assm_poly() > 1, false);
 		case "rnalce12":
-			return selectSynthesisCard(pc, 12, pc.getAccount().gethero08() > 1);
+			return selectSynthesisCard(pc, 12, pc.getAccount().gethero08() > 1, false);
 		case "rnalce13":
-			return selectSynthesisCard(pc, 13, pc.getAccount().gethero09() > 1);
+			return selectSynthesisCard(pc, 13, pc.getAccount().gethero09() > 1, false);
 		case "rnalce14":
-			return selectSynthesisCard(pc, 14, pc.getAccount().getInfo_unik_poly() > 1);
+			return selectSynthesisCard(pc, 14, pc.getAccount().getInfo_unik_poly() > 1, false);
 		case "rnalce15":
-			return selectSynthesisCard(pc, 15, pc.getAccount().gethero10() > 1);
+			return selectSynthesisCard(pc, 15, pc.getAccount().gethero10() > 1, false);
 		case "rnalce16":
-			return selectSynthesisCard(pc, 16, pc.getAccount().getInfo_unir_poly() > 1);
+			return selectSynthesisCard(pc, 16, pc.getAccount().getInfo_unir_poly() > 1, false);
 		case "rnalce17":
-			return selectSynthesisCard(pc, 17, pc.getAccount().getInfo_unim_poly() > 1);
+			return selectSynthesisCard(pc, 17, pc.getAccount().getInfo_unim_poly() > 1, false);
 		case "rnalce18":
-			return selectSynthesisCard(pc, 18, pc.getAccount().gethero11() > 1);
+			return selectSynthesisCard(pc, 18, pc.getAccount().gethero11() > 1, false);
 		case "rnalce19":
-			return selectSynthesisCard(pc, 19, pc.getAccount().getInfo_val_poly() > 1);
+			return selectSynthesisCard(pc, 19, pc.getAccount().getInfo_val_poly() > 1, false);
 		case "rnalce20":
-			return selectSynthesisCard(pc, 20, pc.getAccount().getInfo_larry_poly() > 1);
+			return selectSynthesisCard(pc, 20, pc.getAccount().getInfo_larry_poly() > 1, false);
 		case "rnalce21":
-			return selectSynthesisCard(pc, 21, pc.getAccount().getInfo_gunter_poly() > 1);
+			return selectSynthesisCard(pc, 21, pc.getAccount().getInfo_gunter_poly() > 1, false);
 		case "rnalce22":
-			return selectSynthesisCard(pc, 22, pc.getAccount().getInfo_depor_poly() > 1);
+			return selectSynthesisCard(pc, 22, pc.getAccount().getInfo_depor_poly() > 1, false);
 		case "rnalce23":
-			return selectSynthesisCard(pc, 23, pc.getAccount().getInfo_deathred_poly() > 1);
+			return selectSynthesisCard(pc, 23, pc.getAccount().getInfo_deathred_poly() > 1, false);
 		case "rnalce24":
-			return selectSynthesisCard(pc, 24, pc.getAccount().getInfo_ecil_poly() > 1);
+			return selectSynthesisCard(pc, 24, pc.getAccount().getInfo_ecil_poly() > 1, false);
 		case "rnalce25":
-			return selectSynthesisCard(pc, 25, pc.getAccount().gethero12() > 1);
+			return selectSynthesisCard(pc, 25, pc.getAccount().gethero12() > 1, false);
 		case "rnalce26":
-			return selectSynthesisCard(pc, 26, pc.getAccount().gethero15() > 1);
+			return selectSynthesisCard(pc, 26, pc.getAccount().gethero15() > 1, false);
 		case "rnalce27":
-			return selectSynthesisCard(pc, 27, pc.getAccount().gethero16() > 1);
+			return selectSynthesisCard(pc, 27, pc.getAccount().gethero16() > 1, false);
 		case "rnalce28":
-			return selectSynthesisCard(pc, 28, pc.getAccount().getInfo_yozil_poly() > 1);
+			return selectSynthesisCard(pc, 28, pc.getAccount().getInfo_yozil_poly() > 1, false);
 		case "rnalce29":
-			return selectSynthesisCard(pc, 29, pc.getAccount().getInfo_owen_poly() > 1);
+			return selectSynthesisCard(pc, 29, pc.getAccount().getInfo_owen_poly() > 1, false);
 		case "rnalce30":
-			return selectSynthesisCard(pc, 30, pc.getAccount().getInfo_helv_poly() > 1);
+			return selectSynthesisCard(pc, 30, pc.getAccount().getInfo_helv_poly() > 1, false);
 		case "rnalce31":
-			return selectSynthesisCard(pc, 31, pc.getAccount().gethero17() > 1);
+			return selectSynthesisCard(pc, 31, pc.getAccount().gethero17() > 1, false);
 		case "rnalce32":
-			return selectSynthesisCard(pc, 32, pc.getAccount().gethero18() > 1);
+			return selectSynthesisCard(pc, 32, pc.getAccount().gethero18() > 1, false);
 		case "rnalce33":
-			return selectSynthesisCard(pc, 33, pc.getAccount().gethero19() > 1);
+			return selectSynthesisCard(pc, 33, pc.getAccount().gethero19() > 1, false);
 		case "rnalce34":
-			return selectSynthesisCard(pc, 34, pc.getAccount().gethero20() > 1);
+			return selectSynthesisCard(pc, 34, pc.getAccount().gethero20() > 1, false);
 		case "rnalce35":
-			return selectSynthesisCard(pc, 35, pc.getAccount().getInfo_kerep_poly() > 1);
+			return selectSynthesisCard(pc, 35, pc.getAccount().getInfo_kerep_poly() > 1, false);
 		case "rnalce36":
-			return selectSynthesisCard(pc, 36, pc.getAccount().getInfo_jowo_poly() > 1);
+			return selectSynthesisCard(pc, 36, pc.getAccount().getInfo_jowo_poly() > 1, false);
 		
 	     default: {
 	    	
@@ -684,7 +685,7 @@ public static boolean Neige(L1PcInstance pc, String s) {
 	
 
     /** Selection is owner-side; preserve the existing fourth-slot replacement policy. */
-    private static boolean selectSynthesisCard(L1PcInstance pc, int id, boolean available) {
+    static boolean selectSynthesisCard(L1PcInstance pc, int id, boolean available, boolean myth) {
         if (available) {
             if (pc.getAccount().getInfo_card_a() == id || pc.getAccount().getInfo_card_b() == id
                     || pc.getAccount().getInfo_card_c() == id || pc.getAccount().getInfo_card_d() == id) {
@@ -699,7 +700,8 @@ public static boolean Neige(L1PcInstance pc, String s) {
             } else {
                 pc.getAccount().setInfo_card_d(id);
             }
-            L1CardA.cardlist(pc);
+            if (myth) L1CardC.cardlist(pc);
+            else L1CardA.cardlist(pc);
         }
         return true;
     }

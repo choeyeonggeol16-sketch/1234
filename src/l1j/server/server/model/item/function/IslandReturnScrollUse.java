@@ -41,85 +41,11 @@ final class IslandReturnScrollUse {
 		}
 		break;
 
-		case 3000229: {// 잊혀진 귀환 주문서
-			if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
-
-			if (pc.hasSkillEffect(L1SkillId.이터디스)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
-			if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
-				return;
-			}
-			if (!(pc.getMapId() >= 1708 && pc.getMapId() <= 1709)) {
-				SC_SystemMessage.send(pc, "잊혀진 섬/대기실 에서만 사용 가능합니다.");
-				return;
-			}
-			int[] x = LOST_ISLAND_X;
-			int[] y = LOST_ISLAND_Y;
-			int type = GameRandom.nextInt(x.length);
-			L1Location base = new L1Location(x[type], y[type], 1710);
-			L1Location random = L1Location.randomLocation(base, 0, 3, true);
-			TeleportItemPayment.use(pc, l1iteminstance, random.getX(), random.getY(), random.getMapId(),
-					pc.getAutoHunt(), null);
-		}
-		break;
-
+		case 3000229:
 		case 875640424:
-			if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
-
-			if (pc.hasSkillEffect(L1SkillId.이터디스)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
-			if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
-				return;
-			}
-			if (!(pc.getMapId() >= 440 && pc.getMapId() <= 441)) {
-				SC_SystemMessage.send(pc, "해적섬에서만 사용할 수 있습니다.");
-				return;
-			}
-			int[] xa = PIRATE_INNER_XY;
-			int[] ya = PIRATE_INNER_XY;
-			int typea = GameRandom.nextInt(xa.length);
-			L1Location basea = new L1Location(xa[typea], ya[typea], 441);
-			L1Location randoma = L1Location.randomLocation(basea, 0, 3, true);
-			TeleportItemPayment.use(pc, l1iteminstance, randoma.getX(), randoma.getY(), randoma.getMapId(),
-					pc.getAutoHunt(), null);
+		case 875640415:
+			useIslandReturn(pc, l1iteminstance, itemId);
 			break;
-
-		case 875640415: {// 해적섬 귀환
-			if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
-
-			if (pc.hasSkillEffect(L1SkillId.이터디스)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
-			if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
-				return;
-			}
-			if (!(pc.getMapId() >= 440 && pc.getMapId() <= 441)) {
-				SC_SystemMessage.send(pc, "해적섬에서만 사용할 수 있습니다.");
-				return;
-			}
-			int[] x = PIRATE_RETURN_X;
-			int[] y = PIRATE_RETURN_Y;
-			int type = GameRandom.nextInt(x.length);
-			L1Location base = new L1Location(x[type], y[type], 440);
-			L1Location random = L1Location.randomLocation(base, 0, 3, true);
-			TeleportItemPayment.use(pc, l1iteminstance, random.getX(), random.getY(), random.getMapId(),
-					pc.getAutoHunt(), null);
-		}
-		break;
 
 		case 3000413: {// 강제 귀환 주문서 (잊섬->기란)
 			if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
@@ -160,5 +86,32 @@ final class IslandReturnScrollUse {
 
 
         }
+    }
+
+    private static void useIslandReturn(L1PcInstance pc, L1ItemInstance item, int itemId) {
+        final boolean lost = itemId == 3000229;
+        if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
+        	SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
+        	return;
+        }
+
+        if (pc.hasSkillEffect(L1SkillId.이터디스)) {
+        	SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
+        	return;
+        }
+        if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
+        	return;
+        }
+        if (!(pc.getMapId() >= (lost ? 1708 : 440) && pc.getMapId() <= (lost ? 1709 : 441))) {
+        	SC_SystemMessage.send(pc, lost ? "잊혀진 섬/대기실 에서만 사용 가능합니다." : "해적섬에서만 사용할 수 있습니다.");
+        	return;
+        }
+        final boolean inner = itemId == 875640424;
+        final int[] x = lost ? LOST_ISLAND_X : inner ? PIRATE_INNER_XY : PIRATE_RETURN_X;
+        final int[] y = lost ? LOST_ISLAND_Y : inner ? PIRATE_INNER_XY : PIRATE_RETURN_Y;
+        final int index = GameRandom.nextInt(x.length);
+        final L1Location base = new L1Location(x[index], y[index], lost ? 1710 : inner ? 441 : 440);
+        final L1Location random = L1Location.randomLocation(base, 0, 3, true);
+        TeleportItemPayment.use(pc, item, random.getX(), random.getY(), random.getMapId(), pc.getAutoHunt(), null);
     }
 }

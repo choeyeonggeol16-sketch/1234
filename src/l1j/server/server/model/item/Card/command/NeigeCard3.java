@@ -40,7 +40,6 @@ public static boolean NeigeMyth(L1PcInstance pc, String s) {
 	
 	
 		String s2 = s;
-		int a = 0;
 		// Pending CacheD card receipts own the selection until their CIO completion.
 		// Do not let UI changes overwrite a committed synthesis selection.
 		if (pc.isItemTransferBusy() && s2 != null
@@ -155,203 +154,27 @@ public static boolean NeigeMyth(L1PcInstance pc, String s) {
 			//*******************합성 시도 ****************************************************************************************************
 
 		case "rnmysce201":
-			a = 201;
-			if(pc.getAccount().getInfo_class_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a || pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 201, pc.getAccount().getInfo_class_poly() > 1, true);
 		case "rnmysce202":
-			a = 202;
-			if(pc.getAccount().getInfo_ki_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 202, pc.getAccount().getInfo_ki_poly() > 1, true);
 		case "rnmysce203":
-			a = 203;
-			if(pc.getAccount().getInfo_el_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 203, pc.getAccount().getInfo_el_poly() > 1, true);
 		case "rnmysce204":
-			a = 204;
-			if(pc.getAccount().getInfo_wi_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 204, pc.getAccount().getInfo_wi_poly() > 1, true);
 		case "rnmysce205":
-			a = 205;
-			if(pc.getAccount().getInfo_da_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 205, pc.getAccount().getInfo_da_poly() > 1, true);
 		case "rnmysce206":
-			a = 206;
-			if(pc.getAccount().getInfo_wa_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 206, pc.getAccount().getInfo_wa_poly() > 1, true);
 		case "rnmysce207":
-			a = 207;
-			if(pc.getAccount().getInfo_drag_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 207, pc.getAccount().getInfo_drag_poly() > 1, true);
 		case "rnmysce208":
-			a = 208;
-			if(pc.getAccount().getInfo_il_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 208, pc.getAccount().getInfo_il_poly() > 1, true);
 		case "rnmysce209":
-			a = 209;
-			if(pc.getAccount().getInfo_dsn_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 209, pc.getAccount().getInfo_dsn_poly() > 1, true);
 		case "rnmysce210":
-			a = 210;
-			if(pc.getAccount().getInfo_bapo_poly() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 210, pc.getAccount().getInfo_bapo_poly() > 1, true);
 		case "rnmysce211":
-			a = 211;
-			if(pc.getAccount().getmyth01() > 1){
-				if(pc.getAccount().getInfo_card_a() == a || pc.getAccount().getInfo_card_b() == a || pc.getAccount().getInfo_card_c() == a|| pc.getAccount().getInfo_card_d() == a){
-					return false;
-				}
-				if(pc.getAccount().getInfo_card_a() == 0){
-					pc.getAccount().setInfo_card_a(a);
-				}else if(pc.getAccount().getInfo_card_b() ==0){
-					pc.getAccount().setInfo_card_b(a);
-				}else if(pc.getAccount().getInfo_card_c() ==0){
-					pc.getAccount().setInfo_card_c(a);
-				}else{
-					pc.getAccount().setInfo_card_d(a);
-				}
-				L1CardC.cardlist(pc);
-			}
-			return true;
+			return NeigeCard.selectSynthesisCard(pc, 211, pc.getAccount().getmyth01() > 1, true);
 		case "rsnmyguide1": //0 >1p
 			SC_NPCTalkReturn.send(pc, pc.getId(), "inshop03");
 			return false;

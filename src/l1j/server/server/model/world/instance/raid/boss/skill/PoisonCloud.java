@@ -24,27 +24,10 @@ public class PoisonCloud extends RaidBossSkill{
         if(!own.tryBeginCast())
             return;
 
-        L1PcInstance 	pc		= null;
         int 			size 	= pcs.size();
-        int				pending	= 0;
         try{
             own.setParalyzed(true);
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            while(true){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(pending++ > 10)
-                    break;
-
-                if(isSkillSet(own, pc))
-                    break;
-            }
-
-            if(pending <= 10)
-                RaidSpace.startEffect(own, new PoisonCludeSpawn(
-                        own, pc.getX(), pc.getY(), RaidLoadManager.MRS_SP_POISONCLOUD_ID, RaidLoadManager.MRS_SP_POISONCLOUD_TIME));
-            sleepAction(own, _actid);
+            executeEffect(own, pcs, size);
         }catch(Exception e){
             e.printStackTrace();
         }finally{
@@ -61,30 +44,34 @@ public class PoisonCloud extends RaidBossSkill{
         if(!own.tryBeginCast())
             return;
 
-        L1PcInstance 	pc		= null;
         int 			size 	= pcs.size();
-        int				pending	= 0;
         try{
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            while(true){
-                pc = pcs.get(GameRandom.nextInt(size));
-                if(pending++ > 10)
-                    break;
-
-                if(isSkillSet(own, pc))
-                    break;
-            }
-            if(pending <= 10)
-                RaidSpace.startEffect(own, new PoisonCludeSpawn(
-                        own, pc.getX(), pc.getY(), RaidLoadManager.MRS_SP_POISONCLOUD_ID, RaidLoadManager.MRS_SP_POISONCLOUD_TIME));
-
-            sleepAction(own, _actid);
+            executeEffect(own, pcs, size);
         }catch(Exception e){
             e.printStackTrace();
         }finally{
             own.endCast();
         }
+    }
+
+    private void executeEffect(L1NpcInstance own, ArrayList<L1PcInstance> pcs, int size) throws Exception {
+        L1PcInstance pc = null;
+        int pending = 0;
+        if(_actid >= 0)
+            SC_DoActionGFX.broadcast(own, getSafeActId());
+
+        while(true){
+            pc = pcs.get(GameRandom.nextInt(size));
+            if(pending++ > 10)
+                break;
+
+            if(isSkillSet(own, pc))
+                break;
+        }
+
+        if(pending <= 10)
+            RaidSpace.startEffect(own, new PoisonCludeSpawn(
+                    own, pc.getX(), pc.getY(), RaidLoadManager.MRS_SP_POISONCLOUD_ID, RaidLoadManager.MRS_SP_POISONCLOUD_TIME));
+        sleepAction(own, _actid);
     }
 }

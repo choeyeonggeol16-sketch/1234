@@ -220,4 +220,83 @@ public final class SpellBookItems {
         CSkillBook.learn(pc, l1iteminstance, Book.ILLUSIONIST);
     }
 
+    /** Dispatch only; leave learning, receipts, and tooltip metadata to existing handlers. */
+    static ItemActionResult useClassBook(ItemActionContext use, Book family) {
+        final L1PcInstance pc = use.player();
+        final L1ItemInstance item = use.item();
+        final int itemId = use.itemId();
+        if (family == Book.GENERAL) {
+            useSpellBook(pc, item, itemId);
+        } else if (family == Book.ELF) {
+            useElfSpellBook(pc, item, itemId);
+        } else {
+            final boolean rightClass = switch (family) {
+                case PRINCE -> pc.isCrown();
+                case DARK_ELF -> pc.isDarkelf();
+                case KNIGHT -> pc.isKnight();
+                case DRAGON_KNIGHT -> pc.isDragonknight();
+                case ILLUSIONIST -> pc.isBlackwizard();
+                default -> false;
+            };
+            if (!rightClass && !pc.isGm()) {
+                SC_ServerMessage.send(pc, 79);
+                return ItemActionResult.COMPLETE;
+            }
+            final boolean allowed = switch (family) {
+                case PRINCE -> (itemId == 40226 && pc.getLevel() >= 1)
+                        || (itemId == 40227 && pc.getLevel() >= 1)
+                        || ((itemId == 40232) && pc.getLevel() >= 1)
+                        || (itemId == 40230 && pc.getLevel() >= 1)
+                        || (itemId == 40229 && pc.getLevel() >= 1)
+                        || (itemId == 5560 ||itemId == 3000090 || itemId == 3000089 && pc.getLevel() >= 1);
+                case DARK_ELF -> (itemId >= 40265 && itemId <= 40269 && pc.getLevel() >= 1)
+                        || (((itemId == 40270) || (itemId >= 40272 && itemId <= 40274) && pc.getLevel() >= 1))
+                        || (itemId >= 40275 && itemId <= 40278 && pc.getLevel() >= 1)
+                        || (itemId == 5559 && pc.getLevel() >= 1)
+                        || ((itemId == 4100103 || itemId == 4100104) && pc.getLevel() >= 1)
+                        || ((itemId == 4100105) && pc.getLevel() >= 1);
+                case KNIGHT -> (itemId == 40165 && pc.getLevel() >= 1)
+                        || (itemId == 40164 && pc.getLevel() >= 1)
+                        || ((itemId == 40166) && pc.getLevel() >= 1)
+                        || (itemId == 4100101 && pc.getLevel() >= 1)
+                        || (itemId == 41148 && pc.getLevel() >= 1)
+                        || (itemId == 4100102 || itemId == 3000092 && pc.getLevel() >= 1);
+                case DRAGON_KNIGHT -> (itemId >= 210020 && itemId <= 210023 && pc.getLevel() >= 1)
+                        || (itemId >= 210024 && itemId <= 210031 && pc.getLevel() >= 1)
+                        || (itemId >= 210032 && itemId <= 210034 && pc.getLevel() >= 1)
+                        || (itemId == 4100106 && pc.getLevel() >= 1);
+                case ILLUSIONIST -> (itemId >= 210000 && itemId <= 210004 && pc.getLevel() >= 1)
+                        || (((itemId >= 210005 && itemId <= 210007) || (itemId == 210009)) && pc.getLevel() >= 1)
+                        || (((itemId >= 210010 && itemId <= 210012) || (itemId == 210014))&& pc.getLevel() >= 1)
+                        || (itemId >= 210015 && itemId <= 210019 && pc.getLevel() >= 1)
+                        || (itemId == 4100109 && pc.getLevel() >= 1)
+                        || (itemId == 3000096 && pc.getLevel() >= 1)
+                        || (itemId == 5618 && pc.getLevel() >= 1)
+                        || (itemId == 5617 && pc.getLevel() >= 1);
+                default -> false;
+            };
+            if (allowed) {
+                CSkillBook.learn(pc, item, family);
+            } else {
+                SC_ServerMessage.send(pc, 312);
+            }
+        }
+        return ItemActionResult.COMPLETE;
+    }
+
+    static ItemActionResult useWarriorBook(ItemActionContext use) {
+        final L1PcInstance pc = use.player();
+        final L1ItemInstance item = use.item();
+        final int itemId = use.itemId();
+        if (pc.isWarrior()) {
+            final boolean active = (itemId == 210121 && pc.getLevel() >= 1)
+                    || (itemId == 210129 && pc.getLevel() >= 1)
+                    || (itemId == 210130 || itemId == 210123 && pc.getLevel() >= 1)
+                    || (itemId == 210131 || itemId == 210125 && pc.getLevel() >= 1)
+                    || (itemId == 3000094 && pc.getLevel() >= 1);
+            전사스킬(pc, item, !active);
+        }
+        return ItemActionResult.COMPLETE;
+    }
+
 }

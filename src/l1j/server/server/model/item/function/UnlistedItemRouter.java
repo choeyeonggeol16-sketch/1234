@@ -29,15 +29,7 @@ final class UnlistedItemRouter {
     private UnlistedItemRouter() {}
 
     static ItemActionResult use(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
         int itemId = use.itemId();
-        int itemObjectId = use.itemObjectId();
-        int skillId = use.skillId();
-        int spellTargetId = use.spellTargetId();
-        int spellTargetX = use.spellX();
-        int spellTargetY = use.spellY();
         if (itemId >= 40136 && itemId <= 40161 || itemId == 410027) return CelebrationSoundItems.fireworks(use);
         else if ((itemId >= 40859 && itemId <= 40898) && itemId != 40863) return UnlistedMagicScrolls.castSkillScroll(use);
         else if (itemId >= 41357 && itemId <= 41382) return CelebrationSoundItems.alphabetSound(use);
@@ -45,17 +37,10 @@ final class UnlistedItemRouter {
                 || (itemId >= 30051 && itemId <= 30054) || (itemId >= 4100156 && itemId <= 4100159) || (itemId >= 3000129 && itemId <= 3000130)
                 || (itemId >= 42650 && itemId <= 42653)) return CookingAndFurnitureItems.cooking(use);
         else if (itemId >= 41383 && itemId <= 41400) return CookingAndFurnitureItems.furniture(use);
-        return switch (spellbookFamily(itemId)) {
-            case GENERAL -> WizardSpellbookConsumable.wizardBooks(use);
-            case PRINCE -> RoyalSpellbookConsumable.royalBooks(use);
-            case ELF -> ElfClassSpellbookRoute.elfBooks(use);
-            case DARK_ELF -> DarkElfSpellbookConsumable.darkElfBooks(use);
-            case KNIGHT -> KnightSpellbookConsumable.knightBooks(use);
-            case DRAGON_KNIGHT -> DragonKnightSpellbookConsumable.dragonKnightBooks(use);
-            case ILLUSIONIST -> IllusionistSpellbookConsumable.blackWizardBooks(use);
-            case null -> isWarriorBook(itemId) ? WarriorSpellbookConsumable.warriorBooks(use)
-                    : WorldDestinationItems.coordinateScroll(use);
-        };
+        final Book family = spellbookFamily(itemId);
+        if (family != null) return SpellBookItems.useClassBook(use, family);
+        return isWarriorBook(itemId) ? SpellBookItems.useWarriorBook(use)
+                : WorldDestinationItems.coordinateScroll(use);
     }
 
     static Book spellbookFamily(int itemId) {

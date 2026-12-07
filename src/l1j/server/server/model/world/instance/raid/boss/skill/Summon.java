@@ -26,18 +26,7 @@ public class Summon extends RaidBossSkill{
         try{
             own.setParalyzed(true);
 
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            int num = 0;
-            if(_dmgMin == _dmgMax)
-                num = _dmgMin;
-            else
-                num = GameRandom.nextIntOrFixed(_dmgMin, _dmgMax);
-
-            for(int i=0; i<num; i++)
-                L1SpawnUtil.spawn2(own.getX(), own.getY(), own.getMapId(), _effectId, _range, 0, 0);
-            sleepAction(own, _actid);
+            executeEffect(own);
         }catch(Exception e){
             e.printStackTrace();
         }finally{
@@ -55,23 +44,26 @@ public class Summon extends RaidBossSkill{
             return;
 
         try{
-            if(_actid >= 0)
-                SC_DoActionGFX.broadcast(own, getSafeActId());
-
-            int num = 0;
-            if(_dmgMin == _dmgMax)
-                num = _dmgMin;
-            else
-                num = GameRandom.nextIntOrFixed(_dmgMin, _dmgMax);
-
-            for(int i=0; i<num; i++)
-                L1SpawnUtil.spawn2(own.getX(), own.getY(), own.getMapId(), _effectId, _range, 0, 0);
-
-            sleepAction(own, _actid);
+            executeEffect(own);
         }catch(Exception e){
             e.printStackTrace();
         }finally{
             own.endCast();
         }
+    }
+
+    private void executeEffect(L1NpcInstance own) throws Exception {
+        if(_actid >= 0)
+            SC_DoActionGFX.broadcast(own, getSafeActId());
+
+        int num = 0;
+        if(_dmgMin == _dmgMax)
+            num = _dmgMin;
+        else
+            num = GameRandom.nextIntOrFixed(_dmgMin, _dmgMax);
+
+        for(int i=0; i<num; i++)
+            L1SpawnUtil.spawn2(own.getX(), own.getY(), own.getMapId(), _effectId, _range, 0, 0);
+        sleepAction(own, _actid);
     }
 }
