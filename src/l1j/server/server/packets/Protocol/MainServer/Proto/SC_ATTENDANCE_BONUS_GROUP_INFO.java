@@ -1,20 +1,17 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.ArrayList;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceBonusGroup;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.utils.SQLUtil;
 
 /**
  * SC_ATTENDANCE_BONUS_GROUP_INFO (0x0224) — 출석 보상 그룹 정보
@@ -40,33 +37,25 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
     }
 
     /**  DB에서 그룹 로드 → AttendanceGroupType에 캐시 */
-    public static void load(){
-        SC_ATTENDANCE_BONUS_GROUP_INFO gInfo = new SC_ATTENDANCE_BONUS_GROUP_INFO(
+    public static synchronized void load() {
+        SC_ATTENDANCE_BONUS_GROUP_INFO normal = new SC_ATTENDANCE_BONUS_GROUP_INFO(
                 AttendanceGroupType.NORMAL, new ArrayList<AttendanceBonusGroup>(32));
-        createAttendanceBonusGroup(gInfo, "attendance_item");
-        AttendanceGroupType.NORMAL.setGroupInfo(gInfo);
-
-        gInfo = new SC_ATTENDANCE_BONUS_GROUP_INFO(
+        createAttendanceBonusGroup(normal, "attendance_item");
+        SC_ATTENDANCE_BONUS_GROUP_INFO cafe = new SC_ATTENDANCE_BONUS_GROUP_INFO(
                 AttendanceGroupType.PC_CAFE, new ArrayList<AttendanceBonusGroup>(32));
-        createAttendanceBonusGroup(gInfo, "attendance_item_pc");
-        AttendanceGroupType.PC_CAFE.setGroupInfo(gInfo);
+        createAttendanceBonusGroup(cafe, "attendance_item_pc");
+        // Validate encoding for both groups before publishing either.
+        normal.encode(); cafe.encode();
+        AttendanceGroupType.NORMAL.setGroupInfo(normal);
+        AttendanceGroupType.PC_CAFE.setGroupInfo(cafe);
     }
 
-    private static void createAttendanceBonusGroup(SC_ATTENDANCE_BONUS_GROUP_INFO gInfo, String table){
-        Connection con = null;
-        PreparedStatement pstm = null;
-        ResultSet rs = null;
-        try{
-            con = DatabaseFactory.getInstance().getConnection();
-            pstm = con.prepareStatement(String.format("SELECT * FROM %s ORDER BY id ASC", table));
-            rs = pstm.executeQuery();
+    private static void createAttendanceBonusGroup(SC_ATTENDANCE_BONUS_GROUP_INFO gInfo, String table) {
+        try (var rs = CDefinitionScript.open(table)) {
             int idx = 0;
-            while(rs.next())
-                gInfo.add_bonusGroup(AttendanceBonusGroup.newInstance(rs, ++idx));
-        }catch(Exception e){
-            e.printStackTrace();
-        }finally{
-            SQLUtil.close(rs, pstm, con);
+            while (rs.next()) gInfo.add_bonusGroup(AttendanceBonusGroup.newInstance(rs, ++idx));
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot load attendance definition " + table, e);
         }
     }
 

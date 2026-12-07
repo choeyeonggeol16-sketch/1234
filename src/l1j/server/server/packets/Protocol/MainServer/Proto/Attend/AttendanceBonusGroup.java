@@ -1,5 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.LinkedList;
@@ -17,6 +19,15 @@ public class AttendanceBonusGroup {
         AttendanceBonusGroup group = new AttendanceBonusGroup();
         group._attendaceIndex = index;
         group.add_bonuses(AttendanceBonusInfo.newInstance(rs));
+        return group;
+    }
+
+    public static AttendanceBonusGroup newInstance(CDefinitionScript.Rows rs, int index) throws SQLException{
+        AttendanceBonusGroup group = new AttendanceBonusGroup();
+        group._attendaceIndex = index;
+        AttendanceBonusInfo bonus = AttendanceBonusInfo.newInstance(rs);
+        if (bonus == null) throw new SQLException("Unknown attendance item");
+        group.add_bonuses(bonus);
         return group;
     }
 

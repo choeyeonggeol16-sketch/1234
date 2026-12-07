@@ -1,5 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -17,6 +19,32 @@ import l1j.server.server.templates.L1Item;
 public class AttendanceBonusInfo {
 
     public static AttendanceBonusInfo newInstance(ResultSet rs) throws SQLException{
+        int itemId = rs.getInt("item_id");
+        int count = rs.getInt("count");
+        L1Item item = CObjectDB.GetItem(itemId);
+        if(item == null){
+            System.out.println(String.format("아이템 아이디를 찾을 수 없습니다. [%d]", itemId));
+            return null;
+        }
+
+        AttendanceBonusInfo bInfo = new AttendanceBonusInfo();
+        bInfo._bonusType = AttendanceBonusType.GiveItem;
+        bInfo._itemId = item.getItemId();
+        bInfo._itemCount = count;
+        bInfo._itemName = item.getNameId();
+        bInfo._itemInteractType = 0x00;
+        bInfo._itemIcon = item.getGfxId();
+        bInfo._itemBless = item.getBless();
+        bInfo._itemDesc = item.getNameId();
+
+        L1ItemInstance inst = new L1ItemInstance();
+        inst.setItem(item);
+        bInfo._itemExtraDesc = inst.getStatusBytes();
+        bInfo._itemAttr = 0x17;
+        return bInfo;
+    }
+
+    public static AttendanceBonusInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
         int itemId = rs.getInt("item_id");
         int count = rs.getInt("count");
         L1Item item = CObjectDB.GetItem(itemId);

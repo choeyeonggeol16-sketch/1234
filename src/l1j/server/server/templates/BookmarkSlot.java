@@ -1,4 +1,6 @@
 package l1j.server.server.templates;
+
+import l1j.server.server.model.Beginner;
 import l1j.server.server.model.character.bookmark.CUserBookmark;
 import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
 
@@ -197,28 +199,22 @@ public class BookmarkSlot {
             }
         }
         ArrayList<BookmarkSlot> prepared = new ArrayList<>();
-        try (PreparedStatement ps = con.prepareStatement(
-                "SELECT name,locx,locy,mapid,randomX,randomY FROM beginner_addteleport WHERE item_obj_id=? ORDER BY num_id ASC")) {
-            ps.setInt(1, templateId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    if ((long) count + prepared.size() >= capacity || nextNumber == Integer.MAX_VALUE)
-                        throw new SQLException("Bookmark capacity exceeded");
-                    BookmarkSlot book = new BookmarkSlot();
-                    book.setId(l1j.server.server.IdFactory.getInstance().nextId());
-                    book.setCharId(charId);
-                    book.setNumId(nextNumber++);
-                    book.setTemp_id(book.getNumId());
-                    book.setSpeed_id(-1);
-                    book.setName(rs.getString("name"));
-                    book.setLocX(rs.getInt("locx"));
-                    book.setLocY(rs.getInt("locy"));
-                    book.setMapId(rs.getShort("mapid"));
-                    book.setRandomX(rs.getInt("randomX"));
-                    book.setRandomY(rs.getInt("randomY"));
-                    prepared.add(book);
-                }
-            }
+        for (Beginner.OrbDefinition row : Beginner.getInstance().orbDefinitions(templateId)) {
+            if ((long) count + prepared.size() >= capacity || nextNumber == Integer.MAX_VALUE)
+                throw new SQLException("Bookmark capacity exceeded");
+            BookmarkSlot book = new BookmarkSlot();
+            book.setId(l1j.server.server.IdFactory.getInstance().nextId());
+            book.setCharId(charId);
+            book.setNumId(nextNumber++);
+            book.setTemp_id(book.getNumId());
+            book.setSpeed_id(-1);
+            book.setName(row.name());
+            book.setLocX(row.x());
+            book.setLocY(row.y());
+            book.setMapId(row.map());
+            book.setRandomX(row.randomX());
+            book.setRandomY(row.randomY());
+            prepared.add(book);
         }
         if (prepared.isEmpty()) throw new SQLException("Bookmark orb has no configured destinations");
         // Plain INSERT: a collision must roll back, never overwrite another PC.
@@ -236,34 +232,23 @@ public class BookmarkSlot {
     }
 
 	public static ArrayList<BookmarkSlot> LoadItemSlots(L1PcInstance pc, int obj_id) {
-		ArrayList<BookmarkSlot> new_list = new ArrayList<>();
-		String sql = "SELECT * FROM beginner_addteleport WHERE item_obj_id = ? ORDER BY num_id ASC";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			
-			pstm.setInt(1, obj_id);
-			try (ResultSet rs = pstm.executeQuery()) {
-				while (rs.next()) {
-					BookmarkSlot bookmark = new BookmarkSlot();
-					bookmark.setId(rs.getInt("id"));
-					bookmark.setNumId(rs.getInt("num_id"));
-					bookmark.setSpeed_id(-1);
-					bookmark.setCharId(pc != null ? pc.getId() : 0);
-					bookmark.setName(rs.getString("name"));
-					bookmark.setLocX(rs.getInt("locx"));
-					bookmark.setLocY(rs.getInt("locy"));
-					bookmark.setMapId(rs.getShort("mapid"));
-					bookmark.setRandomX(rs.getInt("randomX"));
-					bookmark.setRandomY(rs.getInt("randomY"));
-					new_list.add(bookmark);
-				}
-			}
-		} catch (SQLException e) {
-			_log.log(Level.WARNING, "LoadItemSlots 예외 발생.", e);
-		}
-		return new_list;
-	}
+        ArrayList<BookmarkSlot> new_list = new ArrayList<>();
+        for (Beginner.OrbDefinition row : Beginner.getInstance().orbDefinitions(obj_id)) {
+		BookmarkSlot bookmark = new BookmarkSlot();
+		bookmark.setId(row.id());
+		bookmark.setNumId(row.num());
+		bookmark.setSpeed_id(-1);
+		bookmark.setCharId(pc != null ? pc.getId() : 0);
+		bookmark.setName(row.name());
+		bookmark.setLocX(row.x());
+		bookmark.setLocY(row.y());
+		bookmark.setMapId(row.map());
+		bookmark.setRandomX(row.randomX());
+		bookmark.setRandomY(row.randomY());
+		new_list.add(bookmark);
+        }
+        return new_list;
+    }
 
 	public static void DeleteItemSlots(int obj_id) {
 		String sql = "DELETE FROM character_teleport WHERE item_obj_id = ?";

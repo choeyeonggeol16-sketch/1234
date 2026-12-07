@@ -1,5 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,8 +19,34 @@ public final class SC_CommonNews {
 
 	private static final Logger _log = Logger.getLogger(SC_CommonNews.class.getName());
 	private static final String NEXT_NOTICE_SQL =
-			"SELECT id, message FROM notice WHERE id > "
-			+ "COALESCE((SELECT notice FROM accounts WHERE login=?), ?) ORDER BY id ASC LIMIT 1";
+            "SELECT COALESCE((SELECT notice FROM accounts WHERE login=?), ?) + 0";
+    private record NoticeEntry(int id, NoticeData data) {}
+    private static volatile NoticeEntry[] definitions;
+
+    public static synchronized boolean reloadNotices() {
+        var loaded = new java.util.ArrayList<NoticeEntry>();
+        try (var rows = CDefinitionScript.open("notice")) {
+            while (rows.next()) {
+                int id = rows.getInt("id");
+                loaded.add(new NoticeEntry(id, new NoticeData(formatNotice(rows.getString("message")), Integer.toString(id))));
+            }
+            loaded.sort(java.util.Comparator.comparingInt(NoticeEntry::id));
+            definitions = loaded.toArray(NoticeEntry[]::new);
+            return true;
+        } catch (Exception e) {
+            _log.log(Level.SEVERE, "Notice definition reload failed", e);
+            return false;
+        }
+    }
+
+    private static NoticeEntry[] notices() {
+        NoticeEntry[] current = definitions;
+        if (current != null) return current;
+        synchronized (SC_CommonNews.class) {
+            if (definitions == null && !reloadNotices()) return null;
+            return definitions;
+        }
+    }
 
     private SC_CommonNews() {}
 
@@ -69,25 +97,22 @@ public final class SC_CommonNews {
 
     private static NoticeData loadNotice(String account, String defaultDate) {
         if (account == null || account.isEmpty()) return null;
-
-        NoticeData notice = null;
+        final NoticeEntry[] current = notices();
+        if (current == null || current.length == 0) return null;
         try (Connection connection = DatabaseFactory.getInstance().getConnection();
              PreparedStatement statement = connection.prepareStatement(NEXT_NOTICE_SQL)) {
             statement.setString(1, account);
             statement.setString(2, defaultDate);
             try (ResultSet row = statement.executeQuery()) {
-                if (row.next()) {
-                    final String noticeId = row.getString("id");
-                    if (noticeId != null) {
-                        final String message = row.getString("message");
-                        notice = new NoticeData(formatNotice(message), noticeId);
-                    }
-                }
+                if (!row.next()) return null;
+                final double lastRead = row.getDouble(1);
+                if (row.wasNull()) return null;
+                for (NoticeEntry entry : current) if (entry.id() > lastRead) return entry.data();
             }
         } catch (Exception e) {
             _log.log(Level.SEVERE, "SC_CommonNews notice DB error - account: " + account, e);
         }
-        return notice;
+        return null;
     }
 
     private static String formatNotice(String message) {

@@ -1,5 +1,7 @@
 package l1j.server.server;
 
+import l1j.server.server.model.item.CDefinitionScript;
+
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.world.CWorldWork;
@@ -5836,6 +5838,9 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
                         ? "액션 리스너가 리로드 되었습니다."
                         : "액션 리스너 리로드에 실패했습니다. 기존 설정을 유지합니다."));
             })) gm.sendPackets("액션 리스너 리로드를 시작하지 못했습니다.");
+		} else if(arg.equalsIgnoreCase("공지")){
+            gm.sendPackets(l1j.server.server.model.network.core.sc.packet.SC_CommonNews.reloadNotices()
+                    ? "공지 스크립트 리로드 완료" : "공지 리로드 실패. 기존 설정 유지");
 		} else if(arg.equalsIgnoreCase("자동공지")){
 			gm.sendPackets(CAnnounceTimer.getInstance().reload()
 					? "Announcecycle이 리로드 되었습니다."
@@ -5894,7 +5899,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
             if (!CWorldWork.tryExecute(() -> {
                 final boolean success = CReservationAnnounceTimer.Reload();
                 CIOThreadCallback.getInstance().completeSession(session, () -> gm.sendPackets(success
-                        ? "tb_ServerMacro 테이블이 리로드 되었습니다."
+                        ? "예약 공지 스크립트가 리로드 되었습니다."
                         : "서버 공지 리로드에 실패했습니다. 기존 설정을 유지합니다."));
             })) gm.sendPackets("서버 공지 리로드를 시작하지 못했습니다.");
 		} else if(arg.equalsIgnoreCase("아인증폭")){
@@ -6047,7 +6052,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 		} else if (arg.equalsIgnoreCase("비기너")){
 		//} else if (arg.equalsIgnoreCase("신규지급템")){
 			Beginner.reload();
-			gm.sendPackets("리로드: beginner 테이블이 리로드 되었습니다.");
+			gm.sendPackets("초보 지급·기억 장소 스크립트 리로드 완료");
 		} else if (arg.equalsIgnoreCase("오토드랍")){
 			AutoLoot.reload();
 			gm.sendPackets("리로드: autoloot 테이블이 리로드 되었습니다.");
@@ -6083,7 +6088,7 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				gm.sendPackets(applied ? "보스 출현 일정을 리로드했습니다." : "보스 일정 리로드 실패. 기존 예약을 유지합니다.");
 			})) gm.sendPackets("보스 일정 리로드 요청을 처리할 수 없습니다.");
 		} else if (arg.equalsIgnoreCase("답장")) {
-			gm.sendPackets("리로드: letter_command 테이블이 리로드 되었습니다");
+			gm.sendPackets(reloadLetterTemplates() ? "편지 양식 스크립트 리로드 완료" : "편지 양식 리로드 실패. 기존 설정 유지");
 		} else if(arg.equalsIgnoreCase("마법딜")){			
 			gm.sendPackets(CSpriteTimingTable.getInstance().reloadSpellDelayInformation()
 					? "MagicDelay 테이블을 리로드했습니다." : "MagicDelay 리로드 실패. 이전 값을 유지합니다.");
@@ -6730,19 +6735,41 @@ for (L1PcInstance pc2 : players) {
 		}
 	}
 	/** 개인편지 자동으로 보내기 **/
-	private static void BuilderLetter_WritePrivateMail(L1PcInstance sender, String receiverName, int letterId) {
+	private record LetterTemplate(String subject, String content) {}
+    private static volatile java.util.Map<Integer, LetterTemplate> letterDefinitions;
+
+    private static synchronized boolean reloadLetterTemplates() {
+        var loaded = new java.util.HashMap<Integer, LetterTemplate>();
+        try (var rows = CDefinitionScript.open("letter_command")) {
+            while (rows.next()) loaded.put(rows.getInt("id"), new LetterTemplate(rows.getString("subject"), rows.getString("content")));
+            letterDefinitions = java.util.Map.copyOf(loaded);
+            return true;
+        } catch (Exception e) {
+            _log.log(Level.WARNING, "Letter template reload failed", e);
+            return false;
+        }
+    }
+
+    private static java.util.Map<Integer, LetterTemplate> letterTemplates() {
+        var current = letterDefinitions;
+        if (current != null) return current;
+        synchronized (BuilderCmdHandler.class) {
+            if (letterDefinitions == null && !reloadLetterTemplates()) return java.util.Map.of();
+            return letterDefinitions;
+        }
+    }
+
+    private static void BuilderLetter_WritePrivateMail(L1PcInstance sender, String receiverName, int letterId) {
         final l1j.server.server.model.network.core.connection.CUserSocket session=sender.getNetConnection();
         final int stamp=sender.getSessionStamp();
         final String senderName=sender.getName();
         l1j.server.server.storage.CacheD.getInstance().submitDbJobOrdered(sender.getId(),()->{
             if(session==null || !session.isConnected() || session.getActiveChar()!=sender
                     || sender.getSessionStamp()!=stamp)return;
-            try(Connection con=DatabaseFactory.getInstance().getConnection();
-                PreparedStatement ps=con.prepareStatement("SELECT subject,content FROM letter_command WHERE id=?")) {
-                ps.setInt(1,letterId);
-                try(ResultSet rows=ps.executeQuery()) {
-                    if(!rows.next())return;
-                    String subject=rows.getString(1),content=rows.getString(2);
+            try {
+                final LetterTemplate letter = letterTemplates().get(letterId);
+                if (letter == null) return;
+                String subject = letter.subject(), content = letter.content();
                     if(subject==null || content==null)return;
                     PostUtil.SendSystemPost(949,new Timestamp(System.currentTimeMillis()),
                         senderName,receiverName,0,subject,content,sender,()->{
@@ -6752,7 +6779,6 @@ for (L1PcInstance pc2 : players) {
                                 .completeWarehouseMove(target,target.getSessionStamp(),
                                     ()->BuilderLetter_sendMessageToReceiver(target,sender,0,50),failure->{});
                         });
-                }
             }catch(Exception failure){throw new IllegalStateException("Letter command failed",failure);}
         });
     }

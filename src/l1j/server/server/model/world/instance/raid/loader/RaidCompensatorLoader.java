@@ -1,17 +1,14 @@
 package l1j.server.server.model.world.instance.raid.loader;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
+import l1j.server.server.model.item.CDefinitionScript;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.instance.raid.compensator.CompensatorElement;
 import l1j.server.server.model.world.instance.raid.compensator.ExpCompensator;
 import l1j.server.server.model.world.instance.raid.compensator.GiveItemCompensator;
 import l1j.server.server.model.world.instance.raid.compensator.ItemCompensator;
-import l1j.server.server.utils.SQLUtil;
 
 public class RaidCompensatorLoader {
     private static volatile RaidCompensatorLoader _instance;
@@ -35,9 +32,7 @@ public class RaidCompensatorLoader {
 
 	private HashMap<Integer, ArrayList<CompensatorElement>> _compensators;
 	private RaidCompensatorLoader(){
-		Connection con						= null;
-		PreparedStatement pstm 				= null;
-		ResultSet rs 						= null;
+
 		CompensatorElement element 			= null;
 		String column						= null;
 		String type							= null;
@@ -47,10 +42,7 @@ public class RaidCompensatorLoader {
 		int col3							= 0;
 		ArrayList<CompensatorElement> list	= null;
 		_compensators						= new HashMap<Integer, ArrayList<CompensatorElement>>();
-		try{
-			con 	= DatabaseFactory.getInstance().getConnection();
-			pstm 	= con.prepareStatement("select * from tb_mjraid_compensators");
-			rs		= pstm.executeQuery();
+		try (var rs = CDefinitionScript.open("tb_mjraid_compensators")) {
 			while(rs.next()){
 				column	= "raidId";
 				rid		= rs.getInt(column);
@@ -83,13 +75,9 @@ public class RaidCompensatorLoader {
 				list.add(element);
 			}
 			
-		}catch(Exception e){
-			e.printStackTrace();
-		}finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
+		} catch (Exception e) {
+            throw new IllegalStateException("Cannot load raid compensator definitions", e);
+        }
 	}
 	
 	public ArrayList<CompensatorElement> get(int i){
