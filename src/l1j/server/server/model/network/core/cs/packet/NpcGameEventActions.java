@@ -30,11 +30,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import java.util.Random;
 import l1j.server.Config;
-import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.L1SpawnUtil;
 import l1j.server.server.utils.TYUtil;
 
@@ -299,36 +297,9 @@ final class NpcGameEventActions {
 	private static void spawn(int x, int y, short MapId, int Heading, int npcId, int randomRange) {
 		try {// 타입이란부분에 월래2였는데 얼음여왕은 1을 죠 타입을따라가보면
             L1NpcInstance npc = CObjectDB.LoadNPC().newNpcInstance(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(MapId);
-			if (randomRange == 0) {
-				npc.setLocation(x, y, MapId);
-				npc.forwardPosition(Heading);
-			} else {
-				int tryCount = 0;
-				do {
-					tryCount++;
-					npc.setX(x + GameRandom.spawnOffset(randomRange));
-					npc.setY(y + GameRandom.spawnOffset(randomRange));
-					if (npc.getMap().isInMap(npc.getX(), npc.getY()) && npc.getMap().isPassable(npc.getX(), npc.getY())) {
-						break;
-					}
-					Thread.sleep(1);
-				} while (tryCount < 50);
-				if (tryCount >= 50) {
-					npc.forwardPosition(Heading);
-				}
-			}
+			L1SpawnUtil.prepareLegacyEventSpawn(npc, x, y, MapId, Heading, randomRange);
 
-			npc.setHomeX(npc.getX());
-			npc.setHomeY(npc.getY());
-			npc.setHeading(Heading);
-
-			CWorld.getInstance().storeAndEnterWorld(npc);
-
-
-			npc.refreshLight();
-			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
+			L1SpawnUtil.publishLegacyEventSpawn(npc, Heading);
 
 		} catch (Exception e) {
 			e.printStackTrace();
