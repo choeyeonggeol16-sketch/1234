@@ -9,7 +9,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import java.util.ArrayList;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.util.function.Consumer;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
@@ -24,55 +23,14 @@ import l1j.server.server.utils.MessageUtil;
 public class L1CardAlchemy3 {
 
 	// 카드 ID별 계정 데이터 차감 매핑 (4장 통합 처리용)
-	@SuppressWarnings("unchecked")
-    private static final Consumer<Account>[] _cardConsumers =
-            (Consumer<Account>[]) new Consumer[11];
-
-    private static Consumer<Account> consumerFor(int cardId) {
-        final int index = cardId - 201;
-        return index >= 0 && index < _cardConsumers.length ? _cardConsumers[index] : null;
+	private static boolean validCard(int cardId) {
+        return CTransformCardDB.allowsFusion(cardId, 3);
     }
-
-    // Revalidate the collection at commit entry: a selected ID alone does not
-    // prove the account still owns a spare copy (one copy is retained in collection).
-    private static final CardAlchemyReceipt.CardCount CARD_COUNT = L1CardAlchemy3::copiesFor;
 
     private static int copiesFor(Account acc, int cardId) {
-        return switch (cardId) {
-            case 201 -> acc.getInfo_class_poly();
-            case 202 -> acc.getInfo_ki_poly();
-            case 203 -> acc.getInfo_el_poly();
-            case 204 -> acc.getInfo_wi_poly();
-            case 205 -> acc.getInfo_da_poly();
-            case 206 -> acc.getInfo_wa_poly();
-            case 207 -> acc.getInfo_drag_poly();
-            case 208 -> acc.getInfo_il_poly();
-            case 209 -> acc.getInfo_dsn_poly();
-            case 210 -> acc.getInfo_bapo_poly();
-            case 211 -> acc.getmyth01();
-            default -> 0;
-        };
+        return validCard(cardId) ? acc.getTransformCard(cardId) : 0;
     }
 
-    // Schema-backed whitelist. Indexed by card ID; never derived from packet text.
-    private static final String[] CARD_COLUMNS = {
-        "info_class_poly", "info_ki_poly", "info_el_poly", "info_wi_poly", "info_da_poly", "info_wa_poly",
-        "info_drag_poly", "info_il_poly", "info_dsn_poly", "info_bapo_poly", "myth01"
-    };
-
-	static {
-		_cardConsumers[0] = acc -> acc.setInfo_class_poly(acc.getInfo_class_poly() - 1);
-		_cardConsumers[1] = acc -> acc.setInfo_ki_poly(acc.getInfo_ki_poly() - 1);
-		_cardConsumers[2] = acc -> acc.setInfo_el_poly(acc.getInfo_el_poly() - 1);
-		_cardConsumers[3] = acc -> acc.setInfo_wi_poly(acc.getInfo_wi_poly() - 1);
-		_cardConsumers[4] = acc -> acc.setInfo_da_poly(acc.getInfo_da_poly() - 1);
-		_cardConsumers[5] = acc -> acc.setInfo_wa_poly(acc.getInfo_wa_poly() - 1);
-		_cardConsumers[6] = acc -> acc.setInfo_drag_poly(acc.getInfo_drag_poly() - 1);
-		_cardConsumers[7] = acc -> acc.setInfo_il_poly(acc.getInfo_il_poly() - 1);
-		_cardConsumers[8] = acc -> acc.setInfo_dsn_poly(acc.getInfo_dsn_poly() - 1);
-		_cardConsumers[9] = acc -> acc.setInfo_bapo_poly(acc.getInfo_bapo_poly() - 1);
-		_cardConsumers[10] = acc -> acc.setmyth01(acc.getmyth01() - 1);
-	}
 
 	public static boolean MythAlchemy(L1PcInstance pc) {
 		if (pc == null || pc.getAccount() == null) return false;
@@ -85,8 +43,8 @@ public class L1CardAlchemy3 {
 
 		// 기존 0 카드 검사 순서만 유지하고 반복 할당되는 int[4]는 제거한다.
 		if (cardA == 0 || cardB == 0 || cardC == 0 || cardD == 0
-                || consumerFor(cardA) == null || consumerFor(cardB) == null
-                || consumerFor(cardC) == null || consumerFor(cardD) == null
+                || !validCard(cardA) || !validCard(cardB)
+                || !validCard(cardC) || !validCard(cardD)
                 || copiesFor(acc, cardA) <= 1 || copiesFor(acc, cardB) <= 1
                 || copiesFor(acc, cardC) <= 1 || copiesFor(acc, cardD) <= 1
                 || cardA == cardB || cardA == cardC || cardA == cardD
@@ -115,7 +73,7 @@ public class L1CardAlchemy3 {
         final ResultCard result = getResultCard(pc.get_sex(), isUniqueSuccess, rx);
 
         return CardAlchemyReceipt.submit(pc, acc, Config.myth_cost, result.itemId,
-                201, CARD_COLUMNS, _cardConsumers, CARD_COUNT,
+                3,
                 cardA, cardB, cardC, cardD, 4,
                 () -> processSynthesis(pc, result, chance, rnd, isUniqueSuccess, rx));
     }

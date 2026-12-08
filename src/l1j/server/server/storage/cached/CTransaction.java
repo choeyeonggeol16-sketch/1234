@@ -52,7 +52,7 @@ public final class CTransaction {
             "character_items", "character_warehouse",
             "clan_warehouse", "character_elf_warehouse",
             "character_special_warehouse", "character_supplementary_service",
-            "characters", "character_quests", "character_level_gifts"
+            "characters", "character_quests", "character_level_gifts", "account_transform_card"
     };
 
     /** Verify on a DB worker, never on a game/CIO owner thread. A missing table
@@ -64,6 +64,7 @@ public final class CTransaction {
             // These unique domain keys prevent duplicate quest and level gift awards.
             requireUniqueIndex(con, "character_quests", "char_id", "quest_id");
             requireUniqueIndex(con, "character_level_gifts", "char_id", "gift_level");
+            requireUniqueIndex(con, "account_transform_card", "login", "card_id");
         }
     }
 

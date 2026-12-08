@@ -1,5 +1,8 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.item.function.TelBook;
+import l1j.server.server.model.network.buffer.Disassemble;
+
 import l1j.server.server.model.character.transform.CTransformForModeChange;
 import java.util.ArrayList;
 import java.util.concurrent.RejectedExecutionException;
@@ -51,8 +54,8 @@ public final class User {
     }
 
     static void OnUseItemPacket(CUserSocket client, int itemObjid, int targetId,
-            int x, int y, String name, int skillId) {
-        OnUseItemPacket0(client, itemObjid, targetId, x, y, name, skillId);
+            int x, int y, String name, int skillId, Disassemble request) {
+        OnUseItemPacket0(client, itemObjid, targetId, x, y, name, skillId, request);
     }
 
     /** OFF DestroyItem -> User::OnDestroyItemPacket. L1 keeps its multi-item wire format. */
@@ -167,7 +170,7 @@ public final class User {
 			int x,
 			int y,
 			String name,
-			int skillId) {
+			int skillId, Disassemble request) {
 
 		final L1PcInstance pc = client.getActiveChar();
 		if (pc == null || !client.ownsReadyGameSession() || client.getActiveChar() != pc
@@ -185,7 +188,9 @@ public final class User {
         if (pc.isItemTransferBusy() || pc.isTradeResolving() || pc.getTradeID() != 0) return;
 
 		if (!CanUseItem(pc, l1iteminstance)) return;
-		UseItem(client, pc, l1iteminstance, itemObjid, targetId, x, y, name, skillId);
+		final int action = l1iteminstance.getItemId() == TelBook.DOMINATION_AMULET_ID
+                ? CS_ItemUse.readTowerMenuSlot(request, skillId) : Math.max(0, skillId);
+		UseItem(client, pc, l1iteminstance, itemObjid, targetId, x, y, name, action);
 	}
 
 	private static boolean CanUseItem(L1PcInstance pc, L1ItemInstance item) {

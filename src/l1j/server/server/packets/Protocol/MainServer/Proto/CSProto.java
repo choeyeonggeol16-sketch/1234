@@ -152,20 +152,7 @@ public final class CSProto {
                         l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.registerByte(client, octet, data, offset, length));
         }
 
-        t.putReader(ProtoMsg.CS_HIBREED_AUTH_REQ_PACKET, (c, in) -> {
-            long reserved = -1L;
-            String token = null;
-            for (int tag; (tag = in.next()) != 0;) {
-                switch (tag) {
-                case 0x08: reserved = in.varint64(); break;
-                case 0x12: token = in.readString(); break;
-                default: in.skip(tag & 7); break;
-                }
-            }
-            l1j.server.server.model.network.core.session.DominationHybrid.onHybridAuth(c, reserved, token);
-        });
-
-        // Source44: Orim/Gludio instance room protocol, independent from HIBREED transfer.
+        // Source44: Orim/Gludio instance room protocol.
         final int[] gludioMessages = {
             GludioDungeonPackets.CS_ARENACO_BYPASS_INDUN_ROOM_LIST_REQ, GludioDungeonPackets.CS_ARENACO_BYPASS_INDUN_ROOM_INFO_REQ,
             GludioDungeonPackets.CS_ARENACO_CREATE_INDUN_ROOM_REQ, GludioDungeonPackets.CS_ARENACO_BYPASS_CHANGE_INDUN_ROOM_PROPERTY_REQ,
@@ -224,10 +211,8 @@ public final class CSProto {
 
         final HandlerEntry handler = TABLE.get(msgId);
         if (handler == null) return; // 등록되지 않은 msgId 무시
-        // Version negotiation and server transfer precede character publication.
-        if (msgId != ProtoMsg.CS_CLIENT_VERSION_INFO
-                && msgId != ProtoMsg.CS_HIBREED_AUTH_REQ_PACKET
-                && !client.ownsReadyGameSession()) return;
+        // Version negotiation precedes character publication.
+        if (msgId != ProtoMsg.CS_CLIENT_VERSION_INFO && !client.ownsReadyGameSession()) return;
 
         try {
             handler.handle(client, bytes, pos + HEADER_SIZE, len);

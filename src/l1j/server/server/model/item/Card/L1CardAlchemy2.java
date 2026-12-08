@@ -9,7 +9,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import java.util.ArrayList;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.util.function.Consumer;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
@@ -22,109 +21,14 @@ import l1j.server.server.utils.MessageUtil;
 public class L1CardAlchemy2 {
 
     // 카드 ID별 계정 데이터 차감 매핑 (36종 영웅 카드)
-    @SuppressWarnings("unchecked")
-    private static final Consumer<Account>[] _cardConsumers =
-            (Consumer<Account>[]) new Consumer[36];
-
-    private static Consumer<Account> consumerFor(int cardId) {
-        final int index = cardId - 1;
-        return index >= 0 && index < _cardConsumers.length ? _cardConsumers[index] : null;
+    private static boolean validCard(int cardId) {
+        return CTransformCardDB.allowsFusion(cardId, 2);
     }
-
-    // Revalidate the collection at commit entry: a selected ID alone does not
-    // prove the account still owns a spare copy (one copy is retained in collection).
-    private static final CardAlchemyReceipt.CardCount CARD_COUNT = L1CardAlchemy2::copiesFor;
 
     private static int copiesFor(Account acc, int cardId) {
-        return switch (cardId) {
-            case 1 -> acc.getInfo_heaven_poly();
-            case 2 -> acc.gethero01();
-            case 3 -> acc.gethero02();
-            case 4 -> acc.gethero03();
-            case 5 -> acc.gethero04();
-            case 6 -> acc.gethero13();
-            case 7 -> acc.gethero14();
-            case 8 -> acc.gethero05();
-            case 9 -> acc.gethero06();
-            case 10 -> acc.gethero07();
-            case 11 -> acc.getInfo_assm_poly();
-            case 12 -> acc.gethero08();
-            case 13 -> acc.gethero09();
-            case 14 -> acc.getInfo_unik_poly();
-            case 15 -> acc.gethero10();
-            case 16 -> acc.getInfo_unir_poly();
-            case 17 -> acc.getInfo_unim_poly();
-            case 18 -> acc.gethero11();
-            case 19 -> acc.getInfo_val_poly();
-            case 20 -> acc.getInfo_larry_poly();
-            case 21 -> acc.getInfo_gunter_poly();
-            case 22 -> acc.getInfo_depor_poly();
-            case 23 -> acc.getInfo_deathred_poly();
-            case 24 -> acc.getInfo_ecil_poly();
-            case 25 -> acc.gethero12();
-            case 26 -> acc.gethero15();
-            case 27 -> acc.gethero16();
-            case 28 -> acc.getInfo_yozil_poly();
-            case 29 -> acc.getInfo_owen_poly();
-            case 30 -> acc.getInfo_helv_poly();
-            case 31 -> acc.gethero17();
-            case 32 -> acc.gethero18();
-            case 33 -> acc.gethero19();
-            case 34 -> acc.gethero20();
-            case 35 -> acc.getInfo_kerep_poly();
-            case 36 -> acc.getInfo_jowo_poly();
-            default -> 0;
-        };
+        return validCard(cardId) ? acc.getTransformCard(cardId) : 0;
     }
 
-    // Schema-backed whitelist. Indexed by card ID; never derived from packet text.
-    private static final String[] CARD_COLUMNS = {
-        "info_heaven_poly", "hero01", "hero02", "hero03", "hero04", "hero13",
-        "hero14", "hero05", "hero06", "hero07", "info_assm_poly", "hero08",
-        "hero09", "info_unik_poly", "hero10", "info_unir_poly", "info_unim_poly", "hero11",
-        "info_val_poly", "info_larry_poly", "info_gunter_poly", "info_depor_poly", "info_deathred_poly", "info_ecil_poly",
-        "hero12", "hero15", "hero16", "info_yozil_poly", "info_owen_poly", "info_helv_poly",
-        "hero17", "hero18", "hero19", "hero20", "info_kerep_poly", "info_jowo_poly"
-    };
-
-    static {
-        _cardConsumers[0] = acc -> acc.setInfo_heaven_poly(acc.getInfo_heaven_poly() - 1);
-        _cardConsumers[1] = acc -> acc.sethero01(acc.gethero01() - 1);
-        _cardConsumers[2] = acc -> acc.sethero02(acc.gethero02() - 1);
-        _cardConsumers[3] = acc -> acc.sethero03(acc.gethero03() - 1);
-        _cardConsumers[4] = acc -> acc.sethero04(acc.gethero04() - 1);
-        _cardConsumers[5] = acc -> acc.sethero13(acc.gethero13() - 1);
-        _cardConsumers[6] = acc -> acc.sethero14(acc.gethero14() - 1);
-        _cardConsumers[7] = acc -> acc.sethero05(acc.gethero05() - 1);
-        _cardConsumers[8] = acc -> acc.sethero06(acc.gethero06() - 1);
-        _cardConsumers[9] = acc -> acc.sethero07(acc.gethero07() - 1);
-        _cardConsumers[10] = acc -> acc.setInfo_assm_poly(acc.getInfo_assm_poly() - 1);
-        _cardConsumers[11] = acc -> acc.sethero08(acc.gethero08() - 1);
-        _cardConsumers[12] = acc -> acc.sethero09(acc.gethero09() - 1);
-        _cardConsumers[13] = acc -> acc.setInfo_unik_poly(acc.getInfo_unik_poly() - 1);
-        _cardConsumers[14] = acc -> acc.sethero10(acc.gethero10() - 1);
-        _cardConsumers[15] = acc -> acc.setInfo_unir_poly(acc.getInfo_unir_poly() - 1);
-        _cardConsumers[16] = acc -> acc.setInfo_unim_poly(acc.getInfo_unim_poly() - 1);
-        _cardConsumers[17] = acc -> acc.sethero11(acc.gethero11() - 1);
-        _cardConsumers[18] = acc -> acc.setInfo_val_poly(acc.getInfo_val_poly() - 1);
-        _cardConsumers[19] = acc -> acc.setInfo_larry_poly(acc.getInfo_larry_poly() - 1);
-        _cardConsumers[20] = acc -> acc.setInfo_gunter_poly(acc.getInfo_gunter_poly() - 1);
-        _cardConsumers[21] = acc -> acc.setInfo_depor_poly(acc.getInfo_depor_poly() - 1);
-        _cardConsumers[22] = acc -> acc.setInfo_deathred_poly(acc.getInfo_deathred_poly() - 1);
-        _cardConsumers[23] = acc -> acc.setInfo_ecil_poly(acc.getInfo_ecil_poly() - 1);
-        _cardConsumers[24] = acc -> acc.sethero12(acc.gethero12() - 1);
-        _cardConsumers[25] = acc -> acc.sethero15(acc.gethero15() - 1);
-        _cardConsumers[26] = acc -> acc.sethero16(acc.gethero16() - 1);
-        _cardConsumers[27] = acc -> acc.setInfo_yozil_poly(acc.getInfo_yozil_poly() - 1);
-        _cardConsumers[28] = acc -> acc.setInfo_owen_poly(acc.getInfo_owen_poly() - 1);
-        _cardConsumers[29] = acc -> acc.setInfo_helv_poly(acc.getInfo_helv_poly() - 1);
-        _cardConsumers[30] = acc -> acc.sethero17(acc.gethero17() - 1);
-        _cardConsumers[31] = acc -> acc.sethero18(acc.gethero18() - 1);
-        _cardConsumers[32] = acc -> acc.sethero19(acc.gethero19() - 1);
-        _cardConsumers[33] = acc -> acc.sethero20(acc.gethero20() - 1);
-        _cardConsumers[34] = acc -> acc.setInfo_kerep_poly(acc.getInfo_kerep_poly() - 1);
-        _cardConsumers[35] = acc -> acc.setInfo_jowo_poly(acc.getInfo_jowo_poly() - 1);
-    }
 
     public static boolean HeroAlchemy1(L1PcInstance pc) {
         if (pc == null || pc.getAccount() == null) return false;
@@ -136,10 +40,10 @@ public class L1CardAlchemy2 {
         final int cardD = acc.getInfo_card_d();
 
         // 같은 순서로 카드 유효성을 확인하되 매 합성마다 int[4]를 생성하지 않는다.
-        if (cardA == 0 || consumerFor(cardA) == null || copiesFor(acc, cardA) <= 1
-                || cardB == 0 || consumerFor(cardB) == null || copiesFor(acc, cardB) <= 1
-                || cardC == 0 || consumerFor(cardC) == null || copiesFor(acc, cardC) <= 1
-                || cardD == 0 || consumerFor(cardD) == null || copiesFor(acc, cardD) <= 1
+        if (cardA == 0 || !validCard(cardA) || copiesFor(acc, cardA) <= 1
+                || cardB == 0 || !validCard(cardB) || copiesFor(acc, cardB) <= 1
+                || cardC == 0 || !validCard(cardC) || copiesFor(acc, cardC) <= 1
+                || cardD == 0 || !validCard(cardD) || copiesFor(acc, cardD) <= 1
                 || cardA == cardB || cardA == cardC || cardA == cardD
                 || cardB == cardC || cardB == cardD || cardC == cardD) {
             SC_SystemMessage.send(pc, "합성에 필요한 카드가 부족하거나 올바르지 않습니다.");
@@ -163,7 +67,7 @@ public class L1CardAlchemy2 {
         final boolean isSuccess = rx2 <= chance;
         final ResultCard result = isSuccess ? getLegendResult() : getHeroResult();
         return CardAlchemyReceipt.submit(pc, acc, Config.hero_cost, result.itemId,
-                1, CARD_COLUMNS, _cardConsumers, CARD_COUNT,
+                2,
                 cardA, cardB, cardC, cardD, 4,
                 () -> processHeroSynthesis(pc, result, rx2, chance, isSuccess));
     }

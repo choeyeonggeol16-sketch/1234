@@ -1,6 +1,7 @@
 
 package l1j.server.server.model.character.combat.arena.loader;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import java.util.ArrayList;
 import java.util.HashMap;
 

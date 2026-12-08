@@ -26,7 +26,6 @@ import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
-import l1j.server.server.model.network.core.session.DominationHybrid;
 import l1j.server.server.model.network.core.transport.selector.CSelectorTransport.Connection;
 import l1j.server.server.model.network.packet.CBytesPacket;
 import l1j.server.server.model.network.packet.CServerPacket;
@@ -2847,12 +2846,8 @@ public final class CUserSocket extends CSocket {
 		} catch (Throwable e) {
 			LOG.log(Level.WARNING, "disconnect 처리 중 예외 발생", e);
 		} finally {
-            // Hybrid handoff is allowed only after full logout/session removal.
-            try { DominationHybrid.onClientClosed(this); }
-            finally {
-                onClientCleanupComplete();
-                finishForcedLogout();
-            }
+            onClientCleanupComplete();
+            finishForcedLogout();
 		}
 	}
 

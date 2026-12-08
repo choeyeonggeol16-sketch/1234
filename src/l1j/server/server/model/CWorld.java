@@ -594,6 +594,12 @@ public final class CWorld {
         return tryTeleportVisibleObject(actor, x, y, destination) == TeleportResult.MOVED;
     }
 
+    /** Publish the landing through the viewer controllers after the NPC's departure has been sent. */
+    public void reconcileNpcTeleportArrival(L1NpcInstance npc) {
+        if (npc.isDestroyed() || objectFactory.find(npc.getId()) != npc) return;
+        clusterGrid.reconcileEnter(npc, LocalWorldMap.publishedPosition(npc));
+    }
+
     public enum TeleportResult { MOVED, OCCUPIED, REFUSED }
 
     public TeleportResult tryTeleportVisibleObject(L1Character actor, int x, int y, L1Map destination) {

@@ -9,10 +9,6 @@ import l1j.server.server.task.COwnedWork;
 public final class CSessionLifecycle {
     private static final COwnedWork RELEASES = new COwnedWork("RKern-SessionRelease-",
             Math.clamp(Runtime.getRuntime().availableProcessors(), 2, 8), 8192, 0);
-    // A transfer waits for CacheD, so it cannot occupy the workers needed to
-    // release the previous session or the CacheD workers needed by the barrier.
-    private static final COwnedWork HANDOFFS = new COwnedWork("RKern-SessionHandoff-", 2, 1024, 0);
-
     private CSessionLifecycle() { }
 
     /** Socket release is mandatory. Its caller retains the terminal recovery path. */
@@ -25,20 +21,11 @@ public final class CSessionLifecycle {
         RELEASES.execute(task);
     }
 
-    /** Wait for a retired session's database barriers before attaching its replacement. */
-    public static void finishHandoff(Runnable task) throws RejectedExecutionException {
-        HANDOFFS.execute(task);
-    }
-
     public static void stopAccepting() {
-        HANDOFFS.stopAccepting();
         RELEASES.stopAccepting();
     }
 
     public static boolean awaitDrained(long timeout, TimeUnit unit) throws InterruptedException {
-        final long nanos = unit.toNanos(timeout);
-        final long start = System.nanoTime();
-        return HANDOFFS.awaitDrained(nanos, TimeUnit.NANOSECONDS)
-                && RELEASES.awaitDrained(Math.max(0L, nanos - (System.nanoTime() - start)), TimeUnit.NANOSECONDS);
+        return RELEASES.awaitDrained(timeout, unit);
     }
 }

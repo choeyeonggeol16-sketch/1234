@@ -407,7 +407,6 @@ public final class CS_EnterWorld {
             pc.getQuest().applySnapshot(data.questSteps);
             pc.applyLevelGiftSnapshot(data.levelGiftLevels);
             applyEnterLocation(pc);
-            l1j.server.server.model.network.core.session.DominationHybrid.applyLoginDestination(client, pc);
             // A detached login SELECT may predate a committed offline oust.
             pc.RestoreAcquiredSkills(data.acquiredSkills);
             // Validate before world publication, under the same short pledge
@@ -436,7 +435,6 @@ public final class CS_EnterWorld {
             // Map, self object and all login initialization packets precede ground sprites.
             pc.resumeGroundSight();
             client.publishGameSessionReady(pc);
-            l1j.server.server.model.network.core.session.DominationHybrid.onEnterComplete(client, pc);
             // Repair level rewards after crash/relog, only after world/inventory
             // restoration and the session's CacheD owner lane are ready.
             pc.settleOutstandingLevelGifts();

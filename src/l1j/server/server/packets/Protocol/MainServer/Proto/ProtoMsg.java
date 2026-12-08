@@ -22,10 +22,6 @@ public final class ProtoMsg {
 
     // ═══════════ SC — 서버 → 클라 ═══════════
 
-    // 지배의 탑 하이브리드 재접속 (GM 테스트 전용)
-    public static final int SC_CONNECT_HIBREEDSERVER_NOTI_PACKET = 0x0071;
-    public static final int SC_HIBREED_AUTH_ACK_PACKET = 0x0074;
-
     // 시스템/버전
     public static final int SC_SERVER_VERSION_INFO          = 0x0335;
 
@@ -130,9 +126,6 @@ public final class ProtoMsg {
     public static final int SC_COMPANION_COMBAT_DATA_NOTI   = 0x07DA;
 
     // ═══════════ CS — 클라 → 서버 ═══════════
-
-    // 기존 하이브리드 재접속 인증 요청
-    public static final int CS_HIBREED_AUTH_REQ_PACKET = 0x0073;
 
     // 시스템
     public static final int CS_CLIENT_VERSION_INFO      = 0x0334;

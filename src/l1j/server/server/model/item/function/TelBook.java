@@ -7,6 +7,7 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public final class TelBook {
+    public static final int DOMINATION_AMULET_ID = 4100135;
     private static final int[][] TOWN_BOOK = { 
 						{ 34060, 32281, 4 }, // 오렌
 						{ 33079, 33390, 4 }, // 은기사
@@ -148,7 +149,7 @@ public final class TelBook {
         case 560027: destinations = DUNGEON_BOOK; consumable = true; break;
         case 560028: destinations = OMAN_BOOK; consumable = false; break;
         case 560029: destinations = ENCOUNTER_BOOK; consumable = true; break;
-        case 4100135: destinations = RULE_TALISMAN; consumable = false; break;
+        case DOMINATION_AMULET_ID: destinations = RULE_TALISMAN; consumable = false; break;
         default: return;
         }
         // A malformed index, or one of the old menu heading rows (0/0/0),

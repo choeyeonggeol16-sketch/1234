@@ -3,6 +3,7 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.item.Card.L1CardAdd;
+import l1j.server.server.model.item.Card.CTransformCardDB;
 import l1j.server.server.model.item.Card.L1CardCollection;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -44,17 +45,11 @@ final class TransformationCollectionCards {
                 SC_SystemMessage.send(pc, "등록할 유일 카드를 보유하고 있지 않습니다.");
                 return ItemActionResult.COMPLETE;
             }
-            tx.requireTables("accounts");
+            tx.requireTables("accounts", CTransformCardDB.TABLE);
             tx.sql(con -> {
-                try (java.sql.PreparedStatement ps = con.prepareStatement(
-                        "UPDATE accounts SET info_kir_poly=info_kir_poly+1,info_col_y=1 "
-                        + "WHERE login=? AND info_kir_poly=? AND info_col_y=?")) {
-                    ps.setString(1, accountName);
-                    ps.setInt(2, before);
-                    ps.setInt(3, scoreBefore);
-                    if (ps.executeUpdate() != 1)
-                        throw new java.sql.SQLException("Unique card preimage changed: " + accountName);
-                }
+                CTransformCardDB.lockAccount(con, accountName);
+                CTransformCardDB.replaceCount(con, accountName, 301, before, before + 1);
+                CTransformCardDB.replaceScore(con, accountName, "info_col_y", scoreBefore, 1);
             });
             tx.onFailure(() -> SC_SystemMessage.send(pc,
                     "유일 카드 등록 거래를 저장하지 못했습니다."));

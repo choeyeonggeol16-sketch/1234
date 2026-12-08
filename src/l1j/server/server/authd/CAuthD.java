@@ -1,6 +1,5 @@
 package l1j.server.server.authd;
 
-import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -155,20 +154,6 @@ public final class CAuthD {
         }
         client.close();
         return false;
-    }
-
-    /** Existing in-server transfers use the already validated account after the old owner retires. */
-    public static void attachHandoff(CUserSocket client, Account account)
-            throws GameServerFullException, AccountAlreadyLoginException {
-        Objects.requireNonNull(client);
-        Objects.requireNonNull(account);
-        synchronized (client) {
-            if (client.getAccount() != null || client.getActiveChar() != null || client.isLoginDbLoadPending()
-                    || client.getConnectionState() != CConnectionState.CONNECTED)
-                throw new IllegalStateException("AuthD handoff requires an unclaimed connection");
-            CAccountContainer.getInstance().login(client, account);
-            publishAuthenticated(client, account);
-        }
     }
 
     private static void publishAuthenticated(CUserSocket client, Account account) {

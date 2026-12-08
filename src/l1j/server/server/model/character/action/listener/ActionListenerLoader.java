@@ -33,24 +33,10 @@ public class ActionListenerLoader {
     public static ActionListenerLoader getInstance() { return Holder.INSTANCE; }
 
     private record Snapshot(Map<Integer, HashMap<String, ArrayList<ActionListener>>> listeners,
-            int[] towerTeleport, Map<Integer, List<CFieldCycle>> fields) {}
+            Map<Integer, List<CFieldCycle>> fields) {}
 
-    private volatile Snapshot snapshot = new Snapshot(Map.of(), new int[12 * 4], Map.of());
+    private volatile Snapshot snapshot = new Snapshot(Map.of(), Map.of());
 
-	/** Copy the main action (1..11) destination from the already loaded NPC table. */
-	public boolean copyTowerTeleport(int floor, int[] destination) {
-		if (floor < 1 || floor > 11 || destination == null || destination.length < 4)
-			return false;
-		final int[] snapshot = this.snapshot.towerTeleport();
-		final int offset = floor << 2;
-		final int map = snapshot[offset + 2];
-		if (map != 12851 + floor) return false;
-		destination[0] = snapshot[offset];
-		destination[1] = snapshot[offset + 1];
-		destination[2] = map;
-		destination[3] = snapshot[offset + 3];
-		return true;
-	}
     private ActionListenerLoader() {
         if (!updateNpcActionListener()) throw new IllegalStateException("NPC actions could not be initialized");
     }
@@ -58,12 +44,11 @@ public class ActionListenerLoader {
     public synchronized boolean updateNpcActionListener() {
         try {
             final var actions = new HashMap<Integer, HashMap<String, ArrayList<ActionListener>>>(256);
-            final int[] tower = new int[12 * 4];
             final var definitions = new CFieldCycleSystem.Definitions();
             final var matchPeriods = new LinkedHashMap<CombatEGameType, List<TimePeriodInfo>>();
             final var matchEntrances = new LinkedHashMap<CombatEGameType, List<CombatActionListener>>();
             loadNpcActionListener(actions);
-            loadTeleporterActionListener(actions, tower);
+            loadTeleporterActionListener(actions);
             loadTimeTeleporterActionListener(actions, definitions);
             final var events = new ArrayList<CEvent>();
             final var fields = new HashMap<Integer, List<CFieldCycle>>();
@@ -76,7 +61,7 @@ public class ActionListenerLoader {
                 matchEntrances.get(type).forEach(listener -> listener.setEventMatch(match));
             });
             loadDungeonTimeActionListener(actions);
-            final Snapshot staged = new Snapshot(Map.copyOf(actions), tower, Map.copyOf(fields));
+            final Snapshot staged = new Snapshot(Map.copyOf(actions), Map.copyOf(fields));
             return CEventManager.getInstance().ReloadAll("npc-actions", events, () -> snapshot = staged);
         } catch (Exception failure) {
             LOG.log(Level.WARNING, "NPC action reload failed. Keeping the current definitions.", failure);
@@ -122,7 +107,7 @@ public class ActionListenerLoader {
 		return listeners_2d;
 	}
 	
-	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadTeleporterActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d, int[] towerTeleport) throws Exception {
+	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadTeleporterActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
 		try (var rs = CDefinitionScript.open("tb_act_listener_npc_teleporter")) {
 			while(rs.next()){
 				int npc_id = rs.getInt("npc_id");
@@ -141,19 +126,6 @@ public class ActionListenerLoader {
 					listener_array.set(0, teleporter);
 				}else{
 					listener_array.add(teleporter);
-				}
-				// Only numeric main actions select a floor. Event 'a' rows remain
-				// available to their existing NPC action flow, not GM test routing.
-				final int floor = npc_id - 8500027;
-				if (floor >= 1 && floor <= 11 && action_name.equals(Integer.toString(floor))) {
-					final short[] maps = teleporter.get_teleport_map_id();
-					if (maps != null && maps.length != 0 && maps[0] == 12851 + floor) {
-						final int o = floor << 2;
-						towerTeleport[o] = teleporter.get_teleport_x();
-						towerTeleport[o + 1] = teleporter.get_teleport_y();
-						towerTeleport[o + 2] = maps[0];
-						towerTeleport[o + 3] = Math.max(0, teleporter.get_range());
-					}
 				}
 			}
 		}

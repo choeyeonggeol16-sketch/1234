@@ -9,7 +9,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import java.util.ArrayList;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import java.util.function.Consumer;
 import l1j.server.Config;
 import l1j.server.server.Account;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -21,107 +20,14 @@ import l1j.server.server.utils.MessageUtil;
 public class L1CardAlchemy1 {
 
     // 카드 ID별 계정 데이터 차감 매핑
-    @SuppressWarnings("unchecked")
-    private static final Consumer<Account>[] _cardConsumers =
-            (Consumer<Account>[]) new Consumer[34];
-
-    private static Consumer<Account> consumerFor(int cardId) {
-        final int index = cardId - 101;
-        return index >= 0 && index < _cardConsumers.length ? _cardConsumers[index] : null;
+    private static boolean validCard(int cardId) {
+        return CTransformCardDB.allowsFusion(cardId, 1);
     }
-
-    // Revalidate the collection at commit entry: a selected ID alone does not
-    // prove the account still owns a spare copy (one copy is retained in collection).
-    private static final CardAlchemyReceipt.CardCount CARD_COUNT = L1CardAlchemy1::copiesFor;
 
     private static int copiesFor(Account acc, int cardId) {
-        return switch (cardId) {
-            case 101 -> acc.getInfo_ds_poly();
-            case 102 -> acc.getInfo_dru_poly();
-            case 103 -> acc.getInfo_ga_poly();
-            case 104 -> acc.getInfo_ger_poly();
-            case 105 -> acc.getInfo_dev_poly();
-            case 106 -> acc.getInfo_pen_poly();
-            case 107 -> acc.getInfo_atun_poly();
-            case 108 -> acc.getInfo_moon_poly();
-            case 109 -> acc.getInfo_mar_poly();
-            case 110 -> acc.getlegend01();
-            case 111 -> acc.getlegend12();
-            case 112 -> acc.getlegend02();
-            case 113 -> acc.getlegend03();
-            case 114 -> acc.getlegend04();
-            case 115 -> acc.getlegend05();
-            case 116 -> acc.getlegend06();
-            case 117 -> acc.getlegend07();
-            case 118 -> acc.getlegend08();
-            case 119 -> acc.getlegend09();
-            case 120 -> acc.getlegend10();
-            case 121 -> acc.getlegend11();
-            case 122 -> acc.getlegend13();
-            case 123 -> acc.getlegend14();
-            case 124 -> acc.getlegend15();
-            case 125 -> acc.getlegend16();
-            case 126 -> acc.getlegend17();
-            case 127 -> acc.getlegend18();
-            case 128 -> acc.getlegend19();
-            case 129 -> acc.getlegend20();
-            case 130 -> acc.getlegend21();
-            case 131 -> acc.getlegend22();
-            case 132 -> acc.getlegend23();
-            case 133 -> acc.getlegend24();
-            case 134 -> acc.getlegend25();
-            default -> 0;
-        };
+        return validCard(cardId) ? acc.getTransformCard(cardId) : 0;
     }
 
-    // Schema-backed whitelist. Indexed by card ID; never derived from packet text.
-    private static final String[] CARD_COLUMNS = {
-        "info_ds_poly", "info_dru_poly", "info_ga_poly", "info_ger_poly", "info_dev_poly", "info_pen_poly",
-        "info_atun_poly", "info_moon_poly", "info_mar_poly", "legend01", "legend12", "legend02",
-        "legend03", "legend04", "legend05", "legend06", "legend07", "legend08",
-        "legend09", "legend10", "legend11", "legend13", "legend14", "legend15",
-        "legend16", "legend17", "legend18", "legend19", "legend20", "legend21",
-        "legend22", "legend23", "legend24", "legend25"
-    };
-
-    static {
-        // 전설 라인업
-        _cardConsumers[0] = acc -> acc.setInfo_ds_poly(acc.getInfo_ds_poly() - 1);
-        _cardConsumers[1] = acc -> acc.setInfo_dru_poly(acc.getInfo_dru_poly() - 1);
-        _cardConsumers[2] = acc -> acc.setInfo_ga_poly(acc.getInfo_ga_poly() - 1);
-        _cardConsumers[3] = acc -> acc.setInfo_ger_poly(acc.getInfo_ger_poly() - 1);
-        _cardConsumers[4] = acc -> acc.setInfo_dev_poly(acc.getInfo_dev_poly() - 1);
-        _cardConsumers[5] = acc -> acc.setInfo_pen_poly(acc.getInfo_pen_poly() - 1);
-        _cardConsumers[6] = acc -> acc.setInfo_atun_poly(acc.getInfo_atun_poly() - 1);
-        _cardConsumers[7] = acc -> acc.setInfo_moon_poly(acc.getInfo_moon_poly() - 1);
-        _cardConsumers[8] = acc -> acc.setInfo_mar_poly(acc.getInfo_mar_poly() - 1);
-        // 전설 추가 라인업 (번호 규칙성으로 매핑)
-        _cardConsumers[9] = acc -> acc.setlegend01(acc.getlegend01() - 1);
-        _cardConsumers[10] = acc -> acc.setlegend12(acc.getlegend12() - 1);
-        _cardConsumers[11] = acc -> acc.setlegend02(acc.getlegend02() - 1);
-        _cardConsumers[12] = acc -> acc.setlegend03(acc.getlegend03() - 1);
-        _cardConsumers[13] = acc -> acc.setlegend04(acc.getlegend04() - 1);
-        _cardConsumers[14] = acc -> acc.setlegend05(acc.getlegend05() - 1);
-        _cardConsumers[15] = acc -> acc.setlegend06(acc.getlegend06() - 1);
-        _cardConsumers[16] = acc -> acc.setlegend07(acc.getlegend07() - 1);
-        _cardConsumers[17] = acc -> acc.setlegend08(acc.getlegend08() - 1);
-        _cardConsumers[18] = acc -> acc.setlegend09(acc.getlegend09() - 1);
-        _cardConsumers[19] = acc -> acc.setlegend10(acc.getlegend10() - 1);
-        _cardConsumers[20] = acc -> acc.setlegend11(acc.getlegend11() - 1);
-        _cardConsumers[21] = acc -> acc.setlegend13(acc.getlegend13() - 1);
-        _cardConsumers[22] = acc -> acc.setlegend14(acc.getlegend14() - 1);
-        _cardConsumers[23] = acc -> acc.setlegend15(acc.getlegend15() - 1);
-        _cardConsumers[24] = acc -> acc.setlegend16(acc.getlegend16() - 1);
-        _cardConsumers[25] = acc -> acc.setlegend17(acc.getlegend17() - 1);
-        _cardConsumers[26] = acc -> acc.setlegend18(acc.getlegend18() - 1);
-        _cardConsumers[27] = acc -> acc.setlegend19(acc.getlegend19() - 1);
-        _cardConsumers[28] = acc -> acc.setlegend20(acc.getlegend20() - 1);
-        _cardConsumers[29] = acc -> acc.setlegend21(acc.getlegend21() - 1);
-        _cardConsumers[30] = acc -> acc.setlegend22(acc.getlegend22() - 1);
-        _cardConsumers[31] = acc -> acc.setlegend23(acc.getlegend23() - 1);
-        _cardConsumers[32] = acc -> acc.setlegend24(acc.getlegend24() - 1);
-        _cardConsumers[33] = acc -> acc.setlegend25(acc.getlegend25() - 1);
-    }
 
     public static boolean LegendAlchemy(L1PcInstance pc) {
         if (pc == null || pc.getAccount() == null) return false;
@@ -132,7 +38,7 @@ public class L1CardAlchemy1 {
 
         // 유효성 체크
         if (cardA == 0 || cardB == 0 || cardA == cardB
-                || consumerFor(cardA) == null || consumerFor(cardB) == null
+                || !validCard(cardA) || !validCard(cardB)
                 || copiesFor(acc, cardA) <= 1 || copiesFor(acc, cardB) <= 1) {
             SC_SystemMessage.send(pc, "합성에 필요한 카드가 부족합니다.");
             return false;
@@ -152,7 +58,7 @@ public class L1CardAlchemy1 {
         final boolean mythSuccess = rx2 <= chance;
         final ResultCard result = mythSuccess ? getMythCard(pc.get_sex()) : getLegendCard();
         return CardAlchemyReceipt.submit(pc, acc, Config.legend_cost, result.itemId,
-                101, CARD_COLUMNS, _cardConsumers, CARD_COUNT,
+                1,
                 cardA, cardB, 0, 0, 2,
                 () -> generateResult(pc, result, rx2, chance, mythSuccess));
     }

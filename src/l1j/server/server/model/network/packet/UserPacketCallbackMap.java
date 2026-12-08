@@ -1548,60 +1548,35 @@ public final class UserPacketCallbackMap {
 
     static boolean UseItemPacket(Disassemble buffer, CUserSocket client) {
         final int payloadSize = buffer.remaining();
-        if (payloadSize < 4) {
+        if (payloadSize < 4 || !client.isConnected()) {
             return true;
         }
 
         final int itemObjId = buffer.readInt(1);
-        int targetId = 0, x = 0, y = 0, skillId = 0;
+        final int targetId = payloadSize >= 8 ? buffer.readInt(5) : 0;
+        final int x = payloadSize >= 10 ? buffer.readShort(9) & 0xFFFF : 0;
+        final int y = payloadSize >= 12 ? buffer.readShort(11) & 0xFFFF : 0;
+        int skillId = -1;
         String name = null;
 
-        if (payloadSize >= 8) {
-            targetId = buffer.readInt(5);
-        } else {
-            return dispatchUseItem(client,  itemObjId, targetId, x, y, name, skillId);
+        if (payloadSize > 12) {
+            final int nameStart = 13;
+            final int limit = 1 + payloadSize;
+            final int nameEnd = findCStringEnd(buffer, nameStart, limit);
+            if (nameEnd >= 0) {
+                name = nameEnd == nameStart ? "" : readCStringMs949(buffer, nameStart, nameEnd - nameStart);
+                final int skillOffset = nameEnd + 1;
+                if (skillOffset < limit) {
+                    skillId = buffer.readByte(skillOffset) & 0xFF;
+                }
+            }
         }
 
-        if (payloadSize >= 10) {
-            x = buffer.readShort(9) & 0xFFFF;
-        } else {
-            return dispatchUseItem(client,  itemObjId, targetId, x, y, name, skillId);
+        try {
+            CS_ItemUse.handle(client, itemObjId, targetId, x, y, name, skillId, buffer);
+        } catch (Throwable failure) {
+            reportHandlerError(failure);
         }
-
-        if (payloadSize >= 12) {
-            y = buffer.readShort(11) & 0xFFFF;
-        } else {
-            return dispatchUseItem(client,  itemObjId, targetId, x, y, name, skillId);
-        }
-
-        if (payloadSize == 12) {
-            return dispatchUseItem(client,  itemObjId, targetId, x, y, name, skillId);
-        }
-
-        final int nameStart = 13;
-        final int limit = 1 + payloadSize;
-        final int nameEnd = findCStringEnd(buffer, nameStart, limit);
-
-        if (nameEnd < 0) {
-            return dispatchUseItem(client,  itemObjId, targetId, x, y, null, 0);
-        }
-
-        if (nameEnd == nameStart) {
-            name = "";
-        } else {
-            name = readCStringMs949(buffer, nameStart, nameEnd - nameStart);
-        }
-
-        final int skillOffset = nameEnd + 1;
-        if (skillOffset < limit) {
-            skillId = buffer.readByte(skillOffset) & 0xFF;
-        }
-
-        return dispatchUseItem(client,  itemObjId, targetId, x, y, name, skillId);
-    }
-
-    private static boolean dispatchUseItem(CUserSocket client, int itemObjId, int targetId, int x, int y, String name, int skillId) {
-        handleUseItem(client, itemObjId, targetId, x, y, skillId, name);
         return true;
     }
 
@@ -3505,22 +3480,6 @@ public final class UserPacketCallbackMap {
         if (!client.isConnected()) return;
         try {
             CS_ExtraCommand.handle(client, p0);
-        } catch (Throwable failure) {
-            reportHandlerError(failure);
-        }
-    }
-
-    static void handleUseItem( CUserSocket client, int p0, int p1, int p2, int p3, long l0, String s0 ) {
-        if (!client.isConnected()) return;
-        try {
-            CS_ItemUse.handle(
-                    client,
-                    p0,         // itemObjId
-                    p1,         // targetId
-                    p2,         // x
-                    p3,         // y
-                    s0,         // name
-                    (int) l0);  // skillId
         } catch (Throwable failure) {
             reportHandlerError(failure);
         }

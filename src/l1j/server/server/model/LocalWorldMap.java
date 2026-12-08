@@ -806,12 +806,19 @@ public final class LocalWorldMap {
         try {
             final int radius = Config.PC_RECOGNIZE_RANGE;
             final boolean leaving = op == DELTA_VIEW_LEAVE;
+            final boolean checkKnownScreenEntry = op == DELTA_VIEW_MOVE && radius != -1;
+            final L1MonsterInstance movedMonster = checkKnownScreenEntry
+                    && object instanceof L1MonsterInstance monster && monster.getTarget() == null ? monster : null;
             collectSightCandidates(oldPosition, newPosition, radius,
                     true, false, scratch.viewers);
             for (int i = 0, n = scratch.viewers.size(); i < n; i++) {
                 final CWorldObject viewer = scratch.viewers.get(i);
                 if (viewer != null && viewer != object) {
                     final L1PcInstance pc = (L1PcInstance) viewer;
+                    if (movedMonster != null && (unchangedTerrain == null
+                            || !visibleAt(publishedPosition(pc), positionX(oldPosition), positionY(oldPosition), -1))) {
+                        NpcEventFactory.retryKnownAggression(movedMonster, pc, true);
+                    }
                     pc.getCreatureController().ReconcileSight(object, leaving);
                 }
             }
@@ -836,8 +843,12 @@ public final class LocalWorldMap {
                 for (int i = 0, n = scratch.objects.size(); i < n; i++) {
                     final CWorldObject candidate = scratch.objects.get(i);
                     if (candidate == null || candidate == pc) continue;
-                    if (walking && candidate instanceof L1MonsterInstance monster) {
-                        NpcEventFactory.retryKnownAggression(monster, pc);
+                    if ((walking || checkKnownScreenEntry) && candidate instanceof L1MonsterInstance monster) {
+                        final boolean enteredScreen = radius != -1 && (!samePublishedScene
+                                || !visibleAt(oldPosition, monster.getX(), monster.getY(), -1));
+                        if (walking || enteredScreen) {
+                            NpcEventFactory.retryKnownAggression(monster, pc, enteredScreen);
+                        }
                     }
                     if (!(ownedWalk && unchangedOwnedSight(pc, candidate, controller,
                             oldPosition, newPosition, unchangedTerrain, radius, sightEpoch, sessionStamp))) {

@@ -18,6 +18,7 @@
  */
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;

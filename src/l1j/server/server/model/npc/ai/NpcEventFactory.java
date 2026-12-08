@@ -1305,6 +1305,7 @@ public final class NpcEventFactory {
 		}
 
         if (pc.isCloakInvisible()) postCloakFocus(npc, pc);
+        if (!isMonsterOnPlayerScreen(npc, pc)) return;
 
 		/*
 		 * Most ordinary monsters enter warrior_aggressive::SEE_CREATURE only
@@ -1329,9 +1330,11 @@ public final class NpcEventFactory {
 		seeCreature(npc, pc);
 	}
 
-    /** Movement can make a previously discarded sight candidate usable without changing AOI membership. */
-    public static void retryKnownAggression(L1MonsterInstance monster, L1PcInstance pc) {
-        if (canRetryAggression(monster) && !monster.hasPendingHate()
+    /** A known monster can cross the player's screen boundary inside the wider AOI. */
+    public static void retryKnownAggression(
+            L1MonsterInstance monster, L1PcInstance pc, boolean enteredScreen) {
+        if (canRetryAggression(monster)
+                && (enteredScreen || (monster.getNpcTemplate().is_agro() && !monster.hasPendingHate()))
                 && isKnownAggressionCandidate(monster, pc, System.currentTimeMillis())) {
             monster.seeCreature(pc);
         }
@@ -1339,11 +1342,12 @@ public final class NpcEventFactory {
 
     /** The return action drops combat events. Reacquire a still-visible player once it retires. */
     public static void onAggressiveMonsterReturned(L1MonsterInstance monster) {
-        if (!canRetryAggression(monster)) return;
+        if (!canRetryAggression(monster) || !monster.getNpcTemplate().is_agro()) return;
         final CWorld world = CWorld.getInstance();
         final int recognizeRange = Config.PC_RECOGNIZE_RANGE;
-        // When using screen geometry, query the bounding radius and apply the player's view below.
-        final var observers = world.borrowVisiblePlayerFast(monster, recognizeRange < 0 ? 22 : recognizeRange);
+        final int radius = recognizeRange < 0 ? Point.SCREEN_RADIUS
+                : Math.min(recognizeRange, Point.SCREEN_RADIUS);
+        final var observers = world.borrowVisiblePlayerFast(monster, radius);
         try {
             final long now = System.currentTimeMillis();
             L1PcInstance preferred = null;
@@ -1363,12 +1367,23 @@ public final class NpcEventFactory {
     private static boolean canRetryAggression(L1MonsterInstance monster) {
         return monster.getTarget() == null && !monster.isDead() && !monster.isDestroyed()
                 && monster.getCurrentHp() > 0 && monster.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
-                && !dMoveTo.isReturningHome(monster) && monster.getNpcTemplate().is_agro();
+                && !dMoveTo.isReturningHome(monster);
     }
 
     private static boolean isKnownAggressionCandidate(L1MonsterInstance monster, L1PcInstance pc, long now) {
-        return !pc.isLogoutStarted() && !pc.get_teleport() && pc.canSeeObject(monster)
-                && pc.knownsObject(monster) && isPlayerTargetCandidate(monster, pc, now);
+        return !pc.get_teleport() && isMonsterOnPlayerScreen(monster, pc)
+                && isPlayerTargetCandidate(monster, pc, now);
+    }
+
+    private static boolean isMonsterOnPlayerScreen(L1MonsterInstance monster, L1PcInstance pc) {
+        if (pc.isLogoutStarted() || !pc.knownsObject(monster)) return false;
+        final L1Map terrain = pc.getMap();
+        final long playerTile = pc.publishedTileOn(terrain);
+        final long monsterTile = monster.publishedTileOn(terrain);
+        return playerTile != CWorldObject.NO_PUBLISHED_TILE && monsterTile != CWorldObject.NO_PUBLISHED_TILE
+                && Point.isInScreen(CWorldObject.tileX(playerTile), CWorldObject.tileY(playerTile),
+                        CWorldObject.tileX(monsterTile), CWorldObject.tileY(monsterTile))
+                && pc.canSeeObject(monster);
     }
 
 	/**
@@ -1542,10 +1557,8 @@ public final class NpcEventFactory {
 			long nowMs) {
 
 		if (target instanceof L1PcInstance) {
-			return isPlayerTargetCandidate(
-					npc,
-					(L1PcInstance) target,
-					nowMs);
+			final L1PcInstance pc = (L1PcInstance) target;
+			return isMonsterOnPlayerScreen(npc, pc) && isPlayerTargetCandidate(npc, pc, nowMs);
 		}
 
 		if (target instanceof L1NpcInstance) {

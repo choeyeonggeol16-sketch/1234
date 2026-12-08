@@ -18,6 +18,7 @@
  */
 package l1j.server.server.datatables;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;

@@ -268,7 +268,7 @@ public final class CItem extends CPendingState {
     }
 
     public static void storeSnapshot(Connection con, ItemSnapshot v) throws SQLException {
-        if (updateTradeSnapshotRow(con, v, v.ownerId, 0)) return;
+        if (updateCharacterItemRow(con, v, v.ownerId, 0, 0)) return;
         // UPDATE can report zero for an unchanged row. Distinguish it from a
         // missing item and a different owner's unique ID before INSERT.
         try (PreparedStatement ps = con.prepareStatement(
@@ -296,8 +296,8 @@ public final class CItem extends CPendingState {
         }
     }
 
-    private static final String UPDATE_TRADE_ROW_SQL =
-            "UPDATE character_items SET item_id=?,char_id=?,item_name=?,count=?,is_equipped=0,"
+    private static final String UPDATE_CHARACTER_ITEM_ROW_SQL =
+            "UPDATE character_items SET item_id=?,char_id=?,item_name=?,count=?,is_equipped=?,"
                 + "enchantlvl=?,is_id=?,durability=?,charge_count=?,remaining_time=?,last_used=?,"
                 + "bless=?,attr_enchantlvl=?,special_enchant=?,end_time=?,package=?,"
                 + "bless_level=?,bless_level2=?,item_level=?,Hotel_Town=? "
@@ -306,21 +306,29 @@ public final class CItem extends CPendingState {
     /** A warehouse move additionally checks the quantity captured by its owner. */
     public static void updateWarehouseSnapshot(Connection con, ItemSnapshot v, int before) throws SQLException {
         if (before <= 0) throw new SQLException("Missing character move original count: " + v.id);
-        if (!updateTradeSnapshotRow(con, v, v.ownerId, before))
+        if (!updateCharacterItemRow(con, v, v.ownerId, before, 0))
             throw new SQLException("Character move owner/type/count changed: " + v.id);
     }
 
-    private static boolean updateTradeSnapshotRow(Connection con, ItemSnapshot v,
-                                                   int previousOwner, int previousCount) throws SQLException {
+    /** Repair and other in-place mutations persist the same equipment state as inventory replay. */
+    public static void updateEconomySnapshot(Connection con, ItemSnapshot v, int previousOwner) throws SQLException {
+        final int equipped = previousOwner == v.ownerId ? v.equipped : 0;
+        if (!updateCharacterItemRow(con, v, previousOwner, 0, equipped))
+            throw new SQLException("Economy item UPDATE owner/type changed: " + v.id);
+    }
+
+    private static boolean updateCharacterItemRow(Connection con, ItemSnapshot v,
+            int previousOwner, int previousCount, int equipped) throws SQLException {
         if (previousOwner <= 0 || v.ownerId <= 0 || v.id <= 0 || v.count <= 0)
-            throw new SQLException("Invalid trade item owner/quantity");
-        String sql = previousCount > 0 ? UPDATE_TRADE_ROW_SQL + " AND count=?" : UPDATE_TRADE_ROW_SQL;
+            throw new SQLException("Invalid character item owner/quantity");
+        String sql = previousCount > 0 ? UPDATE_CHARACTER_ITEM_ROW_SQL + " AND count=?" : UPDATE_CHARACTER_ITEM_ROW_SQL;
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             int i = 0;
             ps.setInt(++i, v.itemId);
             ps.setInt(++i, v.ownerId);
             ps.setString(++i, v.itemName);
             ps.setInt(++i, v.count);
+            ps.setInt(++i, equipped);
             ps.setInt(++i, v.enchant);
             ps.setInt(++i, v.identified);
             ps.setInt(++i, v.durability);
@@ -346,7 +354,7 @@ public final class CItem extends CPendingState {
 
     public static void updateTradeSnapshot(Connection con, ItemSnapshot v,
                                            int previousOwner) throws SQLException {
-        if (!updateTradeSnapshotRow(con, v, previousOwner, 0))
+        if (!updateCharacterItemRow(con, v, previousOwner, 0, 0))
             throw new SQLException("Trade item UPDATE owner/type changed: " + v.id);
     }
 

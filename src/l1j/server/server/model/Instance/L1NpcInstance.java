@@ -74,6 +74,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.model.npc.chat.L1NpcChat;
+import l1j.server.server.types.Point;
 
 public class L1NpcInstance extends L1Character { 
 	
@@ -1897,34 +1898,56 @@ public class L1NpcInstance extends L1Character {
 
     public final boolean TeleportToLocation(int nx, int ny, int dir, int mpCost) {
         if (!CNPCServer.getInstance().isOwnerThread(this)) return false;
-        final List<L1PcInstance> previousViewers;
-        synchronized (this) {
-            if (_destroyed
-                    || isDead() || getCurrentHp() <= 0
-                    || getHiddenStatus() != HIDDEN_STATUS_NONE
-                    || mpCost < 0 || getCurrentMp() < mpCost
-                    || getMap() == null || !getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
-                return false;
-            }
-            final int oldX = getX(), oldY = getY(), mapId = getMapId();
-            if (oldX == nx && oldY == ny) return false;
-            if (WorldCollisionHash.getInstance().testStep((short) mapId, nx, ny, getId())
-                    != WorldCollisionHash.MOVE_CLEAR) return false;
+        final CWorld world = CWorld.getInstance();
+        List<L1PcInstance> previousViewers = null;
+        try {
+            synchronized (this) {
+                if (_destroyed
+                        || isDead() || getCurrentHp() <= 0
+                        || getHiddenStatus() != HIDDEN_STATUS_NONE
+                        || mpCost < 0 || getCurrentMp() < mpCost
+                        || getMap() == null || !getMap().isInMap(nx, ny) || !getMap().isPassable(nx, ny)) {
+                    return false;
+                }
+                final int oldX = getX(), oldY = getY(), mapId = getMapId();
+                if (oldX == nx && oldY == ny) return false;
+                if (WorldCollisionHash.getInstance().testStep((short) mapId, nx, ny, getId())
+                        != WorldCollisionHash.MOVE_CLEAR) return false;
 
-            final CWorld world = CWorld.getInstance();
-            previousViewers = world.getVisiblePlayerFast(this);
-            if (!world.teleportVisibleObject(this, nx, ny, getMap())) return false;
-            ResetPassingPos(nx, ny, mapId);
-            setHeading(dir);
-            if (mpCost != 0) setCurrentMp(getCurrentMp() - mpCost);
+                previousViewers = borrowTeleportViewers(world);
+                if (!world.teleportVisibleObject(this, nx, ny, getMap())) return false;
+                ResetPassingPos(nx, ny, mapId);
+                setHeading(dir);
+                if (mpCost != 0) setCurrentMp(getCurrentMp() - mpCost);
+            }
+            publishTeleport(world, previousViewers);
+            return true;
+        } finally {
+            if (previousViewers != null) world.releaseVisiblePlayerFast(previousViewers);
         }
+    }
+
+    private List<L1PcInstance> borrowTeleportViewers(CWorld world) {
+        final int range = Config.PC_RECOGNIZE_RANGE;
+        // The default screen shape is asymmetric. Collect the full radius and
+        // let the viewer's known-object list identify who actually saw us.
+        return world.borrowVisiblePlayerFast(this, range < 0 ? Point.SCREEN_RADIUS : range);
+    }
+
+    private void publishTeleport(CWorld world, List<L1PcInstance> previousViewers) {
         // Notify the old audience only after a successful move. A packet
         // failure must not repeat the teleport or charge MP a second time.
         try {
             broadcastTeleportDeparture(previousViewers);
         } catch (RuntimeException failure) {
             java.util.logging.Logger.getLogger(L1NpcInstance.class.getName())
-                    .log(java.util.logging.Level.WARNING, "NPC teleport broadcast failed", failure);
+                    .log(java.util.logging.Level.WARNING, "NPC teleport departure failed", failure);
+        }
+        try {
+            world.reconcileNpcTeleportArrival(this);
+        } catch (RuntimeException failure) {
+            java.util.logging.Logger.getLogger(L1NpcInstance.class.getName())
+                    .log(java.util.logging.Level.WARNING, "NPC teleport arrival failed", failure);
         }
         try {
             NpcEventFactory.onNpcWorldEvent(this);
@@ -1932,7 +1955,6 @@ public class L1NpcInstance extends L1Character {
             java.util.logging.Logger.getLogger(L1NpcInstance.class.getName())
                     .log(java.util.logging.Level.WARNING, "NPC teleport visibility event failed", failure);
         }
-        return true;
     }
 
     private void broadcastTeleportDeparture(List<L1PcInstance> previousViewers) {
@@ -1941,31 +1963,37 @@ public class L1NpcInstance extends L1Character {
              var shared = new CAsyncSendConstBuffer(
                     SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
             for (L1PcInstance pc : previousViewers) {
-                if (pc == null) continue;
-                final var socket = pc.getNetConnection();
-                if (socket != null && socket.isConnected() && socket.isClientConnected()) {
-                    CSharedBroadcast.sendRecipientBestEffort(effectShared, pc);
-                    shared.send(socket, pc.getId());
+                if (!pc.knownsObject(this)) continue;
+                try {
+                    final var socket = pc.getNetConnection();
+                    if (socket != null && socket.isConnected() && socket.isCurrentCharacter(pc)) {
+                        CSharedBroadcast.sendRecipientBestEffort(effectShared, pc);
+                        shared.send(socket, pc.getId());
+                    }
+                } catch (RuntimeException failure) {
+                    java.util.logging.Logger.getLogger(L1NpcInstance.class.getName())
+                            .log(java.util.logging.Level.WARNING, "NPC teleport departure recipient failed", failure);
+                } finally {
+                    pc.removeKnownObject(this);
                 }
-                pc.removeKnownObject(this);
             }
         }
     }
 
     public void teleport(int nx, int ny, int dir) {
         final CWorld world = CWorld.getInstance();
-        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(this);
+        List<L1PcInstance> previousViewers = null;
         try {
             synchronized (this) {
-                if (_destroyed || !getMap().isInMap(nx, ny)
-                        || !world.teleportVisibleObject(this, nx, ny, getMap())) return;
+                if (_destroyed || !getMap().isInMap(nx, ny)) return;
+                previousViewers = borrowTeleportViewers(world);
+                if (!world.teleportVisibleObject(this, nx, ny, getMap())) return;
                 ResetPassingPos(nx, ny, getMapId());
                 setHeading(dir);
             }
-            broadcastTeleportDeparture(oldViewers);
-            NpcEventFactory.onNpcWorldEvent(this);
+            publishTeleport(world, previousViewers);
         } finally {
-            world.releaseVisiblePlayerFast(oldViewers);
+            if (previousViewers != null) world.releaseVisiblePlayerFast(previousViewers);
         }
     }
 

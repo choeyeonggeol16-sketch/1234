@@ -1,9 +1,14 @@
 package l1j.server.server.model.Attendance;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Properties;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -23,7 +28,6 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendance
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_GROUP_INFO;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_INFO_EXTEND;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_USER_DATA_EXTEND;
-import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.shared.command.Command;
 import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.exception.CommandArgsIndexException;
@@ -171,7 +175,9 @@ public class AttendanceLoadManager implements Command{
         }
     }
 
-    private static volatile Settings settings = new Settings(1800, 86400, 1, 1, 3600);
+    private static final Path SETTINGS_FILE = Path.of("config", "mj_attendance.properties");
+    private static final Settings DEFAULT_SETTINGS = new Settings(1800, 86400, 1, 1, 3600);
+    private static volatile Settings settings = DEFAULT_SETTINGS;
     public static Settings settings() { return settings; }
     static void publishSettings(Settings replacement) { settings = replacement; }
 
@@ -192,14 +198,25 @@ public class AttendanceLoadManager implements Command{
 	}
 	
     private Settings readConfig() {
-        PropertyReader reader = new PropertyReader("./config/mj_attendance.properties");
-        try {
-            return new Settings(reader.readInt("checkInterval", "1800"), reader.readInt("resetPeriodSecond", "86400"),
-                    reader.readInt("dailyMaxCount", "1"), reader.readInt("weekendMaxCount", "1"),
-                    reader.readInt("totalAttendanceTimeSecond", "3600"));
-        } finally {
-            reader.dispose();
+        final Properties values = new Properties();
+        try (var input = Files.newInputStream(SETTINGS_FILE)) {
+            values.load(input);
+        } catch (NoSuchFileException missing) {
+            return DEFAULT_SETTINGS;
+        } catch (IOException failure) {
+            throw new IllegalStateException("Cannot read attendance settings " + SETTINGS_FILE, failure);
         }
+        return new Settings(
+                readSetting(values, "checkInterval", DEFAULT_SETTINGS.checkInterval()),
+                readSetting(values, "resetPeriodSecond", DEFAULT_SETTINGS.resetSeconds()),
+                readSetting(values, "dailyMaxCount", DEFAULT_SETTINGS.dailyMax()),
+                readSetting(values, "weekendMaxCount", DEFAULT_SETTINGS.weekendMax()),
+                readSetting(values, "totalAttendanceTimeSecond", DEFAULT_SETTINGS.requirement()));
+    }
+
+    private static int readSetting(Properties values, String key, int fallback) {
+        final String value = values.getProperty(key);
+        return value == null ? fallback : Integer.parseInt(value.trim());
     }
 
 	@Override

@@ -483,7 +483,7 @@ public final class CacheD {
             final ItemSnapshot image = ItemSnapshot.capture(item, ownerId);
             stageCharacterMutation(image.id, con -> {
                 if (previousOwner == 0) CItem.insertTradeSnapshot(con, image);
-                else CItem.updateTradeSnapshot(con, image, previousOwner);
+                else CItem.updateEconomySnapshot(con, image, previousOwner);
             });
             finalOwners.put(image.id, ownerId);
         }

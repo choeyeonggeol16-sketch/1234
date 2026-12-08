@@ -18,6 +18,7 @@
  */
 package l1j.server.server.model.npc.spawn.group;
 
+import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.SQLException;
 import java.util.logging.Logger;
 

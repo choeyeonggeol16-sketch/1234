@@ -149,6 +149,7 @@ public class GameServer {
 	}
 
 	private void loadGameData() throws Exception {
+        l1j.server.server.model.item.Card.CTransformCardDB.slotCount();
 		EquipmentEnchantOptions.loadDefinitions();
 		CEnchantOptionDB.reload();
 		EquipmentBlessing.initialize();
