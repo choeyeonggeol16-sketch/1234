@@ -1,9 +1,0 @@
-# 한글 항목	NPC 번호	행동 클래스	X 방향 거리	Y 방향 거리	인식 반경	무작위 이동 반경	각성 HP 비율 이하	각성 동작	대기 밀리초	함정 1 미만	함정 2 미만	함정 3 미만	함정 4 미만
-@columns	npcid	ai_class	dx	dy	range	scatter	hp_percent	wake_action	wait_ms	cut1	cut2	cut3	cut4
-@keys	npcid
-91234	MoveShip	0	-10	0	0	0	0	0	0	0	0	0
-91236	MoveShip	0	-10	0	0	0	0	0	0	0	0	0
-91237	MoveShip	0	-10	0	0	0	0	0	0	0	0	0
-5095	SandStorm	0	0	2	30	0	0	0	0	0	0	0
-7210040	FieldTrap	0	0	2	0	0	0	0	40	60	70	80
-707026	AncientGuardian	0	0	0	0	90	4	200	0	0	0	0
