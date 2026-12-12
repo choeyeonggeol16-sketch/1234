@@ -230,7 +230,8 @@ public class DogFightHistoryInfo {
 	}
 	
 	public synchronized void on_buy_ticket(L1PcInstance pc, ArrayList<KeyValuePair<Integer, Integer>> pairs, int total_price){
-	    final ArrayList<L1ItemInstance> tickets;
+	    final ArrayList<L1ItemInstance> tickets = new ArrayList<>();
+	    int delivered = 0;
 	    boolean paid = false;
 	    try{
 	        // ── 사전 검증 (아무 상태도 변경 안 함) ──
@@ -264,13 +265,13 @@ public class DogFightHistoryInfo {
 	        }
 
 	        // 티켓 인스턴스 선생성 — 템플릿 문제는 이 단계에서 다 터지게 함
-	        tickets = new ArrayList<L1ItemInstance>(pairs.size());
+	        tickets.ensureCapacity(pairs.size());
 	        for(KeyValuePair<Integer, Integer> pair : pairs){
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
                 L1ItemInstance ticket = CObjectDB.LoadItem().createItem(tInfo.get_template());
+	            tickets.add(ticket);
 	            ticket.setIdentified(true);
 	            ticket.setCount(pair.value);
-	            tickets.add(ticket);
 	        }
 
 	        // ── 결제 ──
@@ -287,7 +288,9 @@ public class DogFightHistoryInfo {
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
 
 	            final L1ItemInstance granted = pc.getInventory().CreateOrAddItem(ticket);
-	            CWorld.getInstance().storeObject(ticket);
+	            if (granted != ticket) CWorld.getInstance().removeObject(ticket);
+	            tickets.set(i, granted);
+	            delivered++;
 
 	            m_total_ticket_count += pair.value;
 	            int price = get_ticket_price() * pair.value;
@@ -297,8 +300,6 @@ public class DogFightHistoryInfo {
 	            }
 	            tInfo.update_ticket_count(pair.value, price);
 
-	            // A rejected inventory insert is not a successful purchase audit.
-	            if(granted == null) tickets.set(i, null);
 	        }
 	        m_total_price += (total_price - (total_price * DogFightSettings.EXCHANGE_RATE));
 	        m_pure_total_price += total_price;
@@ -314,7 +315,15 @@ public class DogFightHistoryInfo {
 	            pc.sendPackets("구매에 실패했습니다.");
 	        }
 	        e.printStackTrace();
-	        return; 
+	        return;
+	    } finally {
+	        // createItem registers every preflight ticket. A declined payment or
+	        // interrupted grant must release all images that were never adopted.
+	        for (int i = delivered; i < tickets.size(); i++) {
+	            L1ItemInstance ticket = tickets.get(i);
+	            if (ticket != null && pc.getInventory().GetByServerID(ticket.getId()) != ticket)
+	                CWorld.getInstance().removeObject(ticket);
+	        }
 	    }
 	    // The whole legacy purchase completed without refund. No SQL audit job.
 	    final CLogD log = CLogD.getInstance();

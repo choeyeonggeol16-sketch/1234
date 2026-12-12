@@ -327,7 +327,10 @@ public class L1GroundInventory extends CInventory {
         // Keep its tile published until the exact committed/rollback reply.
         for (L1ItemInstance item : getItems()) {
             if (item == null || item.isGroundPickupPending() || item.isGroundDropUnsettled()) continue;
-            if (unlinkGroundItem(item)) CWorld.getInstance().removeObject(item);
+            if (unlinkGroundItem(item)) {
+                CWorld.getInstance().removeObject(item);
+                l1j.server.server.model.item.pride.PrideLoadManager.retireDestroyedDrop(item);
+            }
         }
         finishGroundTransfer(null);
     }

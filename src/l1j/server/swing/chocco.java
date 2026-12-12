@@ -894,7 +894,6 @@ public class chocco extends JFrame {
 			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null && pc.getNetConnection() != null) {
 				IpTable.getInstance().banIp(pc.getNetConnection().getIp());
-				iplist.add(pc.getNetConnection().getIp());
 				GameServer.disconnectChar(pc);
 				userlist.remove(userlist.getSelectedItem());
 				JOptionPane.showMessageDialog(this, pc.getName() + "를 강제추방, 밴 하였습니다.", "Server Message", JOptionPane.INFORMATION_MESSAGE);
@@ -921,7 +920,6 @@ public class chocco extends JFrame {
 		if (serverstart && iplist.getSelectedItem() != null) {
 			String selectedIp = iplist.getSelectedItem();
 			IpTable.getInstance().liftBanIp(selectedIp);
-			iplist.remove(selectedIp);
 			JOptionPane.showMessageDialog(this, "차단리스트(dB, List) 삭제:" + selectedIp, "Server Message", JOptionPane.INFORMATION_MESSAGE);
 		}
 	}

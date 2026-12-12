@@ -659,6 +659,8 @@ public class CInventory extends CWorldObject {
 			}
 			Pop(item);
 			CWorld.getInstance().removeObject(item);
+			if (this instanceof L1GroundInventory)
+				l1j.server.server.model.item.pride.PrideLoadManager.retireDestroyedDrop(item);
 		} else {
 			changeStackCount(item, -count);
 		}
@@ -1364,9 +1366,11 @@ public class CInventory extends CWorldObject {
 		L1ItemInstance item = null;
 		for (Object itemObject : _items) {
 			item = (L1ItemInstance) itemObject;
-			if (item == null || item.getItemId() == InnHelper.INN_KEYID)
-				continue;
-			CWorld.getInstance().removeObject(item);
+			if (item == null) continue;
+			if (item.getItemId() == InnHelper.INN_KEYID && this instanceof CUserInventory)
+				CWorld.getInstance().unloadInnKey(item);
+			else
+				CWorld.getInstance().removeObject(item);
 		}
 		_items.clear();
 	}

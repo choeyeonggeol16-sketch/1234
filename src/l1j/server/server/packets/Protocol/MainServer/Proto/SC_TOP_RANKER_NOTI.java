@@ -302,6 +302,8 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
             OnLogout(_characterInstance);
             return;
         }
+        // Share the session check with OnLogout's lock so a late refresh cannot reattach it.
+        if (pc.isLogoutStarted()) return;
         _level = pc.getLevel();
         _exp = pc.getExp();
         set_class(EClassesType.fromGfx(pc.getClassId()).toInt());

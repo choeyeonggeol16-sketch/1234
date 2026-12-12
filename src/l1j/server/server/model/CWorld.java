@@ -250,6 +250,16 @@ public final class CWorld {
     }
 
     private void leaveAndRemoveObject(CWorldObject object, long expected) {
+        leaveAndRemoveObject(object, expected, true);
+    }
+
+    /** Unload a saved key at logout. The room keeps only its ID for the next login. */
+    public void unloadInnKey(L1ItemInstance key) {
+        if (key.getItemId() != InnHelper.INN_KEYID) throw new IllegalArgumentException("Expected an inn key");
+        leaveAndRemoveObject(key, 0L, false);
+    }
+
+    private void leaveAndRemoveObject(CWorldObject object, long expected, boolean destroyKey) {
         if (object == null) {
             throw new NullPointerException("object");
         }
@@ -278,7 +288,7 @@ public final class CWorld {
                 npc.StopRegenerationIfUnregistered();
                 npc.retireTimedChatRegistration();
             }
-            if (object instanceof L1ItemInstance item && item.getItemId() == InnHelper.INN_KEYID)
+            if (destroyKey && object instanceof L1ItemInstance item && item.getItemId() == InnHelper.INN_KEYID)
                 InnRoom.remove(item);
         }
     }

@@ -12,24 +12,18 @@ public final class SC_GameList {
     private SC_GameList() {}
 
     public static boolean send(CUserSocket client, int rank) {
+        return send(client, rank, L1Racing.getInstance().toArray(0));
+    }
+
+    public static boolean send(CUserSocket client, int rank, L1PcInstance[] racers) {
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final L1Racing racing = L1Racing.getInstance();
-        int size = 0;
-        String[] names = new String[0];
-        try {
-            if (racing != null) {
-                size = racing.size(0);
-                names = new String[size];
-                for (int i = 0; i < size; i++) {
-                    L1PcInstance racer = racing.arrayList(0).get(i);
-                    names[i] = racer == null || racer.getName() == null ? "" : racer.getName();
-                }
-            }
-        } catch (Exception ignored) {
-            names = new String[0];
-            size = 0;
+        final int size = racers.length;
+        final String[] names = new String[size];
+        for (int i = 0; i < size; i++) {
+            final String name = racers[i] == null ? null : racers[i].getName();
+            names[i] = name == null ? "" : name;
         }
         int nameBytes = 0;
         for (int i = 0; i < size; i++) nameBytes += (names[i].length() << 1) + 1;

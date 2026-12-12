@@ -74,10 +74,9 @@ public class L1Racing implements Runnable
 	public final int 순위99 = 17; // 이건.. 종료시? 완주일까 
 	
 	
-	private static L1Racing instance;
+	private static final L1Racing instance = new L1Racing();
 
 	public static L1Racing getInstance(){
-		if(instance == null) instance = new L1Racing();
 		return instance;
 	}
 
@@ -218,20 +217,24 @@ public class L1Racing implements Runnable
 		}
 	}
 	
-	public void removeMember(L1PcInstance pc)
-	{
-		for(int i = 0; i < 18; i++)
-		{
-			if(_List[i].contains(pc))
-			{
-				_List[i].remove(pc);
-				break;
-			}
-		}
+	public synchronized void removeMember(L1PcInstance pc) {
+		// Each completed checkpoint keeps the same participant as the main roster.
+		for (ArrayList<L1PcInstance> members : _List) members.remove(pc);
+	}
+
+	/** Order a checkpoint and its roster change atomically with participant removal. */
+	public synchronized boolean advanceCheckpoint(L1PcInstance pc, int previous, int checkpoint) {
+		final ArrayList<L1PcInstance> roster = _List[일반];
+		final ArrayList<L1PcInstance> reached = _List[checkpoint];
+		if (pc.isLogoutStarted() || !_List[previous].contains(pc)
+				|| reached.contains(pc) || !roster.remove(pc)) return false;
+		roster.add(reached.size(), pc);
+		reached.add(pc);
+		return true;
 	}
 	
 	
-	public int getMembersCount()
+	public synchronized int getMembersCount()
 	{
 		int memberCount = 0;
 		for(int i = 0; i < 18; i++)
@@ -242,7 +245,7 @@ public class L1Racing implements Runnable
 		return memberCount;
 	}
 
-	public boolean isMember(L1PcInstance pc)
+	public synchronized boolean isMember(L1PcInstance pc)
 	{
 		for(int i = 0; i < 18; i++)
 		{
@@ -255,14 +258,6 @@ public class L1Racing implements Runnable
 		return false;
 	}
 	
-	private void clearMembers()
-	{
-		for(int i = 0; i < 18; i++)
-		{
-			_List[i].clear();
-		}
-	}
-
 	private boolean readyPetRacing() {
 //		if( size(일반) < 1 )
 		if( size(일반) < 2 )
@@ -299,12 +294,13 @@ public class L1Racing implements Runnable
             final var rapShared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_GameRap.nativeWriter(1));
             final var etcShared = GameUtils.openGameBroadcast(GAME_NOTICE_LOG, SC_EtcPacket.nativeWriter());
             try {
-for(L1PcInstance pc : toArray(일반)){
+            final L1PcInstance[] racers = toArray(일반);
+            for (L1PcInstance pc : racers) {
 			pc.Transform(5065, 1000,TransformType.NPC, false); //아기 진돗
 			GameUtils.sendGameNotice(GAME_NOTICE_LOG, startShared,pc);
 			GameUtils.sendGameNotice(GAME_NOTICE_LOG, rapShared,pc);
             try {
-                SC_GameList.send(pc, i++);
+                SC_GameList.send(pc.getNetConnection(), i++, racers);
             } catch (RuntimeException failure) {
                 GAME_NOTICE_LOG.log(java.util.logging.Level.WARNING,
                         "Racing game-list notice failed", failure);
@@ -394,7 +390,7 @@ for(int i = 0; i < 18; i++)
 		}
 } finally { GameUtils.closeGameBroadcast(GAME_NOTICE_LOG, shared); }
 
-		clearMembers();
+		clear();
 	}
 
 	private boolean endCountDown()
@@ -450,7 +446,7 @@ for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 	 * @param	(int)	index	ArrayList[] 배열의 인덱스
 	 * @return	(int)	ArrayList 인덱스로 접근된 저장소의 길이
 	*/
-	public int size(int index){
+	public synchronized int size(int index){
 		return _List[index].size();
 	}
 	/**
@@ -458,8 +454,8 @@ for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 	 * @param	(int)	index		ArrayList[] 배열의 인덱스
 	 * @return	(L1PcInstance[])	L1PcInstance[] 배열
 	*/
-	public L1PcInstance[] toArray(int index){
-		return (L1PcInstance[]) _List[index].toArray(new L1PcInstance[size(index)]);
+	public synchronized L1PcInstance[] toArray(int index){
+		return _List[index].toArray(L1PcInstance[]::new);
 	}
 	/**
 	 * 각 저장소 객체 리턴
@@ -467,7 +463,7 @@ for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 	 * @param	(int)	i			인덱스
 	 * @return	(L1PcInstance)	L1PcInstance 배열
 	*/
-	public L1PcInstance toArray(int index, int i){
+	public synchronized L1PcInstance toArray(int index, int i){
 		return (L1PcInstance) _List[index].get(i);
 	}
 	/**
@@ -475,8 +471,8 @@ for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 	 * @param	(int)	index		ArrayList[] 배열의 인덱스
 	 * @return	(ArrayList)			ArrayList
 	*/
-	public ArrayList<L1PcInstance> arrayList(int index){
-		return _List[index];
+	public synchronized ArrayList<L1PcInstance> arrayList(int index){
+		return new ArrayList<>(_List[index]);
 	}
 	/**
 	 * 객체 추가
@@ -484,15 +480,19 @@ for(L1PcInstance c : CWorld.getInstance().getOnlinePlayersOnMap(getMapId())){
 	 * @param	(L1PcInstance)	c		객체
 	*/
 	public void add(int index, L1PcInstance c){
-		if(!_List[index].contains(c)){
-			_List[index].add(c);
+		final boolean added;
+		synchronized (this) {
+			if (c.isLogoutStarted()) return;
+			added = !_List[index].contains(c);
+			if (added) _List[index].add(c);
+		}
+		if(added){
 
 			if(index == 일반 )
 			{
-				SC_ServerMessage.send(c, 1253, Integer.toString(_List[index].size()));
+				SC_ServerMessage.send(c, 1253, Integer.toString(size(index)));
 
-//				if( _List[index].size() > 0)
-				if( _List[index].size() > 1)
+				if( size(index) > 1)
 				{
 					if(getGameStatus() == STATUS_NONE){
 						setGameStatus(STATUS_READY);
@@ -518,8 +518,9 @@ for(L1PcInstance player : toArray(일반)){
 	 * @param	(int)			index	배열인덱스
 	 * @param	(L1PcInstance)	c		객체
 	*/
-	public void remove(int index, L1PcInstance c){
-		if(_List[index].contains(c)) _List[index].remove(c);
+	public synchronized void remove(int index, L1PcInstance c){
+		if (index == 일반) removeMember(c);
+		else _List[index].remove(c);
 	}
 	/**
 	 * 객체가 현재 펫레이싱 중인지 체크
@@ -527,7 +528,7 @@ for(L1PcInstance player : toArray(일반)){
 	 * @param	(L1PcInstance)	c		객체
 	 * @return	(boolean)	있다면 true, 없다면 false
 	*/
-	public  boolean contains(int index, L1PcInstance c){
+	public synchronized boolean contains(int index, L1PcInstance c){
 		return _List[index].contains(c);
 	}
 
@@ -535,13 +536,13 @@ for(L1PcInstance player : toArray(일반)){
 	 * 저장 초기화
 	 * @param	(int)			index	배열인덱스
 	*/
-	public void clear(int index){
+	public synchronized void clear(int index){
 		_List[index].clear();
 	}
 	/**
 	 * 저장 초기화
 	*/
-	public void clear(){
+	public synchronized void clear(){
 		for(int i = 0; i < _List.length; i++){
 			_List[i].clear();
 		}

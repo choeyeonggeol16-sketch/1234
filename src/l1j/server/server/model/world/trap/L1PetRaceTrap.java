@@ -79,28 +79,14 @@ public class L1PetRaceTrap extends CTrap {
 	private final int _damage;
 
 	public void ListUpdate(){
-		for(int i = 0; i < L1Racing.getInstance().size(0); i++){
-			SC_GameList.send(L1Racing.getInstance().arrayList(0).get(i), i);
-		}
+		L1PcInstance[] players = L1Racing.getInstance().toArray(0);
+		for (int i = 0; i < players.length; i++) SC_GameList.send(players[i].getNetConnection(), i, players);
 	}
 
-	public synchronized void ListChange(L1PcInstance pc, int i){
-		L1Racing racing = L1Racing.getInstance();
-		racing.arrayList(racing.일반).remove(pc); // 일단 뺀 다음에
-		racing.arrayList(racing.일반).add(i, pc); // 이런다음에..
-		ListUpdate(); // 업데이트 해주고..
-	}
-
-	private boolean refreshList(L1PcInstance c, int listf, int lists){
-		L1Racing racing = L1Racing.getInstance();
-		if(racing.contains(listf, c) && !racing.contains(lists, c)){ // 한바퀴 1번째 체크
-			racing.add(lists, c);
-			if(racing.size(lists) > 0){ 
-				ListChange(c, racing.size(lists)-1); 
-			}
-			return true;
-		}
-		return false;
+	private boolean refreshList(L1PcInstance pc, int previous, int checkpoint) {
+		if (!L1Racing.getInstance().advanceCheckpoint(pc, previous, checkpoint)) return false;
+		ListUpdate();
+		return true;
 	}
 	
 	public L1PetRaceTrap(CWorldTrapInfo info) {

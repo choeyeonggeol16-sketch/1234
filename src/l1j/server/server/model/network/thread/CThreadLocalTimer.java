@@ -401,9 +401,7 @@ public final class CThreadLocalTimer {
                 final Node cur = slot.entries[i];
                 slot.entries[i] = null;
             if (!owner.running) {
-                if (cur.handle != null) cur.handle.cancel();
-                if (cur.payload instanceof CServerTimer timer) timer.discard();
-                recycleNode(cur);
+                discardStoppedNode(cur);
                 continue;
             }
 			if (cur.kind == KIND_GENERIC
@@ -615,9 +613,7 @@ public final class CThreadLocalTimer {
                 for (int j = 0; j < slot.count; j++) {
                     final Node node = slot.entries[j];
                     slot.entries[j] = null;
-                    if (node.handle != null) node.handle.cancel();
-                    if (node.payload instanceof CServerTimer timer) timer.discard();
-                    recycleNode(node);
+                    discardStoppedNode(node);
                 }
                 recycleSlot(slot);
                 slot = next;
@@ -632,9 +628,22 @@ public final class CThreadLocalTimer {
                 }
                 node = removeDistant(0);
             }
-            if (node.handle != null) node.handle.cancel();
-            if (node.payload instanceof CServerTimer timer) timer.discard();
-            recycleNode(node);
+            discardStoppedNode(node);
+        }
+    }
+
+    // One failing callback must not strand other deadlines, their permits or the
+    // owner's actor states. Call outside the wheel monitor, including on stop mid-tick.
+    private void discardStoppedNode(Node node) {
+        try {
+            try {
+                if (node.handle != null) node.handle.cancel();
+                if (node.payload instanceof CServerTimer timer) timer.discard();
+            } finally {
+                recycleNode(node);
+            }
+        } catch (Throwable failure) {
+            LOGGER.log(Level.SEVERE, "[CIO-TIMER] shutdown cleanup failed", failure);
         }
     }
 

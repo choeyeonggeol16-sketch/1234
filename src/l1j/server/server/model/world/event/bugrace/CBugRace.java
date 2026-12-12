@@ -44,6 +44,7 @@ public final class CBugRace extends CEvent {
     private static final Logger LOG = Logger.getLogger(CBugRace.class.getName());
     private static final long RETRY_MS = 1_000L;
     private static final int LANES = 5;
+    private static final int ODDS_SEED_PER_LANE = 20;
     private static final int[] SHOP_NPCS = {70035, 70041, 70042};
     private static final int MAX_TOTAL_TICKETS = Integer.MAX_VALUE / 500;
     private static final int[][] COURSE = {
@@ -403,7 +404,7 @@ public final class CBugRace extends CEvent {
 
 	private void initTicketCount() {
 		for (int row = 0; row < 5; row++) {
-			this._ticketCount[row] = 20;
+			this._ticketCount[row] = ODDS_SEED_PER_LANE;
 			_ration[row] = 5.0D;
 		}
 		SettingRate();
@@ -907,6 +908,12 @@ public final class CBugRace extends CEvent {
         CObjectDB.RegisterRaceTicket(etcItem);
 	}
 
+    private boolean needsBuyback(int lane) {
+        // The initial count only seeds the odds. The sale barrier settles all
+        // receipts before racing, including uncertain commits as issued tickets.
+        return pendingSales != 0 || _ticketCount[lane] != ODDS_SEED_PER_LANE;
+    }
+
     private void GoalIn(int lane, int round) {
         final int bit = 1 << lane;
         if (round != _round || _executeStatus != EXECUTE_STATUS_PROGRESS || (finishMask & bit) != 0) return;
@@ -915,13 +922,13 @@ public final class CBugRace extends CEvent {
         final L1NpcInstance racer = _littleBugBear[lane];
         if (winner) {
             final String winnerName = racer.getName();
-            SetWinRaceTicketPrice(_ticket[lane], _ration[lane]);
+            if (needsBuyback(lane)) SetWinRaceTicketPrice(_ticket[lane], _ration[lane]);
             persistence.saveHistory(new BugRacePersistence.History(round, lane, winnerName,
                     getTotalTicketCount(), _ticketCount[lane], _ration[lane],
                     getTotalTicketCount() * 500, (int) (_ration[lane] * _ticketCount[lane])));
             winnerMessage = String.format("제 %d회 우승자는 '%s' 입니다.", round, racer.getNameId());
             winnerAt = System.currentTimeMillis() + 700L;
-        } else {
+        } else if (needsBuyback(lane)) {
             SetLoseRaceTicketPrice(_ticket[lane], _ration[lane]);
         }
         recordRacerResult(lane, winner);
@@ -932,7 +939,10 @@ public final class CBugRace extends CEvent {
         clearRacers();
         activeRunners = new RunBug[LANES];
         cleanupTemporaryTicketTemplates();
-        for (int id : _ticket) m_tickets.remove(id);
+        for (int lane = 0; lane < LANES; lane++) {
+            if (needsBuyback(lane)) m_tickets.remove(_ticket[lane]);
+            else removeTicket(_ticket[lane]);
+        }
         setBugState(2);
         notifyRace(() -> broadcastNpc("다음 버그베어경기를 준비중입니다."));
     }

@@ -117,6 +117,16 @@ public class IpTable {
 			pstm.setString(1, ip);
 			pstm.execute();
 			ret = _banip.remove(ip);
+			// Both the manager and command-line path retire the same display entry.
+			// A display-only removal may already have hidden it.
+			java.awt.List view = chocco.iplist;
+			if (view != null) {
+				synchronized (view) {
+					for (int i = view.getItemCount() - 1; i >= 0; i--) {
+						if (ip.equals(view.getItem(i))) view.remove(i);
+					}
+				}
+			}
 		} catch (SQLException e) {
 			e.printStackTrace();
 		} finally {

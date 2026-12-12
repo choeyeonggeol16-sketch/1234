@@ -1632,12 +1632,13 @@ public class L1PcInstance extends L1Character {
 			e.printStackTrace();
 		}
 		try {
-			if (L1Racing.getInstance().isMember(this)) {
-				if (getMapId() == 5143) {
-					L1HauntedHouse.getInstance().clearBuff(this);
+			final L1Racing racing = L1Racing.getInstance();
+			if (racing.isMember(this)) {
+				try {
+					if (getMapId() == racing.getMapId()) L1HauntedHouse.getInstance().clearBuff(this);
+				} finally {
+					racing.removeMember(this);
 				}
-
-				L1Racing.getInstance().removeMember(this);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -5316,10 +5317,8 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		if (getInventory().HaveItemByClassId(592247)) {
 			final L1ItemInstance original = getInventory().GetFirstItemByClassID(592247);
 			if (original != null) {
-				final L1ItemInstance drop = CObjectDB.CreateItem(592248);
-				SC_SystemMessage.send(this, "수호자의 가호를 드랍하였습니다.");
-				getInventory().DeleteItemAmount(original, 1);
-				CWorld.getInstance().getInventory(getX(), getY(), getMapId()).CreateOrAddItem(drop);
+				if (dropProtectionItem(original, 592248))
+					SC_SystemMessage.send(this, "수호자의 가호를 드랍하였습니다.");
 			}
 		}
 	}
@@ -5333,12 +5332,19 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	}
 
 	private void dropProtectionItem(L1ItemInstance original, int dropClassId, String message) {
-		if (original == null) return;
-		final L1ItemInstance drop = CObjectDB.CreateItem(dropClassId);
+		if (!dropProtectionItem(original, dropClassId)) return;
 		SC_ServerMessage.send(this, 3802);
 		SC_ServerMessage.send(this, 158, message);
-		getInventory().DeleteItemAmount(original, 1);
-		CWorld.getInstance().getInventory(getX(), getY(), getMapId()).CreateOrAddItem(drop);
+	}
+
+	private boolean dropProtectionItem(L1ItemInstance original, int dropClassId) {
+		if (original == null) return false;
+		final var template = CObjectDB.GetItem(dropClassId);
+		final var location = CopyPosition();
+		if (template == null || location.getMap() == null
+				|| !location.getMap().isInMap(location.getX(), location.getY())) return false;
+		if (getInventory().DeleteItemAmount(original, 1) != 1) return false;
+		return L1GroundInventory.dropNewItem(location, template, 1, 0) != null;
 	}
 
     /** Apply only the already-committed membership state. No JDBC or packets. */

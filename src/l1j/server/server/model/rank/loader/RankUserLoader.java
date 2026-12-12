@@ -38,7 +38,13 @@ public class RankUserLoader {
     public static synchronized void reload(){
         // A JDBC failure must not replace the live table with a partial result.
         final RankUserLoader next = new RankUserLoader();
-        if (next.loaded) _instance = next;
+        if (!next.loaded) return;
+        _instance = next;
+        // A player may have left through the previous table while the query was running.
+        for (SC_TOP_RANKER_NOTI record : next._ranks.values()) {
+            L1PcInstance pc = record.get_characterInstance();
+            if (pc != null && pc.isLogoutStarted()) record.OnLogout(pc);
+        }
     }
 
     private final ConcurrentHashMap<Integer, SC_TOP_RANKER_NOTI> _ranks = new ConcurrentHashMap<>();
@@ -74,12 +80,18 @@ public class RankUserLoader {
 
     public SC_TOP_RANKER_NOTI create_user_information(L1PcInstance pc){
         SC_TOP_RANKER_NOTI noti = SC_TOP_RANKER_NOTI.newInstance(pc);
-        put(noti);
+        SC_TOP_RANKER_NOTI existing = _ranks.putIfAbsent(pc.getId(), noti);
+        if (existing != null) {
+            existing.set_characterInstance(pc);
+            return existing;
+        }
+        // Logout may have looked up the ID before the first insertion.
+        if (pc.isLogoutStarted()) noti.OnLogout(pc);
         return noti;
     }
     
     public void onUser(L1PcInstance pc){
-        if(pc == null || pc.isGm()){
+        if(pc == null || pc.isGm() || pc.isLogoutStarted()){
             return;
         }
         
@@ -94,6 +106,7 @@ public class RankUserLoader {
         }else{
             noti.set_characterInstance(pc);
         }
+        if (noti.get_characterInstance() != pc) return;
         if (!noti.isInRank()) {
             noti.updatePlace();
             noti.updateAlmost();
@@ -106,12 +119,13 @@ public class RankUserLoader {
     }
     
     public void offUser(L1PcInstance pc){
-        if(pc == null || pc.isGm())
-            return;
-        
-        pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
-        SC_TOP_RANKER_NOTI noti = get(pc.getId());
-        if (noti != null) noti.OnLogout(pc);
+        if (pc == null) return;
+        try {
+            if (!pc.isGm()) pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
+        } finally {
+            SC_TOP_RANKER_NOTI noti = get(pc.getId());
+            if (noti != null) noti.OnLogout(pc);
+        }
     }
     
     public void banUser(L1PcInstance pc){

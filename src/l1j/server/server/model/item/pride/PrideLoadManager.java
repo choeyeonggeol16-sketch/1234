@@ -13,9 +13,10 @@ import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.shared.PropertyReader;
+import l1j.server.server.storage.CacheD;
 
 public class PrideLoadManager {
-	private static PrideLoadManager _instance;
+	private static volatile PrideLoadManager _instance;
 	public static PrideLoadManager getInstance(){
 		if(_instance == null)
 			_instance = new PrideLoadManager();
@@ -38,7 +39,7 @@ public class PrideLoadManager {
 		}
 	}
 	
-	private ConcurrentHashMap<Integer, PrideInfo> m_prides;
+	private volatile ConcurrentHashMap<Integer, PrideInfo> m_prides;
 	private PrideLoadManager(){
 		load_config();
 		m_prides = load();
@@ -76,6 +77,26 @@ public class PrideLoadManager {
 	}
 	public void remove_pride(final PrideInfo pInfo){
 		m_prides.remove(pInfo.get_object_id());
+		deleteRecord(pInfo);
+	}
+
+	/** Only a permanently destroyed drop retires its record. A transfer or logout retains it. */
+	public static void retireDestroyedDrop(L1ItemInstance item) {
+		if (!USE_PRIDE_SYSTEM || item.getItemId() != PRIDE_ITEM_ID) return;
+		final PrideLoadManager current = _instance;
+		final var entries = current == null ? null : current.m_prides;
+		if (entries == null) return;
+		final PrideInfo record = entries.remove(item.getId());
+		if (record == null) return;
+		try {
+			// Do not hold a ground tile monitor across JDBC or capture the item and its owner.
+			CacheD.getInstance().submitDbJob(() -> deleteRecord(record));
+		} catch (RuntimeException failure) {
+			DatabaseFactory.logOperationFailure(PrideLoadManager.class, "retireDestroyedDrop", failure);
+		}
+	}
+
+	private static void deleteRecord(PrideInfo pInfo) {
 		try (var connection = DatabaseFactory.getInstance().getConnection();
 				var pstm = connection.prepareStatement("delete from pride_items where object_id=?")) {
 			int idx = 0;
@@ -126,12 +147,28 @@ public class PrideLoadManager {
 		if(adena_item == null || adena_item.getCount() <= NEED_ADENA_COUNT)
 			return;
 		
+		final var location = target.CopyPosition();
+		if (location.getMap() == null || !location.getMap().isInMap(location.getX(), location.getY())) return;
+		final CWorld world = CWorld.getInstance();
 		L1ItemInstance item = CObjectDB.LoadItem().createItem(PRIDE_ITEM_ID);
-		PrideInfo pInfo = PrideInfo.newInstance(item.getId(), target.getId(), target.getName());
-		put_pride(pInfo);
-		
-		CInventory inv = CWorld.getInstance().getInventory(target.getX(), target.getY(), target.getMapId());
-		inv.storeTradeItem(item);
+		if (item == null) return;
+		CInventory inv = null;
+		boolean adopted = false;
+		try {
+			put_pride(PrideInfo.newInstance(item.getId(), target.getId(), target.getName()));
+			// Resolve only after the DB write. A map can close or a tile can retire in the meantime.
+			inv = world.getInventory(location);
+			if (inv == null) return;
+			synchronized (inv) {
+				if (world.findGroundInventory(location.getX(), location.getY(), (short) location.getMapId()) != inv) return;
+				adopted = inv.storeTradeItem(item) == item;
+			}
+		} finally {
+			if (!adopted && (inv == null || inv.GetByServerID(item.getId()) != item)) {
+				world.removeObject(item);
+				retireDestroyedDrop(item);
+			}
+		}
 	}
 	
 	public boolean use_item(L1PcInstance pc, L1ItemInstance item){
