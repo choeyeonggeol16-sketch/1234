@@ -1,0 +1,5 @@
+type=0 checks=5/4 begin=3 commit=2 abort=2
+type=1 checks=0/5 begin=4 commit=3 abort=2
+type=2 checks=5/4 begin=3 commit=2 abort=2
+type=3 checks=5/4 begin=3 commit=2 abort=2
+frames=75 sha256=910c46ada586ccb7dfca13957fe28b365c0109d9bcc4bacd7674efcaa72becd3

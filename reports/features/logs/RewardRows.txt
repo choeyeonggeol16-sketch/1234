@@ -1,0 +1,8 @@
+attendance_item rows=41 encoded=1845
+attendance_item_pc rows=40 encoded=2520
+아이템 아이디를 찾을 수 없습니다. [999999999]
+아이템 아이디를 찾을 수 없습니다. [999999999]
+missing rows=1 encoded=0
+mbook_wq_reward_info rows=3 encoded=29
+mbook_wq_reward_items rows=3 encoded=15
+PASS total=88 script/JDBC matched, injected failures=11

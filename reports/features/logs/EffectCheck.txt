@@ -1,0 +1,69 @@
+Player 1541 HANDLED removed=1541
+Player 7679 HANDLED removed=7679
+Player 7680 HANDLED removed=7680
+Player 7681 HANDLED removed=7681
+Player 7682 HANDLED removed=7682
+Player 1564 HANDLED removed=1564
+Player 188 HANDLED removed=188
+Player 4914 HANDLED removed=4914
+Player 211 HANDLED removed=211
+Player 3281 HANDLED removed=3281 SC_SPMR SC_OwnCharAttrDef
+Player 8136 HANDLED removed=8136 SC_SPMR SC_OwnCharAttrDef
+Player 8137 HANDLED removed=8137 SC_SPMR SC_OwnCharAttrDef
+Player 77281 HANDLED removed=77281 SC_SPMR SC_OwnCharAttrDef
+Player 985 HANDLED removed=985 SC_SPMR SC_OwnCharAttrDef
+Player 47 HANDLED removed=47
+Player 30009 HANDLED removed=30009
+Player 193 HANDLED removed=193
+Player 10525 HANDLED removed=10525
+Player 89 HANDLED removed=89
+Player 134 HANDLED removed=134
+Player 14 HANDLED removed=14
+Player 218 HANDLED removed=218
+Player 129 HANDLED removed=129 SC_SPMR
+Player 99 HANDLED removed=99 SC_SPMR
+Player 148 HANDLED removed=148
+Player 149 HANDLED removed=149
+Player 55 HANDLED removed=55
+Player 106 HANDLED removed=106 SC_OwnCharAttrDef
+Player 201 HANDLED removed=201 SC_OwnCharAttrDef
+Player 70704 HANDLED removed=70704 SC_OwnCharAttrDef
+Player 30079 HANDLED removed=30079 SC_OwnCharAttrDef
+Player 30008 HANDLED removed=30008 SC_OwnCharAttrDef
+Player 216 HANDLED removed=216 resetMr
+Player 217 HANDLED removed=217 resetMr
+Other 1541 NOT_HANDLED
+Other 7679 NOT_HANDLED
+Other 7680 NOT_HANDLED
+Other 7681 NOT_HANDLED
+Other 7682 NOT_HANDLED
+Other 1564 NOT_HANDLED
+Other 188 NOT_HANDLED
+Other 4914 NOT_HANDLED
+Other 211 NOT_HANDLED
+Other 3281 NOT_HANDLED
+Other 8136 NOT_HANDLED
+Other 8137 NOT_HANDLED
+Other 77281 NOT_HANDLED
+Other 985 NOT_HANDLED
+Other 47 HANDLED
+Other 30009 HANDLED
+Other 193 HANDLED
+Other 10525 HANDLED
+Other 89 HANDLED
+Other 134 HANDLED
+Other 14 HANDLED
+Other 218 HANDLED
+Other 129 HANDLED removed=129
+Other 99 HANDLED removed=99
+Other 148 HANDLED removed=148
+Other 149 HANDLED removed=149
+Other 55 HANDLED removed=55
+Other 106 HANDLED
+Other 201 HANDLED
+Other 70704 HANDLED
+Other 30079 HANDLED
+Other 30008 HANDLED
+Other 216 HANDLED
+Other 217 HANDLED
+PASS skills=34 targets=2

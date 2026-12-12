@@ -1,0 +1,6 @@
+equivalence character_supplementary_service rows=2010 id_flag=1 rollback=OK SHA256=cb0e45379d49502845eb3202eea17788984fd6a19b73b77a2950747d783c0da0
+equivalence character_package_warehouse rows=2010 id_flag=0 rollback=OK SHA256=1f604a30550daa75d6e4a99791dea459729fd85a3193a32fc6a3fae09ba88879
+normal pool peak simultaneous connections=2
+pool=1 character_supplementary_service requests=2 completed=0 timeout=2 newRows=0 active=0
+pool=1 character_package_warehouse requests=2 completed=0 timeout=2 newRows=0 active=0
+world object delta=0

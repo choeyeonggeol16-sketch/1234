@@ -1,0 +1,8 @@
+party commands routed for player and both operator levels
+commands: post, refresh, cancel, own/all levels, boundaries, title/name, blocks, no party/broadcast OK
+invalid levels, title controls, overflow, mute, hunger, chat flags and channel level OK
+10-minute TTL with refresh and nanoTime wraparound OK
+session rollover, disconnect, logout, replacement same id/name/stamp and late logout OK
+33 notices, 17 matches, newest first, refresh moves to top, 15+2 pagination OK
+real CParty: nonleader, full, capacity, handover, party replacement and detached leader OK
+4 threads 2400 operations, no duplicate posts OK

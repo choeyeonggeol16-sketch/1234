@@ -1,0 +1,6 @@
+npc=5000 roles=36 shopKeepers=1259 merchants=64 warehouse=59 gifts=2993 direct=4659
+npcIdToRole=591949413793e11e28f4529b3df3963ab5d5f6bed21fc930e3aaf8095d8b26f4
+legacyShortAndLong=100 nullAndUnknown=2
+instantiatedRoles=10 specialMonster=1 unknownFallback=1
+traps=83 kinds=7 trapIdToRole=c42b5dbec210d3e3406690828f030c99a0cdf10c50e0b95576c4bcab428fb706
+invalidTrapsRejected=8

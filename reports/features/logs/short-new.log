@@ -1,0 +1,5 @@
+sources=1684 L1_types=0 same_file_name_groups=0
+identical_body_groups_120_chars_or_more=3
+288 SC_ACHIEVEMENT_TELEPORT_ACk.java:26#fromInt, SC_MONSTER_BOOK_V2_TELEPORT_ACK.java:27#fromInt
+148 SC_EnchantRanking.java:18#prepareRead, SC_KillRanking.java:27#prepareRead
+127 CPackageWareHouse.java:76#present, Warehouse.java:993#present
